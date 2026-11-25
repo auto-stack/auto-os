@@ -14,13 +14,29 @@
 #include "../diag.h"
 #include "../edit_model.h"
 #include "../key_router.h"
+#include "../rime_engine.h"
 
 #include <windows.h>
 
 #include <cctype>
+#include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
+
+// The engine adapter calls ImeLog for structural diagnostics (the DLL owns the
+// real implementation). The fixture writes them to stderr only, mirroring
+// autoime_deploy: payload-free by contract.
+void ImeLog(const char* fmt, ...) {
+  if (!std::getenv("AUTOIME_FIXTURE_LOG")) return;
+  va_list args;
+  va_start(args, fmt);
+  std::fprintf(stderr, "[engine] ");
+  std::vfprintf(stderr, fmt, args);
+  std::fprintf(stderr, "\n");
+  va_end(args);
+}
 
 namespace {
 
@@ -265,6 +281,54 @@ void CaseGeneratedKeysymMapping() {
   CHECK(RimeModifierMask(Make('A', false, true, true).mods) == 12);
 }
 
+// PLAN-073 T-07: the keysym must be the character the user sees, because
+// Rime's punctuator maps characters (not the shift bit) to punctuation.
+void CaseShiftSymbolMapping() {
+  CHECK(KeysymForVk(VK_OEM_1, false) == ';');
+  CHECK(KeysymForVk(VK_OEM_1, true) == ':');
+  CHECK(KeysymForVk(VK_OEM_PLUS, false) == '=');
+  CHECK(KeysymForVk(VK_OEM_PLUS, true) == '+');
+  CHECK(KeysymForVk(VK_OEM_2, true) == '?');
+  CHECK(KeysymForVk(VK_OEM_3, true) == '~');
+  CHECK(KeysymForVk(VK_OEM_4, true) == '{');
+  CHECK(KeysymForVk(VK_OEM_5, true) == '|');
+  CHECK(KeysymForVk(VK_OEM_6, true) == '}');
+  CHECK(KeysymForVk(VK_OEM_7, true) == '"');
+  CHECK(KeysymForVk(VK_OEM_COMMA, true) == '<');
+  CHECK(KeysymForVk(VK_OEM_PERIOD, true) == '>');
+  CHECK(KeysymForVk(VK_OEM_MINUS, true) == '_');
+  CHECK(KeysymForVk('1', false) == '1');
+  CHECK(KeysymForVk('1', true) == '!');
+  CHECK(KeysymForVk('9', true) == '(');
+  CHECK(KeysymForVk('0', true) == ')');
+}
+
+// PLAN-073 T-07: shifted symbols take the punctuation path in Chinese idle
+// mode and keep the shifted character while composing; digits stay with the
+// host when unshifted, and English mode never intercepts either.
+void CaseShiftSymbolRouting() {
+  FakeTarget t;
+  KeyRouter r;
+  r.SetTarget(&t);
+  CHECK(r.OnKeyDown(Make(VK_OEM_1, true), 1).eat);
+  CHECK(t.last_keysym == ':' && t.last_mask == 1);
+  CHECK(r.OnKeyDown(Make(VK_OEM_PLUS, true), 1).eat);
+  CHECK(t.last_keysym == '+' && t.last_mask == 1);
+  CHECK(r.OnKeyDown(Make('1', true), 1).eat);
+  CHECK(t.last_keysym == '!' && t.last_mask == 1);
+  CHECK(!r.OnKeyDown(Make('1'), 1).eat);
+  CHECK(!r.OnKeyDown(Make('0'), 1).eat);
+  t.ascii = true;
+  CHECK(!r.OnKeyDown(Make(VK_OEM_1, true), 1).eat);
+  CHECK(!r.OnKeyDown(Make('1', true), 1).eat);
+  t.ascii = false;
+  t.composing = true;
+  CHECK(r.OnKeyDown(Make(VK_OEM_1, true), 1).eat);
+  CHECK(t.last_keysym == ':');
+  CHECK(r.OnKeyDown(Make('3', true), 1).eat);
+  CHECK(t.last_keysym == '#');
+}
+
 // The diagnostics log produced while driving a full synthetic key session
 // must contain no key codes, pre-edit, selection or committed text.
 void CaseDiagnosticsArePayloadFree() {
@@ -381,6 +445,119 @@ void CaseOffsetMapping() {
   CHECK(Utf16OffsetFromUtf8Codepoint("", 5) == 0);
 }
 
+// PLAN-073 V-07: the production key map must commit the real symbol through
+// the real librime engine, not only through the fake target. Resources resolve
+// from AUTOIME_RESOURCES_DIR, else from the fixture's own tree.
+bool FileExistsA(const std::string& path) {
+  const DWORD attrs = GetFileAttributesA(path.c_str());
+  return attrs != INVALID_FILE_ATTRIBUTES &&
+         !(attrs & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+std::string ExeDir() {
+  char buf[MAX_PATH]{};
+  const DWORD n = GetModuleFileNameA(nullptr, buf, MAX_PATH);
+  std::string path(buf, n);
+  const size_t slash = path.find_last_of("\\/");
+  return slash == std::string::npos ? path : path.substr(0, slash);
+}
+
+void RemoveTree(const std::string& dir) {
+  WIN32_FIND_DATAA fd{};
+  const std::string pattern = dir + "\\*";
+  HANDLE find = FindFirstFileA(pattern.c_str(), &fd);
+  if (find == INVALID_HANDLE_VALUE) return;
+  do {
+    const std::string name = fd.cFileName;
+    if (name == "." || name == "..") continue;
+    const std::string full = dir + "\\" + name;
+    if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+      RemoveTree(full);
+    else
+      DeleteFileA(full.c_str());
+  } while (FindNextFileA(find, &fd));
+  FindClose(find);
+  RemoveDirectoryA(dir.c_str());
+}
+
+void CaseShiftSymbolsRealEngine() {
+  const char* env = std::getenv("AUTOIME_RESOURCES_DIR");
+  const std::string resources =
+      (env && *env) ? std::string(env)
+                    : ExeDir() + "\\..\\..\\..\\shared\\resources";
+  if (!FileExistsA(resources + "\\autoime_pinyin.schema.yaml")) {
+    std::printf("FAIL shift_symbols_real_engine: resources missing at %s\n",
+                resources.c_str());
+    CHECK(false);
+    return;
+  }
+  char temp[MAX_PATH]{};
+  GetTempPathA(MAX_PATH, temp);
+  const std::string user = std::string(temp) + "autoime-fixture-engine-" +
+                           std::to_string(GetCurrentProcessId());
+  RemoveTree(user);
+  RimeEngine engine;
+  engine.SetPaths(resources, user);
+  std::string error;
+  if (!engine.EnsureReady(&error)) {
+    std::printf("FAIL shift_symbols_real_engine: engine unavailable: %s\n",
+                error.c_str());
+    CHECK(false);
+    RemoveTree(user);
+    return;
+  }
+  const uintptr_t session = engine.CreateSession();
+  CHECK(session != 0);
+  struct SymbolCase {
+    WPARAM vk;
+    bool shift;
+    const char* label;
+    const char* expect_utf8;  // nullptr = librime opens a symbol composition
+  };
+  // Frozen by running the production map through librime 1.13.1 on an empty
+  // user directory. Keys with a nullptr expectation are still routed and
+  // consumed; librime opens a symbol composition instead of committing at once
+  // (upstream behaviour, not part of this fix), so no commit is asserted.
+  const SymbolCase kSymbols[] = {
+      {VK_OEM_1, true, "shift_semicolon", "："},
+      {VK_OEM_1, false, "semicolon", "；"},
+      {VK_OEM_PLUS, true, "shift_equals", "+"},
+      {VK_OEM_2, true, "shift_slash", "？"},
+      {VK_OEM_7, true, "shift_quote", "“"},
+      {VK_OEM_MINUS, true, "shift_minus", "——"},
+      {'1', true, "shift_1", "！"},
+      {'9', true, "shift_9", "（"},
+      {'0', true, "shift_0", "）"},
+      {VK_OEM_2, false, "slash", nullptr},
+      {VK_OEM_3, true, "shift_grave", nullptr},
+      {VK_OEM_4, true, "shift_bracket", nullptr},
+      {VK_OEM_5, true, "shift_backslash", nullptr},
+      {VK_OEM_6, true, "shift_rbracket", nullptr},
+      {VK_OEM_COMMA, true, "shift_comma", nullptr},
+      {VK_OEM_PERIOD, true, "shift_period", nullptr},
+      {VK_OEM_PLUS, false, "equals", nullptr},
+      {'2', true, "shift_2", nullptr},
+  };
+  for (const SymbolCase& c : kSymbols) {
+    engine.ClearComposition(session);
+    const int keysym = KeysymForVk(c.vk, c.shift);
+    const int mask = RimeModifierMask(Make(c.vk, c.shift).mods);
+    const bool consumed = engine.ProcessKey(session, keysym, mask);
+    bool has_commit = false;
+    const std::string commit = engine.TakeCommit(session, &has_commit);
+    std::printf("ENGINE %s keysym=0x%x mask=%d consumed=%d commit=%s\n",
+                c.label, keysym, mask, consumed ? 1 : 0, commit.c_str());
+    CHECK(consumed);
+    if (c.expect_utf8) {
+      CHECK(has_commit);
+      CHECK(commit == c.expect_utf8);
+    }
+  }
+  engine.DestroySession(session);
+  engine.Shutdown();
+  RemoveTree(user);
+}
+
 long long NowUs() {
   static LARGE_INTEGER freq{};
   if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
@@ -412,6 +589,9 @@ int main() {
       {"composing_keys", CaseComposingKeysAreConsumed},
       {"punctuation", CasePunctuationFollowsMode},
       {"keysym_mapping", CaseGeneratedKeysymMapping},
+      {"shift_symbol_mapping", CaseShiftSymbolMapping},
+      {"shift_symbol_routing", CaseShiftSymbolRouting},
+      {"shift_symbols_real_engine", CaseShiftSymbolsRealEngine},
       {"composition_plan", CaseCompositionApplyPlan},
       {"emoji_conversion", CaseEmojiConversionKeepsPrefixAndSuffix},
       {"offset_mapping", CaseOffsetMapping},

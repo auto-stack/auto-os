@@ -76,7 +76,9 @@ class IKeyTarget {
 };
 
 // Maps a Windows VK to an X11-style Rime keysym. Letters honour Shift so
-// mixed Chinese/English input keeps its case. Returns 0 when unmapped.
+// mixed Chinese/English input keeps its case; digits and OEM punctuation
+// return the shifted character (e.g. VK_OEM_1+Shift -> ':'). Returns 0 when
+// unmapped.
 int KeysymForVk(WPARAM vk, bool shift);
 
 // Rime modifier mask built from a modifier snapshot.

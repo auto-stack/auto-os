@@ -88,19 +88,27 @@ int KeysymForVk(WPARAM vk, bool shift) {
     case VK_END: return 0xff57;
     default: break;
   }
-  if (v >= '0' && v <= '9') return static_cast<int>(v);
+  // PLAN-073 T-07: Shift must produce the character the user sees. Rime's
+  // punctuator maps keysyms by character, not by modifier, so passing the
+  // unshifted ';' with the shift mask still commits '；' instead of '：'.
+  // Number-row symbols are part of the same rule.
+  if (v >= '0' && v <= '9') {
+    static const char kShiftedDigits[] = ")!@#$%^&*(";
+    return shift ? static_cast<int>(kShiftedDigits[v - '0'])
+                 : static_cast<int>(v);
+  }
   switch (v) {
-    case VK_OEM_1: return ';';
-    case VK_OEM_PLUS: return '=';
-    case VK_OEM_COMMA: return ',';
-    case VK_OEM_MINUS: return '-';
-    case VK_OEM_PERIOD: return '.';
-    case VK_OEM_2: return '/';
-    case VK_OEM_3: return '`';
-    case VK_OEM_4: return '[';
-    case VK_OEM_5: return '\\';
-    case VK_OEM_6: return ']';
-    case VK_OEM_7: return '\'';
+    case VK_OEM_1: return shift ? ':' : ';';
+    case VK_OEM_PLUS: return shift ? '+' : '=';
+    case VK_OEM_COMMA: return shift ? '<' : ',';
+    case VK_OEM_MINUS: return shift ? '_' : '-';
+    case VK_OEM_PERIOD: return shift ? '>' : '.';
+    case VK_OEM_2: return shift ? '?' : '/';
+    case VK_OEM_3: return shift ? '~' : '`';
+    case VK_OEM_4: return shift ? '{' : '[';
+    case VK_OEM_5: return shift ? '|' : '\\';
+    case VK_OEM_6: return shift ? '}' : ']';
+    case VK_OEM_7: return shift ? '"' : '\'';
     default: return 0;
   }
 }
@@ -162,8 +170,10 @@ RouteDecision KeyRouter::Decide(const KeyEvent& key,
     return d;
   }
   // Idle Chinese mode: punctuation goes through the schema's punctuator so
-  // "," becomes "，". Everything else stays with the host.
-  if (IsPunctuation(key.vk) && !ascii) {
+  // "," becomes "，". Shift+digit is a number-row symbol (PLAN-073 T-07) and
+  // must take the same path; the unshifted digit still belongs to the host.
+  const bool number_row_symbol = IsDigit(key.vk) && key.mods.shift;
+  if ((IsPunctuation(key.vk) || number_row_symbol) && !ascii) {
     d.eat = true;
     d.reason = RouteReason::kEatPunctuation;
     return d;
