@@ -48,10 +48,12 @@ STDMETHODIMP_(ULONG) CLangBarItem::Release() {
 
 STDMETHODIMP CLangBarItem::GetInfo(TF_LANGBARITEMINFO* info) {
   if (!info) return E_INVALIDARG;
+  static std::atomic<bool> logged{false};
+  if (!logged.exchange(true)) ImeLog("langbar GetInfo called");
   *info = TF_LANGBARITEMINFO{};
   info->clsidService = CLSID_AutoIMETextService;
   info->guidItem = guid_;
-  info->dwStyle = TF_LBI_STYLE_BTN_BUTTON | TF_LBI_STYLE_SHOWNINTRAY;
+  info->dwStyle = style_;
   info->ulSort = 0;
   wcscpy_s(info->szDescription, L"AutoIME");
   return S_OK;

@@ -219,14 +219,27 @@ STDMETHODIMP CTextService::Activate(ITfThreadMgr* ptim, TfClientId tid) {
     if (SUCCEEDED(hr_qi) && mgr) {
       HICON icon = static_cast<HICON>(LoadImageW(
           g_hInst, MAKEINTRESOURCEW(1), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR));
-      lang_bar_ = new (std::nothrow) CLangBarItem(this, icon);
+      auto* item = new (std::nothrow) CLangBarItem(this, icon);
       HRESULT hr_add = E_OUTOFMEMORY;
-      if (lang_bar_) {
-        hr_add = mgr->AddItem(lang_bar_);
+      if (item) {
+        // Best effort: Windows 11 builds that no longer host the classic
+        // language bar answer ITfLangBarItemMgr::AddItem with E_FAIL. Try once
+        // per process (GetInfo is called by the manager first), log the result
+        // and carry on - the input indicator then shows the language label.
+        static bool attempted = false;
+        if (!attempted) {
+          attempted = true;
+          hr_add = mgr->AddItem(item);
+          ImeLog("langbar add hr=0x%08lx", static_cast<unsigned long>(hr_add));
+        }
+        if (SUCCEEDED(hr_add)) {
+          lang_bar_ = item;
+        } else {
+          item->Release();
+        }
       } else if (icon) {
         DestroyIcon(icon);
       }
-      ImeLog("langbar add hr=0x%08lx", static_cast<unsigned long>(hr_add));
       mgr->Release();
     } else {
       ImeLog("langbar mgr unavailable hr=0x%08lx",

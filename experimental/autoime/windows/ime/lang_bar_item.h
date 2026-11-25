@@ -17,6 +17,8 @@ class CTextService;
 class CLangBarItem final : public ITfLangBarItemButton {
  public:
   CLangBarItem(CTextService* service, HICON icon);
+  // Retry hook for the language-bar registration experiment.
+  void set_style(DWORD style) { style_ = style; }
 
   // IUnknown
   STDMETHODIMP STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override;
@@ -43,6 +45,7 @@ class CLangBarItem final : public ITfLangBarItemButton {
   LONG refs_ = 1;
   CTextService* service_ = nullptr;  // borrowed; the service outlives the item
   HICON icon_ = nullptr;
+  DWORD style_ = 0x00010000;  // TF_LBI_STYLE_BTN_BUTTON
   GUID guid_ = {};
 };
 
