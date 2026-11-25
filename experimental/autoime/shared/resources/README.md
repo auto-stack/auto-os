@@ -9,9 +9,9 @@
 
 | 文件 | 作用 | 字节 | SHA-256 |
 |---|---|---|---|
-| `autoime_pinyin.schema.yaml` | 默认方案 `autoime_pinyin`（全拼/简拼/全简混输、术语、中英混输、简体输出） | 3000 | `7012834E307DE0634F39974C235B34DBD205EC219747AD42FF35CADAE2A5CB1A` |
+| `autoime_pinyin.schema.yaml` | 默认方案 `autoime_pinyin`（全拼/简拼/全简混输、术语、中英混输、简体输出） | 3565 | `C0F422CF78F91F4DFF4987B82415E54B9B1DF9D196583CF31BDE3DBD9F13DD2E` |
 | `autoime_terms.dict.yaml` | 项目术语词表（原创条目，逐字拼音码） | 775 | `BB08D34D11E31F87ECBB7D2E5FE235D576C72D01F1149289840A08AC506154DC` |
-| `autoime_terms.schema.yaml` | 术语表部署入口（依赖方案，不在切换器展示） | 716 | `B5B652FD70DAAF58BE8F0DEFF7FDC8197D95197A07AB31C95A055A24128BAEAA` |
+| `autoime_terms.schema.yaml` | 术语表部署入口（依赖方案，不在切换器展示；含拼音代数） | 1412 | `38CFA81B07D9D166D08C78E3357C38555037736654BBECF24B52337EA303D62E` |
 | `autoime_en.dict.yaml` | 中英混输别名表（字母码，提交保留大小写/空格） | 668 | `0F4FD81D0ADF12862C924C35EB31711D3B955D6DD3EF17B1A2C409E793840A4F` |
 | `autoime_en.schema.yaml` | 别名表部署入口（依赖方案，不在切换器展示） | 656 | `48E3A09E0A31A6F78581BBD70D150B7DD5D36DF834EEB175D75B46B8F4312397` |
 | `custom_phrase.txt` | 用户可编辑的显式短语模板（已存在时不覆盖） | 370 | `FB897BF717E34B5B4751D73E4878A87AF133F11133ED0D349AF77A2F0D3C0EB4` |
@@ -19,6 +19,29 @@
 依赖方案（`autoime_terms`/`autoime_en`）的作用是让 librime 的部署器编译对应
 词表：部署器只为 `schema/dependencies` 中每个方案的 `translator/dictionary`
 准备词典。它们不出现在方案选单中。
+
+## 版本 0.2.0（PLAN-073）：术语简拼召回
+
+`autoime_terms.schema.yaml` 的 `speller/algebra` 与主方案保持一致
+（abbreviation/spelling_correction/key_correction）。原因是 librime 1.13.1 的
+部署流程：`WorkspaceUpdate` 先构建主方案、再构建其 `schema/dependencies`；
+`SchemaUpdate` 只编译该方案自己的 `translator/dictionary`；`DictCompiler::
+BuildPrism` 用**被部署方案**的 `speller/algebra` 生成 `.prism.bin`，且 prism
+记录 `schema_file_checksum`（另一方案再编译同一词表时会重建）。依赖方案原
+没有代数，术语 prism 只有全拼音节拼写，`zlby`/`lxpy`/`hxck` 这类首字母路径
+查不到词条；全拼路径按音节编号查询，因此一直可用。
+
+实际产物对照（空用户目录、同一 rime.dll）：修复后 `autoime_terms.table.bin`
+（5848 字节）与 `autoime_terms.reverse.bin`（6928 字节）字节不变，只有
+`autoime_terms.prism.bin` 由 1340 变为 3792 字节。质量语料 52 例修复前 46 过
+（6 条强制用例未召回：`zlby`/`zengliangby`、`lxpy`/`lixianpy`、
+`hxck`/`houxck`），修复后 52 过；36 个术语观察输入全部第 1 位
+（`../tests/pinyin-quality.json`）。
+
+排序侧同时把术语 translator 的 `initial_quality` 从 0.2 提到 1.0：术语进入
+自然简拼竞争后，0.2 会让 `gaosipoj` 的首选从「高斯泼溅」掉到第 2（PLAN-071
+冻结用例）；1.0 保持术语在自身编码上优先，同时不改变普通短码控制
+（`nh`→你好第 2、`shuruf`→输入法第 1、`ros`→ROS 2 第 1）。
 
 ## 运行时依赖（本机已安装的小狼毫）
 
@@ -57,7 +80,7 @@ AutoIME 复用已安装的小狼毫 0.17.4 的 `rime.dll` 与共享数据；本�
 需要把数字纳入编码，会牺牲数字选词；本方案选择数字选词，触发条件由方案
 定义（Design 05 §5 允许）。
 
-## 用户短语与手工简拼（PLAN-072）
+## 用户短语与简拼（PLAN-072 / PLAN-073）
 
 `custom_phrase.txt` 由 `autoime-config` 管理（`list`/`add`/`remove`/`import`/
 `export`），数据规则、退出码与部署事务见
@@ -65,7 +88,8 @@ AutoIME 复用已安装的小狼毫 0.17.4 的 `rime.dll` 与共享数据；本�
 权重区间 1..=1000000，写入统一 LF 并保留注释/空行；`(code,text)` 同键幂等，
 同码异文共存。模板文件仍是初始数据：部署只在文件缺失时复制，不覆盖用户编辑。
 
-手工简拼路径：四字术语的首字母简拼（如 `zlby`）不属于自然候选前五
-（PLAN-071 已记录的排序边界）；把 `zlby` → 增量编译 作为个人显式短语登记后，
-同一方案会话的首选即为该词（PLAN-072 V-08：独立 probe rank=1）。通用词库的
-自然简拼排序优化归后续计划（072 不改变通用排序）。
+自然简拼（PLAN-073）：术语依赖方案 `autoime_terms` 现在带与主方案相同的
+`speller/algebra`，因此术语词表的 `.prism.bin` 含首字母缩写拼写。12 条术语的
+全拼、首字母简拼与全简混输都走自然拼音路径；`zlby`、`lxpy`、`hxck` 在空用户
+目录下进入前五（质量语料与逐例名次见 `shared/tests/pinyin-quality.json`）。
+个人显式短语（PLAN-072）仍是任意自定义短码的入口，不参与本条自然召回。

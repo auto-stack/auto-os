@@ -27,6 +27,15 @@
 // measured on the same blank user data. Case replay is read-only (compose +
 // read candidates, no selection, no commit); the built-in t1..t10 suite then
 // runs unchanged after it.
+//
+// PLAN-073 T-01: a case may add "scan": true to scan the WHOLE candidate list
+// (librime candidate_list_* API) and record its 1-based rank in the trace and
+// RESULT detail ("whole-list=N/total", N=0 means not recalled at all). The
+// optional "expect_rank_all" asserts that whole-list rank and "target" names
+// the text to look for, so 4-syllable abbreviation observations are comparable
+// before and after a fix without pretending they are already top-5.
+// "expect_none": true is the V-02 negative control: keys with no dictionary hit
+// must produce no candidates and no commit.
 
 #include "json_mini.h"
 #include "rime_api.h"
@@ -373,6 +382,26 @@ struct Rime {
     return -1;
   }
 
+  // PLAN-073 T-01: scan the WHOLE candidate list, not only page 0, so a target
+  // that is recalled but ranked below the first page is distinguished from one
+  // that is not recalled at all. Index is 1-based; 0 means "not recalled".
+  bool ScanCandidateList(RimeSessionId session, std::vector<std::string>* texts) {
+    texts->clear();
+    if (!RIME_PROVIDED(api, candidate_list_begin) ||
+        !RIME_PROVIDED(api, candidate_list_next) ||
+        !RIME_PROVIDED(api, candidate_list_end))
+      return false;
+    RimeCandidateListIterator it{};  // this struct has no data_size field
+    if (!api->candidate_list_begin(session, &it)) return false;
+    // begin() may hand back an empty iterator slot; only real texts count so
+    // the whole-list rank is directly comparable with the page-0 rank.
+    do {
+      if (it.candidate.text) texts->push_back(it.candidate.text);
+    } while (api->candidate_list_next(&it));
+    api->candidate_list_end(&it);
+    return !texts->empty();
+  }
+
   // Selects the candidate shown under `label` (what the user actually presses
   // and sees in the candidate window).
   bool SelectLabel(RimeSessionId session, const std::string& label) {
@@ -496,18 +525,39 @@ bool RunSharedCases(Rime& rime, RimeSessionId session,
         expected_rank = static_cast<int>(er->array[1]->number);
       }
     }
-    const std::string target = !expect_first.empty()
-                                   ? expect_first
-                                   : (!expect_top5.empty() ? expect_top5
-                                                           : rank_text);
+    // PLAN-073 T-01: optional whole-list rank ("scan": true, "expect_rank_all")
+    // separates "not recalled" from "recalled below page 0". Page-0 fields keep
+    // their PLAN-071 meaning.
+    const json_mini::Value* scan_flag = cv->member("scan");
+    // rime_api.h #defines Bool to int, so the enum name Kind::Bool is unusable
+    // here; json_mini only sets boolean for a JSON true value.
+    const bool scan = scan_flag && scan_flag->boolean;
+    const json_mini::Value* era = cv->member("expect_rank_all");
+    int expected_rank_all = 0;
+    if (era && era->kind == json_mini::Value::Kind::Number)
+      expected_rank_all = static_cast<int>(era->number);
+    // PLAN-073 V-02: a negative control asserts that an input with no
+    // dictionary hit produces no candidates and no commit at all.
+    const json_mini::Value* none_flag = cv->member("expect_none");
+    const bool expect_none = none_flag && none_flag->boolean;
+    const std::string explicit_target = cv->str_or("target", "");
+    const std::string target = !explicit_target.empty()
+                                   ? explicit_target
+                                   : (!expect_first.empty()
+                                          ? expect_first
+                                          : (!expect_top5.empty() ? expect_top5
+                                                                  : rank_text));
     std::string detail;
     int rank = 0;
+    int rank_all = 0;
+    size_t total_all = 0;
     bool ok_case = false;
+    bool none_confirmed = false;
     if (id.empty()) {
       detail = "case has no id";
     } else if (keys.empty()) {
       detail = "case has no keys";
-    } else if (target.empty()) {
+    } else if (target.empty() && !expect_none) {
       detail = "case has no expectation (expect_first/expect_top5/expect_rank)";
     } else {
       rime.api->clear_composition(session);
@@ -518,14 +568,45 @@ bool RunSharedCases(Rime& rime, RimeSessionId session,
         TRACE("case %s top%zu: '%s'", id.c_str(), i + 1,
               page.texts[i].c_str());
       }
+      std::vector<std::string> all_texts;
+      bool scanned = false;
+      if (ok && scan) {
+        scanned = rime.ScanCandidateList(session, &all_texts);
+        if (scanned) {
+          total_all = all_texts.size();
+          for (size_t i = 0; i < all_texts.size(); ++i) {
+            if (all_texts[i] == target) {
+              rank_all = static_cast<int>(i) + 1;
+              break;
+            }
+          }
+          TRACE("case %s allrank=%d total=%zu", id.c_str(), rank_all,
+                total_all);
+        }
+      }
       if (ok) {
         const int idx = rime.FindOnPage(page, target);
         rank = idx >= 0 ? idx + 1 : 0;
       }
       if (!ok) {
         detail = "engine calls failed (keys '" + keys + "')";
+      } else if (expect_none && !page.texts.empty()) {
+        detail = "expected no candidates but got '" + page.texts[0] + "'";
       } else if (page.texts.empty()) {
-        detail = "no candidates for keys '" + keys + "'";
+        if (expect_none) {
+          bool has_commit = false;
+          const std::string commit = rime.TakeCommit(session, &has_commit);
+          if (has_commit || !commit.empty()) {
+            detail = "no candidates but engine committed '" + commit + "'";
+          } else {
+            none_confirmed = true;
+            detail = "no candidates, no commit (as expected)";
+          }
+        } else {
+          detail = "no candidates for keys '" + keys + "'";
+        }
+      } else if (scan && !scanned) {
+        detail = "candidate-list scan unavailable (librime API missing)";
       } else {
         if (!expect_first.empty() && rank != 1) {
           detail = "first='" + page.texts[0] + "' expected '" + expect_first +
@@ -540,12 +621,25 @@ bool RunSharedCases(Rime& rime, RimeSessionId session,
           detail = "'" + rank_text + "' rank=" + std::to_string(rank) +
                    " expected " + std::to_string(expected_rank);
         }
-        if (!detail.empty()) detail += " (rank=" + std::to_string(rank) + ")";
+        if (detail.empty() && expected_rank_all > 0 &&
+            rank_all != expected_rank_all) {
+          detail = "'" + target + "' whole-list rank=" +
+                   std::to_string(rank_all) + " expected " +
+                   std::to_string(expected_rank_all);
+        }
+        if (!detail.empty())
+          detail += " (rank=" + std::to_string(rank) +
+                    ", whole-list=" + std::to_string(rank_all) + ")";
       }
-      ok_case = detail.empty();
+      ok_case = detail.empty() || none_confirmed;
       // Per-case rank lands in the durable RESULT line (PLAN-071 T-01:
-      // record the rank of every case, not only failures).
-      if (ok_case && rank > 0) detail = "rank=" + std::to_string(rank);
+      // record the rank of every case, not only failures; PLAN-073 T-01 adds
+      // the whole-list rank so recall gaps and ordering gaps are separable).
+      if (ok_case && !none_confirmed && rank > 0)
+        detail = "rank=" + std::to_string(rank);
+      if (ok_case && !none_confirmed && scan)
+        detail += ", whole-list=" + std::to_string(rank_all) + "/" +
+                  std::to_string(total_all);
       if (rank == 1) ++stats->preferred_hits;
       if (rank >= 1 && rank <= 5) ++stats->top5_hits;
       rime.api->clear_composition(session);

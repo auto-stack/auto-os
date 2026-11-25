@@ -1,0 +1,100 @@
+# AutoIME 拼音召回与候选质量（PLAN-073）
+
+AutoIME 默认方案 `autoime_pinyin` 的自然拼音召回口径：项目术语在全拼、首字母
+简拼与全简混输下进入候选的判据，固定初态与用户学习的独立证据，以及随包词库
+/方案改动的部署约束。个人显式短语的数据与事务合同见
+[phrase-management.md](phrase-management.md)；TSF 宿主行为见
+[Design 05](../../design/05-autoime-windows.md)。整句语言模型、第三方大词库
+替换与 Linux 前端不属于本规范。
+
+## 自然召回与个人短码的区分
+
+- **自然拼音召回**：用户只按普通拼音输入，候选由共享词库（朙月）与随包资源
+  （`autoime_terms`/`autoime_en`）在 librime 内竞争产生；不依赖用户个人数据，
+  空用户目录即可复现。
+- **个人显式短语**：用户通过 `custom_phrase.txt`（`autoime-config`）登记的
+  自定义 `code` → `text`，属于个人数据。个人短语可以覆盖任意短码，但不能用来
+  证明自然召回，也不作为本规范的质量证据。
+- 判定质量时必须使用**全新空用户目录**（无 `custom_phrase.txt`、无学习库、
+  无历史候选）。个人短语或学习数据参与时只属于学习/个人路径的证据。
+
+## 术语与目标
+
+随包原创术语 12 条（`shared/resources/autoime_terms.dict.yaml`）。对本规范，
+每条术语的三种输入形态都必须可达：
+
+| 形态 | 定义 | 例 |
+|---|---|---|
+| 全拼 | 逐字完整拼音，无分隔 | `zengliangbianyi` |
+| 首字母简拼 | 逐字声母/首字母 | `zlby` |
+| 全简混输 | 首字全拼 + 其余首字母（或等价自然混输） | `zengliangby` |
+
+强制目标（§1）：`zlby`→增量编译、`lxpy`→离线拼音、`hxck`→候选窗口，及其
+全拼、混输形态，共 9 条必须在修复后进入前五。其余术语的三种形态构成观察集，
+逐例记录名次；未通过项按实际结果登记缺口，不以观察集宣称完整覆盖。
+
+## 质量语料合同
+
+- 位置：`experimental/autoime/shared/tests/pinyin-quality.json`，平台无关，
+  Windows probe 与 Linux 回放消费同一份文件与同一份 `shared/resources`。
+- 用例字段：`id`、`keys`（逐键回放）、`target`（被观察文本）、`scan`（扫描
+  整张候选表）、`expect_top5`/`expect_first`（硬断言）、`expect_rank_all`
+  （整表名次断言）。`scan: true` 时输出 `whole-list=N/total`，`N=0` 表示未召回；
+  page-0 名次与 PLAN-071 语料语义一致。
+- 固定前置：librime 1.13.1（`rime.dll` 1.13.1.0，SHA-256 `2D8F1BC3…C45B`）、
+  朙月共享数据（`luna_pinyin.dict.yaml` SHA-256 `DC15421F…0817`）、
+  `shared/resources` 版本 0.2.0、全新空用户目录、只读回放（不选词、不提交）。
+- 观察集与强制集分开：`must-*` 是断言用例，`obs-*` 只记录名次，`ctl-*` 是
+  普通中文同码/歧义控制（`nh`→你好/内核、`shuruf`→输入法、`ros`→ROS 2）。
+
+## 部署约束（prism 代数）
+
+librime 1.13.1 的部署器（源码核对：`lever/deployment_tasks.cc` 的
+`WorkspaceUpdate`/`SchemaUpdate`、`dict/dict_compiler.cc` 的
+`DictCompiler::BuildPrism`）：
+
+- 主方案的 `SchemaUpdate` 只编译该方案自己的 `translator/dictionary`；依赖方案
+  按 `schema/dependencies` 依次部署，用于编译各自词表。
+- 词典的 `.prism.bin` 由**被部署方案**的 `speller/algebra` 派生生成，并记录
+  `schema_file_checksum`；另一个方案再编译同一词表会因校验和不同重建 prism。
+- 因此，任何“由依赖方案编译”的词表，其依赖方案必须携带与主方案一致的
+  `speller/algebra`；否则该词表只有完整音节拼写，首字母缩写路径查不到条目
+  （全拼按音节编号查询仍可用）。
+
+`autoime_terms.schema.yaml` 0.2.0 起带 `abbreviation`/`spelling_correction`/
+`key_correction`，与主方案一致。改动只影响 `.prism.bin`：同一词库下
+`autoime_terms.table.bin`、`autoime_terms.reverse.bin` 字节不变。
+
+## 候选排序
+
+术语 translator 的 `initial_quality` 固定为 1.0（资源 0.2.0 起）。理由：术语
+进入自然简拼竞争后，与朙月候选按同一路径竞争；0.2 会让 `gaosipoj` 的首选从
+「高斯泼溅」掉到第 2（PLAN-071 冻结用例要求首选），而 1.0 让术语在自身精确
+编码上领先，同时普通短码控制不变（`nh`→你好第 2、`shuruf`→输入法第 1）。
+术语只有 12 条长编码，不改变无关键词的常规排序。
+
+## 固定初态与用户学习的独立证据
+
+- **固定初态**（本规范的质量基线）：空用户目录，`enable_user_dict` 的学习库
+  不存在；候选名次可复现。每次质量回放使用专用隔离目录，probe 传入的目录按
+  probe 规则清理，绝不指向真实用户目录。
+- **用户学习**（独立证据，解释性而非质量基线）：使用单独的学习目录，重复选择
+  一个低频合成词，记录学习库写入前后候选名次/词频变化；关闭并重开引擎（新
+  实例）后结果保留。学习效果不得计入自然召回指标，也不得用“显式短码置顶”
+  冒充学习。术语词表 `enable_user_dict: false`，学习只发生在 `autoime_user`
+  主转换器上；若未来对术语启用学习，必须登记新的用户词典身份与升级保留规则。
+- **组句与部分提交**：用冻结词库中可确定的短句，验证部分选词后继续输入、
+  完整提交、取消四条路径的提交文本、残余预编辑与提交次数（见
+  Design 05 与 probe 内建序列）。
+
+## 验证与基线（PLAN-073）
+
+- 质量语料 52 例（9 强制 + 36 观察 + 7 控制，含 1 条无命中负例）：修复前 46 过，
+  6 条强制用例未召回（`zlby`/`zengliangby`、`lxpy`/`lixianpy`、`hxck`/`houxck`
+  的整表名次均为 0）；修复后 52 过，强制 9 条全部前五，36 个观察输入全部
+  第 1 位。
+- PLAN-071 冻结语料 13 例保持全过；首选命中率 11→12（术语简拼改善，断言不变）。
+- 性能口径：prism 体积 1340→3792 字节，部署耗时同机可比；候选就绪后的响应
+  以 probe 记录的中位数/P95 为准，不把引擎微秒级查询称为屏幕延迟。
+- 未覆盖边界：整句语言模型、第三方大词库替换、Linux 前端；宿主集中试打
+  （记事本/Edge）与升级/回滚证据在 PLAN-073 执行记录中登记。

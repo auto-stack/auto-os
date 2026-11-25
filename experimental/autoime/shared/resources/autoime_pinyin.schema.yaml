@@ -11,13 +11,15 @@ __include: luna_pinyin.schema:/
 schema:
   schema_id: autoime_pinyin
   name: AutoIME 拼音
-  version: "0.1.0"
+  version: "0.2.0"
   author:
     - AutoIME
   description: |
     离线简体拼音：全拼、简拼、全简混输、项目术语与中英混输。
     通用字词与转换数据复用已安装小狼毫（librime 1.13.1）的共享目录；
     项目术语、英文别名与用户短语由 AutoIME 资源目录提供。
+    0.2.0（PLAN-073）：术语依赖方案补齐拼音代数，四字术语的首字母简拼
+    （如 zlby/lxpy/hxck）与全简混输进入自然候选前五。
   dependencies:
     - autoime_terms
     - autoime_en
@@ -67,11 +69,16 @@ translator:
     - xform/([jqxy])v/$1u/
 
 # Original project terminology (AutoIME resources).
+# initial_quality 1.0 (PLAN-073): the term translator now takes part in natural
+# abbreviation competition, so its candidates must not sit below ordinary
+# sentence candidates for the same keys (0.2 dropped 高斯泼溅 from #1 to #2 for
+# "gaosipoj"). Terms have only exact long codes, so the raised quality does not
+# affect unrelated short inputs (controls in shared/tests/pinyin-quality.json).
 autoime_terms:
   dictionary: autoime_terms
   enable_user_dict: false
   enable_sentence: false
-  initial_quality: 0.2
+  initial_quality: 1.0
 
 # Original mixed English/technical aliases (AutoIME resources).
 autoime_en:

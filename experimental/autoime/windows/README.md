@@ -55,6 +55,12 @@ probe\build\rime_probe.exe --schema autoime_pinyin ^
     --cases ..\..\shared\tests\cases.json
                                   :: 共享用例回放（PLAN-071 T-01：空白用户数据，
                                   :: 逐例排名与首选/前五命中率，只读不选词）
+probe\build\rime_probe.exe --schema autoime_pinyin ^
+    --resources-dir ..\..\shared\resources ^
+    --cases ..\..\shared\tests\pinyin-quality.json
+                                  :: 拼音召回质量语料（PLAN-073 T-01：9 强制 +
+                                  :: 36 观察 + 6 控制；scan=true 记录整表名次，
+                                  :: whole-list=0 表示未召回）
 pwsh -NoProfile -File ime\tests\run-t04.ps1
                                   :: 部署/回退/升级/并发/延迟（T-04，~30–40s）
 pwsh -NoProfile -File ..\manager\scripts\test.ps1
