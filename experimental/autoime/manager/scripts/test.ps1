@@ -9,9 +9,13 @@
 #
 # Usage:
 #   pwsh -NoProfile -File manager/scripts/test.ps1 [-Exe <path>] [-Case <id>] [-Keep]
+#     [-DeployExe <autoime_deploy.exe>] [-Resources <resources dir>] [-RimeDll <rime.dll>]
 param(
   [string]$Exe = '',
   [string]$Case = '',
+  [string]$DeployExe = '',
+  [string]$Resources = '',
+  [string]$RimeDll = 'C:\Program Files\Rime\weasel-0.17.4\rime.dll',
   [switch]$Keep
 )
 
@@ -25,6 +29,28 @@ if (-not (Test-Path $Exe)) {
 # Bind the launcher to the source tree under test (dev layout), so the
 # suite can never silently exercise a different program dir.
 $env:AUTOIME_MANAGER_DIR = $manager
+
+# Mutating cases go through the native phrase transaction, which needs the
+# real deploy tool + engine. These are named prerequisites, never a silently
+# skipped branch: the manager has no non-AV apply path.
+if (-not $DeployExe) { $DeployExe = Join-Path $manager '..\windows\ime\build\autoime_deploy.exe' }
+if (-not (Test-Path $DeployExe)) { throw "[test] preparation missing: $DeployExe (build windows/ime first)" }
+if (-not $Resources) { $Resources = Join-Path $manager '..\shared\resources' }
+if (-not (Test-Path $Resources)) { throw "[test] preparation missing: $Resources" }
+if (-not (Test-Path $RimeDll)) { throw "[test] preparation missing: $RimeDll" }
+$shared = Join-Path $Resources 'data'
+if (-not (Test-Path $shared)) {
+  # Dev resources dir carries only the AutoIME schema; the shared Rime data
+  # (luna/stroke dictionaries) comes from the installed Weasel bundle.
+  $weasel = $env:AUTOIME_WEASEL_ROOT
+  if (-not $weasel) { $weasel = 'C:\Program Files\Rime\weasel-0.17.4' }
+  $shared = Join-Path $weasel 'data'
+}
+if (-not (Test-Path $shared)) { throw "[test] preparation missing: $shared (Rime shared data)" }
+$env:AUTOIME_DEPLOY_EXE = $DeployExe
+$env:AUTOIME_RESOURCES_DIR = $Resources
+$env:AUTOIME_RIME_DLL = $RimeDll
+$env:AUTOIME_RIME_SHARED_DATA_DIR = $shared
 $exeHash = (Get-FileHash $Exe -Algorithm SHA256).Hash
 
 $casesPath = Join-Path $manager 'tests/phrases.cases.json'

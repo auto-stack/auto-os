@@ -516,6 +516,20 @@ fn push_pending_all(entries List<Entry>, out List<Str>, i int) int {
 }
 
 /// Number of live entries in a parsed snapshot.
+/// Lines joined with LF (the request-file shape). Consumes the list.
+pub fn join_lines(lines List<Str>) Str {
+    if (lines.len() == 0) {
+        return ""
+    }
+    let body = join_walk(lines, 0, "")
+    return body + "\n"
+}
+
+/// Owned element access for callers that must inspect a list twice.
+pub fn take_entry_at(xs List<Entry>, i int) Entry {
+    return take_entry(xs, i)
+}
+
 pub fn live_count(snap Snapshot) int {
     return snap.entries.len()
 }

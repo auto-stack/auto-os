@@ -19,8 +19,10 @@ std::string JoinPath(const std::string& a, const std::string& b) {
   return a + "\\" + b;
 }
 
+std::wstring Utf8ToUtf16(const std::string& utf8);
+
 bool FileExists(const std::string& p) {
-  DWORD attrs = GetFileAttributesA(p.c_str());
+  DWORD attrs = GetFileAttributesW(Utf8ToUtf16(p).c_str());
   return attrs != INVALID_FILE_ATTRIBUTES &&
          !(attrs & FILE_ATTRIBUTE_DIRECTORY);
 }
@@ -57,9 +59,19 @@ uint64_t NextSnapshotVersion() {
 }
 
 std::string RimeEngine::EnvOr(const char* env, const std::string& fallback) {
-  char buf[MAX_PATH]{};
-  const DWORD n = GetEnvironmentVariableA(env, buf, MAX_PATH);
-  if (n > 0 && n < MAX_PATH) return buf;
+  // PLAN-072 T-03: environment values may name Unicode directories.
+  wchar_t buf[32768]{};
+  const DWORD n = GetEnvironmentVariableW(Utf8ToUtf16(env).c_str(), buf,
+                                          static_cast<DWORD>(32768));
+  if (n > 0 && n < 32768) {
+    const int len = WideCharToMultiByte(CP_UTF8, 0, buf, static_cast<int>(n),
+                                        nullptr, 0, nullptr, nullptr);
+    std::string out(static_cast<size_t>(len), char(0));
+    if (len > 0)
+      WideCharToMultiByte(CP_UTF8, 0, buf, static_cast<int>(n), &out[0], len,
+                          nullptr, nullptr);
+    return out;
+  }
   return fallback;
 }
 
@@ -92,7 +104,7 @@ bool RimeEngine::LoadDll(std::string* error) {
              "and no registry WeaselRoot";
     return false;
   }
-  module_ = LoadLibraryA(dll_path_.c_str());
+  module_ = LoadLibraryW(Utf8ToUtf16(dll_path_).c_str());
   if (!module_) {
     char msg[128];
     snprintf(msg, sizeof(msg), "LoadLibrary failed (GetLastError=%lu)",
@@ -127,7 +139,7 @@ void RimeEngine::WriteDefaultCustomYaml() const {
   const std::string custom = JoinPath(user_data_dir_, "default.custom.yaml");
   std::string existing;
   {
-    FILE* f = std::fopen(custom.c_str(), "rb");
+    FILE* f = _wfopen(Utf8ToUtf16(custom).c_str(), L"rb");
     if (f) {
       char buffer[4096];
       const size_t n = std::fread(buffer, 1, sizeof(buffer), f);
@@ -136,7 +148,7 @@ void RimeEngine::WriteDefaultCustomYaml() const {
     }
   }
   if (!existing.empty() && existing.find("# AutoIME") != 0) return;
-  FILE* f = std::fopen(custom.c_str(), "wb");
+  FILE* f = _wfopen(Utf8ToUtf16(custom).c_str(), L"wb");
   if (!f) return;
   std::fprintf(f,
                "# AutoIME (PLAN-070): pinned schema list with Luna fallback\n"
@@ -151,7 +163,7 @@ void RimeEngine::WriteDefaultCustomYaml() const {
 
 bool RimeEngine::InitializeAndMaintain(bool full_check) {
   if (!api_) return false;
-  CreateDirectoryA(user_data_dir_.c_str(), nullptr);
+  CreateDirectoryW(Utf8ToUtf16(user_data_dir_).c_str(), nullptr);
   WriteDefaultCustomYaml();
   RIME_STRUCT(RimeTraits, traits);
   traits.shared_data_dir = shared_data_dir_.c_str();
@@ -253,7 +265,7 @@ bool RimeEngine::EnsureReady(std::string* error) {
   }
   user_data_dir_ =
       user_override_.empty() ? deployment::DefaultUserDir() : user_override_;
-  CreateDirectoryA(user_data_dir_.c_str(), nullptr);
+  CreateDirectoryW(Utf8ToUtf16(user_data_dir_).c_str(), nullptr);
   resources_dir_ = resources_override_;
   if (resources_dir_.empty() && !module_dir_.empty())
     resources_dir_ = deployment::ResolveResourcesDir(module_dir_);
@@ -278,7 +290,11 @@ bool RimeEngine::EnsureReady(std::string* error) {
     diag::Event("deploy", "no_resources");
   }
 
+  // A failed/unusable resource set that ends on the Luna schema is a FALLBACK,
+  // never a success: callers (manager transaction, deploy CLI) must report it
+  // as a failure or a named retry state (PLAN-072 T-03).
   schema_ = resources_ok ? "autoime_pinyin" : "luna_pinyin_simp";
+  if (!resources_ok) fallback_.store(true);
   const std::string env_schema = EnvOr("AUTOIME_RIME_SCHEMA", "");
   if (!env_schema.empty()) schema_ = env_schema;
 

@@ -15,9 +15,13 @@ FILE* g_file = nullptr;
 std::string g_path;
 
 std::string DefaultPath() {
-  char temp[MAX_PATH]{};
-  if (GetTempPathA(MAX_PATH, temp) == 0) return std::string("autoime.log");
-  std::string path(temp);
+  wchar_t temp[MAX_PATH]{};
+  if (GetTempPathW(MAX_PATH, temp) == 0) return std::string("autoime.log");
+  const int n = WideCharToMultiByte(CP_UTF8, 0, temp, -1, nullptr, 0, nullptr,
+                                    nullptr);
+  std::string path(n > 0 ? static_cast<size_t>(n - 1) : 0, char(0));
+  if (n > 0)
+    WideCharToMultiByte(CP_UTF8, 0, temp, -1, &path[0], n, nullptr, nullptr);
   if (!path.empty() && path.back() != '\\' && path.back() != '/')
     path += "\\";
   return path + "autoime.log";
@@ -51,7 +55,10 @@ void Init(const std::string& log_path) {
   std::lock_guard<std::mutex> lock(g_mutex);
   if (g_file) return;
   g_path = log_path.empty() ? DefaultPath() : log_path;
-  g_file = std::fopen(g_path.c_str(), "ab");
+  const int wn = MultiByteToWideChar(CP_UTF8, 0, g_path.c_str(), -1, nullptr, 0);
+  std::wstring wide(wn > 0 ? static_cast<size_t>(wn) : 0, L'\0');
+  if (wn > 0) MultiByteToWideChar(CP_UTF8, 0, g_path.c_str(), -1, &wide[0], wn);
+  g_file = _wfopen(wide.c_str(), L"ab");
 }
 
 void Shutdown() {

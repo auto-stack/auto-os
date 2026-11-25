@@ -56,14 +56,49 @@ autoime-config deploy         [--user-data-dir D]
 - `export` writes the live entries as TSV (`text<TAB>code<TAB>weight`, one LF
   after each row) through the same staging+atomic-replace path.
 - `deploy` runs the packaged `autoime_deploy.exe` (env `AUTOIME_DEPLOY_EXE`, or
-  `AUTOIME_INSTALL_DIR` next to the launcher) and maps its status: 0 ok,
-  otherwise exit 6. T-03 wraps this in the lock/conflict/recovery transaction.
+  `AUTOIME_INSTALL_DIR` next to the launcher) for manually edited files: it
+  settles any pending transaction, refreshes the compiled phrase table and
+  validates the schema. Status 0 ok, 5/2/3 (fallback/engine) and any other
+  non-zero map to exit 6.
 
 Exit status: `0` ok (including idempotent no-ops), `2` usage/argument,
 `3` invalid data (line diagnostics), `4` I/O (missing/unreadable/not UTF-8,
-write failure), `6` deploy failure. `5` (stale-source conflict) is reserved
-for T-03. Diagnostics go to stderr and never echo phrase text or codes —
-only line numbers, kinds and counts.
+write failure), `5` stale-source conflict (another writer changed the file —
+re-read and retry), `6` deploy/verification failure (the previous phrase file
+was restored), `7` deployment busy (retry). Diagnostics go to stderr and never
+echo phrase text or codes — only line numbers, kinds and counts.
+
+## Phrase transaction (T-03)
+
+`add`/`remove`/`import` never rewrite the data file directly. They stage a
+complete new file, the exact source bytes they parsed, and a verification
+request, then call the native tool:
+
+```text
+autoime_deploy.exe phrases apply --request <user-dir>/.autoime-apply-<token>.req
+```
+
+The request is a UTF-8 `key=value` file (no shell quoting, no phrase text on
+the command line; the token is content-derived so two managers never clobber
+each other's staging files). Under the deployment lock the native tool:
+
+1. recovers a transaction a previous process left pending (restores the old
+   phrase file, drops the compiled output, removes the journal);
+2. re-checks the source: byte-exact comparison against the snapshot (or the
+   "file was missing" marker) — a mismatch is exit `5`, nothing is written;
+3. backs the current file up and journals `published`;
+4. publishes the staged file atomically;
+5. runs Rime maintenance (resource deploy + dictionary compile) and verifies
+   the expected candidate in a **new Rime session** (present for add/import,
+   absent for remove);
+6. commits (journal + backup removed) or rolls back on any failure
+   (previous file restored, compiled output dropped, exit `6`).
+
+Fallback (Luna), disabled and verification failures are failures, never
+success. The learning database (`autoime_user.userdb`) is never touched. An
+interrupted transaction is recovered by the next phrase transaction *or* plain
+`deploy`; recovery records only the transaction phase and the version
+identities, never phrase content.
 
 ## File contract
 
@@ -104,7 +139,32 @@ passes every remaining argument to the Auto program as its argv.
 
 `test.ps1` executes `tests/phrases.cases.json` against the prepared launcher in
 isolated temporary user-data directories, prints per-case wall time, and fails
-on any exit/stdout/stderr/file mismatch. It never builds.
+on any exit/stdout/stderr/file mismatch. It never builds. Mutating cases need
+the real engine and deploy tool (named preparation):
+
+```powershell
+pwsh -NoProfile -File experimental/autoime/manager/scripts/test.ps1 `
+  -DeployExe experimental/autoime/windows/ime/build/autoime_deploy.exe `
+  -Resources experimental/autoime/shared/resources
+```
+
+`tests/txn.ps1` is the phrase-transaction integration suite: source
+conflict/appeared-file races, two writers, lock busy, crash recovery at both
+recovery points, verification present/absent, rollback, Unicode user-data
+paths, learning-db preservation, broken-resource failure, and an independent
+`rime_probe.exe` process that must see the added phrase (and the frozen 071
+baseline cases must still pass):
+
+```powershell
+pwsh -NoProfile -File experimental/autoime/manager/tests/txn.ps1 `
+  -Exe experimental/autoime/windows/ime/build/autoime_deploy.exe `
+  -Resources experimental/autoime/shared/resources `
+  -ManagerExe experimental/autoime/manager/bin/autoime-config.exe `
+  -Probe experimental/autoime/windows/probe/build/rime_probe.exe `
+  -BaselineCases experimental/autoime/shared/tests/cases.json
+```
+
+Both suites refuse to run without their prerequisites (no silent skips).
 
 ## Runtime contract (T-01 verified)
 

@@ -1,9 +1,11 @@
-// AutoIME - resource deployment and recovery implementation (PLAN-070 T-04).
+// AutoIME - resource deployment, recovery, and phrase transactions
+// implementation (PLAN-070 T-04; PLAN-072 T-03).
 #include "deployment.h"
 
 #include <windows.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "diag.h"
@@ -20,10 +22,41 @@ const char* const kManaged[] = {
 };
 const char* const kPhrase = "custom_phrase.txt";
 const char* const kMarker = ".autoime-resources";
+const char* const kPhraseMarker = ".autoime-phrase-version";
 const char* const kPending = ".autoime-resources.pending";
 const char* const kBackupDir = ".autoime-backup";
 const char* const kStageDir = ".autoime-staging";
 const char* const kBuildDir = "build";
+// Phrase transaction recovery records (single transaction at a time; both live
+// in the user data dir and are removed when the transaction settles).
+const char* const kTxnJournal = ".autoime-phrase-txn";
+const char* const kTxnBackup = ".autoime-phrase-backup";
+
+// ---- UTF-8 <-> UTF-16 boundary -------------------------------------------
+
+std::wstring Wide(const std::string& utf8) {
+  if (utf8.empty()) return std::wstring();
+  const int n = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(),
+                                    static_cast<int>(utf8.size()), nullptr, 0);
+  std::wstring out(static_cast<size_t>(n), L'\0');
+  if (n > 0)
+    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(),
+                        static_cast<int>(utf8.size()), &out[0], n);
+  return out;
+}
+
+std::string Utf8(const std::wstring& wide) {
+  if (wide.empty()) return std::string();
+  const int n = WideCharToMultiByte(CP_UTF8, 0, wide.c_str(),
+                                    static_cast<int>(wide.size()), nullptr, 0,
+                                    nullptr, nullptr);
+  std::string out(static_cast<size_t>(n), '\0');
+  if (n > 0)
+    WideCharToMultiByte(CP_UTF8, 0, wide.c_str(),
+                        static_cast<int>(wide.size()), &out[0], n, nullptr,
+                        nullptr);
+  return out;
+}
 
 std::string Join(const std::string& a, const std::string& b) {
   if (a.empty()) return b;
@@ -34,15 +67,21 @@ std::string Join(const std::string& a, const std::string& b) {
 }
 
 bool FileExists(const std::string& path) {
-  const DWORD attrs = GetFileAttributesA(path.c_str());
+  const DWORD attrs = GetFileAttributesW(Wide(path).c_str());
   return attrs != INVALID_FILE_ATTRIBUTES &&
          !(attrs & FILE_ATTRIBUTE_DIRECTORY);
 }
 
 bool DirExists(const std::string& path) {
-  const DWORD attrs = GetFileAttributesA(path.c_str());
+  const DWORD attrs = GetFileAttributesW(Wide(path).c_str());
   return attrs != INVALID_FILE_ATTRIBUTES &&
          (attrs & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+bool EnsureDir(const std::string& path) {
+  if (DirExists(path)) return true;
+  CreateDirectoryW(Wide(path).c_str(), nullptr);
+  return DirExists(path);
 }
 
 uint64_t Fnv1a(const char* data, size_t size) {
@@ -55,29 +94,53 @@ uint64_t Fnv1a(const char* data, size_t size) {
 }
 
 bool ReadAll(const std::string& path, std::string* out) {
-  FILE* f = std::fopen(path.c_str(), "rb");
-  if (!f) return false;
+  HANDLE h = CreateFileW(Wide(path).c_str(), GENERIC_READ,
+                         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                         nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (h == INVALID_HANDLE_VALUE) return false;
   out->clear();
   char buffer[4096];
-  size_t n = 0;
-  while ((n = std::fread(buffer, 1, sizeof(buffer), f)) > 0)
+  DWORD n = 0;
+  while (ReadFile(h, buffer, sizeof(buffer), &n, nullptr) && n > 0) {
     out->append(buffer, n);
-  std::fclose(f);
+  }
+  CloseHandle(h);
   return true;
 }
 
 bool WriteAll(const std::string& path, const std::string& data) {
   const std::string tmp = path + ".tmp";
-  FILE* f = std::fopen(tmp.c_str(), "wb");
-  if (!f) return false;
-  const bool wrote = std::fwrite(data.data(), 1, data.size(), f) == data.size();
-  std::fclose(f);
+  HANDLE h = CreateFileW(Wide(tmp).c_str(), GENERIC_WRITE, 0, nullptr,
+                         CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (h == INVALID_HANDLE_VALUE) return false;
+  bool wrote = true;
+  size_t off = 0;
+  while (off < data.size()) {
+    const DWORD chunk = static_cast<DWORD>(
+        data.size() - off > 65536 ? 65536 : data.size() - off);
+    DWORD n = 0;
+    if (!WriteFile(h, data.data() + off, chunk, &n, nullptr) || n == 0) {
+      wrote = false;
+      break;
+    }
+    off += n;
+  }
+  if (wrote) FlushFileBuffers(h);
+  CloseHandle(h);
   if (!wrote) {
-    DeleteFileA(tmp.c_str());
+    DeleteFileW(Wide(tmp).c_str());
     return false;
   }
-  return MoveFileExA(tmp.c_str(), path.c_str(),
+  return MoveFileExW(Wide(tmp).c_str(), Wide(path).c_str(),
                      MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+}
+
+std::string Env(const char* name) {
+  wchar_t buffer[32768];
+  const DWORD n = GetEnvironmentVariableW(Wide(name).c_str(), buffer,
+                                          static_cast<DWORD>(32768));
+  if (n == 0 || n >= 32768) return std::string();
+  return Utf8(std::wstring(buffer, n));
 }
 
 std::string VersionString(uint64_t digest) {
@@ -88,45 +151,150 @@ std::string VersionString(uint64_t digest) {
 }
 
 std::string MarkerPath(const std::string& dir) { return Join(dir, kMarker); }
+std::string PhraseMarkerPath(const std::string& dir) {
+  return Join(dir, kPhraseMarker);
+}
+std::string PhrasePath(const std::string& dir) { return Join(dir, kPhrase); }
+
+std::string CurrentPhraseVersion(const std::string& user_dir) {
+  std::string data;
+  if (!ReadAll(PhrasePath(user_dir), &data)) return std::string();
+  return PhraseVersionOf(data);
+}
+
+// ---- phrase transaction journal ------------------------------------------
+
+void DeleteJournal(const std::string& user_dir) {
+  DeleteFileW(Wide(Join(user_dir, kTxnJournal)).c_str());
+}
+
+// Restores the pre-transaction phrase file and drops the compiled output so
+// the next engine start rebuilds from the restored source.
+void RestorePhrase(const std::string& user_dir, bool had_previous) {
+  const std::string backup = Join(user_dir, kTxnBackup);
+  if (had_previous && FileExists(backup)) {
+    CopyFileW(Wide(backup).c_str(), Wide(PhrasePath(user_dir)).c_str(), FALSE);
+  } else {
+    DeleteFileW(Wide(PhrasePath(user_dir)).c_str());
+  }
+  DeleteFileW(Wide(PhraseMarkerPath(user_dir)).c_str());
+  RemoveTree(Join(user_dir, kBuildDir));
+  DeleteFileW(Wide(backup).c_str());
+  DeleteJournal(user_dir);
+}
+
+// A previous process died between publish and commit: put the old phrase file
+// back (or remove the half-published one) and force a rebuild.
+bool RecoverPending(const std::string& user_dir, std::string* detail) {
+  const std::string journal = Join(user_dir, kTxnJournal);
+  std::string body;
+  if (!ReadAll(journal, &body)) return false;
+  bool had_previous = body.find("had_previous=1") != std::string::npos;
+  RestorePhrase(user_dir, had_previous);
+  if (detail)
+    *detail = had_previous
+                  ? "recovered an interrupted phrase transaction (previous "
+                    "version restored)"
+                  : "recovered an interrupted phrase transaction (no previous "
+                    "version)";
+  diag::Event("phrase_txn", "recovered");
+  return true;
+}
+
+bool WriteJournal(const std::string& user_dir, bool had_previous) {
+  std::string body = "phase=published\n";
+  body += had_previous ? "had_previous=1\n" : "had_previous=0\n";
+  return WriteAll(Join(user_dir, kTxnJournal), body);
+}
+
+bool SourceMatches(const PhraseRequest& req, std::string* detail) {
+  std::string current_bytes;
+  const bool exists = ReadAll(PhrasePath(req.user_dir), &current_bytes);
+  if (req.source_missing) {
+    if (exists) {
+      if (detail) *detail = "phrase file appeared after it was read";
+      return false;
+    }
+    return true;
+  }
+  if (!exists) {
+    if (detail) *detail = "phrase file disappeared after it was read";
+    return false;
+  }
+  std::string expected;
+  if (!ReadAll(req.source_file, &expected)) {
+    if (detail) *detail = "source snapshot unreadable";
+    return false;
+  }
+  if (expected != current_bytes) {
+    if (detail) *detail = "phrase file changed after it was read";
+    return false;
+  }
+  return true;
+}
+
+std::string Trim(const std::string& s) {
+  size_t a = 0;
+  size_t b = s.size();
+  while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r' || s[a] == '\n')) ++a;
+  while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r' ||
+                   s[b - 1] == '\n')) --b;
+  return s.substr(a, b - a);
+}
 
 }  // namespace
 
+std::string PhraseVersionOf(const std::string& bytes) {
+  // ACE AV byte-domain hash (python parts phrase-management.md): the manager
+  // and this tool only need a stable, order-sensitive identity for reporting
+  // and journaling; the source check itself compares bytes.
+  long long h = 1469598103LL;
+  for (unsigned char b : bytes) {
+    h = (h * 1000003LL + static_cast<long long>(b)) % 2147483647LL;
+  }
+  char buffer[32];
+  std::snprintf(buffer, sizeof(buffer), "%lld", h);
+  return buffer;
+}
+
 bool RemoveTree(const std::string& path) {
   if (!DirExists(path)) {
-    return DeleteFileA(path.c_str()) != 0 || !FileExists(path);
+    return DeleteFileW(Wide(path).c_str()) != 0 || !FileExists(path);
   }
-  WIN32_FIND_DATAA fd{};
-  HANDLE find = FindFirstFileA(Join(path, "*").c_str(), &fd);
+  WIN32_FIND_DATAW fd{};
+  HANDLE find = FindFirstFileW(Wide(Join(path, "*")).c_str(), &fd);
   if (find != INVALID_HANDLE_VALUE) {
     do {
-      const std::string name = fd.cFileName;
+      const std::string name = Utf8(fd.cFileName);
       if (name == "." || name == "..") continue;
       const std::string full = Join(path, name);
       if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
         RemoveTree(full);
       } else {
-        SetFileAttributesA(full.c_str(), FILE_ATTRIBUTE_NORMAL);
-        DeleteFileA(full.c_str());
+        SetFileAttributesW(Wide(full).c_str(), FILE_ATTRIBUTE_NORMAL);
+        DeleteFileW(Wide(full).c_str());
       }
-    } while (FindNextFileA(find, &fd));
+    } while (FindNextFileW(find, &fd));
     FindClose(find);
   }
-  return RemoveDirectoryA(path.c_str()) != 0;
+  return RemoveDirectoryW(Wide(path).c_str()) != 0;
 }
 
-DeployLock::DeployLock() {
+DeployLock::DeployLock(unsigned timeout_ms) {
   const char* names[] = {"Local\\AutoIME.Rime.Deploy",
                          "Global\\AutoIME.Rime.Deploy"};
   for (const char* name : names) {
-    handle_ = CreateMutexA(nullptr, FALSE, name);
+    handle_ = CreateMutexW(nullptr, FALSE, Wide(name).c_str());
     if (!handle_) continue;
-    const DWORD wait = WaitForSingleObject(handle_, 30000);
+    const DWORD wait = WaitForSingleObject(handle_, timeout_ms);
     if (wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED) {
       acquired_ = true;
       return;
     }
+    if (wait == WAIT_TIMEOUT) busy_ = true;
     CloseHandle(handle_);
     handle_ = nullptr;
+    if (busy_) return;  // a busy gate is not helped by the second namespace
   }
 }
 
@@ -139,10 +307,8 @@ DeployLock::~DeployLock() {
 }
 
 std::string ResolveResourcesDir(const std::string& module_dir) {
-  char env[MAX_PATH]{};
-  const DWORD n = GetEnvironmentVariableA("AUTOIME_RESOURCES_DIR", env,
-                                          MAX_PATH);
-  if (n > 0 && n < MAX_PATH && DirExists(env)) return env;
+  const std::string env = Env("AUTOIME_RESOURCES_DIR");
+  if (!env.empty() && DirExists(env)) return env;
   // PLAN-071 T-01: the shipped resources live in <autoime>\shared\resources;
   // the third suffix reaches it from the dev build tree (windows/ime/build).
   const char* const suffixes[] = {"\\resources", "\\..\\resources",
@@ -156,13 +322,9 @@ std::string ResolveResourcesDir(const std::string& module_dir) {
 }
 
 std::string DefaultUserDir() {
-  char env[MAX_PATH]{};
-  DWORD n = GetEnvironmentVariableA("AUTOIME_RIME_USER_DATA_DIR", env,
-                                    MAX_PATH);
-  if (n > 0 && n < MAX_PATH) return env;
-  n = GetEnvironmentVariableA("LOCALAPPDATA", env, MAX_PATH);
-  const std::string base = (n > 0 && n < MAX_PATH) ? env : "";
-  return Join(base, "AutoIME\\rime");
+  const std::string env = Env("AUTOIME_RIME_USER_DATA_DIR");
+  if (!env.empty()) return env;
+  return Join(Env("LOCALAPPDATA"), "AutoIME\\rime");
 }
 
 Manifest BuildManifest(const std::string& resources_dir, std::string* error) {
@@ -188,14 +350,13 @@ Manifest BuildManifest(const std::string& resources_dir, std::string* error) {
   return manifest;
 }
 
-Status Prepare(const std::string& resources_dir,
-               const std::string& user_dir) {
+Status Prepare(const std::string& resources_dir, const std::string& user_dir) {
   Status status;
   status.resources_dir = resources_dir;
   status.user_dir = user_dir;
-  DeployLock lock;
+  DeployLock lock(30000);
   if (!lock.acquired()) {
-    status.detail = "deployment lock unavailable";
+    status.detail = lock.busy() ? "deployment busy" : "deployment lock unavailable";
     return status;
   }
   std::string error;
@@ -206,11 +367,23 @@ Status Prepare(const std::string& resources_dir,
     return status;
   }
   status.version = VersionString(manifest.digest);
-  CreateDirectoryA(user_dir.c_str(), nullptr);
+  if (!EnsureDir(user_dir)) {
+    status.detail = "cannot create user data dir";
+    return status;
+  }
 
+  // Fast path requires BOTH the managed resource identity and the phrase file
+  // identity to match: a phrase edit leaves the resource version untouched and
+  // must still recompiled the phrase table (V-04).
+  const std::string phrase_version = CurrentPhraseVersion(user_dir);
   const std::string marker = MarkerPath(user_dir);
   std::string current;
-  if (ReadAll(marker, &current) && current == status.version + "\n") {
+  std::string phrase_marker;
+  const bool phrase_marker_ok =
+      ReadAll(PhraseMarkerPath(user_dir), &phrase_marker) &&
+      Trim(phrase_marker) == phrase_version;
+  if (ReadAll(marker, &current) && Trim(current) == status.version &&
+      phrase_marker_ok) {
     status.ok = true;
     status.unchanged = true;
     diag::Event("deploy", "unchanged");
@@ -224,23 +397,26 @@ Status Prepare(const std::string& resources_dir,
   for (const char* name : kManaged) {
     const std::string src = Join(user_dir, name);
     if (!FileExists(src)) continue;
-    CreateDirectoryA(backup.c_str(), nullptr);
-    if (CopyFileA(src.c_str(), Join(backup, name).c_str(), FALSE)) {
+    EnsureDir(backup);
+    if (CopyFileW(Wide(src).c_str(), Wide(Join(backup, name)).c_str(), FALSE)) {
       had_previous = true;
     }
   }
   if (had_previous && FileExists(marker))
-    CopyFileA(marker.c_str(), Join(backup, kMarker).c_str(), FALSE);
+    CopyFileW(Wide(marker).c_str(), Wide(Join(backup, kMarker)).c_str(), FALSE);
+  if (FileExists(PhraseMarkerPath(user_dir)))
+    CopyFileW(Wide(PhraseMarkerPath(user_dir)).c_str(),
+              Wide(Join(backup, kPhraseMarker)).c_str(), FALSE);
 
   // Stage the new files, verify their hashes, then move them into place.
   const std::string stage = Join(user_dir, kStageDir);
   RemoveTree(stage);
-  CreateDirectoryA(stage.c_str(), nullptr);
+  EnsureDir(stage);
   bool copied_all = true;
   for (const FileEntry& entry : manifest.files) {
     const std::string src = Join(resources_dir, entry.name);
     const std::string staged = Join(stage, entry.name);
-    if (!CopyFileA(src.c_str(), staged.c_str(), FALSE)) {
+    if (!CopyFileW(Wide(src).c_str(), Wide(staged).c_str(), FALSE)) {
       status.detail = "copy failed: " + entry.name;
       copied_all = false;
       break;
@@ -255,8 +431,8 @@ Status Prepare(const std::string& resources_dir,
   }
   if (copied_all) {
     for (const FileEntry& entry : manifest.files) {
-      if (!MoveFileExA(Join(stage, entry.name).c_str(),
-                       Join(user_dir, entry.name).c_str(),
+      if (!MoveFileExW(Wide(Join(stage, entry.name)).c_str(),
+                       Wide(Join(user_dir, entry.name)).c_str(),
                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
         status.detail = "install failed: " + entry.name;
         copied_all = false;
@@ -275,10 +451,15 @@ Status Prepare(const std::string& resources_dir,
   // a broken schema file and defeat the last-known-good rollback.
   RemoveTree(Join(user_dir, kBuildDir));
   if (!FileExists(Join(user_dir, kPhrase))) {
-    CopyFileA(Join(resources_dir, kPhrase).c_str(),
-              Join(user_dir, kPhrase).c_str(), FALSE);
+    CopyFileW(Wide(Join(resources_dir, kPhrase)).c_str(),
+              Wide(Join(user_dir, kPhrase)).c_str(), FALSE);
   }
-  if (!WriteAll(Join(user_dir, kPending), status.version + "\n")) {
+  // The pending marker carries the phrase identity this prepare observed;
+  // Commit promotes it only after the engine validated the new set.
+  std::string pending = status.version + "\n";
+  pending += CurrentPhraseVersion(user_dir);
+  pending += "\n";
+  if (!WriteAll(Join(user_dir, kPending), pending)) {
     status.detail = "cannot write pending marker";
     diag::Event("deploy", "marker_failed");
     return status;
@@ -290,17 +471,27 @@ Status Prepare(const std::string& resources_dir,
 }
 
 void Commit(const std::string& user_dir) {
-  DeployLock lock;
+  DeployLock lock(30000);
   const std::string pending = Join(user_dir, kPending);
-  if (FileExists(pending)) {
-    MoveFileExA(pending.c_str(), MarkerPath(user_dir).c_str(),
-                MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+  std::string body;
+  if (FileExists(pending) && ReadAll(pending, &body)) {
+    // Pending layout: "<resources version>\n<phrase version>\n"
+    const size_t first = body.find('\n');
+    if (first != std::string::npos) {
+      const std::string resources = Trim(body.substr(0, first));
+      const std::string phrase = Trim(body.substr(first + 1));
+      WriteAll(MarkerPath(user_dir), resources + "\n");
+      WriteAll(PhraseMarkerPath(user_dir), phrase + "\n");
+    } else {
+      WriteAll(MarkerPath(user_dir), Trim(body) + "\n");
+    }
+    DeleteFileW(Wide(pending).c_str());
   }
   RemoveTree(Join(user_dir, kBackupDir));
 }
 
 bool Rollback(const std::string& user_dir, std::string* detail) {
-  DeployLock lock;
+  DeployLock lock(30000);
   const std::string backup = Join(user_dir, kBackupDir);
   const std::string marker = MarkerPath(user_dir);
   bool restored = false;
@@ -308,16 +499,21 @@ bool Rollback(const std::string& user_dir, std::string* detail) {
     for (const char* name : kManaged) {
       const std::string src = Join(backup, name);
       if (FileExists(src))
-        CopyFileA(src.c_str(), Join(user_dir, name).c_str(), FALSE);
+        CopyFileW(Wide(src).c_str(), Wide(Join(user_dir, name)).c_str(), FALSE);
     }
-    CopyFileA(Join(backup, kMarker).c_str(), marker.c_str(), FALSE);
+    CopyFileW(Wide(Join(backup, kMarker)).c_str(), Wide(marker).c_str(), FALSE);
+    if (FileExists(Join(backup, kPhraseMarker))) {
+      CopyFileW(Wide(Join(backup, kPhraseMarker)).c_str(),
+                Wide(PhraseMarkerPath(user_dir)).c_str(), FALSE);
+    }
     restored = true;
   } else {
     for (const char* name : kManaged)
-      DeleteFileA(Join(user_dir, name).c_str());
-    DeleteFileA(marker.c_str());
+      DeleteFileW(Wide(Join(user_dir, name)).c_str());
+    DeleteFileW(Wide(marker).c_str());
+    DeleteFileW(Wide(PhraseMarkerPath(user_dir)).c_str());
   }
-  DeleteFileA(Join(user_dir, kPending).c_str());
+  DeleteFileW(Wide(Join(user_dir, kPending)).c_str());
   RemoveTree(backup);
   RemoveTree(Join(user_dir, kStageDir));
   // Drop only AutoIME's own compile output so the retry rebuilds from the
@@ -330,7 +526,7 @@ bool Rollback(const std::string& user_dir, std::string* detail) {
       "autoime_terms.prism.bin",    "autoime_terms.reverse.bin",
       "autoime_en.table.bin",       "autoime_en.reverse.bin",
   };
-  for (const char* name : stale) DeleteFileA(Join(build, name).c_str());
+  for (const char* name : stale) DeleteFileW(Wide(Join(build, name)).c_str());
   if (detail)
     *detail = restored ? "restored last known-good resources"
                        : "no previous resources; primary schema disabled";
@@ -338,13 +534,181 @@ bool Rollback(const std::string& user_dir, std::string* detail) {
   return restored;
 }
 
+// Public recovery entry: any next deployment (phrase transaction or the plain
+// maintenance command) settles a transaction a previous process left pending.
+bool RecoverPendingPhrase(const std::string& user_dir, std::string* detail) {
+  DeployLock lock(30000);
+  if (!lock.acquired()) return false;
+  return RecoverPending(user_dir, detail);
+}
+
+bool ReadPhraseRequest(const std::string& request_path, PhraseRequest* out,
+                       std::string* error) {
+  std::string body;
+  if (!ReadAll(request_path, &body)) {
+    if (error) *error = "request file unreadable";
+    return false;
+  }
+  std::string source_kind;
+  size_t pos = 0;
+  while (pos <= body.size()) {
+    const size_t nl = body.find('\n', pos);
+    const std::string line =
+        Trim(body.substr(pos, nl == std::string::npos ? std::string::npos
+                                                     : nl - pos));
+    if (!line.empty() && line[0] != '#') {
+      const size_t eq = line.find('=');
+      if (eq == std::string::npos) {
+        if (error) *error = "malformed request line";
+        return false;
+      }
+      const std::string key = Trim(line.substr(0, eq));
+      const std::string value = line.substr(eq + 1);
+      if (key == "user") out->user_dir = value;
+      else if (key == "source") out->source_file = value;
+      else if (key == "source_missing") out->source_missing = value == "1";
+      else if (key == "staged") out->staged_file = value;
+      else if (key == "verify") out->verify_file = value;
+      else if (key == "timeout_ms") out->lock_timeout_ms = static_cast<unsigned>(std::atoi(value.c_str()));
+    }
+    if (nl == std::string::npos) break;
+    pos = nl + 1;
+  }
+  if (out->user_dir.empty() || out->staged_file.empty()) {
+    if (error) *error = "request missing user/staged";
+    return false;
+  }
+  if (out->lock_timeout_ms > 30000) out->lock_timeout_ms = 30000;
+  return true;
+}
+
+PhraseResult ApplyPhraseFile(const std::string& request_path,
+                             const std::function<bool(std::string*)>& maintain) {
+  PhraseResult result;
+  PhraseRequest req;
+  std::string error;
+  if (!ReadPhraseRequest(request_path, &req, &error)) {
+    result.code = 4;
+    result.detail = error;
+    return result;
+  }
+  if (!EnsureDir(req.user_dir)) {
+    result.code = 4;
+    result.detail = "cannot create user data dir";
+    return result;
+  }
+  if (!FileExists(req.staged_file)) {
+    result.code = 4;
+    result.detail = "staged phrase file missing";
+    return result;
+  }
+  std::string staged;
+  if (!ReadAll(req.staged_file, &staged)) {
+    result.code = 4;
+    result.detail = "staged phrase file unreadable";
+    return result;
+  }
+  result.after_version = PhraseVersionOf(staged);
+
+  DeployLock lock(req.lock_timeout_ms);
+  if (!lock.acquired()) {
+    if (lock.busy()) {
+      result.code = 7;
+      result.busy = true;
+      result.detail = "deployment busy; retry";
+      return result;
+    }
+    result.code = 4;
+    result.detail = "deployment lock unavailable";
+    return result;
+  }
+
+  // Recover a crashed predecessor first; its old version is authoritative.
+  std::string recovered_detail;
+  if (RecoverPending(req.user_dir, &recovered_detail)) {
+    result.recovered = true;
+    result.detail = recovered_detail;
+  }
+
+  std::string current_bytes;
+  const bool exists = ReadAll(PhrasePath(req.user_dir), &current_bytes);
+  result.before_version = exists ? PhraseVersionOf(current_bytes) : std::string();
+  if (!SourceMatches(req, &result.detail)) {
+    result.code = 5;
+    result.conflict = true;
+    result.detail += "; re-read the phrase file and retry";
+    diag::Event("phrase_txn", "conflict");
+    return result;
+  }
+
+  const std::string backup = Join(req.user_dir, kTxnBackup);
+  if (exists) {
+    if (!CopyFileW(Wide(PhrasePath(req.user_dir)).c_str(), Wide(backup).c_str(),
+                   FALSE)) {
+      result.code = 4;
+      result.detail = "cannot back up phrase file";
+      return result;
+    }
+  } else {
+    DeleteFileW(Wide(backup).c_str());
+  }
+  if (Env("AUTOIME_TEST_CRASH_AFTER_JOURNAL") == "1") {
+    std::_Exit(98);
+  }
+  if (!WriteJournal(req.user_dir, exists)) {
+    DeleteFileW(Wide(backup).c_str());
+    result.code = 4;
+    result.detail = "cannot write transaction journal";
+    return result;
+  }
+  // From here on any failure restores the previous phrase file.
+  if (!MoveFileExW(Wide(req.staged_file).c_str(),
+                   Wide(PhrasePath(req.user_dir)).c_str(),
+                   MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+    DeleteJournal(req.user_dir);
+    DeleteFileW(Wide(backup).c_str());
+    result.code = 4;
+    result.detail = "cannot publish staged phrase file";
+    return result;
+  }
+  diag::Event("phrase_txn", "published");
+
+  // Test-only crash seams (PLAN-072 V-06): simulate a process death at the two
+  // recovery-relevant points. Never set by the product.
+  if (Env("AUTOIME_TEST_CRASH_AFTER_PUBLISH") == "1") {
+    std::_Exit(99);
+  }
+
+  std::string maintain_error;
+  if (!maintain(&maintain_error)) {
+    RestorePhrase(req.user_dir, exists);
+    result.code = 6;
+    result.rolled_back = true;
+    result.detail = maintain_error.empty() ? "deployment failed"
+                                           : maintain_error;
+    diag::Event("phrase_txn", "rolled_back");
+    return result;
+  }
+
+  // The maintenance step validated the engine with the new phrase set (and
+  // wrote the phrase marker through Commit); settle the transaction.
+  DeleteJournal(req.user_dir);
+  DeleteFileW(Wide(backup).c_str());
+  DeleteFileW(Wide(req.verify_file).c_str());
+  result.code = 0;
+  if (result.detail.empty()) result.detail = "applied";
+  diag::Event("phrase_txn", "committed");
+  return result;
+}
+
 bool CleanupLegacyLog(std::string* path) {
-  char temp[MAX_PATH]{};
-  if (GetTempPathA(MAX_PATH, temp) == 0) return false;
-  const std::string legacy = Join(temp, "autoime-ime.log");
-  if (!FileExists(legacy)) return false;
+  wchar_t temp[MAX_PATH]{};
+  const DWORD n = GetTempPathW(MAX_PATH, temp);
+  if (n == 0) return false;
+  const std::string legacy = Utf8(std::wstring(temp, n)) + "autoime-ime.log";
   if (path) *path = legacy;
-  return DeleteFileA(legacy.c_str()) != 0;
+  if (!FileExists(legacy)) return false;
+  return DeleteFileW(Wide(legacy).c_str()) != 0;
 }
 
 }  // namespace deployment
