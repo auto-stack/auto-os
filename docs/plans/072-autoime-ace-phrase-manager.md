@@ -1,13 +1,13 @@
 ---
 plan_id: PLAN-072
-status: executing
+status: execution_done
 feature_name: AutoIME 用户短语管理与 ACE AV 实装
 author: [Codex]
 created_at: 2026-11-20
 updated_at: 2026-11-25
 plan_revision: 2
 depends_on: [PLAN-071]
-current_step: 4
+current_step: 5
 total_steps: 7
 supersedes_spec_components: []
 new_spec_components: [docs/specs/autoime/phrase-management.md]
@@ -230,8 +230,16 @@ stage: work | plan_id: PLAN-072 | plan_revision: 2 | outcome: executing | worktr
 
 stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 4 | from: work | to: work | status: executing | outcome: pass | worktree: D:/autostack/.wt/os-072/auto-os | commit: 67c67a6 | next: work
 
+2026-11-25 T-05 完成（work 第 5 轮）。V-08 四项与两套应用套件全绿；运行期隐私扫描 0 泄漏；手工简拼以个人显式短语身份实测 rank=1；SD-01 落地为 docs/specs/autoime/phrase-management.md，四份 README 同步。work 阶段 T-01..T-05 全部完成，交 T-06 复审（同一树、独立上下文）。
+
+stage: work | plan_id: PLAN-072 | plan_revision: 2 | outcome: pass | worktree_path: D:/autostack/.wt/os-072/auto-os | branch: plan-072-dev | base_commit: 5eeb759 | code_commit: 6a97b32 | dependency_revisions: launcher built against ACE auto-lang 7d197e667ccbec640ed08af0a888434eb2617fe0; rustc 1.98.0; deployed installer 0.2.0 sha256 63F0F5E63AE6A0434C1F5876F6A51C58D96D1DA22EA559E12D9D5B61D1BD6DBC | task_ids: T-01..T-05 done; T-06,T-07 review/merge-owned | evidence: plan-artifacts/plan-072/t05/notes.md sha256 632B54C2A211C683CEB208DAC528D80118C4842E18791349881D584AC0F0C681; V-08 replay D1A9CAD8…; fixture E23F7504…; deploy-suite 0F88B177…; cli 54119A90…; txn 682F866A… | blockers: none | next_responsible_role: review
+
+stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 5 | from: work | to: review | status: execution_done | outcome: pass | worktree: D:/autostack/.wt/os-072/auto-os | commit: 6a97b32 | next: review
+
 ## 10. 待澄清事项
 
 当前无需用户补充产品决策。T-01 负责确认普通工程的生产运行入口和所需能力组合；如发现真实语言/库缺口，以最小复现交对应 owner，并在本计划明确阻塞任务。CLI 为本轮规划选择，图形前端可在该模块可用后承接。071 的环境待测记录以其归档为准。
 
 依赖缺口记录（非用户决策）：2026-11-25 T-01 发现 auto-lang HEAD `857f4876` 的 packages 前端拒绝索引表达式 `xs[i]`，致冻结 972 装配集 `stdlib/ace/asm/list.at` 不可解析；仓库自带用例 `ace-av --test conformance -- sys_d01_d06_1064::v02_d01_d02_file_text_range_and_dir_names_av --exact` 同样失败（`std::list` `@1526..1528`）。最小复现：模块源 `fn pick(xs List<Str>, i int) Str { let v Str = xs[i]\n return v }` → `source.unsupported@Text "`fn` is not part of this source profile"`；`xs.get(i)` 可编译。owner 为 auto-lang 972/前端；manager 不导入 `std.list`，启动器仅剔除该模块，修复落地后需复验并移除剔除。
+
+实现环境待测清单（2026-11-25 T-04/T-05，按 AC-04 单列，不计入已通过）：Edge 宿主（TSF 同一路径，仅 WinForms 真实窗口实跑）；干净 Windows 快照断网首装；双账户 UAC 肩越；071 候选窗跟随/缩放/点击手感的人工确认。复验入口：安装 0.2.0 包后按 `manager/tests/host-textbox.ps1` 步骤在目标宿主执行，或按 installer README 的 V-07 清单补测。
