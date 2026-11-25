@@ -210,6 +210,24 @@ STDMETHODIMP CTextService::Activate(ITfThreadMgr* ptim, TfClientId tid) {
     ITfContext* ctx = active_ctx_ ? active_ctx_ : current_ctx_;
     if (ctx) RefreshCandidateWindow(ctx);
   });
+  // PLAN-078 follow-up: register a language bar item so the taskbar input
+  // indicator shows the AutoIME icon instead of the language label.
+  {
+    ITfLangBarItemMgr* mgr = nullptr;
+    if (SUCCEEDED(thread_mgr_->QueryInterface(
+            IID_ITfLangBarItemMgr, reinterpret_cast<void**>(&mgr))) &&
+        mgr) {
+      HICON icon = static_cast<HICON>(LoadImageW(
+          g_hInst, MAKEINTRESOURCEW(1), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR));
+      lang_bar_ = new (std::nothrow) CLangBarItem(this, icon);
+      if (lang_bar_) {
+        mgr->AddItem(lang_bar_);
+      } else if (icon) {
+        DestroyIcon(icon);
+      }
+      mgr->Release();
+    }
+  }
   char detail[64];
   _snprintf_s(detail, sizeof(detail), _TRUNCATE, "tid=%u advise=%d",
               static_cast<unsigned>(tid),
@@ -227,6 +245,18 @@ STDMETHODIMP CTextService::Deactivate() {
   candidate_wnd_.Hide();
   candidate_wnd_.SetSelectHandler(nullptr);
   candidate_wnd_.SetRefreshHandler(nullptr);
+  if (lang_bar_) {
+    ITfLangBarItemMgr* mgr = nullptr;
+    if (thread_mgr_ &&
+        SUCCEEDED(thread_mgr_->QueryInterface(
+            IID_ITfLangBarItemMgr, reinterpret_cast<void**>(&mgr))) &&
+        mgr) {
+      mgr->RemoveItem(lang_bar_);
+      mgr->Release();
+    }
+    lang_bar_->Release();
+    lang_bar_ = nullptr;
+  }
   UnadviseKeyEventSink();
   // Leaving the IME must not leave an unconfirmed pre-edit behind: restore
   // the original text/selection while the old context is still editable.
@@ -397,7 +427,9 @@ bool CTextService::ProcessKey(int keysym, int rime_modifiers) {
   return consumed;
 }
 
-void CTextService::ToggleMode() {
+void CTextService::ToggleMode() { OnLangBarToggleMode(); }
+
+void CTextService::OnLangBarToggleMode() {
   if (!EnsureEngine()) return;
   ascii_mode_ = !ascii_mode_;
   engine_.SetOption(rime_session_, "ascii_mode", ascii_mode_);

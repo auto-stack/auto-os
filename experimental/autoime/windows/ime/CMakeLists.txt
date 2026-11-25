@@ -12,6 +12,7 @@ add_library(autoime_ime SHARED
   rime_engine.cpp
   candidate_layout.cpp
   candidate_window.cpp
+  lang_bar_item.cpp
   ../engine/engine_client.cpp
   register.cpp
   autoime.rc

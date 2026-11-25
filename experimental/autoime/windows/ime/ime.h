@@ -9,6 +9,7 @@
 #include <msctf.h>
 
 #include "candidate_window.h"
+#include "lang_bar_item.h"
 #include "key_router.h"
 #include "rime_engine.h"
 
@@ -130,6 +131,11 @@ class CTextService final : public ITfTextInputProcessor,
   // the termination edit cookie (no reversible path is available there).
   void RestoreTerminatedOrigin(TfEditCookie ec);
   void ReleaseOrigin();
+  // PLAN-078 follow-up: language bar item (taskbar icon) support.
+ public:
+  void OnLangBarToggleMode();
+  bool LangBarAsciiMode() const { return ascii_mode_; }
+ private:
   void RefreshCandidateWindow(ITfContext* pic);
   void SelectCandidate(int page_index, uint64_t version);
   // PLAN-078 follow-up: digit selection straight from the visible page.
@@ -157,6 +163,7 @@ class CTextService final : public ITfTextInputProcessor,
   std::wstring composition_text_;
   CompositionOrigin origin_;
   CandidateWindow candidate_wnd_;
+  CLangBarItem* lang_bar_ = nullptr;
 
   KeyRouter router_;
   uint64_t generation_ = 1;
