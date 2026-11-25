@@ -356,6 +356,16 @@ deployment observation（landing ≠ deployment）：本机已安装 AutoIME `au
 
 无 artifact holds。保留观察项：记事本连续两次独立标点提交顺序不稳定；Edge/VS Code 宿主未复验（见 §9/§10）。
 
+### goal 完成回执（2026-11-25）
+
+- Plan：PLAN-073，plan_revision 3，status `archived`。
+- 交付提交：`24a5974`（ff-only 于 `2beec44`；main tip 后仅本计划 bookkeeping）。
+- 规范：`docs/specs/autoime/pinyin-quality.md`（新增，sha16 `C5A0AFBE`）、`docs/specs/autoime/phrase-management.md`（修改）。
+- 归档：`docs/plans/archived/073-autoime-pinyin-quality.md`；bookkeeping commits `f965f82`（archive）、`a28d613`（merge receipt）、`d54d587`（cleanup receipt）。
+- 清理：wt-guard clean 后 worktree/branch/组目录移除；`plan-artifacts/plan-073` 整目录删除（2,353 files / 971,402,334 bytes）；registry 刷新，无 holds。
+- 交付物身份：安装包 `AutoIME-Setup-x64.exe` 9,317,931 B / sha256 `AAEC0E0B…D021`；本机已装构建 `736895A6…` 与交付代码一致。
+- 剩余 merge-owned gate：无；观察项（记事本连续标点顺序、Edge/VS Code 未复验）按非阻断记录。
+
 ## 10. 待澄清事项
 
 T-01 负责关闭根因不确定性，无需等待 072。若 072 同期改部署工具或安装脚本，执行者先核其交付身份，并串行合并共享文件。更换通用词库或加入语言模型属于后续产品决策。
