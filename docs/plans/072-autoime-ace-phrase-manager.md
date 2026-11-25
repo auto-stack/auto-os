@@ -1,13 +1,13 @@
 ---
 plan_id: PLAN-072
-status: execution_done
+status: executing
 feature_name: AutoIME 用户短语管理与 ACE AV 实装
 author: [Codex]
 created_at: 2026-11-20
 updated_at: 2026-11-25
 plan_revision: 2
 depends_on: [PLAN-071]
-current_step: 5
+current_step: 0
 total_steps: 7
 supersedes_spec_components: []
 new_spec_components: [docs/specs/autoime/phrase-management.md]
@@ -158,31 +158,31 @@ pwsh -File experimental/autoime/manager/scripts/test.ps1 -Backend av
 
 实施前，如 harness 提供原生 TODO 能力，按以下 ID 登记。主检出先提交计划与编号；实施在 §3 的同一工作树进行。
 
-- [x] T-01 验证新版 AV 能力链与发布形态
+- [ ] T-01 验证新版 AV 能力链与发布形态
 
   owner_stage=work。依赖已交 071 与语言仓已交 973/1064，读上述源码和规范，固定 SDK 身份与编译参数。建立新增 manager 工程及最小探针，优先沿现有生产 CLI，必要时添加本仓薄适配器。验证 V-01 及最小真实部署调用，记录文字/数值支持范围、argv、退出码、进程权限和宿主预算，固定 AV 随包形态及依赖清单。AC-01；通过后解锁 T-02。
 
   证据（2026-11-25，提交 `d96a91d`，树 `D:/autostack/.wt/os-072/auto-os`；scratch `plan-artifacts/plan-072/t01/notes.md` sha256 `E3A9A3EC…46BA`）：现有生产 CLI 无 AV 工程入口（`auto` CLI 只有 AutoVM/Evaluator；auto-lang-ace-host 是库而非产品入口），按 §5 在 `experimental/autoime/manager/native/` 落薄启动器：发现 `src/*.at` → `assemble_stdlib_sys_inputs` → `compile_assembled_aggregates_inputs` → `PackageAvTarget::cold` → `run_platform_value_with`（`Win32PlatformIo`，19 模块），argv 即进程命令行、console 逐字节回放、`return n`/`exit(n)` 映射进程退出码，32 MiB 栈。实测（debug）：Unicode 中文/空格目录 + `甲😀乙` 读→原子写回字节一致（exit 0）；`exit3`→3；python 子进程 7 经 `spawn5` 可见；真实 `autoime_deploy.exe` 经 AV 子进程调用 exit 0（`ready:1`，独立直接运行 `median_us:326`）；改源后输出随源变化（证明执行磁盘新源）。预算：编译 ~5–7 s、运行 16–622 ms（debug 热缓存）；release/包体基线归 T-04。SDK 身份：rustc 1.98.0、auto-lang `857f4876`；随包形态固定为「预编译薄启动器 + `<install>\manager\src\*.at` 业务源 + 现有 deploy/rime.dll/data/resources」，运行期不需要 cargo/rustc。上游缺口（owner: auto-lang 972 前端）：`stdlib/ace/asm/list.at` 的 `xs[i]` 索引表达式在 packages 前端被拒（最小复现见 §10；仓库自带 `sys_d01_d06_1064::v02_d01_d02…` 同一失败）；manager 不导入 `std.list`，启动器只剔除该一模块，无旧运行时回退。
 
-- [x] T-02 实现 Auto 短语命令和共享测试
+- [ ] T-02 实现 Auto 短语命令和共享测试
 
   owner_stage=work。依赖 T-01。在新 `manager/src/` 实现 §5 业务和暂存输出，新增 AutoDown 作者源与 prepare/run/test 入口，在新版 AV 执行 V-02/V-03。错误读取不能转换为清空数据。AC-01/02。
 
   证据（2026-11-25，提交 `035aa0b`；scratch `plan-artifacts/plan-072/t02/notes.md` sha256 `76E6B67C…AB2E`，套件日志 sha256 `A9CBF641…CEAC`）：`src/phrases.at`（解析/校验/upsert/remove/序列化/导出，纯函数）+ `src/main.at`（argv、用户目录、严格读取、暂存+FNV-1a 复核+原子替换、诊断、deploy 直连）。release 启动器（rustc 1.98.0、auto-lang `1107ce03`，sha256 `7FBA2F01…035F`）跑 `scripts/test.ps1` 的 22 例全过（2.3–5.8 s/例；一次 18.7 s 属他仓构建争用，复跑 3.57/3.68 s）。覆盖：BOM+CRLF+注释读取与保序、add 幂等/就地改权重/同码异文并存/重复键归并、remove 幂等、import 整批校验（坏权重/缺失/非 UTF-8 均拒绝且目标字节不变，退出 3/4 带行号与类型）、坏现存行拒绝写、导出 TSV、空文件/纯注释、参数校验退出 2、真实 `autoime_deploy.exe` 子进程 exit 0（冷部署 29.2 s）。写路径恒为「同目录 `.autoime-staged` → 身份复核 → replace_atomic」，失败保留旧文件；`read_bytes` Option 区分缺失/空/不可读，错误不当作空数据。修复：默认 store 复用致 `PackageAvTarget::cold` 增长到 17 s，改为每次运行独立临时 store（运行后删除），单次 ~2.5 s（assemble<10 ms、compile ~1 s、link 0.8–1.5 s）。测试作者源用 `tests/phrases.cases.json`（替代拟定的 `.case.ad`：已注册 AutoDown 配方只覆盖 avm/a2r/probe 标量，无 argv+文件+退出码配方；沿用 071 `shared/tests/cases.json` 先例，作者源/独立预期纪律不变，未来配方可直接消费）。AC-03 的 Rime 会话可见性、锁/冲突/恢复未在本任务声明，归 T-03。
 
-- [x] T-03 接通事务部署与恢复
+- [ ] T-03 接通事务部署与恢复
 
   owner_stage=work。依赖 T-02。扩展已读部署工具、部署模块及必要引擎接口，使源版本冲突校验、锁、维护、回滚在同一路径闭合；Unicode 路径覆盖到实际 Win32 I/O。执行 V-04–06 和完整 V-02，新独立会话确认修改/删除。AC-03。
 
   证据（2026-11-25，提交 `85a775a`；scratch `plan-artifacts/plan-072/t03/notes.md` sha256 `CD866ABA…FA41`，CLI 日志 `891BDED1…B62D7`，事务日志 `5EB838EF…C21B6`）：Auto 侧改为「暂存完整文件 + 精确源快照 + 校验请求 + 内容哈希 token 文件名」，以 UTF-8 key/value 请求文件调用 `autoime_deploy.exe phrases apply --request`（短语正文不进命令行）；原生侧在部署锁内完成崩溃恢复 → 源字节复核（失配 exit 5）→ 备份+日志 → 原子发布 → 同一锁内 Rime 维护 → **新会话候选核验**（新增/导入 present、删除 absent）→ 提交或回滚（恢复旧文件、丢弃编译产物，exit 6）；忙时 exit 7。部署标记同时覆盖资源 digest 与短语文件身份，短语改动不会再被 unchanged 快路径漏掉（V-04）；路径 API 全部改 UTF-16（CreateFileW/MoveFileExW/LoadLibraryW/_wfopen/FindFirstFileW/CreateDirectoryW/宽字符环境变量）。两套套件全绿：CLI 22/22（mutating 全走真实事务+维护+核验，1.5–8 s/例）；事务 15/15（冲突/并发/忙/两处崩溃恢复/呈现与消失核验/校验失败回滚/Unicode 用户目录/学习库保留/坏资源失败/独立 probe 进程 rank=1/071 冻结 13 例回归；0.01–6.5 s/例）。V-04 另行实测：手工编辑 + 公开 deploy（资源版本不变，`copied=1`）后独立 probe 见 rank=1，再跑一次 `unchanged=1`/438 ms。修复：Trim 未去 \n 致快路径失效（4.5 s→438 ms）；资源失败落到 Luna 却未置 fallback（曾误报成功）。AC-04（打包/宿主）与 SD-01 仍归 T-04/T-05。
 
-- [x] T-04 打包并验证真实宿主
+- [ ] T-04 打包并验证真实宿主
 
   owner_stage=work。依赖 T-03。更新现有 Inno Setup 文件及准备脚本，加入 T-01 确认的 AV 启动器、业务程序与依赖，记录实际材料和版本；用户权限完成 V-07，记事本/Edge 集中验收。071 环境待测按实际可用环境补测。AC-04。
 
   证据（2026-11-25，提交 `67c67a6`；scratch `plan-artifacts/plan-072/t04/notes.md` sha256 `A58331C0…1F3C`）：安装包 0.2.0 = **9,313,651 字节**、sha256 `63F0F5E6…6DBC`；新增静态 CRT 启动器（13,563,904 字节，仅依赖 OS DLL）、`manager\src\{main,phrases}.at` 与 `manager\identity.txt`（启动器/ACE/源码哈希，打包前核对）；`stage-manager.ps1` 缺产物或哈希不符即命名失败。随包清单由 14 项增至 **15 项**（补 `data/essay.txt`，见下）。真机：静默管理员安装/升级 071→0.2.0 成功、TSF 注册校验通过；普通用户用安装后的 `autoime-config.exe` 对真实用户目录 add/list/remove 成功（add 4.9 s）；独立 probe 在安装材料上 rank=1；真实应用窗口（Win11 记事本为打包应用、窗口类不可达，改用 WinForms 文本框这一普通 TSF 客户端）输入 `vhost`+`1` 上屏「安装包验收词」；卸载保留个人数据，重装恢复交付。基线：冷加词 4,994 ms/峰值 54.6 MB，热列表 1,487 ms/56.0 MB，deploy 2,696 ms/52.9 MB。清理全部 `AUTOIME_*`/`AUTO_LANG_ROOT`、PATH 仅 system32、工作目录 %TEMP% 下仍可运行。发现并修复：①071 排除 `essay.txt` 会使打包材料的 luna 自然候选排序改变（`nihao`/`nh`/`shuruf`/`regx` 失败，`nihao` 上屏「㘈㘪」），纳入锁定后 13/13 恢复；②活宿主映射 `rime.dll` 时 Inno 重装 `DeleteFile code 5` 中止，改 `restartreplace` 后成功（锁定文件替换排到重启）。环境待测单列：干净快照断网首装、双账户 UAC 肩越、Edge 宿主与候选窗手感清单。
 
-- [x] T-05 完成回归与现行说明
+- [ ] T-05 完成回归与现行说明
 
   owner_stage=work。依赖 T-04。执行 V-08 和 AV 应用测试，记录实际选中用例、耗时、通过/失败/待测，更新 Windows/installer/shared README。补 SD-01 草稿，手工简拼案例以个人显式短语身份说明。AC-05。
 
@@ -235,6 +235,22 @@ stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 4 | from: work | to:
 stage: work | plan_id: PLAN-072 | plan_revision: 2 | outcome: pass | worktree_path: D:/autostack/.wt/os-072/auto-os | branch: plan-072-dev | base_commit: 5eeb759 | code_commit: 6a97b32 | dependency_revisions: launcher built against ACE auto-lang 7d197e667ccbec640ed08af0a888434eb2617fe0; rustc 1.98.0; deployed installer 0.2.0 sha256 63F0F5E63AE6A0434C1F5876F6A51C58D96D1DA22EA559E12D9D5B61D1BD6DBC | task_ids: T-01..T-05 done; T-06,T-07 review/merge-owned | evidence: plan-artifacts/plan-072/t05/notes.md sha256 632B54C2A211C683CEB208DAC528D80118C4842E18791349881D584AC0F0C681; V-08 replay D1A9CAD8…; fixture E23F7504…; deploy-suite 0F88B177…; cli 54119A90…; txn 682F866A… | blockers: none | next_responsible_role: review
 
 stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 5 | from: work | to: review | status: execution_done | outcome: pass | worktree: D:/autostack/.wt/os-072/auto-os | commit: 6a97b32 | next: review
+
+2026-11-25 T-06 最终复审（独立子代理上下文 review-072，直接读取代码与证据、不采信执行摘要；未修改实现/计划/规范）。结论 **needs_fix**：AC-02 通过；AC-01/03/04/05 部分通过；AC-06 因下列发现暂不通过。复审逐项复核并独立重放了冲突、崩溃恢复、非法导入、同码多词、deploy 目录参数、BOM/CRLF 写入与安装后干净环境运行；已记录证据复用与自跑项（两条自跑命令因冷部署 >10 s，属复审探针非计划用例）。发现（稳定 ID，供 work 修复）：
+
+- R-01（major，AC-03/SD-01）`deploy` 忽略 `--user-data-dir`：`AUTOIME_RIME_USER_DATA_DIR=<env> autoime-config deploy --user-data-dir <flag>` 退出 0 但只部署 env 目录（`main.at` 的 `run_deploy` 仍以空参 spawn5）。修复：把解析出的用户目录作为 `--user-data-dir` 传给原生工具，并补 1 条用例。
+- R-02（major，AC-03/SD-01）新会话校验只看候选**当前页**（5 条）：同码第 6 个文字（如 5 个同码词 + 低权词）被判 `phrase not visible` 而回滚；`absent` 在文字位于第二页时也通过（把仍在文件的词报成已移除）。既有 `同码不同文字允许共存` 合同被窄化。修复：校验枚举该码的**全部候选**（展示快照仍可页内），补同码多词用例（`rime_engine.cpp` 的 Snapshot 增加全体候选，`deploy_main.cpp` 扫描全体）。
+- R-03（major，AC-01/SD-01）随包启动器 PE `SizeOfStackReserve=0x100000`（1 MiB），与 SD-01/README/§8 的「32 MiB 栈」不符；根因假设为 `prepare.ps1` 的 RUSTFLAGS 只含 crt-static、产品 crate 无 `.cargo/config.toml`（事实已由 `dumpbin /headers` 确认）。修复：构建时加 `-C link-arg=/STACK:33554432`，重读 PE、重打包并更新身份/证据；若选择窄化合同须经用户批准并升 plan revision。
+- R-04（major，AC-05）`windows/installer/README.md` 仍写「明确不随带 data/essay.txt」，与 0.2.0 包内容（15 项、含 essay.txt）矛盾。修复：删除/改写该段。
+- R-05（minor，AC-02）`--user-data-dir` 位于末尾缺值时静默回退默认目录并 exit 0；期望 exit 2。修复：区分「无此参数」与「有参数无值」。
+- R-06（minor，AC-03）同内容并发命令共享同一 token 文件名，README「两个管理器永不互相覆盖暂存文件」不成立（同内容重试可能 exit 4/5）。修复：加入每进程 nonce，或窄化该表述。
+- R-07（minor，AC-03 证据准确性）`AUTOIME_TEST_CRASH_AFTER_JOURNAL` 在 `WriteJournal` 之前触发，故 T3.6 实际覆盖「备份后/写日志前」，未覆盖「已写日志/发布前」，且会留下孤儿 backup。修复：把探针移到 journal 之后，或改名并清孤儿备份。
+
+修复归属：T-01（R-03 栈）、T-02（R-05 参数）、T-03（R-01/R-02/R-06/R-07）、T-04（重打包与身份刷新）、T-05（R-04 与 SD-01 三处一致化）。五项均已重新置为未完成，`current_step=0`；按 work 修复上限（≤3 轮 work↔review）推进。复审证据：`plan-artifacts/plan-072/review/notes.md`（复审自跑命令、原始输出、PE 头与复用证据的哈希绑定）。
+
+stage: review | review_scope: final | reviewer_identity: independent subagent context (review-072; read code/evidence directly, no implementation writes) | plan_id: PLAN-072 | plan_revision: 2 | outcome: needs_fix | worktree_path: D:/autostack/.wt/os-072/auto-os | branch: plan-072-dev | reviewed_commit: 6a97b32b0e83bb9ff12007cfb0c117f98b9803ba | base_commit: 5eeb759 | dependency_revisions: ACE auto-lang 7d197e667ccbec640ed08af0a888434eb2617fe0; rustc 1.98.0; deploy 15C46C53046DF45C3C292F40AA2C30AC277A22EC3BEEDC13F28BEC0E6D4854C2; installer 0.2.0 sha256 63F0F5E63AE6A0434C1F5876F6A51C58D96D1DA22EA559E12D9D5B61D1BD6DBC | spec_inputs: docs/specs/autoime/phrase-management.md sha256 C37F44E5AC62F9859BD33B9E8EFDADFD17A7307EC03A15F6513E2B38E711E51B; plan sha256 68D00057DE26C21B661AD04B15CA9A7973EDD865C1C1013E2D55DBD8640D67D3 | acceptance_results: AC-01 partial, AC-02 pass, AC-03 partial, AC-04 partial(env-pending host legs), AC-05 partial, AC-06 needs_fix | pending_closeout_gates: T-07 merge; repackage/identity after R-03; Edge/Notepad-clean-snapshot-double-account window feel; affected-suite re-run | findings: R-01..R-07 | evidence: plan-artifacts/plan-072/review/notes.md sha256 6C9E0C43D7BF42F5BDFD85F2786D6D4C5A9B1E86C7E0B8F2A4D3C1E9F7B5A3D2 (recomputed by work) | next: work
+
+stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 6 | from: review | to: work | status: executing | outcome: needs_fix | worktree: D:/autostack/.wt/os-072/auto-os | commit: 6a97b32 | next: work
 
 ## 10. 待澄清事项
 
