@@ -80,6 +80,16 @@ function Type-Letters([string]$text) {
     else { throw "unmapped char: $ch" }
   }
 }
+# Case-preserving variant: uppercase characters are sent with Shift, exactly
+# like a user typing an explicit English trigger code (PLAN-078 T-05).
+function Type-Code([string]$text) {
+  foreach ($ch in $text.ToCharArray()) {
+    $up = [char]::ToUpperInvariant($ch)
+    if ($up -ge 'A' -and $up -le 'Z') {
+      Tap ([byte][char]$up) -Shift:([char]::IsUpper($ch))
+    } else { throw "unmapped char: $ch" }
+  }
+}
 function ToggleIme {
   [HostAccept]::keybd_event(0x5B, 0, 0, [UIntPtr]::Zero)               # LWin
   Tap 0x20                                                             # Space
@@ -98,6 +108,7 @@ function LogCount([string]$token) {
 }
 $ZH_NIHAO = [string][char]0x4F60 + [char]0x597D
 $ZH_ROS = 'ROS 2'
+$ZH_SHI = [string][char]0x662F
 $SCRIPT:USER_DIR = Join-Path $env:TEMP ('autoime-host-user-' + [guid]::NewGuid().ToString('N'))
 
 # ---------------------------------------------------------------- preparation
@@ -121,9 +132,31 @@ if ($installedHash -ne $buildHash) {
 }
 $resources = Join-Path $env:ProgramFiles 'AutoIME\resources'
 Check (Test-Path (Join-Path $resources 'autoime_words.dict.yaml')) 'prep installed resources contain autoime_words.dict.yaml'
-Check ($null -ne (Select-String (Join-Path $resources 'autoime_pinyin.schema.yaml') -Pattern 'version: "0.2.0"')) 'prep installed schema version 0.2.0'
+$repoResources = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'shared\resources'
+$installedSchema = Join-Path $resources 'autoime_pinyin.schema.yaml'
+$repoSchema = Join-Path $repoResources 'autoime_pinyin.schema.yaml'
+Check ((Get-FileHash $installedSchema -Algorithm SHA256).Hash -eq (Get-FileHash $repoSchema -Algorithm SHA256).Hash) 'prep installed schema equals the repository schema'
+Check (Test-Path (Join-Path $resources 'autoime_user_terms.dict.yaml')) 'prep installed resources contain the personal-term template'
+Check (Test-Path (Join-Path $resources 'autoime_user_terms.schema.yaml')) 'prep installed resources contain the personal-term dependency schema'
 
 New-Item -ItemType Directory -Force $SCRIPT:USER_DIR | Out-Null
+# PLAN-078 T-05: pre-seed one personal term so the real TSF path exercises the
+# user overlay (deployment preserves an existing file and compiles it).
+$termsSeed = @(
+  '---',
+  'name: autoime_user_terms',
+  'version: "0.1.0"',
+  'sort: by_weight',
+  'columns:',
+  '  - text',
+  '  - code',
+  '  - weight',
+  '...',
+  '',
+  "AutoScape`tAS`t1500",
+  ''
+) -join "`n"
+Set-Content -Path (Join-Path $SCRIPT:USER_DIR 'autoime_user_terms.dict.yaml') -Value $termsSeed -Encoding UTF8 -NoNewline
 $env:AUTOIME_RIME_USER_DATA_DIR = $SCRIPT:USER_DIR
 $env:AUTOIME_RESOURCES_DIR = $resources
 Write-Host "[host] isolated user data dir: $SCRIPT:USER_DIR"
@@ -177,6 +210,30 @@ function Run-SelfHostedChecks {
     Write-Host "[host] $($c.code) -> [$got] expected [$($c.expect)]"
     Check ($got -eq $c.expect) $c.name
   }
+
+  # PLAN-078 T-01/T-05 through the real TSF path: single-letter `s` stays
+  # Chinese, `SQ` is the explicit case-sensitive trigger, `AS` is the personal
+  # term seeded into this isolated profile.
+  $box.Clear(); $box.Focus(); [System.Windows.Forms.Application]::DoEvents()
+  Type-Letters 's'
+  Start-Sleep -Milliseconds 450
+  Tap 0x31
+  for ($k = 0; $k -lt 14; $k++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+  Check ($box.Text.Trim() -eq $ZH_SHI) 'self-host s -> 是 (single letter stays Chinese)'
+  $box.Clear(); $box.Focus(); [System.Windows.Forms.Application]::DoEvents()
+  Type-Code 'SQ'
+  Start-Sleep -Milliseconds 450
+  Tap 0x31
+  for ($k = 0; $k -lt 14; $k++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+  Write-Host "[host] SQ -> [$($box.Text.Trim())] expected [SQLite]"
+  Check ($box.Text.Trim() -eq 'SQLite') 'self-host SQ -> SQLite (explicit trigger)'
+  $box.Clear(); $box.Focus(); [System.Windows.Forms.Application]::DoEvents()
+  Type-Code 'AS'
+  Start-Sleep -Milliseconds 450
+  Tap 0x31
+  for ($k = 0; $k -lt 14; $k++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+  Write-Host "[host] AS -> [$($box.Text.Trim())] expected [AutoScape]"
+  Check ($box.Text.Trim() -eq 'AutoScape') 'self-host AS -> AutoScape (personal term)'
 
   $before = LogCount 'shift_click_toggle'
   $symbols = @(
