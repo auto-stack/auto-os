@@ -59,6 +59,8 @@ use app.terms.remove_term
 use app.terms.export_terms
 use app.terms.term_line
 use app.terms.term_code
+use app.terms.term_is_placeholder
+use app.terms.placeholder_code
 use app.terms.take_term_at
 use app.terms.terms_count
 
@@ -624,7 +626,11 @@ fn print_term_rows(terms List<Term>, i int, source Str) int {
     if (i >= terms.len()) {
         return 0
     }
-    say(term_line(terms, i) + "\t" + source)
+    // The shipped placeholder keeps an empty table compilable; it is not user
+    // data and is hidden from the listing.
+    if (term_is_placeholder(terms, i) == false) {
+        say(term_line(terms, i) + "\t" + source)
+    }
     return print_term_rows(terms, i + 1, source)
 }
 
@@ -733,6 +739,9 @@ fn merge_terms(rest List<Term>, terms List<Term>, state List<int>, i int) List<T
         return terms
     }
     let t = take_term_at(rest, i)
+    if (t.code == placeholder_code()) {
+        return merge_terms(rest, terms, state, i + 1)
+    }
     let next = upsert_terms(terms, t.code.clone(), t.text.clone(), t.weight, state)
     return merge_terms(rest, next, state, i + 1)
 }
@@ -813,6 +822,9 @@ fn run_terms_cmd() int {
                         if (valid_term_code(code.clone()) == false) {
                             return fail(3, "--code must be 2..=32 ASCII letters (case-sensitive)")
                         }
+                        if (code == placeholder_code()) {
+                            return fail(3, "--code is reserved for the shipped placeholder")
+                        }
                         if (valid_text(text.clone()) == false) {
                             return fail(3, "--text must be 1..=1024 scalars without TAB/CR/LF/NUL")
                         }
@@ -837,6 +849,9 @@ fn run_terms_cmd() int {
                     Some(text) -> {
                         if (valid_term_code(code.clone()) == false) {
                             return fail(3, "--code must be 2..=32 ASCII letters (case-sensitive)")
+                        }
+                        if (code == placeholder_code()) {
+                            return fail(3, "--code is reserved for the shipped placeholder")
                         }
                         if (valid_text(text.clone()) == false) {
                             return fail(3, "--text must be 1..=1024 scalars without TAB/CR/LF/NUL")

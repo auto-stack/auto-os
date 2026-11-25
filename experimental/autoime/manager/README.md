@@ -97,6 +97,13 @@ trigger codes.
   validates the whole batch first and refuses it atomically.
 - Personal entries are queried before the built-in alias table, so a personal
   code overrides a built-in trigger.
+- The shipped template ends with one inert placeholder row (code of 32 `z`,
+  text `AutoIME`, weight 1): librime cannot compile a table with zero entries.
+  `list`/`export` hide it, `add`/`remove` refuse its code, and removing the last
+  personal term re-emits it automatically.
+- Every mutation runs a deployment whose identity covers the terms file bytes,
+  so a change invalidates the "resources unchanged" fast path and recompiles the
+  table; without that, an added term would not take effect in later sessions.
 
 Exit status is the same as phrases: 0 ok (including idempotent no-ops), 2 usage,
 3 invalid data, 4 I/O, 5 conflict, 6 deploy failure. Diagnostics never echo

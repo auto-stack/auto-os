@@ -91,6 +91,37 @@ fn scan_code(s Str, i int) int {
     return 0
 }
 
+// ---------------------------------------------------------------------------
+// Shipped placeholder
+//
+// librime cannot compile a table with zero entries, so the template carries one
+// inert row (code of 32 z, text AutoIME, weight 1). The manager hides it from
+// list/export, refuses to add or remove it, and re-emits it whenever the user
+// removes the last personal term.
+// ---------------------------------------------------------------------------
+
+pub fn placeholder_code() Str {
+    return "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+}
+
+pub fn placeholder_text() Str {
+    return "AutoIME"
+}
+
+pub fn is_placeholder(t Term) bool {
+    if (t.code == placeholder_code()) {
+        if (t.text == placeholder_text()) {
+            return true
+        }
+    }
+    return false
+}
+
+pub fn term_is_placeholder(xs List<Term>, i int) bool {
+    let t = take_term(xs, i)
+    return is_placeholder(t)
+}
+
 /// A trigger code is 2..=32 ASCII letters; case is significant.
 pub fn valid_term_code(s Str) bool {
     if (s.len() < 2 || s.len() > 32) {
@@ -341,21 +372,34 @@ fn header() Str {
     return s
 }
 
-/// Canonical file text: fixed header + one row per term (source order).
+/// Canonical file text: fixed header + one row per term (source order). An
+/// otherwise empty table keeps the shipped placeholder row so it compiles.
 pub fn serialize_terms(terms List<Term>) Str {
+    let count = terms.len()
     let out = List<Str>.new()
     let d = rows_walk(terms, out, 0)
-    if (out.len() == 0) {
-        return header()
+    if (count == 0) {
+        out.push(placeholder_text() + "\t" + placeholder_code() + "\t1")
     }
     let body = join_walk(out, 0, "")
     return header() + body + "\n"
 }
 
-/// Export rows only (TSV, LF after each row).
+fn export_walk(terms List<Term>, out List<Str>, i int) int {
+    if (i >= terms.len()) {
+        return 0
+    }
+    if (term_is_placeholder(terms, i) == false) {
+        out.push(term_line(terms, i))
+    }
+    return export_walk(terms, out, i + 1)
+}
+
+/// Export rows only (TSV, LF after each row); the shipped placeholder is not
+/// user data and is never exported.
 pub fn export_terms(terms List<Term>) Str {
     let out = List<Str>.new()
-    let d = rows_walk(terms, out, 0)
+    let d = export_walk(terms, out, 0)
     if (out.len() == 0) {
         return ""
     }

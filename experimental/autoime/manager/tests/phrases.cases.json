@@ -404,6 +404,22 @@
         { "args": ["terms", "import", "--file", "data/import.tsv"], "exit": 3, "stderr_has": ["bad_weight"] }
       ],
       "final": [{ "path": "data/autoime_user_terms.dict.yaml", "text": "# AutoIME personal English terms (PLAN-078 T-05).\n# Managed by `autoime-config terms`; rows are <text><TAB><code><TAB><weight>.\n# Codes are 2..=32 ASCII letters and case-sensitive (AS != as).\n---\nname: autoime_user_terms\nversion: \"0.1.0\"\nsort: by_weight\ncolumns:\n  - text\n  - code\n  - weight\n...\nAutoScape\tAS\t1000\n" }]
+    },
+    {
+      "id": "T-05-add-rejects-reserved-code",
+      "files": [],
+      "steps": [
+        { "args": ["terms", "add", "--code", "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", "--text", "AutoIME"], "exit": 3, "stderr_has": ["reserved"] }
+      ],
+      "final": []
+    },
+    {
+      "id": "T-05-remove-last-keeps-placeholder",
+      "files": [{ "path": "data/autoime_user_terms.dict.yaml", "text": "# AutoIME personal English terms (PLAN-078 T-05).\n# Managed by `autoime-config terms`; rows are <text><TAB><code><TAB><weight>.\n# Codes are 2..=32 ASCII letters and case-sensitive (AS != as).\n---\nname: autoime_user_terms\nversion: \"0.1.0\"\nsort: by_weight\ncolumns:\n  - text\n  - code\n  - weight\n...\nAutoScape\tAS\t1000\n" }],
+      "steps": [
+        { "args": ["terms", "remove", "--code", "AS", "--text", "AutoScape"], "exit": 0 }
+      ],
+      "final": [{ "path": "data/autoime_user_terms.dict.yaml", "text": "# AutoIME personal English terms (PLAN-078 T-05).\n# Managed by `autoime-config terms`; rows are <text><TAB><code><TAB><weight>.\n# Codes are 2..=32 ASCII letters and case-sensitive (AS != as).\n---\nname: autoime_user_terms\nversion: \"0.1.0\"\nsort: by_weight\ncolumns:\n  - text\n  - code\n  - weight\n...\nAutoIME\tzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\t1\n" }]
     }
   ]
 }

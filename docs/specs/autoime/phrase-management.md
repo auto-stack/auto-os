@@ -61,8 +61,15 @@ autoime-config deploy         [--user-data-dir D]
 
 - 数据文件：`<user-data-dir>\autoime_user_terms.dict.yaml`，一个 Rime 表词库，
   由管理者（`autoime-config terms`）独占维护并规范化写回（固定头 + 每行一条）。
-  安装包只提供空模板；部署只在该文件缺失时复制模板，绝不用模板覆盖用户内容，
+  安装包只提供模板；部署只在该文件缺失时复制模板，绝不用模板覆盖用户内容，
   也不把它计入资源版本哈希。
+- **空表占位行**：librime 无法编译零条目的表，模板与「删除最后一条个人术语后」
+  的文件都保留一行占位（`AutoIME<TAB>zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz<TAB>1`）。
+  该保留码不可 add/remove、不出现在 `list`/`export`，用户数据为空时自动重新写入。
+- **重编译触发**：部署身份（`.autoime-phrase-version` 与 pending 标记）同时覆盖
+  `custom_phrase.txt` 与个人术语文件的字节；任一变化都会使「资源未变」快路径
+  失效并重新编译个人术语表。只写文件不重编译的旧行为会让新增术语在下次会话不
+  生效（2026-11-25 实测修复）。
 - 行格式：`<text><TAB><code><TAB><weight>`。`code` 为 2..=32 个 ASCII 字母，
   **逐字符区分大小写**（`AS` 与 `as` 是不同触发码）；`text` 1..=1024 标量，
   不含 TAB/CR/LF/NUL，保留大小写与空格；`weight` 1..=1000000，`add` 缺省 1000。

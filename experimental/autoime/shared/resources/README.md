@@ -129,6 +129,11 @@ the shared user dictionary」失败，改动后通过。
 由 `autoime-config terms` 独占维护，个人同码条目排在内置之前，可覆盖内置触发；
 模板只在该文件缺失时复制，不覆盖用户内容，也不计入资源版本哈希。
 
+模板末行是**占位行**（`AutoIME<TAB>32 个 z<TAB>1`）：librime 编译不了零条目的
+表，空模板会报 `dictionary 'autoime_user_terms' failed to compile`。管理者
+隐藏并保护该行，删除最后一条个人术语时自动重写；部署身份（短语版本标记）同时
+覆盖个人术语文件，任一变化都会触发重新编译（否则新增术语不生效）。
+
 验证：`shared/tests/en-admission.json` 20 例（新增 `SQ`/`SQLite` 命中与
 `Sqlite`/`sqlITE` 反例）；`shared/tests/user-terms.json` 8 例经
 `windows/ime/tests/run-t05.ps1`（CLI 写入 → 部署编译 → 真实引擎）全过。

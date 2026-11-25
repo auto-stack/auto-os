@@ -166,10 +166,26 @@ std::string PhraseMarkerPath(const std::string& dir) {
 }
 std::string PhrasePath(const std::string& dir) { return Join(dir, kPhrase); }
 
+// PLAN-078 T-05: personal data identity covers BOTH user-owned files. The
+// personal-terms table is compiled, so a changed terms file must invalidate the
+// "resources unchanged" fast path exactly like custom_phrase.txt does; without
+// this an added term was written but the deployed table stayed stale.
 std::string CurrentPhraseVersion(const std::string& user_dir) {
-  std::string data;
-  if (!ReadAll(PhrasePath(user_dir), &data)) return std::string();
-  return PhraseVersionOf(data);
+  std::string phrase;
+  std::string terms;
+  bool any = false;
+  std::string combined;
+  if (ReadAll(PhrasePath(user_dir), &phrase)) {
+    combined += phrase;
+    any = true;
+  }
+  if (ReadAll(Join(user_dir, kUserTerms), &terms)) {
+    combined += "\n--autoime-user-terms--\n";
+    combined += terms;
+    any = true;
+  }
+  if (!any) return std::string();
+  return PhraseVersionOf(combined);
 }
 
 // ---- phrase transaction journal ------------------------------------------

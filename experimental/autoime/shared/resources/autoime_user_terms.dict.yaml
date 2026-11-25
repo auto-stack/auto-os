@@ -13,6 +13,10 @@
 # by weight. Built-in terms live in autoime_en.dict.yaml (read-only) and are
 # listed separately by the manager; a personal entry with the same code ranks
 # first so it can override a built-in trigger.
+# The last row is the shipped PLACEHOLDER (code of 32 z, text AutoIME, weight 1):
+# librime cannot compile a table with zero entries, so an otherwise empty table
+# needs one inert row. `autoime-config terms` hides it from list/export, refuses
+# to add or remove it, and re-emits it when you remove your last personal term.
 ---
 name: autoime_user_terms
 version: "0.1.0"
@@ -22,3 +26,4 @@ columns:
   - code
   - weight
 ...
+AutoIME	zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz	1

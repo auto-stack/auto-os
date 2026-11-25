@@ -40,6 +40,8 @@ public static class HostAccept {
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
   [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
   [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  [DllImport("user32.dll")] public static extern IntPtr SetFocus(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern IntPtr GetFocus();
   [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
@@ -221,11 +223,33 @@ function Run-SelfHostedChecks {
   # window; otherwise keys could reach an unrelated application.
   function Type-IntoForm([string]$code, [byte]$label, [bool]$casePreserving = $false) {
     if (-not (Assert-Foreground $formHwnd 'self-host form')) { return $null }
+    # Foreground is not enough: the window may not own the keyboard focus, in
+    # which case keybd_event would reach whatever window does. Claim focus on
+    # our own text box (allowed inside this thread) and verify it.
+    $boxHwnd = $box.Handle
+    [void][HostAccept]::SetFocus($boxHwnd)
+    [System.Windows.Forms.Application]::DoEvents()
+    if ([HostAccept]::GetFocus() -ne $boxHwnd) {
+      Write-Host '[host] SAFETY: the test text box does not own keyboard focus; refusing to type'
+      Check $false 'self-host text box owns keyboard focus'
+      return $null
+    }
     [void]$box.Clear()
     [void]$box.Focus()
     [System.Windows.Forms.Application]::DoEvents()
-    if ($casePreserving) { Type-Code $code } else { Type-Letters $code }
+    # Re-assert foreground before EVERY key: other applications on this machine
+    # can steal the foreground mid-batch, and a leaked key would type into them.
+    foreach ($ch in $code.ToCharArray()) {
+      if (-not (Force-Foreground $formHwnd)) { return $null }
+      if ([HostAccept]::GetFocus() -ne $boxHwnd) { [void][HostAccept]::SetFocus($boxHwnd) }
+      $up = [char]::ToUpperInvariant($ch)
+      if ($up -ge 'A' -and $up -le 'Z') {
+        if ($casePreserving) { Tap ([byte][char]$up) -Shift:([char]::IsUpper($ch)) }
+        else { Tap ([byte][char]$up) }
+      } else { return $null }
+    }
     Start-Sleep -Milliseconds 420
+    if (-not (Force-Foreground $formHwnd)) { return $null }
     Tap $label
     for ($k = 0; $k -lt 14; $k++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
     return [string]$box.Text.Trim()
