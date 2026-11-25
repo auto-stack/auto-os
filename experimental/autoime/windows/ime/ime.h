@@ -159,6 +159,7 @@ class CTextService final : public ITfTextInputProcessor,
   uint64_t generation_ = 1;
   uint64_t candidate_version_ = 0;  // page version shown by the window
   size_t candidate_count_ = 0;      // candidates on that same page (T-06)
+  uint64_t last_engine_retry_ms_ = 0;  // shared-engine reconnect rate (T-03)
   bool engine_composing_ = false;
   bool ascii_mode_ = false;
 };

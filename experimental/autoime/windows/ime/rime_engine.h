@@ -11,6 +11,7 @@
 #define AUTOIME_RIME_ENGINE_H_
 
 #include <atomic>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -18,6 +19,7 @@
 
 #include <windows.h>
 
+#include "../engine/engine_client.h"
 #include "../probe/rime_api.h"
 
 class RimeEngine {
@@ -48,6 +50,28 @@ class RimeEngine {
 
   // Directory of the AutoIME DLL/EXE (used to locate <dir>\resources).
   void SetModuleDir(const std::string& module_dir) { module_dir_ = module_dir; }
+  // PLAN-078 T-03: shared-engine client mode. The per-user autoime_engine.exe
+  // owns librime and the user dictionary; this adapter forwards every session
+  // operation over the local pipe and never loads rime.dll or opens the user
+  // database. EnsureReady/StartAsync then mean "connect, or start the owner and
+  // connect"; a failed owner leaves the engine not-ready (keyboard pass-through)
+  // and is retried on the next attempt, never falling back to an in-process
+  // dictionary owner.
+  void SetRemote(bool remote) { remote_ = remote; }
+  bool remote() const { return remote_; }
+  // Owner executable override (default <module_dir>\autoime_engine.exe).
+  void SetEngineExe(const std::string& path) { engine_exe_override_ = path; }
+  // Instance suffix for the per-user pipe/mutex (isolated tests and staged
+  // upgrades). Empty means the default owner.
+  void SetRemoteInstance(const std::string& instance) {
+    remote_instance_ = instance;
+  }
+  // Gracefully stops the connected owner (install/upgrade, tests). Other hosts
+  // reconnect to the next owner; learnings are finalized first.
+  bool ShutdownOwner(std::string* error);
+  // PLAN-078 T-02 confirmation contract, forwarded to the owner.
+  bool ConfirmCommit(uintptr_t session);
+  bool ForgetCommit(uintptr_t session, const std::string& text_utf8);
   // Explicit overrides (headless deploy tool / tests).
   void SetPaths(const std::string& resources_dir,
                 const std::string& user_data_dir) {
@@ -58,6 +82,9 @@ class RimeEngine {
   // Loads rime.dll, deploys and initializes once. Safe to call repeatedly;
   // returns false with a diagnosable message when the engine is unusable.
   bool EnsureReady(std::string* error);
+  // Re-runs resource deployment in this process (owner-side reload). Only used
+  // by the owner; sessions are discarded.
+  bool Redeploy(std::string* error);
   // Initialization/deployment on a worker thread (TSF activation path).
   void StartAsync();
   // Joins the worker and finalizes the engine (process teardown).
@@ -108,6 +135,13 @@ class RimeEngine {
   bool RollbackResources();
   static std::string EnvOr(const char* env, const std::string& fallback);
 
+  // Shared-engine client helpers (PLAN-078 T-03).
+  bool EnsureRemoteReady(std::string* error);
+  bool ResolvePaths(std::string* error);
+  bool ResolveOwnerExe(std::string* path);
+  bool StartOwner(const std::string& exe, std::string* error);
+  bool RemoteFailed(const std::string& what, const std::string& error);
+
   std::mutex init_mutex_;
   std::atomic<bool> ready_{false};
   std::atomic<bool> disabled_{false};
@@ -129,6 +163,14 @@ class RimeEngine {
   std::string schema_override_;
   std::string deployment_version_;
   std::string deployment_detail_;
+  // Shared-engine state (PLAN-078 T-03).
+  bool remote_ = false;
+  std::string engine_exe_override_;
+  std::string remote_instance_;
+  std::string owner_exe_;
+  std::unique_ptr<autoime::EngineClient> client_;
+  std::mutex start_mutex_;
+  std::mutex client_mutex_;
 };
 
 #endif  // AUTOIME_RIME_ENGINE_H_

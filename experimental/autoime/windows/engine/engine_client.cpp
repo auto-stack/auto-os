@@ -52,20 +52,32 @@ bool CurrentUserSidString(std::string* sid, std::string* error) {
   return TokenUserSid(sid, error);
 }
 
-bool CurrentUserPipeName(std::wstring* name, std::string* error) {
+bool UserPipeName(const std::string& instance, std::wstring* name,
+                  std::string* error) {
   std::string sid;
   if (!TokenUserSid(&sid, error)) return false;
   std::wstring wide(sid.begin(), sid.end());
   *name = ipc::kPipePrefix + wide;
+  if (!instance.empty()) *name += L"-" + std::wstring(instance.begin(), instance.end());
   return true;
 }
 
-bool CurrentUserMutexName(std::wstring* name, std::string* error) {
+bool UserMutexName(const std::string& instance, std::wstring* name,
+                   std::string* error) {
   std::string sid;
   if (!TokenUserSid(&sid, error)) return false;
   std::wstring wide(sid.begin(), sid.end());
   *name = ipc::kMutexPrefix + wide;
+  if (!instance.empty()) *name += L"." + std::wstring(instance.begin(), instance.end());
   return true;
+}
+
+bool CurrentUserPipeName(std::wstring* name, std::string* error) {
+  return UserPipeName(std::string(), name, error);
+}
+
+bool CurrentUserMutexName(std::wstring* name, std::string* error) {
+  return UserMutexName(std::string(), name, error);
 }
 
 EngineClient::~EngineClient() { Close(); }
@@ -179,8 +191,9 @@ bool EngineClient::Hello(std::string* error) {
   if (!Transact(ipc::Op::kHello, 0, out.data(), &reply, error)) return false;
   ipc::Reader in(reply.data(), reply.size());
   int32_t ok = 0;
-  std::string version, resources;
-  if (!in.I32(&ok) || !in.Str(&version) || !in.Str(&resources)) {
+  std::string version, resources, user_dir;
+  if (!in.I32(&ok) || !in.Str(&version) || !in.Str(&resources) ||
+      !in.Str(&user_dir)) {
     *error = "malformed hello reply";
     return false;
   }
@@ -191,6 +204,7 @@ bool EngineClient::Hello(std::string* error) {
   }
   engine_version_ = version;
   resources_version_ = resources;
+  user_data_dir_ = user_dir;
   server_protocol_ = ipc::kProtocolVersion;
   return true;
 }
@@ -229,8 +243,13 @@ bool EngineClient::Key(uint64_t session, int keysym, int modifiers,
   if (!Transact(ipc::Op::kKey, session, out.data(), &reply, error)) return false;
   ipc::Reader in(reply.data(), reply.size());
   int32_t value = 0;
-  if (!in.I32(&value)) {
+  uint8_t session_ok = 0;
+  if (!in.I32(&value) || !in.U8(&session_ok)) {
     *error = "malformed key reply";
+    return false;
+  }
+  if (session_ok == 0) {
+    *error = "engine session no longer exists";
     return false;
   }
   *consumed = value != 0;
@@ -256,6 +275,11 @@ bool EngineClient::Context(uint64_t session, RemoteSnapshot* snapshot,
   }
   snapshot->is_composing = (flags & ipc::kSnapComposing) != 0;
   snapshot->is_last_page = (flags & ipc::kSnapLastPage) != 0;
+  snapshot->session_ok = (flags & ipc::kSnapSessionOk) != 0;
+  if (!snapshot->session_ok) {
+    *error = "engine session no longer exists";
+    return false;
+  }
   snapshot->candidates.clear();
   snapshot->labels.clear();
   snapshot->comments.clear();
@@ -389,6 +413,28 @@ bool EngineClient::Shutdown(std::string* error) {
   const bool ok = Transact(ipc::Op::kShutdown, 0, std::string(), &reply, error);
   Close();
   return ok;
+}
+
+bool EngineClient::Deploy(const std::string& resources_dir,
+                          const std::string& user_data_dir,
+                          DeployResult* result, std::string* error) {
+  ipc::Writer out;
+  out.Str(resources_dir);
+  out.Str(user_data_dir);
+  std::string reply;
+  if (!Transact(ipc::Op::kDeploy, 0, out.data(), &reply, error)) return false;
+  ipc::Reader in(reply.data(), reply.size());
+  int32_t ok = 0, fallback = 0, disabled = 0;
+  if (!in.I32(&ok) || !in.I32(&fallback) || !in.I32(&disabled) ||
+      !in.Str(&result->schema) || !in.Str(&result->version) ||
+      !in.Str(&result->detail) || !in.Str(&result->error)) {
+    *error = "malformed deploy reply";
+    return false;
+  }
+  result->ok = ok != 0;
+  result->fallback = fallback != 0;
+  result->disabled = disabled != 0;
+  return true;
 }
 
 }  // namespace autoime

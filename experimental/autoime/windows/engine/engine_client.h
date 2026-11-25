@@ -30,6 +30,8 @@ struct RemoteSnapshot {
   int highlighted = 0;
   int page_no = 0;
   bool is_last_page = true;
+  // False when the owner no longer holds this session (redeploy/restart).
+  bool session_ok = true;
   std::string select_keys;
   uint64_t version = 0;
   std::string commit_preview_utf8;
@@ -41,6 +43,12 @@ struct RemoteSnapshot {
 bool CurrentUserSidString(std::string* sid, std::string* error);
 bool CurrentUserPipeName(std::wstring* name, std::string* error);
 bool CurrentUserMutexName(std::wstring* name, std::string* error);
+// Per-user names with an explicit instance suffix (tests, side-by-side
+// versions). An empty instance is the default owner.
+bool UserPipeName(const std::string& instance, std::wstring* name,
+                  std::string* error);
+bool UserMutexName(const std::string& instance, std::wstring* name,
+                   std::string* error);
 
 class EngineClient {
  public:
@@ -59,6 +67,7 @@ class EngineClient {
   uint16_t server_protocol() const { return server_protocol_; }
   const std::string& engine_version() const { return engine_version_; }
   const std::string& resources_version() const { return resources_version_; }
+  const std::string& user_data_dir() const { return user_data_dir_; }
 
   bool Hello(std::string* error);
   bool CreateSession(uint64_t* session, std::string* error);
@@ -80,6 +89,19 @@ class EngineClient {
   bool Confirm(uint64_t session, std::string* error);
   bool Forget(uint64_t session, const std::string& code,
               const std::string& text_utf8, std::string* error);
+  // Asks the owner to redeploy resources for `message.user_data_dir`. Returns
+  // false when the owner is unreachable (caller may deploy in-process).
+  struct DeployResult {
+    bool ok = false;
+    bool fallback = false;
+    bool disabled = false;
+    std::string schema;
+    std::string version;
+    std::string detail;
+    std::string error;
+  };
+  bool Deploy(const std::string& resources_dir, const std::string& user_data_dir,
+              DeployResult* result, std::string* error);
   bool Ping(uint64_t* server_ms, std::string* error);
   bool Shutdown(std::string* error);
 
@@ -91,6 +113,7 @@ class EngineClient {
   uint16_t server_protocol_ = 0;
   std::string engine_version_;
   std::string resources_version_;
+  std::string user_data_dir_;
 };
 
 }  // namespace autoime

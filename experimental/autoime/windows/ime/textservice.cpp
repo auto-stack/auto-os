@@ -146,10 +146,26 @@ void CTextService::UnadviseKeyEventSink() {
 
 bool CTextService::EnsureEngine() {
   diag::Init();
-  // Deployment/licensing happens on the worker started at activation; until it
-  // finishes every key passes through (PLAN-070 T-04: first deploy is not the
-  // first key).
-  if (!engine_.ready() || engine_.disabled()) return false;
+  // Demanding work happens in the per-user engine owner; this adapter only
+  // connects. Until the owner is reachable every key passes through (PLAN-070
+  // T-04: first deploy is not the first key).
+  if (!engine_.ready() || engine_.disabled()) {
+    // PLAN-078 T-03: a lost/absent owner is retried on demand (bounded rate),
+    // and the dead session is dropped so the reconnect creates a new one.
+    if (engine_.remote() && !engine_.disabled()) {
+      if (rime_session_) {
+        engine_.DestroySession(rime_session_);
+        rime_session_ = 0;
+        engine_composing_ = false;
+      }
+      const uint64_t now = GetTickCount64();
+      if (now - last_engine_retry_ms_ >= 2000) {
+        last_engine_retry_ms_ = now;
+        engine_.StartAsync();
+      }
+    }
+    return false;
+  }
   if (rime_session_ == 0) {
     rime_session_ = engine_.CreateSession();
     if (rime_session_) {
@@ -179,6 +195,8 @@ STDMETHODIMP CTextService::Activate(ITfThreadMgr* ptim, TfClientId tid) {
     const size_t slash = module_dir.find_last_of("\\/");
     if (slash != std::string::npos) module_dir.resize(slash);
     engine_.SetModuleDir(module_dir);
+    // PLAN-078 T-03: the per-user owner process is the only dictionary owner.
+    engine_.SetRemote(true);
     engine_.StartAsync();
   }
   candidate_wnd_.SetSelectHandler(
@@ -343,6 +361,14 @@ bool CTextService::ProcessKey(int keysym, int rime_modifiers) {
   QueryPerformanceCounter(&start);
   const bool consumed =
       engine_.ProcessKey(rime_session_, keysym, rime_modifiers);
+  if (!engine_.ready()) {
+    // PLAN-078 T-03: the owner disappeared mid-composition. Restore the
+    // document to the text that existed before the composition instead of
+    // leaving a pre-edit the host can no longer complete.
+    diag::Event("engine", "lost_while_composing");
+    if (composition_) CancelComposition();
+    return false;
+  }
   bool has_commit = false;
   const std::string commit = engine_.TakeCommit(rime_session_, &has_commit);
   RimeEngine::Snapshot snap;
@@ -748,8 +774,17 @@ void CTextService::ApplyCompositionState(
       action == autoime::EditAction::kCommitThenCompose) {
     // Write the committed prefix exactly once; a leftover pre-edit opens a
     // fresh composition after it (partial commit).
-    if (FAILED(FinalizeComposition(pic, autoime::Utf8ToUtf16(commit_utf8))))
+    const HRESULT hr_commit =
+        FinalizeComposition(pic, autoime::Utf8ToUtf16(commit_utf8));
+    // PLAN-078 T-02/T-03 confirmation contract: the owner learned when the
+    // candidate was confirmed. Report a successful host edit, or compensate a
+    // failed one so the failed confirmation is not counted.
+    if (SUCCEEDED(hr_commit)) {
+      if (rime_session_) engine_.ConfirmCommit(rime_session_);
+    } else {
+      if (rime_session_) engine_.ForgetCommit(rime_session_, commit_utf8);
       return;
+    }
     if (action == autoime::EditAction::kCommit) return;
   }
   const std::wstring preedit = autoime::Utf8ToUtf16(snap.preedit_utf8);

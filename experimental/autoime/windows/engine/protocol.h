@@ -50,6 +50,11 @@ enum class Op : uint16_t {
   // removed again (V-03 "宿主提交失败不计入").
   kConfirm,          // client: {}; server: {i32 ok}
   kForget,           // client: {str code, str text}; server: {i32 ok}
+  // Owner-side redeploy (install/upgrade and manager transactions): a second
+  // process must not replace files the owner has mapped.
+  kDeploy,           // client: {str resources_dir, str user_data_dir}
+                     // server: {i32 ok, i32 fallback, i32 disabled, str schema,
+                     //          str version, str detail, str error}
 };
 
 #pragma pack(push, 1)
@@ -68,6 +73,9 @@ static_assert(sizeof(Header) == 24, "unexpected IPC header padding");
 // Snapshot wire flags.
 constexpr uint8_t kSnapComposing = 1u << 0;
 constexpr uint8_t kSnapLastPage = 1u << 1;
+// The owner still knows this session. False after an owner-side redeploy
+// finalized every session; the client must recreate its session.
+constexpr uint8_t kSnapSessionOk = 1u << 2;
 
 class Writer {
  public:

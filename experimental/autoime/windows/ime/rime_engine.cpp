@@ -51,6 +51,17 @@ std::wstring Utf8ToUtf16(const std::string& utf8) {
   return out;
 }
 
+std::string Utf16ToUtf8(const std::wstring& wide) {
+  if (wide.empty()) return std::string();
+  const int n = WideCharToMultiByte(CP_UTF8, 0, wide.c_str(),
+                                    static_cast<int>(wide.size()), nullptr, 0,
+                                    nullptr, nullptr);
+  std::string out(static_cast<size_t>(n), char(0));
+  WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), static_cast<int>(wide.size()),
+                      &out[0], n, nullptr, nullptr);
+  return out;
+}
+
 }  // namespace
 
 uint64_t NextSnapshotVersion() {
@@ -239,6 +250,25 @@ RimeEngine::~RimeEngine() {
 }
 
 void RimeEngine::StartAsync() {
+  if (remote_) {
+    // PLAN-078 T-03: connecting to (or starting) the owner is retryable. A
+    // failed attempt leaves the engine not-ready so the host keeps typing and
+    // the next attempt can reconnect; the client never becomes an owner.
+    std::lock_guard<std::mutex> guard(start_mutex_);
+    if (worker_.joinable()) {
+      if (!finished_.load()) return;  // a previous attempt is still running
+      worker_.join();
+    }
+    started_.store(true);
+    finished_.store(false);
+    worker_ = std::thread([this] {
+      std::string error;
+      if (!EnsureReady(&error))
+        ImeLog("async shared-engine connect failed: %s", error.c_str());
+      finished_.store(true);
+    });
+    return;
+  }
   bool expected = false;
   if (!started_.compare_exchange_strong(expected, true)) return;
   worker_ = std::thread([this] {
@@ -249,6 +279,19 @@ void RimeEngine::StartAsync() {
 }
 
 void RimeEngine::Shutdown() {
+  if (remote_) {
+    // The owner is shared by every host of this user: disconnecting our client
+    // must not finalize it. Idle exit or an explicit owner shutdown owns that.
+    std::lock_guard<std::mutex> guard(client_mutex_);
+    if (client_) {
+      client_->Close();
+      client_.reset();
+    }
+    ready_.store(false);
+    finished_.store(true);
+    if (worker_.joinable()) worker_.join();
+    return;
+  }
   if (worker_.joinable()) worker_.join();
   std::lock_guard<std::mutex> guard(init_mutex_);
   FinalizeEngine();
@@ -256,6 +299,7 @@ void RimeEngine::Shutdown() {
 }
 
 bool RimeEngine::EnsureReady(std::string* error) {
+  if (remote_) return EnsureRemoteReady(error);
   std::lock_guard<std::mutex> guard(init_mutex_);
   if (finished_.load()) return ready_.load();
   if (!LoadDll(error)) {
@@ -338,7 +382,213 @@ bool RimeEngine::EnsureReady(std::string* error) {
   return ready_.load();
 }
 
+bool RimeEngine::Redeploy(std::string* error) {
+  if (remote_ || !api_) return false;
+  {
+    std::lock_guard<std::mutex> guard(init_mutex_);
+    FinalizeEngine();
+    ready_.store(false);
+    finished_.store(false);
+    started_.store(false);
+    disabled_.store(false);
+    fallback_.store(false);
+  }
+  return EnsureReady(error);
+}
+
+bool RimeEngine::ResolvePaths(std::string* error) {
+  user_data_dir_ =
+      user_override_.empty() ? deployment::DefaultUserDir() : user_override_;
+  CreateDirectoryW(Utf8ToUtf16(user_data_dir_).c_str(), nullptr);
+  resources_dir_ = resources_override_;
+  if (resources_dir_.empty() && !module_dir_.empty())
+    resources_dir_ = deployment::ResolveResourcesDir(module_dir_);
+  if (resources_dir_.empty()) {
+    if (error) *error = "no resources directory for the shared engine owner";
+    return false;
+  }
+  return true;
+}
+
+bool RimeEngine::ResolveOwnerExe(std::string* path) {
+  if (!engine_exe_override_.empty()) {
+    *path = engine_exe_override_;
+    return true;
+  }
+  const std::string env = EnvOr("AUTOIME_ENGINE_EXE", "");
+  if (!env.empty()) {
+    *path = env;
+    return true;
+  }
+  if (!module_dir_.empty()) {
+    const std::string candidate = JoinPath(module_dir_, "autoime_engine.exe");
+    if (FileExists(candidate)) {
+      *path = candidate;
+      return true;
+    }
+  }
+  return false;
+}
+
+bool RimeEngine::StartOwner(const std::string& exe, std::string* error) {
+  std::string command = "\"" + exe + "\" --serve --resources-dir \"" +
+                        resources_dir_ + "\" --user-data-dir \"" +
+                        user_data_dir_ + "\" --idle-exit-ms 600000";
+  if (!remote_instance_.empty())
+    command += " --instance \"" + remote_instance_ + "\"";
+  const std::wstring wide_command = Utf8ToUtf16(command);
+  STARTUPINFOW si = {sizeof(si)};
+  si.dwFlags = STARTF_USESHOWWINDOW;
+  si.wShowWindow = SW_HIDE;
+  PROCESS_INFORMATION pi = {};
+  std::vector<wchar_t> mutable_command(wide_command.begin(),
+                                       wide_command.end());
+  mutable_command.push_back(0);
+  if (!CreateProcessW(Utf8ToUtf16(exe).c_str(), mutable_command.data(), nullptr,
+                      nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si,
+                      &pi)) {
+    char buf[128];
+    snprintf(buf, sizeof(buf),
+             "CreateProcess(autoime_engine.exe) failed (GetLastError=%lu)",
+             GetLastError());
+    if (error) *error = buf;
+    return false;
+  }
+  CloseHandle(pi.hThread);
+  CloseHandle(pi.hProcess);
+  ImeLog("shared engine owner started: %s", exe.c_str());
+  diag::Event("engine", "owner_started");
+  return true;
+}
+
+bool RimeEngine::RemoteFailed(const std::string& what, const std::string& error) {
+  ImeLog("shared engine %s failed: %s", what.c_str(), error.c_str());
+  diag::Event("engine", "remote_lost");
+  ready_.store(false);
+  return false;
+}
+
+// Connect to the per-user owner, starting it when nobody serves the pipe yet.
+// The wait covers the first deployment (dictionary compilation happens in the
+// owner, so the client never waits on a half-written data set).
+bool RimeEngine::EnsureRemoteReady(std::string* error) {
+  std::lock_guard<std::mutex> guard(init_mutex_);
+  {
+    std::lock_guard<std::mutex> client_guard(client_mutex_);
+    if (client_ && client_->connected()) {
+      ready_.store(true);
+      return true;
+    }
+  }
+  if (!ResolvePaths(error)) {
+    finished_.store(true);
+    return false;
+  }
+  std::string owner_exe;
+  const bool have_owner_exe = ResolveOwnerExe(&owner_exe);
+  std::string connect_error;
+  std::wstring pipe_name;
+  if (!autoime::UserPipeName(remote_instance_, &pipe_name, &connect_error)) {
+    if (error) *error = connect_error;
+    finished_.store(true);
+    return false;
+  }
+  std::lock_guard<std::mutex> client_guard(client_mutex_);
+  client_.reset(new autoime::EngineClient());
+  bool connected = client_->Connect(&connect_error, 200, pipe_name);
+  if (!connected) {
+    if (!have_owner_exe) {
+      if (error)
+        *error = "no running engine owner and no autoime_engine.exe: " +
+                 connect_error;
+      client_.reset();
+      finished_.store(true);
+      return false;
+    }
+    if (!StartOwner(owner_exe, error)) {
+      client_.reset();
+      finished_.store(true);
+      return false;
+    }
+    for (int attempt = 0; attempt < 240 && !connected; ++attempt) {
+      if (client_->Connect(&connect_error, 100, pipe_name)) {
+        connected = true;
+        break;
+      }
+      Sleep(100);
+    }
+  }
+  if (!connected) {
+    if (error) *error = "engine owner did not become reachable: " + connect_error;
+    client_.reset();
+    finished_.store(true);
+    return false;
+  }
+  if (!client_->Hello(&connect_error)) {
+    if (error) *error = connect_error;
+    client_.reset();
+    finished_.store(true);
+    return false;
+  }
+  deployment_version_ = client_->resources_version();
+  deployment_detail_ = "shared engine owner (" + client_->engine_version() + ")";
+  schema_ = "autoime_pinyin";
+  ready_.store(true);
+  finished_.store(true);
+  ImeLog("shared engine ready: owner=%s resources=%s user=%s",
+         client_->engine_version().c_str(),
+         client_->resources_version().c_str(),
+         client_->user_data_dir().c_str());
+  diag::Event("engine", "remote_ready");
+  return true;
+}
+
+bool RimeEngine::ShutdownOwner(std::string* error) {
+  if (!remote_) return false;
+  std::lock_guard<std::mutex> guard(client_mutex_);
+  if (!client_ || !client_->connected()) {
+    if (error) *error = "shared engine owner not connected";
+    return false;
+  }
+  const bool ok = client_->Shutdown(error);
+  ready_.store(false);
+  finished_.store(true);
+  client_.reset();
+  return ok;
+}
+
+bool RimeEngine::ConfirmCommit(uintptr_t session) {  if (!remote_) return true;  // in-process learning is already authoritative
+  std::lock_guard<std::mutex> guard(client_mutex_);
+  if (!client_ || !client_->connected()) return false;
+  std::string error;
+  if (!client_->Confirm(static_cast<uint64_t>(session), &error))
+    return RemoteFailed("confirm", error);
+  return true;
+}
+
+bool RimeEngine::ForgetCommit(uintptr_t session,
+                              const std::string& text_utf8) {
+  if (!remote_) return true;
+  std::lock_guard<std::mutex> guard(client_mutex_);
+  if (!client_ || !client_->connected()) return false;
+  std::string error;
+  if (!client_->Forget(static_cast<uint64_t>(session), "", text_utf8, &error))
+    return RemoteFailed("forget", error);
+  return true;
+}
+
 uintptr_t RimeEngine::CreateSession() {
+  if (remote_) {
+    std::lock_guard<std::mutex> guard(client_mutex_);
+    if (!client_ || !client_->connected()) return 0;
+    uint64_t session = 0;
+    std::string error;
+    if (!client_->CreateSession(&session, &error)) {
+      RemoteFailed("create_session", error);
+      return 0;
+    }
+    return static_cast<uintptr_t>(session);
+  }
   if (!api_) return 0;
   const uintptr_t session = api_->create_session();
   if (session && !schema_override_.empty() &&
@@ -348,14 +598,50 @@ uintptr_t RimeEngine::CreateSession() {
 }
 
 void RimeEngine::DestroySession(uintptr_t session) {
+  if (remote_) {
+    if (!session) return;
+    std::lock_guard<std::mutex> guard(client_mutex_);
+    if (!client_ || !client_->connected()) return;
+    std::string error;
+    client_->DestroySession(static_cast<uint64_t>(session), &error);
+    return;
+  }
   if (api_ && session) api_->destroy_session(session);
 }
 
 bool RimeEngine::ProcessKey(uintptr_t session, int keysym, int modifiers) {
+  if (remote_) {
+    if (!session) return false;
+    std::lock_guard<std::mutex> guard(client_mutex_);
+    if (!client_ || !client_->connected())
+      return RemoteFailed("key", "not connected");
+    bool consumed = false;
+    std::string error;
+    if (!client_->Key(static_cast<uint64_t>(session), keysym, modifiers,
+                      &consumed, &error)) {
+      return RemoteFailed("key", error);
+    }
+    return consumed;
+  }
   return api_ && session && api_->process_key(session, keysym, modifiers);
 }
 
 bool RimeEngine::GetStatus(uintptr_t session, bool* ascii_mode, bool* disabled) {
+  if (remote_) {
+    if (!session) return false;
+    std::lock_guard<std::mutex> guard(client_mutex_);
+    if (!client_ || !client_->connected()) return false;
+    bool ascii = false;
+    bool engine_disabled = false;
+    std::string error;
+    if (!client_->Status(static_cast<uint64_t>(session), &ascii,
+                         &engine_disabled, &error)) {
+      return RemoteFailed("status", error);
+    }
+    if (ascii_mode) *ascii_mode = ascii;
+    if (disabled) *disabled = engine_disabled;
+    return true;
+  }
   if (!api_ || !RIME_PROVIDED(api_, get_status)) return false;
   RIME_STRUCT(RimeStatus, status);
   if (!session || !api_->get_status(session, &status)) return false;
@@ -366,11 +652,50 @@ bool RimeEngine::GetStatus(uintptr_t session, bool* ascii_mode, bool* disabled) 
 }
 
 void RimeEngine::SetOption(uintptr_t session, const char* option, bool value) {
+  if (remote_) {
+    if (!session || !option) return;
+    std::lock_guard<std::mutex> guard(client_mutex_);
+    if (!client_ || !client_->connected()) return;
+    std::string error;
+    client_->SetOption(static_cast<uint64_t>(session), option, value, &error);
+    return;
+  }
   if (api_ && session && option && RIME_PROVIDED(api_, set_option))
     api_->set_option(session, option, value ? True : False);
 }
 
 bool RimeEngine::GetContext(uintptr_t session, Snapshot* out) {
+  if (remote_) {
+    if (!session) return false;
+    autoime::RemoteSnapshot remote_snapshot;
+    std::string error;
+    {
+      std::lock_guard<std::mutex> guard(client_mutex_);
+      if (!client_ || !client_->connected())
+        return RemoteFailed("context", "not connected");
+      if (!client_->Context(static_cast<uint64_t>(session), &remote_snapshot,
+                            &error)) {
+        return RemoteFailed("context", error);
+      }
+    }
+    *out = Snapshot{};
+    out->preedit_utf16 = remote_snapshot.preedit_utf16;
+    out->preedit_utf8 = Utf16ToUtf8(remote_snapshot.preedit_utf16);
+    out->preedit_cursor = remote_snapshot.preedit_cursor;
+    out->preedit_sel_start = remote_snapshot.preedit_sel_start;
+    out->preedit_sel_end = remote_snapshot.preedit_sel_end;
+    out->is_composing = remote_snapshot.is_composing;
+    out->candidates = remote_snapshot.candidates;
+    out->labels = remote_snapshot.labels;
+    out->comments = remote_snapshot.comments;
+    out->highlighted = remote_snapshot.highlighted;
+    out->page_no = remote_snapshot.page_no;
+    out->is_last_page = remote_snapshot.is_last_page;
+    out->select_keys = remote_snapshot.select_keys;
+    out->version = remote_snapshot.version;
+    out->commit_preview_utf8 = remote_snapshot.commit_preview_utf8;
+    return true;
+  }
   if (!api_ || !session) return false;
   RIME_STRUCT(RimeContext, ctx);
   if (!api_->get_context(session, &ctx)) return false;
@@ -453,6 +778,23 @@ bool RimeEngine::GetContext(uintptr_t session, Snapshot* out) {
 
 std::string RimeEngine::TakeCommit(uintptr_t session, bool* has_commit) {
   *has_commit = false;
+  if (remote_) {
+    if (!session) return "";
+    std::lock_guard<std::mutex> guard(client_mutex_);
+    if (!client_ || !client_->connected()) {
+      RemoteFailed("commit", "not connected");
+      return "";
+    }
+    std::string text;
+    bool has = false;
+    std::string error;
+    if (!client_->Commit(static_cast<uint64_t>(session), &text, &has, &error)) {
+      RemoteFailed("commit", error);
+      return "";
+    }
+    *has_commit = has;
+    return has ? text : std::string();
+  }
   if (!api_ || !session) return "";
   RIME_STRUCT(RimeCommit, commit);
   std::string text;
@@ -465,10 +807,31 @@ std::string RimeEngine::TakeCommit(uintptr_t session, bool* has_commit) {
 }
 
 void RimeEngine::ClearComposition(uintptr_t session) {
+  if (remote_) {
+    if (!session) return;
+    std::lock_guard<std::mutex> guard(client_mutex_);
+    if (!client_ || !client_->connected()) return;
+    std::string error;
+    client_->Clear(static_cast<uint64_t>(session), &error);
+    return;
+  }
   if (api_ && session) api_->clear_composition(session);
 }
 
 bool RimeEngine::SelectCandidateOnPage(uintptr_t session, size_t page_index) {
+  if (remote_) {
+    if (!session) return false;
+    std::lock_guard<std::mutex> guard(client_mutex_);
+    if (!client_ || !client_->connected())
+      return RemoteFailed("select", "not connected");
+    bool selected = false;
+    std::string error;
+    if (!client_->Select(static_cast<uint64_t>(session),
+                         static_cast<int>(page_index), &selected, &error)) {
+      return RemoteFailed("select", error);
+    }
+    return selected;
+  }
   if (!api_ || !session) return false;
   if (RIME_PROVIDED(api_, select_candidate_on_current_page))
     return api_->select_candidate_on_current_page(session, page_index) != 0;
@@ -476,12 +839,16 @@ bool RimeEngine::SelectCandidateOnPage(uintptr_t session, size_t page_index) {
 }
 
 void RimeEngine::SelectCandidate(uintptr_t session, size_t index) {
+  // The wire protocol selects by PAGE index; an absolute index has no remote
+  // meaning, so remote mode only supports SelectCandidateOnPage.
+  if (remote_) return;
   if (api_ && session && RIME_PROVIDED(api_, select_candidate))
     api_->select_candidate(session, index);
 }
 
 bool RimeEngine::DeleteCandidateOnPage(uintptr_t session, size_t page_index) {
-  if (!api_ || !session) return false;
+  // Owner-side only: clients compensate through ForgetCommit.
+  if (remote_ || !api_ || !session) return false;
   if (RIME_PROVIDED(api_, delete_candidate_on_current_page))
     return api_->delete_candidate_on_current_page(session, page_index) != 0;
   return false;

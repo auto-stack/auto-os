@@ -12,6 +12,7 @@ add_library(autoime_ime SHARED
   rime_engine.cpp
   candidate_layout.cpp
   candidate_window.cpp
+  ../engine/engine_client.cpp
   register.cpp
   autoime.rc
   autoime_ime.def
@@ -39,6 +40,7 @@ add_executable(autoime_fixture
   rime_engine.cpp
   candidate_layout.cpp
   candidate_window.cpp
+  ../engine/engine_client.cpp
 )
 target_compile_features(autoime_fixture PRIVATE cxx_std_17)
 target_compile_definitions(autoime_fixture PRIVATE _CRT_SECURE_NO_WARNINGS
@@ -53,6 +55,7 @@ add_executable(autoime_deploy
   diag.cpp
   edit_model.cpp
   rime_engine.cpp
+  ../engine/engine_client.cpp
 )
 target_compile_features(autoime_deploy PRIVATE cxx_std_17)
 target_compile_definitions(autoime_deploy PRIVATE _CRT_SECURE_NO_WARNINGS

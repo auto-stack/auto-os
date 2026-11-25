@@ -18,6 +18,7 @@
 // Diagnostics are payload-free: no phrase text or codes are printed.
 #include "../deployment.h"
 #include "../diag.h"
+#include "../../engine/engine_client.h"
 #include "../rime_engine.h"
 
 #include <windows.h>
@@ -136,6 +137,20 @@ std::string JsonEscape(const std::string& s) {
     }
   }
   return out;
+}
+
+// Case-insensitive path identity, used to decide whether a running owner serves
+// the same user data root as this invocation.
+bool SamePath(const std::string& a, const std::string& b) {
+  auto normalize = [](std::string value) {
+    for (char& c : value) {
+      if (c == '/') c = '\\';
+      if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    while (!value.empty() && value.back() == '\\') value.pop_back();
+    return value;
+  };
+  return normalize(a) == normalize(b);
 }
 
 bool ReadUtf8File(const std::string& path, std::string* out) {
@@ -361,6 +376,40 @@ int main(int argc, char** argv) {
   if (resources_dir.empty())
     resources_dir = deployment::ResolveResourcesDir(module_dir);
   if (user_dir.empty()) user_dir = deployment::DefaultUserDir();
+
+  // PLAN-078 T-03: when the per-user owner is already serving this data root it
+  // holds the writable dictionary and has the compiled files mapped, so a
+  // second process must not replace them. Ask the owner to redeploy instead.
+  {
+    autoime::EngineClient owner;
+    std::string owner_error;
+    if (owner.Connect(&owner_error, 200) && owner.Hello(&owner_error) &&
+        !user_dir.empty() && SamePath(owner.user_data_dir(), user_dir)) {
+      autoime::EngineClient::DeployResult result;
+      std::string deploy_error;
+      const long long owner_start = NowUs();
+      if (owner.Deploy(resources_dir, user_dir, &result, &deploy_error)) {
+        const long long deploy_ms = (NowUs() - owner_start) / 1000;
+        const std::string error = result.error + deploy_error;
+        std::printf(
+            "{\"deploy_ms\": %lld, \"ready\": %d, \"fallback\": %d, "
+            "\"disabled\": %d, \"schema\": \"%s\", \"resources_dir\": \"%s\", "
+            "\"user_data_dir\": \"%s\", \"resources_version\": \"%s\", "
+            "\"detail\": \"%s\", \"latency_n\": 0, \"median_us\": 0, "
+            "\"p95_us\": 0, \"max_us\": 0, \"via\": \"owner\", "
+            "\"error\": \"%s\"}\n",
+            deploy_ms, result.ok ? 1 : 0, result.fallback ? 1 : 0,
+            result.disabled ? 1 : 0, JsonEscape(result.schema).c_str(),
+            JsonEscape(resources_dir).c_str(), JsonEscape(user_dir).c_str(),
+            JsonEscape(result.version).c_str(),
+            JsonEscape(result.detail).c_str(), JsonEscape(error).c_str());
+        std::fflush(stdout);
+        const int owner_code =
+            !result.ok ? (result.disabled ? 3 : 2) : (result.fallback ? 5 : 0);
+        std::_Exit(owner_code);
+      }
+    }
+  }
 
   RimeEngine engine;
   engine.SetModuleDir(module_dir);

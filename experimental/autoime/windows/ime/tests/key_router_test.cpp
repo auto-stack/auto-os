@@ -835,6 +835,102 @@ void CaseCandidateWindowRenderAndClick() {
   DestroyWindow(owner);
 }
 
+long long NowUs();
+
+// PLAN-078 T-03: the production adapter must run against the per-user owner
+// over the real pipe, not only in-process. This case spawns
+// autoime_engine.exe (isolated instance + temp user dir), types through the
+// production RimeEngine remote mode, selects a candidate, takes exactly one
+// commit and confirms it, then checks the T-01 admission rule through the same
+// path and stops the owner it started.
+void CaseRemoteEngineSession() {
+  const char* env = std::getenv("AUTOIME_RESOURCES_DIR");
+  const std::string resources =
+      (env && *env) ? std::string(env)
+                    : ExeDir() + "\\..\\..\\..\\shared\\resources";
+  if (!FileExistsA(resources + "\\autoime_pinyin.schema.yaml")) {
+    std::printf("FAIL remote_engine_session: resources missing at %s\n",
+                resources.c_str());
+    CHECK(false);
+    return;
+  }
+  char temp[MAX_PATH]{};
+  GetTempPathA(MAX_PATH, temp);
+  char instance[64];
+  std::snprintf(instance, sizeof(instance), "fixture-%lu", GetCurrentProcessId());
+  const std::string user =
+      std::string(temp) + "autoime-fixture-remote-" + instance;
+  RemoveTree(user);
+  RimeEngine engine;
+  engine.SetModuleDir(ExeDir());
+  engine.SetRemote(true);
+  engine.SetRemoteInstance(instance);
+  engine.SetPaths(resources, user);
+  std::string error;
+  const long long start = NowUs();
+  if (!engine.EnsureReady(&error)) {
+    std::printf("FAIL remote_engine_session: owner unavailable: %s\n",
+                error.c_str());
+    CHECK(false);
+    engine.ShutdownOwner(&error);
+    RemoveTree(user);
+    return;
+  }
+  const long long ready_us = NowUs() - start;
+  const uintptr_t session = engine.CreateSession();
+  CHECK(session != 0);
+  auto type = [&](const char* keys) {
+    for (const char* p = keys; *p; ++p) {
+      CHECK(engine.ProcessKey(session, static_cast<int>(*p), 0));
+    }
+  };
+  auto first_candidate = [&](RimeEngine::Snapshot* out) {
+    return engine.GetContext(session, out) && !out->candidates.empty();
+  };
+  type("nihao");
+  RimeEngine::Snapshot snapshot;
+  const bool page = first_candidate(&snapshot);
+  CHECK(page);
+  if (page) {
+    CHECK(snapshot.candidates[0] == L"你好");
+    CHECK(snapshot.version != 0);
+    const int index = 0;
+    CHECK(engine.SelectCandidateOnPage(session,
+                                       static_cast<size_t>(index)));
+    bool has_commit = false;
+    const std::string commit = engine.TakeCommit(session, &has_commit);
+    CHECK(has_commit);
+    CHECK(commit == "你好");
+    CHECK(engine.ConfirmCommit(session));
+    bool has_second = true;
+    engine.TakeCommit(session, &has_second);
+    CHECK(!has_second);  // one commit per confirmation
+  }
+  // PLAN-078 T-01 through the shared path: `s` is Chinese, SQLite is absent.
+  engine.ClearComposition(session);
+  type("s");
+  RimeEngine::Snapshot single;
+  const bool single_page = first_candidate(&single);
+  CHECK(single_page);
+  if (single_page) {
+    CHECK(single.candidates[0] == L"是");
+    for (const std::wstring& candidate : single.candidates) {
+      CHECK(candidate != L"SQLite");
+    }
+  }
+  engine.DestroySession(session);
+  std::printf("REMOTE ready_ms=%.1f first=\"%s\"\n", ready_us / 1000.0,
+              single_page ? "是" : "?");
+  std::string owner_error;
+  CHECK(engine.ShutdownOwner(&owner_error));
+  engine.Shutdown();
+  for (int i = 0; i < 20; ++i) {
+    RemoveTree(user);
+    if (GetFileAttributesA(user.c_str()) == INVALID_FILE_ATTRIBUTES) break;
+    Sleep(100);
+  }
+}
+
 long long NowUs() {
   static LARGE_INTEGER freq{};
   if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
@@ -878,6 +974,7 @@ int main() {
       {"candidate_click_version", CaseCandidateClickVersionGuard},
       {"candidate_metrics_dpi", CaseCandidateMetricsScaleWithDpi},
       {"candidate_window_render_click", CaseCandidateWindowRenderAndClick},
+      {"remote_engine_session", CaseRemoteEngineSession},
       {"diagnostics_payload_free", CaseDiagnosticsArePayloadFree},
   };
   long long total_us = 0;

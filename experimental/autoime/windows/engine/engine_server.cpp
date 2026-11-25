@@ -51,6 +51,7 @@ struct Options {
   std::wstring pipe_name;
   std::string resources_dir;
   std::string user_data_dir;
+  std::string instance;  // side-by-side owner (tests, staged upgrades)
   int idle_exit_ms = 0;  // 0 = stay until shutdown/kill
   bool serve = false;
   bool help = false;
@@ -65,6 +66,23 @@ std::atomic<uint64_t> g_last_activity_ms{0};
 uint64_t NowMs() { return GetTickCount64(); }
 
 std::wstring Utf8ToWide(const std::string& utf8);
+
+// Case-insensitive path identity for "is this the user dir I own?".
+bool SamePath(const std::string& a, const std::string& b) {
+  std::string left = a;
+  std::string right = b;
+  for (char& c : left) {
+    if (c == '/') c = '\\';
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  }
+  for (char& c : right) {
+    if (c == '/') c = '\\';
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  }
+  while (!left.empty() && left.back() == '\\') left.pop_back();
+  while (!right.empty() && right.back() == '\\') right.pop_back();
+  return left == right;
+}
 
 void Touch() { g_last_activity_ms.store(NowMs()); }
 
@@ -153,6 +171,7 @@ void HandleConnection(HANDLE pipe) {
         out.I32(1);
         out.Str(kEngineVersion);
         out.Str(g_engine.deployment_version());
+        out.Str(g_engine.user_data_dir());
         WriteMessage(pipe, ipc::Op::kHelloReply, 0, out.data());
         break;
       }
@@ -186,26 +205,29 @@ void HandleConnection(HANDLE pipe) {
           break;
         }
         bool consumed = false;
-        {
+        const bool known = sessions.count(header.session) != 0;
+        if (known) {
           std::lock_guard<std::mutex> lock(g_engine_mutex);
           consumed = g_engine.ProcessKey(static_cast<uintptr_t>(header.session),
                                         keysym, modifiers);
         }
         out.I32(consumed ? 1 : 0);
+        out.U8(known ? 1 : 0);
         WriteMessage(pipe, ipc::Op::kKey, header.session, out.data());
         break;
       }
       case ipc::Op::kContext: {
         RimeEngine::Snapshot snapshot;
+        const bool known = sessions.count(header.session) != 0;
         bool ok = false;
-        if (sessions.count(header.session) != 0) {
+        if (known) {
           std::lock_guard<std::mutex> lock(g_engine_mutex);
           ok = g_engine.GetContext(static_cast<uintptr_t>(header.session),
                                    &snapshot);
         }
         if (!ok) {
           out.U64(0);
-          out.U8(0);
+          out.U8(known ? ipc::kSnapSessionOk : 0);
           out.WStr(std::wstring());
           out.I32(0);
           out.I32(0);
@@ -218,7 +240,7 @@ void HandleConnection(HANDLE pipe) {
           WriteMessage(pipe, ipc::Op::kContext, header.session, out.data());
           break;
         }
-        uint8_t flags = 0;
+        uint8_t flags = ipc::kSnapSessionOk;
         if (snapshot.is_composing) flags |= ipc::kSnapComposing;
         if (snapshot.is_last_page) flags |= ipc::kSnapLastPage;
         out.U64(snapshot.version);
@@ -352,6 +374,32 @@ void HandleConnection(HANDLE pipe) {
         WriteMessage(pipe, ipc::Op::kPing, 0, out.data());
         break;
       }
+      case ipc::Op::kDeploy: {
+        // A redeploy finalizes librime, which drops every live session; clients
+        // recover by recreating their session on the next composition.
+        ipc::Reader in(payload, payload_size);
+        std::string resources, user_dir;
+        bool ok = in.Str(&resources) && in.Str(&user_dir);
+        std::string deploy_error;
+        if (ok && !user_dir.empty() && !SamePath(g_engine.user_data_dir(), user_dir)) {
+          deploy_error = "owner serves a different user data dir";
+          ok = false;
+        }
+        if (ok) {
+          std::lock_guard<std::mutex> lock(g_engine_mutex);
+          if (!resources.empty()) g_engine.SetPaths(resources, g_engine.user_data_dir());
+          ok = g_engine.Redeploy(&deploy_error);
+        }
+        out.I32(ok ? 1 : 0);
+        out.I32(g_engine.fallback() ? 1 : 0);
+        out.I32(g_engine.disabled() ? 1 : 0);
+        out.Str(g_engine.schema());
+        out.Str(g_engine.deployment_version());
+        out.Str(g_engine.deployment_detail());
+        out.Str(deploy_error);
+        WriteMessage(pipe, ipc::Op::kDeploy, 0, out.data());
+        break;
+      }
       case ipc::Op::kShutdown: {
         out.I32(1);
         WriteMessage(pipe, ipc::Op::kShutdown, 0, out.data());
@@ -412,6 +460,8 @@ bool ParseArgs(int argc, char** argv, Options* options, std::string* error) {
       if (!value(&options->resources_dir)) return false;
     } else if (arg == "--user-data-dir") {
       if (!value(&options->user_data_dir)) return false;
+    } else if (arg == "--instance") {
+      if (!value(&options->instance)) return false;
     } else if (arg == "--idle-exit-ms") {
       if (!value(&text)) return false;
       options->idle_exit_ms = std::atoi(text.c_str());
@@ -468,7 +518,7 @@ int main(int argc, char** argv) {
   }
   if (options.help || !options.serve) {
     std::printf(
-        "usage: autoime_engine.exe --serve [--pipe NAME]\n"
+        "usage: autoime_engine.exe --serve [--pipe NAME] [--instance NAME]\n"
         "       --resources-dir DIR --user-data-dir DIR [--idle-exit-ms N]\n");
     return options.help ? 0 : 2;
   }
@@ -478,12 +528,12 @@ int main(int argc, char** argv) {
   }
   std::wstring pipe_name = options.pipe_name;
   if (pipe_name.empty() &&
-      !autoime::CurrentUserPipeName(&pipe_name, &error)) {
+      !autoime::UserPipeName(options.instance, &pipe_name, &error)) {
     std::fprintf(stderr, "ERROR %s\n", error.c_str());
     return 2;
   }
   std::wstring mutex_name;
-  if (!autoime::CurrentUserMutexName(&mutex_name, &error)) {
+  if (!autoime::UserMutexName(options.instance, &mutex_name, &error)) {
     std::fprintf(stderr, "ERROR %s\n", error.c_str());
     return 2;
   }
