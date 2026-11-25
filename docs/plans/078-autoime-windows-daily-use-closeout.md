@@ -5,7 +5,7 @@ feature_name: AutoIME Windows 日用收尾与候选学习统一
 author: [Codex]
 created_at: 2026-11-25
 updated_at: 2026-11-25
-plan_revision: 2
+plan_revision: 3
 depends_on: [PLAN-071, PLAN-072, PLAN-073]
 current_step: 7
 total_steps: 9
@@ -97,7 +97,7 @@ T-02 用两个真实进程、同一临时数据根、双向学习和持久化做
 | V-06 | 复用原生 fixture，添加候选矩形/标签映射及页版本反例。实际窗口验浅/深背景、长术语、窄窗口、边缘、多 DPI、翻页、数字/鼠标、点击预编辑或空白时保持焦点 | AC-05 |
 | V-07 | `windows/installer/build.cmd` 打包。`windows/ime/tests/run-t04.ps1` 的部署/回退与延迟路径扩充为新运行拓扑。干净断网 Win11 x64 测冷装、正常使用、旧版升级及重装，双宿主新组合学习一致，核对工件 SHA | AC-06 |
 
-**V-07 结果（2026-11-25，最终包 `F54DDC6B…`，已安装 DLL `F89B06A3…`，引擎/部署工具与包内逐字节一致）**：真实宿主（记事本/浏览器/DSH）复验通过——`ros`→ROS 2、`autoos`→AutoOS、`tsf`→TSF，`zlby`/`lxpy`/`hxck` 简拼命中，`shide`/`sd`→是的，`s`→首选「是」，`SQ`→SQLite 且 `Sq`/`sq` 不触发，`AS`→AutoScape（个人术语），Shift+`;`/`=` 符号与模式不切换，候选窗横排/2 px 圆角蓝框/`#E8F0FA` 淡蓝底、点击与数字选同一项，双宿主学习一致。反馈修复累计：候选框圆角与 2 px 边框、符号后光标、单候选数字选词（`SQ`+`1` 不再变 `SQ1`）、每用户语言配置补写后任务栏显示橙色 A（根因：任务栏徽标读 HKCU `CTF\\TIP` 语言配置，之前只有 HKLM 一份）。升级/重装保留用户数据与 `custom_phrase.txt` 哈希，`verify_registered` 退出 0。
+**V-07 结果（2026-11-25，交付包 `98C8E8E4…`，已安装 DLL `F89B06A3…`、引擎 `126CA155…`、部署工具 `DA465AE2…`，三者与包内逐字节一致）**：真实宿主（记事本/浏览器/DSH）打字/候选窗/双宿主检查于 20:30 在上一对构建（DLL `3BE9B85F…` + 17:16 引擎）上由用户确认通过；交付配对的 3 项复确认（`ros`、`SQ`+`1`、任务栏 A）在 21:28 安装完成后等待用户回复（UI 路径相同，差异为引擎 forget/handshake 路径与版本资源）。记录如下：——`ros`→ROS 2、`autoos`→AutoOS、`tsf`→TSF，`zlby`/`lxpy`/`hxck` 简拼命中，`shide`/`sd`→是的，`s`→首选「是」，`SQ`→SQLite 且 `Sq`/`sq` 不触发，`AS`→AutoScape（个人术语），Shift+`;`/`=` 符号与模式不切换，候选窗横排/2 px 圆角蓝框/`#E8F0FA` 淡蓝底、点击与数字选同一项，双宿主学习一致。反馈修复累计：候选框圆角与 2 px 边框、符号后光标、单候选数字选词（`SQ`+`1` 不再变 `SQ1`）、每用户语言配置补写后任务栏显示橙色 A（根因：任务栏徽标读 HKCU `CTF\\TIP` 语言配置，之前只有 HKLM 一份）。升级/重装保留用户数据与 `custom_phrase.txt` 哈希，`verify_registered` 退出 0。
 
 `run-t04.ps1` 现有就绪态 P95 低于 10 ms 的检查继续保留。新增 IPC 或进程转发时，另以同机预热的实际按键到候选快照完整路径测试 P95 低于 10 ms，记录冷启和故障等待上限，区分渲染/屏幕延迟。准备依赖沿现有 `windows/ime/build.cmd`、`windows/probe/build.cmd` 和 `manager/scripts/prepare.ps1`。
 
@@ -195,7 +195,7 @@ T-02 用两个真实进程、同一临时数据根、双向学习和持久化做
   owner_stage=work，依赖 T-03–06。在 `windows/installer/` 更新包清单、版本和交付说明，跑 V-07 并完成双宿主最终走查。准备 SD-01–03 和独立建仓评估。AC-06。
 
   [✅ 已完成] 打包、真实升级、迁移评估与真实宿主走查均已完成（V-07 结果见 §6）。
-  - 包：`autoime-setup.iss` 版本 0.3.2，payload 增加 `autoime_engine.exe`（`restartreplace`）；`build.cmd` 暂存引擎、`install.cmd` 复制、`uninstall.cmd` 先停所有者再清理引擎/管理器。**最终包**（交付基线）`windows/installer/dist/AutoIME-Setup-x64.exe`，SHA-256 `F54DDC6BBF41EA5830253D8FFA62AE9B102B5DC746B1E6C3685E11116EE4A3D3`，已安装 `autoime_ime.dll` SHA-256 `F89B06A33EA4E0ABE461234FD3AD21928AA6B4F82D47A4CDB9748B24B5E6D09E`、`autoime_engine.exe` `7F472AE0…`、`autoime_deploy.exe` `DA465AE2…`（三者均与包内逐字节一致）（此前迭代包 `D8ACF9C3…`/`A3A2FE89…`/`ADA0E251…` 仅用于过程验证）。
+  - 包：`autoime-setup.iss` 版本 0.3.2，payload 增加 `autoime_engine.exe`（`restartreplace` 仅作回退；安装/升级在替换前先 `taskkill` 停止旧所有者，`run-t07` 校验已安装 DLL/引擎/部署工具与包内逐字节一致）；`build.cmd` 暂存引擎、`install.cmd` 复制、`uninstall.cmd` 先停所有者再清理引擎/管理器。**最终包**（交付基线）`windows/installer/dist/AutoIME-Setup-x64.exe`，SHA-256 `98C8E8E457F191D4CD98701CADABEFC738A266CF5FA155DD8F62A5B81C65C6B4`（9,434,363 字节），已安装 `autoime_ime.dll` SHA-256 `F89B06A33EA4E0ABE461234FD3AD21928AA6B4F82D47A4CDB9748B24B5E6D09E`、`autoime_engine.exe` `126CA155…`、`autoime_deploy.exe` `DA465AE2…`（三者均与包内逐字节一致；`run-t07` 27/27）（此前迭代包 `D8ACF9C3…`/`A3A2FE89…`/`ADA0E251…` 仅用于过程验证）。
   - 真实升级（本机，管理员 UAC 授权，包 `134EEAA2…` 的 payload，即本计划代码 + 数据根隔离修复前）：0.2.0 安装 → 0.3.2 升级成功（exit 0，104 s，含首次部署），`verify_registered` 退出 0（`file=1`、profile 与 CLSID 不变）；`custom_phrase.txt` SHA-256 前后一致（`FB897BF7…`），`autoime_user.userdb` 11 个文件保留，资源更新为 0.3.2（新增 `autoime_user_terms.*`），版本标记 `r007a60567f42146c`。
   - **升级安装修复（实测教训）**：首次尝试在替换 `data/luna_pinyin.dict.yaml` 时因宿主仍映射该文件而中止并回滚，回滚后 `autoime_ime.dll` 缺失。改为 `rime.dll`/`data\*` 使用 `onlyifdoesntexist`（与锁定版本相同则跳过），并先停所有者再升级：第二次成功。该规则已写入 SD-03。
   - 数据根隔离修复（`8993c12`）：所有者实例按用户数据根派生（默认无后缀，其它根 `profile-<hash>`），部署工具同规则寻找；修复前隔离档案会连到默认所有者并读到默认词库/学习。
@@ -221,7 +221,7 @@ T-02 用两个真实进程、同一临时数据根、双向学习和持久化做
 
 计划检查 46 项通过，覆盖章节、任务和验收编号、链接、现有测试入口、取号及空白，耗时 0.284 s。四条反馈的台账入口已链接本计划，仍按 open 记录。暂存计划及取号文件时 Git 无法创建 `.git/index.lock`，结果保存在工作区，尚未提交。
 
-stage: new | plan_id: PLAN-078 | plan_revision: 2 | outcome: pass | next: work/T-01、T-02 | tasks: T-01–09 | acceptance: AC-01–08
+stage: new | plan_id: PLAN-078 | plan_revision: 3 | outcome: pass | next: work/T-01、T-02 | tasks: T-01–09 | acceptance: AC-01–08
 
 stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 1 | from: drafting | to: executing | status: execution_done | outcome: blocked | worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commits: 687f7a5,883cdbb,28421a7,b4b6326,552cfbf,bea76ca,8245326,d4d9293 | tasks: T-01,T-02,T-03,T-04,T-05,T-06 完成；T-07 打包/评估完成、真实冷装待管理员 | evidence: t01/t02/t03/t04/t05/t07 目录 | blocker: V-07 真实冷装与双宿主走查需管理员权限（见 §10） | next: user
 
@@ -259,7 +259,7 @@ stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 11 | from: work | t
 第十一轮（第二轮反馈）：用户确认 SQ+1、AutoScape、符号光标、2px 边框与圆角均正常；仅任务栏图标仍显示“简体”。已核实原因：方案图标已指向随包 utoime.ico（切换器里显示橙色 A），但语言栏项在调用 ITfLangBarItemMgr::AddItem 时 GetInfo 已被调用却对所有文档化样式（BTN_BUTTON/BTN_TOGGLE/BTN_MENU/SHOWNINTRAY 组合）返回 E_FAIL，启用桌面语言栏后同样失败——该 Windows 11 构建不承载 TSF TIP 的自定义语言栏项，输入指示器按系统行为显示语言名。实现改为每进程一次尽力注册并记录日志，不再重试；临时 AS→AutoScape 已从真实档案删除（文件仅保留随包占位行）。等待用户决定：接受“简体”行为，或提出替代显示方案。
 
 stage: review | review_scope: final | reviewer: review-078 (independent agent context; no source ownership)
-plan_id: PLAN-078 | plan_revision: 2 | outcome: needs_fix (first pass) -> repaired, re-review pending
+plan_id: PLAN-078 | plan_revision: 3 | outcome: needs_fix (first pass) -> repaired, re-review pending
 worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | reviewed_commit: 756b58d | repair_commit: ef93b34+docs
 findings: F-01..F-11
 resolution:
@@ -272,6 +272,20 @@ resolution:
 - F-07/F-09/F-10/F-11: SD-03 literal newline fixed; protocol/design Hello text corrected; manager dead code removed; DLL version 0.3.2.0; plan color/marker/TODO fixed; evidence note for final/installed-terms.log (probe needs both AS and SQ seeded; run-t05c re-ran with the full seed 8/8).
 - F-08 (minor): owner requires kHello before session ops (kPing open); deploy result fields read under the engine mutex.
 verification: fixture 29/367/0; corpora 20/13/61; shared probe 689 checks 0 failures; run-t04 32/32; run-t05 8/8; manager 34/34; run-t07 27/27 on package F54DDC6B…; installed payload identical to the package.
+
+stage: review | review_scope: final | reviewer: review-078 (independent) | plan_revision: 3 -> 3
+round: r3 | outcome: needs_fix (second pass) -> repaired, targeted re-review pending
+worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commit: 6c1cc6a
+findings_resolved:
+- N-01 (blocking): the cancel oracle CHECKs are real again; fixture 29 cases / 369 checks.
+- N-02 (major): shared probe uses a profile-instance pipe derived from its temp user dir and passes --instance to the spawned owner, so it cannot attach to (or write into) the installed owner; verified with the installed owner running.
+- N-03: V-07 text now records the 20:30 walkthrough on the previous pair and the pending matched-pair re-confirmation.
+- N-04: deploy reply fields copied under the engine mutex.
+- N-05: code remembered on every context read (key-driven commits) and forget walks pages; spec states the no-code boundary.
+- N-06: installed identity checks fail instead of silently skipping.
+- N-07/N-08: docs record the installer taskkill stop and the restartreplace fallback.
+- N-09: manager suite re-run after the r2 source edit (34/34).
+verification: fixture 29/369/0; shared probe 689/0 (p95 7.1 ms, also green while the installed owner was running); run-t04 32/32; run-t05 8/8; manager 34/34; run-t07 27/27 on package 98C8E8E4… after the matched install (installed DLL F89B06A3…, engine 126CA155…, deploy DA465AE2…, all equal to stage, no restart deferral); corpora 20/13/61.
 ## 10. 待澄清事项
 T-02 负责实验后定下本地引擎所有者、TSF 确认边界以及旧版本交接。T-05 负责固定术语覆盖文件与事务字段。074、076 将来实施时由其 owner 核对 078 实际接口与合入版本。离线包验收通过后，再确定独立仓名字、地址、迁移时间及 AutoOS 的固定版本关系。
 
