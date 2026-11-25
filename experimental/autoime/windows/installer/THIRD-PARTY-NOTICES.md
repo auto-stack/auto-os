@@ -19,7 +19,7 @@ AutoIME 仓原创，随 AutoIME 分发。安装包同时随带以下第三方运
 - 文件：`data/luna_pinyin.dict.yaml`、`data/luna_pinyin.schema.yaml`、
   `data/luna_pinyin_simp.schema.yaml`、`data/stroke.dict.yaml`、
   `data/stroke.schema.yaml`、`data/pinyin.yaml`、`data/default.yaml`、
-  `data/key_bindings.yaml`、`data/punctuation.yaml`、`data/symbols.yaml`
+  `data/key_bindings.yaml`、`data/punctuation.yaml`、`data/symbols.yaml`、data/essay.txt（语言模型词频，随包锁定）
 - 许可证：随小狼毫发行包分发（GPL-3.0）；其中词表上游源自 CC-CEDICT、
   开放词典网等开放资源，逐项署名以 Weasel 0.17.4 发行包与其文档为准
 - 用途：`autoime_pinyin` 默认方案的通用字词（`dictionary: luna_pinyin`）、
@@ -34,11 +34,11 @@ AutoIME 仓原创，随 AutoIME 分发。安装包同时随带以下第三方运
   Weasel 发行包许可为准）
 - 用途：`autoime_pinyin` 的简体输出过滤（`simplifier: t2s.json`）
 
-## 明确不随带的文件
+## 变更记录
 
-- `data/essay.txt`（八股文语言模型词频，仅可选 grammar 配置引用；
-  `grammar:/hant?` patch 缺席时静默跳过，部署与候选行为不受影响，
-  见 T-02 验证记录）。
+- PLAN-072 T-04：`data/essay.txt` 由「不随带」改为随包锁定。071 曾记录
+  「缺席不影响候选」；用打包材料复跑冻结用例发现 luna 自然候选排序改变
+  （`nihao`/`nh`/`shuruf`/`regx` 的首选不再命中），故纳入随包集合。
 
 ## 许可证合规说明
 

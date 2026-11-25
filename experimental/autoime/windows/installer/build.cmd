@@ -9,6 +9,9 @@ rem
 rem Prerequisites: ime\build.cmd has produced ime\build\autoime_ime.dll +
 rem autoime_deploy.exe + verify_registered.exe; Inno Setup 6 (ISCC.exe).
 setlocal
+rem Windows PowerShell module resolution: a caller environment that carries a
+rem PowerShell 7 PSModulePath hides the 5.1 modules (Get-FileHash etc.).
+set "PSModulePath=%ProgramFiles%\WindowsPowerShell\Modules;%SystemRoot%\system32\WindowsPowerShell\v1.0\Modules"
 set "HERE=%~dp0"
 set "AUTOIME=%HERE%..\.."
 set "IME_BUILD=%AUTOIME%\windows\ime\build"
@@ -39,6 +42,10 @@ copy /y "%IME_BUILD%\verify_registered.exe" "%STAGE%\" >nul || exit /b 1
 copy /y "%AUTOIME%\windows\scripts\enable-user-list.ps1" "%STAGE%\" >nul || exit /b 1
 copy /y "%AUTOIME%\windows\scripts\disable-user-list.ps1" "%STAGE%\" >nul || exit /b 1
 
+rem 1b. AV phrase manager (PLAN-072 T-04): self-contained launcher + Auto
+rem business sources + build identity. Explicit preparation: manager\scripts\
+rem prepare.ps1 must have produced manager\bin\autoime-config.exe + identity.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%HERE%stage-manager.ps1" -Autoime "%AUTOIME%" -Stage "%STAGE%" || exit /b 1
 rem 2. Shared Rime resources (single source of truth, PLAN-071 T-01).
 xcopy /e /i /y /q "%AUTOIME%\shared\resources" "%STAGE%\resources" >nul || (
   echo [installer] ERROR: resource staging failed

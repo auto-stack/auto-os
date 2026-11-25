@@ -1,4 +1,4 @@
-# AutoIME 离线安装包（PLAN-071 T-02）
+# AutoIME 离线安装包（PLAN-071 T-02；管理器 PLAN-072 T-04）
 
 在干净 Windows 11 x64（无小狼毫、无开发工具、断网）上安装 AutoIME 的
 单个离线安装包 `AutoIME-Setup-x64.exe`。
@@ -7,6 +7,7 @@
 
 ```cmd
 cd ..\ime && build.cmd        :: 显式准备：autoime_ime.dll + 工具
+cd ..\..\manager && pwsh -NoProfile -File scripts\prepare.ps1   :: 显式准备：启动器 + identity
 cd ..\installer
 build.cmd                     :: 核对随包引擎 → 暂存 → ISCC → dist\AutoIME-Setup-x64.exe
 ```
@@ -22,10 +23,13 @@ build.cmd                     :: 核对随包引擎 → 暂存 → ISCC → dist
 | 部分 | 内容 | 来源 |
 |---|---|---|
 | `autoime_ime.dll` | TSF 文本服务（070 构建，版本资源 0.1.0.0） | `windows/ime/build` |
+| `autoime-config.exe` | AV 短语管理器启动器（静态 CRT，无需 VC++ 运行库） | `manager/bin`（`prepare.ps1` 生成） |
+| `manager\src\*.at` | 管理器 Auto 业务源（运行期从安装目录加载） | `manager/src` |
+| `manager\identity.txt` | 启动器/ACE/源码哈希身份（交付记录引用） | `manager/bin/identity.txt` |
 | `autoime_deploy.exe` | 同步部署 + 校验 + 延迟测量 | 同上 |
 | `verify_registered.exe` | 注册校验（路径/文件/版本） | 同上 |
 | `resources\` | 默认方案/词表/短语模板 | `shared/resources`（T-01 迁移后唯一源） |
-| `rime.dll` + `data\` | librime 1.13.1、朙月词库、stroke、代数/预设、OpenCC t2s | 锁定清单（`bundle-manifest.json`） |
+| `rime.dll` + `data\` | librime 1.13.1、朙月词库、stroke、代数/预设、OpenCC t2s、语言模型 essay.txt | 锁定清单（`bundle-manifest.json`，15 项） |
 | `licenses\` | 第三方声明 | `THIRD-PARTY-NOTICES.md` |
 
 明确不随带 `data/essay.txt`（可选 grammar 词频，patch 带 `?`，缺席即跳过；
@@ -48,3 +52,22 @@ build.cmd                     :: 核对随包引擎 → 暂存 → ISCC → dist
 发布模式的引擎解析顺序（`rime_engine.cpp`）：`AUTOIME_RIME_DLL`/
 `AUTOIME_RIME_SHARED_DATA_DIR` 环境覆盖 → 安装目录（`rime.dll` 与 `data\`
 与 DLL 同目录）→ 注册表 `WeaselRoot`（开发机兼容）→ 缺失时按键直通。
+
+## 0.2.0 打包与真机验收（PLAN-072 T-04）
+
+- 包体：**9,313,651 字节**，sha256
+  `63F0F5E63AE6A0434C1F5876F6A51C58D96D1DA22EA559E12D9D5B61D1BD6DBC`
+  （071 为 3.9 MB；增量 = 静态 CRT 启动器 + 管理器源码 + 语言模型）。
+- 管理器：`autoime-config.exe`（静态 CRT，13,563,904 字节，sha256
+  `3F717E6C…5A6673`）+ `manager\src\{main,phrases}.at` +
+  `manager\identity.txt`；打包前按 identity 复核启动器哈希。
+- 真机闭环（本机，管理员静默安装）：升级 071 0.1.0 → 0.2.0、TSF 注册校验
+  通过、普通用户用安装后的管理器 add/list/remove 成功、独立 probe 在安装
+  材料上看到新词（rank=1）、真实窗口输入 `vhost`+`1` 上屏合成词、卸载保留
+  个人数据、重装恢复交付状态。
+- 基线（安装后的启动器，清理开发环境变量）：冷加词 4,994 ms / 峰值
+  54.6 MB；热列表 1,487 ms / 56.0 MB；deploy 快路径 2,696 ms / 52.9 MB。
+- 已知：活宿主映射的 `autoime_ime.dll`/`rime.dll` 在卸载/重装时会保持占用
+  （071 记录）；`rime.dll` 用 `restartreplace`，锁定文件的替换排到重启。
+- 环境待测仍为：干净快照断网首装、双账户 UAC 肩越、Edge 宿主与 071 的
+  候选窗手感清单（本机为已有 Weasel + 开发工具的机器）。

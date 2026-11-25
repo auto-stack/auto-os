@@ -19,11 +19,10 @@
     { "path": "data/key_bindings.yaml", "dest": "data/key_bindings.yaml", "bytes": 3021, "sha256": "19C52D80A4BF043C16C49FDFEB58CFA4D7A9F2B94BD18C79FF2485BD7627DB5F", "version": "weasel-0.17.4", "license": "随小狼毫发行包（GPL-3.0）" },
     { "path": "data/punctuation.yaml", "dest": "data/punctuation.yaml", "bytes": 2212, "sha256": "C9E5147FDA24D1A13085075DF5A2E73DEECB643069BE3751C6D4D793CEB2DE5B", "version": "weasel-0.17.4", "license": "随小狼毫发行包（GPL-3.0）" },
     { "path": "data/symbols.yaml", "dest": "data/symbols.yaml", "bytes": 28729, "sha256": "D3C1823F0E3BAE5FB2DAC338F4863A0D7164436D1EE132727FF5C4687F53601A", "version": "weasel-0.17.4", "license": "随小狼毫发行包（GPL-3.0）" },
+    { "path": "data/essay.txt", "dest": "data/essay.txt", "bytes": 6330573, "sha256": "AE37983A4216145A6854375F21016358470C5DCF5AE9F6A54C29801E70B4D824", "version": "weasel-0.17.4", "license": "八股文语言模型词频（随小狼毫发行包分发，GPL-3.0）；PLAN-072 T-04 实测：缺席会改变 luna 自然候选排序（nihao 首选不再是「你好」），故随包锁定" },
     { "path": "data/opencc/t2s.json", "dest": "data/opencc/t2s.json", "bytes": 428, "sha256": "EBE32A6766BFBAEA1869F82368F54A8FC6C977A235E8A896B618714872B5DF09", "version": "weasel-0.17.4", "license": "OpenCC 数据（随小狼毫发行包分发）" },
     { "path": "data/opencc/TSCharacters.ocd2", "dest": "data/opencc/TSCharacters.ocd2", "bytes": 46126, "sha256": "85291E0173E972BBCA58C848FB90B3BB41C79674CB61A75645E01BD884AD5927", "version": "weasel-0.17.4", "license": "OpenCC 数据（随小狼毫发行包分发）" },
     { "path": "data/opencc/TSPhrases.ocd2", "dest": "data/opencc/TSPhrases.ocd2", "bytes": 9776, "sha256": "EDAFC46F5C3ECA61A754C78E47117E7C73995CACD6C99AADCB8A219D7AE3E53D", "version": "weasel-0.17.4", "license": "OpenCC 数据（随小狼毫发行包分发）" }
   ],
-  "excluded": [
-    { "path": "data/essay.txt", "reason": "八股文语言模型词频，仅 grammar 配置引用；autoime_pinyin/luna_pinyin_simp 的 grammar patch 为可选（`grammar:/hant?`），离线包不随带，实测部署与候选不受影响（见 T-02 验证记录）。" }
-  ]
+  "note_t04": "PLAN-072 T-04：071 曾排除 data/essay.txt 并记录「候选不受影响」；本次用打包后材料复跑冻结用例，nihao/nh/shuruf/regx 的 luna 自然候选排序改变（首选不再是「你好」）。因此把 essay.txt 纳入锁定随包集合，恢复与开发基线一致的候选排序。"
 }

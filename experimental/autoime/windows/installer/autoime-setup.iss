@@ -1,4 +1,4 @@
-; AutoIME Windows x64 offline installer (PLAN-071 T-02).
+; AutoIME Windows x64 offline installer (PLAN-071 T-02; manager PLAN-072 T-04).
 ;
 ; Machine-level install: program files into {autopf}\AutoIME, TSF
 ; registration via regsvr32 (elevated). Per-user steps (Rime user data
@@ -7,12 +7,13 @@
 ; user + another admin's credentials) still prepare that user's own data.
 ;
 ; The payload is staged by build.cmd: the built IME DLL + deploy/verify
-; tools, shared/resources, the locked bundled engine (rime.dll + Weasel
+; tools, the AV phrase manager (launcher + Auto business sources + build
+; identity), shared/resources, the locked bundled engine (rime.dll + Weasel
 ; shared data verified against bundle-manifest.json) and third-party notices.
 ; No network access at build or install time.
 
 #define AutoIMEName "AutoIME"
-#define AutoIMEVersion "0.1.0"
+#define AutoIMEVersion "0.2.0"
 
 [Setup]
 AppId={{7A1C0E52-91F4-4BD8-9F3A-2C6B4D5E8F70}
@@ -43,11 +44,17 @@ LicenseFile=stage\licenses\THIRD-PARTY-NOTICES.txt
 [Files]
 Source: "stage\autoime_ime.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace
 Source: "stage\autoime_deploy.exe"; DestDir: "{app}"; Flags: ignoreversion
+; PLAN-072 T-04: the AV phrase manager. The launcher is self-contained
+; (static CRT); the Auto business sources are loaded from {app}\manager\src
+; at runtime, and identity.txt records the build/engine identity for the
+; delivery record.
+Source: "stage\autoime-config.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "stage\manager\*"; DestDir: "{app}\manager"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "stage\verify_registered.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "stage\enable-user-list.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "stage\disable-user-list.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "stage\resources\*"; DestDir: "{app}\resources"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "stage\rime\rime.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "stage\rime\rime.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace
 Source: "stage\rime\data\*"; DestDir: "{app}\data"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "stage\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
 
@@ -95,6 +102,7 @@ Filename: "powershell.exe"; \
 ; owned but its empty parent dirs would otherwise survive uninstall.
 Type: files; Name: "{app}\autoime_ime_*.dll"
 Type: filesandordirs; Name: "{app}\resources"
+Type: filesandordirs; Name: "{app}\manager"
 
 [Code]
 // Win32 tick count for unique parked-DLL names (not built into PascalScript).

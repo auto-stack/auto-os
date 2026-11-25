@@ -9,7 +9,10 @@
 # Usage:
 #   pwsh -NoProfile -File manager/scripts/prepare.ps1 [-Configuration release|debug]
 param(
-  [ValidateSet('release', 'debug')][string]$Configuration = 'release'
+  [ValidateSet('release', 'debug')][string]$Configuration = 'release',
+  # The shipped launcher is fully self-contained: static MSVC CRT so the
+  # offline package depends on no VC++ redistributable on the target machine.
+  [bool]$StaticCrt = $true
 )
 
 $ErrorActionPreference = 'Stop'
@@ -45,6 +48,13 @@ $text = $text.Replace('@AUTO_LANG_ROOT@', ($langRoot -replace '\\', '/'))
 Set-Content -Path $manifest -Value $text -Encoding UTF8 -NoNewline
 Write-Host "[prepare] rendered $manifest"
 
+if ($StaticCrt) {
+  # Static CRT keeps the launcher dependent only on OS DLLs (verified with
+  # `dumpbin /dependents`); the offline package ships no VC++ redistributable.
+  $env:RUSTFLAGS = '-C target-feature=+crt-static'
+  Write-Host '[prepare] static CRT enabled'
+}
+
 $rustc = (Get-Command rustc -ErrorAction SilentlyContinue)
 if (-not $rustc) { throw '[prepare] rustc not found on PATH (explicit prerequisite)' }
 $cargo = (Get-Command cargo -ErrorAction SilentlyContinue)
@@ -70,8 +80,27 @@ $bin = Join-Path $manager 'bin'
 New-Item -ItemType Directory -Force $bin | Out-Null
 Copy-Item $exe (Join-Path $bin 'autoime-config.exe') -Force
 
-$hash = (Get-FileHash (Join-Path $bin 'autoime-config.exe') -Algorithm SHA256).Hash
+$exePath = Join-Path $bin 'autoime-config.exe'
+$hash = (Get-FileHash $exePath -Algorithm SHA256).Hash
+$bytes = (Get-Item $exePath).Length
 $rustcVersion = (& rustc --version).Trim()
 $langRev = (& git -C $langRoot rev-parse HEAD).Trim()
-Write-Host "[prepare] launcher: $(Join-Path $bin 'autoime-config.exe')"
-Write-Host "[prepare] identity: rustc=$rustcVersion ace_rev=$langRev sha256=$hash"
+
+# Durable build identity: the installer ships this file next to the sources and
+# the delivery record cites the same hash. No secrets, no phrase data.
+$sourceHashes = Get-ChildItem (Join-Path $manager 'src') -Filter *.at | Sort-Object Name |
+  ForEach-Object { 'source={0} {1}' -f $_.Name, (Get-FileHash $_.FullName -Algorithm SHA256).Hash }
+$identity = @(
+  'format=autoime-manager-build@1',
+  "configuration=$Configuration",
+  "crt_static=$([int]($StaticCrt -eq $true))",
+  "launcher_sha256=$hash",
+  "launcher_bytes=$bytes",
+  "rustc=$rustcVersion",
+  "ace_root=$($langRoot -replace '\\', '/')",
+  "ace_rev=$langRev",
+  "built_at=$((Get-Date).ToString('o'))"
+) + $sourceHashes
+Set-Content -Path (Join-Path $bin 'identity.txt') -Value $identity -Encoding UTF8
+Write-Host "[prepare] launcher: $exePath"
+Write-Host "[prepare] identity: rustc=$rustcVersion ace_rev=$langRev sha256=$hash crt_static=$StaticCrt bytes=$bytes"

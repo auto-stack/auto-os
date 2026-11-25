@@ -166,6 +166,12 @@ pwsh -NoProfile -File experimental/autoime/manager/tests/txn.ps1 `
 
 Both suites refuse to run without their prerequisites (no silent skips).
 
+Host acceptance (`tests/host-textbox.ps1`, V-07) drives a real application window through the TSF service: it types the code, selects candidate 1 and asserts the committed text, cycling the input switcher when needed. Windows 11 Notepad is a packaged app whose window is not reachable by class name, so the probe hosts a plain WinForms text box — an ordinary TSF client on the same input path. Run it deliberately (it types into the desktop):
+
+```powershell
+pwsh -NoProfile -File experimental/autoime/manager/tests/host-textbox.ps1 -Code vhost -Text 安装包验收词
+```
+
 ## Runtime contract (T-01 verified)
 
 - **argv** is the real process command line (`std.process.args`); quoting,
