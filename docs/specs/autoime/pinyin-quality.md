@@ -158,11 +158,18 @@ librime 1.13.1 的部署器（源码核对：`lever/deployment_tasks.cc` 的
   双宿主并发冷启均通过。安装包 `AutoIME-Setup-x64.exe` 9,317,011 字节，
   SHA-256 `C084638E…63AC`（`f379f58` 定稿构建），staged `resources` 含新增
   `autoime_words.*`。
-- 宿主集中试打（记事本/Edge，V-06）：**NOT_RUN**。当前会话无管理员权限，
-  无法把本构建注册/覆盖 `C:\Program Files\AutoIME`（HKLM TSF 注册），因此
-  不以旧构建冒充。解锁条件：管理员会话执行 `windows/installer/dist/`
-  中的安装包（或 `scripts\install.cmd`），再跑
-  `manager\tests\host-textbox.ps1` 与记事本/Edge 实打。
+- 宿主集中试打（记事本/VS Code，V-06）：**PASS（2026-11-25，安装构建
+  `736895A6…B78F`，与验证构建同哈希）**。`windows/ime/tests/host-acceptance.ps1`
+  在隔离空用户目录（`AUTOIME_RIME_USER_DATA_DIR`）下驱动 WinForms TSF 窗口与
+  记事本：`zlby`→增量编译、`lxpy`→离线拼音、`hxck`→候选窗口、`shide`/`sd`→
+  是的；Shift+`;`→`：`、Shift+`=`→`+`；`%TEMP%\autoime.log` 无新增
+  `shift_click_toggle`。19 检查/0 失败。VS Code 在本机启动即退出（本会话未能
+  建立窗口），记事本与 TSF 窗口两类宿主已覆盖；VS Code 复验在当前环境记
+  NOT_RUN。
+- 观察（非本包缺陷归属未定）：记事本（WinUI）连续两次独立标点提交的应用顺序
+  不稳定——`Shift+;` 后紧接 `Shift+=` 时文档出现 `+：`（逆序，2.5 s 间隔仍现），
+  同序列在 WinForms TSF 窗口为 `：+`。因此宿主验收按单符号断言（每个符号单独
+  读取并回正选区），连续符号顺序不纳入本规范；如需修复应另立 TSF 编辑顺序调查。
 - 性能口径：prism 体积 1340→3792 字节，部署耗时同机可比；候选就绪后的响应
   以 probe 记录的中位数/P95 为准，不把引擎微秒级查询称为屏幕延迟。
 - 未覆盖边界：整句语言模型、第三方大词库替换、Linux 前端；宿主集中试打

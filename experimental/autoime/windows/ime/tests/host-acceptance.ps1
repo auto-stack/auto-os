@@ -1,0 +1,322 @@
+# AutoIME host acceptance probe (PLAN-073 T-04, V-06).
+#
+# Verifies the INSTALLED build through real desktop hosts (no fake target):
+#   1. a WinForms text box (ordinary TSF client window),
+#   2. Windows Notepad driven with hardware-level key events.
+# It also checks that Shift+symbol input does not toggle Chinese/English mode
+# (the Test-only host bug fixed in f379f58) via %TEMP%\autoime.log.
+#
+# Quality runs on an isolated EMPTY user data dir (AUTOIME_RIME_USER_DATA_DIR)
+# so the acceptance matches the frozen empty-profile baseline instead of the
+# user's learned dictionary.
+#
+# Preconditions (explicit preparation, this script never builds):
+#   - the same build is registered: %ProgramFiles%\AutoIME\autoime_ime.dll must
+#     match -BuildDll (default: the repo's ime\build\autoime_ime.dll);
+#   - %ProgramFiles%\AutoIME\resources contains autoime_words.dict.yaml (0.2.0);
+#   - run from an interactive desktop session (windows must be foregroundable).
+#
+# Usage:
+#   pwsh -NoProfile -File ime\tests\host-acceptance.ps1 [-BuildDll PATH]
+#        [-SkipNotepad] [-KeepUserDir]
+# Exit: 0 all checks passed, 1 a check failed, 2 preparation failed.
+param(
+  [string]$BuildDll = '',
+  [switch]$SkipNotepad,
+  [switch]$KeepUserDir
+)
+
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type @"
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+using System.Collections.Generic;
+public static class HostAccept {
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  public static List<string> VisibleWindows() {
+    var r = new List<string>();
+    EnumWindows((h, l) => {
+      if (IsWindowVisible(h)) {
+        var sb = new StringBuilder(300);
+        GetWindowText(h, sb, 300);
+        uint pid; GetWindowThreadProcessId(h, out pid);
+        if (sb.Length > 0) r.Add(pid + "|" + h.ToInt64() + "|" + sb.ToString());
+      }
+      return true;
+    }, IntPtr.Zero);
+    return r;
+  }
+}
+"@
+
+$KEYUP = 0x0002
+$script:checks = 0
+$script:failures = 0
+function Check([bool]$condition, [string]$name) {
+  $script:checks++
+  if ($condition) { Write-Host "PASS $name" }
+  else { $script:failures++; Write-Host "FAIL $name" }
+}
+function Tap([byte]$vk, [bool]$shift = $false) {
+  if ($shift) { [HostAccept]::keybd_event(0x10, 0, 0, [UIntPtr]::Zero) }
+  [HostAccept]::keybd_event($vk, 0, 0, [UIntPtr]::Zero)
+  [HostAccept]::keybd_event($vk, 0, $KEYUP, [UIntPtr]::Zero)
+  if ($shift) { [HostAccept]::keybd_event(0x10, 0, $KEYUP, [UIntPtr]::Zero) }
+  Start-Sleep -Milliseconds 60
+}
+function Type-Letters([string]$text) {
+  foreach ($ch in $text.ToCharArray()) {
+    $up = [char]::ToUpperInvariant($ch)
+    if ($up -ge 'A' -and $up -le 'Z') { Tap ([byte][char]$up) }
+    else { throw "unmapped char: $ch" }
+  }
+}
+function ToggleIme {
+  [HostAccept]::keybd_event(0x5B, 0, 0, [UIntPtr]::Zero)               # LWin
+  Tap 0x20                                                             # Space
+  [HostAccept]::keybd_event(0x5B, 0, $KEYUP, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 400
+}
+function Get-ForegroundPid {
+  $h = [HostAccept]::GetForegroundWindow(); $fg = 0
+  [void][HostAccept]::GetWindowThreadProcessId($h, [ref]$fg)
+  return $fg
+}
+function LogCount([string]$token) {
+  $path = Join-Path $env:TEMP 'autoime.log'
+  if (-not (Test-Path $path)) { return 0 }
+  return @(Select-String -Path $path -Pattern $token -SimpleMatch).Count
+}
+$ZH_NIHAO = [string][char]0x4F60 + [char]0x597D
+$ZH_ROS = 'ROS 2'
+$SCRIPT:USER_DIR = Join-Path $env:TEMP ('autoime-host-user-' + [guid]::NewGuid().ToString('N'))
+
+# ---------------------------------------------------------------- preparation
+$installed = Join-Path $env:ProgramFiles 'AutoIME\autoime_ime.dll'
+if (-not (Test-Path $installed)) {
+  Write-Host "[host] preparation failed: $installed missing (install the build first)"
+  exit 2
+}
+if (-not $BuildDll) { $BuildDll = Join-Path $PSScriptRoot '..\build\autoime_ime.dll' }
+if (-not (Test-Path $BuildDll)) {
+  Write-Host "[host] preparation failed: build dll missing (build ime first): $BuildDll"
+  exit 2
+}
+$installedHash = (Get-FileHash $installed -Algorithm SHA256).Hash
+$buildHash = (Get-FileHash $BuildDll -Algorithm SHA256).Hash
+Write-Host "[host] installed=$installedHash"
+Write-Host "[host] build    =$buildHash"
+if ($installedHash -ne $buildHash) {
+  Write-Host '[host] preparation failed: installed build differs from the verified build (same-build gate)'
+  exit 2
+}
+$resources = Join-Path $env:ProgramFiles 'AutoIME\resources'
+Check (Test-Path (Join-Path $resources 'autoime_words.dict.yaml')) 'prep installed resources contain autoime_words.dict.yaml'
+Check ($null -ne (Select-String (Join-Path $resources 'autoime_pinyin.schema.yaml') -Pattern 'version: "0.2.0"')) 'prep installed schema version 0.2.0'
+
+New-Item -ItemType Directory -Force $SCRIPT:USER_DIR | Out-Null
+$env:AUTOIME_RIME_USER_DATA_DIR = $SCRIPT:USER_DIR
+$env:AUTOIME_RESOURCES_DIR = $resources
+Write-Host "[host] isolated user data dir: $SCRIPT:USER_DIR"
+
+# ------------------------------------------- 1. WinForms TSF client (real TSF)
+function Run-SelfHostedChecks {
+  $form = New-Object System.Windows.Forms.Form
+  $form.Text = 'AutoIME host acceptance'
+  $form.Width = 720; $form.Height = 200
+  $form.StartPosition = 'CenterScreen'
+  $form.TopMost = $true
+  $box = New-Object System.Windows.Forms.TextBox
+  $box.Multiline = $true
+  $box.Dock = 'Fill'
+  $form.Controls.Add($box)
+  $form.Add_Shown({ $form.Activate(); $box.Focus() })
+  [void]$form.Show()
+  $form.Activate(); $box.Focus()
+  for ($i = 0; $i -lt 10; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 80 }
+
+  # Readiness + identity probe: only AutoIME commits "ros" as "ROS 2".
+  $active = $false
+  for ($t = 0; $t -lt 30 -and -not $active; $t++) {
+    $box.Clear(); $box.Focus(); [System.Windows.Forms.Application]::DoEvents()
+    Type-Letters 'ros'
+    Start-Sleep -Milliseconds 350
+    Tap 0x31
+    Start-Sleep -Milliseconds 350
+    [System.Windows.Forms.Application]::DoEvents()
+    if ($box.Text.Trim() -eq $ZH_ROS) { $active = $true }
+    else { $box.Clear(); Start-Sleep -Milliseconds 250 }
+    if (($t % 5) -eq 4 -and -not $active) { ToggleIme; $form.Activate(); $box.Focus() }
+  }
+  Check $active 'self-host AutoIME active (probe ros -> ROS 2)'
+  if (-not $active) { $form.Close(); $form.Dispose(); return }
+
+  $cases = @(
+    @{ code = 'zlby'; label = 0x31; expect = '增量编译'; name = 'self-host zlby -> 增量编译' },
+    @{ code = 'lxpy'; label = 0x31; expect = '离线拼音'; name = 'self-host lxpy -> 离线拼音' },
+    @{ code = 'hxck'; label = 0x31; expect = '候选窗口'; name = 'self-host hxck -> 候选窗口' },
+    @{ code = 'shide'; label = 0x31; expect = '是的'; name = 'self-host shide -> 是的' },
+    @{ code = 'sd'; label = 0x31; expect = '是的'; name = 'self-host sd -> 是的' }
+  )
+  foreach ($c in $cases) {
+    $box.Clear(); $box.Focus(); [System.Windows.Forms.Application]::DoEvents()
+    Type-Letters $c.code
+    Start-Sleep -Milliseconds 400
+    Tap ([byte]$c.label)
+    for ($k = 0; $k -lt 14; $k++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+    $got = $box.Text.Trim()
+    Write-Host "[host] $($c.code) -> [$got] expected [$($c.expect)]"
+    Check ($got -eq $c.expect) $c.name
+  }
+
+  $before = LogCount 'shift_click_toggle'
+  $symbols = @(
+    @{ vk = 0xBA; expect = '：'; name = 'self-host Shift+; -> ：' },
+    @{ vk = 0xBB; expect = '+'; name = 'self-host Shift+= -> +' },
+    @{ vk = 0xBF; expect = '？'; name = 'self-host Shift+/ -> ？' },
+    @{ vk = 0x31; expect = '！'; name = 'self-host Shift+1 -> ！' }
+  )
+  foreach ($s in $symbols) {
+    $box.Clear(); $box.Focus(); [System.Windows.Forms.Application]::DoEvents()
+    Tap ([byte]$s.vk) -Shift:$true
+    for ($k = 0; $k -lt 14; $k++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+    Write-Host "[host] symbol got [$($box.Text)] expected [$($s.expect)]"
+    Check ($box.Text -eq $s.expect) $s.name
+  }
+  $after = LogCount 'shift_click_toggle'
+  Check ($after -eq $before) 'no shift_click_toggle recorded for Shift+symbols'
+  $form.Close(); $form.Dispose()
+}
+
+# ------------------------------------------------------ 2. Notepad (real host)
+function Read-NotepadText {
+  Set-Clipboard -Value ''
+  [System.Windows.Forms.SendKeys]::SendWait('^a')
+  Start-Sleep -Milliseconds 120
+  [System.Windows.Forms.SendKeys]::SendWait('^c')
+  Start-Sleep -Milliseconds 220
+  return ((Get-Clipboard -Raw) -replace "`r`n", "`n").TrimEnd("`n")
+}
+function Clear-Notepad {
+  [System.Windows.Forms.SendKeys]::SendWait('^a')
+  Start-Sleep -Milliseconds 100
+  [System.Windows.Forms.SendKeys]::SendWait('{DEL}')
+  Start-Sleep -Milliseconds 150
+}
+
+function Run-NotepadChecks {
+  $file = Join-Path $env:TEMP ('autoime-host-' + [guid]::NewGuid().ToString('N') + '.txt')
+  Set-Content -Path $file -Value '' -Encoding UTF8 -NoNewline
+  $p = Start-Process notepad.exe -ArgumentList ('"' + $file + '"') -PassThru
+  $win = $null
+  $leaf = Split-Path $file -Leaf
+  for ($i = 0; $i -lt 60; $i++) {
+    Start-Sleep -Milliseconds 120
+    $win = [HostAccept]::VisibleWindows() | Where-Object { $_ -match [regex]::Escape($leaf) } | Select-Object -First 1
+    if ($win) { break }
+  }
+  if (-not $win) {
+    Check $false 'notepad window found'
+    try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}
+    Remove-Item $file -ErrorAction SilentlyContinue
+    return
+  }
+  $parts = $win -split '\|'
+  $winPid = [int]$parts[0]
+  $hwnd = [IntPtr][long]$parts[1]
+  Write-Host "[host] notepad window pid=$winPid title=$($parts[2])"
+  [void][HostAccept]::SetForegroundWindow($hwnd)
+  Start-Sleep -Milliseconds 500
+  $okFocus = ((Get-ForegroundPid) -eq $winPid)
+  Check $okFocus 'notepad is the foreground window'
+  if (-not $okFocus) {
+    foreach ($procId in @($p.Id, $winPid)) { try { Stop-Process -Id $procId -Force -ErrorAction Stop } catch {} }
+    Remove-Item $file -ErrorAction SilentlyContinue
+    return
+  }
+
+  # Readiness + identity probe (fresh user dir: first activation deploys).
+  $active = $false
+  for ($t = 0; $t -lt 40 -and -not $active; $t++) {
+    Clear-Notepad
+    Type-Letters 'ros'
+    Start-Sleep -Milliseconds 350
+    Tap 0x31
+    Start-Sleep -Milliseconds 350
+    if ((Read-NotepadText) -eq $ZH_ROS) { $active = $true }
+    if (($t % 8) -eq 7 -and -not $active) { ToggleIme }
+  }
+  Check $active 'notepad AutoIME active (probe ros -> ROS 2)'
+  if (-not $active) {
+    foreach ($procId in @($p.Id, $winPid)) { try { Stop-Process -Id $procId -Force -ErrorAction Stop } catch {} }
+    Remove-Item $file -ErrorAction SilentlyContinue
+    return
+  }
+
+  Clear-Notepad
+  $before = LogCount 'shift_click_toggle'
+  $seq = @(
+    @{ code = 'zlby'; label = 0x31; expect = '增量编译' },
+    @{ code = 'lxpy'; label = 0x31; expect = '离线拼音' },
+    @{ code = 'hxck'; label = 0x31; expect = '候选窗口' },
+    @{ code = 'shide'; label = 0x31; expect = '是的' },
+    @{ code = 'sd'; label = 0x31; expect = '是的' }
+  )
+  $expected = ''
+  foreach ($c in $seq) {
+    Type-Letters $c.code
+    Start-Sleep -Milliseconds 450
+    Tap ([byte]$c.label)
+    Start-Sleep -Milliseconds 700
+    $expected += $c.expect
+  }
+  Tap 0xBA -Shift:$true   # Shift+; -> ：
+  Start-Sleep -Milliseconds 800
+  $expected += '：'
+  $got1 = Read-NotepadText
+  Check ($got1 -eq $expected) 'notepad Shift+; commits ：'
+  Tap 0x27               # Right: collapse the Ctrl+A selection to the caret end
+  Start-Sleep -Milliseconds 150
+  Tap 0xBB -Shift:$true   # Shift+= -> +
+  Start-Sleep -Milliseconds 800
+  $expected += '+'
+  $got2 = Read-NotepadText
+  Check ($got2 -eq $expected) 'notepad Shift+= commits +'
+  Tap 0x27
+  Start-Sleep -Milliseconds 200
+  $got = Read-NotepadText
+  if ($got -ne $expected) {
+    Start-Sleep -Milliseconds 700
+    $got = Read-NotepadText
+  }
+  Write-Host "[host] notepad text=[$got]"
+  Write-Host "[host] expected     =[$expected]"
+  Check ($got -eq $expected) 'notepad typed sequence matches (terms, 是的, ：, +)'
+  $after = LogCount 'shift_click_toggle'
+  Check ($after -eq $before) 'notepad Shift+symbols did not toggle the mode'
+  foreach ($procId in @($p.Id, $winPid)) { try { Stop-Process -Id $procId -Force -ErrorAction Stop } catch {} }
+  Remove-Item $file -ErrorAction SilentlyContinue
+}
+
+Run-SelfHostedChecks
+if (-not $SkipNotepad) { Run-NotepadChecks }
+
+Write-Host ('SUMMARY {"suite": "host-acceptance", "checks": ' + $script:checks + ', "failures": ' + $script:failures + ', "user_data_dir": "' + ($SCRIPT:USER_DIR -replace '\\', '\\\\') + '"}')
+if ($KeepUserDir) {
+  Write-Host "[host] kept user data dir: $SCRIPT:USER_DIR"
+} else {
+  Remove-Item Env:AUTOIME_RIME_USER_DATA_DIR -ErrorAction SilentlyContinue
+  Remove-Item Env:AUTOIME_RESOURCES_DIR -ErrorAction SilentlyContinue
+  Remove-Item -Recurse -Force $SCRIPT:USER_DIR -ErrorAction SilentlyContinue
+}
+if ($script:failures -gt 0) { exit 1 }
+exit 0

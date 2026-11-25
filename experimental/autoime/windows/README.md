@@ -65,6 +65,11 @@ probe\build\rime_probe.exe --schema autoime_pinyin ^
                                   :: whole-list=0 表示未召回）
 pwsh -NoProfile -File ime\tests\run-t04.ps1
                                   :: 部署/回退/升级/并发/延迟（T-04，~30–40s）
+pwsh -NoProfile -File ime\tests\host-acceptance.ps1
+                                  :: 宿主验收（V-06，PLAN-073）：同构建门槛、
+                                  :: WinForms TSF 窗口 + 记事本实打（三个简拼、
+                                  :: 是的、Shift 符号、无 shift_click_toggle）；
+                                  :: 用隔离空用户目录，需已安装本构建且桌面可交互
 pwsh -NoProfile -File ..\manager\scripts\test.ps1
                                   :: 短语/CLI 用例（PLAN-072：26 例，含真实部署事务）
 pwsh -NoProfile -File ..\manager\tests\txn.ps1 -Exe ime\build\autoime_deploy.exe -Resources shared\resources -ManagerExe manager\bin\autoime-config.exe -Probe probe\build\rime_probe.exe -BaselineCases shared\tests\cases.json
