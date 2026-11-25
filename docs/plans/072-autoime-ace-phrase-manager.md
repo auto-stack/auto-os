@@ -4,10 +4,10 @@ status: drafting
 feature_name: AutoIME 用户短语管理与 ACE AV 实装
 author: [Codex]
 created_at: 2026-11-20
-updated_at: 2026-11-20
+updated_at: 2026-11-25
 plan_revision: 2
 depends_on: [PLAN-071]
-current_step: 0
+current_step: 1
 total_steps: 7
 supersedes_spec_components: []
 new_spec_components: [docs/specs/autoime/phrase-management.md]
@@ -158,9 +158,11 @@ pwsh -File experimental/autoime/manager/scripts/test.ps1 -Backend av
 
 实施前，如 harness 提供原生 TODO 能力，按以下 ID 登记。主检出先提交计划与编号；实施在 §3 的同一工作树进行。
 
-- [ ] T-01 验证新版 AV 能力链与发布形态
+- [x] T-01 验证新版 AV 能力链与发布形态
 
   owner_stage=work。依赖已交 071 与语言仓已交 973/1064，读上述源码和规范，固定 SDK 身份与编译参数。建立新增 manager 工程及最小探针，优先沿现有生产 CLI，必要时添加本仓薄适配器。验证 V-01 及最小真实部署调用，记录文字/数值支持范围、argv、退出码、进程权限和宿主预算，固定 AV 随包形态及依赖清单。AC-01；通过后解锁 T-02。
+
+  证据（2026-11-25，提交 `d96a91d`，树 `D:/autostack/.wt/os-072/auto-os`；scratch `plan-artifacts/plan-072/t01/notes.md` sha256 `E3A9A3EC…46BA`）：现有生产 CLI 无 AV 工程入口（`auto` CLI 只有 AutoVM/Evaluator；auto-lang-ace-host 是库而非产品入口），按 §5 在 `experimental/autoime/manager/native/` 落薄启动器：发现 `src/*.at` → `assemble_stdlib_sys_inputs` → `compile_assembled_aggregates_inputs` → `PackageAvTarget::cold` → `run_platform_value_with`（`Win32PlatformIo`，19 模块），argv 即进程命令行、console 逐字节回放、`return n`/`exit(n)` 映射进程退出码，32 MiB 栈。实测（debug）：Unicode 中文/空格目录 + `甲😀乙` 读→原子写回字节一致（exit 0）；`exit3`→3；python 子进程 7 经 `spawn5` 可见；真实 `autoime_deploy.exe` 经 AV 子进程调用 exit 0（`ready:1`，独立直接运行 `median_us:326`）；改源后输出随源变化（证明执行磁盘新源）。预算：编译 ~5–7 s、运行 16–622 ms（debug 热缓存）；release/包体基线归 T-04。SDK 身份：rustc 1.98.0、auto-lang `857f4876`；随包形态固定为「预编译薄启动器 + `<install>\manager\src\*.at` 业务源 + 现有 deploy/rime.dll/data/resources」，运行期不需要 cargo/rustc。上游缺口（owner: auto-lang 972 前端）：`stdlib/ace/asm/list.at` 的 `xs[i]` 索引表达式在 packages 前端被拒（最小复现见 §10；仓库自带 `sys_d01_d06_1064::v02_d01_d02…` 同一失败）；manager 不导入 `std.list`，启动器只剔除该一模块，无旧运行时回退。
 
 - [ ] T-02 实现 Auto 短语命令和共享测试
 
@@ -196,6 +198,14 @@ pwsh -File experimental/autoime/manager/scripts/test.ps1 -Backend av
 
 stage: new | plan_id: PLAN-072 | plan_revision: 2 | outcome: pass（可从 T-01 启动，AV 完整能力与随包形态待实证） | next: work | task_ids: T-01..T-07 | acceptance_ids: AC-01..AC-07
 
+2026-11-25 T-01 完成（work 第 1 轮）。先证实「现有生产 CLI 未贯通 AV 应用工程」，再按 §5 落薄启动器与最小探针（提交 `d96a91d`，8 文件）。V-01 的五条腿与最小真实部署调用全部在新版 AV 真跑并通过；能力/所有权约束（owned Str 移动、List 视图、`remove` 取所有权、多模块 `use app.<mod>.<fn>`）记入 manager README 与证据。发现并命名上游解析缺口（`xs[i]`），以「剔除未被导入的 `std.list`」保持 AV 车道，未回退旧运行时。SDK 固定 rustc 1.98.0 / auto-lang `857f4876`；debug 预算与身份见 §8 T-01 证据。下一步 T-02（业务命令与共享测试）。
+
+stage: work | plan_id: PLAN-072 | plan_revision: 2 | outcome: executing | worktree_path: D:/autostack/.wt/os-072/auto-os | branch: plan-072-dev | base_commit: 5eeb759 | code_commit: d96a91d | dependency_revisions: auto-lang 857f48768ceab10dd213144b2f5f9bc0ea64efcf (ACE crates path deps), rustc 1.98.0 | task_ids: T-01 done; T-02..T-05 pending | evidence: plan-artifacts/plan-072/t01/notes.md sha256 E3A9A3EC06D522D886C35E31EF1F37B76DBB6BEE02118F70A25FD4F8D54A46BA | blockers: none（named upstream gap: std.list 解析，owner auto-lang；已剔除不导入的模块） | next_responsible_role: work
+
+stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 1 | from: work | to: work | status: executing | outcome: pass | worktree: D:/autostack/.wt/os-072/auto-os | commit: d96a91d | next: work
+
 ## 10. 待澄清事项
 
 当前无需用户补充产品决策。T-01 负责确认普通工程的生产运行入口和所需能力组合；如发现真实语言/库缺口，以最小复现交对应 owner，并在本计划明确阻塞任务。CLI 为本轮规划选择，图形前端可在该模块可用后承接。071 的环境待测记录以其归档为准。
+
+依赖缺口记录（非用户决策）：2026-11-25 T-01 发现 auto-lang HEAD `857f4876` 的 packages 前端拒绝索引表达式 `xs[i]`，致冻结 972 装配集 `stdlib/ace/asm/list.at` 不可解析；仓库自带用例 `ace-av --test conformance -- sys_d01_d06_1064::v02_d01_d02_file_text_range_and_dir_names_av --exact` 同样失败（`std::list` `@1526..1528`）。最小复现：模块源 `fn pick(xs List<Str>, i int) Str { let v Str = xs[i]\n return v }` → `source.unsupported@Text "`fn` is not part of this source profile"`；`xs.get(i)` 可编译。owner 为 auto-lang 972/前端；manager 不导入 `std.list`，启动器仅剔除该模块，修复落地后需复验并移除剔除。
