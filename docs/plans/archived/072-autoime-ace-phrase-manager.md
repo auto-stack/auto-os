@@ -1,13 +1,13 @@
 ---
 plan_id: PLAN-072
-status: reviewed
+status: archived
 feature_name: AutoIME 用户短语管理与 ACE AV 实装
 author: [Codex]
 created_at: 2026-11-20
 updated_at: 2026-11-25
 plan_revision: 2
 depends_on: [PLAN-071]
-current_step: 6
+current_step: 7
 total_steps: 7
 supersedes_spec_components: []
 new_spec_components: [docs/specs/autoime/phrase-management.md]
@@ -192,7 +192,7 @@ pwsh -File experimental/autoime/manager/scripts/test.ps1 -Backend av
 
   owner_stage=review。依赖 T-05。同一树审核实现与测试，按高风险发布路径补针对性负例，完成 AC-06，明确产品缺陷与环境待测归属。复审通过后交 merge。
 
-- [ ] T-07 合入与归档
+- [x] T-07 合入与归档
 
   owner_stage=merge。依赖 T-06。交付 SD-01 规范源和经复审代码，核对成品身份、归档计划、按仓库规约清理工作树。AC-07。
 
@@ -305,3 +305,17 @@ stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 12 | from: review | 
 依赖缺口记录（非用户决策）：2026-11-25 T-01 发现 auto-lang HEAD `857f4876` 的 packages 前端拒绝索引表达式 `xs[i]`，致冻结 972 装配集 `stdlib/ace/asm/list.at` 不可解析；仓库自带用例 `ace-av --test conformance -- sys_d01_d06_1064::v02_d01_d02_file_text_range_and_dir_names_av --exact` 同样失败（`std::list` `@1526..1528`）。最小复现：模块源 `fn pick(xs List<Str>, i int) Str { let v Str = xs[i]\n return v }` → `source.unsupported@Text "`fn` is not part of this source profile"`；`xs.get(i)` 可编译。owner 为 auto-lang 972/前端；manager 不导入 `std.list`，启动器仅剔除该模块，修复落地后需复验并移除剔除。
 
 实现环境待测清单（2026-11-25 T-04/T-05，按 AC-04 单列，不计入已通过）：Edge 宿主（TSF 同一路径，仅 WinForms 真实窗口实跑）；干净 Windows 快照断网首装；双账户 UAC 肩越；071 候选窗跟随/缩放/点击手感的人工确认。复验入口：安装 0.2.0 包后按 `manager/tests/host-textbox.ps1` 步骤在目标宿主执行，或按 installer README 的 V-07 清单补测。
+
+## 交付与合入回执（T-07 merge，2026-11-25）
+
+- prepared：r2 复审 `pass`（review4-072）绑定 `f7527d4`；SD-01 目标 `docs/specs/autoime/phrase-management.md`（sha256 `292ED1FF937BAE4A1904551006242B3C34F2B43BB508DE45CC66545B36A977A0`）。
+- landed：`plan-072-dev` rebase 到 main 后 `git merge --ff-only`；`git range-diff 5eeb759..f7527d4 5848605..f37fe47` 八条全 `=`（补丁等价），main tip = **`f37fe474ddab7f4d35044cf9cfdbade9cc93c3c8`**，无合并提交。
+- canonical_verified：落地树中 `experimental/autoime/**` 与 `docs/specs/autoime/phrase-management.md` 与复审内容逐字节一致（`git diff f37fe47` 为空），规范哈希同上。
+- 交付身份：launcher `ACBC67745C0940D456CCE106614D1D836A9B06E8FCA9E986B313167AD6795415`（13,563,904 B，32 MiB 栈，静态 CRT）；deploy `CCD0CB7E09AA3758911E11F1620C2E075A075EF762CF5707970EF58F3193A333`；安装包 0.2.0 **9,315,763 B** sha256 `9CBFE087CAA5ACD1472B86F90278BD97FDC087ECE23B309B0AADC03962883CC1`；rustc 1.98.0，ACE `f4b9739206d65f8c71fa7224802bbbf81dfcb599`（ACE crates 与 `4e2fd20e` 相同）。安装包为构建产物（`dist/` 不入库），身份由 `manager/identity.txt` 与本文回执固定，重打包可复核。
+- 测试范围（复审冻结基线，本次合入未改代码/规范，补丁等价故复用）：CLI 26/26（最长 8,350 ms，按文档原样相对命令）、事务 18/18（最长 6,947 ms）、071 冻结回放 13/13（11 首选/13 前五）、原生夹具 17 用例/146 检查/0 失败、隐私与学习库证据沿用；均为 debug/开发路径，无新增 >10 s 用例。合并阶段未重跑（复用等价基线证据）。
+- 环境待测（不宣称通过）：干净快照断网首装、双账户 UAC 肩越、Edge 宿主、候选窗跟随/缩放/手感清单、修复后安装包的真机重装（UAC 交互未答复）。
+- 观察项 N-07（minor，非阻塞）：最终包内 `resources/README.md` 快照早于 terms 行更正 12 s（规范与功能资源正确）；若重打包可顺带刷新。
+- 部署观测（不属于本计划交付范围）：本机已安装产品仍是修复前的 0.2.0（launcher `9502F858…`），修复版需交互式 UAC 重装才生效；合入流程未触发任何发布构建或服务重启。
+- cleaned：见下条清理回执。
+
+stage: merge | plan_id: PLAN-072 | plan_revision: 2 | outcome: pass | delivery_commit: f37fe474ddab7f4d35044cf9cfdbade9cc93c3c8 | canonical: docs/specs/autoime/phrase-management.md sha256 292ED1FF937BAE4A1904551006242B3C34F2B43BB508DE45CC66545B36A977A0 | archive: docs/plans/archived/072-autoime-ace-phrase-manager.md | cleanup: cleaned | pending: 环境待测清单见上 | next: done
