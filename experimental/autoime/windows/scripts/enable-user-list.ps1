@@ -37,4 +37,17 @@ foreach ($entry in $ordered) {
 Get-ChildItem $base | Where-Object {
   $_.PSChildName -match '^\d{8}$' -and [int]$_.PSChildName -ge $index
 } | Remove-Item -Force
+# PLAN-078 follow-up: the taskbar input indicator reads the per-user language
+# profile (HKCU CTF TIP). Without this entry the badge falls back to the
+# language name ("简体") even though the switcher already shows the icon from
+# the machine-wide registration.
+$tip = "HKCU:\Software\Microsoft\CTF\TIP\$cls\LanguageProfile\0x00000804\$prof"
+New-Item -Path $tip -Force | Out-Null
+$icon = Join-Path $PSScriptRoot 'autoime.ico'
+if (-not (Test-Path $icon)) { $icon = Join-Path $PSScriptRoot 'autoime_ime.dll' }
+Set-ItemProperty -Path $tip -Name Description -Value 'AutoIME'
+Set-ItemProperty -Path $tip -Name IconFile -Value $icon
+Set-ItemProperty -Path $tip -Name IconIndex -Type DWord -Value 0
+Set-ItemProperty -Path $tip -Name Enable -Type DWord -Value 1
+
 Write-Output "AutoIME added to the user input list and set as the zh-CN default"

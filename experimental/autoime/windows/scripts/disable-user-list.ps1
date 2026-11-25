@@ -33,4 +33,9 @@ if (Test-Path $base) {
     $_.PSChildName -match '^\d{8}$' -and [int]$_.PSChildName -ge $index
   } | Remove-Item -Force
 }
+# PLAN-078 follow-up: drop the per-user language profile (the taskbar icon data).
+if (Test-Path "HKCU:\Software\Microsoft\CTF\TIP\$cls") {
+  Remove-Item -Path "HKCU:\Software\Microsoft\CTF\TIP\$cls" -Recurse -Force
+}
+
 Write-Output "AutoIME removed from user input lists"
