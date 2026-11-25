@@ -8,7 +8,7 @@
 #   pwsh -NoProfile -File manager/scripts/run.ps1 -Program probe phrases list
 #   pwsh -NoProfile -File manager/scripts/run.ps1 phrases add --code zlby ...
 param(
-  [ValidateSet('probe', 'src')][string]$Program = 'probe',
+  [ValidateSet('probe', 'src')][string]$Program = 'src',
   [Parameter(ValueFromRemainingArguments = $true)][string[]]$Args
 )
 

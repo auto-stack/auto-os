@@ -1,0 +1,507 @@
+// main.at — AutoIME user-phrase manager CLI (PLAN-072 T-02).
+//
+// Surface (docs/specs/autoime/phrase-management.md, SD-01):
+//   autoime-config phrases list   [--user-data-dir D]
+//   autoime-config phrases add    --code C --text T [--weight W] [--user-data-dir D]
+//   autoime-config phrases remove --code C --text T [--user-data-dir D]
+//   autoime-config phrases import --file F [--user-data-dir D]
+//   autoime-config phrases export --file F [--user-data-dir D]
+//   autoime-config deploy         [--user-data-dir D]
+//
+// Exit status: 0 ok (including idempotent no-ops), 2 usage, 3 invalid data
+// (line diagnostics, whole batch refused), 4 I/O, 5 conflict (T-03),
+// 6 deploy failure (T-03). Diagnostics never echo phrase text or codes:
+// only line numbers, kinds and counts.
+//
+// The default data directory is %LOCALAPPDATA%\AutoIME\rime, overridable by
+// AUTOIME_RIME_USER_DATA_DIR and --user-data-dir. Writes are staged in the
+// same directory, identity-checked, then replaced atomically; a failed write
+// keeps the previous file.
+
+use std.process.args
+use std.process.spawn5
+use std.env.get
+use std.file.exists
+use std.file.read_bytes
+use std.file.write_text
+use std.file.replace_atomic
+use std.bytes.decode_utf8
+use std.bytes.byte_hash
+use std.path.join
+use std.text.substr
+use std.conv.from_int
+use app.phrases.parse_source
+use app.phrases.snapshot
+use app.phrases.serialize
+use app.phrases.upsert
+use app.phrases.remove_key
+use app.phrases.export_entries
+use app.phrases.strip_cr
+use app.phrases.valid_code
+use app.phrases.valid_text
+use app.phrases.parse_weight
+use app.phrases.Diag
+use app.phrases.Entry
+use app.phrases.Snapshot
+
+type Loaded {
+    kind int
+    content Str
+}
+
+// ---------------------------------------------------------------------------
+// argv helpers (consume a fresh args() list each call; never a view)
+// ---------------------------------------------------------------------------
+
+fn nth_walk(xs List<Str>, want int, k int) Str {
+    if (xs.len() == 0) {
+        return ""
+    }
+    let v Str = xs.remove(0)
+    if (k == want) {
+        return v
+    }
+    return nth_walk(xs, want, k + 1)
+}
+
+fn nth(want int) Str {
+    return nth_walk(args(), want, 0)
+}
+
+fn flag_walk(xs List<Str>, name Str, prev Str) ?Str {
+    if (xs.len() == 0) {
+        return None
+    }
+    let v Str = xs.remove(0)
+    if (prev == name) {
+        return Some(v)
+    }
+    return flag_walk(xs, name, v)
+}
+
+fn flag(name Str) ?Str {
+    return flag_walk(args(), name, "")
+}
+
+fn has_flag(name Str) int {
+    let f = flag(name)
+    is f {
+        Some(v) -> { return 1 }
+        None -> { return 0 }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Paths and file access
+// ---------------------------------------------------------------------------
+
+fn user_dir() Str {
+    let fu = flag("--user-data-dir")
+    is fu {
+        Some(v) -> {
+            if (v.len() > 0) {
+                return v
+            }
+        }
+        None -> {}
+    }
+    let envd = get("AUTOIME_RIME_USER_DATA_DIR")
+    if (envd.len() > 0) {
+        return envd
+    }
+    let local = get("LOCALAPPDATA")
+    if (local.len() == 0) {
+        return ""
+    }
+    let root = join(local, "AutoIME")
+    return join(root, "rime")
+}
+
+fn phrase_path(dir Str) Str {
+    return join(dir.clone(), "custom_phrase.txt")
+}
+
+fn strip_bom(s Str) Str {
+    if (s.len() == 0) {
+        return ""
+    }
+    let n = s.len()
+    if (s.char_at(0).to_codepoint() == 65279) {
+        return substr(s, 1, n - 1)
+    }
+    return s.clone()
+}
+
+/// Strict read: 0 = present content, 1 = missing file, 2 = read/UTF-8 error.
+fn load_file(path Str) Loaded {
+    if (exists(path.clone()) == false) {
+        return Loaded(1, "")
+    }
+    var out = Loaded(2, "")
+    let rb = read_bytes(path.clone())
+    is rb {
+        Some(bytes) -> {
+            let text = decode_utf8(bytes)
+            is text {
+                Some(v) -> { out = Loaded(0, strip_bom(v)) }
+                None -> {}
+            }
+        }
+        None -> {}
+    }
+    return out
+}
+
+/// Stage -> identity-check -> atomic replace. 0 ok, 1 write, 2 verify,
+/// 3 replace. A failure leaves the previous target untouched.
+fn write_atomic(path Str, content Str) int {
+    let stage = path.clone() + ".autoime-staged"
+    if (write_text(stage.clone(), content.clone()) != 0) {
+        return 1
+    }
+    let rb = read_bytes(stage.clone())
+    is rb {
+        Some(bytes) -> {
+            let text = decode_utf8(bytes)
+            is text {
+                Some(v) -> {
+                    if (byte_hash(v) != byte_hash(content.clone())) {
+                        return 2
+                    }
+                    if (replace_atomic(stage, path) != 0) {
+                        return 3
+                    }
+                    return 0
+                }
+                None -> { return 2 }
+            }
+        }
+        None -> { return 2 }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Diagnostics
+// ---------------------------------------------------------------------------
+
+fn fail(code int, msg Str) int {
+    eprint("autoime-config: " + msg + "\n")
+    return code
+}
+
+fn usage() int {
+    eprint("usage: autoime-config phrases list|add|remove|import|export [options]\n")
+    eprint("       autoime-config deploy\n")
+    eprint("options: --code C --text T --weight W --file F --user-data-dir D\n")
+    return 2
+}
+
+fn report_diag(diags List<Diag>) int {
+    if (diags.len() == 0) {
+        return 0
+    }
+    let d = diags.remove(0)
+    let msg = "line " + from_int(d.line) + ": " + d.kind.clone() + ": " + d.detail.clone()
+    return fail(3, msg)
+}
+
+fn io_error(path Str, kind int) int {
+    if (kind == 1) {
+        return fail(4, "input file not found")
+    }
+    return fail(4, "cannot read file")
+}
+
+// ---------------------------------------------------------------------------
+// Output
+// ---------------------------------------------------------------------------
+
+fn print_entries(rest List<Entry>) int {
+    if (rest.len() == 0) {
+        return 0
+    }
+    let e = rest.remove(0)
+    say(e.text + "\t" + e.code + "\t" + from_int(e.weight))
+    return print_entries(rest)
+}
+
+// ---------------------------------------------------------------------------
+// Mutating commands
+// ---------------------------------------------------------------------------
+
+fn commit(target Str, snap Snapshot, entries List<Entry>, state List<int>) int {
+    let changed = take_state(state)
+    if (changed == 0) {
+        return 0
+    }
+    let next = snapshot(snap.lines, snap.kinds, entries, 1)
+    let content = serialize(next)
+    let rc = write_atomic(target, content)
+    if (rc == 0) {
+        return 0
+    }
+    return fail(4, "cannot write phrase file (stage " + from_int(rc) + ")")
+}
+
+fn take_state(state List<int>) int {
+    let v = state.remove(1)
+    state.insert(1, v)
+    return v
+}
+
+fn run_add(target Str, code Str, text Str, weight int) int {
+    let L = load_file(target.clone())
+    if (L.kind == 2) {
+        return fail(4, "cannot read phrase file")
+    }
+    let diags = List<Diag>.new()
+    let snap = parse_source(L.content, diags)
+    if (snap.ok == 0) {
+        return report_diag(diags)
+    }
+    let state = List<int>.new()
+    state.push(0)
+    state.push(0)
+    let entries = upsert(snap.entries, code, text, weight, state)
+    return commit(target, snap, entries, state)
+}
+
+fn run_remove(target Str, code Str, text Str) int {
+    let L = load_file(target.clone())
+    if (L.kind == 2) {
+        return fail(4, "cannot read phrase file")
+    }
+    let diags = List<Diag>.new()
+    let snap = parse_source(L.content, diags)
+    if (snap.ok == 0) {
+        return report_diag(diags)
+    }
+    let state = List<int>.new()
+    state.push(0)
+    state.push(0)
+    let entries = remove_key(snap.entries, code, text, state)
+    return commit(target, snap, entries, state)
+}
+
+fn apply_import(rest List<Entry>, entries List<Entry>, state List<int>) List<Entry> {
+    if (rest.len() == 0) {
+        return entries
+    }
+    let e = rest.remove(0)
+    let next = upsert(entries, e.code.clone(), e.text.clone(), e.weight, state)
+    return apply_import(rest, next, state)
+}
+
+fn run_import(target Str, file Str) int {
+    let imp = load_file(file.clone())
+    if (imp.kind != 0) {
+        return io_error(file, imp.kind)
+    }
+    let idia = List<Diag>.new()
+    let isrc = parse_source(imp.content, idia)
+    if (isrc.ok == 0) {
+        return report_diag(idia)
+    }
+    let L = load_file(target.clone())
+    if (L.kind == 2) {
+        return fail(4, "cannot read phrase file")
+    }
+    let diags = List<Diag>.new()
+    let snap = parse_source(L.content, diags)
+    if (snap.ok == 0) {
+        return report_diag(diags)
+    }
+    let state = List<int>.new()
+    state.push(0)
+    state.push(0)
+    let merged = apply_import(isrc.entries, snap.entries, state)
+    return commit(target, snap, merged, state)
+}
+
+fn run_export(target Str, file Str) int {
+    let L = load_file(target.clone())
+    if (L.kind == 2) {
+        return fail(4, "cannot read phrase file")
+    }
+    let diags = List<Diag>.new()
+    let snap = parse_source(L.content, diags)
+    if (snap.ok == 0) {
+        return report_diag(diags)
+    }
+    let content = export_entries(snap.entries)
+    let rc = write_atomic(file, content)
+    if (rc == 0) {
+        return 0
+    }
+    return fail(4, "cannot write export file (stage " + from_int(rc) + ")")
+}
+
+// ---------------------------------------------------------------------------
+// Entry
+// ---------------------------------------------------------------------------
+
+fn main() int {
+    let group = nth(1)
+    if (group.len() == 0) {
+        return usage()
+    }
+    if (group.clone() == "deploy") {
+        return run_deploy()
+    }
+    if (group.clone() != "phrases") {
+        return usage()
+    }
+    let sub = nth(2)
+    if (sub.len() == 0) {
+        return usage()
+    }
+    let dir = user_dir()
+    if (dir.len() == 0) {
+        return fail(4, "no user data directory (LOCALAPPDATA unset); pass --user-data-dir")
+    }
+    let target = phrase_path(dir)
+    if (sub.clone() == "list") {
+        return run_list(target)
+    }
+    if (sub.clone() == "add") {
+        return run_add_cmd(target)
+    }
+    if (sub.clone() == "remove") {
+        return run_remove_cmd(target)
+    }
+    if (sub.clone() == "import") {
+        return run_import_cmd(target)
+    }
+    if (sub.clone() == "export") {
+        return run_export_cmd(target)
+    }
+    return usage()
+}
+
+fn run_list(target Str) int {
+    let L = load_file(target.clone())
+    if (L.kind == 2) {
+        return fail(4, "cannot read phrase file")
+    }
+    if (L.kind == 1) {
+        return 0
+    }
+    let diags = List<Diag>.new()
+    let snap = parse_source(L.content, diags)
+    if (snap.ok == 0) {
+        return report_diag(diags)
+    }
+    return print_entries(snap.entries)
+}
+
+fn run_add_cmd(target Str) int {
+    let fc = flag("--code")
+    is fc {
+        Some(code) -> {
+            let ft = flag("--text")
+            is ft {
+                Some(text) -> {
+                    if (valid_code(code.clone()) == false) {
+                        return fail(2, "--code must be 1..64 lowercase ASCII letters")
+                    }
+                    if (valid_text(text.clone()) == false) {
+                        return fail(2, "--text must be 1..=1024 scalars without TAB/CR/LF/NUL")
+                    }
+                    let ws = flag_weight()
+                    let pw = parse_weight(ws)
+                    is pw {
+                        Some(w) -> { return run_add(target, code, text, w) }
+                        None -> { return fail(2, "--weight must be an integer in 1..=1000000") }
+                    }
+                }
+                None -> { return usage() }
+            }
+        }
+        None -> { return usage() }
+    }
+}
+
+fn flag_weight() Str {
+    let fw = flag("--weight")
+    is fw {
+        Some(w) -> {
+            if (w.len() > 0) {
+                return w
+            }
+        }
+        None -> {}
+    }
+    return "100"
+}
+
+fn run_remove_cmd(target Str) int {
+    let fc = flag("--code")
+    is fc {
+        Some(code) -> {
+            let ft = flag("--text")
+            is ft {
+                Some(text) -> {
+                    if (valid_code(code.clone()) == false) {
+                        return fail(2, "--code must be 1..64 lowercase ASCII letters")
+                    }
+                    if (valid_text(text.clone()) == false) {
+                        return fail(2, "--text must be 1..=1024 scalars without TAB/CR/LF/NUL")
+                    }
+                    return run_remove(target, code, text)
+                }
+                None -> { return usage() }
+            }
+        }
+        None -> { return usage() }
+    }
+}
+
+fn run_import_cmd(target Str) int {
+    let ff = flag("--file")
+    is ff {
+        Some(f) -> {
+            if (f.len() == 0) {
+                return usage()
+            }
+            return run_import(target, f)
+        }
+        None -> { return usage() }
+    }
+}
+
+fn run_export_cmd(target Str) int {
+    let ff = flag("--file")
+    is ff {
+        Some(f) -> {
+            if (f.len() == 0) {
+                return usage()
+            }
+            return run_export(target, f)
+        }
+        None -> { return usage() }
+    }
+}
+
+fn deploy_exe() Str {
+    let e = get("AUTOIME_DEPLOY_EXE")
+    if (e.len() > 0) {
+        return e
+    }
+    let install = get("AUTOIME_INSTALL_DIR")
+    if (install.len() == 0) {
+        return ""
+    }
+    return join(install, "autoime_deploy.exe")
+}
+
+fn run_deploy() int {
+    let exe = deploy_exe()
+    if (exists(exe.clone()) == false) {
+        return fail(4, "deploy tool not found (set AUTOIME_DEPLOY_EXE)")
+    }
+    let code = spawn5(exe, "", "", "", "", 120000)
+    if (code == 0) {
+        return 0
+    }
+    return fail(6, "deploy failed with status " + from_int(code))
+}

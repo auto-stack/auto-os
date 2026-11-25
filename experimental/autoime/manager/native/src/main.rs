@@ -99,19 +99,42 @@ fn manager_dir() -> PathBuf {
         return PathBuf::from(v);
     }
     let exe = std::env::current_exe().unwrap_or_default();
-    exe.parent()
-        .unwrap_or(Path::new("."))
-        .join("manager")
+    let exe_dir = exe.parent().unwrap_or(Path::new(".")).to_path_buf();
+    // Installed layout: <install>\\autoime-config.exe + <install>\\manager\\src.
+    // Dev build: <repo>\\manager\\bin\\autoime-config.exe + <repo>\\manager\\src.
+    let candidates = [
+        exe_dir.join("manager"),
+        exe_dir
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| exe_dir.clone()),
+        exe_dir.clone(),
+    ];
+    for c in candidates {
+        if c.join("src").is_dir() || c.join("main.at").is_file() {
+            return c;
+        }
+    }
+    exe_dir.join("manager")
 }
 
-fn store_dir() -> PathBuf {
+/// The ACE managed store is per-run build scratch (it holds the assembled
+/// product's pages and grows with every generation), not user data: a fresh
+/// temporary store keeps the launcher's cost flat and leaves nothing behind.
+/// `AUTOIME_MANAGER_STORE` pins a directory for repeated measurements.
+fn store_dir() -> (PathBuf, bool) {
     if let Some(v) = std::env::var_os("AUTOIME_MANAGER_STORE") {
-        return PathBuf::from(v);
+        return (PathBuf::from(v), false);
     }
-    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-        return PathBuf::from(local).join("AutoIME").join("manager-store");
-    }
-    std::env::temp_dir().join("autoime-manager-store")
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let dir = std::env::temp_dir().join(format!(
+        "autoime-manager-store-{}-{unique}",
+        std::process::id()
+    ));
+    (dir, true)
 }
 
 fn fail(code: i32, msg: String) -> ! {
@@ -123,6 +146,15 @@ fn main() {
     let started = Instant::now();
     let trace = std::env::var_os("AUTOIME_MANAGER_TRACE").is_some();
 
+    // The Auto program resolves sibling tools (autoime_deploy.exe) next to the
+    // installed launcher; expose that directory without inventing argv flags.
+    if std::env::var_os("AUTOIME_INSTALL_DIR").is_none() {
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(dir) = exe.parent() {
+                std::env::set_var("AUTOIME_INSTALL_DIR", dir);
+            }
+        }
+    }
     let root = manager_dir();
     let src_dir = if root.join("src").is_dir() {
         root.join("src")
@@ -160,6 +192,7 @@ fn main() {
         fail(70, format!("no main.at under {}", src_dir.display()));
     }
 
+    let t_assemble = Instant::now();
     let mut ctx = PackageAssemblyContext::new(
         AssemblyBackend::Av,
         ProviderChoice::Auto,
@@ -169,10 +202,27 @@ fn main() {
         Ok(v) => v,
         Err(e) => fail(71, format!("assembly: {e}")),
     };
-    // See the module comment: exactly one frozen module is unparseable at the
-    // pinned SDK (auto-lang bug), and the manager never imports it.
+    // The manager's import closure (std.file/path/env/process/text/bytes/conv)
+    // plus their frozen dependencies. The assembled set ships every stdlib
+    // module; compiling only the closure keeps the CLI's per-run front-end cost
+    // proportional to what the manager actually uses. `std.list` is excluded
+    // separately below (named upstream parse defect).
+    const NEEDED: &[&str] = &[
+        "bytes", "conv", "env", "path", "text", "syscommon", "sysplat_win", "file", "process",
+    ];
+    inputs.retain(|i| {
+        if i.package != "std" {
+            return true;
+        }
+        NEEDED.contains(&i.id.as_str())
+    });
+    // Named upstream defect (auto-lang owner): HEAD's frozen 972 asm set cannot
+    // parse stdlib/ace/asm/list.at (`xs[i]` index expression is rejected). The
+    // manager never imports std.list, so the module stays out of the closure.
     inputs.retain(|i| !(i.package == "std" && i.id == "list"));
 
+    let assemble_ms = t_assemble.elapsed().as_millis();
+    let t_compile = Instant::now();
     let product = match compile_assembled_aggregates_inputs(
         &inputs,
         "app::main",
@@ -201,19 +251,29 @@ fn main() {
         ),
     };
 
-    let store = store_dir();
+    let compile_ms = t_compile.elapsed().as_millis();
+    let t_link = Instant::now();
+    let (store, temp_store) = store_dir();
     if let Err(e) = std::fs::create_dir_all(&store) {
         fail(73, format!("store dir {}: {e}", store.display()));
     }
     let target = match PackageAvTarget::cold(&store, &product) {
         Ok(t) => t,
-        Err(e) => fail(73, format!("link: {e}")),
+        Err(e) => {
+            let _ = std::fs::remove_dir_all(&store);
+            fail(73, format!("link: {e}"))
+        }
     };
 
+    let link_ms = t_link.elapsed().as_millis();
     let mut console = Passthrough::default();
     let mut backend = Win32PlatformIo::default();
+    // The manager is a short-lived CLI; the deploy child may legitimately run
+    // for minutes (first cold deploy compiles dictionaries), so the wall budget
+    // is the CLI own generous bound rather than the executor default.
     let limits = ExecLimits {
         max_steps: 50_000_000,
+        wall: std::time::Duration::from_secs(180),
         ..Default::default()
     };
     let cancel = CancelFlag::default();
@@ -234,26 +294,24 @@ fn main() {
 
     if trace {
         eprintln!(
-            "autoime-config: compile_ms={} run_ms={} total_ms={}",
-            started.elapsed().as_millis().saturating_sub(run_ms),
-            run_ms,
-            started.elapsed().as_millis()
+            "autoime-config: assemble_ms={} compile_ms={} link_ms={} run_ms={} total_ms={}",
+            assemble_ms, compile_ms, link_ms, run_ms, started.elapsed().as_millis()
         );
     }
 
-    match result {
-        Ok((ExecOutcome::Exit { code }, _)) => std::process::exit(code),
-        Ok((ExecOutcome::Success { value, .. }, _)) => {
-            let code = match value {
-                ace_av_core::contract::Value::I32(v) => v,
-                _ => 0,
-            };
-            std::process::exit(code);
-        }
-        Ok((other, summary)) => fail(
-            74,
-            format!("outcome={other:?} summary={summary:?}"),
-        ),
+    let code = match result {
+        Ok((ExecOutcome::Exit { code }, _)) => code,
+        Ok((ExecOutcome::Success { value, .. }, _)) => match value {
+            ace_av_core::contract::Value::I32(v) => v,
+            _ => 0,
+        },
+        Ok((other, summary)) => fail(74, format!("outcome={other:?} summary={summary:?}")),
         Err(e) => fail(75, format!("exec: {e}")),
+    };
+    // The product is fully materialised in memory; release its store scratch.
+    drop(target);
+    if temp_store {
+        let _ = std::fs::remove_dir_all(&store);
     }
+    std::process::exit(code);
 }

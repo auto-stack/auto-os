@@ -1,4 +1,4 @@
-# AutoIME manager — layout, preparation, and the AV runtime contract (PLAN-072)
+# AutoIME manager — phrases, deploy, and the AV runtime contract (PLAN-072)
 
 User-level phrase manager for AutoIME. The product surface is a command-line
 tool (`autoime-config`) that lists, adds, removes, imports and exports explicit
@@ -10,14 +10,18 @@ existing `autoime_deploy.exe` deployment path.
 ```
 manager/
   pac.at                  product manifest (name/version/entry; not a UI app)
-  src/                    Auto business source (T-02: main.at + phrases.at)
+  src/main.at             CLI surface: argv, file I/O, diagnostics, staging
+  src/phrases.at          pure phrase model: parse/validate/upsert/remove/
+                          serialize/export
   probe/                  T-01 acceptance probe (not shipped)
+  tests/phrases.cases.json shared case table: inputs + independent expectations
   native/                 thin ACE AV launcher (Rust)
     Cargo.toml.in         template; Cargo.toml is rendered by prepare.ps1
     src/main.rs           discover sources -> assemble sys stdlib -> compile ->
                           run on AV -> console passthrough -> exit status
   scripts/prepare.ps1     resolve ACE root, render manifest, build, copy to bin/
   scripts/run.ps1         run the prepared launcher against in-repo sources
+  scripts/test.ps1        execute the case table on the prepared launcher
   bin/                    built launcher (git-ignored)
 ```
 
@@ -26,11 +30,62 @@ assembly/compile call, the per-run capability grant, and process exit
 semantics. Phrase parsing, validation, merging and command interpretation are
 Auto source, so later front ends (GUI) consume the same module.
 
+## Commands
+
+```text
+autoime-config phrases list   [--user-data-dir D]
+autoime-config phrases add    --code C --text T [--weight W] [--user-data-dir D]
+autoime-config phrases remove --code C --text T [--user-data-dir D]
+autoime-config phrases import --file F [--user-data-dir D]
+autoime-config phrases export --file F [--user-data-dir D]
+autoime-config deploy         [--user-data-dir D]
+```
+
+- Data file: `<user-data-dir>\custom_phrase.txt` (default
+  `%LOCALAPPDATA%\AutoIME\rime`, `AUTOIME_RIME_USER_DATA_DIR` override).
+  `--user-data-dir` isolates tests and alternate profiles.
+- `add` defaults `--weight` to 100. `(code,text)` is one entry: re-adding
+  updates the weight in place (idempotent when unchanged); the same code with
+  a different text is a separate entry. Duplicate rows of the same key are
+  merged into the first one when that key is touched.
+- `remove` matches the full key; removing an absent key succeeds with no
+  write.
+- `import` applies a whole TSV batch transactionally: every row is validated
+  first, and **any** invalid row refuses the batch with its line number and
+  never touches the data file.
+- `export` writes the live entries as TSV (`text<TAB>code<TAB>weight`, one LF
+  after each row) through the same staging+atomic-replace path.
+- `deploy` runs the packaged `autoime_deploy.exe` (env `AUTOIME_DEPLOY_EXE`, or
+  `AUTOIME_INSTALL_DIR` next to the launcher) and maps its status: 0 ok,
+  otherwise exit 6. T-03 wraps this in the lock/conflict/recovery transaction.
+
+Exit status: `0` ok (including idempotent no-ops), `2` usage/argument,
+`3` invalid data (line diagnostics), `4` I/O (missing/unreadable/not UTF-8,
+write failure), `6` deploy failure. `5` (stale-source conflict) is reserved
+for T-03. Diagnostics go to stderr and never echo phrase text or codes —
+only line numbers, kinds and counts.
+
+## File contract
+
+- UTF-8 (a leading BOM is accepted and dropped on write); LF and CRLF input
+  are both accepted. Writes normalize line endings to LF.
+- `#` comment lines (after optional leading whitespace) and blank lines are
+  preserved verbatim, in order. Untouched entry lines keep their content too.
+- Entry line: `<text><TAB><code><TAB><weight>`. `code` is 1..=64 lowercase
+  ASCII letters; `text` is 1..=1024 scalars without TAB/CR/LF/NUL; `weight`
+  is an integer in 1..=1000000 (the fixed supported range, SD-01).
+- Writes are staged next to the target (`.autoime-staged`), identity-checked
+  (FNV-1a over the staged bytes vs the computed content), then replaced
+  atomically; a failed write leaves the previous file untouched. `read_bytes`
+  (Option) distinguishes a missing file from an empty file and from an
+  unreadable/invalid-UTF-8 one — an error is never treated as empty data.
+
 ## Preparation and run (development)
 
 ```powershell
 pwsh -NoProfile -File experimental/autoime/manager/scripts/prepare.ps1
-pwsh -NoProfile -File experimental/autoime/manager/scripts/run.ps1 -Program probe roundtrip in.txt out.txt
+pwsh -NoProfile -File experimental/autoime/manager/scripts/run.ps1 phrases list
+pwsh -NoProfile -File experimental/autoime/manager/scripts/test.ps1
 ```
 
 `prepare.ps1` resolves the ACE source root in the repository-mandated order:
@@ -41,19 +96,22 @@ pwsh -NoProfile -File experimental/autoime/manager/scripts/run.ps1 -Program prob
 
 A missing root, missing `rustc`/`cargo`, or a failed build is a named
 preparation failure. There is no fallback runtime: the manager runs on the new
-ACE AV only.
+ACE AV only. `CARGO_TARGET_DIR` may redirect the build cache (daily builds
+reuse a prepared ACE target).
 
 `run.ps1` sets `AUTOIME_MANAGER_DIR` to `manager/src` or `manager/probe` and
 passes every remaining argument to the Auto program as its argv.
+
+`test.ps1` executes `tests/phrases.cases.json` against the prepared launcher in
+isolated temporary user-data directories, prints per-case wall time, and fails
+on any exit/stdout/stderr/file mismatch. It never builds.
 
 ## Runtime contract (T-01 verified)
 
 - **argv** is the real process command line (`std.process.args`); quoting,
   Chinese, spaces and emoji survive unchanged.
-- **Data files** are read/written with `std.file` (UTF-8; missing or unreadable
-  input is distinguished via `read_bytes`' Option; `read_text` returns `""`).
-  Writes use a same-directory staging file plus `replace_atomic` so a failed
-  write keeps the previous file.
+- **Data files** are read/written with `std.file`; writes use a same-directory
+  staging file plus `replace_atomic`.
 - **Deploy** runs the existing native `autoime_deploy.exe` through
   `std.process.spawn5`; its exit status is the observed result.
 - **stdout/stderr** go through the AV console lane and are re-emitted
@@ -63,6 +121,8 @@ passes every remaining argument to the Auto program as its argv.
 - **Stack**: ACE's front end recurses over module sources; the launcher is
   linked with a 32 MiB stack (`/STACK:33554432`, same as the auto-os desktop
   host). A default-stack build overflows during binding.
+- **Wall budget**: 180 s per run (the CLI is short-lived; a first cold deploy
+  may compile dictionaries for tens of seconds).
 
 ## Named upstream defect (auto-lang owner)
 
@@ -73,11 +133,18 @@ source profile"). The repository's own
 `sys_d01_d06_1064::v02_d01_d02_file_text_range_and_dir_names_av` fails for the
 same reason. The manager never imports `std.list`, so the launcher drops that
 one module from the assembled input set. The minimal reproducer and the handoff
-are recorded in `docs/plans/072-autoime-ace-phrase-manager.md` (§9, T-01); the
+are recorded in `docs/plans/072-autoime-ace-phrase-manager.md` (§9/§10); the
 filter must be re-verified when auto-lang lands the parse fix.
 
-## Data location
+## AV language constraints that shape the Auto source
 
-Default user data: `%LOCALAPPDATA%\AutoIME\rime` (`custom_phrase.txt`), as
-produced by PLAN-069..071. `AUTOIME_RIME_USER_DATA_DIR` overrides it; the
-manager's `--user-data-dir` will point at isolated directories in tests.
+- A `for` over a list and `get(i)` yield *views*: only `.len()` is consumable
+  on this profile. Owned elements come from `remove(i)`/`remove(0)`; a moved
+  local is dead, so reuses need `.clone()`.
+- `Str` parameters are owned: forwarding one to another function moves it —
+  pass `.clone()` when the original is still needed.
+- Multi-module projects use item imports: `use app.phrases.<fn>`; `type`
+  declarations shared across modules need `pub`.
+- `is` matches a bound local, not a call expression; arms returning a record
+  need an initialised fallback local (record results have no fabricable
+  filler).
