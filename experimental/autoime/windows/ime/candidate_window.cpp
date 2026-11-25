@@ -132,6 +132,12 @@ void CandidateWindow::Layout(const RimeEngine::Snapshot& snap,
          page_no_, effective_dpi, layout_.width, layout_.height, x, y);
   SetWindowPos(wnd_, HWND_TOPMOST, x, y, layout_.width, layout_.height,
                SWP_NOACTIVATE | SWP_SHOWWINDOW);
+  // PLAN-078 follow-up: rounded popup corners (radius ~4 px, DPI scaled). The
+  // window owns the region after SetWindowRgn.
+  const int diameter = metrics_.corner_radius * 2;
+  HRGN region = CreateRoundRectRgn(0, 0, layout_.width + 1, layout_.height + 1,
+                                   diameter, diameter);
+  if (region) SetWindowRgn(wnd_, region, TRUE);
   visible_ = true;
 }
 
@@ -158,22 +164,25 @@ void CandidateWindow::Hide() {
 void CandidateWindow::Paint(HDC dc) {
   RECT rc;
   GetClientRect(wnd_, &rc);
-  HBRUSH background = CreateSolidBrush(kBackground);
-  FillRect(dc, &rc, background);
-  DeleteObject(background);
-  // PLAN-078 follow-up: a 2 px frame reads clearly on light and dark hosts.
-  // Fill four edges instead of FrameRect (which is always 1 px).
+  // PLAN-078 follow-up: 2 px rounded frame with a ~4 px radius, drawn as a
+  // filled accent ring + background inset. Pen geometry would make the exact
+  // border width depend on cosmetic-pen anchoring; the ring is exact.
   const int border = metrics_.border > 0 ? metrics_.border : 2;
-  HBRUSH frame = CreateSolidBrush(kAccent);
-  RECT edge = {0, 0, rc.right, border};
-  FillRect(dc, &edge, frame);
-  edge = {0, rc.bottom - border, rc.right, rc.bottom};
-  FillRect(dc, &edge, frame);
-  edge = {0, 0, border, rc.bottom};
-  FillRect(dc, &edge, frame);
-  edge = {rc.right - border, 0, rc.right, rc.bottom};
-  FillRect(dc, &edge, frame);
-  DeleteObject(frame);
+  const int diameter = metrics_.corner_radius * 2;
+  const int inner_diameter = diameter - border * 2;
+  HBRUSH accent = CreateSolidBrush(kAccent);
+  HBRUSH background = CreateSolidBrush(kBackground);
+  HGDIOBJ old_brush = SelectObject(dc, accent);
+  HGDIOBJ old_pen = SelectObject(dc, GetStockObject(NULL_PEN));
+  RoundRect(dc, 0, 0, rc.right + 1, rc.bottom + 1, diameter, diameter);
+  SelectObject(dc, background);
+  RoundRect(dc, border, border, rc.right + 1 - border, rc.bottom + 1 - border,
+            inner_diameter > 0 ? inner_diameter : 0,
+            inner_diameter > 0 ? inner_diameter : 0);
+  SelectObject(dc, old_pen);
+  SelectObject(dc, old_brush);
+  DeleteObject(accent);
+  DeleteObject(background);
   SetBkMode(dc, TRANSPARENT);
   SelectObject(dc, font_);
   TEXTMETRICW tm = {};

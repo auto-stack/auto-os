@@ -26,6 +26,7 @@ rem PLAN-078 T-03: stop the per-user engine owner before deleting its file. The
 rem user dictionary is append-only, so learnings already confirmed are on disk.
 taskkill /f /im autoime_engine.exe >nul 2>&1
 del "%DST%\autoime_engine.exe" 2>nul
+del "%DST%\autoime.ico" 2>nul
 del "%DST%\autoime-config.exe" 2>nul
 if exist "%DST%\manager" rmdir /s /q "%DST%\manager"
 del "%DST%\autoime_deploy.exe" 2>nul

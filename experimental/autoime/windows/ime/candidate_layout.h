@@ -22,7 +22,8 @@ struct CandidateMetrics {
   int label_gap = 6;   // label -> text gap inside one item
   int item_gap = 8;    // gap between two items on the same row
   int item_pad_x = 6;  // horizontal padding inside one item rect
-  int border = 1;      // thin frame around the popup
+  int border = 2;      // frame around the popup (2 px reads clearly)
+  int corner_radius = 4;  // rounded popup corners (DPI scaled)
   int preedit_gap = 2; // pre-edit row -> first candidate row
   int margin = 24;     // keep the popup away from the work-area edges
 };

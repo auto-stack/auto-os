@@ -214,18 +214,23 @@ STDMETHODIMP CTextService::Activate(ITfThreadMgr* ptim, TfClientId tid) {
   // indicator shows the AutoIME icon instead of the language label.
   {
     ITfLangBarItemMgr* mgr = nullptr;
-    if (SUCCEEDED(thread_mgr_->QueryInterface(
-            IID_ITfLangBarItemMgr, reinterpret_cast<void**>(&mgr))) &&
-        mgr) {
+    const HRESULT hr_qi = thread_mgr_->QueryInterface(
+        IID_ITfLangBarItemMgr, reinterpret_cast<void**>(&mgr));
+    if (SUCCEEDED(hr_qi) && mgr) {
       HICON icon = static_cast<HICON>(LoadImageW(
           g_hInst, MAKEINTRESOURCEW(1), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR));
       lang_bar_ = new (std::nothrow) CLangBarItem(this, icon);
+      HRESULT hr_add = E_OUTOFMEMORY;
       if (lang_bar_) {
-        mgr->AddItem(lang_bar_);
+        hr_add = mgr->AddItem(lang_bar_);
       } else if (icon) {
         DestroyIcon(icon);
       }
+      ImeLog("langbar add hr=0x%08lx", static_cast<unsigned long>(hr_add));
       mgr->Release();
+    } else {
+      ImeLog("langbar mgr unavailable hr=0x%08lx",
+             static_cast<unsigned long>(hr_qi));
     }
   }
   char detail[64];

@@ -813,10 +813,12 @@ void CaseCandidateWindowRenderAndClick() {
                     (static_cast<size_t>(y) * layout.width + x) * 4;
     return RGB(p[2], p[1], p[0]);  // BGRA in memory
   };
-  CHECK(pixel(0, 0) == RGB(0x2B, 0x6C, 0xF0));  // 2 px blue frame
-  CHECK(pixel(1, 1) == RGB(0x2B, 0x6C, 0xF0));
+  // PLAN-078 follow-up: 2 px rounded frame. Sample the edge middles (the
+  // corners are clipped by the round window region).
+  CHECK(pixel(layout.width / 2, 0) == RGB(0x2B, 0x6C, 0xF0));
+  CHECK(pixel(layout.width / 2, 1) == RGB(0x2B, 0x6C, 0xF0));
   CHECK(pixel(0, layout.height / 2) == RGB(0x2B, 0x6C, 0xF0));
-  CHECK(pixel(layout.width - 1, layout.height - 1) == RGB(0x2B, 0x6C, 0xF0));
+  CHECK(pixel(layout.width - 1, layout.height / 2) == RGB(0x2B, 0x6C, 0xF0));
   CHECK(pixel(layout.width - 3, layout.preedit.top + 2) ==
         RGB(0xE8, 0xF0, 0xFA));  // pale blue background
   const RECT& highlighted = layout.items[2];

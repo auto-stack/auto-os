@@ -39,6 +39,7 @@ rem 1. IME DLL + deployment/verification tools + per-user list scripts.
 copy /y "%IME_BUILD%\autoime_ime.dll" "%STAGE%\" >nul || exit /b 1
 copy /y "%IME_BUILD%\autoime_deploy.exe" "%STAGE%\" >nul || exit /b 1
 copy /y "%IME_BUILD%\autoime_engine.exe" "%STAGE%\" >nul || exit /b 1
+copy /y "%AUTOIME%\windows\ime\autoime.ico" "%STAGE%\" >nul || exit /b 1
 copy /y "%IME_BUILD%\verify_registered.exe" "%STAGE%\" >nul || exit /b 1
 copy /y "%AUTOIME%\windows\scripts\enable-user-list.ps1" "%STAGE%\" >nul || exit /b 1
 copy /y "%AUTOIME%\windows\scripts\disable-user-list.ps1" "%STAGE%\" >nul || exit /b 1

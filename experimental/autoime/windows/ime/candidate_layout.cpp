@@ -24,6 +24,7 @@ CandidateMetrics CandidateMetricsForDpi(unsigned dpi) {
   m.item_gap = ScaleMetric(8, dpi);
   m.item_pad_x = ScaleMetric(6, dpi);
   m.border = ScaleMetric(2, dpi);  // PLAN-078 follow-up: 2 px reads clearly
+  m.corner_radius = ScaleMetric(4, dpi);
   m.preedit_gap = ScaleMetric(2, dpi);
   m.margin = ScaleMetric(24, dpi);
   return m;

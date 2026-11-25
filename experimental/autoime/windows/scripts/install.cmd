@@ -35,6 +35,7 @@ if errorlevel 1 (
 if exist "%BUILD%\autoime_deploy.exe" copy /y "%BUILD%\autoime_deploy.exe" "%DST%\" >nul
 rem PLAN-078 T-03: the per-user shared engine owner lives next to the DLL.
 if exist "%BUILD%\autoime_engine.exe" copy /y "%BUILD%\autoime_engine.exe" "%DST%\" >nul
+if exist "%~dp0..\ime\autoime.ico" copy /y "%~dp0..\ime\autoime.ico" "%DST%\" >nul
 if exist "%BUILD%\verify_registered.exe" copy /y "%BUILD%\verify_registered.exe" "%DST%\" >nul
 
 rem Rime resources live next to the DLL (<install>\resources); the shared

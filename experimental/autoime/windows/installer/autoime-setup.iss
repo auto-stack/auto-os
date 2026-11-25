@@ -48,6 +48,8 @@ Source: "stage\autoime_deploy.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; restartreplace keeps a running owner from blocking the upgrade; the new
 ; build takes over on the next owner start.
 Source: "stage\autoime_engine.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
+; Language profile / input-indicator icon (register.cpp prefers this file).
+Source: "stage\autoime.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; PLAN-072 T-04: the AV phrase manager. The launcher is self-contained
 ; (static CRT); the Auto business sources are loaded from {app}\manager\src
 ; at runtime, and identity.txt records the build/engine identity for the

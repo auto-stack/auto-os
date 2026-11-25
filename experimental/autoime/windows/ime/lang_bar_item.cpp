@@ -1,6 +1,7 @@
 // AutoIME - language bar item implementation (PLAN-078 acceptance follow-up).
 #include "lang_bar_item.h"
 
+#include <atomic>
 #include <new>
 
 #include "diag.h"
@@ -96,6 +97,8 @@ STDMETHODIMP CLangBarItem::OnMenuSelect(UINT id) {
 
 STDMETHODIMP CLangBarItem::GetIcon(HICON* icon) {
   if (!icon) return E_INVALIDARG;
+  static std::atomic<bool> logged{false};
+  if (!logged.exchange(true)) ImeLog("langbar GetIcon called");
   // The caller owns (and destroys) the returned icon.
   *icon = icon_ ? CopyIcon(icon_) : nullptr;
   return S_OK;
