@@ -308,6 +308,16 @@ canonical_specs: docs/specs/autoime/windows-daily-use.md, pinyin-quality.md, phr
 archive: docs/plans/archived/078-autoime-windows-daily-use-closeout.md
 ledger: AUTOIME-EN-TRIGGER / AUTOIME-LEARNING-SHARING / AUTOIME-TERM-MANAGEMENT / AUTOIME-CANDIDATE-LAYOUT closed; AUTOIME-OWNER-INTEGRITY open (non-blocking hold)
 worktree: D:/autostack/.wt/os-078/auto-os (cleaned after merge) | artifacts: D:/autostack/plan-artifacts/plan-078 deleted after folding
+
+stage: merge | plan_id: PLAN-078 | plan_revision: 3 | outcome: pass
+prepared: reviewed r3 (3ad7f6a, code 8360829); specs SD-01/02/03 in branch; delivery bd9bc00
+landed: ff-only main = bd9bc00 (rebased 3ad7f6a -> bd9bc00, git range-diff equal)
+canonical_verified: docs/specs/autoime/windows-daily-use.md (sha256 834CE84BF064…), pinyin-quality.md (2493F44B35D8…), phrase-management.md (FB7FB2A509B7…), docs/design/07-autoime-shared-engine.md (15429DC2F1E1…), docs/design/strategy/autoime-standalone-repo-assessment.md (73625966E0FF…)
+archived: docs/plans/archived/078-autoime-windows-daily-use-closeout.md (commit 2ccb036; status archived; links resolve)
+ledger: AUTOIME-EN-TRIGGER / AUTOIME-LEARNING-SHARING / AUTOIME-TERM-MANAGEMENT / AUTOIME-CANDIDATE-LAYOUT closed (KNOWN-DEBT-AND-RISKS.md); AUTOIME-OWNER-INTEGRITY open (named non-blocking hold, owner: user/follow-up)
+cleaned: wt-guard clean; worktree D:/autostack/.wt/os-078/auto-os removed, branch plan-078-dev deleted, group dir removed; plan-artifacts/plan-078 deleted (834 files, 296,598,479 bytes); retention registry refreshed
+package: 9CC83C36… (9,432,181 B) | installed dll F89B06A3… | engine 8E5A5692… | deploy DA465AE2…
+acceptance: AC-01..AC-06 pass (V-07 user-confirmed matched pair 22:19); fixture 29/369; shared probe 689/0; run-t04 32/32; run-t05 8/8; manager 34/34; run-t07 27/27; corpora 20/13/61
 ## 10. 待澄清事项
 T-02 负责实验后定下本地引擎所有者、TSF 确认边界以及旧版本交接。T-05 负责固定术语覆盖文件与事务字段。074、076 将来实施时由其 owner 核对 078 实际接口与合入版本。离线包验收通过后，再确定独立仓名字、地址、迁移时间及 AutoOS 的固定版本关系。
 
