@@ -319,3 +319,5 @@ stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 12 | from: review | 
 - cleaned：见下条清理回执。
 
 stage: merge | plan_id: PLAN-072 | plan_revision: 2 | outcome: pass | delivery_commit: f37fe474ddab7f4d35044cf9cfdbade9cc93c3c8 | canonical: docs/specs/autoime/phrase-management.md sha256 292ED1FF937BAE4A1904551006242B3C34F2B43BB508DE45CC66545B36A977A0 | archive: docs/plans/archived/072-autoime-ace-phrase-manager.md | cleanup: cleaned | pending: 环境待测清单见上 | next: done
+- cleaned：`wt-guard.ps1 D:/autostack/.wt/os-072/auto-os` 报告 clean（0 reparse point）；工作树于 `f37fe47` 干净且全部提交已落地后移除，`plan-072-dev` 删除（--ff 合并入 main），空组目录 `D:/autostack/.wt/os-072` 移除；`plan-artifacts/plan-072`（8,836 文件 / 1,304,517,809 字节）在证据折叠后整目录删除；`.retention/policy.json` 追加 closeout（delivered/archived，无具名 hold）并更新 `last_merge_closeout`。批量回归门（auto-lang `.last-batch-regression.json`）属 auto-lang 仓，本仓不适用。
+- 归档校验（实际状态）：`status: archived`、`current_step: 7/7`、T-01..T-07 全勾、交付/清理回执与规范路径在案；`docs/specs/autoime/phrase-management.md` 在 main 上哈希 `292ED1FF…A977A0`；`git log` 线性（rebase 8 补丁 + ff-only，无合并提交）。
