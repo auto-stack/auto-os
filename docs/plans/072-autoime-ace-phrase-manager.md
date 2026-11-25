@@ -7,7 +7,7 @@ created_at: 2026-11-20
 updated_at: 2026-11-25
 plan_revision: 2
 depends_on: [PLAN-071]
-current_step: 2
+current_step: 3
 total_steps: 7
 supersedes_spec_components: []
 new_spec_components: [docs/specs/autoime/phrase-management.md]
@@ -170,9 +170,11 @@ pwsh -File experimental/autoime/manager/scripts/test.ps1 -Backend av
 
   证据（2026-11-25，提交 `035aa0b`；scratch `plan-artifacts/plan-072/t02/notes.md` sha256 `76E6B67C…AB2E`，套件日志 sha256 `A9CBF641…CEAC`）：`src/phrases.at`（解析/校验/upsert/remove/序列化/导出，纯函数）+ `src/main.at`（argv、用户目录、严格读取、暂存+FNV-1a 复核+原子替换、诊断、deploy 直连）。release 启动器（rustc 1.98.0、auto-lang `1107ce03`，sha256 `7FBA2F01…035F`）跑 `scripts/test.ps1` 的 22 例全过（2.3–5.8 s/例；一次 18.7 s 属他仓构建争用，复跑 3.57/3.68 s）。覆盖：BOM+CRLF+注释读取与保序、add 幂等/就地改权重/同码异文并存/重复键归并、remove 幂等、import 整批校验（坏权重/缺失/非 UTF-8 均拒绝且目标字节不变，退出 3/4 带行号与类型）、坏现存行拒绝写、导出 TSV、空文件/纯注释、参数校验退出 2、真实 `autoime_deploy.exe` 子进程 exit 0（冷部署 29.2 s）。写路径恒为「同目录 `.autoime-staged` → 身份复核 → replace_atomic」，失败保留旧文件；`read_bytes` Option 区分缺失/空/不可读，错误不当作空数据。修复：默认 store 复用致 `PackageAvTarget::cold` 增长到 17 s，改为每次运行独立临时 store（运行后删除），单次 ~2.5 s（assemble<10 ms、compile ~1 s、link 0.8–1.5 s）。测试作者源用 `tests/phrases.cases.json`（替代拟定的 `.case.ad`：已注册 AutoDown 配方只覆盖 avm/a2r/probe 标量，无 argv+文件+退出码配方；沿用 071 `shared/tests/cases.json` 先例，作者源/独立预期纪律不变，未来配方可直接消费）。AC-03 的 Rime 会话可见性、锁/冲突/恢复未在本任务声明，归 T-03。
 
-- [ ] T-03 接通事务部署与恢复
+- [x] T-03 接通事务部署与恢复
 
   owner_stage=work。依赖 T-02。扩展已读部署工具、部署模块及必要引擎接口，使源版本冲突校验、锁、维护、回滚在同一路径闭合；Unicode 路径覆盖到实际 Win32 I/O。执行 V-04–06 和完整 V-02，新独立会话确认修改/删除。AC-03。
+
+  证据（2026-11-25，提交 `85a775a`；scratch `plan-artifacts/plan-072/t03/notes.md` sha256 `CD866ABA…FA41`，CLI 日志 `891BDED1…B62D7`，事务日志 `5EB838EF…C21B6`）：Auto 侧改为「暂存完整文件 + 精确源快照 + 校验请求 + 内容哈希 token 文件名」，以 UTF-8 key/value 请求文件调用 `autoime_deploy.exe phrases apply --request`（短语正文不进命令行）；原生侧在部署锁内完成崩溃恢复 → 源字节复核（失配 exit 5）→ 备份+日志 → 原子发布 → 同一锁内 Rime 维护 → **新会话候选核验**（新增/导入 present、删除 absent）→ 提交或回滚（恢复旧文件、丢弃编译产物，exit 6）；忙时 exit 7。部署标记同时覆盖资源 digest 与短语文件身份，短语改动不会再被 unchanged 快路径漏掉（V-04）；路径 API 全部改 UTF-16（CreateFileW/MoveFileExW/LoadLibraryW/_wfopen/FindFirstFileW/CreateDirectoryW/宽字符环境变量）。两套套件全绿：CLI 22/22（mutating 全走真实事务+维护+核验，1.5–8 s/例）；事务 15/15（冲突/并发/忙/两处崩溃恢复/呈现与消失核验/校验失败回滚/Unicode 用户目录/学习库保留/坏资源失败/独立 probe 进程 rank=1/071 冻结 13 例回归；0.01–6.5 s/例）。V-04 另行实测：手工编辑 + 公开 deploy（资源版本不变，`copied=1`）后独立 probe 见 rank=1，再跑一次 `unchanged=1`/438 ms。修复：Trim 未去 \n 致快路径失效（4.5 s→438 ms）；资源失败落到 Luna 却未置 fallback（曾误报成功）。AC-04（打包/宿主）与 SD-01 仍归 T-04/T-05。
 
 - [ ] T-04 打包并验证真实宿主
 
@@ -211,6 +213,12 @@ stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 1 | from: work | to:
 stage: work | plan_id: PLAN-072 | plan_revision: 2 | outcome: executing | worktree_path: D:/autostack/.wt/os-072/auto-os | branch: plan-072-dev | base_commit: 5eeb759 | code_commit: 035aa0b | dependency_revisions: auto-lang 1107ce03e7eaffd96893da9e17c01f2894e526cb (ACE crates path deps), rustc 1.98.0 | task_ids: T-01,T-02 done; T-03..T-05 pending | evidence: plan-artifacts/plan-072/t02/notes.md sha256 76E6B67CC4CDF0592972EB5A7952112F79F07235602F94644E9937D418B0AB2E; test-run-release.log sha256 A9CBF6413EA064F47898C3081476B221D1C9C8696CAE41D78C4C8A354CC7CEAC | blockers: none | next_responsible_role: work
 
 stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 2 | from: work | to: work | status: executing | outcome: pass | worktree: D:/autostack/.wt/os-072/auto-os | commit: 035aa0b | next: work
+
+2026-11-25 T-03 完成（work 第 3 轮）。短语写入改为原生事务：部署锁内源字节复核、备份+日志、原子发布、维护、新会话候选核验、回滚与崩溃恢复；部署标记扩展为「资源 + 短语」双身份（V-04）；全部路径 API 改 UTF-16。CLI 22/22、事务 15/15 全绿（含独立 probe 进程与 071 冻结回归）。修两处实测缺陷（Trim 吞快路径、Luna 回退未置失败）。AC-03 达成；AC-04/AC-05 归 T-04/T-05。
+
+stage: work | plan_id: PLAN-072 | plan_revision: 2 | outcome: executing | worktree_path: D:/autostack/.wt/os-072/auto-os | branch: plan-072-dev | base_commit: 5eeb759 | code_commit: 85a775a | dependency_revisions: launcher built against ACE auto-lang 1107ce03e7eaffd96893da9e17c01f2894e526cb (checkout HEAD moved to 4d41a9b56e7f9f6ebdceda15f6ba837c82f9b5d9 during the task); rustc 1.98.0 | task_ids: T-01..T-03 done; T-04,T-05 pending | evidence: plan-artifacts/plan-072/t03/notes.md sha256 CD866ABAB0E7D9E14FA9EA22512EA430F45705B396CDC09F9CF3BD693A51FA41; cli-suite.log sha256 891BDED134AA3ED1AED0880848C28C3BD51031AB51911AE08F285A06C93B62D7; txn-suite.log sha256 5EB838EF8318ACAB93B105DC3A09B38989095EA2FA5FC8524BE25B21F30C21B6 | blockers: none | next_responsible_role: work
+
+stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 3 | from: work | to: work | status: executing | outcome: pass | worktree: D:/autostack/.wt/os-072/auto-os | commit: 85a775a | next: work
 
 ## 10. 待澄清事项
 
