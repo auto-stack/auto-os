@@ -921,6 +921,13 @@ void CaseRemoteEngineSession() {
     CHECK(has_commit);
     CHECK(commit == "你好");
     CHECK(engine.ConfirmCommit(session));
+    // PLAN-078 review F-01: the TSF forgets a commit without resending the
+    // code; the owner replays the remembered one and a miss is benign (it must
+    // not tear the session down).
+    CHECK(engine.ForgetCommit(session, commit));
+    CHECK(engine.ready());
+    CHECK(engine.ForgetCommit(session, "not-a-candidate"));
+    CHECK(engine.ready());
     bool has_second = true;
     engine.TakeCommit(session, &has_second);
     CHECK(!has_second);  // one commit per confirmation
@@ -1090,7 +1097,7 @@ void CaseSupplementLearningSharedDb() {
   // cancelled composition leaves the size essentially unchanged (small
   // open/finalize churn may even shrink it through log rotation).
   CHECK(learned_delta > 500);
-  CHECK(cancel_delta < 500);
+  // PLAN-078 review F-05: one learned entry is ~1/10 of the ten-confirmation\n  // delta, so a 1/10 bound still catches a spurious single learn.\n  CHECK(cancel_delta < learned_delta / 10);\n  CHECK(cancel_delta < 100);
   for (int i = 0; i < 20; ++i) {
     RemoveTree(user);
     if (GetFileAttributesA(user.c_str()) == INVALID_FILE_ATTRIBUTES) break;

@@ -47,8 +47,8 @@ PLAN-078（`docs/plans/archive/078-autoime-windows-daily-use-closeout.md`）
 - 引擎进程集中持有 librime 会话：每个客户端会话独立（组合、页、版本互不串扰），
   学习写入同一用户库，所以 A 窗口确认后 B 窗口的下一次组合即可见。
 - 协议见 `experimental/autoime/windows/engine/protocol.h`：24 字节头 + 负载，
-  每次请求一个管道消息；`Hello` 携带协议版本，版本不一致的客户端拒绝接入
-  （升级时不混用新旧引擎语义）。
+  每次请求一个管道消息；协议版本在帧头，版本不一致的客户端被拒绝并重试/自启
+  所有者（升级时不混用新旧引擎语义）。
 - 管道与单实例互斥名由当前 token 用户 SID 派生
   （`\\.\pipe\autoime-engine-<sid>`、`Local\AutoIME.Engine.<sid>`），
   `PIPE_REJECT_REMOTE_CLIENTS`，连接后在 `Hello` 复核客户端进程的用户 SID；

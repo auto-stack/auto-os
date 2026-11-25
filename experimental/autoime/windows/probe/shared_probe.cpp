@@ -636,7 +636,8 @@ int RunHarness(const Options& o) {
   // removed again and the ranking returns to the system baseline.
   const bool confirmed = client.Confirm(session, &error);
   const bool forgotten =
-      client.Forget(session, "lixian", Utf8FromWide(lixian), &error);
+      // PLAN-078 review F-01: production forgets without resending the code.
+      client.Forget(session, "", Utf8FromWide(lixian), &error);
   CHECK(client.Clear(session, &error));
   CHECK(TypeString(client, session, "lixian", &error));
   CHECK(ReadPage(client, session, &snapshot, &error));

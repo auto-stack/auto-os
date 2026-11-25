@@ -616,9 +616,6 @@ fn load_personal_terms(dir Str, diags List<TermDiag>) Loaded {
     if (diags.len() > 0) {
         return L
     }
-    if (terms_count(parsed) >= 0) {
-        return L
-    }
     return L
 }
 

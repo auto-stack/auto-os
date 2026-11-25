@@ -21,6 +21,11 @@ if errorlevel 1 (
 )
 if not exist "%DST%" mkdir "%DST%" || (echo [install] mkdir failed & exit /b 1)
 
+rem PLAN-078 review F-02: stop the shared engine owner first, otherwise the
+rem previous autoime_engine.exe stays mapped and the copy silently keeps it.
+taskkill /IM autoime_engine.exe /F >nul 2>&1
+timeout /t 1 /nobreak >nul 2>&1
+
 rem Drop leftovers from a previous upgrade when the hosts have released them.
 for %%f in ("%DST%\autoime_ime_old_*.dll") do del /q "%%f" 2>nul
 

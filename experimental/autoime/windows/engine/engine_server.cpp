@@ -20,6 +20,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <algorithm>
+#include <map>
 #include <set>
 #include <string>
 #include <thread>
@@ -151,13 +153,27 @@ bool ClientIsOwner(HANDLE pipe) {
 void HandleConnection(HANDLE pipe) {
   g_clients.fetch_add(1);
   std::set<uint64_t> sessions;
+  // PLAN-078 review F-01: the TSF side forgets a commit without repeating the
+  // code, so remember the last confirmed (code, text) per session.
+  struct Selected { std::string code; std::string text; };
+  std::map<uint64_t, Selected> last_selected;
+  std::map<uint64_t, std::string> last_code;
+  bool hello_ok = false;
   std::vector<char> buffer;
   ipc::Header header{};
   while (!g_stop.load() && ReadMessage(pipe, &buffer, &header)) {
     const char* payload = buffer.data() + sizeof(ipc::Header);
     const size_t payload_size = header.payload_len;
     ipc::Writer out;
-    switch (static_cast<ipc::Op>(header.op)) {
+    // PLAN-078 review F-08: every connection must authenticate (kHello) before
+    // it can touch sessions; kPing stays open for liveness probes.
+    const ipc::Op op = static_cast<ipc::Op>(header.op);
+    if (!hello_ok && op != ipc::Op::kHello && op != ipc::Op::kPing) {
+      out.I32(0);
+      WriteMessage(pipe, op, header.session, out.data());
+      continue;
+    }
+    switch (op) {
       case ipc::Op::kHello: {
         if (!ClientIsOwner(pipe)) {
           out.I32(0);
@@ -168,6 +184,7 @@ void HandleConnection(HANDLE pipe) {
           g_clients.fetch_sub(1);
           return;
         }
+        hello_ok = true;
         out.I32(1);
         out.Str(kEngineVersion);
         out.Str(g_engine.deployment_version());
@@ -185,6 +202,8 @@ void HandleConnection(HANDLE pipe) {
         break;
       }
       case ipc::Op::kDestroySession: {
+        last_selected.erase(header.session);
+        last_code.erase(header.session);
         if (sessions.erase(header.session) != 0) {
           std::lock_guard<std::mutex> lock(g_engine_mutex);
           g_engine.DestroySession(static_cast<uintptr_t>(header.session));
@@ -298,6 +317,21 @@ void HandleConnection(HANDLE pipe) {
         if (in.I32(&index) && index >= 0 &&
             sessions.count(header.session) != 0) {
           std::lock_guard<std::mutex> lock(g_engine_mutex);
+          // Remember the code that produced the page so a later Forget can
+          // replay it without the client having to resend it.
+          RimeEngine::Snapshot before;
+          if (g_engine.GetContext(static_cast<uintptr_t>(header.session),
+                                  &before)) {
+            // librime's preedit separates syllables with spaces ("li xian");
+            // the replay types raw keys, so remember the code without them.
+            std::string code = before.preedit_utf8;
+            code.erase(std::remove_if(code.begin(), code.end(),
+                                      [](unsigned char c) {
+                                        return c == ' ' || c == '\t';
+                                      }),
+                       code.end());
+            last_code[header.session] = code;
+          }
           selected = g_engine.SelectCandidateOnPage(
               static_cast<uintptr_t>(header.session),
               static_cast<size_t>(index));
@@ -314,12 +348,20 @@ void HandleConnection(HANDLE pipe) {
           text = g_engine.TakeCommit(static_cast<uintptr_t>(header.session),
                                      &has);
         }
+        if (has) {
+          const auto code = last_code.find(header.session);
+          if (code != last_code.end()) {
+            last_selected[header.session] = Selected{code->second, text};
+            last_code.erase(code);
+          }
+        }
         out.I32(has ? 1 : 0);
         out.Str(text);
         WriteMessage(pipe, ipc::Op::kCommit, header.session, out.data());
         break;
       }
       case ipc::Op::kClear: {
+        last_code.erase(header.session);
         if (sessions.count(header.session) != 0) {
           std::lock_guard<std::mutex> lock(g_engine_mutex);
           g_engine.ClearComposition(static_cast<uintptr_t>(header.session));
@@ -340,10 +382,19 @@ void HandleConnection(HANDLE pipe) {
         // scratch session and delete that user-dictionary entry.
         ipc::Reader in(payload, payload_size);
         std::string code, text;
-        bool ok = in.Str(&code) && in.Str(&text) && !code.empty();
+        bool ok = in.Str(&code) && in.Str(&text);
         if (ok && sessions.count(header.session) == 0) ok = false;
+        if (ok && code.empty()) {
+          const auto remembered = last_selected.find(header.session);
+          if (remembered != last_selected.end()) {
+            code = remembered->second.code;
+            if (text.empty()) text = remembered->second.text;
+          }
+        }
+        // A forget that cannot find the entry is benign: the contract is
+        // "do not count this learning", and librime may never have written it.
         bool deleted = false;
-        if (ok) {
+        if (ok && !code.empty()) {
           std::lock_guard<std::mutex> lock(g_engine_mutex);
           const uintptr_t scratch = g_engine.CreateSession();
           if (scratch != 0) {
@@ -365,7 +416,8 @@ void HandleConnection(HANDLE pipe) {
             g_engine.DestroySession(scratch);
           }
         }
-        out.I32(deleted ? 1 : 0);
+        if (deleted) last_selected.erase(header.session);
+        out.I32(ok ? 1 : 0);
         WriteMessage(pipe, ipc::Op::kForget, header.session, out.data());
         break;
       }

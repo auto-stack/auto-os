@@ -17,7 +17,8 @@ AutoIME Windows x64 在「日用」阶段的用户可见行为基线：候选窗
   裁剪，超长术语不得画出自己的点击区。
 - 工作区过窄时同页换行；光标贴近屏幕边缘时窗口整体限制在工作区内；每显示器
   DPI 重建字体与度量。
-- 输入指示器：切换器列表与任务栏徽标都显示 AutoIME 的橙色图标。要求**两级注册**：机器级 `HKLM\...\CTF\TIP\<clsid>\LanguageProfile\0x0804\<profile>`（激活/枚举/切换器，InstallServer 经 regsvr32 写入）与**每用户** `HKCU\Software\Microsoft\CTF\TIP\<clsid>\LanguageProfile\0x0804\<profile>`（`Description/IconFile/IconIndex/Enable`，任务栏徽标读这一份；缺了它徽标退回语言名“简体”，切换器仍正常）。`enable-user-list.ps1` 以安装用户身份写每用户项，`disable-user-list.ps1` 删除；`IconFile` 指向随包 `autoime.ico`（缺失时回退 DLL）。\n- 交互：数字键与鼠标选中同一项；数字在**可见候选页**上总是按标签选中该项（即使引擎会把数字并入大写表码，如 `SQ`+`1` 不得变成 `SQ1`）；数字/鼠标选择按页内索引提交；页版本不符或
+- 输入指示器：切换器列表与任务栏徽标都显示 AutoIME 的橙色图标。要求**两级注册**：机器级 `HKLM\...\CTF\TIP\<clsid>\LanguageProfile\0x0804\<profile>`（激活/枚举/切换器，InstallServer 经 regsvr32 写入）与**每用户** `HKCU\Software\Microsoft\CTF\TIP\<clsid>\LanguageProfile\0x0804\<profile>`（`Description/IconFile/IconIndex/Enable`，任务栏徽标读这一份；缺了它徽标退回语言名“简体”，切换器仍正常）。`enable-user-list.ps1` 以安装用户身份写每用户项，`disable-user-list.ps1` 删除；`IconFile` 指向随包 `autoime.ico`（缺失时回退 DLL）。
+- 交互：数字键与鼠标选中同一项；数字在**可见候选页**上总是按标签选中该项（即使引擎会把数字并入大写表码，如 `SQ`+`1` 不得变成 `SQ1`）；数字/鼠标选择按页内索引提交；页版本不符或
   索引越界的点击一律忽略（不提交、不学习）。弹出窗从不取得前台激活，点击
   预编辑行、留白与页外不改变焦点或正文。
 - 自查：`autoime_fixture` 的 `candidate_layout_*`、`candidate_window_render_click`

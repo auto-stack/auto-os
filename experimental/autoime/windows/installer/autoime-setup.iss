@@ -144,11 +144,24 @@ end;
 // A same-volume rename of a mapped image succeeds, so park the current DLL
 // (autoime_ime_old_<tick>.dll) before [Files] copies the new build. Parked
 // files are cleaned by later installs (above) and by uninstall.
+// PLAN-078 review F-02: a live owner keeps the previous autoime_engine.exe
+// mapped, so an upgrade would otherwise defer its replacement to a reboot and
+// keep serving the old engine. Stop it before the files are copied.
+procedure StopEngineOwner;
+var
+  rc: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM autoime_engine.exe /F', '',
+       SW_HIDE, ewWaitUntilTerminated, rc);
+  Sleep(400);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   app, dll, parked: String;
 begin
   if CurStep <> ssInstall then Exit;
+  StopEngineOwner;
   app := ExpandConstant('{app}');
   DeleteParkedDlls(app);
   dll := app + '\autoime_ime.dll';

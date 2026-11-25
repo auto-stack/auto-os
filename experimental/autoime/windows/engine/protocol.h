@@ -8,9 +8,10 @@
 //
 // Every request carries the engine session it targets (0 when it applies to
 // the connection instead). Strings are length-prefixed UTF-8; UTF-16 text is
-// length-prefixed UTF-16LE code units. The protocol is versioned: a client
-// whose version does not match must not connect (the owner is replaced, not
-// mixed).
+// length-prefixed UTF-16LE code units. The protocol is versioned in the
+// frame header: the owner rejects a client whose header version differs, and
+// the client keeps retrying or starts its own owner after an upgrade, so new
+// and old semantics are never mixed.
 #ifndef AUTOIME_ENGINE_PROTOCOL_H_
 #define AUTOIME_ENGINE_PROTOCOL_H_
 
@@ -29,7 +30,7 @@ constexpr wchar_t kPipePrefix[] = L"\\\\.\\pipe\\autoime-engine-";
 constexpr wchar_t kMutexPrefix[] = L"Local\\AutoIME.Engine.";
 
 enum class Op : uint16_t {
-  kHello = 1,        // client: {u16 version, u32 pid}
+  kHello = 1,        // client: {u32 pid}; version lives in the header
   kHelloReply,       // server: {i32 ok, str engine_version, str resources}
   kCreateSession,    // client: {}
   kCreateSessionReply,  // server: {i32 ok, u64 session}

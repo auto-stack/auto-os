@@ -132,6 +132,28 @@ $keptPhrase = (Get-Content $phrase -Raw) -match '安装包验收词'
 $keptTerms = (Get-Content $terms -Raw) -match 'AutoScape'
 Check ($upgradeCode -eq 0 -and $keptPhrase -and $keptTerms) "upgrade keeps custom phrases and personal terms"
 
+# PLAN-078 review F-02: the package must be what the machine actually runs,
+# engine included (a restartreplace used to leave the previous engine in place).
+$installedRoot = 'C:\Program Files\AutoIME'
+if (Test-Path $installedRoot) {
+  foreach ($name in @('autoime_ime.dll', 'autoime_engine.exe', 'autoime_deploy.exe')) {
+    $installedFile = Join-Path $installedRoot $name
+    $stageFile = Join-Path $stage $name
+    if ((Test-Path $installedFile) -and (Test-Path $stageFile)) {
+      $hi = (Get-FileHash $installedFile -Algorithm SHA256).Hash
+      $hs = (Get-FileHash $stageFile -Algorithm SHA256).Hash
+      Check ($hi -eq $hs) ("installed $name matches the package")
+    }
+  }
+  $engineFile = Join-Path $installedRoot 'autoime_engine.exe'
+  if (Test-Path $engineFile) {
+    $engineTime = (Get-Item $engineFile).LastWriteTime
+    $stale = @(Get-Process autoime_engine -ErrorAction SilentlyContinue |
+        Where-Object { $_.StartTime -lt $engineTime })
+    Check ($stale.Count -eq 0) 'no engine owner runs an older image than the installed one'
+  }
+}
+
 $elapsed = ((Get-Date) - $start).TotalSeconds
 Write-Host ("[run-t07] checks={0} failures={1} elapsed={2:F1}s" -f $checks, $failures, $elapsed)
 if (-not $Keep) {
