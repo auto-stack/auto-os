@@ -1,6 +1,5 @@
 // AutoIME - native Win32 candidate window implementation (PLAN-069 T-03,
-// PLAN-070 T-03/F4: pre-edit line, real labels, page version, DPI metrics,
-// click selection and caret-follow timer).
+// PLAN-070 T-03/F4, PLAN-078 T-06: horizontal candidates, shared rects).
 #include "candidate_window.h"
 
 #include "diag.h"
@@ -8,10 +7,13 @@
 
 namespace {
 constexpr wchar_t kWndClass[] = L"AutoIMECandidateWindow";
-// Base metrics at 96 DPI; scaled per monitor when the window is shown.
-constexpr int kRowH96 = 28;
-constexpr int kPadX96 = 10;
-constexpr int kPadY96 = 6;
+// PLAN-078 T-06: pale blue-white background with a thin blue frame; the
+// highlighted item keeps a solid accent fill so keyboard and mouse selection
+// look the same on light and dark host backgrounds.
+constexpr COLORREF kBackground = RGB(0xF4, 0xF7, 0xFB);
+constexpr COLORREF kAccent = RGB(0x2B, 0x6C, 0xF0);
+constexpr COLORREF kText = RGB(0x20, 0x20, 0x20);
+constexpr COLORREF kPreeditText = RGB(0x50, 0x50, 0x50);
 constexpr UINT kRepositionTimer = 1;
 constexpr UINT kRepositionMs = 250;
 
@@ -36,7 +38,7 @@ bool CandidateWindow::EnsureCreated(HWND owner) {
   wc.lpfnWndProc = &CandidateWindow::WndProc;
   wc.hInstance = g_hInst;
   wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-  wc.hbrBackground = CreateSolidBrush(RGB(0xFA, 0xFA, 0xFA));
+  wc.hbrBackground = CreateSolidBrush(kBackground);
   wc.lpszClassName = kWndClass;
   RegisterClassW(&wc);
 
@@ -61,7 +63,7 @@ void CandidateWindow::EnsureFont(UINT dpi) {
 
 void CandidateWindow::Layout(const RimeEngine::Snapshot& snap,
                              const RECT& caret) {
-  lines_.clear();
+  items_ = snap.candidates;
   labels_.clear();
   highlighted_ = snap.highlighted;
   last_page_ = snap.is_last_page;
@@ -71,57 +73,64 @@ void CandidateWindow::Layout(const RimeEngine::Snapshot& snap,
   const UINT dpi = wnd_ ? GetDpiForWindow(wnd_) : 0;
   const UINT effective_dpi = dpi ? dpi : 96;
   EnsureFont(effective_dpi);
-  row_h_ = Scale(kRowH96, effective_dpi);
-  pad_x_ = Scale(kPadX96, effective_dpi);
-  pad_y_ = Scale(kPadY96, effective_dpi);
-  for (size_t i = 0; i < snap.candidates.size(); ++i) {
-    lines_.push_back(snap.candidates[i]);
-    if (i < snap.labels.size() && !snap.labels[i].empty())
-      labels_.push_back(snap.labels[i]);
-    else
-      labels_.push_back(std::to_wstring(i + 1));
-  }
+  metrics_ = CandidateMetricsForDpi(effective_dpi);
+
+  // Measure every candidate and label once; the same extents feed the layout.
   HDC dc = GetDC(wnd_);
   HFONT old = static_cast<HFONT>(SelectObject(dc, font_));
   SIZE sz = {};
-  int max_w = 0;
-  int max_label_w = 0;
+  item_sizes_.clear();
+  int label_max = 0;
+  for (size_t i = 0; i < items_.size(); ++i) {
+    GetTextExtentPoint32W(dc, items_[i].c_str(),
+                          static_cast<int>(items_[i].size()), &sz);
+    item_sizes_.push_back(sz);
+    std::wstring label =
+        (i < snap.labels.size() && !snap.labels[i].empty())
+            ? snap.labels[i]
+            : std::to_wstring(i + 1);
+    SIZE label_sz = {};
+    GetTextExtentPoint32W(dc, label.c_str(), static_cast<int>(label.size()),
+                          &label_sz);
+    if (label_sz.cx > label_max) label_max = label_sz.cx;
+    labels_.push_back(std::move(label));
+  }
+  int preedit_w = 0;
   if (has_preedit_) {
     GetTextExtentPoint32W(dc, preedit_.c_str(),
                           static_cast<int>(preedit_.size()), &sz);
-    max_w = sz.cx;
-  }
-  for (const std::wstring& line : lines_) {
-    GetTextExtentPoint32W(dc, line.c_str(), static_cast<int>(line.size()),
-                          &sz);
-    if (sz.cx > max_w) max_w = sz.cx;
-  }
-  for (const std::wstring& label : labels_) {
-    GetTextExtentPoint32W(dc, label.c_str(), static_cast<int>(label.size()),
-                          &sz);
-    if (sz.cx > max_label_w) max_label_w = sz.cx;
+    preedit_w = sz.cx;
   }
   SelectObject(dc, old);
   ReleaseDC(wnd_, dc);
-  label_w_ = max_label_w + Scale(8, effective_dpi);
+  label_w_ = label_max;
 
-  const int rows = static_cast<int>(lines_.size()) + (has_preedit_ ? 1 : 0);
-  const int w = max_w + pad_x_ * 2 + label_w_;
-  const int h = rows * row_h_ + pad_y_ * 2;
-  int x = caret.left;
-  int y = caret.bottom + Scale(2, effective_dpi);
   HMONITOR mon =
       MonitorFromPoint({caret.left, caret.top}, MONITOR_DEFAULTTONEAREST);
   MONITORINFO mi = {sizeof(mi)};
   GetMonitorInfoW(mon, &mi);
-  if (x + w > mi.rcWork.right) x = mi.rcWork.right - w;
-  if (x < mi.rcWork.left) x = mi.rcWork.left;
-  if (y + h > mi.rcWork.bottom) y = caret.top - h - Scale(2, effective_dpi);
-  if (y < mi.rcWork.top) y = mi.rcWork.top;
-  ImeLog("cand layout lines=%zu ped=%d page=%d dpi=%u w=%d h=%d at (%d,%d)",
-         lines_.size(), has_preedit_ ? 1 : 0, page_no_, effective_dpi, w, h, x,
-         y);
-  SetWindowPos(wnd_, HWND_TOPMOST, x, y, w, h,
+  const int work_w = mi.rcWork.right - mi.rcWork.left;
+  int max_width = work_w - metrics_.margin * 2;
+  if (max_width < Scale(60, effective_dpi)) max_width = Scale(60, effective_dpi);
+
+  layout_ = ComputeCandidateLayout(item_sizes_, label_max, has_preedit_,
+                                   preedit_w, metrics_, max_width);
+
+  const int gap = Scale(2, effective_dpi);
+  const int edge = metrics_.margin;
+  int x = caret.left;
+  int y = caret.bottom + gap;
+  if (x + layout_.width > mi.rcWork.right - edge)
+    x = mi.rcWork.right - edge - layout_.width;
+  if (x < mi.rcWork.left + edge) x = mi.rcWork.left + edge;
+  if (y + layout_.height > mi.rcWork.bottom - edge)
+    y = caret.top - layout_.height - gap;
+  if (y < mi.rcWork.top + edge) y = mi.rcWork.top + edge;
+  ImeLog("cand layout items=%zu rows=%d ped=%d page=%d dpi=%u w=%d h=%d at "
+         "(%d,%d)",
+         layout_.items.size(), layout_.row_count, has_preedit_ ? 1 : 0,
+         page_no_, effective_dpi, layout_.width, layout_.height, x, y);
+  SetWindowPos(wnd_, HWND_TOPMOST, x, y, layout_.width, layout_.height,
                SWP_NOACTIVATE | SWP_SHOWWINDOW);
   visible_ = true;
 }
@@ -149,43 +158,57 @@ void CandidateWindow::Hide() {
 void CandidateWindow::Paint(HDC dc) {
   RECT rc;
   GetClientRect(wnd_, &rc);
-  FillRect(dc, &rc, reinterpret_cast<HBRUSH>(
-                        GetClassLongPtrW(wnd_, GCLP_HBRBACKGROUND)));
+  HBRUSH background = CreateSolidBrush(kBackground);
+  FillRect(dc, &rc, background);
+  DeleteObject(background);
+  HBRUSH frame = CreateSolidBrush(kAccent);
+  FrameRect(dc, &rc, frame);
+  DeleteObject(frame);
   SetBkMode(dc, TRANSPARENT);
   SelectObject(dc, font_);
-  const UINT dpi = GetDpiForWindow(wnd_);
-  int y = pad_y_;
-  if (has_preedit_) {
-    SetTextColor(dc, RGB(0x50, 0x50, 0x50));
-    TextOutW(dc, pad_x_, y + Scale(4, dpi), preedit_.c_str(),
-             static_cast<int>(preedit_.size()));
-    y += row_h_;
+  TEXTMETRICW tm = {};
+  GetTextMetricsW(dc, &tm);
+  const int text_dy = (metrics_.row_h - tm.tmHeight) / 2;
+
+  if (has_preedit_ && layout_.preedit.right > layout_.preedit.left) {
+    SetTextColor(dc, kPreeditText);
+    RECT clip = layout_.preedit;
+    ExtTextOutW(dc, clip.left + metrics_.item_pad_x, clip.top + text_dy,
+                ETO_CLIPPED, &clip, preedit_.c_str(),
+                static_cast<UINT>(preedit_.size()), nullptr);
   }
-  const HBRUSH highlight = CreateSolidBrush(RGB(0x2B, 0x6C, 0xF0));
-  for (size_t i = 0; i < lines_.size(); ++i) {
+
+  const HBRUSH highlight = CreateSolidBrush(kAccent);
+  for (size_t i = 0; i < layout_.items.size() && i < items_.size(); ++i) {
+    const RECT rect = layout_.items[i];
     if (static_cast<int>(i) == highlighted_) {
-      RECT row = {0, y, rc.right, y + row_h_};
-      FillRect(dc, &row, highlight);
+      FillRect(dc, &rect, highlight);
       SetTextColor(dc, RGB(0xFF, 0xFF, 0xFF));
     } else {
-      SetTextColor(dc, RGB(0x20, 0x20, 0x20));
+      SetTextColor(dc, kText);
     }
-    TextOutW(dc, pad_x_, y + Scale(4, dpi), labels_[i].c_str(),
-             static_cast<int>(labels_[i].size()));
-    TextOutW(dc, pad_x_ + label_w_, y + Scale(4, dpi), lines_[i].c_str(),
-             static_cast<int>(lines_[i].size()));
-    y += row_h_;
+    // Clip both texts to the shared item rect: an over-long term cannot draw
+    // outside its own click target.
+    RECT clip = rect;
+    int x = rect.left + metrics_.item_pad_x;
+    if (i < labels_.size()) {
+      ExtTextOutW(dc, x, rect.top + text_dy, ETO_CLIPPED, &clip,
+                  labels_[i].c_str(), static_cast<UINT>(labels_[i].size()),
+                  nullptr);
+      x += label_w_ + metrics_.label_gap;
+    }
+    ExtTextOutW(dc, x, rect.top + text_dy, ETO_CLIPPED, &clip,
+                items_[i].c_str(), static_cast<UINT>(items_[i].size()),
+                nullptr);
   }
   DeleteObject(highlight);
 }
 
-void CandidateWindow::OnClick(int y) {
-  if (lines_.empty()) return;
-  int row = (y - pad_y_) / (row_h_ > 0 ? row_h_ : 1);
-  if (has_preedit_) --row;  // the first row is the pre-edit line
-  if (row < 0 || row >= static_cast<int>(lines_.size())) return;
+void CandidateWindow::OnClick(POINT pt) {
+  const int index = HitTestCandidate(layout_, pt);
+  if (index < 0) return;  // padding or the pre-edit row: not a candidate
   diag::Event("candidate", "click");
-  if (handler_) handler_(row, version_);
+  if (handler_) handler_(index, version_);
 }
 
 LRESULT CALLBACK CandidateWindow::WndProc(HWND wnd, UINT msg, WPARAM wparam,
@@ -206,9 +229,17 @@ LRESULT CALLBACK CandidateWindow::WndProc(HWND wnd, UINT msg, WPARAM wparam,
       EndPaint(wnd, &ps);
       return 0;
     }
-    case WM_LBUTTONUP:
-      if (self) self->OnClick(static_cast<short>(HIWORD(lparam)));
+    case WM_PRINTCLIENT: {
+      // Lets the fixture (and any host that prints the window) render the real
+      // paint path into a bitmap, so pixels and click rects share one source.
+      if (self) self->Paint(reinterpret_cast<HDC>(wparam));
       return 0;
+    }
+    case WM_LBUTTONUP: {
+      const POINTS pts = MAKEPOINTS(lparam);
+      if (self) self->OnClick(POINT{pts.x, pts.y});
+      return 0;
+    }
     case WM_MOUSEACTIVATE:
       return MA_NOACTIVATE;  // never steal editor focus
     case WM_TIMER:

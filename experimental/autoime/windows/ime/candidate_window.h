@@ -1,10 +1,14 @@
-// AutoIME - native Win32 candidate window (PLAN-069 T-03, PLAN-070 T-03/F4).
+// AutoIME - native Win32 candidate window (PLAN-069 T-03, PLAN-070 T-03/F4,
+// PLAN-078 T-06 horizontal bar).
 // Popup that never takes focus (WS_EX_NOACTIVATE, owner = editor window), so
 // the editor keeps keyboard focus while candidates are visible. It renders the
-// pre-edit line, the engine's real selection labels, per-monitor DPI metrics,
-// and supports mouse selection with a page version so a stale click cannot
-// commit a different candidate. A short timer asks the text service to
-// re-query the caret so the popup follows window moves/zoom without a keypress.
+// pre-edit line on its own top row and the page's candidates left to right,
+// using the engine's real selection labels, per-monitor DPI metrics, a thin
+// blue frame on a pale blue-white background and mouse selection. Geometry
+// comes from candidate_layout: measuring, painting, highlighting and
+// hit-testing share the same rectangles. A page version guards stale clicks. A
+// short timer asks the text service to re-query the caret so the popup follows
+// window moves/zoom without a keypress.
 #ifndef AUTOIME_CANDIDATE_WINDOW_H_
 #define AUTOIME_CANDIDATE_WINDOW_H_
 
@@ -15,6 +19,7 @@
 
 #include <windows.h>
 
+#include "candidate_layout.h"
 #include "rime_engine.h"
 
 class CandidateWindow {
@@ -35,6 +40,10 @@ class CandidateWindow {
     refresh_ = std::move(handler);
   }
   uint64_t version() const { return version_; }
+  // Read-only accessors for diagnostics and the automated fixture: the live
+  // popup window and the geometry of the page currently shown.
+  HWND hwnd() const { return wnd_; }
+  const CandidateLayout& layout() const { return layout_; }
 
  private:
   static LRESULT CALLBACK WndProc(HWND wnd, UINT msg, WPARAM wparam,
@@ -42,7 +51,7 @@ class CandidateWindow {
   void EnsureFont(UINT dpi);
   void Layout(const RimeEngine::Snapshot& snap, const RECT& caret);
   void Paint(HDC dc);
-  void OnClick(int y);
+  void OnClick(POINT pt);
 
   HWND wnd_ = nullptr;
   HFONT font_ = nullptr;
@@ -50,16 +59,16 @@ class CandidateWindow {
   bool visible_ = false;
   bool has_preedit_ = false;
   std::wstring preedit_;
-  std::vector<std::wstring> lines_;   // one line per candidate row
+  std::vector<std::wstring> items_;   // candidate texts, display order
   std::vector<std::wstring> labels_;  // engine-provided selection labels
+  std::vector<SIZE> item_sizes_;      // measured text extents
+  CandidateMetrics metrics_;
+  CandidateLayout layout_;
+  int label_w_ = 0;  // widest measured label
   int highlighted_ = 0;
   bool last_page_ = true;
   int page_no_ = 0;
   uint64_t version_ = 0;
-  int row_h_ = 28;
-  int pad_x_ = 10;
-  int pad_y_ = 6;
-  int label_w_ = 18;
   SelectHandler handler_;
   RefreshHandler refresh_;
 };

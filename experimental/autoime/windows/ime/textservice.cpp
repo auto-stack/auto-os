@@ -444,11 +444,16 @@ void CTextService::RefreshCandidateWindow(ITfContext* pic) {
   HWND focus_wnd = GetFocus();
   candidate_wnd_.EnsureCreated(focus_wnd);
   candidate_version_ = snap.version;
+  candidate_count_ = snap.candidates.size();
   candidate_wnd_.Show(snap, caret);
 }
 
 void CTextService::SelectCandidate(int page_index, uint64_t version) {
-  if (!composition_ || version != candidate_version_) {
+  // PLAN-078 T-06: the same geometry that drew the page decides the index, and
+  // a click from an older page version or an out-of-page index is ignored.
+  if (!composition_ ||
+      !AcceptCandidateClick(version, candidate_version_, page_index,
+                            candidate_count_)) {
     diag::Event("candidate", "stale_click");
     return;
   }

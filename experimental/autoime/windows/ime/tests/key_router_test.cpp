@@ -11,6 +11,8 @@
 // payload-free diagnostics contract.
 //
 // Exit code 0 = all cases pass, 5 = at least one case failed.
+#include "../candidate_layout.h"
+#include "../candidate_window.h"
 #include "../diag.h"
 #include "../edit_model.h"
 #include "../key_router.h"
@@ -24,6 +26,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 // The engine adapter calls ImeLog for structural diagnostics (the DLL owns the
 // real implementation). The fixture writes them to stderr only, mirroring
@@ -37,6 +40,11 @@ void ImeLog(const char* fmt, ...) {
   std::fprintf(stderr, "\n");
   va_end(args);
 }
+
+// The production DLL owns g_hInst (dllmain.cpp). The fixture links the same
+// CandidateWindow code for the PLAN-078 T-06 window oracle, so it supplies the
+// module handle itself.
+HINSTANCE g_hInst = nullptr;
 
 namespace {
 
@@ -585,6 +593,248 @@ void CaseShiftSymbolsRealEngine() {
   RemoveTree(user);
 }
 
+// PLAN-078 T-06: the horizontal candidate bar lays one page out from measured
+// text extents, and measuring/painting/hit-testing share the same rects. These
+// cases assert the pure geometry the window uses (no visible window needed).
+void CaseCandidateLayoutHorizontal() {
+  CandidateMetrics m;  // 96-DPI design metrics
+  std::vector<SIZE> sizes;
+  const int text_widths[] = {24, 48, 72, 36, 60};  // e.g. 是/你好/输入法/...
+  for (int w : text_widths) sizes.push_back(SIZE{w, 18});
+  const int label_w = 8;
+  const CandidateLayout layout =
+      ComputeCandidateLayout(sizes, label_w, true, 40, m, 900);
+  CHECK(layout.items.size() == 5);
+  CHECK(layout.row_count == 1);  // plenty of width: single horizontal row
+  CHECK(layout.width <= 900);
+  for (size_t i = 0; i < layout.items.size(); ++i) {
+    const RECT& r = layout.items[i];
+    const int min_w = m.item_pad_x * 2 + label_w + m.label_gap + text_widths[i];
+    CHECK(r.right - r.left >= min_w);       // text fits inside its own rect
+    CHECK(r.right - r.left <= layout.width);
+    CHECK(r.top == layout.items[0].top);     // same row
+    CHECK(r.bottom == layout.items[0].bottom);
+    if (i > 0) CHECK(r.left >= layout.items[i - 1].right);  // left to right
+    const POINT center = {(r.left + r.right) / 2, (r.top + r.bottom) / 2};
+    CHECK(HitTestCandidate(layout, center) == static_cast<int>(i));
+  }
+  // The pre-edit owns the top row: no candidate rect may overlap it, and a
+  // click on it is not a candidate click.
+  CHECK(layout.preedit.right > layout.preedit.left);
+  CHECK(layout.preedit.bottom <= layout.items[0].top);
+  const POINT ped = {(layout.preedit.left + layout.preedit.right) / 2,
+                     (layout.preedit.top + layout.preedit.bottom) / 2};
+  CHECK(HitTestCandidate(layout, ped) == -1);
+  // Padding is not a candidate either.
+  const POINT padding = {1, 1};
+  CHECK(HitTestCandidate(layout, padding) == -1);
+}
+
+// A narrow work area (small window, high DPI, many candidates) wraps the page
+// into rows while keeping the page order and the one-rect-per-candidate map.
+void CaseCandidateLayoutWrapNarrow() {
+  CandidateMetrics m;
+  std::vector<SIZE> sizes;
+  for (int i = 0; i < 5; ++i) sizes.push_back(SIZE{60, 18});
+  const int label_w = 8;
+  const int max_width = 240;  // room for two items per row only
+  const CandidateLayout layout =
+      ComputeCandidateLayout(sizes, label_w, true, 40, m, max_width);
+  CHECK(layout.items.size() == 5);
+  CHECK(layout.width <= max_width);
+  CHECK(layout.row_count >= 3);
+  for (size_t i = 0; i < layout.items.size(); ++i) {
+    const RECT& r = layout.items[i];
+    CHECK(r.left >= (m.border + m.pad_x));
+    CHECK(r.right <= layout.width - (m.border + m.pad_x));
+    const POINT center = {(r.left + r.right) / 2, (r.top + r.bottom) / 2};
+    CHECK(HitTestCandidate(layout, center) == static_cast<int>(i));
+    // Order is preserved and rects never overlap, including across rows.
+    for (size_t j = 0; j < i; ++j) {
+      const RECT& prev = layout.items[j];
+      const bool disjoint = prev.right <= r.left || r.right <= prev.left ||
+                            prev.bottom <= r.top || r.bottom <= prev.top;
+      CHECK(disjoint);
+    }
+  }
+  // Row count agrees with the number of distinct row tops.
+  int distinct_rows = 0;
+  int last_top = -1;
+  for (const RECT& r : layout.items) {
+    if (r.top != last_top) {
+      ++distinct_rows;
+      last_top = r.top;
+    }
+  }
+  CHECK(distinct_rows == layout.row_count);
+}
+
+// PLAN-078 T-06 page-version counterexample: a click from the previous page
+// and an out-of-page index must not select anything; the current page does.
+void CaseCandidateClickVersionGuard() {
+  CHECK(AcceptCandidateClick(7, 7, 0, 5));
+  CHECK(AcceptCandidateClick(7, 7, 4, 5));
+  CHECK(!AcceptCandidateClick(6, 7, 0, 5));   // stale page version
+  CHECK(!AcceptCandidateClick(7, 7, 5, 5));   // index past the page
+  CHECK(!AcceptCandidateClick(7, 7, -1, 5));  // no candidate
+  CHECK(!AcceptCandidateClick(0, 0, 0, 5));   // no page shown yet
+  CHECK(!AcceptCandidateClick(7, 7, 0, 0));   // empty page
+}
+
+// Metrics scale with the monitor DPI so measuring, painting and clicks stay in
+// one coordinate space on every monitor.
+void CaseCandidateMetricsScaleWithDpi() {
+  const CandidateMetrics base = CandidateMetricsForDpi(96);
+  const CandidateMetrics hidpi = CandidateMetricsForDpi(192);
+  CHECK(base.row_h == 28);
+  CHECK(hidpi.row_h == base.row_h * 2);
+  CHECK(hidpi.item_gap == base.item_gap * 2);
+  CHECK(hidpi.pad_x == base.pad_x * 2);
+  CHECK(hidpi.border >= 1);
+  // The same logical page is wider at 192 DPI, and it is still one row when
+  // the work area scales with it.
+  std::vector<SIZE> sizes(3, SIZE{40, 18});
+  const CandidateLayout at96 = ComputeCandidateLayout(sizes, 8, false, 0, base, 600);
+  const CandidateLayout at192 =
+      ComputeCandidateLayout(std::vector<SIZE>(3, SIZE{80, 36}), 16, false, 0,
+                             hidpi, 1200);
+  CHECK(at96.row_count == 1);
+  CHECK(at192.row_count == 1);
+  CHECK(at192.height == at96.height * 2);
+}
+
+// PLAN-078 T-06 window-level oracle: render the real popup through
+// WM_PRINTCLIENT and click the real window with the layout's own rectangles.
+// This is the "click selects exactly what is displayed" check; the layout cases
+// above cover ordering and wrapping without a window.
+void CaseCandidateWindowRenderAndClick() {
+  HINSTANCE inst = GetModuleHandleW(nullptr);
+  g_hInst = inst;
+  const wchar_t kOwnerClass[] = L"AutoIMEFixtureOwner";
+  WNDCLASSW wc = {};
+  wc.lpfnWndProc = DefWindowProcW;
+  wc.hInstance = inst;
+  wc.lpszClassName = kOwnerClass;
+  RegisterClassW(&wc);
+  HWND owner =
+      CreateWindowExW(0, kOwnerClass, L"owner", WS_OVERLAPPEDWINDOW, 100, 100,
+                      400, 200, nullptr, nullptr, inst, nullptr);
+  CHECK(owner != nullptr);
+
+  CandidateWindow window;
+  int clicked_index = -1;
+  uint64_t clicked_version = 0;
+  int click_count = 0;
+  window.SetSelectHandler([&](int page_index, uint64_t version) {
+    clicked_index = page_index;
+    clicked_version = version;
+    ++click_count;
+  });
+
+  RimeEngine::Snapshot snap;
+  snap.candidates = {L"是", L"你好", L"高斯泼溅", L"SQLite", L"候选窗口"};
+  snap.labels = {L"1", L"2", L"3", L"4", L"5"};
+  snap.highlighted = 2;
+  snap.version = 42;
+  snap.is_composing = true;
+  snap.preedit_utf16 = L"gao si po jian";
+  snap.page_no = 0;
+  const RECT caret = {400, 400, 500, 420};
+  CHECK(window.EnsureCreated(owner));
+  window.Show(snap, caret);
+  CHECK(window.visible());
+  CHECK(window.version() == 42);
+  const CandidateLayout& layout = window.layout();
+  RECT client = {};
+  GetClientRect(window.hwnd(), &client);
+  CHECK(client.right == layout.width);
+  CHECK(client.bottom == layout.height);
+  CHECK(layout.items.size() == snap.candidates.size());
+  CHECK(layout.row_count >= 1);
+  // The popup never takes activation: focus stays with the editor.
+  CHECK(GetForegroundWindow() != window.hwnd());
+  // It is also kept inside the work area, including when the caret sits at the
+  // bottom-right edge of the screen.
+  auto inside_work_area = [&]() {
+    RECT wr = {};
+    GetWindowRect(window.hwnd(), &wr);
+    MONITORINFO mi = {sizeof(mi)};
+    GetMonitorInfoW(MonitorFromWindow(window.hwnd(), MONITOR_DEFAULTTONEAREST),
+                    &mi);
+    return wr.left >= mi.rcWork.left && wr.top >= mi.rcWork.top &&
+           wr.right <= mi.rcWork.right && wr.bottom <= mi.rcWork.bottom;
+  };
+  CHECK(inside_work_area());
+  MONITORINFO mi = {sizeof(mi)};
+  GetMonitorInfoW(MonitorFromPoint({caret.left, caret.top},
+                                   MONITOR_DEFAULTTONEAREST),
+                  &mi);
+  const RECT edge_caret = {mi.rcWork.right - 4, mi.rcWork.bottom - 4,
+                           mi.rcWork.right - 2, mi.rcWork.bottom - 2};
+  window.Show(snap, edge_caret);
+  CHECK(window.visible());
+  CHECK(inside_work_area());
+  window.Show(snap, caret);
+  CHECK(window.visible());
+
+  // Render the real paint path into a 32-bpp top-down DIB.
+  HDC screen = GetDC(nullptr);
+  HDC mem = CreateCompatibleDC(screen);
+  BITMAPINFO bi = {};
+  bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+  bi.bmiHeader.biWidth = layout.width;
+  bi.bmiHeader.biHeight = -layout.height;
+  bi.bmiHeader.biPlanes = 1;
+  bi.bmiHeader.biBitCount = 32;
+  bi.bmiHeader.biCompression = BI_RGB;
+  void* bits = nullptr;
+  HBITMAP dib = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+  CHECK(dib != nullptr && bits != nullptr);
+  HGDIOBJ old_bmp = SelectObject(mem, dib);
+  SendMessageW(window.hwnd(), WM_PRINTCLIENT, reinterpret_cast<WPARAM>(mem),
+               PRF_CLIENT);
+  auto pixel = [&](int x, int y) -> COLORREF {
+    const BYTE* p = static_cast<const BYTE*>(bits) +
+                    (static_cast<size_t>(y) * layout.width + x) * 4;
+    return RGB(p[2], p[1], p[0]);  // BGRA in memory
+  };
+  CHECK(pixel(0, 0) == RGB(0x2B, 0x6C, 0xF0));  // thin blue frame
+  CHECK(pixel(layout.width - 1, layout.height - 1) == RGB(0x2B, 0x6C, 0xF0));
+  CHECK(pixel(layout.width - 3, layout.preedit.top + 2) ==
+        RGB(0xF4, 0xF7, 0xFB));  // pale blue-white background
+  const RECT& highlighted = layout.items[2];
+  CHECK(pixel(highlighted.left + 2, (highlighted.top + highlighted.bottom) / 2) ==
+        RGB(0x2B, 0x6C, 0xF0));  // selected item keeps its accent fill
+  const RECT& unselected = layout.items[3];
+  CHECK(pixel(unselected.left + 2, (unselected.top + unselected.bottom) / 2) ==
+        RGB(0xF4, 0xF7, 0xFB));  // ordinary item leaves the background
+  SelectObject(mem, old_bmp);
+  DeleteObject(dib);
+  DeleteDC(mem);
+  ReleaseDC(nullptr, screen);
+
+  // Clicking candidate 4 (page index 3) selects exactly that index and version.
+  auto click = [&](POINT pt) {
+    SendMessageW(window.hwnd(), WM_LBUTTONUP, 0,
+                 MAKELPARAM(static_cast<WORD>(pt.x), static_cast<WORD>(pt.y)));
+  };
+  const RECT& target = layout.items[3];
+  click(POINT{(target.left + target.right) / 2, (target.top + target.bottom) / 2});
+  CHECK(click_count == 1);
+  CHECK(clicked_index == 3);
+  CHECK(clicked_version == 42);
+  // The pre-edit row, the padding and the area below the page are not targets.
+  click(POINT{(layout.preedit.left + layout.preedit.right) / 2,
+              (layout.preedit.top + layout.preedit.bottom) / 2});
+  click(POINT{2, 2});
+  click(POINT{layout.width / 2, layout.height + 5});
+  CHECK(click_count == 1);
+
+  window.Hide();
+  CHECK(!window.visible());
+  DestroyWindow(owner);
+}
+
 long long NowUs() {
   static LARGE_INTEGER freq{};
   if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
@@ -623,6 +873,11 @@ int main() {
       {"composition_plan", CaseCompositionApplyPlan},
       {"emoji_conversion", CaseEmojiConversionKeepsPrefixAndSuffix},
       {"offset_mapping", CaseOffsetMapping},
+      {"candidate_layout_horizontal", CaseCandidateLayoutHorizontal},
+      {"candidate_layout_wrap_narrow", CaseCandidateLayoutWrapNarrow},
+      {"candidate_click_version", CaseCandidateClickVersionGuard},
+      {"candidate_metrics_dpi", CaseCandidateMetricsScaleWithDpi},
+      {"candidate_window_render_click", CaseCandidateWindowRenderAndClick},
       {"diagnostics_payload_free", CaseDiagnosticsArePayloadFree},
   };
   long long total_us = 0;

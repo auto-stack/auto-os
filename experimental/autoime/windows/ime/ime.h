@@ -158,6 +158,7 @@ class CTextService final : public ITfTextInputProcessor,
   KeyRouter router_;
   uint64_t generation_ = 1;
   uint64_t candidate_version_ = 0;  // page version shown by the window
+  size_t candidate_count_ = 0;      // candidates on that same page (T-06)
   bool engine_composing_ = false;
   bool ascii_mode_ = false;
 };
