@@ -357,6 +357,11 @@ bool CTextService::Sensitive() { return IsSensitiveContext(current_ctx_); }
 
 bool CTextService::ProcessKey(int keysym, int rime_modifiers) {
   if (!EnsureEngine()) return false;
+  // PLAN-078 follow-up: a digit over a visible page always selects the
+  // candidate carrying that label. Some compositions (explicit uppercase table
+  // codes such as `SQ`) make librime append the digit to the code, so `1`
+  // became `SQ1` instead of committing the single candidate.
+  if (TrySelectByDigit(keysym)) return true;
   LARGE_INTEGER start{}, end{}, freq{};
   QueryPerformanceCounter(&start);
   const bool consumed =
@@ -375,7 +380,9 @@ bool CTextService::ProcessKey(int keysym, int rime_modifiers) {
   if (!engine_.GetContext(rime_session_, &snap)) {
     snap = RimeEngine::Snapshot{};
   }
-  engine_composing_ = snap.is_composing;
+  // A visible page counts as composing even when the engine reports an empty
+  // composition length: digits must select, and focus loss must cancel.
+  engine_composing_ = snap.is_composing || !snap.candidates.empty();
   bool disabled = false;
   engine_.GetStatus(rime_session_, &ascii_mode_, &disabled);
   ApplyCompositionState(current_ctx_ ? current_ctx_ : active_ctx_, has_commit,
@@ -483,6 +490,26 @@ void CTextService::SelectCandidate(int page_index, uint64_t version) {
     diag::Event("candidate", "stale_click");
     return;
   }
+  ApplySelectedCandidate(page_index);
+}
+
+// PLAN-078 follow-up: digit selection reads the page the user is looking at and
+// selects by its position, independent of how the engine treats the digit key.
+bool CTextService::TrySelectByDigit(int keysym) {
+  if (!rime_session_) return false;
+  RimeEngine::Snapshot snap;
+  if (!engine_.GetContext(rime_session_, &snap) || snap.candidates.empty()) {
+    return false;
+  }
+  const int index = CandidateDigitIndex(keysym, snap.candidates.size());
+  if (index < 0) return false;
+  candidate_version_ = snap.version;
+  candidate_count_ = snap.candidates.size();
+  ApplySelectedCandidate(index);
+  return true;
+}
+
+void CTextService::ApplySelectedCandidate(int page_index) {
   if (!EnsureEngine()) return;
   if (!engine_.SelectCandidateOnPage(rime_session_,
                                      static_cast<size_t>(page_index))) {
@@ -495,7 +522,7 @@ void CTextService::SelectCandidate(int page_index, uint64_t version) {
   if (!engine_.GetContext(rime_session_, &snap)) {
     snap = RimeEngine::Snapshot{};
   }
-  engine_composing_ = snap.is_composing;
+  engine_composing_ = snap.is_composing || !snap.candidates.empty();
   bool disabled = false;
   engine_.GetStatus(rime_session_, &ascii_mode_, &disabled);
   ITfContext* ctx = active_ctx_ ? active_ctx_ : current_ctx_;
@@ -651,6 +678,8 @@ HRESULT CTextService::FinalizeComposition(ITfContext* pic,
   candidate_wnd_.Hide();
   if (!composition_) {
     // No open composition (e.g. Rime committed without composing): insert.
+    // PLAN-078 follow-up: keep the caret AFTER the inserted text. Leaving the
+    // selection where it was put the caret left of a committed symbol.
     return RunSyncEdit(pic, client_id_, [&](TfEditCookie ec) -> HRESULT {
       ITfInsertAtSelection* insert_at_selection = nullptr;
       if (FAILED(pic->QueryInterface(IID_ITfInsertAtSelection,
@@ -660,7 +689,15 @@ HRESULT CTextService::FinalizeComposition(ITfContext* pic,
       ITfRange* range = nullptr;
       const HRESULT hr = insert_at_selection->InsertTextAtSelection(
           ec, 0, text.c_str(), static_cast<LONG>(text.size()), &range);
-      if (SUCCEEDED(hr) && range) range->Release();
+      if (SUCCEEDED(hr) && range) {
+        range->Collapse(ec, TF_ANCHOR_END);
+        TF_SELECTION sel{};
+        sel.range = range;
+        sel.style.ase = TF_AE_END;
+        sel.style.fInterimChar = FALSE;
+        pic->SetSelection(ec, 1, &sel);
+        range->Release();
+      }
       insert_at_selection->Release();
       return hr;
     });

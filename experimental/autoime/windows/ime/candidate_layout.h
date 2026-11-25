@@ -53,6 +53,11 @@ CandidateLayout ComputeCandidateLayout(const std::vector<SIZE>& item_sizes,
 // pre-edit row and anything outside the popup.
 int HitTestCandidate(const CandidateLayout& layout, POINT pt);
 
+// PLAN-078 follow-up: the page index a digit key selects, or -1. The TSF layer
+// uses the page the user sees (librime appends digits to some compositions,
+// e.g. explicit uppercase table codes), so this rule is pure and unit-tested.
+int CandidateDigitIndex(int keysym, size_t candidate_count);
+
 // A click is accepted only when it carries the page version the popup was laid
 // out for (a stale page must not commit another candidate) and its index
 // exists on that page.

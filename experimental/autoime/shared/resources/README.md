@@ -138,6 +138,12 @@ the shared user dictionary」失败，改动后通过。
 `Sqlite`/`sqlITE` 反例）；`shared/tests/user-terms.json` 8 例经
 `windows/ime/tests/run-t05.ps1`（CLI 写入 → 部署编译 → 真实引擎）全过。
 
+## 0.3.2 候选窗与数字选词（PLAN-078 反馈修复）
+
+- 候选窗边框 2 px 蓝色（`#2B6CF0`）、底色 `#E8F0FA`（微蓝白灰），选中项实心蓝底白字。
+- 数字在可见候选页上按标签选中：TSF 层直接按页内索引选择，避免 librime 把数字并入大写表码（`SQ`+`1` 曾变成 `SQ1`）。
+- 无组合直接插入的提交（如符号）把光标放到插入文本之后，不再停在符号左侧。
+
 ## 中英混输触发约定
 
 数字键在组合中用于选词（`menu/alternative_select_keys: "12345"`），因此别名

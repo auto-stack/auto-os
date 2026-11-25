@@ -23,7 +23,7 @@ CandidateMetrics CandidateMetricsForDpi(unsigned dpi) {
   m.label_gap = ScaleMetric(6, dpi);
   m.item_gap = ScaleMetric(8, dpi);
   m.item_pad_x = ScaleMetric(6, dpi);
-  m.border = ScaleMetric(1, dpi);
+  m.border = ScaleMetric(2, dpi);  // PLAN-078 follow-up: 2 px reads clearly
   m.preedit_gap = ScaleMetric(2, dpi);
   m.margin = ScaleMetric(24, dpi);
   return m;
@@ -131,6 +131,13 @@ int HitTestCandidate(const CandidateLayout& layout, POINT pt) {
     }
   }
   return -1;
+}
+
+int CandidateDigitIndex(int keysym, size_t candidate_count) {
+  if (keysym < '1' || keysym > '9') return -1;
+  const int index = keysym - '1';
+  if (index >= static_cast<int>(candidate_count)) return -1;
+  return index;
 }
 
 bool AcceptCandidateClick(uint64_t click_version, uint64_t current_version,

@@ -681,6 +681,21 @@ void CaseCandidateClickVersionGuard() {
   CHECK(!AcceptCandidateClick(7, 7, 0, 0));   // empty page
 }
 
+// PLAN-078 follow-up: a digit over a visible page selects by position. The rule
+// is pure so it can be asserted without TSF: this is the path that prevents
+// `SQ` + `1` from typing a literal 1 (librime appends digits to uppercase
+// table codes).
+void CaseCandidateDigitSelection() {
+  CHECK(CandidateDigitIndex('1', 5) == 0);
+  CHECK(CandidateDigitIndex('5', 5) == 4);
+  CHECK(CandidateDigitIndex('1', 1) == 0);   // single candidate still selects
+  CHECK(CandidateDigitIndex('2', 1) == -1);  // ... but only its own label
+  CHECK(CandidateDigitIndex('1', 0) == -1);
+  CHECK(CandidateDigitIndex('0', 5) == -1);
+  CHECK(CandidateDigitIndex('6', 5) == -1);
+  CHECK(CandidateDigitIndex('a', 5) == -1);
+  CHECK(CandidateDigitIndex(0x31, 3) == 0);  // VK '1' path
+}
 // Metrics scale with the monitor DPI so measuring, painting and clicks stay in
 // one coordinate space on every monitor.
 void CaseCandidateMetricsScaleWithDpi() {
@@ -798,16 +813,18 @@ void CaseCandidateWindowRenderAndClick() {
                     (static_cast<size_t>(y) * layout.width + x) * 4;
     return RGB(p[2], p[1], p[0]);  // BGRA in memory
   };
-  CHECK(pixel(0, 0) == RGB(0x2B, 0x6C, 0xF0));  // thin blue frame
+  CHECK(pixel(0, 0) == RGB(0x2B, 0x6C, 0xF0));  // 2 px blue frame
+  CHECK(pixel(1, 1) == RGB(0x2B, 0x6C, 0xF0));
+  CHECK(pixel(0, layout.height / 2) == RGB(0x2B, 0x6C, 0xF0));
   CHECK(pixel(layout.width - 1, layout.height - 1) == RGB(0x2B, 0x6C, 0xF0));
   CHECK(pixel(layout.width - 3, layout.preedit.top + 2) ==
-        RGB(0xF4, 0xF7, 0xFB));  // pale blue-white background
+        RGB(0xE8, 0xF0, 0xFA));  // pale blue background
   const RECT& highlighted = layout.items[2];
   CHECK(pixel(highlighted.left + 2, (highlighted.top + highlighted.bottom) / 2) ==
         RGB(0x2B, 0x6C, 0xF0));  // selected item keeps its accent fill
   const RECT& unselected = layout.items[3];
   CHECK(pixel(unselected.left + 2, (unselected.top + unselected.bottom) / 2) ==
-        RGB(0xF4, 0xF7, 0xFB));  // ordinary item leaves the background
+        RGB(0xE8, 0xF0, 0xFA));  // ordinary item leaves the background
   SelectObject(mem, old_bmp);
   DeleteObject(dib);
   DeleteDC(mem);
@@ -1121,6 +1138,7 @@ int main() {
       {"candidate_layout_wrap_narrow", CaseCandidateLayoutWrapNarrow},
       {"candidate_click_version", CaseCandidateClickVersionGuard},
       {"candidate_metrics_dpi", CaseCandidateMetricsScaleWithDpi},
+      {"candidate_digit_selection", CaseCandidateDigitSelection},
       {"candidate_window_render_click", CaseCandidateWindowRenderAndClick},
       {"remote_engine_session", CaseRemoteEngineSession},
       {"supplement_learning_shared_db", CaseSupplementLearningSharedDb},

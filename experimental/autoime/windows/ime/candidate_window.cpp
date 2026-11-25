@@ -10,7 +10,7 @@ constexpr wchar_t kWndClass[] = L"AutoIMECandidateWindow";
 // PLAN-078 T-06: pale blue-white background with a thin blue frame; the
 // highlighted item keeps a solid accent fill so keyboard and mouse selection
 // look the same on light and dark host backgrounds.
-constexpr COLORREF kBackground = RGB(0xF4, 0xF7, 0xFB);
+constexpr COLORREF kBackground = RGB(0xE8, 0xF0, 0xFA);  // pale blue tint
 constexpr COLORREF kAccent = RGB(0x2B, 0x6C, 0xF0);
 constexpr COLORREF kText = RGB(0x20, 0x20, 0x20);
 constexpr COLORREF kPreeditText = RGB(0x50, 0x50, 0x50);
@@ -161,8 +161,18 @@ void CandidateWindow::Paint(HDC dc) {
   HBRUSH background = CreateSolidBrush(kBackground);
   FillRect(dc, &rc, background);
   DeleteObject(background);
+  // PLAN-078 follow-up: a 2 px frame reads clearly on light and dark hosts.
+  // Fill four edges instead of FrameRect (which is always 1 px).
+  const int border = metrics_.border > 0 ? metrics_.border : 2;
   HBRUSH frame = CreateSolidBrush(kAccent);
-  FrameRect(dc, &rc, frame);
+  RECT edge = {0, 0, rc.right, border};
+  FillRect(dc, &edge, frame);
+  edge = {0, rc.bottom - border, rc.right, rc.bottom};
+  FillRect(dc, &edge, frame);
+  edge = {0, 0, border, rc.bottom};
+  FillRect(dc, &edge, frame);
+  edge = {rc.right - border, 0, rc.right, rc.bottom};
+  FillRect(dc, &edge, frame);
   DeleteObject(frame);
   SetBkMode(dc, TRANSPARENT);
   SelectObject(dc, font_);

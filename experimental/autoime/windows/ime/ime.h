@@ -132,6 +132,9 @@ class CTextService final : public ITfTextInputProcessor,
   void ReleaseOrigin();
   void RefreshCandidateWindow(ITfContext* pic);
   void SelectCandidate(int page_index, uint64_t version);
+  // PLAN-078 follow-up: digit selection straight from the visible page.
+  bool TrySelectByDigit(int keysym);
+  void ApplySelectedCandidate(int page_index);
   KeyEvent MakeKeyEvent(WPARAM wParam, LPARAM lParam) const;
 
   // Everything needed to undo this composition session (PLAN-070 T-02).
