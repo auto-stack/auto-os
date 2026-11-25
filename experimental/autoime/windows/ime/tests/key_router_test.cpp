@@ -281,6 +281,33 @@ void CaseGeneratedKeysymMapping() {
   CHECK(RimeModifierMask(Make('A', false, true, true).mods) == 12);
 }
 
+// PLAN-073 T-07 follow-up: a host may consume the Test callback and never send
+// the matching KeyDown. Shift+symbol must still mark Shift as used, otherwise
+// the Shift release in such hosts is misread as a mode click.
+void CaseShiftTestOnlyDoesNotToggleMode() {
+  FakeTarget t;
+  KeyRouter r;
+  r.SetTarget(&t);
+  r.OnKeyDown(Make(VK_SHIFT, true), 1);
+  const RouteDecision test = r.OnTestKeyDown(Make(VK_OEM_1, true), 1);
+  CHECK(test.eat);
+  CHECK(t.ops == 0);  // Test must not advance the engine
+  r.OnKeyUp(Make(VK_SHIFT, true), 1);
+  CHECK(t.toggles == 0);
+  CHECK(!t.ascii);
+  // Control: a real bare Shift click still toggles the mode.
+  r.OnKeyDown(Make(VK_SHIFT, true), 1);
+  r.OnKeyUp(Make(VK_SHIFT, true), 1);
+  CHECK(t.toggles == 1);
+  // Down-only hosts keep the existing contract: Down marks Shift used too.
+  t.toggles = 0;
+  t.ascii = false;
+  r.OnKeyDown(Make(VK_SHIFT, true), 1);
+  r.OnKeyDown(Make(VK_OEM_PLUS, true), 1);
+  r.OnKeyUp(Make(VK_SHIFT, true), 1);
+  CHECK(t.toggles == 0);
+}
+
 // PLAN-073 T-07: the keysym must be the character the user sees, because
 // Rime's punctuator maps characters (not the shift bit) to punctuation.
 void CaseShiftSymbolMapping() {
@@ -591,6 +618,7 @@ int main() {
       {"keysym_mapping", CaseGeneratedKeysymMapping},
       {"shift_symbol_mapping", CaseShiftSymbolMapping},
       {"shift_symbol_routing", CaseShiftSymbolRouting},
+      {"shift_test_only_no_toggle", CaseShiftTestOnlyDoesNotToggleMode},
       {"shift_symbols_real_engine", CaseShiftSymbolsRealEngine},
       {"composition_plan", CaseCompositionApplyPlan},
       {"emoji_conversion", CaseEmojiConversionKeepsPrefixAndSuffix},

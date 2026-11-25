@@ -203,6 +203,10 @@ RouteDecision KeyRouter::OnTestKeyDown(const KeyEvent& key,
     d.reason = RouteReason::kPassShift;
     return d;
   }
+  // PLAN-073 T-07: a host may consume the Test callback and never send the
+  // matching KeyDown. Mark Shift as used here so its release is not misread as
+  // a bare Shift click that toggles the input mode.
+  if (shift_down_) shift_used_ = true;
   if (MatchesPending(key, generation)) return pending_.decision;
   const RouteDecision d = Decide(key, generation);
   pending_.valid = true;

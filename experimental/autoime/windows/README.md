@@ -46,8 +46,8 @@ pwsh -NoProfile -File scripts\prepare.ps1   :: bin\autoime-config.exe + identity
 ## 自动化验证
 
 ```cmd
-ime\test.cmd                      :: 先跑 ime\build.cmd；此后仅运行（20 用例/
-                                  :: 214 检查，约 3.3s，含真实引擎符号上屏）
+ime\test.cmd                      :: 先跑 ime\build.cmd；此后仅运行（21 用例/
+                                  :: 220 检查，约 3.7s，含真实引擎符号上屏）
 probe\build\rime_probe.exe --schema autoime_pinyin ^
     --resources-dir ..\..\shared\resources
                                   :: 方案/候选套件（12 用例，含 t11 部分提交/
@@ -141,8 +141,12 @@ scripts\uninstall.cmd --purge  :: 同时删除 %LOCALAPPDATA%\AutoIME
 移位符号（`;`→`:`、`=`→`+`、`/`→`?`、`'`→`"`、`-`→`_`、`1`→`!`、
 `9`→`(`、`0`→`)` 等）。中文空闲时 Shift+标点/Shift+数字走标点路径（`：`、`+`、
 `？`、`！`、`（）` 等），未移位数字仍交给宿主；组合中按键由组合消费；英文
-模式、Shift 单击切换与 Ctrl/Alt/Win/AltGr 快捷键不变。`ime\test.cmd` 的
-`shift_symbols_real_engine` 用例用生产映射驱动真实 librime 断言上屏文本。
+模式、Shift 单击切换与 Ctrl/Alt/Win/AltGr 快捷键不变。半角标点沿用 Weasel
+`half_shape` 预设：`+` 保持半角、Shift+`` ` `` 首选 `~`、`\` 出 `|`、`{ }` 出
+`「」`；需要全角形态属独立功能。Test 阶段已消费的按键也会标记 Shift 已用于
+组合，避免个别宿主把 Shift+符号的抬起误判为单击切换；`ime\test.cmd` 的
+`shift_test_only_no_toggle` 与 `shift_symbols_real_engine` 分别覆盖该路径和
+真实 librime 上屏。
 
 ## 隐私
 
