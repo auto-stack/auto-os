@@ -9,9 +9,11 @@
 
 | 文件 | 作用 | 字节 | SHA-256 |
 |---|---|---|---|
-| `autoime_pinyin.schema.yaml` | 默认方案 `autoime_pinyin`（全拼/简拼/全简混输、术语、中英混输、简体输出） | 3565 | `C0F422CF78F91F4DFF4987B82415E54B9B1DF9D196583CF31BDE3DBD9F13DD2E` |
+| `autoime_pinyin.schema.yaml` | 默认方案 `autoime_pinyin`（全拼/简拼/全简混输、术语、常用词修正、中英混输、简体输出） | 3946 | `F398176CE7E1BD9A42757E3685F713A20DFAFA025EC106022070B250D35E44AF` |
 | `autoime_terms.dict.yaml` | 项目术语词表（原创条目，逐字拼音码） | 775 | `BB08D34D11E31F87ECBB7D2E5FE235D576C72D01F1149289840A08AC506154DC` |
 | `autoime_terms.schema.yaml` | 术语表部署入口（依赖方案，不在切换器展示；含拼音代数） | 1412 | `38CFA81B07D9D166D08C78E3357C38555037736654BBECF24B52337EA303D62E` |
+| `autoime_words.dict.yaml` | 共享自然拼音常用词修正（如「是的」；标准读音+权重，非短码） | 1091 | `9CBC93749591567DF778B3DC9C2FFDB5179CD8AA9D51CD96662BED397C831C86` |
+| `autoime_words.schema.yaml` | 常用词修正词表部署入口（依赖方案，含拼音代数） | 967 | `D39D0CD191664EF69E833ED6A1273761277BE85E12C47ACE89C6C1F8F983AE52` |
 | `autoime_en.dict.yaml` | 中英混输别名表（字母码，提交保留大小写/空格） | 668 | `0F4FD81D0ADF12862C924C35EB31711D3B955D6DD3EF17B1A2C409E793840A4F` |
 | `autoime_en.schema.yaml` | 别名表部署入口（依赖方案，不在切换器展示） | 656 | `48E3A09E0A31A6F78581BBD70D150B7DD5D36DF834EEB175D75B46B8F4312397` |
 | `custom_phrase.txt` | 用户可编辑的显式短语模板（已存在时不覆盖） | 370 | `FB897BF717E34B5B4751D73E4878A87AF133F11133ED0D349AF77A2F0D3C0EB4` |
@@ -42,6 +44,20 @@ BuildPrism` 用**被部署方案**的 `speller/algebra` 生成 `.prism.bin`，�
 自然简拼竞争后，0.2 会让 `gaosipoj` 的首选从「高斯泼溅」掉到第 2（PLAN-071
 冻结用例）；1.0 保持术语在自身编码上优先，同时不改变普通短码控制
 （`nh`→你好第 2、`shuruf`→输入法第 1、`ros`→ROS 2 第 1）。
+
+## 版本 0.2.0（PLAN-073）：常用词「是的」排序
+
+`data/essay.txt`（小狼毫预设词频）给「是的」的权重是 776，而「使得」28566、
+「速度」35075、「上的」83517；词没有被漏收，但 `shide` 只到第 7、`sd` 到第
+199，前五不可用。本仓不修改小狼毫共享数据，改为 `autoime_words.dict.yaml`
+补一条普通自然拼音词条：标准读音 `shi de`、权重 40000（与高频双音节词同带），
+经 `script_translator@autoime_words` 参与正常音节/缩写竞争，不使用显式短码。
+
+实测（空用户目录、0.2.0 资源）：`shide`/`shid`/`shde`/`shd`/`sd` 五种输入的
+前五均含「是的」且均列第 1；「使得」在 `shide` 列第 2，「速度」在 `sd` 仍在
+前五，「时代」「设定」等合法同码词仍被召回（名次见质量语料 `ctl-*`，不锁死
+前五）。词典补录来源为小狼毫预设词频表的权重对比，属共享自然拼音词库数据；
+个人显式短语仍由 `custom_phrase.txt` 承担。
 
 ## 运行时依赖（本机已安装的小狼毫）
 

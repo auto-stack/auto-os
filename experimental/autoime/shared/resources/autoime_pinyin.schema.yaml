@@ -23,6 +23,7 @@ schema:
   dependencies:
     - autoime_terms
     - autoime_en
+    - autoime_words
 
 switches:
   - name: ascii_mode
@@ -42,6 +43,7 @@ engine:
     - table_translator@custom_phrase
     - script_translator
     - script_translator@autoime_terms
+    - script_translator@autoime_words
     - table_translator@autoime_en
   filters:
     - simplifier
@@ -76,6 +78,15 @@ translator:
 # affect unrelated short inputs (controls in shared/tests/pinyin-quality.json).
 autoime_terms:
   dictionary: autoime_terms
+  enable_user_dict: false
+  enable_sentence: false
+  initial_quality: 1.0
+
+# Shared natural-pinyin word corrections (PLAN-073): ordinary words whose
+# preset-vocabulary weight is below their modern usage, e.g. 是的. They take
+# part in normal syllable/abbreviation competition.
+autoime_words:
+  dictionary: autoime_words
   enable_user_dict: false
   enable_sentence: false
   initial_quality: 1.0

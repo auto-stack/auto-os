@@ -171,8 +171,10 @@ int CopyAutoIMEResources(const std::string& dir, const std::string& user_dir,
   const char* required[] = {"autoime_pinyin.schema.yaml",
                             "autoime_terms.schema.yaml",
                             "autoime_en.schema.yaml",
+                            "autoime_words.schema.yaml",
                             "autoime_terms.dict.yaml",
-                            "autoime_en.dict.yaml"};
+                            "autoime_en.dict.yaml",
+                            "autoime_words.dict.yaml"};
   int copied = 0;
   for (const char* name : required) {
     if (!CopyResourceFile(dir, name, user_dir, false)) {

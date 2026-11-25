@@ -17,8 +17,10 @@ const char* const kManaged[] = {
     "autoime_pinyin.schema.yaml",
     "autoime_terms.schema.yaml",
     "autoime_en.schema.yaml",
+    "autoime_words.schema.yaml",
     "autoime_terms.dict.yaml",
     "autoime_en.dict.yaml",
+    "autoime_words.dict.yaml",
 };
 const char* const kPhrase = "custom_phrase.txt";
 const char* const kMarker = ".autoime-resources";

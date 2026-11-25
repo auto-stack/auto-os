@@ -1,7 +1,7 @@
 {
   "format": "autoime-quality@1",
   "schema": "autoime_pinyin",
-  "note": "PLAN-073 T-01 拼音召回质量语料（平台无关，probe --cases 消费）。固定前置与 cases.json 相同：librime 1.13.1（rime.dll 1.13.1.0）+ 朙月共享数据 + shared/resources 本版本 + 全新空用户目录。obs-* 为 12 条项目术语的全拼/首字母/全简混输 36 个观察输入，只记录整表名次（scan=true，whole-list=0 表示未召回）；must-* 为 §1 三个已知失败简拼及其全拼/混输共 9 条强制用例，要求目标进入前五；ctl-* 为普通中文同码/歧义控制与无命中负例（expect_none：无候选且无提交）。",
+  "note": "PLAN-073 T-01 拼音召回质量语料（平台无关，probe --cases 消费）。固定前置与 cases.json 相同：librime 1.13.1（rime.dll 1.13.1.0）+ 朙月共享数据 + shared/resources 本版本 + 全新空用户目录。must-* 为强制断言用例：§1 三个已知失败简拼及其全拼/混输 9 条，以及 r2 用户反例「是的」的 shide/shid/shde/shd/sd 五种输入，均要求目标进入前五。obs-* 为 12 条项目术语的全拼/首字母/全简混输 36 个观察输入，只记录整表名次（scan=true，whole-list=0 表示未召回）。ctl-* 为普通中文同码/歧义控制与无命中负例（expect_none：无候选且无提交），合法同码词（使得/速度/时代/设定）只记录名次、不锁死前五。",
   "cases": [
     { "id": "must-zlby", "keys": "zlby", "target": "增量编译", "scan": true, "expect_top5": "增量编译" },
     { "id": "must-zengliangbianyi", "keys": "zengliangbianyi", "target": "增量编译", "scan": true, "expect_top5": "增量编译" },
@@ -12,6 +12,12 @@
     { "id": "must-hxck", "keys": "hxck", "target": "候选窗口", "scan": true, "expect_top5": "候选窗口" },
     { "id": "must-houxuanchuangkou", "keys": "houxuanchuangkou", "target": "候选窗口", "scan": true, "expect_top5": "候选窗口" },
     { "id": "must-houxck", "keys": "houxck", "target": "候选窗口", "scan": true, "expect_top5": "候选窗口" },
+
+    { "id": "must-yes-shide", "keys": "shide", "target": "是的", "scan": true, "expect_top5": "是的" },
+    { "id": "must-yes-shid", "keys": "shid", "target": "是的", "scan": true, "expect_top5": "是的" },
+    { "id": "must-yes-shde", "keys": "shde", "target": "是的", "scan": true, "expect_top5": "是的" },
+    { "id": "must-yes-shd", "keys": "shd", "target": "是的", "scan": true, "expect_top5": "是的" },
+    { "id": "must-yes-sd", "keys": "sd", "target": "是的", "scan": true, "expect_top5": "是的" },
 
     { "id": "obs-zengliangbianyi-full", "keys": "zengliangbianyi", "target": "增量编译", "scan": true },
     { "id": "obs-zengliangbianyi-abbrev", "keys": "zlby", "target": "增量编译", "scan": true },
@@ -56,6 +62,10 @@
     { "id": "ctl-no-hit-none", "keys": "vvvvv", "expect_none": true },
     { "id": "ctl-shuruf-top5", "keys": "shuruf", "target": "输入法", "scan": true, "expect_top5": "输入法" },
     { "id": "ctl-regx-top5", "keys": "regx", "target": "热更新", "scan": true, "expect_top5": "热更新" },
-    { "id": "ctl-ros-first", "keys": "ros", "expect_first": "ROS 2" }
+    { "id": "ctl-ros-first", "keys": "ros", "expect_first": "ROS 2" },
+    { "id": "ctl-yes-shide-shi", "keys": "shide", "target": "使得", "scan": true, "expect_top5": "使得" },
+    { "id": "ctl-yes-sd-sudu", "keys": "sd", "target": "速度", "scan": true },
+    { "id": "ctl-yes-sd-shidai", "keys": "sd", "target": "时代", "scan": true },
+    { "id": "ctl-yes-sd-sheding", "keys": "sd", "target": "设定", "scan": true }
   ]
 }
