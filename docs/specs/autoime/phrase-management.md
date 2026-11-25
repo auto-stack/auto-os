@@ -1,0 +1,127 @@
+# AutoIME 用户短语管理（PLAN-072）
+
+AutoIME 显式短语（personal explicit phrases）的数据合同、命令行入口、部署事务、
+离线发布与验证边界。自然拼音候选排序、图形设置界面、TSF 全量重写与 Linux
+前端不属于本规范；它们各自规划。
+
+## 范围与身份
+
+- 产品入口：`autoime-config`（AutoOS 仓 `experimental/autoime/manager/`），
+  Windows x64，命令行为首批入口；短语语义与校验由 Auto 业务源实现，
+  图形前端后续复用同一模块。
+- 运行：新版 ACE AV（普通 Auto 源经共享前门编译执行），无旧 AutoVM 回退。
+- 数据：用户自定义的 `custom_phrase.txt`，与 PLAN-069–071 产生的个人数据
+  兼容；`autoime_deploy.exe` 仍是资源应用与 Rime 维护的唯一原生入口。
+
+## 数据文件合同
+
+路径：`<user-data-dir>\custom_phrase.txt`；默认 `<LOCALAPPDATA>\AutoIME\rime`
+（`AUTOIME_RIME_USER_DATA_DIR` 覆盖），`--user-data-dir` 可指向隔离目录。
+
+- 编码 UTF-8；允许开头 BOM（读取后丢弃，写回不写 BOM）；LF 与 CRLF 均可读，
+  写回统一为 LF，且非空文件以单个 LF 结尾。
+- 行格式：`<text><TAB><code><TAB><weight>`。`#` 开头（可带前导空白）为注释，
+  空行为空行；注释与空行原样保留、保序。
+- 校验：`code` 为 1..=64 个小写 ASCII 字母（数字留给选词键）；`text` 为
+  1..=1024 个标量，不含 TAB/CR/LF/NUL；`weight` 为 1..=1000000 的十进制
+  正整数（本规范固定的 librime 可接受区间）。
+- 相同 `(code,text)` 是同一条目：新增/导入就地更新权重（并发安全条件下），
+  未变化时重试逐字节幂等；同码不同文字允许共存；更新某键时该键的重复行
+  归并为第一条并保留其原位置。未修改行的内容与顺序不变。
+- 缺失文件按空数据处理；不可读、非 UTF-8 或坏行是明确失败，绝不当作空数据
+  覆盖原文件。
+- 学习库（`autoime_user.userdb` 等 librime 数据）由引擎管理，短语路径不得
+  重写它。
+
+## 命令合同
+
+```text
+autoime-config phrases list   [--user-data-dir D]
+autoime-config phrases add    --code C --text T [--weight W] [--user-data-dir D]
+autoime-config phrases remove --code C --text T [--user-data-dir D]
+autoime-config phrases import --file F [--user-data-dir D]
+autoime-config phrases export --file F [--user-data-dir D]
+autoime-config deploy         [--user-data-dir D]
+```
+
+- `add` 缺省权重 100；`remove` 匹配完整键，键不存在为成功无变更。
+- `import` 先整批校验：任一行非法即整批拒绝（指出行号与类型），数据文件
+  字节不变；合法时逐条 upsert，注释行不进入数据。
+- `export` 写 `text<TAB>code<TAB>weight` 数据行（源顺序、每行一个 LF），
+  经同目录暂存 + 原子替换；写失败保留既有导出文件。
+- `list`/`export` 是用户显式读取产品数据；其余诊断只含状态码、行号、阶段与
+  数量，不含短语正文、短码或输入历史。
+- 退出码：`0` 成功（含幂等无变更）；`2` 参数/用法；`3` 数据非法（行诊断）；
+  `4` I/O（缺失、不可读、非 UTF-8、写入失败）；`5` 源已变化冲突（重读重试）；
+  `6` 部署或校验失败（已恢复旧文件）；`7` 部署忙（可重试）。
+
+## 部署事务
+
+`add`/`remove`/`import` 不直接改写数据文件，而是生成：
+
+1. 完整的新短语文件（暂存）；
+2. 读取时的源字节快照（或「读取时不存在」标记）；
+3. 期望候选校验表（新增/导入 `present`，删除 `absent`）；
+4. 内容哈希 token 命名的请求文件（UTF-8 `key=value`，短语正文不进命令行）。
+
+原生入口 `autoime_deploy.exe phrases apply --request <file>` 在部署锁内执行：
+
+1. 恢复上次被中断的事务（还原本地备份、丢弃编译产物、清日志）；
+2. 逐字节复核源（与资源版本无关）：不一致即冲突，不写任何文件；
+3. 备份当前短语文件并写事务日志（`published`）；
+4. 原子发布暂存文件；
+5. 在同一锁内执行 Rime 维护（资源部署、词典编译）；
+6. **新会话候选校验**：新引擎实例加载当前方案后，按短语码组合并检查期望
+   文字出现（新增/导入）或消失（删除）；
+7. 提交（清日志/备份）或失败回滚（恢复旧文件、丢弃编译产物、置失败状态）。
+
+回退（Luna）、引擎禁用、校验失败、部署失败、忙与冲突都是失败或明确待重试
+状态，不报应用成功。锁超时返回忙；锁覆盖发布与维护全过程，与已有部署操作
+互斥。中断恢复信息只含事务身份与阶段，短语备份按事务生命周期保存在用户
+数据目录。
+
+## 部署刷新与 unchanged 快路径
+
+部署标记同时覆盖「受管资源内容哈希」与「短语文件身份」；`Commit` 只在引擎
+验证成功后同时写入两者，`Rollback` 移除短语标记。因此：
+
+- 资源不变而短语被手工编辑时，`deploy` 必须重新编译短语表（不得走
+  unchanged 快路径）；
+- 两者都未变时，`deploy` 走快路径（不重拷资源、不重编译）。
+
+## 运行时与离线发布
+
+- 薄启动器 `autoime-config.exe`：发现 `<exe_dir>\manager\src\*.at`（或
+  `AUTOIME_MANAGER_DIR`），组装 ACE 系统库闭包（`std.file/path/env/process/
+  text/bytes/conv` 及其依赖），用 `PackageAvTarget` 执行；argv 为真实进程
+  命令行，console 流逐字节回放，程序 `int` 结果即进程退出码；180 s 墙钟预算；
+  32 MiB 栈。
+- 启动器静态链接 MSVC CRT，仅依赖操作系统 DLL；运行期不需要 rustc/cargo/
+  Auto 开发环境。
+- 离线包携带：静态 CRT 启动器、`manager\src\*.at`、`manager\identity.txt`
+  （启动器/ACE/源码哈希）、`autoime_deploy.exe`、`rime.dll`、`data\`
+  （含语言模型 `essay.txt`，缺席会改变 luna 自然候选排序）、`resources\`、
+  许可证声明。安装器在打包前核对启动器哈希与随包引擎逐项 SHA-256。
+- 升级保留 `%LOCALAPPDATA%\AutoIME` 个人数据；卸载默认保留。活宿主映射的
+  DLL 允许改名停放/延迟替换，不阻塞安装。
+
+## 隐私与数据保护
+
+- 默认诊断（日志、stderr、JSON 输出）不含短语正文、短语码、预编辑、选区或
+  输入历史；只含阶段、状态码、行号、数量、版本身份与耗时。
+- 短语正文只出现在用户显式请求的输出与数据文件中（`list`、`export`、
+  `custom_phrase.txt`）；校验请求文件在事务结束后删除。
+- 敏感输入与宿主禁用 IME 的行为沿用 Design 05（整键直通、不建学习会话）。
+
+## 验证边界
+
+- 自动化：短语/CLI 用例 22 条；事务用例 15 条（冲突、并发、忙、两处崩溃恢复、
+  新增/删除候选校验、回滚、Unicode 用户目录、学习库保留、坏资源失败、
+  独立 probe 进程、071 冻结回放）；071 冻结回放 13 例与 probe 内建套件；
+  原生夹具 17 用例/146 检查 + 诊断隐私源码审计；071 部署/回退/升级/并发套件
+  32 检查。
+- 基线（0.2.0 安装包、清理开发环境）：冷 `add` 约 5.0 s、峰值约 55 MB；
+  热 `list` 约 1.5 s；`deploy` 快路径约 2.7 s；包体 9,313,651 字节。
+- 已知边界：四字术语首字母简拼（如 `zlby`）不属于自然候选前五；以个人显式
+  短语身份登记后为同一会话的首选（rank=1），这是本规范覆盖的手工简拼路径。
+  Edge 宿主、干净快照断网首装、双账户 UAC 肩越与候选窗手感仍待相应环境实测。

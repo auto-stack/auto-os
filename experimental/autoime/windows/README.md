@@ -1,11 +1,13 @@
-# AutoIME Windows x64（PLAN-069 / PLAN-070 / PLAN-071）
+# AutoIME Windows x64（PLAN-069 / PLAN-070 / PLAN-071 / PLAN-072）
 
 AutoIME 的 Windows x64 离线拼音输入法：TSF 文本服务 + librime 引擎 + 原生
 Win32 候选窗。PLAN-069 交付了记事本上屏原型（代码 `94f1101`）；PLAN-070
 在其上交付日常试用版（按键/编辑/方案/部署），行为合同见
 [Design 05](../../../docs/design/05-autoime-windows.md)。PLAN-071 交付
 Windows x64 离线安装包，并把方案资源与回放用例升为跨平台共享
-（`../shared/`，Linux 由后续计划消费）。
+（`../shared/`，Linux 由后续计划消费）。PLAN-072 交付 AV 实装的用户短语
+管理器（`autoime-config`）、短语部署事务与规范
+[docs/specs/autoime/phrase-management.md](../../../docs/specs/autoime/phrase-management.md)。
 
 ## 目录
 
@@ -14,7 +16,8 @@ probe/         引擎探针：直接加载 rime.dll 回放词库、方案与候�
 ime/           TSF 文本服务、按键路由、编辑会话、候选窗、部署与诊断
   tests/       自动化夹具（TSF 回调序列、编辑计划、emoji）与 T-04 部署套件
   tools/       autoime_deploy.exe（同步部署 + 校验 + 延迟测量）
-installer/     Inno Setup 离线安装包定义与构建入口（PLAN-071）
+installer/     Inno Setup 离线安装包定义与构建入口（PLAN-071/072）
+../manager/    AV 短语管理器（CLI + Auto 业务源 + 薄启动器；PLAN-072）
 scripts/       安装/卸载脚本（UAC；安装时预部署资源）
 ../shared/resources/  默认方案 autoime_pinyin、术语/别名词表、用户短语模板、
                       依赖台账（Windows/Linux 共用源数据）
@@ -36,6 +39,8 @@ build.cmd          :: build\autoime_ime.dll + verify_registered.exe
                    :: + autoime_fixture.exe + autoime_deploy.exe
 cd ..\probe
 build.cmd          :: build\rime_probe.exe
+cd ..\manager
+pwsh -NoProfile -File scripts\prepare.ps1   :: bin\autoime-config.exe + identity（AV 启动器）
 ```
 
 ## 自动化验证
@@ -52,6 +57,12 @@ probe\build\rime_probe.exe --schema autoime_pinyin ^
                                   :: 逐例排名与首选/前五命中率，只读不选词）
 pwsh -NoProfile -File ime\tests\run-t04.ps1
                                   :: 部署/回退/升级/并发/延迟（T-04，~30–40s）
+pwsh -NoProfile -File ..\manager\scripts\test.ps1
+                                  :: 短语/CLI 用例（PLAN-072：22 例，含真实部署事务）
+pwsh -NoProfile -File ..\manager\tests\txn.ps1 -Exe ime\build\autoime_deploy.exe -Resources shared\resources -ManagerExe manager\bin\autoime-config.exe -Probe probe\build\rime_probe.exe -BaselineCases shared\tests\cases.json
+                                  :: 短语事务集成套件（15 例：冲突/忙/崩溃恢复/校验/probe）
+pwsh -NoProfile -File ..\manager\tests\host-textbox.ps1 -Code vhost -Text 安装包验收词
+                                  :: 宿主上屏验收（真实 WinForms TSF 窗口；需先 add 该短语）
 ```
 
 `run-t04.ps1` 覆盖：全新用户目录冷启、未变更重部署、引擎缺失直通、主方案
@@ -73,9 +84,23 @@ scripts\install.cmd [optional\path\to\autoime_ime.dll]
 
 运行期：文本服务在 `Activate` 时把资源解析与部署放到工作线程；就绪前的
 按键全部直通。部署失败时依次回退：上一可用资源版本 → 朙月简化字
-（`luna_pinyin_simp`）→ 引擎禁用（键盘直通）。资源与用户数据都在
-`%LOCALAPPDATA%\AutoIME\rime`，版本标记 `.autoime-resources`（内容哈希），
-`custom_phrase.txt` 与学习库 `autoime_user.userdb` 在升级时保留。
+（`luna_pinyin_simp`）→ 引擎禁用（键盘直通）；回退与禁用一律是失败状态，
+不报成功。资源与用户数据都在
+`%LOCALAPPDATA%\AutoIME\rime`，版本标记 `.autoime-resources`（内容哈希）与
+`.autoime-phrase-version`（短语文件身份）成对校验，`custom_phrase.txt` 与
+学习库 `autoime_user.userdb` 在升级时保留。
+
+短语修改走事务入口（管理器自动调用；无需管理员）：
+
+```cmd
+"%ProgramFiles%\AutoIME\autoime_deploy.exe" phrases apply --request "%LOCALAPPDATA%\AutoIME\rime\.autoime-apply-<token>.req"
+```
+
+请求文件是 UTF-8 `key=value`（`user`/`source`/`source_missing`/`staged`/
+`verify`/`timeout_ms`）。原生工具在部署锁内复核源字节、备份并记日志、原子
+发布、执行 Rime 维护与**新会话候选校验**，失败恢复旧文件；退出码：0 成功，
+4 前置/I/O，5 源已变化冲突（重读重试），6 部署或校验失败（已回滚），
+7 部署忙（重试）。中断事务由下一次事务或 `deploy` 恢复。
 
 卸载默认保留用户数据：
 

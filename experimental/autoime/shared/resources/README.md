@@ -56,3 +56,16 @@ AutoIME 复用已安装的小狼毫 0.17.4 的 `rime.dll` 与共享数据；本�
 `tsf` → `TSF`（见 `autoime_en.dict.yaml`）。设计要求示例中的 `ros2` 形态
 需要把数字纳入编码，会牺牲数字选词；本方案选择数字选词，触发条件由方案
 定义（Design 05 §5 允许）。
+
+## 用户短语与手工简拼（PLAN-072）
+
+`custom_phrase.txt` 由 `autoime-config` 管理（`list`/`add`/`remove`/`import`/
+`export`），数据规则、退出码与部署事务见
+[docs/specs/autoime/phrase-management.md](../../../docs/specs/autoime/phrase-management.md)。
+权重区间 1..=1000000，写入统一 LF 并保留注释/空行；`(code,text)` 同键幂等，
+同码异文共存。模板文件仍是初始数据：部署只在文件缺失时复制，不覆盖用户编辑。
+
+手工简拼路径：四字术语的首字母简拼（如 `zlby`）不属于自然候选前五
+（PLAN-071 已记录的排序边界）；把 `zlby` → 增量编译 作为个人显式短语登记后，
+同一方案会话的首选即为该词（PLAN-072 V-08：独立 probe rank=1）。通用词库的
+自然简拼排序优化归后续计划（072 不改变通用排序）。
