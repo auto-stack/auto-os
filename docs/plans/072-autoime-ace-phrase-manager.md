@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-072
-status: drafting
+status: executing
 feature_name: AutoIME 用户短语管理与 ACE AV 实装
 author: [Codex]
 created_at: 2026-11-20
