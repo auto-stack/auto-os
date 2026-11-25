@@ -71,3 +71,9 @@ AUTO_DESKTOP_RQHOST=1时，OS入口通过现有auto CLI启动本次私有PID端�
 ## LD-07 桌面入口的 CLI 身份绑定（PLAN-054）
 
 PowerShell 与 Bash 入口在源码构建和显式 CandidateDir 两种模式下，都将本次选定的 auto 路径通过 AUTO_BIN 传给桌面及其子进程，与 AUTO_UI_TOOL_BIN 使用同一产物目录，覆盖外部残留的旧 AUTO_BIN。入口返回后恢复调用者环境；启动失败也必须恢复。该绑定不改变独立手工 CLI 的解析优先级。
+
+## LD-08 AutoScape 浏览器（PLAN-077）
+
+AutoScape 的产品源码来自 `apps/auto-scape` 子模块。`apps.manifest` 以稳定 ID `auto-scape` 声明 `launch: native`。应用的 `pac.at` 提供标题、图标和可执行文件路径，`src/front/app.at` 提供注册表源码落点。Windows 构建入口为应用仓的 `scripts/build-auto-os.ps1`，将固定 ACE/AGE 源码组合装配在应用的 `target/auto-os/` 并生成 `target/debug/auto-scape.exe`。Gallery 运行需要保留该源码组合。
+
+桌面经原生启动器创建独立进程，传入桌面渲染模式和 broker 端点。AutoScape 使用共享 AutoUI 客户端向桌面提交 DisplayList v2；独立运行时直接开窗。Gallery 与各本地 demo 继续按应用内的 ASE 会话管理，该清单无共享 HTTP 服务或固定监听端口。

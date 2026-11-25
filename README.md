@@ -127,6 +127,9 @@ Rust 的原生编译路径。应用可按接入方式以子树嵌入或通过 Re
 | 纸牌接龙 | [auto-solitaire](https://github.com/auto-stack/auto-solitaire) | `apps/auto-solitaire` | 17846 / 17847 |
 | 扫雷 | [auto-minesweeper](https://github.com/auto-stack/auto-minesweeper) | `apps/auto-minesweeper` | 17848 |
 | 图表工坊 | [auto-charts](https://github.com/auto-stack/auto-charts) | `apps/auto-charts` | 17850 |
+| AutoScape 浏览器 | [auto-scape](https://github.com/auto-stack/auto-scape) | `apps/auto-scape` | — |
+
+Windows 上可用 `pwsh -File apps/auto-scape/scripts/build-auto-os.ps1` 构建 AutoScape，再从桌面启动器打开。构建依赖和本机镜像参数见 [AutoScape](https://github.com/auto-stack/auto-scape#autoos-application)。
 
 已有看板、终端、配置分别固定在 `apps/auto-kanban`、`apps/auto-term`、`apps/auto-os-config`。
 终端的实际应用根为 `apps/auto-term/app`，配置为 `apps/auto-os-config/auto`，通过 manifest 保留启动 ID。

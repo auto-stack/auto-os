@@ -94,3 +94,7 @@
 	path = apps/auto-os-config
 	url = https://github.com/auto-stack/auto-os-config.git
 	branch = main
+[submodule "apps/auto-scape"]
+	path = apps/auto-scape
+	url = https://github.com/auto-stack/auto-scape.git
+	branch = main

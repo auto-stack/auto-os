@@ -55,6 +55,15 @@
       "added": "2026-10-03"
     },
     {
+      "id": "auto-scape",
+      "repo": "apps/auto-scape",
+      "kind": "repo",
+      "ports": [],
+      "status": "active",
+      "added": "2026-11-25",
+      "launch": "native"
+    },
+    {
       "id": "037-klondike",
       "repo": "apps/auto-solitaire",
       "kind": "repo",
