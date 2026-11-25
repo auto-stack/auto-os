@@ -1408,7 +1408,227 @@ int main(int argc, char** argv) {
         r.pass = true;
       if (s6) rime.api->destroy_session(s6);
       r.ms = (NowUs() - case_start) / 1000.0;
-    results.push_back(r);
+      results.push_back(r);
+    }
+
+    // t11: PLAN-073 V-03 - commit, continue typing after a partial commit,
+    // cancel, and "exactly one commit" on the frozen short phrase.
+    {
+      const std::string kNinHaoShiJie =
+          "\xE4\xBD\xA0\xE5\xA5\xBD\xE4\xB8\x96\xE7\x95\x8C";      // 你好世界
+      TestResult r{"t11_partial_commit", false, ""};
+      const long long case_start = NowUs();
+      const RimeSessionId s = rime.api->create_session();
+      bool ok = s != 0;
+      // Full phrase: the committed text is the displayed first candidate and
+      // exactly one commit is produced.
+      Rime::Page page;
+      ok = ok && rime.TypeString(s, "nihaoshijie") && rime.GetPage(s, &page);
+      const std::string phrase = page.texts.empty() ? "" : page.texts[0];
+      bool first_ok = false, first_single = true;
+      if (ok && !phrase.empty()) {
+        const std::string label =
+            (page.labels.empty() || page.labels[0].empty()) ? "1"
+                                                            : page.labels[0];
+        first_ok = rime.SelectLabel(s, label);
+        bool has = false;
+        const std::string committed = rime.TakeCommit(s, &has);
+        first_ok = first_ok && has && committed == phrase;
+        bool has2 = false;
+        rime.TakeCommit(s, &has2);
+        first_single = !has2;
+      }
+      // Partial commit then continue: 你好, then a fresh composition 世界.
+      bool continue_ok = ok;
+      if (continue_ok) {
+        rime.api->clear_composition(s);
+        Rime::Page p;
+        const bool typed1 = rime.TypeString(s, "nihao");
+        const bool page1 = typed1 && rime.GetPage(s, &p);
+        const int idx = page1 ? rime.FindOnPage(p, kNiHao) : -1;
+        bool has = false;
+        std::string text;
+        bool picked = false;
+        if (idx >= 0 && idx < static_cast<int>(p.labels.size())) {
+          const std::string label =
+              p.labels[idx].empty() ? std::string(1, static_cast<char>('1' + idx))
+                                    : p.labels[idx];
+          picked = rime.SelectLabel(s, label);
+          text = rime.TakeCommit(s, &has);
+        }
+        TRACE("t11 partial typed=%d page=%d idx=%d picked=%d has=%d text='%s'",
+              typed1, page1, idx, picked, has, text.c_str());
+        continue_ok = picked && has && text == kNiHao;
+        if (continue_ok) {
+          Rime::Page q;
+          const bool typed2 = rime.TypeString(s, "shijie");
+          const bool page2 = typed2 && rime.GetPage(s, &q);
+          TRACE("t11 continue typed=%d page=%d preedit='%s' cands=%zu",
+                typed2, page2, q.preedit.c_str(), q.texts.size());
+          continue_ok = typed2 && page2 && !q.preedit.empty() && !q.texts.empty();
+          if (continue_ok) {
+            // The continuation must behave like a fresh composition: commit
+            // exactly the displayed first candidate, once.
+            const std::string shown = q.texts[0];
+            const std::string label =
+                (q.labels.empty() || q.labels[0].empty()) ? "1" : q.labels[0];
+            bool has2 = false;
+            const bool picked2 = rime.SelectLabel(s, label);
+            const std::string text = rime.TakeCommit(s, &has2);
+            bool has3 = false;
+            rime.TakeCommit(s, &has3);
+            TRACE("t11 continue label='%s' picked=%d has=%d text='%s' extra=%d",
+                  label.c_str(), picked2, has2, text.c_str(), has3);
+            continue_ok = picked2 && has2 && text == shown && !has3;
+          }
+        }
+      }
+      // Cancel after a partial commit: no composition and no commit remains.
+      bool cancel_ok = ok;
+      if (cancel_ok) {
+        rime.api->clear_composition(s);
+        Rime::Page p;
+        cancel_ok = rime.TypeString(s, "nihao") && rime.GetPage(s, &p);
+        const int idx = cancel_ok ? rime.FindOnPage(p, kNiHao) : -1;
+        bool has = false;
+        if (idx >= 0 && idx < static_cast<int>(p.labels.size())) {
+          const std::string label =
+              p.labels[idx].empty() ? std::string(1, static_cast<char>('1' + idx))
+                                    : p.labels[idx];
+          cancel_ok = rime.SelectLabel(s, label);
+          cancel_ok = cancel_ok && rime.TakeCommit(s, &has) == kNiHao && has;
+        } else {
+          cancel_ok = false;
+        }
+        if (cancel_ok) {
+          std::string preedit;
+          cancel_ok = rime.TypeString(s, "shijie") &&
+                      rime.GetPreedit(s, &preedit) && !preedit.empty();
+          const bool esc = rime.TypeKey(s, kKeysymEscape, "Esc");
+          std::string after;
+          rime.GetPreedit(s, &after);
+          bool has2 = false;
+          rime.TakeCommit(s, &has2);
+          cancel_ok = cancel_ok && esc && after.empty() && !has2;
+        }
+      }
+      TRACE("t11 phrase='%s' first_ok=%d single=%d continue=%d cancel=%d",
+            phrase.c_str(), first_ok, first_single, continue_ok, cancel_ok);
+      if (!ok)
+        r.detail = "engine calls failed";
+      else if (phrase != kNinHaoShiJie)
+        r.detail = "phrase first='" + phrase + "' expected '你好世界'";
+      else if (!first_ok || !first_single)
+        r.detail = "full-phrase commit wrong or duplicated";
+      else if (!continue_ok)
+        r.detail = "partial commit + continue typing failed";
+      else if (!cancel_ok)
+        r.detail = "cancel after partial commit left text or a commit";
+      else
+        r.pass = true;
+      if (s) rime.api->destroy_session(s);
+      r.ms = (NowUs() - case_start) / 1000.0;
+      results.push_back(r);
+    }
+
+    // t12: PLAN-073 V-04 - user-dictionary learning in its own directory:
+    // pick a low-frequency word repeatedly, close and reopen the engine, then
+    // the learned word must rank higher. The fixed quality baseline above never
+    // used this directory.
+    {
+      const std::string kLiXian = "\xE6\x9D\x8E\xE6\x98\xBE";  // 李显
+      TestResult r{"t12_learning_persist", false, ""};
+      const long long case_start = NowUs();
+      const std::string learn_dir = opt.user_data_dir + "-learn";
+      RemoveTreeRecursively(learn_dir);
+      bool ok = CreateDirectoryA(learn_dir.c_str(), nullptr) != 0;
+      std::string copy_error;
+      ok = ok && CopyAutoIMEResources(opt.resources_dir, learn_dir,
+                                      &copy_error) > 0;
+      {
+        const std::string custom = JoinPath(learn_dir, "default.custom.yaml");
+        FILE* f = std::fopen(custom.c_str(), "wb");
+        ok = ok && f != nullptr;
+        if (f) {
+          std::fprintf(f,
+                       "patch:\n  schema_list:\n    - schema: %s\n"
+                       "    - schema: luna_pinyin_simp\n",
+                       opt.schema.c_str());
+          std::fclose(f);
+        }
+      }
+      RIME_STRUCT(RimeTraits, learn_traits);
+      learn_traits.shared_data_dir = opt.shared_data_dir.c_str();
+      learn_traits.user_data_dir = learn_dir.c_str();
+      learn_traits.distribution_name = "AutoIME";
+      learn_traits.distribution_code_name = "autoime-probe-learn";
+      learn_traits.distribution_version = "0.1.0";
+      learn_traits.app_name = "rime.autoime-probe-learn";
+      ok = ok && rime.Restart(learn_traits);
+      RimeSessionId s = ok ? rime.api->create_session() : 0;
+      ok = ok && s != 0;
+      int base_rank = -1;
+      if (ok) {
+        Rime::Page p;
+        ok = rime.TypeString(s, "lixian") && rime.GetPage(s, &p);
+        const int idx = ok ? rime.FindOnPage(p, kLiXian) : -1;
+        base_rank = idx >= 0 ? idx + 1 : 0;
+        rime.api->clear_composition(s);
+      }
+      int learned = 0;
+      for (int i = 0; ok && i < 3; ++i) {
+        rime.api->clear_composition(s);
+        Rime::Page p;
+        const bool typed = rime.TypeString(s, "lixian") && rime.GetPage(s, &p);
+        const int idx = typed ? rime.FindOnPage(p, kLiXian) : -1;
+        if (idx < 0 || idx >= static_cast<int>(p.labels.size())) {
+          ok = false;
+          break;
+        }
+        bool has = false;
+        const bool picked = rime.SelectLabel(s, p.labels[idx]);
+        const std::string text = rime.TakeCommit(s, &has);
+        if (!picked || !has || text != kLiXian) {
+          ok = false;
+          break;
+        }
+        ++learned;
+      }
+      // Normal close and reopen, then read the same word again.
+      ok = ok && rime.Restart(learn_traits);
+      RimeSessionId s2 = ok ? rime.api->create_session() : 0;
+      ok = ok && s2 != 0;
+      int after_rank = -1;
+      if (ok) {
+        Rime::Page p;
+        ok = rime.TypeString(s2, "lixian") && rime.GetPage(s2, &p);
+        const int idx = ok ? rime.FindOnPage(p, kLiXian) : -1;
+        after_rank = idx >= 0 ? idx + 1 : 0;
+      }
+      const bool userdb = GetFileAttributesA(
+                              JoinPath(learn_dir, "autoime_user.userdb").c_str()) !=
+                          INVALID_FILE_ATTRIBUTES;
+      TRACE("t12 learned=%d base_rank=%d after_rank=%d userdb=%d", learned,
+            base_rank, after_rank, userdb);
+      if (!ok)
+        r.detail = "engine restart/learn calls failed";
+      else if (learned != 3)
+        r.detail = "learned " + std::to_string(learned) + "/3 selections";
+      else if (base_rank <= 0 || after_rank <= 0)
+        r.detail = "target word missing before/after learning";
+      else if (after_rank >= base_rank)
+        r.detail = "rank did not improve (before=" +
+                   std::to_string(base_rank) + " after=" +
+                   std::to_string(after_rank) + ")";
+      else if (!userdb)
+        r.detail = "user dictionary was not created in the learning dir";
+      else
+        r.pass = true;
+      if (s) rime.api->destroy_session(s);
+      if (s2) rime.api->destroy_session(s2);
+      if (!opt.keep_user_dir) RemoveTreeRecursively(learn_dir);
+      r.ms = (NowUs() - case_start) / 1000.0;
+      results.push_back(r);
     }
   }
 

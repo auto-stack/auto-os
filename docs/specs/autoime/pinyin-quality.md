@@ -121,6 +121,14 @@ librime 1.13.1 的部署器（源码核对：`lever/deployment_tasks.cc` 的
 - **组句与部分提交**：用冻结词库中可确定的短句，验证部分选词后继续输入、
   完整提交、取消四条路径的提交文本、残余预编辑与提交次数（见
   Design 05 与 probe 内建序列）。
+- **实测（PLAN-073 T-03）**：probe 内建 `t11_partial_commit`——`nihaoshijie`
+  首选提交「你好世界」且只提交一次；提交「你好」后继续输入 `shijie`，新组合
+  的预编辑为 `shi jie`，按展示候选提交「世界」且无多余提交；同样路径下 Esc
+  取消后预编辑清空、无提交。
+- **学习实测（PLAN-073 T-03）**：`t12_learning_persist` 在独立目录
+  `<user>-learn`（空学习库）选择「李显」3 次，正常关闭并重开引擎后同一输入
+  的名次由 2 提升到 1，`autoime_user.userdb` 在独立目录生成；主质量目录全程
+  未被学习数据污染。该测试含两次部署/重开，约 3.2–5.5 s。
 
 ## 验证与基线（PLAN-073）
 
@@ -131,6 +139,16 @@ librime 1.13.1 的部署器（源码核对：`lever/deployment_tasks.cc` 的
 - 原生夹具（`ime/build/autoime_fixture.exe`）20 用例/214 检查全过，其中
   `shift_symbols_real_engine` 用生产 `KeysymForVk` 驱动真实 librime 断言
   上屏字符（约 3.2 s，含部署）；其余 keysym/路由检查 <1 ms。
+- 升级/回退与性能（`ime/tests/run-t04.ps1`，32 检查全过）：首次部署
+  3.99 s（`autoime_deploy --latency 20`），就绪后按键到候选中位数 313 µs、
+  P95 327 µs；损坏升级回滚到上一可用版本、用户短语与学习库在升级中保留、
+  双宿主并发冷启均通过。安装包 `AutoIME-Setup-x64.exe` 9,316,763 字节，
+  SHA-256 `E89BE4F6…0DCF`，staged `resources` 含新增 `autoime_words.*`。
+- 宿主集中试打（记事本/Edge，V-06）：**NOT_RUN**。当前会话无管理员权限，
+  无法把本构建注册/覆盖 `C:\Program Files\AutoIME`（HKLM TSF 注册），因此
+  不以旧构建冒充。解锁条件：管理员会话执行 `windows/installer/dist/`
+  中的安装包（或 `scripts\install.cmd`），再跑
+  `manager\tests\host-textbox.ps1` 与记事本/Edge 实打。
 - 性能口径：prism 体积 1340→3792 字节，部署耗时同机可比；候选就绪后的响应
   以 probe 记录的中位数/P95 为准，不把引擎微秒级查询称为屏幕延迟。
 - 未覆盖边界：整句语言模型、第三方大词库替换、Linux 前端；宿主集中试打

@@ -50,7 +50,8 @@ ime\test.cmd                      :: 先跑 ime\build.cmd；此后仅运行（20
                                   :: 214 检查，约 3.3s，含真实引擎符号上屏）
 probe\build\rime_probe.exe --schema autoime_pinyin ^
     --resources-dir ..\..\shared\resources
-                                  :: 方案/候选套件（T-03，10 用例，~3s）
+                                  :: 方案/候选套件（12 用例，含 t11 部分提交/
+                                  :: t12 学习持久化，~6s）
 probe\build\rime_probe.exe --schema autoime_pinyin ^
     --resources-dir ..\..\shared\resources ^
     --cases ..\..\shared\tests\cases.json
