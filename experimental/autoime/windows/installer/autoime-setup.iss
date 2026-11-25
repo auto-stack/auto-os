@@ -58,8 +58,13 @@ Source: "stage\verify_registered.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "stage\enable-user-list.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "stage\disable-user-list.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "stage\resources\*"; DestDir: "{app}\resources"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "stage\rime\rime.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace
-Source: "stage\rime\data\*"; DestDir: "{app}\data"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Bumped engine/data are identical between 0.2.0 and 0.3.2. A running host maps
+; them, so an upgrade must not try to replace them (Inno aborts on "file in use"
+; and the rollback leaves the install without a DLL). onlyifdoesntexist keeps a
+; clean install copying them and an upgrade skipping identical locked files; a
+; real librime bump ships as a new installer that asks for a restart.
+Source: "stage\rime\rime.dll"; DestDir: "{app}"; Flags: onlyifdoesntexist
+Source: "stage\rime\data\*"; DestDir: "{app}\data"; Flags: onlyifdoesntexist recursesubdirs createallsubdirs
 Source: "stage\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [InstallDelete]

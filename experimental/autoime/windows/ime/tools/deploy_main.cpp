@@ -383,8 +383,17 @@ int main(int argc, char** argv) {
   {
     autoime::EngineClient owner;
     std::string owner_error;
-    if (owner.Connect(&owner_error, 200) && owner.Hello(&owner_error) &&
-        !user_dir.empty() && SamePath(owner.user_data_dir(), user_dir)) {
+    // Match the owner that serves THIS data root (the default profile has the
+    // un-suffixed owner; alternate roots use a profile-specific instance).
+    std::string instance;
+    std::wstring pipe_name;
+    const bool serve_by_owner =
+        autoime::ProfileInstanceForUserDir(user_dir, &instance, nullptr) &&
+        autoime::UserPipeName(instance, &pipe_name, &owner_error) &&
+        owner.Connect(&owner_error, 200, pipe_name) &&
+        owner.Hello(&owner_error) && !user_dir.empty() &&
+        SamePath(owner.user_data_dir(), user_dir);
+    if (serve_by_owner) {
       autoime::EngineClient::DeployResult result;
       std::string deploy_error;
       const long long owner_start = NowUs();

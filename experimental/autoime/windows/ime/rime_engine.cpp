@@ -484,6 +484,14 @@ bool RimeEngine::EnsureRemoteReady(std::string* error) {
     finished_.store(true);
     return false;
   }
+  // One owner per user data root: an alternate/isolated root gets its own
+  // deterministic instance so it cannot attach to the default profile's owner.
+  if (remote_instance_.empty()) {
+    std::string derived;
+    if (autoime::ProfileInstanceForUserDir(user_data_dir_, &derived, nullptr)) {
+      remote_instance_ = derived;
+    }
+  }
   std::string owner_exe;
   const bool have_owner_exe = ResolveOwnerExe(&owner_exe);
   std::string connect_error;

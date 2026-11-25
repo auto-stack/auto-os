@@ -49,6 +49,13 @@ bool UserPipeName(const std::string& instance, std::wstring* name,
                   std::string* error);
 bool UserMutexName(const std::string& instance, std::wstring* name,
                    std::string* error);
+// PLAN-078 T-03 follow-up: one owner per USER DATA ROOT, not just per user.
+// The default root (%LOCALAPPDATA%\AutoIME\rime) keeps the un-suffixed owner
+// (compatible with existing installs); any other root gets a deterministic
+// "profile-<hash>" suffix so isolated/alternate profiles never share a
+// dictionary or learning with the default profile.
+bool ProfileInstanceForUserDir(const std::string& user_dir,
+                               std::string* instance, std::string* error);
 
 class EngineClient {
  public:

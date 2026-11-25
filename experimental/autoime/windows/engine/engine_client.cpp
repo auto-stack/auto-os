@@ -80,6 +80,57 @@ bool CurrentUserMutexName(std::wstring* name, std::string* error) {
   return UserMutexName(std::string(), name, error);
 }
 
+namespace {
+
+std::string CanonicalPath(std::string value) {
+  for (char& c : value) {
+    if (c == '/') c = '\\';
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  }
+  while (!value.empty() && value.back() == '\\') value.pop_back();
+  return value;
+}
+
+uint64_t Fnv1a64(const std::string& text) {
+  uint64_t hash = 1469598103934665603ull;
+  for (unsigned char c : text) {
+    hash ^= c;
+    hash *= 1099511628211ull;
+  }
+  return hash;
+}
+
+std::string EnvValue(const char* name) {
+  char buf[32768]{};
+  const DWORD n = GetEnvironmentVariableA(name, buf, sizeof(buf));
+  return (n > 0 && n < sizeof(buf)) ? std::string(buf) : std::string();
+}
+
+}  // namespace
+
+bool ProfileInstanceForUserDir(const std::string& user_dir,
+                               std::string* instance, std::string* error) {
+  if (!instance) {
+    if (error) *error = "instance output is null";
+    return false;
+  }
+  instance->clear();
+  if (user_dir.empty()) return true;
+  const std::string local = EnvValue("LOCALAPPDATA");
+  if (local.empty()) {
+    if (error) *error = "LOCALAPPDATA is not set";
+    return false;
+  }
+  const std::string default_root = CanonicalPath(local + "\\AutoIME\\rime");
+  const std::string canonical = CanonicalPath(user_dir);
+  if (canonical == default_root) return true;  // default profile
+  char suffix[32];
+  std::snprintf(suffix, sizeof(suffix), "profile-%08llx",
+                static_cast<unsigned long long>(Fnv1a64(canonical) & 0xffffffffull));
+  *instance = suffix;
+  return true;
+}
+
 EngineClient::~EngineClient() { Close(); }
 
 void EngineClient::Close() {
