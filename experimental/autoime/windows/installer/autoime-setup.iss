@@ -13,7 +13,7 @@
 ; No network access at build or install time.
 
 #define AutoIMEName "AutoIME"
-#define AutoIMEVersion "0.2.0"
+#define AutoIMEVersion "0.3.2"
 
 [Setup]
 AppId={{7A1C0E52-91F4-4BD8-9F3A-2C6B4D5E8F70}
@@ -44,6 +44,10 @@ LicenseFile=stage\licenses\THIRD-PARTY-NOTICES.txt
 [Files]
 Source: "stage\autoime_ime.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace
 Source: "stage\autoime_deploy.exe"; DestDir: "{app}"; Flags: ignoreversion
+; PLAN-078 T-03: per-user engine owner (TSF DLL forwards session ops to it).
+; restartreplace keeps a running owner from blocking the upgrade; the new
+; build takes over on the next owner start.
+Source: "stage\autoime_engine.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
 ; PLAN-072 T-04: the AV phrase manager. The launcher is self-contained
 ; (static CRT); the Auto business sources are loaded from {app}\manager\src
 ; at runtime, and identity.txt records the build/engine identity for the

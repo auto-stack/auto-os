@@ -26,9 +26,10 @@ build.cmd                     :: 核对随包引擎 → 暂存 → ISCC → dist
 | `autoime-config.exe` | AV 短语管理器启动器（静态 CRT，无需 VC++ 运行库） | `manager/bin`（`prepare.ps1` 生成） |
 | `manager\src\*.at` | 管理器 Auto 业务源（运行期从安装目录加载） | `manager/src` |
 | `manager\identity.txt` | 启动器/ACE/源码哈希身份（交付记录引用） | `manager/bin/identity.txt` |
-| `autoime_deploy.exe` | 同步部署 + 校验 + 延迟测量 | 同上 |
+| `autoime_deploy.exe` | 同步部署 + 校验 + 延迟测量（命中在跑所有者时转发重部署） | 同上 |
+| `autoime_engine.exe` | 每用户共享引擎所有者（librime + 可写用户词库；PLAN-078 T-03） | 同上 |
 | `verify_registered.exe` | 注册校验（路径/文件/版本） | 同上 |
-| `resources\` | 默认方案/词表/短语模板 | `shared/resources`（T-01 迁移后唯一源） |
+| `resources\` | 默认方案/词表/短语模板/个人英文术语模板 | `shared/resources`（T-01 迁移后唯一源） |
 | `rime.dll` + `data\` | librime 1.13.1、朙月词库、stroke、代数/预设、OpenCC t2s、语言模型 essay.txt | 锁定清单（`bundle-manifest.json`，15 项） |
 | `licenses\` | 第三方声明 | `THIRD-PARTY-NOTICES.md` |
 
@@ -53,6 +54,17 @@ BSD-3-Clause；随包共享数据取自小狼毫（GPL-3.0）发行包原样再�
 发布模式的引擎解析顺序（`rime_engine.cpp`）：`AUTOIME_RIME_DLL`/
 `AUTOIME_RIME_SHARED_DATA_DIR` 环境覆盖 → 安装目录（`rime.dll` 与 `data\`
 与 DLL 同目录）→ 注册表 `WeaselRoot`（开发机兼容）→ 缺失时按键直通。
+
+## 0.3.2 打包与验收（PLAN-078 T-07）
+
+包版本 0.3.2：payload 增加 `autoime_engine.exe`（`restartreplace`，权限不足时
+下次空闲替换）、个人英文术语模板与依赖 schema；`uninstall.cmd` 先停引擎再清理
+引擎/管理器文件。`build.cmd` 产出 `dist\AutoIME-Setup-x64.exe`（9,418,814 字节）
+
+`pwsh -NoProfile -File run-t07.ps1` 为无需管理员权限的包验收：包哈希、payload
+清单、resources 与仓库逐文件一致、锁定清单哈希、模拟安装目录的全新部署与候选
+召回、升级保留用户文件（23 检查，约 14 s）。真实冷装/双宿主走查仍需管理员权限，
+见 PLAN-078 §10 的阻塞说明。
 
 ## 0.2.0 打包与真机验收（PLAN-072 T-04）
 
