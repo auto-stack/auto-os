@@ -9,7 +9,7 @@
 
 | 文件 | 作用 | 字节 | SHA-256 |
 |---|---|---|---|
-| `autoime_pinyin.schema.yaml` | 默认方案 `autoime_pinyin`（全拼/简拼/全简混输、术语、常用词修正、中英混输、简体输出） | 4642 | `6C955F096DF56E952EE7DBC3DCF0D0F8D5D225DF158D3AFD2EF1A4BBC4D38130` |
+| `autoime_pinyin.schema.yaml` | 默认方案 `autoime_pinyin`（全拼/简拼/全简混输、术语、常用词修正、中英混输、简体输出） | 5232 | `457BAB89CF63CFEA5AEFE3AFC9F9F1CB0E4C5F02C4B2B43569A64952F2B0F774` |
 | `autoime_terms.dict.yaml` | 项目术语词表（原创条目，逐字拼音码） | 775 | `BB08D34D11E31F87ECBB7D2E5FE235D576C72D01F1149289840A08AC506154DC` |
 | `autoime_terms.schema.yaml` | 术语表部署入口（依赖方案，不在切换器展示；含拼音代数） | 1412 | `38CFA81B07D9D166D08C78E3357C38555037736654BBECF24B52337EA303D62E` |
 | `autoime_words.dict.yaml` | 共享自然拼音常用词修正（如「是的」；标准读音+权重，非短码） | 1091 | `9CBC93749591567DF778B3DC9C2FFDB5179CD8AA9D51CD96662BED397C831C86` |
@@ -100,6 +100,21 @@ AutoIME 复用已安装的小狼毫 0.17.4 的 `rime.dll` 与共享数据；本�
 61 例质量语料同时保持全过）。显式大小写触发码（`SQ`、`SQLite` 命中 `SQLite`）属于
 [PLAN-078](../../../plans/078-autoime-windows-daily-use-closeout.md) T-05，不在本条
 开关内；本阶段大写输入仍不产生候选，只是不再借小写码泄漏到别名表。
+
+## 版本 0.3.1（PLAN-078 T-04）：补充词与主词库同一学习域
+
+`autoime_words` 的 translator 由 `enable_user_dict: false` 改为 true，并显式声明
+`user_dict: autoime_user`（与主拼音 translator 同一个用户词库）。原因：补充词
+「是的」的权重 40000 使它在自身编码上胜出，选中后由该 translator 处理；学习关
+闭时这次确认被丢弃，用户反复选它也不会进入个人词频。改为共用学习域后，补充词
+按同一文字与读音写入 `autoime_user`，主拼音、简拼与混输路径读取同一份权重，
+和 PLAN-073 已冻结的「是的」排序不冲突（空库无学习条目时排名不变）。
+
+验证（`ime/build/autoime_fixture.exe` 的 `supplement_learning_shared_db`）：
+隔离用户目录、真实共享引擎所有者；确认「是的」10 次并 finalize 后用户词库增长
+1174–1179 字节（关闭学习时仅 135 字节的日志波动），随后一次取消组合不增长
+（-386 字节，属日志轮转）。配置改动前的同一用例以「confirmation did not write
+the shared user dictionary」失败，改动后通过。
 
 ## 中英混输触发约定
 

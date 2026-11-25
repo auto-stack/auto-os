@@ -931,6 +931,154 @@ void CaseRemoteEngineSession() {
   }
 }
 
+// PLAN-078 T-04: a confirmation of a supplementary word (autoime_words: 是的)
+// must land in the SAME user dictionary as ordinary pinyin, while a cancelled
+// composition must write nothing. The oracle is the on-disk user dictionary
+// size after the owner finalizes (librime flushes on finalize), so it does not
+// depend on rank: 是的 is already first on its shipped weight.
+long long DirSize(const std::string& dir) {
+  WIN32_FIND_DATAA fd{};
+  HANDLE find = FindFirstFileA((dir + "\\*").c_str(), &fd);
+  if (find == INVALID_HANDLE_VALUE) return 0;
+  long long total = 0;
+  do {
+    const std::string name = fd.cFileName;
+    if (name == "." || name == "..") continue;
+    const std::string full = dir + "\\" + name;
+    if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+      total += DirSize(full);
+    } else {
+      LARGE_INTEGER size{};
+      size.LowPart = fd.nFileSizeLow;
+      size.HighPart = static_cast<LONG>(fd.nFileSizeHigh);
+      total += size.QuadPart;
+    }
+  } while (FindNextFileA(find, &fd));
+  FindClose(find);
+  return total;
+}
+
+void CaseSupplementLearningSharedDb() {
+  const char* env = std::getenv("AUTOIME_RESOURCES_DIR");
+  const std::string resources =
+      (env && *env) ? std::string(env)
+                    : ExeDir() + "\\..\\..\\..\\shared\\resources";
+  if (!FileExistsA(resources + "\\autoime_pinyin.schema.yaml")) {
+    std::printf("FAIL supplement_learning_shared_db: resources missing at %s\n",
+                resources.c_str());
+    CHECK(false);
+    return;
+  }
+  char temp[MAX_PATH]{};
+  GetTempPathA(MAX_PATH, temp);
+  char instance[64];
+  std::snprintf(instance, sizeof(instance), "fit-supp-%lu",
+                GetCurrentProcessId());
+  const std::string user = std::string(temp) + "autoime-fixture-supp-" + instance;
+  RemoveTree(user);
+
+  auto open = [&](RimeEngine* engine) {
+    engine->SetModuleDir(ExeDir());
+    engine->SetRemote(true);
+    engine->SetRemoteInstance(instance);
+    engine->SetPaths(resources, user);
+    std::string error;
+    if (!engine->EnsureReady(&error)) {
+      std::printf("FAIL supplement_learning_shared_db: owner unavailable: %s\n",
+                  error.c_str());
+      return false;
+    }
+    return true;
+  };
+  auto type = [](RimeEngine* engine, uintptr_t session, const char* keys) {
+    for (const char* p = keys; *p; ++p) {
+      engine->ProcessKey(session, static_cast<int>(*p), 0);
+    }
+  };
+  auto find_yes = [](RimeEngine* engine, uintptr_t session, int* index) {
+    RimeEngine::Snapshot snapshot;
+    if (!engine->GetContext(session, &snapshot)) return false;
+    for (size_t i = 0; i < snapshot.candidates.size(); ++i) {
+      if (snapshot.candidates[i] == L"是的") {
+        *index = static_cast<int>(i);
+        return true;
+      }
+    }
+    return false;
+  };
+
+  RimeEngine engine;
+  if (!open(&engine)) {
+    RemoveTree(user);
+    return;
+  }
+  const long long baseline = DirSize(user);  // deployed artifacts, no learning
+  uintptr_t session = engine.CreateSession();
+  bool confirmed = false;
+  if (session != 0) {
+    // Ten confirmations so the user-dictionary write dominates open/finalize
+    // log churn (one entry is only tens of bytes on disk).
+    int commits = 0;
+    for (int i = 0; i < 10; ++i) {
+      engine.ClearComposition(session);
+      type(&engine, session, "sd");
+      int index = -1;
+      if (!find_yes(&engine, session, &index)) break;
+      if (!engine.SelectCandidateOnPage(session, static_cast<size_t>(index)))
+        break;
+      bool has = false;
+      const std::string commit = engine.TakeCommit(session, &has);
+      if (!has || commit != "是的") break;
+      if (!engine.ConfirmCommit(session)) break;
+      ++commits;
+    }
+    confirmed = commits == 10;
+    engine.DestroySession(session);
+  }
+  std::string owner_error;
+  CHECK(engine.ShutdownOwner(&owner_error));
+  engine.Shutdown();
+  Sleep(200);
+  const long long after_commit = DirSize(user);
+
+  RimeEngine engine2;
+  bool cancelled = false;
+  if (open(&engine2)) {
+    const uintptr_t session2 = engine2.CreateSession();
+    if (session2 != 0) {
+      engine2.ClearComposition(session2);
+      type(&engine2, session2, "sd");
+      engine2.ClearComposition(session2);  // Esc/no-commit path
+      bool has = true;
+      engine2.TakeCommit(session2, &has);
+      cancelled = !has;
+      engine2.DestroySession(session2);
+    }
+    CHECK(engine2.ShutdownOwner(&owner_error));
+    engine2.Shutdown();
+  }
+  Sleep(200);
+  const long long after_cancel = DirSize(user);
+  const long long learned_delta = after_commit - baseline;
+  const long long cancel_delta = after_cancel - after_commit;
+  std::printf("SUPP baseline=%lld after_commit=%lld after_cancel=%lld "
+              "learned_delta=%lld cancel_delta=%lld\n",
+              baseline, after_commit, after_cancel, learned_delta,
+              cancel_delta);
+  CHECK(confirmed);
+  CHECK(cancelled);
+  // Ten confirmations write well over 500 bytes into the leveldb log; a
+  // cancelled composition leaves the size essentially unchanged (small
+  // open/finalize churn may even shrink it through log rotation).
+  CHECK(learned_delta > 500);
+  CHECK(cancel_delta < 500);
+  for (int i = 0; i < 20; ++i) {
+    RemoveTree(user);
+    if (GetFileAttributesA(user.c_str()) == INVALID_FILE_ATTRIBUTES) break;
+    Sleep(100);
+  }
+}
+
 long long NowUs() {
   static LARGE_INTEGER freq{};
   if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
@@ -975,6 +1123,7 @@ int main() {
       {"candidate_metrics_dpi", CaseCandidateMetricsScaleWithDpi},
       {"candidate_window_render_click", CaseCandidateWindowRenderAndClick},
       {"remote_engine_session", CaseRemoteEngineSession},
+      {"supplement_learning_shared_db", CaseSupplementLearningSharedDb},
       {"diagnostics_payload_free", CaseDiagnosticsArePayloadFree},
   };
   long long total_us = 0;

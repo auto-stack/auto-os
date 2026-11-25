@@ -1284,7 +1284,7 @@ int main(int argc, char** argv) {
     results.push_back(r);
     }
 
-    // t8: user-editable phrase file: add -> redeploy -> reachable; remove ->
+  // t8: user-editable phrase file: add -> redeploy -> reachable; remove ->
     // redeploy -> gone. This is the "增删并重新部署生效" contract.
     {
       TestResult r{"t8_custom_phrase_redeploy", false, ""};
