@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-078
-status: execution_done
+status: archived
 feature_name: AutoIME Windows 日用收尾与候选学习统一
 author: [Codex]
 created_at: 2026-11-25
@@ -43,7 +43,7 @@ touched_goals: []
 
 librime 1.13.1、Rime YAML、C++17 TSF/Win32、Inno Setup、072 的新版 ACE AV 管理工具。计划主仓 auto-os，实施树 `D:/autostack/.wt/os-078/auto-os`，分支 `plan-078-dev`，执行和复审顺序使用同一树。源码范围以 `experimental/autoime/` 为主，核心输入不需要 AutoOS 桌面、AutoUI、AGE、新版 A2R 或旧 AutoVM/A2R。
 
-先交付日用版本，再评估将 `experimental/autoime/` 演进为 `D:/autostack/auto-ime` 的独立 Git 仓。目录与远端的最终名字由迁移决策记录确认。若 AutoOS 需要固定装配版本，按现有独立 clone 和固定 gitlink 约定决定集成方式，输入法仍可独立安装。参见 [App 子模块工作流程](../design/strategy/app-submodule-workflow.md)。
+先交付日用版本，再评估将 `experimental/autoime/` 演进为 `D:/autostack/auto-ime` 的独立 Git 仓。目录与远端的最终名字由迁移决策记录确认。若 AutoOS 需要固定装配版本，按现有独立 clone 和固定 gitlink 约定决定集成方式，输入法仍可独立安装。参见 [App 子模块工作流程](../../design/strategy/app-submodule-workflow.md)。
 
 ## 4. 需求分析与背景调查
 
@@ -51,13 +51,13 @@ librime 1.13.1、Rime YAML、C++17 TSF/Win32、Inno Setup、072 的新版 ACE AV
 
 | 证据 | 结论与影响 |
 |---|---|
-| [试用反馈台账](KNOWN-DEBT-AND-RISKS.md) | 空库 `s` 的首选是 SQLite。只关闭英文表前缀补全的隔离对照得到「是、说、上、时、谁」，完整英文码与 `nihao` 不回归。该对照尚未验证显式大写触发 |
+| [试用反馈台账](../KNOWN-DEBT-AND-RISKS.md) | 空库 `s` 的首选是 SQLite。只关闭英文表前缀补全的隔离对照得到「是、说、上、时、谁」，完整英文码与 `nihao` 不回归。该对照尚未验证显式大写触发 |
 | 同一台账的独立引擎进程回放 | A 学到「是」且同进程另一会话可见。B 访问 `autoime_user.userdb/LOCK` 失败，继续基础排序。重开读回结果。单进程持久化通过无法证明并行宿主共享 |
 | 同一台账的跨拼法与补充词回放 | `lx` 选「李显」3 次后 `lixian` 第 2 升至第 1。默认 `sd` 选「是的」5 次未更新主词库，`script_translator@autoime_words` 关闭学习。保留 073 的空库频率收益还需接入个人学习 |
 | `windows/ime/rime_engine.cpp`、`textservice.cpp`、`deployment.cpp` | 现由各宿主使用进程内 Rime。部署锁保护资源准备，未解决长期打开的用户词库互斥。`TakeCommit` 与 TSF 编辑成功属于不同阶段 |
 | `windows/ime/candidate_window.cpp` | 当前按 Y 坐标算点击行。横排需同步布局、绘制、点击及高亮矩形，保留页版本和焦点保护 |
-| [072 短语规范](../specs/autoime/phrase-management.md)、[073 拼音规范](../specs/autoime/pinyin-quality.md) | 显式短语是精确小写短码，已有验证和部署事务。073 已冻结 Shift、一般中文、项目术语和 `是的` 五种输入 |
-| [074 图形管理](074-autoime-av-phrase-ui.md)、[076 分段选词](076-autoime-segment-selection-learning.md) | 本包提供术语配置、候选矩形和学习接口。后续两计划分别消费，避免同一文件并发修改 |
+| [072 短语规范](../../specs/autoime/phrase-management.md)、[073 拼音规范](../../specs/autoime/pinyin-quality.md) | 显式短语是精确小写短码，已有验证和部署事务。073 已冻结 Shift、一般中文、项目术语和 `是的` 五种输入 |
+| [074 图形管理](../074-autoime-av-phrase-ui.md)、[076 分段选词](../076-autoime-segment-selection-learning.md) | 本包提供术语配置、候选矩形和学习接口。后续两计划分别消费，避免同一文件并发修改 |
 
 ## 5. 详细设计
 
@@ -132,7 +132,7 @@ T-02 用两个真实进程、同一临时数据根、双向学习和持久化做
 
   owner_stage=work。检查 `windows/ime/rime_engine.*`、`textservice.cpp`、`deployment.*`、`windows/probe/rime_api.h` 和锁定版本源码。提供双进程原型与计时、词库所有权、提交时机、数据兼容、恢复与版本交接的决策记录。验证 V-02/03/04 的关键路径，绑定 AC-02/03。跨宿主同步或学习确认的关键证据不成立时，修订实现方案并重验证。
 
-  [✅ 已完成] 选定「每用户一个 `autoime_engine.exe` 所有者」架构，决策记录落在 [Design 07](../design/07-autoime-shared-engine.md)（方案比较、进程边界、生命周期、提交确认、数据兼容、版本交接、残余风险）。新增 `windows/engine/`：`protocol.h`（版本化帧）、`engine_client.*`（TSF 侧薄客户端，不加载 rime.dll）、`engine_server.cpp`（所有者：用户互斥单实例 + 管道 + SID 校验 + idle 退出前 finalize）；`RimeEngine` 增加 `DeleteCandidateOnPage` 供「宿主写入失败」补偿。协议新增 `Confirm`/`Forget`：确认成功只记账，失败按同一编码开临时会话 `delete_candidate_on_current_page` 删除刚学到的词条。
+  [✅ 已完成] 选定「每用户一个 `autoime_engine.exe` 所有者」架构，决策记录落在 [Design 07](../../design/07-autoime-shared-engine.md)（方案比较、进程边界、生命周期、提交确认、数据兼容、版本交接、残余风险）。新增 `windows/engine/`：`protocol.h`（版本化帧）、`engine_client.*`（TSF 侧薄客户端，不加载 rime.dll）、`engine_server.cpp`（所有者：用户互斥单实例 + 管道 + SID 校验 + idle 退出前 finalize）；`RimeEngine` 增加 `DeleteCandidateOnPage` 供「宿主写入失败」补偿。协议新增 `Confirm`/`Forget`：确认成功只记账，失败按同一编码开临时会话 `delete_candidate_on_current_page` 删除刚学到的词条。
 
   双进程验证（`windows/probe/build/rime_shared_probe.exe`，spawn 真实所有者 + 子客户端，`D:/autostack/plan-artifacts/plan-078/t02/shared-probe-3.log`）：17 项全过、退出码 0、总 7.043 s。跨进程双向学习（所有者学「李显」×3 → 另一进程新会话第 1；另一进程学「师姐」第 2→1 → 所有者第 1）、另一进程输入时本组合保持 `ni` 与 5 个候选不变、杀所有者后客户端 ping 失败且不落盘、重启后重连且两处学习均保留、第二所有者退出码 8、引擎日志无 `LOCK`、`Forget` 后「李显」排名回到第 2。计时：冷启到 Hello（含首次部署）3445/3565/4487 ms；预热 key→候选快照 n=200 时 P50 2.421/3.655/2.650 ms、P95 3.657/5.044/3.146 ms（限 10 ms）。
 
@@ -200,7 +200,7 @@ T-02 用两个真实进程、同一临时数据根、双向学习和持久化做
   - **升级安装修复（实测教训）**：首次尝试在替换 `data/luna_pinyin.dict.yaml` 时因宿主仍映射该文件而中止并回滚，回滚后 `autoime_ime.dll` 缺失。改为 `rime.dll`/`data\*` 使用 `onlyifdoesntexist`（与锁定版本相同则跳过），并先停所有者再升级：第二次成功。该规则已写入 SD-03。
   - 数据根隔离修复（`8993c12`）：所有者实例按用户数据根派生（默认无后缀，其它根 `profile-<hash>`），部署工具同规则寻找；修复前隔离档案会连到默认所有者并读到默认词库/学习。
   - `windows/installer/run-t07.ps1`（23 检查，0 失败，最终包 17.6 s）：包哈希与体积、stage 必需文件、resources 与仓库逐文件一致、锁定清单校验、模拟安装目录全新部署、包内引擎召回 20/20、升级保留用户文件。
-  - 迁移评估：[autoime-standalone-repo-assessment.md](../design/strategy/autoime-standalone-repo-assessment.md)；SD-03 已写入 `docs/specs/autoime/windows-daily-use.md`。
+  - 迁移评估：[autoime-standalone-repo-assessment.md](../../design/strategy/autoime-standalone-repo-assessment.md)；SD-03 已写入 `docs/specs/autoime/windows-daily-use.md`。
   - 自动化 `host-acceptance.ps1` 的按键注入在本机被其他窗口抢占前台（详见 §10），已按用户手动走查替代；脚本保留每键前台/焦点校验与 ABORT，用作回归工具，不再阻塞验收。
   - 已安装 payload 的宿主探测（`host-acceptance.ps1`，DLL `DB76341B…`）：TSF 服务在 PowerShell 宿主与记事本中均 `dll attach` → `AdviseKeyEventSink` → `activate`，共享引擎为隔离数据目录启动并 `remote_ready`（资源标记 `r007a60567f42146c`）；两窗口的**活动输入配置不是 AutoIME**（Win+Space 在多个已装输入法间轮转未命中），打字类断言无法自动通过。自动化还暴露出一个安全点：前台抢占失败时按键会落向前台应用，故不再重复自动化打字。**结论**：打字/候选窗/双宿主走查必须人工选择 AutoIME 后执行（见 §10）。
   - 最终包已安装（2026-11-25 18:15 首次、18:39、18:52 三次 UAC 批准后重装；最后一次包 SHA-256 `A3A2FE895335C35203F6FB6ADC200BAF0EA11400AFE731F79D2F552F1F551813`）：已安装 `autoime_ime.dll` 与仓库构建逐字节一致（`B45313309B99386F61C821A1E342D9A253B88EA3810FB989C29F7F853173C875`），`verify_registered` 退出 0，安装的 `enable-user-list.ps1` 与仓库一致。安装脚本现在把 AutoIME 放在当前用户 zh-CN 输入法顺序的首位（默认），小狼毫保留为第 2 项；实测新开记事本自动激活 AutoIME（host log `activate tid=47`），`autoime_user_terms` 编译失败已消除。
@@ -223,38 +223,38 @@ T-02 用两个真实进程、同一临时数据根、双向学习和持久化做
 
 stage: new | plan_id: PLAN-078 | plan_revision: 3 | outcome: pass | next: work/T-01、T-02 | tasks: T-01–09 | acceptance: AC-01–08
 
-stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 1 | from: drafting | to: executing | status: execution_done | outcome: blocked | worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commits: 687f7a5,883cdbb,28421a7,b4b6326,552cfbf,bea76ca,8245326,d4d9293 | tasks: T-01,T-02,T-03,T-04,T-05,T-06 完成；T-07 打包/评估完成、真实冷装待管理员 | evidence: t01/t02/t03/t04/t05/t07 目录 | blocker: V-07 真实冷装与双宿主走查需管理员权限（见 §10） | next: user
+stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 1 | from: drafting | to: executing | status: archived | outcome: blocked | worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commits: 687f7a5,883cdbb,28421a7,b4b6326,552cfbf,bea76ca,8245326,d4d9293 | tasks: T-01,T-02,T-03,T-04,T-05,T-06 完成；T-07 打包/评估完成、真实冷装待管理员 | evidence: t01/t02/t03/t04/t05/t07 目录 | blocker: V-07 真实冷装与双宿主走查需管理员权限（见 §10） | next: user
 
 阶段小结（work，r1）：T-01–T-06 全部完成并有红绿证据；T-07 的离线包（0.3.2，9,418,814 字节，SHA-256 `D65ADEA0…F2F5`）、`run-t07.ps1`（23 检查 0 失败）与独立建仓评估已交付，SD-01/02/03 规范已更新。唯一未完成项是 V-07 的真实冷装/双宿主走查，需要管理员权限；解除条件写在 §10。T-08/T-09（review/merge）在 AC-06 关闭前不得开始。
 
 T-02 负责实验后定下本地引擎所有者、TSF 确认边界以及旧版本交接。T-05 负责固定术语覆盖文件与事务字段。074、076 将来实施时由其 owner 核对 078 实际接口与合入版本。离线包验收通过后，再确定独立仓名字、地址、迁移时间及 AutoOS 的固定版本关系。
 
 
-stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 2 | from: work | to: work | status: execution_done | outcome: waiting | worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commit: 8993c12 | tasks: T-01–T-06 完成；T-07 打包/真实升级/迁移评估完成，最终包宿主走查待 UAC | evidence: D:/autostack/plan-artifacts/plan-078/final/ | blocker: 最终包重装 UAC 被取消（见本节末尾阻塞条） | next: user
+stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 2 | from: work | to: work | status: archived | outcome: waiting | worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commit: 8993c12 | tasks: T-01–T-06 完成；T-07 打包/真实升级/迁移评估完成，最终包宿主走查待 UAC | evidence: D:/autostack/plan-artifacts/plan-078/final/ | blocker: 最终包重装 UAC 被取消（见本节末尾阻塞条） | next: user
 
 第二轮：拿到一次管理员授权，完成真实升级并在过程中修掉两个真实缺陷。(1) 升级安装首次在替换被宿主映射的 data 文件时中止并回滚（回滚后 DLL 缺失）；改为锁定数据 onlyifdoesntexist + 先停所有者，第二次升级成功，用户数据（短语哈希、11 个 userdb 文件）保留，注册校验退出 0。(2) 修掉所有者单例只按用户而非按数据根隔离的问题：隔离/备用档案会连到默认所有者并读默认词库，现在按数据根派生 profile 实例，部署工具同规则。最终代码全套复跑：fixture 28/353、en-admission 20/20、cases 13/13、quality 61/61、共享引擎 17/17、run-t05 8/8（9.365 s + 4.069 s）、run-t04 32/32、run-t07 23/23、manager 32/32。最终包 D8ACF9C3…（9,422,620 B）。剩余一项：用最终包重装后跑 host-acceptance（第二次 UAC 在 122 s 后取消）。
 
-stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 3 | from: work | to: work | status: execution_done | outcome: blocked | worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commit: a43c94a | tasks: T-01–T-06 完成；T-07 除人工宿主走查外全部完成 | evidence: final/host-acceptance4.log | blocker: 打字验收需人工把输入法切到 AutoIME（Win+Space 不可靠） | next: user
+stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 3 | from: work | to: work | status: archived | outcome: blocked | worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commit: a43c94a | tasks: T-01–T-06 完成；T-07 除人工宿主走查外全部完成 | evidence: final/host-acceptance4.log | blocker: 打字验收需人工把输入法切到 AutoIME（Win+Space 不可靠） | next: user
 
 第三轮：把宿主验收的自动化做成安全可重试——每次打字前强制并验证前台窗口，失败即中止（此前的按键外泄不可能再发生），并补上 078 的三个宿主用例（s→是、SQ→SQLite、AS→AutoScape）。实测得到关键证据：在一次成功取得前台的运行里，真实 TSF 窗口的 AutoIME 身份探针 os→ROS 2 通过，共享引擎为隔离档案 emote_ready；但 Win+Space 在多输入法机器上无法稳定激活 AutoIME，其余轮次在探针处安全中止。因此 V-07 剩余部分（切换后逐项打字、候选窗外观、双宿主学习）必须人工执行；本计划在拿到该结果或用户书面接受现有证据前不能进入 T-08 复审。
 
-stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 5 | from: work | to: work | status: execution_done | outcome: waiting | worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commit: 54e0f40 | tasks: T-01–T-06 完成；T-07 安装与包验收完成，仅剩人工打字走查 | evidence: final/host-acceptance7.log, t07/install6.log | blocker: 自动化注入键被其他窗口抢占前台，需用户手动跑 9 项检查 | next: user
+stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 5 | from: work | to: work | status: archived | outcome: waiting | worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commit: 54e0f40 | tasks: T-01–T-06 完成；T-07 安装与包验收完成，仅剩人工打字走查 | evidence: final/host-acceptance7.log, t07/install6.log | blocker: 自动化注入键被其他窗口抢占前台，需用户手动跑 9 项检查 | next: user
 
 第五轮：用户批准 UAC 后把最终包（A3A2FE89…）装好，已安装 DLL 与仓库构建逐字节一致；按用户反馈修正安装脚本，使 AutoIME 成为 zh-CN 默认输入法（新开记事本实测自动激活），并修掉 New-Item -Force 清空排序键的脚本缺陷；个人术语表的两处真实缺陷（空表无法编译、改动不重编译）已修复并有用例。自动打字验收仍因本机窗口抢占前台而无法可靠完成（脚本已做每键前台/焦点校验并 ABORT），已停止自动注入以免干扰用户当前工作；临时 AS→AutoScape 术语已加入真实档案供用户手测，验收后删除。
 
-stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 6 | from: work | to: work | status: execution_done | outcome: blocked | worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commit: 54e0f40 | tasks: T-01–T-06 完成；T-07 除人工打字走查外完成 | evidence: diag 显示自 18:53 起无 AutoIME 按键活动 | blocker: 用户未执行 9 项手测（当前在其它计划上工作） | next: user
+stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 6 | from: work | to: work | status: archived | outcome: blocked | worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commit: 54e0f40 | tasks: T-01–T-06 完成；T-07 除人工打字走查外完成 | evidence: diag 显示自 18:53 起无 AutoIME 按键活动 | blocker: 用户未执行 9 项手测（当前在其它计划上工作） | next: user
 
 第六轮：复查确认自最终包装机后没有任何 AutoIME 按键活动（utoime.log 最后一条为 18:53:46 的 activate，无 key op），说明人工走查尚未开始；临时 AS→AutoScape 术语保留在真实档案中等待手测，验收后删除。安装、默认输入法、个人术语修复与全部自动化套件均已就绪，计划只差 V-07 的人工打字/候选窗/双宿主记录。按目标策略标记阻塞，等待用户回复手测结果。
 
-stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 7 | from: work | to: work | status: execution_done | outcome: waiting | worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commits: 3911991,b41ccde | tasks: T-01–T-06 完成；T-07 反馈修复完成，待用户复验 | evidence: 已安装 04FF4C02… 与仓库一致；fixture 29/364、run-t04 32/32、语料 20/13/61 全过 | blocker: 等待用户复验 5 项反馈修复 | next: user
+stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 7 | from: work | to: work | status: archived | outcome: waiting | worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commits: 3911991,b41ccde | tasks: T-01–T-06 完成；T-07 反馈修复完成，待用户复验 | evidence: 已安装 04FF4C02… 与仓库一致；fixture 29/364、run-t04 32/32、语料 20/13/61 全过 | blocker: 等待用户复验 5 项反馈修复 | next: user
 
 第七轮（用户验收反馈 5 项）：①边框改 2 px 四边填充；②无组合插入的符号提交把光标放到插入文本之后（原实现插入后未移动选区，光标停在符号左侧）；③数字按可见候选页标签直接选择（CandidateDigitIndex/TrySelectByDigit，并把「有可见候选」视为组合中），修复 SQ+1 变成 SQ1；④候选窗底色 #E8F0FA；⑤新增 ITfLangBarItemButton 语言栏项（橙色 A、点击切换中英文），因为 Windows 只在 IME 注册语言栏项时在任务栏显示其图标。新构建  4FF4C02… 已安装并与仓库一致；记事本实机复查显示新 DLL 正常激活、候选窗与按键处理无异常、无崩溃事件。等待用户复验后删除临时术语、冻结版本并进入 T-08。
 
-stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 9 | from: work | to: work | status: execution_done | outcome: blocked | worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commit: ded7c49 | tasks: T-01–T-06 完成；T-07 反馈修复已交付，等待用户复验 | evidence: 已安装 04FF4C02…；diag 自 19:23 起无按键活动 | blocker: 用户尚未复验 5 项反馈修复 | next: user
+stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 9 | from: work | to: work | status: archived | outcome: blocked | worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commit: ded7c49 | tasks: T-01–T-06 完成；T-07 反馈修复已交付，等待用户复验 | evidence: 已安装 04FF4C02…；diag 自 19:23 起无按键活动 | blocker: 用户尚未复验 5 项反馈修复 | next: user
 
 第九轮：反馈修复构建（ 4FF4C02…，包 BFDFB126…）已安装并与仓库一致，记事本实机激活正常、无崩溃；计划状态修正为 executing，新设计文档的相对链接全部修复（ded7c49）。诊断日志显示自 19:23 起没有新的按键活动，用户尚未复验 5 项修复；临时 AS→AutoScape 术语保留以支持复验。按目标策略标记阻塞，等待用户回复。
 
-stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 11 | from: work | to: work | status: execution_done | outcome: waiting | worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commit: fad028e | tasks: T-01–T-06 完成；T-07 反馈修复完成（用户确认 1/2/3/5 与圆角） | evidence: 已安装 3BE9B85F… 与仓库一致；包 ADA0E251…；fixture 29/364 | blocker: 任务栏橙色 A 在本机 Windows 11 构建上无可用 TSF 接口（AddItem 恒 E_FAIL），需用户决定接受语言名或改需求 | next: user
+stage: work | plan_id: PLAN-078 | plan_revision: r1 | round: 11 | from: work | to: work | status: archived | outcome: waiting | worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | commit: fad028e | tasks: T-01–T-06 完成；T-07 反馈修复完成（用户确认 1/2/3/5 与圆角） | evidence: 已安装 3BE9B85F… 与仓库一致；包 ADA0E251…；fixture 29/364 | blocker: 任务栏橙色 A 在本机 Windows 11 构建上无可用 TSF 接口（AddItem 恒 E_FAIL），需用户决定接受语言名或改需求 | next: user
 
 第十一轮（第二轮反馈）：用户确认 SQ+1、AutoScape、符号光标、2px 边框与圆角均正常；仅任务栏图标仍显示“简体”。已核实原因：方案图标已指向随包 utoime.ico（切换器里显示橙色 A），但语言栏项在调用 ITfLangBarItemMgr::AddItem 时 GetInfo 已被调用却对所有文档化样式（BTN_BUTTON/BTN_TOGGLE/BTN_MENU/SHOWNINTRAY 组合）返回 E_FAIL，启用桌面语言栏后同样失败——该 Windows 11 构建不承载 TSF TIP 的自定义语言栏项，输入指示器按系统行为显示语言名。实现改为每进程一次尽力注册并记录日志，不再重试；临时 AS→AutoScape 已从真实档案删除（文件仅保留随包占位行）。等待用户决定：接受“简体”行为，或提出替代显示方案。
 
@@ -292,6 +292,22 @@ verification: fixture 29/369/0; shared probe 689/0 (p95 7.1 ms, also green while
 - **背景**：安装/升级期间由提升权限的宿主（如安装窗口的 TSF 激活）启动共享所有者时，所有者可能运行在 High IL；本次修复让管道显式授予当前用户 SID，使 Medium/Low IL 的同用户进程也能连接并驱动该 High IL 所有者（kDeploy 会令其解析调用方指定的 Rime YAML）。
 - **风险**：新增 Medium→High 的同用户信任跨越；未证明可利用（需要 librime 解析缺陷），因此 AC-01–06 不因此阻塞，但不得静默落地。
 - **归属/关闭条件**：owner = 用户后续计划；closure = 所有者以 Medium 令牌启动（或启动时主动降低 IL 并给管道 Medium 完整性标签），Medium→High 路径消失。在此之前保持 open，并在 KNOWN-DEBT-AND-RISKS.md 的 AUTOIME-OWNER-INTEGRITY 条目跟踪。
+
+stage: review | review_scope: final | reviewer: review-078 (independent) | plan_revision: 3 | outcome: pass
+worktree: D:/autostack/.wt/os-078/auto-os | branch: plan-078-dev | reviewed_tree_tip: 3ad7f6a | frozen_code_commit: 8360829
+plan_commit: 421a8ce | package: 9CC83C36… (9,432,181 B) | installed dll F89B06A3… | engine 8E5A5692… | deploy DA465AE2…
+closure: F-01..F-11, N-01..N-09, R1..R5 closed; AUTOIME-OWNER-INTEGRITY open (non-blocking hold, owner: user/follow-up)
+acceptance: AC-01..AC-06 pass; AC-06 closed (identity + user-confirmed matched pair at 22:19)
+evidence: fixture 29/369/0; shared probe 689/0 (p95 3.506 ms); run-t07 27/27 on 9CC83C36…; Medium→High pipe DACL verified; corpora 20/13/61; run-t04 32/32; run-t05 8/8; manager 34/34
+next: merge (T-09) — archive, close the four AutoIME ledger items, keep AUTOIME-OWNER-INTEGRITY open, clean the worktree
+
+stage: merge | plan_id: PLAN-078 | plan_revision: 3 | outcome: pass
+delivery_commit: bd9bc00 | landed: ff-only on main (bd9bc00) | rebased_from: 3ad7f6a (range-diff equal)
+package: 9CC83C36… (9,432,181 B) | installed dll F89B06A3… | engine 8E5A5692… | deploy DA465AE2…
+canonical_specs: docs/specs/autoime/windows-daily-use.md, pinyin-quality.md, phrase-management.md
+archive: docs/plans/archived/078-autoime-windows-daily-use-closeout.md
+ledger: AUTOIME-EN-TRIGGER / AUTOIME-LEARNING-SHARING / AUTOIME-TERM-MANAGEMENT / AUTOIME-CANDIDATE-LAYOUT closed; AUTOIME-OWNER-INTEGRITY open (non-blocking hold)
+worktree: D:/autostack/.wt/os-078/auto-os (cleaned after merge) | artifacts: D:/autostack/plan-artifacts/plan-078 deleted after folding
 ## 10. 待澄清事项
 T-02 负责实验后定下本地引擎所有者、TSF 确认边界以及旧版本交接。T-05 负责固定术语覆盖文件与事务字段。074、076 将来实施时由其 owner 核对 078 实际接口与合入版本。离线包验收通过后，再确定独立仓名字、地址、迁移时间及 AutoOS 的固定版本关系。
 

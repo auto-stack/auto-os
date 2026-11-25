@@ -110,9 +110,9 @@ manifest 28实际入口的主题差额现全量登记在[Design03](../design/03-
 
 ## AutoIME Windows 试用反馈（2026-11-25，已归入 078）
 
-以下四项安装版反馈由 [PLAN-078](078-autoime-windows-daily-use-closeout.md) 统一承接。计划处于 drafting，条目按完成验收的证据关闭。
+以下四项安装版反馈由 PLAN-078（归档于 `docs/plans/archived/078-autoime-windows-daily-use-closeout.md`）统一承接，均已按验收证据关闭（2026-11-25）：V-01 显式触发/排序（`s`→是、`SQ`→SQLite）、V-02/V-04 跨进程学习与失败撤销（689 检查）、V-05 个人术语 CLI 与事务（manager 34/34）、V-06 横排候选/边框/点击（fixture 29/369）。交付包 9CC83C36… 与已安装 DLL/引擎/部署工具逐字节一致，`run-t07` 27/27。
 
-### AUTOIME-EN-TRIGGER · 中文模式的英文术语触发与排序（open）
+### AUTOIME-EN-TRIGGER · 中文模式的英文术语触发与排序（closed 2026-11-25）
 
 用户输入 `s` 时第一候选是 `SQLite`，第二项是「是」。多次选择「是」后，它才升为首选。`experimental/autoime/shared/resources/autoime_en.dict.yaml` 中该条为 `SQLite<TAB>sqlite<TAB>700`，主方案挂载 `table_translator@autoime_en`，设置 `enable_completion: true`、`initial_quality: 0.1`。因此输入小写 `s` 即可按码前缀召回，合并后的实际排序仍能超过中文候选。现象限于已复现输入，不能据配置值推断所有英文词都优先。码表小写 `sqlite` 与提交文本 `SQLite` 是两个字段。
 
@@ -133,13 +133,13 @@ manifest 28实际入口的主题差额现全量登记在[Design03](../design/03-
 
 **用户补充的必修项：空用户词库下，中文模式新组合输入 `s` 时，「是」必须为第一候选，SQLite 不出现。** 不能靠用户先选几次，也不能为 `s` 写入个人显式短语。定向验证已用 1.13.1 安装版引擎在新临时词库中执行。复制默认方案，单独将 `autoime_en.enable_completion` 改为 `false`，用独立方案 ID 加载，`s` 前五为「是、说、上、时、谁」，`sq` 无 SQLite，`sqlite`、`ros`、`autoos`、`nihao` 原首选保持。这是先修当前困扰的可行改动。它让所有英文别名只接受完整码，后续 `SQ` 等显式前缀与大小写规则仍需单独验证。试验未部署到日常安装。
 
-### AUTOIME-CANDIDATE-LAYOUT · 横排候选与边框（open）
+### AUTOIME-CANDIDATE-LAYOUT · 横排候选与边框（closed 2026-11-25）
 
 用户希望候选从左到右排列，浅色背景上也能看清边界。当前 `experimental/autoime/windows/ime/candidate_window.cpp` 按候选数分行，鼠标仅用 Y 坐标换算行索引。背景为 `#FAFAFA`，蓝色 `#2B6CF0` 用于当前项高亮，`Paint` 没有绘制外框。
 
 期望默认横排候选，预编辑可独占顶行。加可辨识的蓝色细边框与微蓝的白灰底，保留当前项与普通项的辨识度。显示区不足时按工作区换行或作等价布局处理，仍保留当前页标签、顺序及全部候选的可选性。绘制、点击命中及高亮共用候选矩形，保留快照版本检查、编辑器焦点和光标锚定。关闭时覆盖长术语、窄工作区、屏幕边缘、高 DPI、键盘与鼠标选同一项，最终在浅色和深色宿主背景验收。协调 [076](076-autoime-segment-selection-learning.md) 的“分词”按钮及点击区域，主题配置后续再规划。
 
-### AUTOIME-TERM-MANAGEMENT · 术语来源、学习与编辑入口（open）
+### AUTOIME-TERM-MANAGEMENT · 术语来源、学习与编辑入口（closed 2026-11-25）
 
 | 数据 | 现在的位置与行为 |
 |---|---|
@@ -152,7 +152,7 @@ manifest 28实际入口的主题差额现全量登记在[Design03](../design/03-
 
 归并时决定是否为用户提供可查看、增删、导入导出的独立术语覆盖层，复用 072 的部署与校验，并评估 [074](074-autoime-av-phrase-ui.md) 是否承接界面。若加入英文学习，需另定义明确的学习动作、读音或触发码、去重及撤销规则，避免把无关的英文直输或宿主文本写入词库。验收候选的大小写、排序、重启持久性及升级后个人数据保留。该议题与 076 的中文分段整词学习分别验收。
 
-### AUTOIME-LEARNING-SHARING · 跨进程学习不可见与补充词学习缺口（open）
+### AUTOIME-LEARNING-SHARING · 跨进程学习不可见与补充词学习缺口（closed 2026-11-25）
 
 用户在一个窗口多次选 `s → 是` 后，「是」升为首选，另一个窗口的 `s` 首选仍为 SQLite。Windows TSF 由宿主进程加载 AutoIME DLL 并调用本进程的 librime。默认进程指向同一用户目录 `%LOCALAPPDATA%\AutoIME\rime`，主拼音 translator 以 `autoime_user.userdb` 保存学习。`EnsureReady` 持有的跨进程部署锁覆盖资源准备、编译与发布，学习库的读取/写入没有共用引擎服务。073 的 `t12_learning_persist` 已验证主拼音词能在正常关闭重开后保留，尚不能证明并行宿主能即时共享。
 
