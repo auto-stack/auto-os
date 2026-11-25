@@ -9,18 +9,22 @@
 
 | 文件 | 作用 | 字节 | SHA-256 |
 |---|---|---|---|
-| `autoime_pinyin.schema.yaml` | 默认方案 `autoime_pinyin`（全拼/简拼/全简混输、术语、常用词修正、中英混输、简体输出） | 5232 | `457BAB89CF63CFEA5AEFE3AFC9F9F1CB0E4C5F02C4B2B43569A64952F2B0F774` |
+| `autoime_pinyin.schema.yaml` | 默认方案 `autoime_pinyin`（全拼/简拼/全简混输、术语、常用词修正、中英混输、简体输出） | 5839 | `744ED9BABF62D2DFF72E68C8075C308926FBD514C2FCC98BBB13E17255704D94` |
 | `autoime_terms.dict.yaml` | 项目术语词表（原创条目，逐字拼音码） | 775 | `BB08D34D11E31F87ECBB7D2E5FE235D576C72D01F1149289840A08AC506154DC` |
 | `autoime_terms.schema.yaml` | 术语表部署入口（依赖方案，不在切换器展示；含拼音代数） | 1412 | `38CFA81B07D9D166D08C78E3357C38555037736654BBECF24B52337EA303D62E` |
 | `autoime_words.dict.yaml` | 共享自然拼音常用词修正（如「是的」；标准读音+权重，非短码） | 1091 | `9CBC93749591567DF778B3DC9C2FFDB5179CD8AA9D51CD96662BED397C831C86` |
 | `autoime_words.schema.yaml` | 常用词修正词表部署入口（依赖方案，含拼音代数） | 967 | `D39D0CD191664EF69E833ED6A1273761277BE85E12C47ACE89C6C1F8F983AE52` |
-| `autoime_en.dict.yaml` | 中英混输别名表（字母码，提交保留大小写/空格） | 668 | `0F4FD81D0ADF12862C924C35EB31711D3B955D6DD3EF17B1A2C409E793840A4F` |
+| `autoime_en.dict.yaml` | 中英混输别名表（字母码，提交保留大小写/空格；含显式大小写触发码） | 732 | `D63B5FF7690E28D86E7D010DFF1D4B39F69A7A3BA72AFE6D875BC177177C0B8E` |
 | `autoime_en.schema.yaml` | 别名表部署入口（依赖方案，不在切换器展示） | 806 | `E0DC97CDDA323C239E31B8CABFCDC1DF0C37034F775111EE938F6CB5D9EBE112` |
 | `custom_phrase.txt` | 用户可编辑的显式短语模板（已存在时不覆盖） | 370 | `FB897BF717E34B5B4751D73E4878A87AF133F11133ED0D349AF77A2F0D3C0EB4` |
+| `autoime_user_terms.dict.yaml` | 个人英文术语覆盖层模板（Rime 表词库；已存在时不覆盖，管理者独占维护） | 905 | `4B095B6A12477D19F6748C06F1DE6B53A161C8142EF43F5FCDDAAB22ECF2F051` |
+| `autoime_user_terms.schema.yaml` | 个人术语表的部署入口（依赖方案，不在切换器展示） | 790 | `A32725DE01716107A3F02FCDA7B7C8AF2124F48683BFE48E95D01232E5DB92A1` |
 
-依赖方案（`autoime_terms`/`autoime_en`）的作用是让 librime 的部署器编译对应
-词表：部署器只为 `schema/dependencies` 中每个方案的 `translator/dictionary`
-准备词典。它们不出现在方案选单中。
+依赖方案（`autoime_terms`/`autoime_en`/`autoime_words`/`autoime_user_terms`）的作用
+是让 librime 的部署器编译对应词表：部署器只为 `schema/dependencies` 中每个方案的
+`translator/dictionary` 准备词典。它们不出现在方案选单中。`autoime_user_terms`
+的词典文件由管理者写入用户目录（模板只在缺失时复制），部署器编译用户目录里的
+那一份。
 
 ## 版本 0.2.0（PLAN-073）：术语简拼召回
 
@@ -115,6 +119,19 @@ AutoIME 复用已安装的小狼毫 0.17.4 的 `rime.dll` 与共享数据；本�
 1174–1179 字节（关闭学习时仅 135 字节的日志波动），随后一次取消组合不增长
 （-386 字节，属日志轮转）。配置改动前的同一用例以「confirmation did not write
 the shared user dictionary」失败，改动后通过。
+
+## 版本 0.3.2（PLAN-078 T-05）：显式大小写触发码与个人术语层
+
+内置别名表新增两条显式触发码（`SQLite` → `SQ`、`SQLite` → `SQLite`，权重 1200），
+并把 speller 字母表扩到大小写 A–Z，使大写按键能进入组合。效果：`SQ`、`SQLite`
+逐字符命中 SQLite；`S`、`Sq`、`Sqlite`、`sqlITE`、`sq`、`sql` 都不命中；单字母
+`s` 仍首选「是」。个人术语层 `autoime_user_terms`（新的依赖词库 + 部署入口）
+由 `autoime-config terms` 独占维护，个人同码条目排在内置之前，可覆盖内置触发；
+模板只在该文件缺失时复制，不覆盖用户内容，也不计入资源版本哈希。
+
+验证：`shared/tests/en-admission.json` 20 例（新增 `SQ`/`SQLite` 命中与
+`Sqlite`/`sqlITE` 反例）；`shared/tests/user-terms.json` 8 例经
+`windows/ime/tests/run-t05.ps1`（CLI 写入 → 部署编译 → 真实引擎）全过。
 
 ## 中英混输触发约定
 

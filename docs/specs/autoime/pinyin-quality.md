@@ -83,6 +83,35 @@ AutoIME 默认方案 `autoime_pinyin` 的自然拼音召回口径：项目术语
   Shift 抬起不切换；纯单击仍切换）；已在记事本与 WinForms TSF 窗口验证无
   `shift_click_toggle`，VS Code 未复验。
 
+## 英文别名准入（PLAN-078 T-01/T-05）
+
+英文/技术别名表 `autoime_en` 只接受**完整码**（`enable_completion: false`）：
+
+- 单字母与短前缀不召回别名。空用户词库下 `s` 的首选是「是」，SQLite 在整表
+  缺席；`sq`、`sql`、`Sql` 同样不召回。完整小写码继续有效：`sqlite`、`ros`、
+  `autoos`、`tsf`。
+- 显式大小写触发码逐字符匹配：`SQ` 与 `SQLite` 命中 `SQLite`；`S`、`Sq`、
+  `Sqlite`、`sqlITE` 不命中。触发码由词表作者（或 T-05 的个人术语覆盖层）
+  显式声明，至少两个 ASCII 字母。
+- speller 字母表包含大小写 A–Z，因此大写按键进入组合；普通中文拼音、Shift
+  符号与英文模式按键不受影响（大写字母不参与拼音音节匹配）。
+- 个人术语覆盖层（`autoime_user_terms`）先于内置别名被查询：同一触发码上
+  个人条目排在内置条目前，可覆盖内置触发。
+
+以上行为由 `shared/tests/en-admission.json`（20 例）与
+`shared/tests/user-terms.json`（8 例，配合 `run-t05.ps1`）固定。
+
+## 补充词的个人学习（PLAN-078 T-04）
+
+`autoime_words`（如「是的」）与主拼音共用同一用户词库 `autoime_user`：
+
+- 确认补充词写入与普通词相同的文字/读音条目域；全拼、简拼与混输读取同一份
+  权重；重启后仍有效。
+- 取消组合不写入；宿主正文写入失败时由共享引擎按同一编码删除刚学到的条目
+  （见 [共享引擎决策记录](../../design/07-autoime-shared-engine.md)）。
+- 空用户目录下补充词按随包权重参与竞争，排名与 PLAN-073 冻结结果一致；个人
+  学习是独立证据，不用于固定初态的质量判定。
+
 ## 质量语料合同
 
 - 位置：`experimental/autoime/shared/tests/pinyin-quality.json`，平台无关，

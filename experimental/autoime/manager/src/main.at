@@ -49,6 +49,18 @@ use app.phrases.parse_weight
 use app.phrases.Diag
 use app.phrases.Entry
 use app.phrases.Snapshot
+use app.terms.Term
+use app.terms.TermDiag
+use app.terms.valid_term_code
+use app.terms.parse_terms
+use app.terms.serialize_terms
+use app.terms.upsert_terms
+use app.terms.remove_term
+use app.terms.export_terms
+use app.terms.term_line
+use app.terms.term_code
+use app.terms.take_term_at
+use app.terms.terms_count
 
 type Loaded {
     kind int
@@ -232,6 +244,7 @@ fn fail(code int, msg Str) int {
 
 fn usage() int {
     eprint("usage: autoime-config phrases list|add|remove|import|export [options]\n")
+    eprint("       autoime-config terms list|add|remove|import|export [options]\n")
     eprint("       autoime-config deploy\n")
     eprint("options: --code C --text T --weight W --file F --user-data-dir D\n")
     return 2
@@ -519,6 +532,363 @@ fn run_export(target Str, file Str) int {
 // Entry
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Personal English terms (PLAN-078 T-05)
+//
+// The manager owns <user data dir>\autoime_user_terms.dict.yaml: it validates
+// and rewrites it canonically, then asks the native deploy tool to recompile
+// the table (which routes through the running engine owner when there is one).
+// Codes are 2..=32 ASCII letters and case-sensitive; the commit text keeps its
+// own case. A failed deployment restores the previous file byte-for-byte.
+// ---------------------------------------------------------------------------
+
+fn terms_path(dir Str) Str {
+    return join(dir.clone(), "autoime_user_terms.dict.yaml")
+}
+
+fn terms_resources() Str {
+    let e = get("AUTOIME_RESOURCES_DIR")
+    if (e.len() > 0) {
+        return e
+    }
+    let install = get("AUTOIME_INSTALL_DIR")
+    if (install.len() > 0) {
+        return join(install, "resources")
+    }
+    return ""
+}
+
+fn report_term_diag(diags List<TermDiag>) int {
+    if (diags.len() == 0) {
+        return 0
+    }
+    let d = diags.remove(0)
+    return fail(3, "line " + from_int(d.line) + ": " + d.kind.clone() + ": " + d.detail.clone())
+}
+
+fn take_cell(cell List<int>, i int) int {
+    let v = cell.remove(i)
+    cell.insert(i, v)
+    return v
+}
+
+fn reload_terms(dir Str) int {
+    let exe = deploy_exe()
+    if (exe.len() == 0) {
+        return fail(4, "deploy tool not found (set AUTOIME_DEPLOY_EXE)")
+    }
+    if (exists(exe.clone()) == false) {
+        return fail(4, "deploy tool not found at the configured path (set AUTOIME_DEPLOY_EXE)")
+    }
+    let code = spawn5(exe, "--user-data-dir", dir.clone(), "", "", 180000)
+    if (code == 0) {
+        return 0
+    }
+    return fail(6, "deployment failed; the previous personal term file was restored")
+}
+
+fn commit_terms(dir Str, prev Loaded, content Str) int {
+    let path = terms_path(dir.clone())
+    let rc = write_atomic(path.clone(), content)
+    if (rc != 0) {
+        return fail(4, "cannot write personal terms file (stage " + from_int(rc) + ")")
+    }
+    let code = reload_terms(dir.clone())
+    if (code == 0) {
+        return 0
+    }
+    if (prev.kind == 0) {
+        let d = write_atomic(path, prev.raw.clone())
+        return code
+    }
+    let d = delete(path)
+    return code
+}
+
+fn load_personal_terms(dir Str, diags List<TermDiag>) Loaded {
+    let L = load_file(terms_path(dir.clone()))
+    if (L.kind != 0) {
+        return L
+    }
+    let parsed = parse_terms(L.content.clone(), diags)
+    if (diags.len() > 0) {
+        return L
+    }
+    if (terms_count(parsed) >= 0) {
+        return L
+    }
+    return L
+}
+
+fn print_term_rows(terms List<Term>, i int, source Str) int {
+    if (i >= terms.len()) {
+        return 0
+    }
+    say(term_line(terms, i) + "\t" + source)
+    return print_term_rows(terms, i + 1, source)
+}
+
+fn has_term_code(terms List<Term>, code Str, i int) int {
+    if (i >= terms.len()) {
+        return 0
+    }
+    if (term_code(terms, i) == code) {
+        return 1
+    }
+    return has_term_code(terms, code.clone(), i + 1)
+}
+
+fn print_builtin_rows(terms List<Term>, personal List<Term>, i int) int {
+    if (i >= terms.len()) {
+        return 0
+    }
+    let code = term_code(terms, i)
+    if (has_term_code(personal, code.clone(), 0) == 0) {
+        say(term_line(terms, i) + "\tbuiltin")
+    }
+    return print_builtin_rows(terms, personal, i + 1)
+}
+
+fn run_terms_list(dir Str) int {
+    let pd = List<TermDiag>.new()
+    let L = load_personal_terms(dir.clone(), pd)
+    if (L.kind == 2) {
+        return fail(4, "cannot read personal terms file")
+    }
+    if (pd.len() > 0) {
+        return report_term_diag(pd)
+    }
+    var personal = List<Term>.new()
+    if (L.kind == 0) {
+        let d2 = List<TermDiag>.new()
+        personal = parse_terms(L.content.clone(), d2)
+    }
+    let rc = print_term_rows(personal, 0, "personal")
+    let res = terms_resources()
+    if (res.len() == 0) {
+        return 0
+    }
+    let builtin = load_file(join(res, "autoime_en.dict.yaml"))
+    if (builtin.kind != 0) {
+        return 0
+    }
+    let bd = List<TermDiag>.new()
+    let rows = parse_terms(builtin.content, bd)
+    if (bd.len() > 0) {
+        return 0
+    }
+    return print_builtin_rows(rows, personal, 0)
+}
+
+fn run_terms_add(dir Str, code Str, text Str, weight int) int {
+    let L = load_file(terms_path(dir.clone()))
+    if (L.kind == 2) {
+        return fail(4, "cannot read personal terms file")
+    }
+    let diags = List<TermDiag>.new()
+    var terms = List<Term>.new()
+    if (L.kind == 0) {
+        terms = parse_terms(L.content.clone(), diags)
+    }
+    if (diags.len() > 0) {
+        return report_term_diag(diags)
+    }
+    let state = List<int>.new()
+    state.push(0)
+    state.push(0)
+    let next = upsert_terms(terms, code.clone(), text.clone(), weight, state)
+    let changed = take_cell(state, 1)
+    if (changed == 0) {
+        return 0
+    }
+    return commit_terms(dir, L, serialize_terms(next))
+}
+
+fn run_terms_remove(dir Str, code Str, text Str) int {
+    let L = load_file(terms_path(dir.clone()))
+    if (L.kind == 2) {
+        return fail(4, "cannot read personal terms file")
+    }
+    let diags = List<TermDiag>.new()
+    var terms = List<Term>.new()
+    if (L.kind == 0) {
+        terms = parse_terms(L.content.clone(), diags)
+    }
+    if (diags.len() > 0) {
+        return report_term_diag(diags)
+    }
+    let state = List<int>.new()
+    state.push(0)
+    state.push(0)
+    let next = remove_term(terms, code.clone(), text.clone(), state)
+    let changed = take_cell(state, 1)
+    if (changed == 0) {
+        return 0
+    }
+    return commit_terms(dir, L, serialize_terms(next))
+}
+
+fn merge_terms(rest List<Term>, terms List<Term>, state List<int>, i int) List<Term> {
+    if (i >= rest.len()) {
+        return terms
+    }
+    let t = take_term_at(rest, i)
+    let next = upsert_terms(terms, t.code.clone(), t.text.clone(), t.weight, state)
+    return merge_terms(rest, next, state, i + 1)
+}
+
+fn run_terms_import(dir Str, file Str) int {
+    let imp = load_file(file.clone())
+    if (imp.kind != 0) {
+        return io_error(file, imp.kind)
+    }
+    let idia = List<TermDiag>.new()
+    let incoming = parse_terms(imp.content, idia)
+    if (idia.len() > 0) {
+        return report_term_diag(idia)
+    }
+    let L = load_file(terms_path(dir.clone()))
+    if (L.kind == 2) {
+        return fail(4, "cannot read personal terms file")
+    }
+    let diags = List<TermDiag>.new()
+    var terms = List<Term>.new()
+    if (L.kind == 0) {
+        terms = parse_terms(L.content.clone(), diags)
+    }
+    if (diags.len() > 0) {
+        return report_term_diag(diags)
+    }
+    let state = List<int>.new()
+    state.push(0)
+    state.push(0)
+    let merged = merge_terms(incoming, terms, state, 0)
+    let changed = take_cell(state, 1)
+    if (changed == 0) {
+        return 0
+    }
+    return commit_terms(dir, L, serialize_terms(merged))
+}
+
+fn run_terms_export(dir Str, file Str) int {
+    let L = load_file(terms_path(dir.clone()))
+    if (L.kind == 2) {
+        return fail(4, "cannot read personal terms file")
+    }
+    let diags = List<TermDiag>.new()
+    var terms = List<Term>.new()
+    if (L.kind == 0) {
+        terms = parse_terms(L.content, diags)
+    }
+    if (diags.len() > 0) {
+        return report_term_diag(diags)
+    }
+    let content = export_terms(terms)
+    let rc = write_atomic(file, content)
+    if (rc == 0) {
+        return 0
+    }
+    return fail(4, "cannot write export file (stage " + from_int(rc) + ")")
+}
+
+fn run_terms_cmd() int {
+    let sub = nth(2)
+    if (sub.len() == 0) {
+        return usage()
+    }
+    let dir = user_dir()
+    if (dir.len() == 0) {
+        return fail(4, "no user data directory (LOCALAPPDATA unset); pass --user-data-dir")
+    }
+    if (sub.clone() == "list") {
+        return run_terms_list(dir)
+    }
+    if (sub.clone() == "add") {
+        let fc = flag("--code")
+        is fc {
+            Some(code) -> {
+                let ft = flag("--text")
+                is ft {
+                    Some(text) -> {
+                        if (valid_term_code(code.clone()) == false) {
+                            return fail(3, "--code must be 2..=32 ASCII letters (case-sensitive)")
+                        }
+                        if (valid_text(text.clone()) == false) {
+                            return fail(3, "--text must be 1..=1024 scalars without TAB/CR/LF/NUL")
+                        }
+                        let pw = parse_weight(term_weight())
+                        is pw {
+                            Some(w) -> { return run_terms_add(dir, code, text, w) }
+                            None -> { return fail(3, "--weight must be an integer in 1..=1000000") }
+                        }
+                    }
+                    None -> { return usage() }
+                }
+            }
+            None -> { return usage() }
+        }
+    }
+    if (sub.clone() == "remove") {
+        let fc = flag("--code")
+        is fc {
+            Some(code) -> {
+                let ft = flag("--text")
+                is ft {
+                    Some(text) -> {
+                        if (valid_term_code(code.clone()) == false) {
+                            return fail(3, "--code must be 2..=32 ASCII letters (case-sensitive)")
+                        }
+                        if (valid_text(text.clone()) == false) {
+                            return fail(3, "--text must be 1..=1024 scalars without TAB/CR/LF/NUL")
+                        }
+                        return run_terms_remove(dir, code, text)
+                    }
+                    None -> { return usage() }
+                }
+            }
+            None -> { return usage() }
+        }
+    }
+    if (sub.clone() == "import") {
+        let ff = flag("--file")
+        is ff {
+            Some(f) -> {
+                if (f.len() == 0) {
+                    return usage()
+                }
+                return run_terms_import(dir, f)
+            }
+            None -> { return usage() }
+        }
+    }
+    if (sub.clone() == "export") {
+        let ff = flag("--file")
+        is ff {
+            Some(f) -> {
+                if (f.len() == 0) {
+                    return usage()
+                }
+                return run_terms_export(dir, f)
+            }
+            None -> { return usage() }
+        }
+    }
+    return usage()
+}
+
+fn term_weight() Str {
+    let fw = flag("--weight")
+    is fw {
+        Some(w) -> {
+            if (w.len() > 0) {
+                return w
+            }
+        }
+        None -> {}
+    }
+    return "1000"
+}
+
 fn main() int {
     let group = nth(1)
     if (group.len() == 0) {
@@ -532,6 +902,9 @@ fn main() int {
     }
     if (group.clone() == "deploy") {
         return run_deploy()
+    }
+    if (group.clone() == "terms") {
+        return run_terms_cmd()
     }
     if (group.clone() != "phrases") {
         return usage()

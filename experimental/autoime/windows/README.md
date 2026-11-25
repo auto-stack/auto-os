@@ -67,7 +67,7 @@ probe\build\rime_probe.exe --schema autoime_pinyin ^
 probe\build\rime_probe.exe --schema autoime_pinyin ^
     --resources-dir ..\..\shared\resources ^
     --cases ..\..\shared\tests\en-admission.json
-                                  :: 英文别名准入语料（PLAN-078 T-01：17 例；
+                                  :: 英文别名准入语料（PLAN-078 T-01/T-05：20 例；
                                   :: expect_absent 断言整表缺席，大写键按生产
                                   :: KeyRouter 的大写 keysym + Shift mask 回放）
 pwsh -NoProfile -File ime\tests\run-t04.ps1
@@ -86,6 +86,10 @@ probe\build\rime_shared_probe.exe --engine ime\build\autoime_engine.exe ^
                                   :: 共享引擎双进程用例（PLAN-078 T-02：17 项，
                                   :: 跨进程学习/隔离/恢复/单所有者/延迟；spawn 真实
                                   :: 引擎与子客户端，约 5–7 s，含首次部署）
+pwsh -NoProfile -File ime\tests\run-t05.ps1
+                                  :: 个人英文术语整链（PLAN-078 T-05：CLI 写入 →
+                                  :: 部署编译 → 真实引擎召回；需先 prepare manager，
+                                  :: 约 13 s）
 pwsh -NoProfile -File ..\manager\tests\host-textbox.ps1 -Code vhost -Text 安装包验收词
                                   :: 宿主上屏验收（真实 WinForms TSF 窗口；需先 add 该短语）
 ```

@@ -18,11 +18,19 @@ const char* const kManaged[] = {
     "autoime_terms.schema.yaml",
     "autoime_en.schema.yaml",
     "autoime_words.schema.yaml",
+    // PLAN-078 T-05: the dependency schema must be deployed so the deployer
+    // compiles the personal term table; the table itself stays user-owned
+    // (kUserTerms below).
+    "autoime_user_terms.schema.yaml",
     "autoime_terms.dict.yaml",
     "autoime_en.dict.yaml",
     "autoime_words.dict.yaml",
 };
 const char* const kPhrase = "custom_phrase.txt";
+// PLAN-078 T-05: personal English terms. User-owned like custom_phrase.txt:
+// copied only when absent, never overwritten and never part of the resource
+// version hash (the manager owns the content; deployment compiles it).
+const char* const kUserTerms = "autoime_user_terms.dict.yaml";
 const char* const kMarker = ".autoime-resources";
 const char* const kPhraseMarker = ".autoime-phrase-version";
 const char* const kPending = ".autoime-resources.pending";
@@ -455,6 +463,10 @@ Status Prepare(const std::string& resources_dir, const std::string& user_dir) {
   if (!FileExists(Join(user_dir, kPhrase))) {
     CopyFileW(Wide(Join(resources_dir, kPhrase)).c_str(),
               Wide(Join(user_dir, kPhrase)).c_str(), FALSE);
+  }
+  if (!FileExists(Join(user_dir, kUserTerms))) {
+    CopyFileW(Wide(Join(resources_dir, kUserTerms)).c_str(),
+              Wide(Join(user_dir, kUserTerms)).c_str(), FALSE);
   }
   // The pending marker carries the phrase identity this prepare observed;
   // Commit promotes it only after the engine validated the new set.

@@ -38,6 +38,11 @@ autoime-config phrases add    --code C --text T [--weight W] [--user-data-dir D]
 autoime-config phrases remove --code C --text T [--user-data-dir D]
 autoime-config phrases import --file F [--user-data-dir D]
 autoime-config phrases export --file F [--user-data-dir D]
+autoime-config terms   list   [--user-data-dir D]
+autoime-config terms   add    --code C --text T [--weight W] [--user-data-dir D]
+autoime-config terms   remove --code C --text T [--user-data-dir D]
+autoime-config terms   import --file F [--user-data-dir D]
+autoime-config terms   export --file F [--user-data-dir D]
 autoime-config deploy         [--user-data-dir D]
 ```
 
@@ -67,6 +72,38 @@ write failure), `5` stale-source conflict (another writer changed the file —
 re-read and retry), `6` deploy/verification failure (the previous phrase file
 was restored), `7` deployment busy (retry). Diagnostics go to stderr and never
 echo phrase text or codes — only line numbers, kinds and counts.
+
+## Personal English terms (T-05)
+
+A second personal layer, separate from explicit phrases: case-sensitive English
+trigger codes.
+
+- Data file: `<user-data-dir>\autoime_user_terms.dict.yaml` — a Rime table
+  dictionary the manager owns. The installed package ships an empty template;
+  deployment copies it only when missing and never overwrites user content.
+- Rows are `text<TAB>code<TAB>weight`: `code` is 2..=32 ASCII letters and is
+  matched **character by character including case** (`AS` != `as`); `text`
+  keeps its own case/spaces; `weight` is 1..=1000000 (`add` defaults to 1000).
+  The same code may carry several texts; `(code,text)` is one entry.
+- `add`/`remove`/`import` write the file canonically (fixed Rime header + one
+  row per entry) through staging+atomic replace, then run `autoime_deploy.exe`
+  to recompile the table (a running engine owner performs the reload). A failed
+  deployment restores the previous file and exits 6.
+- `list` prints `text<TAB>code<TAB>weight<TAB>personal|builtin`: personal
+  entries first, then built-in aliases whose code is not overridden; the
+  built-in table is read from `AUTOIME_RESOURCES_DIR` (or
+  `AUTOIME_INSTALL_DIR\resources`).
+- `export` writes data rows only (source order, LF after each row); `import`
+  validates the whole batch first and refuses it atomically.
+- Personal entries are queried before the built-in alias table, so a personal
+  code overrides a built-in trigger.
+
+Exit status is the same as phrases: 0 ok (including idempotent no-ops), 2 usage,
+3 invalid data, 4 I/O, 5 conflict, 6 deploy failure. Diagnostics never echo
+term text.
+
+Verification: `tests/phrases.cases.json` (`T-05-*`, six CLI cases) and
+`../windows/ime/tests/run-t05.ps1` (CLI → deploy → real engine recall).
 
 ## Phrase transaction (T-03)
 

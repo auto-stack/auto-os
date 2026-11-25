@@ -180,6 +180,7 @@ int CopyAutoIMEResources(const std::string& dir, const std::string& user_dir,
                             "autoime_terms.schema.yaml",
                             "autoime_en.schema.yaml",
                             "autoime_words.schema.yaml",
+                            "autoime_user_terms.schema.yaml",
                             "autoime_terms.dict.yaml",
                             "autoime_en.dict.yaml",
                             "autoime_words.dict.yaml"};
@@ -195,7 +196,13 @@ int CopyAutoIMEResources(const std::string& dir, const std::string& user_dir,
     if (error) *error = "cannot copy custom_phrase.txt";
     return -1;
   }
-  return copied + 1;
+  // PLAN-078 T-05: the personal term table is user-owned; seed the shipped
+  // template only when the caller did not provide one (run-t05.ps1 seeds it).
+  if (!CopyResourceFile(dir, "autoime_user_terms.dict.yaml", user_dir, true)) {
+    if (error) *error = "cannot copy autoime_user_terms.dict.yaml";
+    return -1;
+  }
+  return copied + 2;
 }
 
 // ------------------------------------------------------------------ tracing

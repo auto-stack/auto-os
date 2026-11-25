@@ -28,6 +28,7 @@ schema:
     - autoime_terms
     - autoime_en
     - autoime_words
+    - autoime_user_terms
 
 switches:
   - name: ascii_mode
@@ -48,6 +49,9 @@ engine:
     - script_translator
     - script_translator@autoime_terms
     - script_translator@autoime_words
+    # PLAN-078 T-05: personal English terms (exact, case-sensitive codes) rank
+    # before the built-in alias table so a personal entry can override it.
+    - table_translator@autoime_user_terms
     - table_translator@autoime_en
   filters:
     - simplifier
@@ -56,7 +60,7 @@ engine:
 speller:
   # Digits stay outside the alphabet so they remain page-selection keys;
   # mixed English aliases use letter-only codes (see autoime_en).
-  alphabet: zyxwvutsrqponmlkjihgfedcba
+  alphabet: zyxwvutsrqponmlkjihgfedcbaZYXWVUTSRQPONMLKJIHGFEDCBA
   delimiter: " '"
   max_code_length: 32
   algebra:
@@ -128,6 +132,16 @@ custom_phrase:
   enable_completion: false
   enable_sentence: false
   initial_quality: 1
+
+# Personal English terms (PLAN-078 T-05): user-editable table copied into the
+# user data dir as autoime_user_terms.dict.yaml by the manager and compiled by
+# deployment. Exact, case-sensitive codes only.
+autoime_user_terms:
+  dictionary: autoime_user_terms
+  enable_completion: false
+  enable_sentence: false
+  enable_user_dict: false
+  initial_quality: 1.0
 
 # Default digit selection labels (1-5 for a five-candidate page); the IME
 # always renders the labels reported by the engine.

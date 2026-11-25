@@ -55,6 +55,44 @@ autoime-config deploy         [--user-data-dir D]
   `4` I/O（缺失、不可读、非 UTF-8、写入失败）；`5` 源已变化冲突（重读重试）；
   `6` 部署或校验失败（已恢复旧文件）；`7` 部署忙（可重试）。
 
+## 个人英文术语（PLAN-078 T-05）
+
+与短语并存、互不替代的另一层个人数据：大小写敏感的英文术语触发码。
+
+- 数据文件：`<user-data-dir>\autoime_user_terms.dict.yaml`，一个 Rime 表词库，
+  由管理者（`autoime-config terms`）独占维护并规范化写回（固定头 + 每行一条）。
+  安装包只提供空模板；部署只在该文件缺失时复制模板，绝不用模板覆盖用户内容，
+  也不把它计入资源版本哈希。
+- 行格式：`<text><TAB><code><TAB><weight>`。`code` 为 2..=32 个 ASCII 字母，
+  **逐字符区分大小写**（`AS` 与 `as` 是不同触发码）；`text` 1..=1024 标量，
+  不含 TAB/CR/LF/NUL，保留大小写与空格；`weight` 1..=1000000，`add` 缺省 1000。
+  同码不同文字允许共存；`(code,text)` 为同一条目。
+- 生效：写入成功后调用部署入口重新编译该词库（运行中的引擎所有者负责重载，
+  无所有者时由部署工具直接编译）。新条目在**下一次组合**读取；重部署会使现有
+  组合按共享引擎合同失效并恢复原文本，不静默改写正文。
+- 冲突优先级：同一触发码上个人条目先于内置别名（`autoime_en`）被查询，可覆盖
+  内置触发；`terms list` 同时给出内置与个人来源，并隐藏被个人覆盖的内置同码行。
+
+```text
+autoime-config terms list   [--user-data-dir D]
+autoime-config terms add    --code C --text T [--weight W] [--user-data-dir D]
+autoime-config terms remove --code C --text T [--user-data-dir D]
+autoime-config terms import --file F [--user-data-dir D]
+autoime-config terms export --file F [--user-data-dir D]
+```
+
+- `list` 每行 `text<TAB>code<TAB>weight<TAB>personal|builtin`：个人条目在前，
+  其后是未被个人同码覆盖的内置条目。
+- `add`/`remove` 幂等（无变化时不重写、不部署）；`import` 先整批校验，任一行
+  非法即整批拒绝且文件不变；`export` 只写数据行（源顺序、每行一个 LF）。
+- 退出码：0 成功（含幂等无变化），2 用法，3 数据非法（行号 + 类型，不回显
+  正文），4 I/O，5 并发冲突（重读重试），6 部署失败（已恢复上一份文件）。
+- 诊断与 `list` 只输出条目数据，不记录按键轨迹；密码框/隐私范围与短语相同。
+
+验证：`manager/tests/phrases.cases.json` 的 `T-05-*` 用例覆盖命令合同；
+`windows/ime/tests/run-t05.ps1` 覆盖「CLI 写入 → 部署编译 → 真实引擎召回」
+整链（`AS`→`AutoScape`、个人 `SQ` 覆盖内置、`as/As/A` 不命中）。
+
 ## 部署事务
 
 `add`/`remove`/`import` 不直接改写数据文件，而是生成：
