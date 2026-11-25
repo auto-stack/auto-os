@@ -36,6 +36,14 @@
 // before and after a fix without pretending they are already top-5.
 // "expect_none": true is the V-02 negative control: keys with no dictionary hit
 // must produce no candidates and no commit.
+//
+// PLAN-078 T-01: "expect_absent" (one text, or a JSON array of texts) is the
+// negative expectation for candidate admission: the named texts must NOT be
+// reachable for the keys. With "scan": true the whole candidate list is
+// checked (V-01 "SQLite 全表缺席"); without scan only page 0 is. Case keys may
+// contain uppercase letters; every uppercase letter is replayed the way the
+// production KeyRouter does it (uppercase keysym + Shift mask), so the replay
+// covers the real key path rather than a lowercase stand-in.
 
 #include "json_mini.h"
 #include "rime_api.h"
@@ -252,17 +260,24 @@ struct Rime {
     return true;
   }
 
-  bool TypeKey(RimeSessionId session, int keysym, const char* label) {
-    const Bool consumed = api->process_key(session, keysym, 0);
-    TRACE("process_key session=%zu key=%s(0x%x) -> consumed=%d",
-          static_cast<size_t>(session), label, keysym, consumed);
+  bool TypeKey(RimeSessionId session, int keysym, const char* label,
+               int modifiers = 0) {
+    const Bool consumed = api->process_key(session, keysym, modifiers);
+    TRACE("process_key session=%zu key=%s(0x%x) mods=0x%x -> consumed=%d",
+          static_cast<size_t>(session), label, keysym, modifiers, consumed);
     return consumed != 0;
   }
 
+  // Replays one character exactly like the production key path: an uppercase
+  // letter keeps its uppercase keysym and adds the Shift mask (see
+  // KeyRouter/KeysymForVk + RimeModifierMask), so explicit-case admission is
+  // observed rather than a lowercase code the host never sends.
   bool TypeString(RimeSessionId session, const char* keys) {
     for (const char* p = keys; *p; ++p) {
+      const bool upper = *p >= 'A' && *p <= 'Z';
       char label[2] = {*p, 0};
-      if (!TypeKey(session, static_cast<int>(*p), label)) return false;
+      if (!TypeKey(session, static_cast<int>(*p), label, upper ? 1 : 0))
+        return false;
     }
     return true;
   }
@@ -542,6 +557,19 @@ bool RunSharedCases(Rime& rime, RimeSessionId session,
     // dictionary hit produces no candidates and no commit at all.
     const json_mini::Value* none_flag = cv->member("expect_none");
     const bool expect_none = none_flag && none_flag->boolean;
+    // PLAN-078 T-01: negative admission expectation (V-01). One text or an
+    // array; matching is exact and whole-list when "scan" is requested.
+    std::vector<std::string> absent;
+    if (const json_mini::Value* ea = cv->member("expect_absent")) {
+      if (ea->kind == json_mini::Value::Kind::String) {
+        absent.push_back(ea->string);
+      } else if (ea->kind == json_mini::Value::Kind::Array) {
+        for (const json_mini::ValuePtr& av : ea->array) {
+          if (av->kind == json_mini::Value::Kind::String)
+            absent.push_back(av->string);
+        }
+      }
+    }
     const std::string explicit_target = cv->str_or("target", "");
     const std::string target = !explicit_target.empty()
                                    ? explicit_target
@@ -555,11 +583,12 @@ bool RunSharedCases(Rime& rime, RimeSessionId session,
     size_t total_all = 0;
     bool ok_case = false;
     bool none_confirmed = false;
+    bool absent_confirmed = false;
     if (id.empty()) {
       detail = "case has no id";
     } else if (keys.empty()) {
       detail = "case has no keys";
-    } else if (target.empty() && !expect_none) {
+    } else if (target.empty() && !expect_none && absent.empty()) {
       detail = "case has no expectation (expect_first/expect_top5/expect_rank)";
     } else {
       rime.api->clear_composition(session);
@@ -604,13 +633,31 @@ bool RunSharedCases(Rime& rime, RimeSessionId session,
             none_confirmed = true;
             detail = "no candidates, no commit (as expected)";
           }
+        } else if (!absent.empty()) {
+          // No candidate at all trivially satisfies the absence expectation
+          // (V-01: an uppercase code must not reach the alias table).
+          absent_confirmed = true;
         } else {
           detail = "no candidates for keys '" + keys + "'";
         }
       } else if (scan && !scanned) {
         detail = "candidate-list scan unavailable (librime API missing)";
       } else {
-        if (!expect_first.empty() && rank != 1) {
+        if (!absent.empty()) {
+          const std::vector<std::string>& pool =
+              (scan && scanned) ? all_texts : page.texts;
+          for (const std::string& text : absent) {
+            for (const std::string& seen : pool) {
+              if (seen == text) {
+                detail = "'" + text + "' present but expected absent";
+                break;
+              }
+            }
+            if (!detail.empty()) break;
+          }
+          if (detail.empty()) absent_confirmed = true;
+        }
+        if (detail.empty() && !expect_first.empty() && rank != 1) {
           detail = "first='" + page.texts[0] + "' expected '" + expect_first +
                    "'";
         }
@@ -633,15 +680,18 @@ bool RunSharedCases(Rime& rime, RimeSessionId session,
           detail += " (rank=" + std::to_string(rank) +
                     ", whole-list=" + std::to_string(rank_all) + ")";
       }
-      ok_case = detail.empty() || none_confirmed;
+      ok_case = detail.empty() || none_confirmed || absent_confirmed;
       // Per-case rank lands in the durable RESULT line (PLAN-071 T-01:
       // record the rank of every case, not only failures; PLAN-073 T-01 adds
       // the whole-list rank so recall gaps and ordering gaps are separable).
-      if (ok_case && !none_confirmed && rank > 0)
-        detail = "rank=" + std::to_string(rank);
-      if (ok_case && !none_confirmed && scan)
-        detail += ", whole-list=" + std::to_string(rank_all) + "/" +
-                  std::to_string(total_all);
+      if (ok_case && !none_confirmed) {
+        if (rank > 0) detail = "rank=" + std::to_string(rank);
+        if (!absent.empty())
+          detail += detail.empty() ? "absent-ok" : ", absent-ok";
+        if (scan)
+          detail += ", whole-list=" + std::to_string(rank_all) + "/" +
+                    std::to_string(total_all);
+      }
       if (rank == 1) ++stats->preferred_hits;
       if (rank >= 1 && rank <= 5) ++stats->top5_hits;
       rime.api->clear_composition(session);

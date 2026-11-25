@@ -9,13 +9,13 @@
 
 | 文件 | 作用 | 字节 | SHA-256 |
 |---|---|---|---|
-| `autoime_pinyin.schema.yaml` | 默认方案 `autoime_pinyin`（全拼/简拼/全简混输、术语、常用词修正、中英混输、简体输出） | 3946 | `F398176CE7E1BD9A42757E3685F713A20DFAFA025EC106022070B250D35E44AF` |
+| `autoime_pinyin.schema.yaml` | 默认方案 `autoime_pinyin`（全拼/简拼/全简混输、术语、常用词修正、中英混输、简体输出） | 4642 | `6C955F096DF56E952EE7DBC3DCF0D0F8D5D225DF158D3AFD2EF1A4BBC4D38130` |
 | `autoime_terms.dict.yaml` | 项目术语词表（原创条目，逐字拼音码） | 775 | `BB08D34D11E31F87ECBB7D2E5FE235D576C72D01F1149289840A08AC506154DC` |
 | `autoime_terms.schema.yaml` | 术语表部署入口（依赖方案，不在切换器展示；含拼音代数） | 1412 | `38CFA81B07D9D166D08C78E3357C38555037736654BBECF24B52337EA303D62E` |
 | `autoime_words.dict.yaml` | 共享自然拼音常用词修正（如「是的」；标准读音+权重，非短码） | 1091 | `9CBC93749591567DF778B3DC9C2FFDB5179CD8AA9D51CD96662BED397C831C86` |
 | `autoime_words.schema.yaml` | 常用词修正词表部署入口（依赖方案，含拼音代数） | 967 | `D39D0CD191664EF69E833ED6A1273761277BE85E12C47ACE89C6C1F8F983AE52` |
 | `autoime_en.dict.yaml` | 中英混输别名表（字母码，提交保留大小写/空格） | 668 | `0F4FD81D0ADF12862C924C35EB31711D3B955D6DD3EF17B1A2C409E793840A4F` |
-| `autoime_en.schema.yaml` | 别名表部署入口（依赖方案，不在切换器展示） | 656 | `48E3A09E0A31A6F78581BBD70D150B7DD5D36DF834EEB175D75B46B8F4312397` |
+| `autoime_en.schema.yaml` | 别名表部署入口（依赖方案，不在切换器展示） | 806 | `E0DC97CDDA323C239E31B8CABFCDC1DF0C37034F775111EE938F6CB5D9EBE112` |
 | `custom_phrase.txt` | 用户可编辑的显式短语模板（已存在时不覆盖） | 370 | `FB897BF717E34B5B4751D73E4878A87AF133F11133ED0D349AF77A2F0D3C0EB4` |
 
 依赖方案（`autoime_terms`/`autoime_en`）的作用是让 librime 的部署器编译对应
@@ -88,11 +88,26 @@ AutoIME 复用已安装的小狼毫 0.17.4 的 `rime.dll` 与共享数据；本�
   为准。AutoIME 仅在本机调用已安装的小狼毫，不在本仓再分发这些文件。
 - 若后续改为自带共享数据，需按上述来源逐项补充许可与版本登记。
 
+## 版本 0.3.0（PLAN-078 T-01）：英文别名完整码准入
+
+`table_translator@autoime_en` 的 `enable_completion` 由 true 改为 false，依赖方案
+`autoime_en.schema.yaml` 同步关闭（部署器按该方案的 `translator` 编译 `.prism.bin`）。
+原因是补全模式会按码前缀展开别名：输入单字母 `s` 即可召回 `SQLite`，`sq`、`sql`
+同样命中，且合并排序后压过普通中文首选。关闭后别名只按完整码召回：
+`sqlite`、`ros`、`autoos`、`tsf` 不变，`s` 的首选回到「是」，`sq`/`sql`/`S`/`Sq`/`SQ`/
+`Sql` 都不再召回 `SQLite`。空库整表观测：`s` 有 2752 条候选、「是」第 1，SQLite 全表
+缺席（`shared/tests/en-admission.json`，17 例全过；PLAN-071 的 13 例与 PLAN-073 的
+61 例质量语料同时保持全过）。显式大小写触发码（`SQ`、`SQLite` 命中 `SQLite`）属于
+[PLAN-078](../../../plans/078-autoime-windows-daily-use-closeout.md) T-05，不在本条
+开关内；本阶段大写输入仍不产生候选，只是不再借小写码泄漏到别名表。
+
 ## 中英混输触发约定
 
 数字键在组合中用于选词（`menu/alternative_select_keys: "12345"`），因此别名
 码保持纯字母。默认别名例如 `ros` → `ROS 2`、`autoos` → `AutoOS`、
-`tsf` → `TSF`（见 `autoime_en.dict.yaml`）。设计要求示例中的 `ros2` 形态
+`tsf` → `TSF`（见 `autoime_en.dict.yaml`）。别名按**完整小写码**召回（PLAN-078
+T-01：`sqlite` 有效，`s`/`sq`/`sql` 留给拼音）；显式大小写触发码由 PLAN-078
+T-05 交付。设计要求示例中的 `ros2` 形态
 需要把数字纳入编码，会牺牲数字选词；本方案选择数字选词，触发条件由方案
 定义（Design 05 §5 允许）。
 

@@ -63,6 +63,12 @@ probe\build\rime_probe.exe --schema autoime_pinyin ^
                                   :: 拼音召回质量语料（PLAN-073 T-01：9 强制 +
                                   :: 36 观察 + 6 控制；scan=true 记录整表名次，
                                   :: whole-list=0 表示未召回）
+probe\build\rime_probe.exe --schema autoime_pinyin ^
+    --resources-dir ..\..\shared\resources ^
+    --cases ..\..\shared\tests\en-admission.json
+                                  :: 英文别名准入语料（PLAN-078 T-01：17 例；
+                                  :: expect_absent 断言整表缺席，大写键按生产
+                                  :: KeyRouter 的大写 keysym + Shift mask 回放）
 pwsh -NoProfile -File ime\tests\run-t04.ps1
                                   :: 部署/回退/升级/并发/延迟（T-04，~30–40s）
 pwsh -NoProfile -File ime\tests\host-acceptance.ps1

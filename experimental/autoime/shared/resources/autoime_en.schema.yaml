@@ -19,6 +19,8 @@ engine:
 
 translator:
   dictionary: autoime_en
-  enable_completion: true
+  # PLAN-078 T-01: the deployed prism keeps exact codes only, matching the main
+  # schema's table_translator@autoime_en (enable_completion: false).
+  enable_completion: false
   enable_sentence: false
   enable_user_dict: false

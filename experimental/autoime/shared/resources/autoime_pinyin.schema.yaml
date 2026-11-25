@@ -11,7 +11,7 @@ __include: luna_pinyin.schema:/
 schema:
   schema_id: autoime_pinyin
   name: AutoIME 拼音
-  version: "0.2.0"
+  version: "0.3.0"
   author:
     - AutoIME
   description: |
@@ -20,6 +20,8 @@ schema:
     项目术语、英文别名与用户短语由 AutoIME 资源目录提供。
     0.2.0（PLAN-073）：术语依赖方案补齐拼音代数，四字术语的首字母简拼
     （如 zlby/lxpy/hxck）与全简混输进入自然候选前五。
+    0.3.0（PLAN-078）：英文别名改为完整码准入，单字母与短前缀不再抢占
+    中文首选（`s` 首选「是」），完整码 `sqlite`/`ros`/`autoos` 保持有效。
   dependencies:
     - autoime_terms
     - autoime_en
@@ -92,9 +94,16 @@ autoime_words:
   initial_quality: 1.0
 
 # Original mixed English/technical aliases (AutoIME resources).
+# PLAN-078 T-01 (AUTOIME-EN-TRIGGER): completion is OFF. With completion on,
+# the table translator expanded every prefix of the alias codes, so the single
+# letter `s` recalled `SQLite` (and `sq`/`sql` recalled it too) and the alias
+# outranked the ordinary Chinese candidates. Admission is now exact-code only:
+# `sqlite`, `ros`, `autoos`, `tsf` keep working; `s`/`sq`/`sql` stay Chinese.
+# Explicit case-sensitive trigger codes (`SQ`, `SQLite`) are delivered by
+# T-05 and are not part of this switch.
 autoime_en:
   dictionary: autoime_en
-  enable_completion: true
+  enable_completion: false
   enable_sentence: false
   enable_user_dict: false
   initial_quality: 0.1
