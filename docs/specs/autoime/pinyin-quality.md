@@ -155,8 +155,9 @@ librime 1.13.1 的部署器（源码核对：`lever/deployment_tasks.cc` 的
 - 升级/回退与性能（`ime/tests/run-t04.ps1`，32 检查全过）：首次部署
   3.99 s（`autoime_deploy --latency 20`），就绪后按键到候选中位数 313 µs、
   P95 327 µs；损坏升级回滚到上一可用版本、用户短语与学习库在升级中保留、
-  双宿主并发冷启均通过。安装包 `AutoIME-Setup-x64.exe` 9,316,763 字节，
-  SHA-256 `E89BE4F6…0DCF`，staged `resources` 含新增 `autoime_words.*`。
+  双宿主并发冷启均通过。安装包 `AutoIME-Setup-x64.exe` 9,317,011 字节，
+  SHA-256 `C084638E…63AC`（`f379f58` 定稿构建），staged `resources` 含新增
+  `autoime_words.*`。
 - 宿主集中试打（记事本/Edge，V-06）：**NOT_RUN**。当前会话无管理员权限，
   无法把本构建注册/覆盖 `C:\Program Files\AutoIME`（HKLM TSF 注册），因此
   不以旧构建冒充。解锁条件：管理员会话执行 `windows/installer/dist/`
