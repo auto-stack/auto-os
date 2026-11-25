@@ -7,7 +7,7 @@ created_at: 2026-11-20
 updated_at: 2026-11-25
 plan_revision: 2
 depends_on: [PLAN-071]
-current_step: 1
+current_step: 2
 total_steps: 7
 supersedes_spec_components: []
 new_spec_components: [docs/specs/autoime/phrase-management.md]
@@ -164,9 +164,11 @@ pwsh -File experimental/autoime/manager/scripts/test.ps1 -Backend av
 
   证据（2026-11-25，提交 `d96a91d`，树 `D:/autostack/.wt/os-072/auto-os`；scratch `plan-artifacts/plan-072/t01/notes.md` sha256 `E3A9A3EC…46BA`）：现有生产 CLI 无 AV 工程入口（`auto` CLI 只有 AutoVM/Evaluator；auto-lang-ace-host 是库而非产品入口），按 §5 在 `experimental/autoime/manager/native/` 落薄启动器：发现 `src/*.at` → `assemble_stdlib_sys_inputs` → `compile_assembled_aggregates_inputs` → `PackageAvTarget::cold` → `run_platform_value_with`（`Win32PlatformIo`，19 模块），argv 即进程命令行、console 逐字节回放、`return n`/`exit(n)` 映射进程退出码，32 MiB 栈。实测（debug）：Unicode 中文/空格目录 + `甲😀乙` 读→原子写回字节一致（exit 0）；`exit3`→3；python 子进程 7 经 `spawn5` 可见；真实 `autoime_deploy.exe` 经 AV 子进程调用 exit 0（`ready:1`，独立直接运行 `median_us:326`）；改源后输出随源变化（证明执行磁盘新源）。预算：编译 ~5–7 s、运行 16–622 ms（debug 热缓存）；release/包体基线归 T-04。SDK 身份：rustc 1.98.0、auto-lang `857f4876`；随包形态固定为「预编译薄启动器 + `<install>\manager\src\*.at` 业务源 + 现有 deploy/rime.dll/data/resources」，运行期不需要 cargo/rustc。上游缺口（owner: auto-lang 972 前端）：`stdlib/ace/asm/list.at` 的 `xs[i]` 索引表达式在 packages 前端被拒（最小复现见 §10；仓库自带 `sys_d01_d06_1064::v02_d01_d02…` 同一失败）；manager 不导入 `std.list`，启动器只剔除该一模块，无旧运行时回退。
 
-- [ ] T-02 实现 Auto 短语命令和共享测试
+- [x] T-02 实现 Auto 短语命令和共享测试
 
   owner_stage=work。依赖 T-01。在新 `manager/src/` 实现 §5 业务和暂存输出，新增 AutoDown 作者源与 prepare/run/test 入口，在新版 AV 执行 V-02/V-03。错误读取不能转换为清空数据。AC-01/02。
+
+  证据（2026-11-25，提交 `035aa0b`；scratch `plan-artifacts/plan-072/t02/notes.md` sha256 `76E6B67C…AB2E`，套件日志 sha256 `A9CBF641…CEAC`）：`src/phrases.at`（解析/校验/upsert/remove/序列化/导出，纯函数）+ `src/main.at`（argv、用户目录、严格读取、暂存+FNV-1a 复核+原子替换、诊断、deploy 直连）。release 启动器（rustc 1.98.0、auto-lang `1107ce03`，sha256 `7FBA2F01…035F`）跑 `scripts/test.ps1` 的 22 例全过（2.3–5.8 s/例；一次 18.7 s 属他仓构建争用，复跑 3.57/3.68 s）。覆盖：BOM+CRLF+注释读取与保序、add 幂等/就地改权重/同码异文并存/重复键归并、remove 幂等、import 整批校验（坏权重/缺失/非 UTF-8 均拒绝且目标字节不变，退出 3/4 带行号与类型）、坏现存行拒绝写、导出 TSV、空文件/纯注释、参数校验退出 2、真实 `autoime_deploy.exe` 子进程 exit 0（冷部署 29.2 s）。写路径恒为「同目录 `.autoime-staged` → 身份复核 → replace_atomic」，失败保留旧文件；`read_bytes` Option 区分缺失/空/不可读，错误不当作空数据。修复：默认 store 复用致 `PackageAvTarget::cold` 增长到 17 s，改为每次运行独立临时 store（运行后删除），单次 ~2.5 s（assemble<10 ms、compile ~1 s、link 0.8–1.5 s）。测试作者源用 `tests/phrases.cases.json`（替代拟定的 `.case.ad`：已注册 AutoDown 配方只覆盖 avm/a2r/probe 标量，无 argv+文件+退出码配方；沿用 071 `shared/tests/cases.json` 先例，作者源/独立预期纪律不变，未来配方可直接消费）。AC-03 的 Rime 会话可见性、锁/冲突/恢复未在本任务声明，归 T-03。
 
 - [ ] T-03 接通事务部署与恢复
 
@@ -203,6 +205,12 @@ stage: new | plan_id: PLAN-072 | plan_revision: 2 | outcome: pass（可从 T-01 
 stage: work | plan_id: PLAN-072 | plan_revision: 2 | outcome: executing | worktree_path: D:/autostack/.wt/os-072/auto-os | branch: plan-072-dev | base_commit: 5eeb759 | code_commit: d96a91d | dependency_revisions: auto-lang 857f48768ceab10dd213144b2f5f9bc0ea64efcf (ACE crates path deps), rustc 1.98.0 | task_ids: T-01 done; T-02..T-05 pending | evidence: plan-artifacts/plan-072/t01/notes.md sha256 E3A9A3EC06D522D886C35E31EF1F37B76DBB6BEE02118F70A25FD4F8D54A46BA | blockers: none（named upstream gap: std.list 解析，owner auto-lang；已剔除不导入的模块） | next_responsible_role: work
 
 stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 1 | from: work | to: work | status: executing | outcome: pass | worktree: D:/autostack/.wt/os-072/auto-os | commit: d96a91d | next: work
+
+2026-11-25 T-02 完成（work 第 2 轮）。`src/phrases.at` + `src/main.at` 落 §5 业务与暂存输出；`scripts/test.ps1` + `tests/phrases.cases.json` 在 release 启动器上 22/22 过（逐例 2.3–5.8 s）。发现并修复跨运行 store 复用导致的 17 s 冷启动增长（改每运行临时 store，~2.5 s/次）。测试作者源由拟定 `.case.ad` 调整为 JSON 用例表（AutoDown 无 argv+文件+退出码配方），理由与可迁移性见 §8 T-02 证据。Rime 会话可见性与事务部署归 T-03。
+
+stage: work | plan_id: PLAN-072 | plan_revision: 2 | outcome: executing | worktree_path: D:/autostack/.wt/os-072/auto-os | branch: plan-072-dev | base_commit: 5eeb759 | code_commit: 035aa0b | dependency_revisions: auto-lang 1107ce03e7eaffd96893da9e17c01f2894e526cb (ACE crates path deps), rustc 1.98.0 | task_ids: T-01,T-02 done; T-03..T-05 pending | evidence: plan-artifacts/plan-072/t02/notes.md sha256 76E6B67CC4CDF0592972EB5A7952112F79F07235602F94644E9937D418B0AB2E; test-run-release.log sha256 A9CBF6413EA064F47898C3081476B221D1C9C8696CAE41D78C4C8A354CC7CEAC | blockers: none | next_responsible_role: work
+
+stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 2 | from: work | to: work | status: executing | outcome: pass | worktree: D:/autostack/.wt/os-072/auto-os | commit: 035aa0b | next: work
 
 ## 10. 待澄清事项
 
