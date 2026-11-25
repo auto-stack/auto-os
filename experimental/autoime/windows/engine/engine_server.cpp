@@ -645,6 +645,24 @@ int main(int argc, char** argv) {
   PrintStatus(true, deploy_ms, "");
   Touch();
 
+  // PLAN-078 follow-up: an owner started by the elevated installer must still be
+  // usable by the normal-privilege IME. The default DACL depends on the token
+  // that created the process, so grant the current user SID explicitly.
+  std::string user_sid;
+  std::string sid_error;
+  PSECURITY_DESCRIPTOR pipe_sd = nullptr;
+  SECURITY_ATTRIBUTES pipe_sa{};
+  if (autoime::CurrentUserSidString(&user_sid, &sid_error) && !user_sid.empty()) {
+    const std::wstring sddl =
+        L"D:(A;;GA;;;" + std::wstring(user_sid.begin(), user_sid.end()) + L")";
+    if (ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl.c_str(), SDDL_REVISION_1, &pipe_sd, nullptr)) {
+      pipe_sa.nLength = sizeof(pipe_sa);
+      pipe_sa.lpSecurityDescriptor = pipe_sd;
+      pipe_sa.bInheritHandle = FALSE;
+      std::fprintf(stderr, "[engine] pipe dacl user=%s\n", user_sid.c_str());
+    }
+  }
   HANDLE pipe = INVALID_HANDLE_VALUE;
   bool first = true;
   if (options.idle_exit_ms > 0) {
@@ -657,7 +675,8 @@ int main(int argc, char** argv) {
           PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT |
               PIPE_REJECT_REMOTE_CLIENTS,
           16, static_cast<DWORD>(ipc::kMaxPayload),
-          static_cast<DWORD>(ipc::kMaxPayload), 0, nullptr);
+          static_cast<DWORD>(ipc::kMaxPayload), 0,
+          pipe_sd ? &pipe_sa : nullptr);
       if (pipe == INVALID_HANDLE_VALUE) {
         std::fprintf(stderr, "ERROR CreateNamedPipe failed (GetLastError=%lu)\n",
                      GetLastError());
