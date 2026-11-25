@@ -1,8 +1,8 @@
 # AutoIME 独立建仓评估（PLAN-078 T-07）
 
-2026-11-25 · 评估记录 · r1 · 关联 [PLAN-078](../plans/078-autoime-windows-daily-use-closeout.md)、
-[Design 07](07-autoime-shared-engine.md)、
-[App 子模块工作流程](strategy/app-submodule-workflow.md)
+2026-11-25 · 评估记录 · r1 · 关联 PLAN-078（`docs/plans/archive/078-autoime-windows-daily-use-closeout.md`）、
+[Design 07](../07-autoime-shared-engine.md)、
+[App 子模块工作流程](app-submodule-workflow.md)
 
 本文只做评估与边界，不执行建仓。实际建仓（新仓名、远端、迁移时间、AutoOS 的
 固定 gitlink/装配方式）留待用户决策；本记录列出决策所需的事实和建议默认值。
@@ -96,8 +96,8 @@ AutoIME 现在位于 `auto-os/experimental/autoime/`，规模与独立性已超�
 
 | 计划 | 内容 | 归属 | 与本包接口 |
 |---|---|---|---|
-| [074](074-autoime-av-phrase-ui.md) | 图形短语/术语管理 | 输入法仓（UI 层）；若做 AutoOS 内嵌设置页则正文留在主改面仓并互链 | 复用 `manager/src/phrases.at` 与 `terms.at` 的解析/校验/写回；图形端不得自己重写文件格式或事务 |
-| [076](076-autoime-segment-selection-learning.md) | 分段选词与整词确认/撤销学习 | 输入法仓 | 复用共享引擎的 `Confirm`/`Forget` 与 `autoime_user` 学习域（Design 07 §5）；不得再开第二个可写词库所有者 |
+| PLAN-074（`docs/plans/074-autoime-av-phrase-ui.md`） | 图形短语/术语管理 | 输入法仓（UI 层）；若做 AutoOS 内嵌设置页则正文留在主改面仓并互链 | 复用 `manager/src/phrases.at` 与 `terms.at` 的解析/校验/写回；图形端不得自己重写文件格式或事务 |
+| PLAN-076（`docs/plans/076-autoime-segment-selection-learning.md`） | 分段选词与整词确认/撤销学习 | 输入法仓 | 复用共享引擎的 `Confirm`/`Forget` 与 `autoime_user` 学习域（Design 07 §5）；不得再开第二个可写词库所有者 |
 
 两计划迁移到新仓后，`docs/plans/` 编号各自独立取号；auto-os 侧保留指针行。
 

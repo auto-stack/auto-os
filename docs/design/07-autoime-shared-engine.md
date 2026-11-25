@@ -1,7 +1,7 @@
 # AutoIME 共享引擎决策记录（PLAN-078 T-02）
 
 2026-11-25 · 决策记录 · r1 · 关联 [Design 05](05-autoime-windows.md)、
-[PLAN-078](../plans/078-autoime-windows-daily-use-closeout.md)
+PLAN-078（`docs/plans/archive/078-autoime-windows-daily-use-closeout.md`）
 
 本记录固定「同一用户数据根只有一个可写词库所有者」的实现路径、进程边界、
 提交与学习确认时机、恢复与版本交接，供 T-03/T-04 实施与 T-08 复审核对。
