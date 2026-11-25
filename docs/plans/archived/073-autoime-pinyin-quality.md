@@ -330,7 +330,19 @@ AC-05 → pass；AC-01/02/03/04/07 维持 pass。归 merge（T-06）执行：①
 
 stage: review | review_scope: final | reviewer_identity: 实现会话内复审（修复复核；非独立上下文） | plan_id: PLAN-073 | plan_revision: 3 | outcome: pass | worktree_path: D:/autostack/.wt/os-073/auto-os | branch: plan-073-dev | reviewed_commit: ca3acbc | base_commit: 2beec44 | dependency_revisions: Weasel 0.17.4 / librime 1.13.1（2D8F1BC3…C45B） | spec_inputs: pinyin-quality 71983ED2… / phrase-management 13F80171… / resources README 72361E40… | acceptance_results: AC-01/02/03/04/05/07 pass | pending_closeout_gates: 安装包在 ca3acbc 重建并更新哈希；归档/清理/落地检查 | findings: REV-073-01..05 closed | evidence: 上述 grep 行号 + plan-artifacts/plan-073/review/ | next: merge
 
-stage: goal | plan_id: PLAN-073 | plan_revision: 3 | round: 7 | from: review | to: merge | status: archived | outcome: pass | worktree: D:/autostack/.wt/os-073/auto-os | commit: ca3acbc | next: merge
+stage: goal | plan_id: PLAN-073 | plan_revision: 3 | round: 7 | from: review | to: merge | status: reviewed | outcome: pass | worktree: D:/autostack/.wt/os-073/auto-os | commit: ca3acbc | next: merge
+
+### 2026-11-25 merge：T-06 合入与归档（consolidation receipt）
+
+| checkpoint | evidence |
+|---|---|
+| prepared | reviewed r3 / final pass @ `ca3acbc`；delta SD-01 add pinyin-quality、SD-02 add（r3 常用词/Shift 规则）、SD-03 modify phrase-management；delivery commit `24a5974`（reviewed 后的仅文档后裔：只改安装包身份段落，实现/依赖未变）；reviewed spec sha `71983ED2…` → delivery spec sha `C5A0AFBE…` |
+| landed | `git merge --ff-only plan-073-dev`：`2beec44 → 24a5974`，main tip == delivery commit，无 merge commit，无 rebase/哈希改写（分支本就基于 main tip） |
+| canonical_verified | main 上 `docs/specs/autoime/pinyin-quality.md`（`C5A0AFBE…`）与 `docs/specs/autoime/phrase-management.md`（`13F80171…`）与交付树逐字节一致；`shared/resources/README.md` `72361E40…`；closeout 安装包 `9,317,931 B / AAEC0E0B…`（ca3acbc 资源 + 修正 README，Inno 6.4 s 重建） |
+| archived | 本文件移至 `docs/plans/archived/073-autoime-pinyin-quality.md`，`status: archived`，T-01..T-07 全勾选（7/7）；相对链接已按新父目录重写（`../076-…`、`071-…`、`../../design/05-…`）；随 `f965f82` 落地 |
+| cleaned | 待清理回执（worktree/branch/plan-artifacts/registry） |
+
+merge 阶段测试：仅安装包重建 6.4 s（packaging；为避免与他人 cargo 测试/编译竞争，先等待约 3 分钟后执行，未启动编译器或测试套件）；复用复审/交付证据：probe 61/61、071 13/13、fixture 21/220、host 19/19、run-t04 32/32；无新增用例。
 
 ## 10. 待澄清事项
 
