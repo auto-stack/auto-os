@@ -628,6 +628,11 @@ PhraseResult ApplyPhraseFile(const std::string& request_path,
   if (RecoverPending(req.user_dir, &recovered_detail)) {
     result.recovered = true;
     result.detail = recovered_detail;
+  } else if (FileExists(Join(req.user_dir, kTxnBackup))) {
+    // R-07 repair: a backup without a journal can only be debris from a
+    // process that died before journaling; it must not leak into later runs.
+    DeleteFileW(Wide(Join(req.user_dir, kTxnBackup)).c_str());
+    diag::Event("phrase_txn", "orphan_backup_cleaned");
   }
 
   std::string current_bytes;
@@ -652,14 +657,17 @@ PhraseResult ApplyPhraseFile(const std::string& request_path,
   } else {
     DeleteFileW(Wide(backup).c_str());
   }
-  if (Env("AUTOIME_TEST_CRASH_AFTER_JOURNAL") == "1") {
-    std::_Exit(98);
-  }
   if (!WriteJournal(req.user_dir, exists)) {
     DeleteFileW(Wide(backup).c_str());
     result.code = 4;
     result.detail = "cannot write transaction journal";
     return result;
+  }
+  // R-07 repair: the seam sits AFTER the journal so the covered state is
+  // "journal written, not yet published" (a later recovery must restore the
+  // previous file and clear journal+backup).
+  if (Env("AUTOIME_TEST_CRASH_AFTER_JOURNAL") == "1") {
+    std::_Exit(98);
   }
   // From here on any failure restores the previous phrase file.
   if (!MoveFileExW(Wide(req.staged_file).c_str(),

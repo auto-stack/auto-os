@@ -33,6 +33,7 @@ use std.path.join
 use std.text.substr
 use std.conv.from_int
 use std.conv.from_u64
+use std.time.now_ms
 use app.phrases.parse_source
 use app.phrases.join_lines
 use app.phrases.take_entry_at
@@ -95,6 +96,29 @@ fn has_flag(name Str) int {
         Some(v) -> { return 1 }
         None -> { return 0 }
     }
+}
+
+fn last_arg() Str {
+    let xs = args()
+    if (xs.len() == 0) {
+        return ""
+    }
+    return nth_walk(xs, xs.len() - 1, 0)
+}
+
+/// R-05: a value-taking option in the last position has no value; callers must
+/// report usage instead of silently falling back to a default.
+fn dangling_value_flag() Str {
+    let last = last_arg()
+    if (last.len() == 0) {
+        return ""
+    }
+    if (last.clone() == "--user-data-dir") { return last }
+    if (last.clone() == "--code") { return last }
+    if (last.clone() == "--text") { return last }
+    if (last.clone() == "--weight") { return last }
+    if (last.clone() == "--file") { return last }
+    return ""
 }
 
 // ---------------------------------------------------------------------------
@@ -272,8 +296,11 @@ fn verify_body_import(entries List<Entry>, i int, count int, acc Str) Str {
 }
 
 fn txn_token(content Str) Str {
+    // R-06 repair: a per-run time nonce on top of the content hash, so two
+    // manager processes running the same command never share staging files.
     let h = byte_hash(content)
-    return from_u64(h.to(u64))
+    let t = now_ms()
+    return from_u64(h.to(u64)) + "-" + from_u64(t.to(u64))
 }
 
 fn cleanup_txn(staged Str, source Str, verify Str, req Str) int {
@@ -484,6 +511,12 @@ fn main() int {
     if (group.len() == 0) {
         return usage()
     }
+    // R-05 repair: an option that needs a value in the last position is a
+    // usage error, never a silent fallback to the default directory.
+    let dangling = dangling_value_flag()
+    if (dangling.len() > 0) {
+        return fail(2, "option " + dangling + " needs a value")
+    }
     if (group.clone() == "deploy") {
         return run_deploy()
     }
@@ -638,7 +671,13 @@ fn run_deploy() int {
     if (exists(exe.clone()) == false) {
         return fail(4, "deploy tool not found (set AUTOIME_DEPLOY_EXE)")
     }
-    let code = spawn5(exe, "", "", "", "", 120000)
+    // R-01 repair: deploy the directory the user asked for (the native tool
+    // would otherwise resolve its own default).
+    let dir = user_dir()
+    if (dir.len() == 0) {
+        return fail(4, "no user data directory (LOCALAPPDATA unset); pass --user-data-dir")
+    }
+    let code = spawn5(exe, "--user-data-dir", dir.clone(), "", "", 180000)
     if (code == 0) {
         return 0
     }

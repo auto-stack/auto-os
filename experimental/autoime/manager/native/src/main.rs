@@ -208,7 +208,7 @@ fn main() {
     // proportional to what the manager actually uses. `std.list` is excluded
     // separately below (named upstream parse defect).
     const NEEDED: &[&str] = &[
-        "bytes", "conv", "env", "path", "text", "syscommon", "sysplat_win", "file", "process",
+        "bytes", "conv", "env", "path", "text", "syscommon", "sysplat_win", "file", "process", "time",
     ];
     inputs.retain(|i| {
         if i.package != "std" {

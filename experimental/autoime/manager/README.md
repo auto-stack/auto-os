@@ -79,8 +79,9 @@ autoime_deploy.exe phrases apply --request <user-dir>/.autoime-apply-<token>.req
 ```
 
 The request is a UTF-8 `key=value` file (no shell quoting, no phrase text on
-the command line; the token is content-derived so two managers never clobber
-each other's staging files). Under the deployment lock the native tool:
+the command line; the token mixes a content hash with a per-run time nonce,
+so two managers always get their own staging files — identical retries may
+still conflict on the source check, which is the intended retry signal). Under the deployment lock the native tool:
 
 1. recovers a transaction a previous process left pending (restores the old
    phrase file, drops the compiled output, removes the journal);

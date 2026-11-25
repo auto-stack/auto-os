@@ -219,18 +219,28 @@ bool VerifyCandidates(RimeEngine* engine, const std::string& verify_file,
     for (char c : row.code) {
       engine->ProcessKey(session, static_cast<unsigned char>(c), 0);
     }
-    RimeEngine::Snapshot snap;
+    // R-02 repair: the new-session oracle must cover EVERY page of the code's
+    // candidate list, not only the visible page. librime exposes one page per
+    // context read, so walk the pages with the Page_Down keysym (the IME routes
+    // VK_NEXT to 0xff56) and collect each page's candidates.
     bool found = false;
-    if (engine->GetContext(session, &snap)) {
+    bool cancelled = false;
+    for (int page = 0; page < 20 && !cancelled; ++page) {
+      RimeEngine::Snapshot snap;
+      if (!engine->GetContext(session, &snap)) break;
       for (const std::wstring& candidate : snap.candidates) {
         if (std::getenv("AUTOIME_DEBUG_VERIFY")) {
-          std::fprintf(stderr, "verify candidate: %s\n", Utf8Of(candidate).c_str());
+          std::fprintf(stderr, "verify candidate p%d: %s\n", page,
+                       Utf8Of(candidate).c_str());
         }
         if (candidate == row.text) {
           found = true;
+          cancelled = true;
           break;
         }
       }
+      if (cancelled || snap.is_last_page) break;
+      if (!engine->ProcessKey(session, 0xff56, 0)) break;  // XK_Page_Down
     }
     engine->ClearComposition(session);
     engine->DestroySession(session);

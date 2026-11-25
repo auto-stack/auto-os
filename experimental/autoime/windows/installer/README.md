@@ -32,9 +32,10 @@ build.cmd                     :: 核对随包引擎 → 暂存 → ISCC → dist
 | `rime.dll` + `data\` | librime 1.13.1、朙月词库、stroke、代数/预设、OpenCC t2s、语言模型 essay.txt | 锁定清单（`bundle-manifest.json`，15 项） |
 | `licenses\` | 第三方声明 | `THIRD-PARTY-NOTICES.md` |
 
-明确不随带 `data/essay.txt`（可选 grammar 词频，patch 带 `?`，缺席即跳过；
-见 T-02 验证记录）。许可证：librime BSD-3-Clause；随包共享数据取自小狼毫
-（GPL-3.0）发行包原样再分发，声明见上。
+`data/essay.txt` 自 0.2.0 起随包锁定（PLAN-072 T-04 更正 071 的「不随带」）：
+用打包材料复跑冻结用例时，缺席会改变 luna 自然候选排序（`nihao`/`nh`/
+`shuruf`/`regx` 首选不再命中）；随包后 13/13 恢复。许可证：librime
+BSD-3-Clause；随包共享数据取自小狼毫（GPL-3.0）发行包原样再分发，声明见上。
 
 ## 安装形态
 

@@ -416,6 +416,13 @@ bool RimeEngine::GetContext(uintptr_t session, Snapshot* out) {
   if (begin >= total) begin = 0;
   int end = begin + page_size;
   if (end > total) end = total;
+  // R-02 repair: keep the full candidate list as well; the page slice below
+  // stays what the candidate window draws.
+  for (int i = 0; i < total && ctx.menu.candidates; ++i) {
+    out->all_candidates.push_back(ctx.menu.candidates[i].text
+                                      ? Utf8ToUtf16(ctx.menu.candidates[i].text)
+                                      : std::wstring());
+  }
   for (int i = begin; i < end && ctx.menu.candidates; ++i) {
     out->candidates.push_back(ctx.menu.candidates[i].text
                                   ? Utf8ToUtf16(ctx.menu.candidates[i].text)

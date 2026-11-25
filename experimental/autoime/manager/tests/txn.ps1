@@ -222,6 +222,12 @@ Add-Case 'T3.6-crash-before-publish-recovers' {
   $code = $LASTEXITCODE
   Remove-Item Env:AUTOIME_TEST_CRASH_AFTER_JOURNAL -ErrorAction SilentlyContinue
   if ($code -ne 98) { return "expected simulated crash 98, got $code" }
+  if (-not (Test-Path (Join-Path $user '.autoime-phrase-txn'))) {
+    return 'journal missing after crash-98 (the seam must sit after WriteJournal)'
+  }
+  if (-not (Test-Path (Join-Path $user '.autoime-phrase-backup'))) {
+    return 'backup missing after crash-98'
+  }
   $body = [System.IO.File]::ReadAllText($target, $utf8)
   if ($body -match '未发布') { return "pre-publish crash published the staged file: $body" }
   & $Exe --user-data-dir $user *> $null
@@ -376,6 +382,57 @@ Add-Case 'T3.14-broken-resources-fails' {
   $env:AUTOIME_RESOURCES_DIR = $Resources
   if ($code -ne 6) { return "expected deploy failure 6, got $code" }
   return (Assert-Equal "原词`torig`t1`n" ([System.IO.File]::ReadAllText($target, $utf8)) 'data file')
+}
+
+# --- T-3.16 present beyond the first candidate page (R-02) -------------------
+Add-Case 'T3.16-present-beyond-first-page' {
+  $seed = "同码一`tqzx`t1`n同码二`tqzx`t1`n同码三`tqzx`t1`n同码四`tqzx`t1`n同码五`tqzx`t1`n"
+  $user = New-UserDir 'samecode-present' $seed
+  $target = Join-Path $user 'custom_phrase.txt'
+  $staged = Join-Path $user 'staged.txt'
+  [System.IO.File]::WriteAllText($staged, $seed + "同码六`tqzx`t1`n", $utf8)
+  $verify = Join-Path $user 'verify.txt'
+  [System.IO.File]::WriteAllText($verify, "present`tqzx`t同码六`npresent`tqzx`t同码一`n", $utf8)
+  $req = Write-Request $user $target $false $staged $verify 3000
+  & $Exe phrases apply --request $req *> $null
+  $code = $LASTEXITCODE
+  if ($code -ne 0) { return "expected the 6th same-code text to verify, got $code" }
+  $body = [System.IO.File]::ReadAllText($target, $utf8)
+  if ($body -notmatch '同码六') { return "the 6th same-code text was not published: $body" }
+  return $null
+}
+
+# --- T-3.17 absent must mean absent from every page (R-02) -------------------
+Add-Case 'T3.17-absent-not-fooled-by-page' {
+  # 同码一 gets the lowest weight so it sorts last (page 2 with page size 5).
+  $seed = "同码二`tqzz`t10`n同码三`tqzz`t11`n同码四`tqzz`t12`n同码五`tqzz`t13`n同码六`tqzz`t14`n同码一`tqzz`t1`n"
+  $user = New-UserDir 'samecode-absent' $seed
+  $target = Join-Path $user 'custom_phrase.txt'
+  $staged = Join-Path $user 'staged.txt'
+  [System.IO.File]::WriteAllText($staged, $seed, $utf8)  # no change: 同码一 remains
+  $verify = Join-Path $user 'verify.txt'
+  [System.IO.File]::WriteAllText($verify, "absent`tqzz`t同码一`n", $utf8)
+  $req = Write-Request $user $target $false $staged $verify 3000
+  & $Exe phrases apply --request $req *> $null
+  $code = $LASTEXITCODE
+  if ($code -ne 6) { return "absent check must fail when the text is still on a later page; got $code" }
+  return (Assert-Equal $seed ([System.IO.File]::ReadAllText($target, $utf8)) 'data file after rollback')
+}
+
+# --- T-3.18 orphan backup debris is cleaned (R-07) ---------------------------
+Add-Case 'T3.18-orphan-backup-cleaned' {
+  $user = New-UserDir 'orphan-backup' "原词`torig`t1`n"
+  $target = Join-Path $user 'custom_phrase.txt'
+  [System.IO.File]::WriteAllText((Join-Path $user '.autoime-phrase-backup'), 'debris', $utf8)
+  $staged = Join-Path $user 'staged.txt'
+  [System.IO.File]::WriteAllText($staged, "原词`torig`t1`n新词`tnewb`t1`n", $utf8)
+  $verify = Join-Path $user 'verify.txt'
+  [System.IO.File]::WriteAllText($verify, "present`tnewb`t新词`n", $utf8)
+  $req = Write-Request $user $target $false $staged $verify 3000
+  & $Exe phrases apply --request $req *> $null
+  if ($LASTEXITCODE -ne 0) { return "apply failed with orphan backup: $LASTEXITCODE" }
+  if (Test-Path (Join-Path $user '.autoime-phrase-backup')) { return 'orphan backup survived a successful transaction' }
+  return $null
 }
 
 Write-Host ''

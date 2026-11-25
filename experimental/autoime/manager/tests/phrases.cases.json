@@ -288,6 +288,29 @@
       "final": [{ "path": "data/custom_phrase.txt", "text": "" }]
     },
     {
+      "id": "V-02-deploy-honours-user-dir",
+      "files": [{ "path": "data/custom_phrase.txt", "text": "高速缓存\tgaosuhuancun\t1\n" }],
+      "steps": [{ "args": ["deploy"], "exit": 0 }],
+      "final": [
+        { "path": "data/.autoime-resources", "exists": true },
+        { "path": "data/.autoime-phrase-version", "exists": true },
+        { "path": "data/custom_phrase.txt", "text": "高速缓存\tgaosuhuancun\t1\n" }
+      ]
+    },
+    {
+      "id": "V-03-dangling-option-value",
+      "files": [{ "path": "data/custom_phrase.txt", "text": "" }],
+      "steps": [
+        {
+          "args": ["phrases", "add", "--code", "abc", "--text", "x", "--user-data-dir"],
+          "no_user_dir_arg": true,
+          "exit": 2,
+          "stderr_has": ["--user-data-dir", "needs a value"]
+        }
+      ],
+      "final": [{ "path": "data/custom_phrase.txt", "text": "" }]
+    },
+    {
       "id": "V-02-usage-unknown-subcommand",
       "files": [{ "path": "data/custom_phrase.txt", "text": "" }],
       "steps": [

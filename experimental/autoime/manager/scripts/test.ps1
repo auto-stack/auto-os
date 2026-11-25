@@ -127,7 +127,9 @@ foreach ($c in $selected) {
     foreach ($step in @($c.steps)) {
       $stepIndex++
       $stepArgs = @($step.args)
-      $stepArgs += @('--user-data-dir', $dataDir)
+      if (-not ($step.PSObject.Properties.Name -contains 'no_user_dir_arg' -and $step.no_user_dir_arg)) {
+        $stepArgs += @('--user-data-dir', $dataDir)
+      }
       $tracked = Join-Path $dataDir 'custom_phrase.txt'
       $beforeHash = if (Test-Path $tracked) { (Get-FileHash $tracked -Algorithm SHA256).Hash } else { '' }
       $errFile = Join-Path $caseDir ".stderr-$stepIndex.txt"
@@ -168,6 +170,14 @@ foreach ($c in $selected) {
 
     if (-not $caseFail) {
       foreach ($f in @($c.final)) {
+        if ($f.PSObject.Properties.Name -contains 'exists') {
+          $present = Test-Path (Join-Path $caseDir $f.path)
+          if ([bool]$f.exists -ne $present) {
+            $caseFail = "final file exists=$([bool]$f.exists) mismatch: $($f.path)"
+            break
+          }
+          continue
+        }
         $got = Read-Expected $caseDir $f
         $want = $null
         if ($f.PSObject.Properties.Name -contains 'base64' -and $f.base64) { $want = [string]$f.base64 }

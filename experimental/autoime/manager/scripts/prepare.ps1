@@ -51,8 +51,11 @@ Write-Host "[prepare] rendered $manifest"
 if ($StaticCrt) {
   # Static CRT keeps the launcher dependent only on OS DLLs (verified with
   # `dumpbin /dependents`); the offline package ships no VC++ redistributable.
-  $env:RUSTFLAGS = '-C target-feature=+crt-static'
-  Write-Host '[prepare] static CRT enabled'
+  # R-03 repair: the ACE front end binds module sources recursively, so the
+  # shipped launcher reserves 32 MiB of stack (same value as the auto-os
+  # desktop host). RUSTFLAGS replaces any target config, hence both flags here.
+  $env:RUSTFLAGS = '-C target-feature=+crt-static -C link-arg=/STACK:33554432'
+  Write-Host '[prepare] static CRT + 32 MiB stack enabled'
 }
 
 $rustc = (Get-Command rustc -ErrorAction SilentlyContinue)
