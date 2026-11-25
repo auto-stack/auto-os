@@ -1,0 +1,201 @@
+---
+plan_id: PLAN-072
+status: drafting
+feature_name: AutoIME 用户短语管理与 ACE AV 实装
+author: [Codex]
+created_at: 2026-11-20
+updated_at: 2026-11-20
+plan_revision: 2
+depends_on: [PLAN-071]
+current_step: 0
+total_steps: 7
+supersedes_spec_components: []
+new_spec_components: [docs/specs/autoime/phrase-management.md]
+touched_goals: []
+---
+
+# PLAN-072 · AutoIME 用户短语管理与 ACE AV 实装
+
+## 0. 变更摘要
+
+交付用户级命令行工具 `autoime-config`，支持查看、添加、删除、导入、导出显式短语，并通过现有部署工具使修改在真实 librime 会话生效。业务源码使用普通 Auto，开发与离线发布均使用新版 ACE AV。安装包携带 AV 启动器及实际运行所需材料。命令行是本计划选定的首个产品入口，业务模块为后续图形界面提供复用基础。
+
+## 1. 目标
+
+用户安装 AutoIME 后，可添加 `zlby` →「增量编译」这样的个人短码并在编辑器中选词上屏。工具直接读写现有 `custom_phrase.txt`，兼容 069–071 产生的个人数据。默认数据目录是当前用户的 `%LOCALAPPDATA%/AutoIME/rime`，常规短语管理以用户权限运行。
+
+本计划的交付范围是短语管理及部署闭环。通用拼音词典与自然简拼排序优化、图形设置界面、TSF 全量 Auto 重写、独立引擎服务和 Linux 前端各由后续需求规划。个人显式短码的成功结果只证明个人短语功能，通用词库的 `zlby` 等现有排序边界继续单独记录。
+
+## 2. 架构方案
+
+普通 Auto CLI → Auto 短语解析/校验/变更模块 → 暂存文件 → 现有 `autoime_deploy.exe` 的事务应用入口 → 个人短语文件与 librime 部署 → 新会话候选验证。
+
+Windows TSF 文本服务、候选窗与 librime 接入复用 071 的原生实现。必要的原生增量限于文件锁、事务提交/恢复、Rime 维护和 Windows 路径边界。短语语义、命令解释与导入合并由 Auto 源实现。PowerShell/CMD 仅承担准备、构建和测试调度。
+
+AV 经 ACE 的共享源码前门及受检装配，使用已交 PackageAvTarget 等生产接口。若现有 CLI 尚未贯通应用工程，可在本仓增加只负责调用现有 ACE API 的薄启动/构建适配器，其输入是磁盘上的 Auto 工程，业务行为由 Auto 源决定。实现与验证均选择新版 ACE 路径。
+
+新版 A2R 的应用编译与发布能力由后续计划承接，成熟后消费同一份业务源和用例。本计划的开发、测试、复审与安装包验收均以 AV 为目标，A2R 状态记为后续待验证。其整条应用链能力应通过未来实跑建立，不能从少量标准库测试推断。
+
+## 3. 技术栈
+
+Auto 业务源、新版 ACE AV、`std.file/path/env/process/bytes`、现有 C++ 部署工具、librime 1.13.1、Inno Setup 6。使用 071 的共享资源与候选用例作为回归基线。
+
+主导仓为 auto-os。拟实施树 `D:/autostack/.wt/os-072/auto-os`，分支 `plan-072-dev`，执行与复审顺序复用同一树。源码根按 `AUTO_LANG_ROOT` → 同组兄弟 auto-lang → `D:/autostack/auto-lang` 解析。当前阶段无需等待 AutoUI、AGE、Linux 实测或 ACE 全语言齐平。
+
+## 4. 需求分析与背景调查
+
+2026-11-20 用户授权规划 071 的后继，并明确采用新版 ACE。随后指出 AV 有望实现，而新版 A2R 尚有较大差距，r2 据此调整为 AV 先交付。A2R 应用迁移在后续成熟后规划。本轮交付计划草案；实施角色和预算未另行指定。
+
+已读取的依据与观察如下。auto-os 规划基线为 `efcfced51b58a1174f0b4fd3c0288c589495f70e`。语言仓 git 身份读取受当前权限限制，T-01 必须记录实际 SDK 提交与构建身份。
+
+| 来源 | 已观察事实与影响 |
+|---|---|
+| [071 归档](archived/071-autoime-windows-offline-installer.md) | 代码 `9b393ac5` 已落地，独立安装包和本机安装闭环已交付；13 个共享候选用例通过。干净系统、断网、双账户和部分宿主体验仍有待测项。 |
+| [设计 05](../design/05-autoime-windows.md) | 已约定个人短语增删、重部署、用户数据保留与离线输入。当前 docs/specs 未找到 AutoIME 专属规范，本计划补具体短语管理合同。 |
+| `experimental/autoime/shared/resources/custom_phrase.txt` | UTF-8 三列 text、code、weight，以 TAB 分隔，含注释；已有「高速缓存」模板。 |
+| `experimental/autoime/shared/resources/autoime_pinyin.schema.yaml` | `custom_phrase` 使用 stabledb，精确匹配；数字键承担选词，短码采用字母。 |
+| `windows/ime/deployment.cpp`、`ime/tools/deploy_main.cpp` | 已有 Prepare/Commit/回滚和显式部署命令。资源版本相同时可早退，个人短语修改需要专门验证刷新路径；不能仅据部署命令返回 0 判定生效。 |
+| [ACE 系统库规范](../../../auto-lang/docs/specs/ace-migration/m2-stdlib-io.md) | 973+1064 已交文本读写、路径、argv、子进程与原子替换的 Windows AV/A2R 能力；read_text 失败返回空串，需防止把错误当作空文件。 |
+| `auto-lang/experimental/ace/crates/av/tests/cases/sys_d01_d06_1064.rs` | 已有共享装配、PackageAvTarget、RustTargetProvider 的源码和两端 I/O 验证路径，可复用生产 API；各能力在本工具中的组合尚待 T-01 实跑。 |
+| [1078 归档](../../../auto-lang/docs/plans/archive/1078-av-parity-baseline-and-autodown.md) | 已交普通源码 AV 前门；语言齐平后续计划仍在推进。本应用只核所需能力。 |
+
+## 5. 详细设计
+
+新增目录均位于 `experimental/autoime/`，下列路径为拟定。
+
+- `manager/pac.at`、`manager/src/main.at`、`manager/src/phrases.at` 承担入口与可复用业务逻辑。
+- `manager/scripts/prepare.ps1`、`run.ps1`、`test.ps1` 为显式准备和 AV 运行入口。具体 ACE CLI 参数在 T-01 根据现有生产 API 固定。
+- `manager/tests/phrases.case.ad` 保存共享 AutoDown 测试作者源及独立预期。应用验证由本仓执行，新增 runner 优先消费已有测试库。
+- 原生事务接入扩展 `windows/ime/tools/deploy_main.cpp`、`deployment.{h,cpp}` 及必要的 `rime_engine.{h,cpp}`。
+- `windows/installer/autoime-setup.iss` 随包加入 AV 启动器、Auto 业务源或经验证可加载的工件，以及实际需要的运行材料；更新现有 README 与共享资源说明。
+
+### AV 离线发布
+
+T-01 选择已有支持的发布形态，优先复用 AV 的工程加载与执行入口。若采用随包源码，完整携带其加载、编译与执行依赖；若采用预编译工件，验证其真实加载接口、版本匹配及能力授权。选择与依赖清单在 T-01 固定，禁止把尚未交付的独立 ABC 加载器视为现成能力。
+
+`autoime-config.exe` 可以是链接现有 ACE 库的薄原生启动器，启动时加载 Auto 管理模块并进入 AV。用户机运行只使用包内材料，按安装目录定位资源及当前用户目录定位数据。开发机仓库、Cargo/rustc、编译缓存和环境变量覆盖在发布验证时移除。记录包体增量、冷启动耗时和峰值内存，先建立实际基线。AV 仅随管理命令运行，其生命周期独立于 TSF 按键处理。
+
+### 用户入口与数据规则
+
+拟定命令如下；`--user-data-dir` 可指向隔离目录，默认使用当前用户目录。引号内中文、空格、emoji、路径必须在 AV 开发入口和安装后的管理入口保持原值。
+
+```text
+autoime-config phrases list
+autoime-config phrases add --code zlby --text "增量编译" --weight 100
+autoime-config phrases remove --code zlby --text "增量编译"
+autoime-config phrases import --file "D:/词组/个人词组.txt"
+autoime-config phrases export --file "D:/词组/备份.txt"
+autoime-config deploy
+```
+
+`add/remove/import` 在候选数据校验通过后自动应用；`deploy` 用于应用用户手工编辑。导出使用现有 TSV 格式。相同 `(code,text)` 是同一条目，add/import 更新其权重，重试幂等；同码不同文字允许共存。remove 匹配完整键，重复删除返回成功且无变更。同码内部权重语义沿用 librime。
+
+读取兼容 LF/CRLF、UTF-8 BOM、空行、注释以及合法现存条目。保留未修改行的内容与顺序；重复相同键在更新时归并为一条。新增短码为小写 ASCII 字母串，文字非空且不得含 TAB/换行/NUL，权重采用 librime 可接受的正整数字符串，数值边界由 T-01 对实际解析器确定并固定。非法编码、坏行、权限错误、重复键冲突处理均给出明确诊断；导入任一非法行时整批不应用。读取返回空串时须结合受检读取结果区分合法空文件和失败，保留原数据。资源预算超限要明确报错，禁止静默截断。
+
+### 发布、并发与恢复
+
+Auto 生成暂存的完整短语文件，并携带读取时的源版本身份。原生应用入口在同一用户目录的部署锁内复核源版本，再执行备份、发布、Rime 维护和新会话验证；若源已变化则返回冲突，由用户重读重试。锁覆盖整个应用过程，并与已有部署操作协调。原生 helper 处理 I/O 事务与引擎操作，最终候选业务内容由 Auto 生成。
+
+调用通过结构化参数与标准库进程入口完成，文件路径不拼接为 shell 命令。工具用 UTF-8/UTF-16 明确转换处理中文目录；当前原生代码的 ANSI 文件 API 接面须沿此次路径修正。导出先写同目录暂存文件再替换；写入失败保留既有导出文件。
+
+提交失败应恢复旧短语及其可用部署结果。中断恢复信息仅包含事务身份和阶段；必要的短语备份存放在用户数据目录并按事务生命周期管理。重启后的恢复入口验证新会话读到完整旧版或完整新版。部署失败、fallback、disabled、busy 和冲突均为失败或明确待重试状态，不能报作应用成功。
+
+成功定义为新引擎实例加载正确方案并可见新增短语；删除后同一合成条目消失。已打开宿主可提示“重新打开应用后生效”，提示须反映实际刷新能力。验收包括新宿主输入，避免仅在 helper 内缓存验证成功。应用活跃时若无法安全维护，返回 busy 并保留当前可用状态。
+
+列表/导出是用户显式读取产品数据；普通诊断只包含状态码、行号、阶段和数量，避免写入短语正文、短码或输入历史。真实个人词频库由 librime 管理；管理显式短语的路径不得重写学习库。
+
+### 新版运行时验收
+
+T-01 用最小 Auto 工程在新版 AV 真跑 argv→中文文件读取→条目变更→原子写入→调用现有部署工具→检查退出码及新会话候选。以一次变更 Auto 源的对照证明实际执行的是新源码，同时核对安装包形态的离线运行材料。AV 的完整业务能力仍由本探针与后续应用验收确认。
+
+现有 ACE 应用工程入口、文本处理与系统库组合若有缺口，须留下最小 AutoDown 复现、实际阶段/错误和具体 owner。编译器或标准库缺陷交 auto-lang 的对应能力计划处理，再继续本计划的依赖任务；本计划不得以旧运行时回退或用手写 Rust/C++ 业务逻辑替代验收。T-01 可立即开始，后续按实际能力通过结果推进。
+
+### 规范增量
+
+| delta_id | add/modify/retire | docs/specs 目标 | before/after rule | rationale | acceptance IDs |
+|---|---|---|---|---|---|
+| SD-01 | add | docs/specs/autoime/phrase-management.md | 从可手改 TSV 到带验证、并发冲突和部署恢复的用户短语命令；记录新版 AV 执行与离线发布合同，业务源/用例供后续后端复用 | 多个入口共享用户数据，需有单一现行规则 | AC-01–AC-05 |
+
+## 6. 测试设计
+
+以下为拟新增用例，当前均未执行。owner_stage 为 work，review 从同一树独立核对。在隔离用户目录跑新版 AV，验证外部文件、退出码与真实 Rime 候选；安装后入口复用同一份业务源与预期。保持 071 的 13 条原始用例与期望，新增个人词组用例单独执行。后续后端复用这些作者源和独立预期。
+
+| Case ID | AC | 输入与入口 | 可观察预期 |
+|---|---|---|---|
+| V-01 | AC-01 | 新版 AV prepare/run，中文带空格目录、空参数、文本「甲😀乙」；再改变源中的输出值 | argv/文件字节/退出码符合独立预期，修改源码后结果相应改变；使用的 ACE/SDK 身份可追溯 |
+| V-02 | AC-02/03 | 从 071 模板加 zlby→增量编译；再加唯一合成短语 qztest→星河测试词，修改权重、重复导入、删除 | 新会话显示目标；重复操作无重复条目，删除后唯一合成词消失；模板原词可用 |
+| V-03 | AC-02 | BOM+CRLF、注释、同码两词、含空格/emoji；分别导入坏 UTF-8、非字母码、非法权重、TAB/NUL 与不可读文件 | 合法内容往返保真；非法整批拒绝且源文件字节及候选保持原状，指出行号和错误类型 |
+| V-04 | AC-03 | 构造短语源变动但安装资源版本不变；调用公开 deploy，再启动独立 probe/新宿主 | 新源确实生效，不能被 Prepare unchanged 路径漏掉；fallback/disabled 返回失败 |
+| V-05 | AC-03 | 两个管理进程同时编辑、外部编辑发生在读取和提交之间；已有部署持锁 | 成功提交互不覆盖；陈旧版本报冲突，busy 可重试；原文件无半写入 |
+| V-06 | AC-03 | 发布前写失败、发布后引擎失败、提交中终止进程，随后重新启动管理工具 | 失败返回明确状态；恢复后读取及新会话得到完整可用版本；学习库保留 |
+| V-07 | AC-04 | 从安装包运行 AV 管理入口，移除开发环境路径/覆盖、断网，从安装目录启动；新宿主输入合成短码；再升级/卸载 | 包内 AV 与业务材料足以运行，用户权限可改短语，管理程序无需外部开发工具；升级保留个人数据，卸载默认保留数据；记录包体与冷启动/内存基线 |
+| V-08 | AC-05 | 071 冻结回放、现有 fixture、部署测试；扫描合成短语是否出现在默认诊断 | 原有输入结果与编辑行为回归通过，诊断无正文；合成短语只出现在用户请求的输出/数据中 |
+
+显式准备与测试分开。拟新增脚本入口（由 T-01/T-02 建立，当前不可视为已可运行）如下。
+
+```powershell
+pwsh -File experimental/autoime/manager/scripts/prepare.ps1
+pwsh -File experimental/autoime/manager/scripts/test.ps1 -Backend av
+```
+
+现有准备/验证入口为 `windows/ime/build.cmd`、`windows/probe/build.cmd`、`windows/ime/test.cmd`、`windows/ime/tests/run-t04.ps1`、probe 的 `--cases` 与显式路径参数。缺预构建产物时明确失败。仅本仓修改时使用已准备的 ACE 工具和应用级测试；auto-lang 的 cargo 全组测试归其实现 owner。
+
+最终同一构建集中做记事本和 Edge 的添加、应用、上屏、删除一轮实测。干净系统断网首装、双账户、AutoEdit 的 071 待测项仍需实际环境取证；各项分别记录，不以本计划自动测试代替。Linux 本轮只交共享数据/业务源，实跑状态为待后续平台验证。
+
+## 7. 验收标准
+
+| ID | owner_stage | 关闭条件 |
+|---|---|---|
+| AC-01 | work | T-01 生产链探针和完整管理业务均在新版 AV 真执行，结果符合独立预期，运行身份可追溯。 |
+| AC-02 | work | list/add/remove/import/export 支持合法历史 TSV 与 Unicode，坏输入整批拒绝，幂等行为符合 §5。 |
+| AC-03 | work | 显式短语修改/删除在独立新 Rime 会话可见；锁、冲突、忙碌、失败和中断恢复有 V-04–06 的实际结果。 |
+| AC-04 | work | AV 启动器、业务程序及所需运行材料纳入离线包，以 V-07 核对用户权限与开发环境独立性；记事本/Edge 合成词上屏通过，个人数据升级保留。干净快照等环境限制单列。 |
+| AC-05 | work | 071 冻结用例与受影响原生测试通过；默认诊断隐私和学习库保护符合 §5，更新操作文档。 |
+| AC-06 | review | 同一实施树的最终复审核对 AC-01–05 与 SD-01，已跑、待测和能力缺口分别记录。 |
+| AC-07 | merge | 落地通过复审的代码与规范源，归档及交付回执注明实际包版本和剩余环境待测。 |
+
+## 8. 执行步骤
+
+实施前，如 harness 提供原生 TODO 能力，按以下 ID 登记。主检出先提交计划与编号；实施在 §3 的同一工作树进行。
+
+- [ ] T-01 验证新版 AV 能力链与发布形态
+
+  owner_stage=work。依赖已交 071 与语言仓已交 973/1064，读上述源码和规范，固定 SDK 身份与编译参数。建立新增 manager 工程及最小探针，优先沿现有生产 CLI，必要时添加本仓薄适配器。验证 V-01 及最小真实部署调用，记录文字/数值支持范围、argv、退出码、进程权限和宿主预算，固定 AV 随包形态及依赖清单。AC-01；通过后解锁 T-02。
+
+- [ ] T-02 实现 Auto 短语命令和共享测试
+
+  owner_stage=work。依赖 T-01。在新 `manager/src/` 实现 §5 业务和暂存输出，新增 AutoDown 作者源与 prepare/run/test 入口，在新版 AV 执行 V-02/V-03。错误读取不能转换为清空数据。AC-01/02。
+
+- [ ] T-03 接通事务部署与恢复
+
+  owner_stage=work。依赖 T-02。扩展已读部署工具、部署模块及必要引擎接口，使源版本冲突校验、锁、维护、回滚在同一路径闭合；Unicode 路径覆盖到实际 Win32 I/O。执行 V-04–06 和完整 V-02，新独立会话确认修改/删除。AC-03。
+
+- [ ] T-04 打包并验证真实宿主
+
+  owner_stage=work。依赖 T-03。更新现有 Inno Setup 文件及准备脚本，加入 T-01 确认的 AV 启动器、业务程序与依赖，记录实际材料和版本；用户权限完成 V-07，记事本/Edge 集中验收。071 环境待测按实际可用环境补测。AC-04。
+
+- [ ] T-05 完成回归与现行说明
+
+  owner_stage=work。依赖 T-04。执行 V-08 和 AV 应用测试，记录实际选中用例、耗时、通过/失败/待测，更新 Windows/installer/shared README。补 SD-01 草稿，手工简拼案例以个人显式短语身份说明。AC-05。
+
+- [ ] T-06 最终复审
+
+  owner_stage=review。依赖 T-05。同一树审核实现与测试，按高风险发布路径补针对性负例，完成 AC-06，明确产品缺陷与环境待测归属。复审通过后交 merge。
+
+- [ ] T-07 合入与归档
+
+  owner_stage=merge。依赖 T-06。交付 SD-01 规范源和经复审代码，核对成品身份、归档计划、按仓库规约清理工作树。AC-07。
+
+## 9. 复审记录
+
+2026-11-20 起草。已静态核对 071 交付、当前部署实现、ACE 系统库规范及 1064 两端源码入口。未运行本计划探针或修改产品实现。Bash 取号脚本调用失败后，按本仓编号顺序在独占文件锁内核对活跃与两种归档目录，以 CreateNew 登记 072，下一编号推进至 073。
+
+历史 r1 起草采用 AV 开发、A2R 发布及双端验收；本轮用户指出 A2R 成熟度差距后，由 r2 的 §5–8 替代该合同。
+
+2026-11-20 r2 修订。当前交付与验证目标收敛为新版 AV；A2R 迁移留待后续成熟后规划。同步修改架构、发布材料、V-01/V-07、AC-01/AC-04、T-01/T-02/T-04/T-05 与 SD-01。新增 AV 随包发布形态及开发环境独立性验证，T-01 负责选择已支持的执行形态。全部任务仍未执行。
+
+stage: new | plan_id: PLAN-072 | plan_revision: 2 | outcome: pass（可从 T-01 启动，AV 完整能力与随包形态待实证） | next: work | task_ids: T-01..T-07 | acceptance_ids: AC-01..AC-07
+
+## 10. 待澄清事项
+
+当前无需用户补充产品决策。T-01 负责确认普通工程的生产运行入口和所需能力组合；如发现真实语言/库缺口，以最小复现交对应 owner，并在本计划明确阻塞任务。CLI 为本轮规划选择，图形前端可在该模块可用后承接。071 的环境待测记录以其归档为准。
