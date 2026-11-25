@@ -59,9 +59,25 @@ target_compile_definitions(autoime_deploy PRIVATE _CRT_SECURE_NO_WARNINGS
                                                UNICODE _UNICODE)
 target_link_libraries(autoime_deploy PRIVATE advapi32 user32)
 
+# PLAN-078 T-02: per-user engine owner. It owns librime and the writable user
+# dictionary; clients connect over the per-user named pipe (engine_client.h).
+add_executable(autoime_engine
+  ../engine/engine_server.cpp
+  ../engine/engine_client.cpp
+  deployment.cpp
+  diag.cpp
+  edit_model.cpp
+  rime_engine.cpp
+)
+target_compile_features(autoime_engine PRIVATE cxx_std_17)
+target_compile_definitions(autoime_engine PRIVATE _CRT_SECURE_NO_WARNINGS
+                                                 UNICODE _UNICODE)
+target_link_libraries(autoime_engine PRIVATE advapi32 user32 shell32)
+
 if(MSVC)
   target_compile_options(autoime_ime PRIVATE /W4 /permissive- /EHsc)
   target_compile_options(verify_registered PRIVATE /W4 /permissive- /EHsc /utf-8)
   target_compile_options(autoime_fixture PRIVATE /W4 /permissive- /EHsc /utf-8)
   target_compile_options(autoime_deploy PRIVATE /W4 /permissive- /EHsc /utf-8)
+  target_compile_options(autoime_engine PRIVATE /W4 /permissive- /EHsc /utf-8)
 endif()

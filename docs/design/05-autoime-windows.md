@@ -38,6 +38,14 @@ AutoIME 通过 Windows 文本服务框架（TSF）向系统注册，以 librime 
 
 实现沿用 [TSF 文本服务](../../experimental/autoime/windows/ime/textservice.cpp)、[引擎适配器](../../experimental/autoime/windows/ime/rime_engine.cpp)和[候选窗](../../experimental/autoime/windows/ime/candidate_window.cpp)。同一进程共享一次引擎初始化；每个活动编辑目标持有自己的会话。焦点离开时结束该轮组合、递增代次，释放旧引用。只有活动宿主、上下文和代次均匹配的回调可以改写正文。
 
+2026-11-25 起引擎所有权变更：多宿主实测确认用户词库 `LOCK` 与跨进程学习不可见
+（台账 `AUTOIME-LEARNING-SHARING`），Design 05 首版的「进程内引擎」只在单宿主
+成立。PLAN-078 T-02 的双进程原型已把可写词库收归每用户一个
+`autoime_engine.exe`（TSF DLL 经本机管道取候选/提交，会话仍按编辑目标隔离）。
+架构、提交确认与恢复合同见
+[共享引擎决策记录](07-autoime-shared-engine.md)；下文「同一进程共享一次引擎
+初始化」对客户端而言仍成立，客户端不再加载 `rime.dll`。
+
 快照另外携带预编辑串及其光标或选区、提交文本存在标志、选择键与显示标签。协议里分别标明引擎 UTF-8 字节偏移和 Windows UTF-16 偏移，在适配器统一转换。含 emoji 的正文和前后缀不得因索引换算而被截断。一次按键既有已提交前缀又有剩余组合时，先写入前缀一次，再在其后开启新组合。
 
 ## 4. 按键与编辑行为

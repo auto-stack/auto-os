@@ -479,3 +479,10 @@ void RimeEngine::SelectCandidate(uintptr_t session, size_t index) {
   if (api_ && session && RIME_PROVIDED(api_, select_candidate))
     api_->select_candidate(session, index);
 }
+
+bool RimeEngine::DeleteCandidateOnPage(uintptr_t session, size_t page_index) {
+  if (!api_ || !session) return false;
+  if (RIME_PROVIDED(api_, delete_candidate_on_current_page))
+    return api_->delete_candidate_on_current_page(session, page_index) != 0;
+  return false;
+}

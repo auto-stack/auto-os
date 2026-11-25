@@ -37,8 +37,9 @@ scripts/       安装/卸载脚本（UAC；安装时预部署资源）
 cd ime
 build.cmd          :: build\autoime_ime.dll + verify_registered.exe
                    :: + autoime_fixture.exe + autoime_deploy.exe
+                   :: + autoime_engine.exe（PLAN-078 T-02 每用户引擎所有者）
 cd ..\probe
-build.cmd          :: build\rime_probe.exe
+build.cmd          :: build\rime_probe.exe + build\rime_shared_probe.exe
 cd ..\manager
 pwsh -NoProfile -File scripts\prepare.ps1   :: bin\autoime-config.exe + identity（AV 启动器）
 ```
@@ -80,6 +81,11 @@ pwsh -NoProfile -File ..\manager\scripts\test.ps1
                                   :: 短语/CLI 用例（PLAN-072：26 例，含真实部署事务）
 pwsh -NoProfile -File ..\manager\tests\txn.ps1 -Exe ime\build\autoime_deploy.exe -Resources shared\resources -ManagerExe manager\bin\autoime-config.exe -Probe probe\build\rime_probe.exe -BaselineCases shared\tests\cases.json
                                   :: 短语事务集成套件（18 例：冲突/忙/崩溃恢复/校验/probe）
+probe\build\rime_shared_probe.exe --engine ime\build\autoime_engine.exe ^
+    --self probe\build\rime_shared_probe.exe --resources-dir ..\..\shared\resources
+                                  :: 共享引擎双进程用例（PLAN-078 T-02：17 项，
+                                  :: 跨进程学习/隔离/恢复/单所有者/延迟；spawn 真实
+                                  :: 引擎与子客户端，约 5–7 s，含首次部署）
 pwsh -NoProfile -File ..\manager\tests\host-textbox.ps1 -Code vhost -Text 安装包验收词
                                   :: 宿主上屏验收（真实 WinForms TSF 窗口；需先 add 该短语）
 ```

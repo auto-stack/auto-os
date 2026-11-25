@@ -93,6 +93,10 @@ class RimeEngine {
   // Selects by PAGE-LOCAL index (candidate window click).
   bool SelectCandidateOnPage(uintptr_t session, size_t page_index);
   void SelectCandidate(uintptr_t session, size_t index);
+  // Removes the user-dictionary entry behind a page candidate (PLAN-078 T-02:
+  // the compensating action when the host failed to insert an already
+  // committed text). False when librime has no such entry or API.
+  bool DeleteCandidateOnPage(uintptr_t session, size_t page_index);
 
  private:
   bool LoadDll(std::string* error);
