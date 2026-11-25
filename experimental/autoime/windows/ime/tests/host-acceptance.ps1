@@ -38,6 +38,11 @@ public static class HostAccept {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+  [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
+  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
   public delegate bool EnumProc(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
   [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
@@ -95,6 +100,40 @@ function ToggleIme {
   Tap 0x20                                                             # Space
   [HostAccept]::keybd_event(0x5B, 0, $KEYUP, [UIntPtr]::Zero)
   Start-Sleep -Milliseconds 400
+}
+# PLAN-078 T-07 safety: Windows refuses SetForegroundWindow from a background
+# process. Attach to the current foreground thread, bring the target up and
+# re-check; the caller MUST verify the foreground window before typing so keys
+# can never leak into an unrelated application.
+function Force-Foreground([IntPtr]$h) {
+  if ($h -eq [IntPtr]::Zero) { return $false }
+  $myThread = [HostAccept]::GetCurrentThreadId()
+  # Windows' foreground lock makes a single attempt unreliable; retry briefly
+  # with a fresh attach each time and re-check the actual foreground window.
+  for ($attempt = 0; $attempt -lt 6; $attempt++) {
+    if ([HostAccept]::GetForegroundWindow() -eq $h) { return $true }
+    $pidHolder = 0
+    $fgThread = [HostAccept]::GetWindowThreadProcessId([HostAccept]::GetForegroundWindow(), [ref]$pidHolder)
+    $attach = $false
+    if ($fgThread -ne 0 -and $fgThread -ne $myThread) {
+      $attach = [HostAccept]::AttachThreadInput($myThread, $fgThread, $true)
+    }
+    try {
+      if ([HostAccept]::IsIconic($h)) { [void][HostAccept]::ShowWindow($h, 9) }  # SW_RESTORE
+      [void][HostAccept]::BringWindowToTop($h)
+      [void][HostAccept]::SetForegroundWindow($h)
+    } finally {
+      if ($attach) { [void][HostAccept]::AttachThreadInput($myThread, $fgThread, $false) }
+    }
+    Start-Sleep -Milliseconds 150
+  }
+  return ([HostAccept]::GetForegroundWindow() -eq $h)
+}
+function Assert-Foreground([IntPtr]$h, [string]$what) {
+  if (Force-Foreground $h) { return $true }
+  Write-Host "[host] SAFETY: $what is not the foreground window; refusing to type"
+  Check $false "$what holds the foreground before typing"
+  return $false
 }
 function Get-ForegroundPid {
   $h = [HostAccept]::GetForegroundWindow(); $fg = 0
@@ -177,21 +216,35 @@ function Run-SelfHostedChecks {
   $form.Activate(); $box.Focus()
   for ($i = 0; $i -lt 10; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 80 }
 
+  $formHwnd = $form.Handle
+  # Every typing batch runs only while this form is the VERIFIED foreground
+  # window; otherwise keys could reach an unrelated application.
+  function Type-IntoForm([string]$code, [byte]$label, [bool]$casePreserving = $false) {
+    if (-not (Assert-Foreground $formHwnd 'self-host form')) { return $null }
+    [void]$box.Clear()
+    [void]$box.Focus()
+    [System.Windows.Forms.Application]::DoEvents()
+    if ($casePreserving) { Type-Code $code } else { Type-Letters $code }
+    Start-Sleep -Milliseconds 420
+    Tap $label
+    for ($k = 0; $k -lt 14; $k++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+    return [string]$box.Text.Trim()
+  }
+
   # Readiness + identity probe: only AutoIME commits "ros" as "ROS 2".
   $active = $false
-  for ($t = 0; $t -lt 30 -and -not $active; $t++) {
-    $box.Clear(); $box.Focus(); [System.Windows.Forms.Application]::DoEvents()
-    Type-Letters 'ros'
-    Start-Sleep -Milliseconds 350
-    Tap 0x31
-    Start-Sleep -Milliseconds 350
-    [System.Windows.Forms.Application]::DoEvents()
-    if ($box.Text.Trim() -eq $ZH_ROS) { $active = $true }
-    else { $box.Clear(); Start-Sleep -Milliseconds 250 }
-    if (($t % 5) -eq 4 -and -not $active) { ToggleIme; $form.Activate(); $box.Focus() }
+  $safe = $true
+  for ($t = 0; $t -lt 30 -and -not $active -and $safe; $t++) {
+    $got = Type-IntoForm 'ros' 0x31
+    if ($null -eq $got) { $safe = $false; break }
+    if ($got -eq $ZH_ROS) { $active = $true }
+    else {
+      $box.Clear(); Start-Sleep -Milliseconds 200
+      if (($t % 5) -eq 4) { ToggleIme; Start-Sleep -Milliseconds 200 }
+    }
   }
   Check $active 'self-host AutoIME active (probe ros -> ROS 2)'
-  if (-not $active) { $form.Close(); $form.Dispose(); return }
+  if (-not $active -or -not $safe) { $form.Close(); $form.Dispose(); return }
 
   $cases = @(
     @{ code = 'zlby'; label = 0x31; expect = '增量编译'; name = 'self-host zlby -> 增量编译' },
@@ -201,12 +254,8 @@ function Run-SelfHostedChecks {
     @{ code = 'sd'; label = 0x31; expect = '是的'; name = 'self-host sd -> 是的' }
   )
   foreach ($c in $cases) {
-    $box.Clear(); $box.Focus(); [System.Windows.Forms.Application]::DoEvents()
-    Type-Letters $c.code
-    Start-Sleep -Milliseconds 400
-    Tap ([byte]$c.label)
-    for ($k = 0; $k -lt 14; $k++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
-    $got = $box.Text.Trim()
+    $got = Type-IntoForm $c.code ([byte]$c.label)
+    if ($null -eq $got) { $safe = $false; break }
     Write-Host "[host] $($c.code) -> [$got] expected [$($c.expect)]"
     Check ($got -eq $c.expect) $c.name
   }
@@ -214,26 +263,26 @@ function Run-SelfHostedChecks {
   # PLAN-078 T-01/T-05 through the real TSF path: single-letter `s` stays
   # Chinese, `SQ` is the explicit case-sensitive trigger, `AS` is the personal
   # term seeded into this isolated profile.
-  $box.Clear(); $box.Focus(); [System.Windows.Forms.Application]::DoEvents()
-  Type-Letters 's'
-  Start-Sleep -Milliseconds 450
-  Tap 0x31
-  for ($k = 0; $k -lt 14; $k++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
-  Check ($box.Text.Trim() -eq $ZH_SHI) 'self-host s -> 是 (single letter stays Chinese)'
-  $box.Clear(); $box.Focus(); [System.Windows.Forms.Application]::DoEvents()
-  Type-Code 'SQ'
-  Start-Sleep -Milliseconds 450
-  Tap 0x31
-  for ($k = 0; $k -lt 14; $k++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
-  Write-Host "[host] SQ -> [$($box.Text.Trim())] expected [SQLite]"
-  Check ($box.Text.Trim() -eq 'SQLite') 'self-host SQ -> SQLite (explicit trigger)'
-  $box.Clear(); $box.Focus(); [System.Windows.Forms.Application]::DoEvents()
-  Type-Code 'AS'
-  Start-Sleep -Milliseconds 450
-  Tap 0x31
-  for ($k = 0; $k -lt 14; $k++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
-  Write-Host "[host] AS -> [$($box.Text.Trim())] expected [AutoScape]"
-  Check ($box.Text.Trim() -eq 'AutoScape') 'self-host AS -> AutoScape (personal term)'
+  if ($safe) {
+    $got = Type-IntoForm 's' 0x31
+    if ($null -eq $got) { $safe = $false } else {
+      Check ($got -eq $ZH_SHI) 'self-host s -> 是 (single letter stays Chinese)'
+    }
+  }
+  if ($safe) {
+    $got = Type-IntoForm 'SQ' 0x31 $true
+    if ($null -eq $got) { $safe = $false } else {
+      Write-Host "[host] SQ -> [$got] expected [SQLite]"
+      Check ($got -eq 'SQLite') 'self-host SQ -> SQLite (explicit trigger)'
+    }
+  }
+  if ($safe) {
+    $got = Type-IntoForm 'AS' 0x31 $true
+    if ($null -eq $got) { $safe = $false } else {
+      Write-Host "[host] AS -> [$got] expected [AutoScape]"
+      Check ($got -eq 'AutoScape') 'self-host AS -> AutoScape (personal term)'
+    }
+  }
 
   $before = LogCount 'shift_click_toggle'
   $symbols = @(
@@ -303,14 +352,20 @@ function Run-NotepadChecks {
 
   # Readiness + identity probe (fresh user dir: first activation deploys).
   $active = $false
-  for ($t = 0; $t -lt 40 -and -not $active; $t++) {
+  $safe = $true
+  for ($t = 0; $t -lt 40 -and -not $active -and $safe; $t++) {
+    if (-not (Assert-Foreground $hwnd 'notepad')) { $safe = $false; break }
     Clear-Notepad
     Type-Letters 'ros'
     Start-Sleep -Milliseconds 350
     Tap 0x31
     Start-Sleep -Milliseconds 350
     if ((Read-NotepadText) -eq $ZH_ROS) { $active = $true }
-    if (($t % 8) -eq 7 -and -not $active) { ToggleIme }
+    if (($t % 8) -eq 7 -and -not $active) {
+      ToggleIme
+      Start-Sleep -Milliseconds 300
+      if (-not (Assert-Foreground $hwnd 'notepad after toggle')) { $safe = $false }
+    }
   }
   Check $active 'notepad AutoIME active (probe ros -> ROS 2)'
   if (-not $active) {
@@ -319,8 +374,13 @@ function Run-NotepadChecks {
     return
   }
 
-  Clear-Notepad
   $before = LogCount 'shift_click_toggle'
+  if (-not (Assert-Foreground $hwnd 'notepad sequence start')) {
+    foreach ($procId in @($p.Id, $winPid)) { try { Stop-Process -Id $procId -Force -ErrorAction Stop } catch {} }
+    Remove-Item $file -ErrorAction SilentlyContinue
+    return
+  }
+  Clear-Notepad
   $seq = @(
     @{ code = 'zlby'; label = 0x31; expect = '增量编译' },
     @{ code = 'lxpy'; label = 0x31; expect = '离线拼音' },
@@ -330,22 +390,31 @@ function Run-NotepadChecks {
   )
   $expected = ''
   foreach ($c in $seq) {
+    if (-not (Assert-Foreground $hwnd "notepad $($c.code)")) { $safe = $false; break }
     Type-Letters $c.code
     Start-Sleep -Milliseconds 450
     Tap ([byte]$c.label)
     Start-Sleep -Milliseconds 700
     $expected += $c.expect
   }
-  Tap 0xBA -Shift:$true   # Shift+; -> ：
-  Start-Sleep -Milliseconds 800
-  $expected += '：'
+  if ($safe -and (Assert-Foreground $hwnd 'notepad shift+semicolon')) {
+    Tap 0xBA -Shift:$true   # Shift+; -> ：
+    Start-Sleep -Milliseconds 800
+    $expected += '：'
+  } else {
+    $safe = $false
+  }
   $got1 = Read-NotepadText
   Check ($got1 -eq $expected) 'notepad Shift+; commits ：'
-  Tap 0x27               # Right: collapse the Ctrl+A selection to the caret end
-  Start-Sleep -Milliseconds 150
-  Tap 0xBB -Shift:$true   # Shift+= -> +
-  Start-Sleep -Milliseconds 800
-  $expected += '+'
+  if ($safe -and (Assert-Foreground $hwnd 'notepad shift+equals')) {
+    Tap 0x27               # Right: collapse the Ctrl+A selection to the caret end
+    Start-Sleep -Milliseconds 150
+    Tap 0xBB -Shift:$true   # Shift+= -> +
+    Start-Sleep -Milliseconds 800
+    $expected += '+'
+  } else {
+    $safe = $false
+  }
   $got2 = Read-NotepadText
   Check ($got2 -eq $expected) 'notepad Shift+= commits +'
   Tap 0x27
