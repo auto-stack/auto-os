@@ -1,13 +1,13 @@
 ---
 plan_id: PLAN-072
-status: execution_done
+status: reviewed
 feature_name: AutoIME 用户短语管理与 ACE AV 实装
 author: [Codex]
 created_at: 2026-11-20
 updated_at: 2026-11-25
 plan_revision: 2
 depends_on: [PLAN-071]
-current_step: 5
+current_step: 6
 total_steps: 7
 supersedes_spec_components: []
 new_spec_components: [docs/specs/autoime/phrase-management.md]
@@ -188,7 +188,7 @@ pwsh -File experimental/autoime/manager/scripts/test.ps1 -Backend av
 
   证据（2026-11-25，提交 `6a97b32`；scratch `plan-artifacts/plan-072/t05/notes.md` sha256 `632B54C2…C681`）：V-08 四项全绿——共享冻结回放 13/13（11 首选/13 前五，与 071 一致）、原生夹具 17 用例/146 检查 + 隐私源码审计、071 部署/回退/升级/并发套件 32 检查（23.4 s），加上 AV CLI 22/22 与事务 15/15。运行期隐私扫描：add/deploy/参数错误的 stdout/stderr 与 `%TEMP%\\autoime.log` 中合成短语正文/短码出现 0 次，诊断仅阶段/状态码；学习库未改写。手工简拼：以个人显式短语登记 `zlby`→增量编译 后独立 probe rank=1（自然简拼仍不入前五，不改通用排序，已在 shared README 与 SD-01 说明）。SD-01 落地为 `docs/specs/autoime/phrase-management.md`（数据/命令/事务/刷新标记/AV 运行时/离线身份/隐私/验证边界与基线）；windows/shared/manager/installer README 同步。未测环境项：Edge 宿主、干净快照断网首装、双账户 UAC、候选窗手感。
 
-- [ ] T-06 最终复审
+- [x] T-06 最终复审
 
   owner_stage=review。依赖 T-05。同一树审核实现与测试，按高风险发布路径补针对性负例，完成 AC-06，明确产品缺陷与环境待测归属。复审通过后交 merge。
 
@@ -291,6 +291,12 @@ stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 10 | from: review | 
 stage: work | plan_id: PLAN-072 | plan_revision: 2 | outcome: pass | worktree_path: D:/autostack/.wt/os-072/auto-os | branch: plan-072-dev | base_commit: 5eeb759 | code_commit: f7527d4 | dependency_revisions: ACE auto-lang f4b9739206d65f8c71fa7224802bbbf81dfcb599 (relinked launcher); rustc 1.98.0; deploy CCD0CB7E09AA3758911E11F1620C2E075A075EF762CF5707970EF58F3193A333; launcher ACBC67745C0940D456CCE106614D1D836A9B06E8FCA9E986B313167AD6795415; installer 9CBFE087CAA5ACD1472B86F90278BD97FDC087ECE23B309B0AADC03962883CC1 9,315,763 B | task_ids: T-02..T-05 repaired; T-06 fourth review pending | findings_closed: N-04,N-05,N-06 (N-01 residual) | evidence: plan-artifacts/plan-072/repair3/notes.md sha256 0F3892C355E3DFFD691BD4E00D8DD50E06D5E3BA69CFA2C71430FB4736BE76F9; cli-suite-relative.log F38850AA584C0AF6CDF958D0939781524688772F7F46FC6C6335FA2112A89313; txn-suite.log 94475B0478F70F5B35B897BCBC3BA8F69B120A7D4DF90D24276D821A64B36B3F; baseline-071.log 89FC6E5C0D99E62FF4B719921251B3D12BD502D8AFC2AC40E6DB32BAC2246EAD; payload-probe.log 4829A23CA1D68440F334E16E9205A52F1470CD5342097043D27FD8BB6EA4B191 | blockers: none | next_responsible_role: review
 
 stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 11 | from: work | to: review | status: execution_done | outcome: pass | worktree: D:/autostack/.wt/os-072/auto-os | commit: f7527d4 | next: review
+
+2026-11-25 T-06 第四次（最后一次）最终复审：**pass**（独立上下文 review4-072；直接读码/复跑，未改实现/计划/规范）。N-04/N-05/N-06 关闭，N-01..N-03 与 R-01..R-07 维持关闭；AC-01..AC-06 均通过（AC-04 的宿主/环境腿仍单列为待测）。复审自跑：文档化相对命令三次（26/26，最长 8,350 ms）、事务 18/18（最长 6,947 ms）、071 冻结 13/13、夹具 17/146、两处 launcher `dumpbin` 栈 `0x2000000`、identity 门三种负例（篡改/漏 prepare/缺行均具名拒绝）、部署工具缺失具名错误 exit 4、故意持锁验证 exit 7 语义、stripped-env payload + 独立 probe rank=1。唯一新观察 **N-07（minor，非阻塞）**：最终包内 `resources/README.md` 仍是旧 terms 行（775/`BB08D34D` 的更正比 ISCC 晚 12 s 落盘；规范文档与功能资源均正确，不覆盖任何 AC）；若日后重打包可顺带刷新。AC-07 归 merge。
+
+stage: review | review_scope: final | reviewer_identity: independent subagent context (review4-072; code/artifacts read directly, no writes) | plan_id: PLAN-072 | plan_revision: 2 | outcome: pass | worktree_path: D:/autostack/.wt/os-072/auto-os | branch: plan-072-dev | reviewed_commit: f7527d48bed3b36032b8409168e218a48eb0fc5d | base_commit: 5eeb759 | dependency_revisions: ACE auto-lang f4b9739206d65f8c71fa7224802bbbf81dfcb599 (crates identical to 4e2fd20e); rustc 1.98.0; deploy CCD0CB7E09AA3758911E11F1620C2E075A075EF762CF5707970EF58F3193A333; launcher ACBC67745C0940D456CCE106614D1D836A9B06E8FCA9E986B313167AD6795415; installer 9CBFE087CAA5ACD1472B86F90278BD97FDC087ECE23B309B0AADC03962883CC1 9,315,763 B | spec_inputs: docs/specs/autoime/phrase-management.md sha256 292ED1FF937BAE4A1904551006242B3C34F2B43BB508DE45CC66545B36A977A0 | acceptance_results: AC-01..AC-06 pass; AC-07 merge-owned | pending_closeout_gates: T-07 merge/archive/cleanup/receipt; clean-snapshot offline install; dual-account UAC; Edge host; candidate-window feel; refreshed-package reinstall (UAC); optional N-07 repackage refresh | findings_closed: R-01..R-07, N-01..N-06 | findings_open: none blocking; N-07 minor non-blocking observation | evidence: plan-artifacts/plan-072/review4/notes.md sha256 6C3674674330C0F04362C50B93F64FB92C2CEFE7D58E6DBD69B1A216867570E3 | next: merge
+
+stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 12 | from: review | to: merge | status: reviewed | outcome: pass | worktree: D:/autostack/.wt/os-072/auto-os | commit: f7527d4 | next: merge
 
 ## 10. 待澄清事项
 
