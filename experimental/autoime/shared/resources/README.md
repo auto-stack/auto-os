@@ -35,9 +35,9 @@ BuildPrism` 用**被部署方案**的 `speller/algebra` 生成 `.prism.bin`，�
 
 实际产物对照（空用户目录、同一 rime.dll）：修复后 `autoime_terms.table.bin`
 （5848 字节）与 `autoime_terms.reverse.bin`（6928 字节）字节不变，只有
-`autoime_terms.prism.bin` 由 1340 变为 3792 字节。质量语料 52 例修复前 46 过
-（6 条强制用例未召回：`zlby`/`zengliangby`、`lxpy`/`lixianpy`、
-`hxck`/`houxck`），修复后 52 过；36 个术语观察输入全部第 1 位
+`autoime_terms.prism.bin` 由 1340 变为 3792 字节。质量语料 61 例修复前 50 过
+（11 条强制用例失败：6 条术语简拼/混输未召回、5 条「是的」输入不在前五），
+修复后 61 过；36 个术语观察输入全部第 1 位
 （`../tests/pinyin-quality.json`）。
 
 排序侧同时把术语 translator 的 `initial_quality` 从 0.2 提到 1.0：术语进入
