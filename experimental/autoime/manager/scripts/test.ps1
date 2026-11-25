@@ -116,6 +116,9 @@ foreach ($c in $selected) {
   New-Item -ItemType Directory -Force $caseDir | Out-Null
   $dataDir = Join-Path $caseDir $table.user_data_dir
   New-Item -ItemType Directory -Force $dataDir | Out-Null
+  # Isolation belt: if a command falls back to its default profile, it must
+  # fall back into this case's directory, never the real user profile.
+  $env:AUTOIME_RIME_USER_DATA_DIR = $dataDir
 
   foreach ($f in @($c.files)) { Write-CaseFile $caseDir $f }
 
@@ -194,6 +197,7 @@ foreach ($c in $selected) {
     }
   } finally {
     Pop-Location
+    Remove-Item Env:AUTOIME_RIME_USER_DATA_DIR -ErrorAction SilentlyContinue
   }
   $elapsed = [int]((Get-Date) - $started).TotalMilliseconds
   $results += [pscustomobject]@{ id = $c.id; ms = $elapsed; ok = (-not $caseFail) }

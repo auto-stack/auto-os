@@ -93,11 +93,6 @@ custom_phrase:
   enable_completion: false
   enable_sentence: false
   initial_quality: 1
-  # PLAN-072 R-02 repair: the default per-code candidate cap (5) hid same-code
-  # texts beyond the first page from both the user and the new-session oracle.
-  # The IME already routes PageUp/PageDown (key_router VK_PRIOR/VK_NEXT), so a
-  # larger cap lets every stored same-code text be reached by paging.
-  max_candidates: 50
 
 # Default digit selection labels (1-5 for a five-candidate page); the IME
 # always renders the labels reported by the engine.

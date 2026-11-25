@@ -311,6 +311,27 @@
       "final": [{ "path": "data/custom_phrase.txt", "text": "" }]
     },
     {
+      "id": "V-03-empty-user-dir-value",
+      "files": [{ "path": "data/custom_phrase.txt", "text": "" }],
+      "steps": [
+        {
+          "args": ["phrases", "add", "--code", "abc", "--text", "x", "--user-data-dir", ""],
+          "exit": 2,
+          "stderr_has": ["--user-data-dir", "needs a value"],
+          "final_unchanged": true
+        }
+      ],
+      "final": [{ "path": "data/custom_phrase.txt", "text": "" }]
+    },
+    {
+      "id": "V-02-text-equals-option-name",
+      "files": [{ "path": "data/custom_phrase.txt", "text": "" }],
+      "steps": [
+        { "args": ["phrases", "add", "--code", "abc", "--text", "--file"], "exit": 0 }
+      ],
+      "final": [{ "path": "data/custom_phrase.txt", "text": "--file\tabc\t100\n" }]
+    },
+    {
       "id": "V-02-usage-unknown-subcommand",
       "files": [{ "path": "data/custom_phrase.txt", "text": "" }],
       "steps": [

@@ -36,11 +36,6 @@ class RimeEngine {
     bool is_composing = false;
     // Candidates of the CURRENT page only, with the engine's real labels.
     std::vector<std::wstring> candidates;  // UTF-16 for GDI (current page)
-    // PLAN-072 R-02 repair: the whole candidate list for this composition, not
-    // only the current page — the phrase transaction new-session verification
-    // enumerates it (a code can have more same-code texts than one page, and
-    // "absent" must mean absent everywhere).
-    std::vector<std::wstring> all_candidates;
     std::vector<std::wstring> labels;      // parallel to candidates
     std::vector<std::wstring> comments;    // parallel to candidates
     int highlighted = 0;                   // page-relative

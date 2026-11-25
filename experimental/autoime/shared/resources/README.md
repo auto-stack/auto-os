@@ -9,7 +9,7 @@
 
 | 文件 | 作用 | 字节 | SHA-256 |
 |---|---|---|---|
-| `autoime_pinyin.schema.yaml` | 默认方案 `autoime_pinyin`（全拼/简拼/全简混输、术语、中英混输、简体输出；PLAN-072 起 `custom_phrase.max_candidates: 50`，同码多词可翻页取用） | 3328 | `0E1ECB069C4C29F2132AD9F1889EEACB96ACC3FA943352E9EDA4AE0FE87A1A5A` |
+| `autoime_pinyin.schema.yaml` | 默认方案 `autoime_pinyin`（全拼/简拼/全简混输、术语、中英混输、简体输出） | 3000 | `7012834E307DE0634F39974C235B34DBD205EC219747AD42FF35CADAE2A5CB1A` |
 | `autoime_terms.dict.yaml` | 项目术语词表（原创条目，逐字拼音码） | 779 | `9B798B3DCEC8F86672BFE8F532FFA5D35C6732905E3E2ABE7239922C399A8748` |
 | `autoime_terms.schema.yaml` | 术语表部署入口（依赖方案，不在切换器展示） | 716 | `B5B652FD70DAAF58BE8F0DEFF7FDC8197D95197A07AB31C95A055A24128BAEAA` |
 | `autoime_en.dict.yaml` | 中英混输别名表（字母码，提交保留大小写/空格） | 668 | `0F4FD81D0ADF12862C924C35EB31711D3B955D6DD3EF17B1A2C409E793840A4F` |

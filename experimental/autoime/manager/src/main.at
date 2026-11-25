@@ -98,27 +98,35 @@ fn has_flag(name Str) int {
     }
 }
 
-fn last_arg() Str {
-    let xs = args()
-    if (xs.len() == 0) {
-        return ""
-    }
-    return nth_walk(xs, xs.len() - 1, 0)
+fn is_value_opt(s Str) bool {
+    if (s == "--user-data-dir") { return true }
+    if (s == "--code") { return true }
+    if (s == "--text") { return true }
+    if (s == "--weight") { return true }
+    if (s == "--file") { return true }
+    return false
 }
 
-/// R-05: a value-taking option in the last position has no value; callers must
-/// report usage instead of silently falling back to a default.
-fn dangling_value_flag() Str {
-    let last = last_arg()
-    if (last.len() == 0) {
+/// N-02: model the option grammar as a token scan. Every value option consumes
+/// exactly the next token (even when that token looks like an option, so a
+/// phrase text such as "--file" stays legal); a missing or empty value is a
+/// usage error instead of a silent fallback to the default profile.
+fn scan_dangling(rest List<Str>) Str {
+    if (rest.len() == 0) {
         return ""
     }
-    if (last.clone() == "--user-data-dir") { return last }
-    if (last.clone() == "--code") { return last }
-    if (last.clone() == "--text") { return last }
-    if (last.clone() == "--weight") { return last }
-    if (last.clone() == "--file") { return last }
-    return ""
+    let tok = rest.remove(0)
+    if (is_value_opt(tok.clone()) == false) {
+        return scan_dangling(rest)
+    }
+    if (rest.len() == 0) {
+        return tok
+    }
+    let val = rest.remove(0)
+    if (val.len() == 0) {
+        return tok
+    }
+    return scan_dangling(rest)
 }
 
 // ---------------------------------------------------------------------------
@@ -513,7 +521,7 @@ fn main() int {
     }
     // R-05 repair: an option that needs a value in the last position is a
     // usage error, never a silent fallback to the default directory.
-    let dangling = dangling_value_flag()
+    let dangling = scan_dangling(args())
     if (dangling.len() > 0) {
         return fail(2, "option " + dangling + " needs a value")
     }
