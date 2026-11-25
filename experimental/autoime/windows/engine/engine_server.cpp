@@ -243,6 +243,17 @@ void HandleConnection(HANDLE pipe) {
           std::lock_guard<std::mutex> lock(g_engine_mutex);
           ok = g_engine.GetContext(static_cast<uintptr_t>(header.session),
                                    &snapshot);
+          if (ok) {
+            // PLAN-078 review N-05: a key-driven commit (Space/Return) has no
+            // select, so remember the composition code on every context read.
+            std::string code = snapshot.preedit_utf8;
+            code.erase(std::remove_if(code.begin(), code.end(),
+                                      [](unsigned char c) {
+                                        return c == ' ' || c == '\t';
+                                      }),
+                       code.end());
+            if (!code.empty()) last_code[header.session] = code;
+          }
         }
         if (!ok) {
           out.U64(0);
@@ -405,12 +416,19 @@ void HandleConnection(HANDLE pipe) {
             RimeEngine::Snapshot snapshot;
             if (g_engine.GetContext(scratch, &snapshot)) {
               const std::wstring target = Utf8ToWide(text);
-              for (size_t i = 0; i < snapshot.candidates.size(); ++i) {
-                if (snapshot.candidates[i] == target &&
-                    g_engine.DeleteCandidateOnPage(scratch, i)) {
-                  deleted = true;
-                  break;
+              // PLAN-078 review N-05: the confirmed entry may sit on a later
+              // page after other learning; walk the pages before giving up.
+              for (int page = 0; page < 20; ++page) {
+                for (size_t i = 0; i < snapshot.candidates.size(); ++i) {
+                  if (snapshot.candidates[i] == target &&
+                      g_engine.DeleteCandidateOnPage(scratch, i)) {
+                    deleted = true;
+                    break;
+                  }
                 }
+                if (deleted || snapshot.is_last_page) break;
+                g_engine.ProcessKey(scratch, 0xff56, 0);  // Page_Down
+                if (!g_engine.GetContext(scratch, &snapshot)) break;
               }
             }
             g_engine.DestroySession(scratch);
@@ -442,12 +460,27 @@ void HandleConnection(HANDLE pipe) {
           if (!resources.empty()) g_engine.SetPaths(resources, g_engine.user_data_dir());
           ok = g_engine.Redeploy(&deploy_error);
         }
+        // PLAN-078 review N-04: copy the deploy result under the engine lock;
+        // another connection may be inside Redeploy while this reply is built.
+        bool fallback = false;
+        bool disabled = false;
+        std::string schema;
+        std::string version;
+        std::string detail;
+        {
+          std::lock_guard<std::mutex> lock(g_engine_mutex);
+          fallback = g_engine.fallback();
+          disabled = g_engine.disabled();
+          schema = g_engine.schema();
+          version = g_engine.deployment_version();
+          detail = g_engine.deployment_detail();
+        }
         out.I32(ok ? 1 : 0);
-        out.I32(g_engine.fallback() ? 1 : 0);
-        out.I32(g_engine.disabled() ? 1 : 0);
-        out.Str(g_engine.schema());
-        out.Str(g_engine.deployment_version());
-        out.Str(g_engine.deployment_detail());
+        out.I32(fallback ? 1 : 0);
+        out.I32(disabled ? 1 : 0);
+        out.Str(schema);
+        out.Str(version);
+        out.Str(detail);
         out.Str(deploy_error);
         WriteMessage(pipe, ipc::Op::kDeploy, 0, out.data());
         break;

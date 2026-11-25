@@ -1097,7 +1097,10 @@ void CaseSupplementLearningSharedDb() {
   // cancelled composition leaves the size essentially unchanged (small
   // open/finalize churn may even shrink it through log rotation).
   CHECK(learned_delta > 500);
-  // PLAN-078 review F-05: one learned entry is ~1/10 of the ten-confirmation\n  // delta, so a 1/10 bound still catches a spurious single learn.\n  CHECK(cancel_delta < learned_delta / 10);\n  CHECK(cancel_delta < 100);
+  // PLAN-078 review F-05: one learned entry is ~1/10 of the ten-confirmation
+  // delta, so the tighter bound still catches a spurious single learn.
+  CHECK(cancel_delta < learned_delta / 10);
+  CHECK(cancel_delta < 100);
   for (int i = 0; i < 20; ++i) {
     RemoveTree(user);
     if (GetFileAttributesA(user.c_str()) == INVALID_FILE_ATTRIBUTES) break;

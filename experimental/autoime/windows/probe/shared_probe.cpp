@@ -453,14 +453,19 @@ int RunHarness(const Options& o) {
   const std::string child_json = scratch + "\\child.json";
   const std::string child2_json = scratch + "\\child2.json";
 
-  std::wstring pipe_name;
-  if (!autoime::CurrentUserPipeName(&pipe_name, &error)) {
+  // PLAN-078 review N-02: isolate the harness from the installed engine.
+  std::string instance;
+  if (!autoime::ProfileInstanceForUserDir(user_dir, &instance, &error)) {
     std::printf("ERROR %s\n", error.c_str());
+    return 2;
+  }
+  std::wstring pipe_name;
+  if (!autoime::UserPipeName(instance, &pipe_name, &error)) {
     return 2;
   }
   const std::string pipe = Utf8FromWide(pipe_name);
   const std::string engine_cmd =
-      Quote(o.engine) + " --serve --pipe " + Quote(pipe) +
+      Quote(o.engine) + " --serve --instance " + Quote(instance) + " --pipe " + Quote(pipe) +
       " --resources-dir " + Quote(o.resources_dir) + " --user-data-dir " +
       Quote(user_dir);
 
@@ -729,7 +734,7 @@ int RunHarness(const Options& o) {
       // Single owner: a second engine must refuse while this one runs.
       Child duplicate;
       const std::string dup_cmd =
-          Quote(o.engine) + " --serve --pipe " + Quote(pipe) +
+          Quote(o.engine) + " --serve --instance " + Quote(instance) + " --pipe " + Quote(pipe) +
           " --resources-dir " + Quote(o.resources_dir) + " --user-data-dir " +
           Quote(user_dir);
       const std::string dup_out = scratch + "\\dup.out.log";

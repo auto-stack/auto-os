@@ -139,11 +139,9 @@ if (Test-Path $installedRoot) {
   foreach ($name in @('autoime_ime.dll', 'autoime_engine.exe', 'autoime_deploy.exe')) {
     $installedFile = Join-Path $installedRoot $name
     $stageFile = Join-Path $stage $name
-    if ((Test-Path $installedFile) -and (Test-Path $stageFile)) {
-      $hi = (Get-FileHash $installedFile -Algorithm SHA256).Hash
-      $hs = (Get-FileHash $stageFile -Algorithm SHA256).Hash
-      Check ($hi -eq $hs) ("installed $name matches the package")
-    }
+    $hi = if (Test-Path $installedFile) { (Get-FileHash $installedFile -Algorithm SHA256).Hash } else { '' }
+    $hs = if (Test-Path $stageFile) { (Get-FileHash $stageFile -Algorithm SHA256).Hash } else { '' }
+    Check ($hi -ne '' -and $hi -eq $hs) ("installed $name matches the package")
   }
   $engineFile = Join-Path $installedRoot 'autoime_engine.exe'
   if (Test-Path $engineFile) {
