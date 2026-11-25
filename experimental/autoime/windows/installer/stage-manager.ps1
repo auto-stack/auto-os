@@ -46,6 +46,31 @@ $got = (Get-FileHash (Join-Path $Stage 'autoime-config.exe') -Algorithm SHA256).
 if ($want -ne $got) {
   throw "[stage-manager] staged launcher hash mismatch: $got != $want"
 }
+# N-06 repair: verify every source identity line against the files being
+# staged, so a source edit can never ship with a stale identity.txt.
+$listed = @{}
+foreach ($line in ($text -split "`r?`n")) {
+  if ($line -match '^source=(?<name>[^ ]+) (?<hash>[0-9A-Fa-f]{64})$') {
+    $listed[$Matches['name']] = $Matches['hash'].ToUpperInvariant()
+  }
+}
+$actual = @{}
+foreach ($source in $sources) {
+  $actual[$source.Name] = (Get-FileHash $source.FullName -Algorithm SHA256).Hash
+}
+if ($listed.Count -ne $actual.Count) {
+  throw "[stage-manager] identity lists $($listed.Count) sources but src has $($actual.Count); run manager\scripts\prepare.ps1"
+}
+foreach ($name in $actual.Keys) {
+  if (-not $listed.ContainsKey($name)) {
+    throw "[stage-manager] identity is missing source=$name; run manager\scripts\prepare.ps1"
+  }
+  if ($listed[$name] -ne $actual[$name]) {
+    throw "[stage-manager] stale identity for $name ($($listed[$name]) != $($actual[$name])); run manager\scripts\prepare.ps1"
+  }
+}
+Write-Host ("[stage-manager] source identity verified for {0} files" -f $actual.Count)
+
 if ($text -notmatch 'crt_static=1') {
   Write-Warning '[stage-manager] launcher was built with a dynamic CRT; the offline package would need the VC++ redistributable'
 }

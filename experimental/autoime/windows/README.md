@@ -46,7 +46,7 @@ pwsh -NoProfile -File scripts\prepare.ps1   :: bin\autoime-config.exe + identity
 ## 自动化验证
 
 ```cmd
-ime\test.cmd                      :: 先跑 ime\build.cmd；此后仅运行（136 checks，<0.1s）
+ime\test.cmd                      :: 先跑 ime\build.cmd；此后仅运行（146 checks，<0.1s）
 probe\build\rime_probe.exe --schema autoime_pinyin ^
     --resources-dir ..\..\shared\resources
                                   :: 方案/候选套件（T-03，10 用例，~3s）
@@ -58,9 +58,9 @@ probe\build\rime_probe.exe --schema autoime_pinyin ^
 pwsh -NoProfile -File ime\tests\run-t04.ps1
                                   :: 部署/回退/升级/并发/延迟（T-04，~30–40s）
 pwsh -NoProfile -File ..\manager\scripts\test.ps1
-                                  :: 短语/CLI 用例（PLAN-072：22 例，含真实部署事务）
+                                  :: 短语/CLI 用例（PLAN-072：26 例，含真实部署事务）
 pwsh -NoProfile -File ..\manager\tests\txn.ps1 -Exe ime\build\autoime_deploy.exe -Resources shared\resources -ManagerExe manager\bin\autoime-config.exe -Probe probe\build\rime_probe.exe -BaselineCases shared\tests\cases.json
-                                  :: 短语事务集成套件（15 例：冲突/忙/崩溃恢复/校验/probe）
+                                  :: 短语事务集成套件（18 例：冲突/忙/崩溃恢复/校验/probe）
 pwsh -NoProfile -File ..\manager\tests\host-textbox.ps1 -Code vhost -Text 安装包验收词
                                   :: 宿主上屏验收（真实 WinForms TSF 窗口；需先 add 该短语）
 ```

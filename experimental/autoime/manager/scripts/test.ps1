@@ -47,6 +47,14 @@ if (-not (Test-Path $shared)) {
   $shared = Join-Path $weasel 'data'
 }
 if (-not (Test-Path $shared)) { throw "[test] preparation missing: $shared (Rime shared data)" }
+# N-05 repair: the runner pushes into each case dir, so every external path must
+# be absolute before it reaches CreateProcess. Documented relative invocations
+# (manager/README.md, windows/README.md) now reproduce the same results.
+$Exe = (Resolve-Path $Exe).Path
+$DeployExe = (Resolve-Path $DeployExe).Path
+$Resources = (Resolve-Path $Resources).Path
+$RimeDll = (Resolve-Path $RimeDll).Path
+$shared = (Resolve-Path $shared).Path
 $env:AUTOIME_DEPLOY_EXE = $DeployExe
 $env:AUTOIME_RESOURCES_DIR = $Resources
 $env:AUTOIME_RIME_DLL = $RimeDll
@@ -138,6 +146,14 @@ foreach ($c in $selected) {
       $errFile = Join-Path $caseDir ".stderr-$stepIndex.txt"
       $stdout = & $Exe @stepArgs 2> $errFile
       $code = $LASTEXITCODE
+      # Exit 7 is the contract's retryable "deployment busy" state (a host or a
+      # concurrent deployment holds the machine-wide gate). Retry once before
+      # judging the case; a second busy result is still a failure.
+      if ($code -eq 7) {
+        Start-Sleep -Milliseconds 1500
+        $stdout = & $Exe @stepArgs 2> $errFile
+        $code = $LASTEXITCODE
+      }
       $stderr = if (Test-Path $errFile) { Get-Content $errFile -Raw -Encoding UTF8 } else { '' }
       if ($null -eq $stderr) { $stderr = '' }
 

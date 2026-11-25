@@ -63,6 +63,16 @@ if (-not $rustc) { throw '[prepare] rustc not found on PATH (explicit prerequisi
 $cargo = (Get-Command cargo -ErrorAction SilentlyContinue)
 if (-not $cargo) { throw '[prepare] cargo not found on PATH (explicit prerequisite)' }
 
+$binDir = Join-Path $manager 'bin'
+$binExe = Join-Path $binDir 'autoime-config.exe'
+$identityPath = Join-Path $binDir 'identity.txt'
+$oldHash = if (Test-Path $binExe) { (Get-FileHash $binExe -Algorithm SHA256).Hash } else { '' }
+$oldRev = ''
+if (Test-Path $identityPath) {
+  $oldText = Get-Content $identityPath -Raw
+  if ($oldText -match '(?m)^ace_rev=([0-9a-f]{40})$') { $oldRev = $Matches[1] }
+}
+
 Push-Location $native
 try {
   $cargoArgs = @('build', '--bin', 'autoime-config')
@@ -87,7 +97,12 @@ $exePath = Join-Path $bin 'autoime-config.exe'
 $hash = (Get-FileHash $exePath -Algorithm SHA256).Hash
 $bytes = (Get-Item $exePath).Length
 $rustcVersion = (& rustc --version).Trim()
-$langRev = (& git -C $langRoot rev-parse HEAD).Trim()
+$langHead = (& git -C $langRoot rev-parse HEAD).Trim()
+# The launcher is a static artifact: when cargo reuses the previously linked
+# binary (same hash), the truthful ACE revision is the one that binary was
+# built with, not whatever HEAD happens to be now. A rebuilt binary records
+# the current HEAD.
+$langRev = if ($hash -eq $oldHash -and $oldRev) { $oldRev } else { $langHead }
 
 # Durable build identity: the installer ships this file next to the sources and
 # the delivery record cites the same hash. No secrets, no phrase data.

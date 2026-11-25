@@ -326,6 +326,11 @@ fn apply_content(user_dir Str, target Str, missing int, raw Str, content Str, ve
     if (deploy.len() == 0) {
         return fail(4, "deploy tool not found (set AUTOIME_DEPLOY_EXE)")
     }
+    // N-05 repair: a stale/relative AUTOIME_DEPLOY_EXE must be a named
+    // preparation failure, not a spawn that degrades into status -1.
+    if (exists(deploy.clone()) == false) {
+        return fail(4, "deploy tool not found at the configured path (set AUTOIME_DEPLOY_EXE)")
+    }
     let token = txn_token(content.clone())
     let staged = join(user_dir.clone(), ".autoime-staged-" + token.clone() + ".txt")
     let source = join(user_dir.clone(), ".autoime-source-" + token.clone() + ".txt")

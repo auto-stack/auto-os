@@ -56,17 +56,17 @@ BSD-3-Clause；随包共享数据取自小狼毫（GPL-3.0）发行包原样再�
 
 ## 0.2.0 打包与真机验收（PLAN-072 T-04）
 
-- 包体：**9,316,442 字节**，sha256
-  `19C295E6BC2897C09E7CFA19BA086DC16CDA6AA031B1ED6EA71256DC024F21F1`
+- 包体：**9,315,763 字节**，sha256
+  `9CBFE087CAA5ACD1472B86F90278BD97FDC087ECE23B309B0AADC03962883CC1`
   （071 为 3.9 MB；增量 = 静态 CRT 启动器 + 管理器源码 + 语言模型）。
-- 管理器：`autoime-config.exe`（静态 CRT，13,563,904 字节，sha256
-  `3F717E6C…5A6673`）+ `manager\src\{main,phrases}.at` +
+- 管理器：`autoime-config.exe`（静态 CRT，13,563,904 字节，32 MiB 栈，sha256
+  `ACBC6774…95415`）+ `manager\src\{main,phrases}.at` +
   `manager\identity.txt`；打包前按 identity 复核启动器哈希。
 - 真机闭环（本机，管理员静默安装）：升级 071 0.1.0 → 0.2.0、TSF 注册校验
   通过、普通用户用安装后的管理器 add/list/remove 成功、独立 probe 在安装
   材料上看到新词（rank=1）、真实窗口输入 `vhost`+`1` 上屏合成词、卸载保留
   个人数据、重装恢复交付状态。
-- 基线（安装后的启动器，清理开发环境变量；随机器负载有波动）：冷加词约 5–7 s / 峰值
+- 基线（安装后的启动器，清理开发环境变量；实测与负载）：冷加词 4.7–5.0 s（负载下 7.3 s 记录）/ 峰值
   54.6 MB；热列表 1,487 ms / 56.0 MB；deploy 快路径 2,696 ms / 52.9 MB。
 - 已知：活宿主映射的 `autoime_ime.dll`/`rime.dll` 在卸载/重装时会保持占用
   （071 记录）；`rime.dll` 用 `restartreplace`，锁定文件的替换排到重启。
