@@ -7,7 +7,7 @@ created_at: 2026-11-20
 updated_at: 2026-11-25
 plan_revision: 2
 depends_on: [PLAN-071]
-current_step: 3
+current_step: 4
 total_steps: 7
 supersedes_spec_components: []
 new_spec_components: [docs/specs/autoime/phrase-management.md]
@@ -176,9 +176,11 @@ pwsh -File experimental/autoime/manager/scripts/test.ps1 -Backend av
 
   证据（2026-11-25，提交 `85a775a`；scratch `plan-artifacts/plan-072/t03/notes.md` sha256 `CD866ABA…FA41`，CLI 日志 `891BDED1…B62D7`，事务日志 `5EB838EF…C21B6`）：Auto 侧改为「暂存完整文件 + 精确源快照 + 校验请求 + 内容哈希 token 文件名」，以 UTF-8 key/value 请求文件调用 `autoime_deploy.exe phrases apply --request`（短语正文不进命令行）；原生侧在部署锁内完成崩溃恢复 → 源字节复核（失配 exit 5）→ 备份+日志 → 原子发布 → 同一锁内 Rime 维护 → **新会话候选核验**（新增/导入 present、删除 absent）→ 提交或回滚（恢复旧文件、丢弃编译产物，exit 6）；忙时 exit 7。部署标记同时覆盖资源 digest 与短语文件身份，短语改动不会再被 unchanged 快路径漏掉（V-04）；路径 API 全部改 UTF-16（CreateFileW/MoveFileExW/LoadLibraryW/_wfopen/FindFirstFileW/CreateDirectoryW/宽字符环境变量）。两套套件全绿：CLI 22/22（mutating 全走真实事务+维护+核验，1.5–8 s/例）；事务 15/15（冲突/并发/忙/两处崩溃恢复/呈现与消失核验/校验失败回滚/Unicode 用户目录/学习库保留/坏资源失败/独立 probe 进程 rank=1/071 冻结 13 例回归；0.01–6.5 s/例）。V-04 另行实测：手工编辑 + 公开 deploy（资源版本不变，`copied=1`）后独立 probe 见 rank=1，再跑一次 `unchanged=1`/438 ms。修复：Trim 未去 \n 致快路径失效（4.5 s→438 ms）；资源失败落到 Luna 却未置 fallback（曾误报成功）。AC-04（打包/宿主）与 SD-01 仍归 T-04/T-05。
 
-- [ ] T-04 打包并验证真实宿主
+- [x] T-04 打包并验证真实宿主
 
   owner_stage=work。依赖 T-03。更新现有 Inno Setup 文件及准备脚本，加入 T-01 确认的 AV 启动器、业务程序与依赖，记录实际材料和版本；用户权限完成 V-07，记事本/Edge 集中验收。071 环境待测按实际可用环境补测。AC-04。
+
+  证据（2026-11-25，提交 `67c67a6`；scratch `plan-artifacts/plan-072/t04/notes.md` sha256 `A58331C0…1F3C`）：安装包 0.2.0 = **9,313,651 字节**、sha256 `63F0F5E6…6DBC`；新增静态 CRT 启动器（13,563,904 字节，仅依赖 OS DLL）、`manager\src\{main,phrases}.at` 与 `manager\identity.txt`（启动器/ACE/源码哈希，打包前核对）；`stage-manager.ps1` 缺产物或哈希不符即命名失败。随包清单由 14 项增至 **15 项**（补 `data/essay.txt`，见下）。真机：静默管理员安装/升级 071→0.2.0 成功、TSF 注册校验通过；普通用户用安装后的 `autoime-config.exe` 对真实用户目录 add/list/remove 成功（add 4.9 s）；独立 probe 在安装材料上 rank=1；真实应用窗口（Win11 记事本为打包应用、窗口类不可达，改用 WinForms 文本框这一普通 TSF 客户端）输入 `vhost`+`1` 上屏「安装包验收词」；卸载保留个人数据，重装恢复交付。基线：冷加词 4,994 ms/峰值 54.6 MB，热列表 1,487 ms/56.0 MB，deploy 2,696 ms/52.9 MB。清理全部 `AUTOIME_*`/`AUTO_LANG_ROOT`、PATH 仅 system32、工作目录 %TEMP% 下仍可运行。发现并修复：①071 排除 `essay.txt` 会使打包材料的 luna 自然候选排序改变（`nihao`/`nh`/`shuruf`/`regx` 失败，`nihao` 上屏「㘈㘪」），纳入锁定后 13/13 恢复；②活宿主映射 `rime.dll` 时 Inno 重装 `DeleteFile code 5` 中止，改 `restartreplace` 后成功（锁定文件替换排到重启）。环境待测单列：干净快照断网首装、双账户 UAC 肩越、Edge 宿主与候选窗手感清单。
 
 - [ ] T-05 完成回归与现行说明
 
@@ -219,6 +221,12 @@ stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 2 | from: work | to:
 stage: work | plan_id: PLAN-072 | plan_revision: 2 | outcome: executing | worktree_path: D:/autostack/.wt/os-072/auto-os | branch: plan-072-dev | base_commit: 5eeb759 | code_commit: 85a775a | dependency_revisions: launcher built against ACE auto-lang 1107ce03e7eaffd96893da9e17c01f2894e526cb (checkout HEAD moved to 4d41a9b56e7f9f6ebdceda15f6ba837c82f9b5d9 during the task); rustc 1.98.0 | task_ids: T-01..T-03 done; T-04,T-05 pending | evidence: plan-artifacts/plan-072/t03/notes.md sha256 CD866ABAB0E7D9E14FA9EA22512EA430F45705B396CDC09F9CF3BD693A51FA41; cli-suite.log sha256 891BDED134AA3ED1AED0880848C28C3BD51031AB51911AE08F285A06C93B62D7; txn-suite.log sha256 5EB838EF8318ACAB93B105DC3A09B38989095EA2FA5FC8524BE25B21F30C21B6 | blockers: none | next_responsible_role: work
 
 stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 3 | from: work | to: work | status: executing | outcome: pass | worktree: D:/autostack/.wt/os-072/auto-os | commit: 85a775a | next: work
+
+2026-11-25 T-04 完成（work 第 4 轮）。离线包 0.2.0 纳入 AV 管理器（静态 CRT 启动器 + Auto 源 + 身份），15 项锁定随包材料；真机完成升级/注册校验/普通用户改短语/独立 probe/真实窗口上屏/卸载保留/重装；基线已记录。修复 071 的 essay.txt 缺口（候选排序）与 rime.dll 占用导致的重装中止。AC-04 的宿主腿用真实 WinForms TSF 客户端完成，Edge 与干净快照/双账户列为环境待测。
+
+stage: work | plan_id: PLAN-072 | plan_revision: 2 | outcome: executing | worktree_path: D:/autostack/.wt/os-072/auto-os | branch: plan-072-dev | base_commit: 5eeb759 | code_commit: 67c67a6 | dependency_revisions: launcher built against ACE auto-lang 7d197e667ccbec640ed08af0a888434eb2617fe0; rustc 1.98.0 | task_ids: T-01..T-04 done; T-05 pending | evidence: plan-artifacts/plan-072/t04/notes.md sha256 A58331C058F7206A073612C7324FC644BAB9C4CDF439A562F4E62070E5971F3C; package sha256 63F0F5E63AE6A0434C1F5876F6A51C58D96D1DA22EA559E12D9D5B61D1BD6DBC; probe-packaged.log sha256 F00EEAC9EE8033755535308FC68FD4393E2C40C7588EB599D83352D145D304E3 | blockers: none | next_responsible_role: work
+
+stage: goal | plan_id: PLAN-072 | plan_revision: 2 | round: 4 | from: work | to: work | status: executing | outcome: pass | worktree: D:/autostack/.wt/os-072/auto-os | commit: 67c67a6 | next: work
 
 ## 10. 待澄清事项
 
