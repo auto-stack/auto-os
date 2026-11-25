@@ -344,6 +344,18 @@ stage: goal | plan_id: PLAN-073 | plan_revision: 3 | round: 7 | from: review | t
 
 merge 阶段测试：仅安装包重建 6.4 s（packaging；为避免与他人 cargo 测试/编译竞争，先等待约 3 分钟后执行，未启动编译器或测试套件）；复用复审/交付证据：probe 61/61、071 13/13、fixture 21/220、host 19/19、run-t04 32/32；无新增用例。
 
+### 2026-11-25 merge 收尾：cleaned
+
+| checkpoint | evidence |
+|---|---|
+| cleaned | ① 移除前 fresh `wt-guard.ps1`：clean（0 reparse point）；② worktree `D:/autostack/.wt/os-073/auto-os`（HEAD `24a5974`，已落地 main）移除成功；③ 分支 `plan-073-dev` 删除（was `24a5974`）；④ 组目录 `D:/autostack/.wt/os-073` 空目录删除；⑤ `plan-artifacts/plan-073` 整目录删除：**2,353 files / 971,402,334 bytes**（probe 用户目录、librime 源码副本、安装包 stage/dist、日志；证据已折叠入本计划）；⑥ registry `.retention/policy.json` 刷新为 deleted-at-merge、无 holds |
+
+landing checks：main tip `24a5974`（其后仅本计划 bookkeeping commits）；`docs/specs/autoime/pinyin-quality.md` 与 `phrase-management.md` 在 main 且与交付树一致；主检出其余未提交 docs 属其他会话 WIP，未触碰。build intermediates 随工作树删除，不回收。
+
+deployment observation（landing ≠ deployment）：本机已安装 AutoIME `autoime_ime.dll` `736895A6…` 与本交付代码一致（`24a5974` 为 doc-only 后裔，未改 DLL）；已装 `%ProgramFiles%\AutoIME\resources\README.md` 仍为修正前文本，closeout 包 `9,317,931 B / AAEC0E0B…` 已修正但未重装——只影响随包说明文本，不影响输入行为；如需刷新宿主资源，管理员重装 closeout 包即可，不属本次交付门。
+
+无 artifact holds。保留观察项：记事本连续两次独立标点提交顺序不稳定；Edge/VS Code 宿主未复验（见 §9/§10）。
+
 ## 10. 待澄清事项
 
 T-01 负责关闭根因不确定性，无需等待 072。若 072 同期改部署工具或安装脚本，执行者先核其交付身份，并串行合并共享文件。更换通用词库或加入语言模型属于后续产品决策。
