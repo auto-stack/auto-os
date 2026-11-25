@@ -118,7 +118,7 @@ T-01 用最小 Auto 工程在新版 AV 真跑 argv→中文文件读取→条目
 
 ## 6. 测试设计
 
-以下为拟新增用例，当前均未执行。owner_stage 为 work，review 从同一树独立核对。在隔离用户目录跑新版 AV，验证外部文件、退出码与真实 Rime 候选；安装后入口复用同一份业务源与预期。保持 071 的 13 条原始用例与期望，新增个人词组用例单独执行。后续后端复用这些作者源和独立预期。
+以下用例已于 2026-11-25 全部执行（V-01 T-01；V-02/V-03 T-02/V-03；V-04..V-06 T-03；V-07 T-04；V-08 T-05），逐项结果见 §8/§9 与 `plan-artifacts/plan-072/`。owner_stage 为 work，review 从同一树独立核对。在隔离用户目录跑新版 AV，验证外部文件、退出码与真实 Rime 候选；安装后入口复用同一份业务源与预期。保持 071 的 13 条原始用例与期望，新增个人词组用例单独执行。后续后端复用这些作者源和独立预期。
 
 | Case ID | AC | 输入与入口 | 可观察预期 |
 |---|---|---|---|
@@ -182,9 +182,11 @@ pwsh -File experimental/autoime/manager/scripts/test.ps1 -Backend av
 
   证据（2026-11-25，提交 `67c67a6`；scratch `plan-artifacts/plan-072/t04/notes.md` sha256 `A58331C0…1F3C`）：安装包 0.2.0 = **9,313,651 字节**、sha256 `63F0F5E6…6DBC`；新增静态 CRT 启动器（13,563,904 字节，仅依赖 OS DLL）、`manager\src\{main,phrases}.at` 与 `manager\identity.txt`（启动器/ACE/源码哈希，打包前核对）；`stage-manager.ps1` 缺产物或哈希不符即命名失败。随包清单由 14 项增至 **15 项**（补 `data/essay.txt`，见下）。真机：静默管理员安装/升级 071→0.2.0 成功、TSF 注册校验通过；普通用户用安装后的 `autoime-config.exe` 对真实用户目录 add/list/remove 成功（add 4.9 s）；独立 probe 在安装材料上 rank=1；真实应用窗口（Win11 记事本为打包应用、窗口类不可达，改用 WinForms 文本框这一普通 TSF 客户端）输入 `vhost`+`1` 上屏「安装包验收词」；卸载保留个人数据，重装恢复交付。基线：冷加词 4,994 ms/峰值 54.6 MB，热列表 1,487 ms/56.0 MB，deploy 2,696 ms/52.9 MB。清理全部 `AUTOIME_*`/`AUTO_LANG_ROOT`、PATH 仅 system32、工作目录 %TEMP% 下仍可运行。发现并修复：①071 排除 `essay.txt` 会使打包材料的 luna 自然候选排序改变（`nihao`/`nh`/`shuruf`/`regx` 失败，`nihao` 上屏「㘈㘪」），纳入锁定后 13/13 恢复；②活宿主映射 `rime.dll` 时 Inno 重装 `DeleteFile code 5` 中止，改 `restartreplace` 后成功（锁定文件替换排到重启）。环境待测单列：干净快照断网首装、双账户 UAC 肩越、Edge 宿主与候选窗手感清单。
 
-- [ ] T-05 完成回归与现行说明
+- [x] T-05 完成回归与现行说明
 
   owner_stage=work。依赖 T-04。执行 V-08 和 AV 应用测试，记录实际选中用例、耗时、通过/失败/待测，更新 Windows/installer/shared README。补 SD-01 草稿，手工简拼案例以个人显式短语身份说明。AC-05。
+
+  证据（2026-11-25，提交 `6a97b32`；scratch `plan-artifacts/plan-072/t05/notes.md` sha256 `632B54C2…C681`）：V-08 四项全绿——共享冻结回放 13/13（11 首选/13 前五，与 071 一致）、原生夹具 17 用例/146 检查 + 隐私源码审计、071 部署/回退/升级/并发套件 32 检查（23.4 s），加上 AV CLI 22/22 与事务 15/15。运行期隐私扫描：add/deploy/参数错误的 stdout/stderr 与 `%TEMP%\\autoime.log` 中合成短语正文/短码出现 0 次，诊断仅阶段/状态码；学习库未改写。手工简拼：以个人显式短语登记 `zlby`→增量编译 后独立 probe rank=1（自然简拼仍不入前五，不改通用排序，已在 shared README 与 SD-01 说明）。SD-01 落地为 `docs/specs/autoime/phrase-management.md`（数据/命令/事务/刷新标记/AV 运行时/离线身份/隐私/验证边界与基线）；windows/shared/manager/installer README 同步。未测环境项：Edge 宿主、干净快照断网首装、双账户 UAC、候选窗手感。
 
 - [ ] T-06 最终复审
 
