@@ -97,7 +97,7 @@ T-02 用两个真实进程、同一临时数据根、双向学习和持久化做
 | V-06 | 复用原生 fixture，添加候选矩形/标签映射及页版本反例。实际窗口验浅/深背景、长术语、窄窗口、边缘、多 DPI、翻页、数字/鼠标、点击预编辑或空白时保持焦点 | AC-05 |
 | V-07 | `windows/installer/build.cmd` 打包。`windows/ime/tests/run-t04.ps1` 的部署/回退与延迟路径扩充为新运行拓扑。干净断网 Win11 x64 测冷装、正常使用、旧版升级及重装，双宿主新组合学习一致，核对工件 SHA | AC-06 |
 
-**V-07 结果（2026-11-25，交付包 `98C8E8E4…`，已安装 DLL `F89B06A3…`、引擎 `126CA155…`、部署工具 `DA465AE2…`，三者与包内逐字节一致）**：真实宿主（记事本/浏览器/DSH）打字/候选窗/双宿主检查于 20:30 在上一对构建（DLL `3BE9B85F…` + 17:16 引擎）上由用户确认通过；交付配对的 3 项复确认（`ros`→ROS 2、`SQ`+`1`→SQLite、任务栏橙色 A）于 2026-11-25 22:2x 由用户在已安装包 `9CC83C36…`（DLL `F89B06A3…`、引擎 `8E5A5692…`）上确认通过。记录如下：——`ros`→ROS 2、`autoos`→AutoOS、`tsf`→TSF，`zlby`/`lxpy`/`hxck` 简拼命中，`shide`/`sd`→是的，`s`→首选「是」，`SQ`→SQLite 且 `Sq`/`sq` 不触发，`AS`→AutoScape（个人术语），Shift+`;`/`=` 符号与模式不切换，候选窗横排/2 px 圆角蓝框/`#E8F0FA` 淡蓝底、点击与数字选同一项，双宿主学习一致。反馈修复累计：候选框圆角与 2 px 边框、符号后光标、单候选数字选词（`SQ`+`1` 不再变 `SQ1`）、每用户语言配置补写后任务栏显示橙色 A（根因：任务栏徽标读 HKCU `CTF\\TIP` 语言配置，之前只有 HKLM 一份）。升级/重装保留用户数据与 `custom_phrase.txt` 哈希，`verify_registered` 退出 0。
+**V-07 结果（2026-11-25，交付包 `9CC83C36…`，已安装 DLL `F89B06A3…`、引擎 `8E5A5692…`、部署工具 `DA465AE2…`，三者与包内逐字节一致）**：真实宿主（记事本/浏览器/DSH）打字/候选窗/双宿主检查于 20:30 在上一对构建（DLL `3BE9B85F…` + 17:16 引擎）上由用户确认通过；交付配对的 3 项复确认（`ros`→ROS 2、`SQ`+`1`→SQLite、任务栏橙色 A）于 2026-11-25 22:19 由用户在已安装包 `9CC83C36…`（DLL `F89B06A3…`、引擎 `8E5A5692…`）上确认通过。记录如下：——`ros`→ROS 2、`autoos`→AutoOS、`tsf`→TSF，`zlby`/`lxpy`/`hxck` 简拼命中，`shide`/`sd`→是的，`s`→首选「是」，`SQ`→SQLite 且 `Sq`/`sq` 不触发，`AS`→AutoScape（个人术语），Shift+`;`/`=` 符号与模式不切换，候选窗横排/2 px 圆角蓝框/`#E8F0FA` 淡蓝底、点击与数字选同一项，双宿主学习一致。反馈修复累计：候选框圆角与 2 px 边框、符号后光标、单候选数字选词（`SQ`+`1` 不再变 `SQ1`）、每用户语言配置补写后任务栏显示橙色 A（根因：任务栏徽标读 HKCU `CTF\\TIP` 语言配置，之前只有 HKLM 一份）。升级/重装保留用户数据与 `custom_phrase.txt` 哈希，`verify_registered` 退出 0。
 
 `run-t04.ps1` 现有就绪态 P95 低于 10 ms 的检查继续保留。新增 IPC 或进程转发时，另以同机预热的实际按键到候选快照完整路径测试 P95 低于 10 ms，记录冷启和故障等待上限，区分渲染/屏幕延迟。准备依赖沿现有 `windows/ime/build.cmd`、`windows/probe/build.cmd` 和 `manager/scripts/prepare.ps1`。
 
@@ -195,7 +195,7 @@ T-02 用两个真实进程、同一临时数据根、双向学习和持久化做
   owner_stage=work，依赖 T-03–06。在 `windows/installer/` 更新包清单、版本和交付说明，跑 V-07 并完成双宿主最终走查。准备 SD-01–03 和独立建仓评估。AC-06。
 
   [✅ 已完成] 打包、真实升级、迁移评估与真实宿主走查均已完成（V-07 结果见 §6）。
-  - 包：`autoime-setup.iss` 版本 0.3.2，payload 增加 `autoime_engine.exe`（`restartreplace` 仅作回退；安装/升级在替换前先 `taskkill` 停止旧所有者，`run-t07` 校验已安装 DLL/引擎/部署工具与包内逐字节一致）；`build.cmd` 暂存引擎、`install.cmd` 复制、`uninstall.cmd` 先停所有者再清理引擎/管理器。**最终包**（交付基线）`windows/installer/dist/AutoIME-Setup-x64.exe`，SHA-256 `98C8E8E457F191D4CD98701CADABEFC738A266CF5FA155DD8F62A5B81C65C6B4`（9,434,363 字节），已安装 `autoime_ime.dll` SHA-256 `F89B06A33EA4E0ABE461234FD3AD21928AA6B4F82D47A4CDB9748B24B5E6D09E`、`autoime_engine.exe` `126CA155…`、`autoime_deploy.exe` `DA465AE2…`（三者均与包内逐字节一致；`run-t07` 27/27）（此前迭代包 `D8ACF9C3…`/`A3A2FE89…`/`ADA0E251…` 仅用于过程验证）。
+  - 包：`autoime-setup.iss` 版本 0.3.2，payload 增加 `autoime_engine.exe`（`restartreplace` 仅作回退；安装/升级在替换前先 `taskkill` 停止旧所有者，`run-t07` 校验已安装 DLL/引擎/部署工具与包内逐字节一致）；`build.cmd` 暂存引擎、`install.cmd` 复制、`uninstall.cmd` 先停所有者再清理引擎/管理器。**最终包**（交付基线）`windows/installer/dist/AutoIME-Setup-x64.exe`，SHA-256 `9CC83C3648255724DE08260825F0130055A3F7BFF91FD7399DD8198151D6A55D`（9,432,181 字节），已安装 `autoime_ime.dll` SHA-256 `F89B06A33EA4E0ABE461234FD3AD21928AA6B4F82D47A4CDB9748B24B5E6D09E`、`autoime_engine.exe` `8E5A5692…`、`autoime_deploy.exe` `DA465AE2…`（三者均与包内逐字节一致；`run-t07` 27/27）。该包在 `98C8E8E4…` 之后加入管道 DACL 修复（`8360829`：所有者以当前用户 SID 显式授予管道访问，使提升权限宿主启动的所有者也能被普通权限输入法连接），是用户确认的交付基线；`98C8E8E4…`/`D8ACF9C3…`/`A3A2FE89…`/`ADA0E251…` 均为过程迭代。
   - 真实升级（本机，管理员 UAC 授权，包 `134EEAA2…` 的 payload，即本计划代码 + 数据根隔离修复前）：0.2.0 安装 → 0.3.2 升级成功（exit 0，104 s，含首次部署），`verify_registered` 退出 0（`file=1`、profile 与 CLSID 不变）；`custom_phrase.txt` SHA-256 前后一致（`FB897BF7…`），`autoime_user.userdb` 11 个文件保留，资源更新为 0.3.2（新增 `autoime_user_terms.*`），版本标记 `r007a60567f42146c`。
   - **升级安装修复（实测教训）**：首次尝试在替换 `data/luna_pinyin.dict.yaml` 时因宿主仍映射该文件而中止并回滚，回滚后 `autoime_ime.dll` 缺失。改为 `rime.dll`/`data\*` 使用 `onlyifdoesntexist`（与锁定版本相同则跳过），并先停所有者再升级：第二次成功。该规则已写入 SD-03。
   - 数据根隔离修复（`8993c12`）：所有者实例按用户数据根派生（默认无后缀，其它根 `profile-<hash>`），部署工具同规则寻找；修复前隔离档案会连到默认所有者并读到默认词库/学习。
@@ -285,7 +285,13 @@ findings_resolved:
 - N-06: installed identity checks fail instead of silently skipping.
 - N-07/N-08: docs record the installer taskkill stop and the restartreplace fallback.
 - N-09: manager suite re-run after the r2 source edit (34/34).
-verification: fixture 29/369/0; shared probe 689/0 (p95 7.1 ms, also green while the installed owner was running); run-t04 32/32; run-t05 8/8; manager 34/34; run-t07 27/27 on package 98C8E8E4… after the matched install (installed DLL F89B06A3…, engine 126CA155…, deploy DA465AE2…, all equal to stage, no restart deferral); corpora 20/13/61.
+verification: fixture 29/369/0; shared probe 689/0 (p95 7.1 ms, also green while the installed owner was running); run-t04 32/32; run-t05 8/8; manager 34/34; run-t07 27/27 on package 9CC83C36… after the matched install (installed DLL F89B06A3…, engine 8E5A5692…, deploy DA465AE2…, all equal to stage, no restart deferral); corpora 20/13/61.
+
+### 待跟踪（非阻塞）：所有者完整性边界（AUTOIME-OWNER-INTEGRITY，open）
+
+- **背景**：安装/升级期间由提升权限的宿主（如安装窗口的 TSF 激活）启动共享所有者时，所有者可能运行在 High IL；本次修复让管道显式授予当前用户 SID，使 Medium/Low IL 的同用户进程也能连接并驱动该 High IL 所有者（kDeploy 会令其解析调用方指定的 Rime YAML）。
+- **风险**：新增 Medium→High 的同用户信任跨越；未证明可利用（需要 librime 解析缺陷），因此 AC-01–06 不因此阻塞，但不得静默落地。
+- **归属/关闭条件**：owner = 用户后续计划；closure = 所有者以 Medium 令牌启动（或启动时主动降低 IL 并给管道 Medium 完整性标签），Medium→High 路径消失。在此之前保持 open，并在 KNOWN-DEBT-AND-RISKS.md 的 AUTOIME-OWNER-INTEGRITY 条目跟踪。
 ## 10. 待澄清事项
 T-02 负责实验后定下本地引擎所有者、TSF 确认边界以及旧版本交接。T-05 负责固定术语覆盖文件与事务字段。074、076 将来实施时由其 owner 核对 078 实际接口与合入版本。离线包验收通过后，再确定独立仓名字、地址、迁移时间及 AutoOS 的固定版本关系。
 

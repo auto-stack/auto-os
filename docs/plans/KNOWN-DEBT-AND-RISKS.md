@@ -102,3 +102,79 @@ PLAN-055 归档页 §9 T-03/T-06/修复轮收据 + 宿主页 SD-05/G-2 节
 ## THEME-PRODUCT-ROLLOUT（2026-11-03，仅立约）
 
 manifest 28实际入口的主题差额现全量登记在[Design03](../design/03-product-theme-rollout.md)：053/calc已有限交付、055/clock待做；余26分056生产力八、057工具六、058媒体三、059Reader一、060游戏三、061外部五。新计划均drafting0/9，未实施，不标closed。Musk/Jade等外部入口与syslog local保留分母；多产品clone领先OS pin且Reader/jade-edit有WIP，不能用旧pin/Demo覆盖。056最终pin等054交付再叠主题，Reader等007正式表面；其他批次无此全局前置。036仍在实施/复审修复，完整交付后再消费其新发行渠道；仅所需outproc腿接055，G-1/G-2仍归055，不释放原持有。
+
+
+## RQ-W-066-REMAINDER（2026-11-10，OPEN/已立约未实施）
+
+[OS068 r1](068-windows-rq-remaining-fixes-and-full-acceptance.md)认领066 canonical全部R-01..07余项：7Demo源红、041解析/编辑IME、chat links生成、N8的018/025/029、全产品业务六格、release终值/物理上屏/GPU/高刷及旧驱动路径。066归档保持，不重开，不据其AC-02 partial签完整Windows M1。关闭须068全部required逐ID/预算/设备证据、独立终审和正式交付；缺设备或仅owner记录不能关。068最终重建等语言1003正式C，989消费完整结果；不让989顺手修生产。
+
+## AutoIME Windows 试用反馈（2026-11-25，已归入 078）
+
+以下四项安装版反馈由 [PLAN-078](078-autoime-windows-daily-use-closeout.md) 统一承接。计划处于 drafting，条目按完成验收的证据关闭。
+
+### AUTOIME-EN-TRIGGER · 中文模式的英文术语触发与排序（open）
+
+用户输入 `s` 时第一候选是 `SQLite`，第二项是「是」。多次选择「是」后，它才升为首选。`experimental/autoime/shared/resources/autoime_en.dict.yaml` 中该条为 `SQLite<TAB>sqlite<TAB>700`，主方案挂载 `table_translator@autoime_en`，设置 `enable_completion: true`、`initial_quality: 0.1`。因此输入小写 `s` 即可按码前缀召回，合并后的实际排序仍能超过中文候选。现象限于已复现输入，不能据配置值推断所有英文词都优先。码表小写 `sqlite` 与提交文本 `SQLite` 是两个字段。
+
+用本机已安装的 librime 1.13.1 和随包 `autoime_pinyin` 0.2.0 复现。方案 SHA-256 前缀 `F398176CE7E1`，英文码表 `0F4FD81D0ADF`。以安装包 `data` 为共享资源，将 `resources` 的 YAML/TXT 复制到全新临时用户目录，逐键调用 `process_key` 并枚举前五，每例先清空组合。大写字母以现有 KeyRouter 的大写 keysym 与 Shift mask 回放。全程未选词、未读取日常用户词库。13 例诊断进程退出 0，准备到引擎会话就绪 2.764 s，含清理总计 2.781 s。以下为主要证据：
+
+| 输入 | 候选表现 |
+|---|---|
+| `s` | `SQLite`、是、说、上、时 |
+| `sq` | `SQLite`、事情、申请、时期、社区 |
+| `sql` / `sqlite` | `SQLite` 首选 |
+| `SQ` / `Sq` / `SQLite` | 组合收到原样大小写，无候选 |
+| `autoos` / `ros` | 分别为 `AutoOS` / `ROS 2` 首选 |
+| `AutoOS` / `AutoScape` | 无候选 |
+| `autoscape` | 前五为 啊、阿、吖、锕、嗄，无 `AutoScape` |
+| `nihao` | 你好首选 |
+
+归并时优先处理触发条件和默认排序。中文模式下 `s` 不触发英文术语，普通中文输入优先，无需个人学习才能改正主路径。英文术语至少匹配两个输入字符，并优先采用显式声明的区分大小写的触发码，例如 `SQ` 可匹配 `SQLite`，`s` 和大小写不符的前缀不可匹配这条触发码。现有小写码与新触发码如何兼容需一并决定。主方案 `speller/alphabet` 当前只列小写，现有 `ros → ROS 2`、`autoos → AutoOS` 已有首选回归用例。批次应明确保留哪些完整旧码及有意调整哪些排序断言。关闭时在空用户库验证中文优先、单字符无术语补全、正确/错误大小写成对输入，以及中文全拼、简拼、确切旧术语码和显式短语控制。
+
+**用户补充的必修项：空用户词库下，中文模式新组合输入 `s` 时，「是」必须为第一候选，SQLite 不出现。** 不能靠用户先选几次，也不能为 `s` 写入个人显式短语。定向验证已用 1.13.1 安装版引擎在新临时词库中执行。复制默认方案，单独将 `autoime_en.enable_completion` 改为 `false`，用独立方案 ID 加载，`s` 前五为「是、说、上、时、谁」，`sq` 无 SQLite，`sqlite`、`ros`、`autoos`、`nihao` 原首选保持。这是先修当前困扰的可行改动。它让所有英文别名只接受完整码，后续 `SQ` 等显式前缀与大小写规则仍需单独验证。试验未部署到日常安装。
+
+### AUTOIME-CANDIDATE-LAYOUT · 横排候选与边框（open）
+
+用户希望候选从左到右排列，浅色背景上也能看清边界。当前 `experimental/autoime/windows/ime/candidate_window.cpp` 按候选数分行，鼠标仅用 Y 坐标换算行索引。背景为 `#FAFAFA`，蓝色 `#2B6CF0` 用于当前项高亮，`Paint` 没有绘制外框。
+
+期望默认横排候选，预编辑可独占顶行。加可辨识的蓝色细边框与微蓝的白灰底，保留当前项与普通项的辨识度。显示区不足时按工作区换行或作等价布局处理，仍保留当前页标签、顺序及全部候选的可选性。绘制、点击命中及高亮共用候选矩形，保留快照版本检查、编辑器焦点和光标锚定。关闭时覆盖长术语、窄工作区、屏幕边缘、高 DPI、键盘与鼠标选同一项，最终在浅色和深色宿主背景验收。协调 [076](076-autoime-segment-selection-learning.md) 的“分词”按钮及点击区域，主题配置后续再规划。
+
+### AUTOIME-TERM-MANAGEMENT · 术语来源、学习与编辑入口（open）
+
+| 数据 | 现在的位置与行为 |
+|---|---|
+| 内置英文术语 | `experimental/autoime/shared/resources/autoime_en.dict.yaml`，安装包中的对应文件在 `resources/`。内含 `SQLite`、`AutoOS`，未收录 `AutoScape`。主方案里 `autoime_en.enable_user_dict: false`。 |
+| 内置中文项目术语 | `experimental/autoime/shared/resources/autoime_terms.dict.yaml`，逐音节拼音码，独立 translator 同样关闭用户学习。 |
+| 普通拼音学习 | 主 `script_translator` 使用 `autoime_user`。英文模式直输由宿主接收，重复输入 `AutoScape` 不会将它写入内置英文术语表。选择已有英文别名也不会通过该 translator 学习英文词频。 |
+| 个人显式短语 | `%LOCALAPPDATA%\AutoIME\rime\custom_phrase.txt`。已有 `autoime-config phrases list/add/remove/import/export`，修改通过 072 的部署事务生效。码支持小写字母，提交文字保留大小写。 |
+
+现在快速加入个人候选可用 `autoime-config phrases add --code autoscape --text AutoScape`，用 `autoscape` 查候选。该入口是精确短码匹配，不提供 `AutoScape` 大小写前缀触发，也不编辑共享术语表。维护内置默认条目应从仓库作者源修改并重新部署，安装目录资源和运行时编译产物由部署管理。见 [072 归档](archived/072-autoime-ace-phrase-manager.md) 与[短语管理规范](../specs/autoime/phrase-management.md)。
+
+归并时决定是否为用户提供可查看、增删、导入导出的独立术语覆盖层，复用 072 的部署与校验，并评估 [074](074-autoime-av-phrase-ui.md) 是否承接界面。若加入英文学习，需另定义明确的学习动作、读音或触发码、去重及撤销规则，避免把无关的英文直输或宿主文本写入词库。验收候选的大小写、排序、重启持久性及升级后个人数据保留。该议题与 076 的中文分段整词学习分别验收。
+
+### AUTOIME-LEARNING-SHARING · 跨进程学习不可见与补充词学习缺口（open）
+
+用户在一个窗口多次选 `s → 是` 后，「是」升为首选，另一个窗口的 `s` 首选仍为 SQLite。Windows TSF 由宿主进程加载 AutoIME DLL 并调用本进程的 librime。默认进程指向同一用户目录 `%LOCALAPPDATA%\AutoIME\rime`，主拼音 translator 以 `autoime_user.userdb` 保存学习。`EnsureReady` 持有的跨进程部署锁覆盖资源准备、编译与发布，学习库的读取/写入没有共用引擎服务。073 的 `t12_learning_persist` 已验证主拼音词能在正常关闭重开后保留，尚不能证明并行宿主能即时共享。
+
+同版本真实引擎与资源，两个独立进程共用新建的隔离用户目录。进程 A 先打开词库并持有两个 Rime session，进程 B 随后启动。在 A 的一个会话内确认 8 次 `s → 是`，第一次选第 2，后续均为第 1。重输 `s` 的结果如下。
+
+| 观察位置 | 首选 | 证据 |
+|---|---|---|
+| A 的原会话及已打开的另一会话 | 是 | 清空组合后重新输入 `s`，两会话读取一致 |
+| B，及 A 开着时新启动的 C | SQLite | 两进程仍能提供候选，同时 `level_db.cc:259` 报 `autoime_user.userdb/LOCK` 已被另一程序使用 |
+| A 退出，B 留在原会话 | SQLite | 已打开的 B 会话没有自动读回本次学习 |
+| A/B/C 正常结束后新进程重新打开 | 是 | 同一隔离词库的学习仍有效 |
+
+该回放复现了相同的排序差异和词库锁失败。用户报告的两个实际窗口所属进程及方案版本未采集。关闭需覆盖两个真实宿主同时打开、双方交替选词、同码新组合同步可见、关闭其中一个后继续学习及全关重开，并保留既有词库。评估每用户单一词库所有者及各宿主独立组合会话的方案，避免多个写入者竞争同一 LevelDB 文件。不在本条预定必须采用哪种进程架构。
+
+**简拼、全拼和混输共享普通词条的学习收益。** 相同词与读音通过不同音节匹配路径进入不同候选池，竞争词与名次可以不同。空用户库中，`lx` 选「李显」3 次后，`lx` 第 79 → 1、混输 `lix` 第 13 → 1、全拼 `lixian` 第 2 → 1。反向对照中，从 `lixian` 选 3 次也使 `lx` 与 `lix` 升至第 1，正常关闭重开后保留。
+
+**「是的」当前有例外。** 默认候选来自启用额外公共词频的 `script_translator@autoime_words`。该 translator 配置 `enable_user_dict: false`，样例在全拼、简拼本来也已是第 1。用同一个隔离库做对照，仅在另一诊断方案中去掉该补充 translator，保留主拼音 translator 及其 `autoime_user`。默认方案选 `sd → 是的` 5 次后，诊断方案 `sd`/`shid`/`shide` 仍为第 199/31/7。通过诊断方案的主 translator 用 `sd` 选同一词 3 次，三种输入均升为第 1。说明默认补充词的选择在这次回放中没有传到主学习库，简拼本身支持对同一自然词的跨拼法学习。关闭时应保留空词库下的公共词频收益，并验证补充词的实际选择也更新共享个人词频，覆盖跨拼法、跨宿主与重启，和 [076](076-autoime-segment-selection-learning.md) 的整词学习使用一致的词条身份。
+
+诊断使用仓库 `rime_api.h` 绑定本机安装的 librime 1.13.1 和资源 0.2.0。冷目录自动部署后逐键 `process_key`，以数字键选首页，页外用 `select_candidate`，逐例核对提交文本及无重复提交。双进程与重开 5.660 s，简拼学习和跨拼法对照 4.298 s，关英文补全与主/补充 translator 对照 6.680 s，均含准备和清理，退出码 0。顺序执行，未使用实际用户词库，未改代码、运行时配置或安装包。
+
+### AUTOIME-OWNER-INTEGRITY · 共享所有者完整性边界（open）
+
+PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用户进程可连接由提升权限宿主以 High IL 启动的共享所有者；kDeploy 会让该 High IL 进程解析调用方指定的 Rime YAML，形成 Medium→High 的同用户信任跨越（未证明可利用，需 librime 解析缺陷）。
+**Owner**：用户/后续计划（AutoIME 引擎启动路径）。
+**Closure**：所有者以 Medium 令牌启动，或启动时主动降低 IL 并给管道 Medium 完整性标签，使 Medium→High 路径消失；在此之前保持 open。
