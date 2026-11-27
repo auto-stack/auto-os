@@ -154,8 +154,8 @@ v0 服务侧 policy 文件为**唯一授权事实源**，形态：
 | `POST /api/fp/v1/receipt` | `cred, interface_version, operation_id` | `status: committed(含原收据) \| not_observed` |
 | `GET /api/health` | — | `{"status":"ok","interface":"notes.fpack/1"}`（JSON 字符串信封一层，就绪探针解包语义见 §2.2） |
 | `POST /api/fp/v1/tags` | `cred, interface_version, attempt_id, note_id, expected_revision, tags_json, operation_id` | 标签数组文本（≤10×32 字节）；`revision_conflict(+current_revision)`；幂等按 `operation_id` |
-| `POST /api/fp/v1/search` | `cred, interface_version, query, book_ids_json, cursor, limit` | `items[]（note_id/book_id/title/body/tags/revision/seq）`、`total`、`next_cursor`；范围 = 授权 `book_scopes` ∩ `book_ids_json` |
-| `POST /api/fp/v1/import` | `cred, interface_version, attempt_id, entries_json, on_conflict(skip\|replace), operation_id` | 保留 `note_id`；逐条 `receipts[]（committed\|duplicate\|conflict\|invalid）`；`interface_version` 不符/伪造/越权在业务前拒绝 |
+| `POST /api/fp/v1/search` | `cred, interface_version, query, book_ids_json, cursor, limit` | `items[]（note_id/book_id/title/body/tags/revision/state/seq）`、`total`、`next_cursor`；范围 = 授权 `book_scopes` ∩ `book_ids_json`；`limit` 缺省 20、越界与非数组 `book_ids_json` 为 `invalid_request` |
+| `POST /api/fp/v1/import` | `cred, interface_version, attempt_id, entries_json, on_conflict(skip\|replace), operation_id` | 保留 `note_id`；信封 `ok:true` + 逐条 `receipts[]（committed\|duplicate\|conflict\|invalid\|permission_denied）`；`interface_version` 不符/伪造在业务前拒绝；来源书或**既有行的书**不在授权范围 → 该条 `permission_denied`（不出该笔记的 revision/正文），同批其余条目照常提交 |
 | `POST /api/fp/v1/delete` | `cred, interface_version, attempt_id, note_id, expected_revision, operation_id` | 软删除 `state=trashed`；同态再删 `duplicate`；`revision_conflict` 带 `current_revision` |
 | `POST /api/fp/v1/restore` | 同 delete | 恢复 `state=active` |
 
@@ -164,6 +164,11 @@ v0 服务侧 policy 文件为**唯一授权事实源**，形态：
 `GET /api/health` 逐字串与 source 7 键闭集；`search` 的检索规模上限与重评阈值、`import` 的
 `note_id` 命名空间收窄规则见 NOTES-008 spec（`auto-notes/docs/specs/notes/featurepack-service-and-editor.md`）。
 未授权操作名一律 `permission_denied`（拒绝面同 §5 既有规则）。
+
+NOTES-008 r3 澄清（2026-11-28）：
+- `import` 的授权门同时看来源快照的书与**既有行的书**；`n-<数字>` 形态的 `note_id` 去前导零后视为同一 ID。
+- `on_conflict=replace` 只覆盖正文/标签/来源，**不改行的 `book_id`**（覆盖后 `get` 返回的书与来源快照的书可能不同；调用方如需一致应删除后重建）。
+- `permission_denied`（既有行存在但越权）与 `committed`（ID 不存在）可区分；除「是否存在」外不泄露该笔记的其他事实。
 
 
 
