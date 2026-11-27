@@ -51,7 +51,7 @@ librime 1.13.1、Rime YAML、C++17 TSF/Win32、Inno Setup、072 的新版 ACE AV
 
 | 证据 | 结论与影响 |
 |---|---|
-| [试用反馈台账](../KNOWN-DEBT-AND-RISKS.md) | 空库 `s` 的首选是 SQLite。只关闭英文表前缀补全的隔离对照得到「是、说、上、时、谁」，完整英文码与 `nihao` 不回归。该对照尚未验证显式大写触发 |
+| [试用反馈台账](../DEBTS.md) | 空库 `s` 的首选是 SQLite。只关闭英文表前缀补全的隔离对照得到「是、说、上、时、谁」，完整英文码与 `nihao` 不回归。该对照尚未验证显式大写触发 |
 | 同一台账的独立引擎进程回放 | A 学到「是」且同进程另一会话可见。B 访问 `autoime_user.userdb/LOCK` 失败，继续基础排序。重开读回结果。单进程持久化通过无法证明并行宿主共享 |
 | 同一台账的跨拼法与补充词回放 | `lx` 选「李显」3 次后 `lixian` 第 2 升至第 1。默认 `sd` 选「是的」5 次未更新主词库，`script_translator@autoime_words` 关闭学习。保留 073 的空库频率收益还需接入个人学习 |
 | `windows/ime/rime_engine.cpp`、`textservice.cpp`、`deployment.cpp` | 现由各宿主使用进程内 Rime。部署锁保护资源准备，未解决长期打开的用户词库互斥。`TakeCommit` 与 TSF 编辑成功属于不同阶段 |
