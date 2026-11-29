@@ -491,7 +491,9 @@ widget FlowDiagram (nodes: List, edges: List, direction: str = "td") {
             // ---- M4 段记录: 边 = bbox 边界交点直线段(轴满偏消除除法
             //      尾差);head/tail 字形(arrow/diamond/circle 实心小多边形,
             //      donut 弧先例);line 样式(dash/thick)。cf-* v1 别名 circle
-            //      (Phase 2a 补),字形缺失容忍(缺字段 = Int 0)。
+            //      (Phase 2a 补)。可选列必须在数据里显式给出——受检包面里
+            //      记录列的动态键缺键即陷阱(PLAN-964,PLAN-1159 实测):
+            //      label 空串 = 不画边标签,line 空串 = 实线,head/tail "none" = 不画字形。
             var outEdges List = []
             var outGlyphs List = []
             ei = 0

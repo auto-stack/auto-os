@@ -5,8 +5,9 @@
 // components/flow_diagram.at——布局/几何/标签全部 Auto 代码,
 // 渲染端 v1 = SVG 直通(484 同通路),标签 = svg text 直通(M1 定案)。
 // 交互:hover 节点 → emphasis + tooltip(498 三段式)。
-// 注:双卡同屏时 VM 轨 P320 单态共享根状态(Init 序非树序),双端
-// 观感以单卡目检口径为准(演示仍双卡并列)。
+// 注:组件有自持 hover 状态,同页第二个实例在受检桌面车道被
+// `ace.desktop.widget-state-sites` 按名拒绝(PLAN-1159 实测,D-1159-02);
+// 双端观感本就以单卡目检口径为准,页面只挂一个 FlowDiagram。
 
 widget FlowDiagramPage {
     use { package: official from "../components" }
@@ -16,16 +17,19 @@ widget FlowDiagramPage {
         flowNodes = [
             { id: "start", label: "开始", shape: "round" },
             { id: "check", label: "就绪?", shape: "diamond" },
-            { id: "run",   label: "执行任务" },
+            { id: "run",   label: "执行任务", shape: "rect" },
             { id: "retry", label: "重试", shape: "round" },
             { id: "done",  label: "结束", shape: "round" }
         ]
+        // PLAN-1159：受检包面里记录列的动态键缺键即陷阱（PLAN-964），
+        // 组件的可选列也必须显式给出：label 空 = 不画边标签，
+        // line 空 = 实线，head/tail "none" = 不画字形。
         flowEdges = [
-            { from: "start", to: "check" },
-            { from: "check", to: "run",   label: "yes" },
-            { from: "run",   to: "done" },
-            { from: "check", to: "retry", label: "no" },
-            { from: "retry", to: "check", line: "dash" }
+            { from: "start", to: "check", label: "",     line: "",     head: "none", tail: "none" },
+            { from: "check", to: "run",   label: "yes",  line: "",     head: "none", tail: "none" },
+            { from: "run",   to: "done",  label: "",     line: "",     head: "none", tail: "none" },
+            { from: "check", to: "retry", label: "no",   line: "",     head: "none", tail: "none" },
+            { from: "retry", to: "check", label: "",     line: "dash", head: "none", tail: "none" }
         ]
     }
 
@@ -43,12 +47,11 @@ widget FlowDiagramPage {
             }
 
             h2 "Basic (direction: td)"
-            preview-card (id: "flow-diagram-basic") {
-                FlowDiagram {
-                    nodes: .flowNodes
-                    edges: .flowEdges
-                }
-            }
+            // PLAN-1159：受检桌面车道按组件名挂有状态实例，同一页的第二个
+            // FlowDiagram 会被 `ace.desktop.widget-state-sites: repeated
+            // stateful component` 拒绝（D-1159-02）。组件自带 hover 状态，
+            // 这里只保留一个实例；默认 direction 就是 td，lr 见上一张卡。
+            text "默认 direction = td（本页只挂一个 FlowDiagram 实例；td 与 lr 只是同一组件的方向开关，见 D-1159-02）。"
 
             h2 "Interaction"
             text "hover 任意节点 → 该节点 emphasis 高亮(蓝框)+ 其余节点降透明 + 锚定 tooltip(id);移出复原。命中层 = 节点 bbox 绝对定位 mouse-area 兄弟层(svg 兄弟层不经 svgdoc 序列化,双端同源)。"
