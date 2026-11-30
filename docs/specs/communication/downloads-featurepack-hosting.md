@@ -1,6 +1,6 @@
 # 下载 FeaturePack 的桌面托管
 
-状态为 proposed，随 AutoOS PLAN-082 复审。
+状态为 active，由 AutoOS PLAN-082 交付。
 
 ## 应用和版本
 
@@ -11,13 +11,16 @@ AutoGet 是桌面下载中心和下载服务的提供者。Explorer 在文件管
 |---|---|
 | AutoGet 发布源码 | GET-004 交付 `a37d90e145c77fe2bc85a3dc5a58a30dd63d6635` |
 | AutoUI 受管 VM 后端基线 | UI-133 交付 `9e6ef8e12f75450825f229360eea6bd9f716dd70` |
-| AutoUI 按 App 授权 | UI-134 实施 `553e352cdb3c43ea9169f0120e2d6733065ffab5` |
+| AutoUI 按 App 授权 | UI-134 发布 `2fe9d5192497e108edd9ab8069a3a8f873942ed7` |
+| Explorer 交付 | `e58488df84a1cb6fb10a77445e35cbfc3e07a78f` |
 | AutoGet | 前端 17852，独立 VM 代理 17853，下载服务 17854 |
 | Explorer | 前端 17840，独立 VM 代理 17841，注册 ID `027-file-manager` |
 
 `apps.manifest` 中的 `auto-get` 条目是唯一服务声明。下载服务由已核对
-gitlink 的 AutoGet 发布清单安装到子模块 `dist/downloads-service.exe`，
-`GET /api/health` 确认 `downloads.fpack/1`。任务与签发文件保存在
+gitlink 的 AutoGet 发布清单安装到子模块 `dist/downloads-service.exe`。同一清单的桌面 API 客户端
+随服务一起校验并安装。Explorer 随自己的 gitlink 交付由 API 契约生成的项目客户端。
+
+桌面用 `GET /api/health` 确认 `downloads.fpack/1`。任务与签发文件保存在
 `%APPDATA%/auto-get/data`。更新或重新签发时重启受管服务与桌面代理。
 
 ## 身份和权限
