@@ -61,8 +61,7 @@
       "ports": [],
       "status": "active",
       "added": "2026-11-25",
-      "launch": "native",
-      "daemon": "auto-get"
+      "launch": "native"
     },
     {
       "id": "037-klondike",
