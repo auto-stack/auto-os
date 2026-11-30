@@ -134,7 +134,7 @@ Rust 的原生编译路径。应用可按接入方式以子树嵌入或通过 Re
 
 Windows 桌面使用 AutoGet 子模块固定的发布版本。用
 `pwsh -File scripts/install-autoget-release.ps1 -ReleaseDir <AutoGet 发布件目录>`
-校验并安装下载服务，然后用 `pwsh -File scripts/fp_provision_downloads_policy.ps1`
+校验并安装下载服务及桌面 API 客户端，然后用 `pwsh -File scripts/fp_provision_downloads_policy.ps1`
 为当前用户签发下载中心与文件管理器各自的访问凭据。文件管理器默认可下载到
 `%USERPROFILE%/Downloads` 及其子目录，下载中心自己的任务默认保存到其中的
 `AutoGet`。从桌面启动后，下载中心可按 Explorer 来源查看这些任务。
