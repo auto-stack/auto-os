@@ -9,6 +9,7 @@ $ErrorActionPreference = 'Stop'
 $PolicyPath = [IO.Path]::GetFullPath($PolicyPath)
 $ExplorerRoot = [IO.Path]::GetFullPath($ExplorerRoot)
 $CenterRoot = [IO.Path]::GetFullPath($CenterRoot)
+$ScapeRoot = [IO.Path]::GetFullPath($ScapeRoot)
 $policyDirectory = Split-Path -Parent $PolicyPath
 foreach ($directory in @($policyDirectory, $ExplorerRoot, $CenterRoot, $ScapeRoot)) {
     [IO.Directory]::CreateDirectory($directory) | Out-Null

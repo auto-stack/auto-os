@@ -32,7 +32,7 @@ AutoOS 把 AutoScape 登记为共享下载服务的第三个消费 App：启动�
 
 ## 3. 证据
 
-- 2026-12-01：`fp_provision_downloads_policy.ps1` 以临时路径运行，三个主体齐全，`auto-scape` 的操作为 `handoff_prepare/confirm/get/abandon` 加 `get/list/receipt`；重跑后三个凭据不变。`apps.manifest` 可解析。AutoUI 运行时按既有 `consumer_credentials` 合同向原生子进程投递，无需改动。
+- 2026-12-01：`fp_provision_downloads_policy.ps1` 以临时路径运行，三个主体齐全，`auto-scape` 的操作为 `handoff_prepare/confirm/get/abandon` 加 `get/list/receipt`；重跑后三个凭据不变。`apps.manifest` 可解析。投递依赖 AutoUI [PLAN-135](../../../../auto-ui/docs/plans/135-native-child-consumer-daemon-config.md)：桌面的原生子进程启动路径此前不带消费 App 身份解析 daemon 配置，对声明了 `consumer_credentials` 的服务一律判为 Invalid。PLAN-135 让该路径以 App 注册 ID 解析（分支 `plan-135-dev`，提交 `b6b5879f`）。AutoScape 读取 `AUTO_GET_DAEMON` 与 `AUTOGET_HANDOFF_CRED` 的实现见 AutoScape [PLAN-015](../../../../auto-scape/docs/plans/015-browser-download-handoff.md)（`codex/plan-015-dev`）。本计划的生效以两者合入为前提。
 
 ## 4. 未关闭
 
