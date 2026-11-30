@@ -24,7 +24,7 @@ Windows 上的 AutoOS 桌面增加可选择的 AutoInput 直连模式，使用�
 
 验证两个 AutoOS 文本目标和一个真实 Windows TSF 应用的双路径输入。桌面直连时一个物理按键只经过一个输入来源，组合随编辑目标隔离，成功上屏的学习在同一档案下可共享。桌面保留系统输入模式作为回退。首期验证 Windows x64，按真实宿主能力逐步开放支持的控件和 RQ 客户端。
 
-本案采用已交付的 C++ 引擎。`AutoInput PLAN-001` 单独验证 ACE AV 对 librime 的真实调用，各自可开工和验收。引擎语言替换、TSF 注册或安装器改造、Linux/macOS 适配留在各自项目。 [AutoInput 探针计划](../../../auto-input/docs/plans/001-windows-ace-av-librime-probe.md) · [产品设计](../../../auto-input/docs/design/auto-input-native-integration.md)
+本案采用已交付的 C++ 引擎。`AutoInput PLAN-001` 单独验证 ACE AV 对 librime 的真实调用，各自可开工和验收。引擎语言替换、TSF 注册或安装器改造、Linux/macOS 适配留在各自项目。 [AutoInput 探针归档](../../../auto-input/docs/plans/archived/001-windows-ace-av-librime-probe.md) · [产品设计](../../../auto-input/docs/design/auto-input-native-integration.md)
 
 ## 2. 架构方案
 
