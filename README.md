@@ -126,8 +126,18 @@ Rust 的原生编译路径。应用可按接入方式以子树嵌入或通过 Re
 | 俄罗斯方块 | [auto-tetris](https://github.com/auto-stack/auto-tetris) | `apps/auto-tetris` | 17844 / 17845 |
 | 纸牌接龙 | [auto-solitaire](https://github.com/auto-stack/auto-solitaire) | `apps/auto-solitaire` | 17846 / 17847 |
 | 扫雷 | [auto-minesweeper](https://github.com/auto-stack/auto-minesweeper) | `apps/auto-minesweeper` | 17848 |
+| 下载中心 | [auto-get](https://github.com/auto-stack/auto-get) | `apps/auto-get` | 17852 / 17853 / 17854 |
 | 图表工坊 | [auto-charts](https://github.com/auto-stack/auto-charts) | `apps/auto-charts` | 17850 |
 | AutoScape 浏览器 | [auto-scape](https://github.com/auto-stack/auto-scape) | `apps/auto-scape` | — |
+
+### 下载中心装配
+
+Windows 桌面使用 AutoGet 子模块固定的发布版本。用
+`pwsh -File scripts/install-autoget-release.ps1 -ReleaseDir <AutoGet 发布件目录>`
+校验并安装下载服务，然后用 `pwsh -File scripts/fp_provision_downloads_policy.ps1`
+为当前用户签发下载中心与文件管理器各自的访问凭据。文件管理器默认可下载到
+`%USERPROFILE%/Downloads` 及其子目录，下载中心自己的任务默认保存到其中的
+`AutoGet`。从桌面启动后，下载中心可按 Explorer 来源查看这些任务。
 
 Windows 上可用 `pwsh -File apps/auto-scape/scripts/build-auto-os.ps1` 构建 AutoScape，再从桌面启动器打开。构建依赖和本机镜像参数见 [AutoScape](https://github.com/auto-stack/auto-scape#autoos-application)。
 

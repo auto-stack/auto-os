@@ -98,3 +98,6 @@
 	path = apps/auto-scape
 	url = https://github.com/auto-stack/auto-scape.git
 	branch = main
+[submodule "apps/auto-get"]
+	path = apps/auto-get
+	url = git@github.com:auto-stack/auto-get.git

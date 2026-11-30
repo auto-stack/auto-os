@@ -178,3 +178,11 @@ manifest 28实际入口的主题差额现全量登记在[Design03](../design/03-
 PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用户进程可连接由提升权限宿主以 High IL 启动的共享所有者；kDeploy 会让该 High IL 进程解析调用方指定的 Rime YAML，形成 Medium→High 的同用户信任跨越（未证明可利用，需 librime 解析缺陷）。
 **Owner**：用户/后续计划（AutoIME 引擎启动路径）。
 **Closure**：所有者以 Medium 令牌启动，或启动时主动降低 IL 并给管道 Medium 完整性标签，使 Medium→High 路径消失；在此之前保持 open。
+
+## OS-082 下载服务身份核验（open）
+
+- **OS082-DAEMON-IDENTITY** · AutoGet GET-004 F-04。受管宿主会在健康接口版本
+  不匹配时拒绝连接。现有健康响应仍缺乏对本机监听进程的身份绑定，只有接口版本
+  一致时即可被宿主采信。关闭条件是在交付链上绑定受管服务身份并证明同接口错误
+  实例也收不到凭据，覆盖首次启动、合法已有实例以及重启。范围横跨 AutoUI 宿主和
+  AutoGet 代理，关联 PLAN-082 与 AutoGet PLAN-004。
