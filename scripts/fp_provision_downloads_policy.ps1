@@ -1,7 +1,8 @@
 param(
     [string]$PolicyPath = (Join-Path $env:APPDATA 'auto-get/data/fp-policy.json'),
     [string]$ExplorerRoot = (Join-Path $env:USERPROFILE 'Downloads'),
-    [string]$CenterRoot = (Join-Path $env:USERPROFILE 'Downloads/AutoGet')
+    [string]$CenterRoot = (Join-Path $env:USERPROFILE 'Downloads/AutoGet'),
+    [string]$ScapeRoot = (Join-Path $env:USERPROFILE 'Downloads/AutoScape')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -9,7 +10,7 @@ $PolicyPath = [IO.Path]::GetFullPath($PolicyPath)
 $ExplorerRoot = [IO.Path]::GetFullPath($ExplorerRoot)
 $CenterRoot = [IO.Path]::GetFullPath($CenterRoot)
 $policyDirectory = Split-Path -Parent $PolicyPath
-foreach ($directory in @($policyDirectory, $ExplorerRoot, $CenterRoot)) {
+foreach ($directory in @($policyDirectory, $ExplorerRoot, $CenterRoot, $ScapeRoot)) {
     [IO.Directory]::CreateDirectory($directory) | Out-Null
 }
 
@@ -46,10 +47,12 @@ try {
 
     $centerCredential = Get-ManagedCredential 'auto-get-center'
     $explorerCredential = Get-ManagedCredential 'auto-explorer'
-    if ($centerCredential -ceq $explorerCredential) { throw 'Download credentials must be distinct.' }
+    $scapeCredential = Get-ManagedCredential 'auto-scape'
+    if ($centerCredential -ceq $explorerCredential -or $centerCredential -ceq $scapeCredential -or
+        $explorerCredential -ceq $scapeCredential) { throw 'Download credentials must be distinct.' }
 
     $ownerOps = @('submit', 'get', 'list', 'pause', 'resume', 'cancel', 'retry')
-    $entries = @($existing | Where-Object { $_.principal -cnotin @('auto-get-center', 'auto-explorer') })
+    $entries = @($existing | Where-Object { $_.principal -cnotin @('auto-get-center', 'auto-explorer', 'auto-scape') })
     $entries += [ordered]@{
         cred = $centerCredential
         principal = 'auto-get-center'
@@ -64,6 +67,14 @@ try {
         source_app_id = 'explorer'
         operations = $ownerOps
         dir_scopes = @($ExplorerRoot)
+    }
+    # The browser hands downloads over as intents; it never submits or transfers itself.
+    $entries += [ordered]@{
+        cred = $scapeCredential
+        principal = 'auto-scape'
+        source_app_id = 'autoscape'
+        operations = @('handoff_prepare', 'handoff_confirm', 'handoff_get', 'handoff_abandon', 'get', 'list', 'receipt')
+        dir_scopes = @($ScapeRoot)
     }
 
     $next = @{ entries = $entries } | ConvertTo-Json -Depth 6

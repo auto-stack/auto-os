@@ -61,7 +61,8 @@
       "ports": [],
       "status": "active",
       "added": "2026-11-25",
-      "launch": "native"
+      "launch": "native",
+      "daemon": "auto-get"
     },
     {
       "id": "037-klondike",
@@ -368,6 +369,12 @@
               "env": "DOWNLOADS_FP_CRED",
               "path": "%APPDATA%/auto-get/data/fp-policy.json",
               "principal": "auto-explorer",
+              "field": "cred"
+            },
+            "auto-scape": {
+              "env": "AUTOGET_HANDOFF_CRED",
+              "path": "%APPDATA%/auto-get/data/fp-policy.json",
+              "principal": "auto-scape",
               "field": "cred"
             }
           }

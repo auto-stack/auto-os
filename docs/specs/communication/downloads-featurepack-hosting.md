@@ -29,10 +29,12 @@ gitlink 的 AutoGet 发布清单安装到子模块 `dist/downloads-service.exe`�
 |---|---|---|---|
 | `auto-get` | `auto-get-center` | `auto-get` | 管理全局任务和来源，本人提交范围为 `Downloads/AutoGet` |
 | `027-file-manager` | `auto-explorer` | `explorer` | 提交到授权 Downloads 目录，仅查看和操作自己的任务 |
+| `auto-scape` | `auto-scape` | `autoscape` | 只能交接浏览器下载意图（准备、确认、查询、放弃），目标限 `Downloads/AutoScape`，仅查看自己的任务 |
 
 宿主通过 `daemon.host.consumer_credentials` 按可信的注册 ID 读取两个
 独立的凭据。各代理进程通过 `AUTO_GET_DAEMON` 和 `DOWNLOADS_FP_CRED`
-接收自己的配置。签发脚本重新运行时复用已存在的有效凭据。未知消费 App
+接收自己的配置。AutoScape 原生进程同样以 `AUTO_GET_DAEMON` 取得地址，凭据键为
+`AUTOGET_HANDOFF_CRED`。签发脚本重新运行时复用已存在的有效凭据。未知消费 App
 拒绝启动代理。Notes 的旧 `host.credential` 仍可使用。
 
 文件管理器在当前目录提交链接。服务执行目录及任务授权，下载完成后，文件管理器
