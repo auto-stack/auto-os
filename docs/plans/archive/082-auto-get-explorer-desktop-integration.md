@@ -128,6 +128,8 @@ OS 实施树为 `D:/autostack/.wt/os-082/auto-os`、`codex/os-082-dev`。产品�
 
 - 2026-11-30 · merge · PLAN-082:r2。AutoOS main 快进至 78ea44c7acbb18a598a2e23562dfe9d80801314e。规范 Git blob 22f94dfeb2e8bf926dd1bb074251fe4a7778032f，落地 SHA-256 f62ce6af11269fbbd6ea3c2ae866c20f5ead33485749c5a8d5c44ece0c904157。主检出两个 gitlink 物理同步，AutoGet 远端对象传输停滞后从已验证的独立 clone 复制相同对象，origin 保持 GitHub。主干安装器校验包内 22 件并安装 daemon 与 API 客户端，主检出子模块健康闸门 29 条通过。归档路径按 AutoOS AGENTS，T-07 的归档后主干复验和清理待记录。
 
+- 2026-11-30 · 归档后主干复验通过。从 AutoOS main d077891569186a0b3b543c35fde0944d24be3a92 的清单和 gitlink 重新检出 Explorer e58488df84a1cb6fb10a77445e35cbfc3e07a78f 与 AutoGet a37d90e145c77fe2bc85a3dc5a58a30dd63d6635。Windows Vue 桌面使用已发布 UI-134 的等价构建 auto-ui-tool.exe（SHA-256 9ae8079b775f0255910ea7b36d1831cd4d53bd69d5fa78caac2a2f2c757b5b32）。独立测试用户目录，实际由 Explorer 提交 tsk_381ce93404b980625bed26ee，发起窗口关闭后下载完成。AutoGet 按 Explorer 来源显示同一 ID，重新打开 Explorer 时点击定位并选中 os082-3c03954da1.bin。服务 PID 63832 → 28652，重启后仍是同一任务和 SHA-256 0b721f8a7d83b21869d3a7fd0127a9e532ec40fab0c9160ac46c86bdefa9af67。UI 流程 9.472 秒（启动准备 21.238 秒），重启读回 0.294 秒（启动准备 14.843 秒）。主干复验回执 SHA-256 2b8621ffac8117ad42778062efa17defb616b597967407b373dc975262a0a703，合入阶段仅重跑此范围，无新增日常测试。归档证据收录后清理工作树及登记的临时范围。
+
 ## 10. 待澄清事项
 
-- 合入后按主干 gitlink 重跑真实下载与定位。GET-004 的同接口服务身份绑定缺口记入 OS082-DAEMON-IDENTITY。Reader 接入沿产品路线处理。
+- 归档后主干实机复验已完成。GET-004 的同接口服务身份绑定缺口记入 OS082-DAEMON-IDENTITY。Reader 接入沿产品路线处理。
