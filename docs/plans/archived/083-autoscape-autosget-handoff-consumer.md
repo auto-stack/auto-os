@@ -1,6 +1,7 @@
 ---
 plan_id: PLAN-083
-status: executing
+status: archived
+completion_kind: delivered
 feature_name: AutoScape 作为 AutoGet 交接消费 App
 author: [Codex]
 created_at: 2026-12-01
@@ -32,9 +33,13 @@ AutoOS 把 AutoScape 登记为共享下载服务的第三个消费 App：启动�
 
 ## 3. 证据
 
-- 2026-12-01：`fp_provision_downloads_policy.ps1` 以临时路径运行，三个主体齐全，`auto-scape` 的操作为 `handoff_prepare/confirm/get/abandon` 加 `get/list/receipt`；重跑后三个凭据不变。`apps.manifest` 可解析。投递依赖 AutoUI [PLAN-135](../../../../auto-ui/docs/plans/135-native-child-consumer-daemon-config.md)：桌面的原生子进程启动路径此前不带消费 App 身份解析 daemon 配置，对声明了 `consumer_credentials` 的服务一律判为 Invalid。PLAN-135 让该路径以 App 注册 ID 解析（分支 `plan-135-dev`，提交 `b6b5879f`）。AutoScape 读取 `AUTO_GET_DAEMON` 与 `AUTOGET_HANDOFF_CRED` 的实现见 AutoScape [PLAN-015](../../../../auto-scape/docs/plans/015-browser-download-handoff.md)（`codex/plan-015-dev`）。本计划的生效以两者合入为前提。
+- 2026-12-01：`fp_provision_downloads_policy.ps1` 以临时路径运行，三个主体齐全，`auto-scape` 的操作为 `handoff_prepare/confirm/get/abandon` 加 `get/list/receipt`；重跑后三个凭据不变。`apps.manifest` 可解析。投递依赖 AutoUI [PLAN-135](../../../../auto-ui/docs/plans/135-native-child-consumer-daemon-config.md)：桌面的原生子进程启动路径此前不带消费 App 身份解析 daemon 配置，对声明了 `consumer_credentials` 的服务一律判为 Invalid。PLAN-135 让该路径以 App 注册 ID 解析（AutoUI `master` 提交 `3834313f`，已归档）。AutoScape 读取 `AUTO_GET_DAEMON` 与 `AUTOGET_HANDOFF_CRED` 的实现见 AutoScape [PLAN-015](../../../../auto-scape/docs/plans/015-browser-download-handoff.md)（AutoScape `main` 提交 `c7fdb42` 等，已归档）。两者均已合入并归档。
 
 ## 4. 未关闭
 
 - `OS082-DAEMON-IDENTITY`（服务进程身份绑定）仍开放，是 PLAN-007 生产启用的门槛。
 - AutoScape gitlink 的组合 pin 随 AutoScape PLAN-015 合入后更新（PLAN-007 T-07）。
+
+- 2026-12-01 · stage review | review_scope: final | plan_id: PLAN-083 | plan_revision: r1 | outcome: pass | worktree: D:/autostack/.wt/os-083/auto-os | reviewed_commit: c5016b8 | findings: 复审指出的两条“阻塞”（原生启动路径不带消费 App 身份、AutoScape 未读取凭据键）已由 AutoUI PLAN-135 与 AutoScape PLAN-015 的交付解决；应修三条已随 `8401b09` 处理（规范写明三个凭据与 Explorer 目录范围覆盖 `Downloads/AutoScape`、`$ScapeRoot` 路径规范化、计划注明对 AutoUI 的依赖）。
+
+- `stage: merge | plan_id: PLAN-083 | plan_revision: r1 | outcome: pass | spec: docs/specs/communication/downloads-featurepack-hosting.md | archive: docs/plans/archived/083-autoscape-autosget-handoff-consumer.md | next: done（组合 pin 由 AutoGet PLAN-007 T-07 更新）`
