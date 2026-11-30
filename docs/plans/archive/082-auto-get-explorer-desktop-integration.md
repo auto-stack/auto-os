@@ -7,7 +7,7 @@ author: [Codex]
 created_at: 2026-11-28
 updated_at: 2026-11-30
 plan_revision: 2
-current_step: 6
+current_step: 7
 total_steps: 7
 depends_on: ["auto-get/PLAN-004", "auto-ui/PLAN-133"]
 supersedes_spec_components: []
@@ -105,7 +105,7 @@ OS 实施树为 `D:/autostack/.wt/os-082/auto-os`、`codex/os-082-dev`。产品�
   - owner_stage: work。运行 C-01–04，记录产物、测试用例与版本绑定，交 T-06。
 - [x] T-06 独立复审
   - owner_stage: review。核验 AC-01–04 与规范增量。
-- [ ] T-07 沉淀与归档
+- [x] T-07 沉淀与归档
   - owner_stage: merge。按版本落规范、完成合入与清理。AC-05。
 
 ## 9. 复审记录
@@ -128,7 +128,9 @@ OS 实施树为 `D:/autostack/.wt/os-082/auto-os`、`codex/os-082-dev`。产品�
 
 - 2026-11-30 · merge · PLAN-082:r2。AutoOS main 快进至 78ea44c7acbb18a598a2e23562dfe9d80801314e。规范 Git blob 22f94dfeb2e8bf926dd1bb074251fe4a7778032f，落地 SHA-256 f62ce6af11269fbbd6ea3c2ae866c20f5ead33485749c5a8d5c44ece0c904157。主检出两个 gitlink 物理同步，AutoGet 远端对象传输停滞后从已验证的独立 clone 复制相同对象，origin 保持 GitHub。主干安装器校验包内 22 件并安装 daemon 与 API 客户端，主检出子模块健康闸门 29 条通过。归档路径按 AutoOS AGENTS，T-07 的归档后主干复验和清理待记录。
 
-- 2026-11-30 · 归档后主干复验通过。从 AutoOS main d077891569186a0b3b543c35fde0944d24be3a92 的清单和 gitlink 重新检出 Explorer e58488df84a1cb6fb10a77445e35cbfc3e07a78f 与 AutoGet a37d90e145c77fe2bc85a3dc5a58a30dd63d6635。Windows Vue 桌面使用已发布 UI-134 的等价构建 auto-ui-tool.exe（SHA-256 9ae8079b775f0255910ea7b36d1831cd4d53bd69d5fa78caac2a2f2c757b5b32）。独立测试用户目录，实际由 Explorer 提交 tsk_381ce93404b980625bed26ee，发起窗口关闭后下载完成。AutoGet 按 Explorer 来源显示同一 ID，重新打开 Explorer 时点击定位并选中 os082-3c03954da1.bin。服务 PID 63832 → 28652，重启后仍是同一任务和 SHA-256 0b721f8a7d83b21869d3a7fd0127a9e532ec40fab0c9160ac46c86bdefa9af67。UI 流程 9.472 秒（启动准备 21.238 秒），重启读回 0.294 秒（启动准备 14.843 秒）。主干复验回执 SHA-256 2b8621ffac8117ad42778062efa17defb616b597967407b373dc975262a0a703，合入阶段仅重跑此范围，无新增日常测试。归档证据收录后清理工作树及登记的临时范围。
+- 2026-11-30 · 归档后主干复验通过。从 AutoOS main d077891569186a0b3b543c35fde0944d24be3a92 的清单和 gitlink 重新检出 Explorer e58488df84a1cb6fb10a77445e35cbfc3e07a78f 与 AutoGet a37d90e145c77fe2bc85a3dc5a58a30dd63d6635。Windows Vue 桌面使用已发布 UI-134 的等价构建 auto-ui-tool.exe（SHA-256 9ae8079b775f0255910ea7b36d1831cd4d53bd69d5fa78caac2a2f2c757b5b32）。独立测试用户目录，实际由 Explorer 提交 tsk_381ce93404b980625bed26ee，发起窗口关闭后下载完成。AutoGet 按 Explorer 来源显示同一 ID，重新打开 Explorer 时点击定位并选中 os082-3c03954da1.bin。服务 PID 63832 → 28652，重启后仍是同一任务和 SHA-256 0b721f8a7d83b21869d3a7fd0127a9e532ec40fab0c9160ac46c86bdefa9af67。UI 流程 9.472 秒（启动准备 21.238 秒），重启读回 0.294 秒（启动准备 14.843 秒）。主干复验回执 SHA-256 2b8621ffac8117ad42778062efa17defb616b597967407b373dc975262a0a703，合入阶段仅重跑此范围，无新增日常测试。
+
+- 2026-11-30 · cleaned。共享 os-082 组经 PowerShell 与 Git Bash 双 guard 检查，8 个检出、两个已合入开发分支和组目录已移除。已登记的 plan-082 证据全部折叠入归档后删除，临时 junction 只移除链接本身。无保留范围。
 
 ## 10. 待澄清事项
 
