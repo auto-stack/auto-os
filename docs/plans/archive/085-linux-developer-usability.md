@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-085
-status: reviewed
+status: archived
 feature_name: linux-developer-usability
 author: [Codex]
 created_at: 2026-12-01
@@ -150,6 +150,17 @@ revision 3：用户报告直接SSH登录仍需source。现场复现普通登录 
 - AC-01 pass：共享模块仅追加vim alias/nix-ld，target未变，复用G-01实际求值4.454121396s。AC-02 pass：相关包/payload已独立准备、G-02真实VM/Kimi启动1.4025247s，未声称模型调用。AC-03 pass：网络说明和VMnet8现场记录一致，未将固定子网写入镜像、原ISO不变。AC-06 pass：根/硬件/lock hash不变且备份路径明确；原远程命令覆盖不足已由G-03真实无远程命令SSH登录0.9249164s、G-04远程模式0.5380479s关闭，个人profile范围如实保留。AC-04 pass：代码/Spec与工作证据一致，无work-owned缺口。
 - SD-01在084规则上增加别名/加载器和登录/网络边界；执行日记及本地历史链接由086统一整理为最终规范，不将本轮个人home设置误作ISO全用户默认值。无ledger写入；touched_goals为空因目标定义未改。
 - 本复审无新增或重跑产品测试，复用同源输入证据；上述G-01～04均<10s。未构建新ISO，最终ISO/主线检查归086。pending_closeout_gates为AC-05/T-05及086整合、归档清理；原M1未关闭。
+
+### merge · PLAN-085:r3（2026-12-01）
+
+- prepared：r3 final pass绑定55856eec2b6dfdead804c90181b668cf4f5308ab与SD-01；084依赖通过，086扩展后再统一交付。
+- landed：distro main ff-only到989f015541d1c68eb1d2682771badd055de34d43，origin/main回读相同；候选1ae5ebd后的唯一改动为M1阶段复审记录。085 range-diff映射24c61cf→90847a4、afd459f→20e4b10、55856ee→cad858f，三补丁完全相等，原历史由已推送autonix-preview-20261201→87813f6保留。
+- canonical_verified：main developer-defaults.md SHA-256=45c541319afc5906f9b08212615f97ff7250fa50f2424111d729824fea74b7db，iso-build.md=24857ca3279b60fa69ff92e1456fdb3fcce6bf89a8da2cdacf986433a8c82de3；原别名/nix-ld/网络及用户配置边界在最终规范保留，086增加真实vim和系统Bash规则，未将个人home打包。
+- AC-05交付通过，completion_kind:delivered；统一门复用086的最终同源结果，未重复启动；不声称本计划重建ISO。M1全量开放。archived/cleaned回执待实际归档/清理后补齐，此时cleanup pending。
+
+### 实际归档检查
+
+本文件已由git mv移入docs/plans/archive/085-linux-developer-usability.md，原路径消失；status=archived，implementation/review已完成4/5，T-05清理收尾仍pending。归档随本次专属簿记提交进入产品根main后才执行清理。distro delivery=989f015541d1c68eb1d2682771badd055de34d43及最终规范已核对；没有将旧SD-01覆盖回主线。
 
 ## 10. 待澄清事项
 

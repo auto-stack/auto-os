@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-084
-status: reviewed
+status: archived
 feature_name: neovim-ssh-defaults-iso
 author: [Codex]
 created_at: 2026-12-01
@@ -137,6 +137,17 @@ scripts/build-iso.sh 的 bash -n 与 git diff --check 通过。flake.lock SHA-25
 - AC-01 pass：实际变更只给共享包追加Neovim、target开启SSH/PAM/密码/22并禁止所有root SSH；复用本提交G-01实际Nix/payload检查5.84199071s及原check-config 2.212s，无配置/锁漂移。AC-02 pass：复用payload字节比对和4/4安装生成路径0.15s，不把mock视为磁盘安装。AC-03 pass：ISO身份/大小/双端摘要及357s构建记录完整，未覆盖旧ISO。AC-04 pass：配置来源与既有VM不自动更新边界明确；历史文档本地链接/执行叙述由086的SD-01统一整理后交付。AC-05 pass：上述证据与本树代码一致，没有work-owned缺口。
 - SD-01新增默认工具/SSH规范，后续085/086顺序扩展而非覆盖退回旧快照；最终主线采用086冻结规范。无legacy ledger或附件入库写入；touched_goals为空因未改目标定义。复审本身未新增/重跑产品测试，不重建ISO；新增G-01既有耗时<10s。当前会话新门与主线整合统一由086复审记录承接。
 - pending_closeout_gates：AC-06、T-06；086主线整合、M1预览阶段收口、ff-only/远端/归档清理仍待实际执行，原M1全量验收开放。
+
+### merge · PLAN-084:r2（2026-12-01）
+
+- prepared：r2 final pass绑定ad7ba405e672f38da07685646c9c8180353370d8及084的SD-01；084/085规则由086顺序扩展，未用旧文档覆盖最终规范。
+- landed：auto-os-distro main从5100ce1ac323f51d40ea26819376f17a04c40f3a以ff-only进入989f015541d1c68eb1d2682771badd055de34d43，GitHub origin/main回读相同。review候选1ae5ebd之后仅增加M1阶段复审记录，代码/依赖/Spec无差异。084映射abab206→abf945b、ad7ba40→cc17c00，range-diff对应补丁完全相等；原提交可由已推送annotated tag autonix-preview-20261201→87813f6追溯。
+- canonical_verified：main/docs/specs/developer-defaults.md SHA-256=45c541319afc5906f9b08212615f97ff7250fa50f2424111d729824fea74b7db，iso-build.md=24857ca3279b60fa69ff92e1456fdb3fcce6bf89a8da2cdacf986433a8c82de3。084的SSH/工具契约在最终规范与代码保留，086的同源统一门已通过，详其§9；不重复构建或测试。
+- AC-06主线交付通过；M1仅预览阶段pass，原计划executing5/10及完整验收保留。completion_kind:delivered。原ISO/摘要不变，未发布正式版。archived/cleaned检查点由后续实际归档提交及清理回执补齐，清理此时pending。
+
+### 实际归档检查
+
+本文件已由git mv移入docs/plans/archive/084-neovim-ssh-defaults-iso.md，原路径消失；status=archived，implementation/review已完成5/6，T-06清理收尾仍pending。归档随本次专属簿记提交进入产品根main后才执行清理。distro delivery=989f015541d1c68eb1d2682771badd055de34d43，规范已核对；本仓无计划附件或ledger更改。
 
 ## 10. 待澄清事项
 

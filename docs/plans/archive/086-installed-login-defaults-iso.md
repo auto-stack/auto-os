@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-086
-status: reviewed
+status: archived
 feature_name: installed-login-defaults-iso
 author: [Codex]
 created_at: 2026-12-01
@@ -208,6 +208,19 @@ G-10无编译/枚举/额外清理，SSH进程退出含在总计；现场系统�
 | wrapper | 上述准备/子进程/断言/清理全程 | 0.215786829 | pass |
 
 新case均使用系统Python/dev脚本和预备JSON，无编译，<=10s。新增校验器hash=7ab7ebc2ad26ad37539e4aff6533f1819254b6c235a01ca4251ee08d41d4f988，测试脚本hash=708daba843f9847b6195d917a1ea0e9be073bbc718a89686cb57b176779a7387。原始config-case-report.json SHA-256=0ae2a7993754056355e2b9dbb9068fbd186ae371ce241e7b657a4c8421c005fe，final-summary.json=b232a35299d523421c7d00d58aaec39b87d7ca6e5be504d3cac1aa59547bd1e1，均暂存本Plan scope，关键结果已完整折入本节，merge后删除。
+
+### merge · PLAN-086:r3（2026-12-01）
+
+- prepared：final pass冻结1ae5ebd10cd33163c8b34ab54ea4a62209436b9d，SD-01/02源hash如上；delivery_commit=989f015541d1c68eb1d2682771badd055de34d43。差异严格仅docs/plans/001-nixos-cosmic-iso.md阶段复审记录；git diff --exit-code排除该文件后0，代码、锁、脚本、规范均未变。086实施树wt-guard无reparse，干净。
+- landed：distro main从5100ce1ac323f51d40ea26819376f17a04c40f3a执行git merge --ff-only codex/plan-086-installed-login成功，HEAD=989f015541d1c68eb1d2682771badd055de34d43；git push --atomic origin main refs/tags/autonix-preview-20261201成功，ls-remote同main tip，annotated tag peeled=87813f68880952f600ae45a1c93c415d4844a918。原main没有改写或merge commit。
+- rebase映射（旧→新）：9c95412→196b61f；8436c9a→72307a9；0ce7ca4→c23f0fb；2a2dc1a→03ea8e6；088353c→c67a85e；91f973f→1424f29；cd7bc1d→2c2313b；79e1435→44b71b8；abab206→abf945b；ad7ba40→cc17c00；24c61cf→90847a4；afd459f→20e4b10；55856ee→cad858f；d9c5baf→2d481ff；87813f6→80f4e96。range-diff首项仅main已有.gitignore不重复创建，其他14项完全相等；运行模块/安装器最终byte diff=0。
+- canonical_verified：实际main的developer-defaults.md SHA-256=45c541319afc5906f9b08212615f97ff7250fa50f2424111d729824fea74b7db、iso-build.md=24857ca3279b60fa69ff92e1456fdb3fcce6bf89a8da2cdacf986433a8c82de3，与review值一致；交付commit下代码/锁/检查脚本与已通过统一门1ae5ebd无差异。真实ISO及payload求值身份相等，因此复用现有ISO内容/摘要，不重复20.50s求值或296s构建。
+- AC-06主线交付通过；M1仅阶段pass且5/10继续，底层s2idle债保持open，锁屏保留。completion_kind:delivered。没有legacy ledger/索引发布；产品根只提交本计划簿记，其他WIP/已有ahead历史不纳入distro推送。
+- archived/cleaned：下面实际归档提交和清理回执待补；仅本Plan登记的auto-os scratch scope可在证据折入后删除，原ISO、M1树、VM磁盘、guest配置备份保留。
+
+### 实际归档检查
+
+本文件已由git mv移入docs/plans/archive/086-installed-login-defaults-iso.md，原路径消失；status=archived，implementation/review已完成5/6，T-06清理收尾仍pending。采用用户AGENTS.md规定archive/，不套用技能模板archived/。本次专属簿记提交归档后再清理，parent main其他WIP保留。distro README已有这三个归档的路径指针，DEBTS的关联链接同步到本归档；睡眠恢复债未关闭。
 
 ## 10. 待澄清事项
 

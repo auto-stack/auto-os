@@ -2,7 +2,7 @@
 
 ## OS086-VMWARE-S2IDLE-RESUME · 来宾睡眠后无法唤醒（open，已规避）
 
-- **Owner / Plan**：auto-os-distro Linux平台；[PLAN-086](086-installed-login-defaults-iso.md)。2026-12-01现场，Windows上的VMware Workstation26.0.0 build25388281，NixOS26.05/Linux6.18.57、COSMIC Idle1.2.0、UEFI/e1000e/3D虚拟机。
+- **Owner / Plan**：auto-os-distro Linux平台；[PLAN-086](archive/086-installed-login-defaults-iso.md)。2026-12-01现场，Windows上的VMware Workstation26.0.0 build25388281，NixOS26.05/Linux6.18.57、COSMIC Idle1.2.0、UEFI/e1000e/3D虚拟机。
 - **已确认现象**：上一启动日志11:07:25依次为logind请求suspend、systemd冻结user.slice、systemd-sleep执行suspend、内核`PM: suspend entry (s2idle)`；此后无正常resume记录。SSH、Tools心跳及控制台输入恢复均失败。用户明确授权后一次hard reset恢复，用户数据/配置校验值保留。
 - **触发源与根因边界**：CosmicIdle用户配置目录为空，虚拟机识别为接通电源；对应epoch-1.2.0源码默认接电空闲30min、熄屏15min，并监听Wayland seat idle。桌面空闲触发为高置信解释，SSH执行命令不会自动重置该桌面输入计时；日志没有唯一标识发起者，不能冒充已证明具体调用方。`source ~/.bashrc`仅设置PATH，不包含挂起命令。
 - **未定位部分**：日志止于进入s2idle，不能区分睡眠进入阶段卡住与唤醒事件/恢复阶段失败，未证明具体内核、虚拟设备或VMware组件缺陷。已冻结user.slice及进入睡眠是正常流程的一部分，不以此单独证明死锁；没有内核dump/唤醒调用栈。
