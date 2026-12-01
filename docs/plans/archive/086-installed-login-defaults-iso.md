@@ -222,6 +222,15 @@ G-10无编译/枚举/额外清理，SSH进程退出含在总计；现场系统�
 
 本文件已由git mv移入docs/plans/archive/086-installed-login-defaults-iso.md，原路径消失；status=archived，implementation/review已完成5/6，T-06清理收尾仍pending。采用用户AGENTS.md规定archive/，不套用技能模板archived/。本次专属簿记提交归档后再清理，parent main其他WIP保留。distro README已有这三个归档的路径指针，DEBTS的关联链接同步到本归档；睡眠恢复债未关闭。
 
+### 清理回执（部分完成，scratch清理受自动审批阻塞）
+
+- archived已验证：393ce2896c1ec392c196141e09ef5202a97c64bc将084/085/086本归档及DEBTS链接提交到产品根main；原路径消失，归档受Git跟踪。distro main与origin/main=989f015541d1c68eb1d2682771badd055de34d43；原ISOtag远端peeled=87813f6。
+- 三树分别复查原HEAD ad7ba40/55856ee、delivery989f015且干净；每树紧前pwsh wt-guard clean、无reparse。标准git worktree remove逐个成功；086分支以-d删除，084/085原历史已由tag保存且range-diff等价，以-D删除本地临时分支；只移除三个空组目录。旧M1 plan-001-dev树仍在79e1435，main树干净。
+- Linux临时源码只删本轮7项：abab206、ad7ba40、24c61cf、PLAN-086、PLAN-086-r2、merge-8202250、review-1ae5ebd；对所有路径先验证真实父目录/home/visus/AutoOS-builds、无symlink、lock SHA正确，再删除，全部成功。Nix全局store/缓存、其他M1输入未清理；无GC。已有最终ISO/manifest/LATEST和所有旧ISO、VM磁盘及guest恢复备份保留；最终ISO尺寸仍3804708864 bytes，源87813f6与当前运行装配相同。没有新构建或重启。
+- scratch登记scope仍在：084=6文件116834 bytes；085=14文件105287 bytes；086=56文件610458 bytes，共76文件832579 bytes。全部关键命令、身份、结果、逐case时长已折入三个Plan；原始证据无需产品问题hold。最初批量工作树清理命令被自动审批拒绝，缩小为逐树标准Git清理后成功；scratch递归删除的批量与单目录核对命令仍被拒绝，返回仅blocked by policy，未执行删除，无更详细原因，也未改工具绕过。
+- 具名操作hold=AUTONIX-MERGE-CLEANUP-POLICY；owner=auto-os PLAN-084/085/086 merge closeout（registry各scope分别登记）；reason=上述自动审批阻塞；closure=允许的安全清理操作重新确认精确scope后删除，刷新registry并将各Plan的收尾task/cleaned回执补齐。底层s2idle产品债独立保持open，本操作hold不代表产品未交付。
+- stage:merge / plan_revision:3 / outcome:blocked（仅scratch cleanup）；prepared/landed/canonical_verified/archived已完成，cleaned部分完成。T-06收尾保持pending，5/6，不将未清理报告为pass。后续恢复仅完成这项清理，无需重建或重跑已通过的相同源码门。
+
 ## 10. 待澄清事项
 
 revision2的挂起阻塞已关闭：用户明确允许强制重启，恢复SSH后已应用防挂起配置并通过G-10。无work-owned待决问题。revision3最终复审已通过；主线合入、远端与归档清理待merge。新ISO完整空盘安装不在本轮伪造验收。工作盘已安全卸载删除，旧产物保留。

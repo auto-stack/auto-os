@@ -162,6 +162,13 @@ revision 3：用户报告直接SSH登录仍需source。现场复现普通登录 
 
 本文件已由git mv移入docs/plans/archive/085-linux-developer-usability.md，原路径消失；status=archived，implementation/review已完成4/5，T-05清理收尾仍pending。归档随本次专属簿记提交进入产品根main后才执行清理。distro delivery=989f015541d1c68eb1d2682771badd055de34d43及最终规范已核对；没有将旧SD-01覆盖回主线。
 
+### 清理回执（部分完成，scratch清理受自动审批阻塞）
+
+- archived已验证：393ce2896c1ec392c196141e09ef5202a97c64bc将本归档提交到产品根main，文件受Git跟踪；distro交付及规范已核对。
+- 实施树HEAD=55856ee、干净；移除前pwsh wt-guard clean。git worktree remove、删除临时分支与空os-085组成功；旧提交由已推送87813f6 tag保留且range-diff等价。Linux导出24c61cf在绝对父目录/无symlink/lock核对后删除。现有VM及/var/backups/autonix/plan085.r6OnBG保留，个人profile不改。
+- cleaned尚未完成：登记scope D:/autostack/plan-artifacts/plan-085/auto-os，14文件105287 bytes仍保留。安全核对后的scratch递归清理被自动审批以blocked by policy拦截，尚未执行这部分删除；未改工具绕过。关键证据已折入Plan。
+- hold=AUTONIX-MERGE-CLEANUP-POLICY；owner=auto-os PLAN-085 merge closeout；registry已登记；解除条件为允许的清理操作重新核对精确scope后删除并补回执。stage:merge / outcome:blocked（仅scratch cleanup），交付/归档保持完成，T-05收尾pending、4/5；后续仅补清理，不重跑源码交付。
+
 ## 10. 待澄清事项
 
 revision3的直接交互SSH登录PATH缺口已由G-03/G-04实际关闭；原G-02仅远程命令的覆盖边界保留为历史，无待解决work问题。
