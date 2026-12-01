@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-085
-status: execution_done
+status: reviewed
 feature_name: linux-developer-usability
 author: [Codex]
 created_at: 2026-12-01
@@ -12,7 +12,7 @@ new_spec_components: []
 touched_goals: []             # 引用 docs/specs/goals.md 的 GOAL-NNN
 
 affects: []                   # 受影响的 specs 路径，如 [auto-lang/vm]
-current_step: 3
+current_step: 4
 total_steps: 5
 ---
 
@@ -86,7 +86,7 @@ revision 3：用户报告直接SSH登录仍需source。现场复现普通登录 
 - [x] T-01 建立实施树并核对锁定模块（owner_stage: work；AC-01～02）
 - [x] T-02 修改共享默认配置与说明（owner_stage: work；依赖 T-01；AC-01～03）
 - [x] T-03 包准备、相关检查及 SSH 应用（owner_stage: work；依赖 T-02；AC-01～03、06）
-- [ ] T-04 独立最终复审（owner_stage: review；依赖 T-03；AC-04）
+- [x] T-04 独立最终复审（owner_stage: review；依赖 T-03；AC-04）
 - [ ] T-05 合入与归档（owner_stage: merge；依赖 T-04；AC-05）
 
 ## 9. 复审记录
@@ -142,6 +142,14 @@ revision 3：用户报告直接SSH登录仍需source。现场复现普通登录 
 | G-04 | 远程命令启动Kimi且原bashrc保持 | 真实SSH远程命令 | 0.5380479s | pass |
 
 原始证据D:/autostack/plan-artifacts/plan-085/auto-os/login-report.json，SHA-256=3a9a0e6757ccb012e12da11f9f3a50b980bc597171364012cc3561c8eff55f93。无新增永久测试，无统一回归；所有work-owned AC已满足，独立review/merge仍待执行。
+
+### 2026-12-01 final review · PLAN-085:r3
+
+- stage:review / review_scope:final / outcome:pass / next:merge；当前Codex实施会话复审，未声称独立上下文。直接检查本树提交diff、完整Spec、已有实际运行证据和输入身份。
+- reviewed_commit=55856eec2b6dfdead804c90181b668cf4f5308ab；base=ad7ba405e672f38da07685646c9c8180353370d8；worktree/branch同§9、干净。锁SHA-256=aef717f9cd42bf03f57c9479f27b21108fce2a5e9e2ef4e62d718695c8fcd7ba；修改后developer-defaults.md SHA-256=b2d568bbea91f3fcc5e710a84b8d01e875ca24cf0f4305644b1b9ae4bf5c0b31。
+- AC-01 pass：共享模块仅追加vim alias/nix-ld，target未变，复用G-01实际求值4.454121396s。AC-02 pass：相关包/payload已独立准备、G-02真实VM/Kimi启动1.4025247s，未声称模型调用。AC-03 pass：网络说明和VMnet8现场记录一致，未将固定子网写入镜像、原ISO不变。AC-06 pass：根/硬件/lock hash不变且备份路径明确；原远程命令覆盖不足已由G-03真实无远程命令SSH登录0.9249164s、G-04远程模式0.5380479s关闭，个人profile范围如实保留。AC-04 pass：代码/Spec与工作证据一致，无work-owned缺口。
+- SD-01在084规则上增加别名/加载器和登录/网络边界；执行日记及本地历史链接由086统一整理为最终规范，不将本轮个人home设置误作ISO全用户默认值。无ledger写入；touched_goals为空因目标定义未改。
+- 本复审无新增或重跑产品测试，复用同源输入证据；上述G-01～04均<10s。未构建新ISO，最终ISO/主线检查归086。pending_closeout_gates为AC-05/T-05及086整合、归档清理；原M1未关闭。
 
 ## 10. 待澄清事项
 

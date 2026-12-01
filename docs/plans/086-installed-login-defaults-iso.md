@@ -1,18 +1,18 @@
 ---
 plan_id: PLAN-086
-status: execution_done
+status: reviewed
 feature_name: installed-login-defaults-iso
 author: [Codex]
 created_at: 2026-12-01
 updated_at: 2026-12-01
 
-plan_revision: 2
+plan_revision: 3
 supersedes_spec_components: [auto-os-distro/docs/specs/developer-defaults.md]
-new_spec_components: []
+new_spec_components: [auto-os-distro/docs/specs/iso-build.md]
 touched_goals: []             # 引用 docs/specs/goals.md 的 GOAL-NNN
 
 affects: []                   # 受影响的 specs 路径，如 [auto-lang/vm]
-current_step: 4
+current_step: 5
 total_steps: 6
 ---
 
@@ -42,6 +42,7 @@ VMware专用模块增加systemd.sleep.settings.Sleep四个Allow*为false；它�
 ## 4. 需求分析与背景调查
 
 - 用户本轮要求未来ISO安装即有上述三项；本会话授权已覆盖SSH登录、sudo更新测试VM。普通密码指安装时设置的用户密码，不推断需要内置弱口令。
+- revision3：用户明确要求复审并合入主分支，确保以后ISO默认包含配置。范围含084/085/086的顺序复审收口、将main缺少的现有M1预览构建基线一并整合、修正README/路线/构建入口文档；原M1完整验收不减项、不归档。复审在当前实施会话内从实际源码/产物重新构建证据，声明上下文限制，不声称独立会话。原ISO源提交87813f6以不可移动预览tag保留；功能分支按既有纪律rebase到main再ff-only合入。
 - 后续挂起无法通过无损唤醒恢复，用户明确选择“允许强制重启并修复”，已告知内存未保存状态可能丢失；授权仅对PLAN-001做一次hard reset，恢复SSH后应用防挂起配置，不重装、不格式化。
 - auto-os主检出其他设计/研究/计划WIP不纳入提交。distro基线55856eec2b6dfdead804c90181b668cf4f5308ab，原085实施树干净；唯一新树D:/autostack/.wt/os-086/auto-os-distro，分支codex/plan-086-installed-login。
 - specs依据：distro/docs/specs/developer-defaults.md及PLAN084/085实测。target SSH默认已在源码，但当前已装VM仍用旧target模块和用户手动SSH配置，更新时只备份/修改共享模块，避免重复目标SSH定义。
@@ -61,10 +62,11 @@ VMware专用模块增加systemd.sleep.settings.Sleep四个Allow*为false；它�
 | ID | action | target | before/after | AC |
 |---|---|---|---|---|
 | SD-01 | modify | auto-os-distro/docs/specs/developer-defaults.md | 个人profile修复 → 系统默认无自定义登录文件时读取bashrc；vim从仅别名升级为实际入口；新ISO包含密码SSH/nix-ld与新默认 | AC-01～04 |
+| SD-02 | add | auto-os-distro/docs/specs/iso-build.md | main只有规划文档 → 主线具备锁定构建/Live/安装payload/目标默认的单源装配和默认项构建门；已有M1整体验收仍开放 | AC-08 |
 
 ## 6. 测试设计
 
-无新增永久套件；一次性配置/alias检查、临时HOME Bash四种状态和真实密码SSH分别<=10s，依赖在独立构建阶段准备，不在检查中隐式编译。ISO/系统部署为用户明确要求的构建操作单列耗时。仅相关检查，不运行跨仓统一回归。
+原运行验证为一次性配置/alias、临时HOME Bash四种状态和真实密码SSH，均<=10s，依赖在独立构建阶段准备。revision3新增scripts/test-config.py，使用预先求值JSON验证14个合法/非法默认项及管道边界，逐case及包装器均<=10s；测试不调用Nix或编译。ISO/系统部署为显式产物操作单列，未运行跨仓统一回归。
 运行验证使用当前安装VM，不能冒充新ISO全新硬盘安装；M1完整安装/更新/回退保持原计划归属。
 
 ## 7. 验收标准
@@ -78,16 +80,18 @@ VMware专用模块增加systemd.sleep.settings.Sleep四个Allow*为false；它�
 | AC-05 | review | 独立复核最终提交、产物及work证据 |
 | AC-06 | merge | 协调084/085/M1依赖合入与归档，不冒充原M1整体通过 |
 | AC-07 | work | VMware配置中四种系统睡眠均被禁止，生成sleep.conf正确；唤醒后通过SSH应用并查询CanSuspend/CanHibernate不可用，不执行实际睡眠测试；新ISO含同一模块 |
+| AC-08 | work | main整合候选保留现有ROADMAP/M1验收记录，具有flake/安装payload/构建入口；核心Nix文件与已验证ISO配置一致，求值所指ISO derivation与既有产物相同，文档清楚说明默认行为及预览边界 |
 
 ## 8. 执行步骤
 
 无原生TODO工具，以本节及进度消息维护。
 
 - [x] T-01 建立实施树与独立构建空间（owner_stage: work；AC-03）
-- [x] T-02 修改默认登录、vim与防挂起规范（owner_stage: work；依赖T-01；AC-01、04、07）
-- [x] T-03 准备相关包并验证系统配置、Bash状态与密码SSH（owner_stage: work；依赖T-02；AC-01、02、07）
+- [x] T-02 修改默认登录、vim、防挂起规范与main构建说明（owner_stage: work；依赖T-01；AC-01、04、07、08）
+  - flake.lib.configSummary与check-config默认项门覆盖SSH、Bash、Neovim、nix-ld和睡眠策略；规范与README描述同一链路，移除执行日记和失效分支说明。
+- [x] T-03 准备相关包并验证系统配置、Bash状态、密码SSH及main整合候选（owner_stage: work；依赖T-02；AC-01、02、07、08）
 - [x] T-04 构建导出ISO并双端校验（owner_stage: work；依赖T-03；AC-03、04；AC07运行检查因挂起待用户恢复，独立完成构建）
-- [ ] T-05 独立最终复审（owner_stage: review；依赖T-04；AC-05）
+- [x] T-05 独立最终复审（owner_stage: review；依赖T-04；AC-05）
 - [ ] T-06 合入与归档（owner_stage: merge；依赖T-05；AC-06）
 
 ## 9. 复审记录
@@ -133,6 +137,8 @@ VMware专用模块增加systemd.sleep.settings.Sleep四个Allow*为false；它�
 
 ### 2026-12-01 work最终交接：恢复及防挂起现场验证
 
+（以下为revision2已完成的运行交接；revision3根据用户本轮主线交付要求继续，原运行证据未变化部分复用。）
+
 - stage:work / plan_revision:2 / outcome:pass / next_responsible_role:review。T-01～04与AC-01～04/07完成，4/6；T-05/06与AC-05/06保持独立review/merge门槛。最终源码87813f68880952f600ae45a1c93c415d4844a918，唯一实施树/分支保持不变、干净；新ISO及SHA记录见§9，未再改镜像。
 - 用户先反馈Ctrl+G/按键无法恢复，随后明确选择允许强制重启并修复。仅对E:/AutoOS/vms/PLAN-001/AutoOS-COSMIC.vmx执行一次vmrun reset ... hard，命令成功；没有重装或格式化。SSH恢复，visus普通账户/授权键继续可用；uptime确认本次新启动。
 - 写前核对VMware模块原hash=b47984dbf734d6e74e777dd2884e8a0e265139111b658fe4928742ab7ef3f9f5；备份完整/etc/nixos至/var/backups/autonix/plan086-sleep.wdTDfO(root0700)，仅替换vmware-guest.nix。03:29:52Z～03:30:08Z约16s完成rebuild，新代/nix/store/phymhzcfk1x5z6cq4kr0shwg5537bp3i-nixos-system-nixos-26.05.19800101.dirty。
@@ -147,6 +153,68 @@ VMware专用模块增加systemd.sleep.settings.Sleep四个Allow*为false；它�
 G-10无编译/枚举/额外清理，SSH进程退出含在总计；现场系统部署单列约16s，强制重启/等待启动单列为恢复操作，未伪造测试时长。其余本轮测试范围/计数/各case时长沿§9表，新增一次性G-01～10均<=10s，无新增永久测试套件，无跨仓统一回归。
 证据D:/autostack/plan-artifacts/plan-086/auto-os/guest-sleep-report.json，SHA-256=8ada8847cf5cc6c276bb1c00ed73de8a151892928b702ac041f68431c6ca9b22。凭据仅交互输入，不入文件或仓库。
 
+### 2026-12-01 revision 3 work 修复与冻结
+
+- stage:work / plan_revision:3 / outcome:pass / next:review。T-02/03完成，work-owned AC-01～04/07/08全部完成；冻结提交1ae5ebd10cd33163c8b34ab54ea4a62209436b9d，同一086树/分支、干净。
+- F-MAIN：原5356aae分叉后的15个预览/默认配置提交rebase到main5100ce1ac323f51d40ea26819376f17a04c40f3a；range-diff除首个.gitignore新增块被main既有规则吸收外，其余14个补丁完全相等。最终模块/profiles/installer/configuration.nix/autoos-cosmic-vmware.nix与原87813f6逐字节无差异；main已有ROADMAP及M1完整进度记录保留。
+- F-DOC：改README/INSTALL/ROADMAP为主线构建说明；developer-defaults转为持久行为规范，新增iso-build单源装配规范和预览发布身份；未将M1整体标完成。attachments全部忽略，无ledger或原始附件入库。原ISO源87813f68880952f600ae45a1c93c415d4844a918由本地annotated tag autonix-preview-20261201固定，待merge推送。
+- 新flake只扩展lib.configSummary，不改镜像参数；check-config改用显式require（Python -O仍有效）并以pipefail传播错误。新增test-config.py消费独立求值JSON，不调用真实Nix或编译；14/14通过，测试本体完整0.215786829s，Windows/WSL外层调用4.3593743s，均<10s。
+- 冻结快照/home/visus/AutoOS-builds/review-1ae5ebd来自git archive；显式预备真实summary/ISO out/payload out，无编译，准备单独耗时未观测。ISO out=/nix/store/7x4f69ryzp6g79h7njb5491nh464fmhj-nixos-autoos-cosmic-26.05.19800101.dirty-x86_64-linux.iso；payload=/nix/store/xq9vg3k027ms3h078hzij21zf6vnczz3-autoos-target-config，均等于已交付87813f6产物。因配置及依赖同一，没有重建/改写ISO。
+
+### 2026-12-01 final review · PLAN-086:r3
+
+- stage:review / review_scope:final / outcome:pass / next:merge；reviewer_identity=当前Codex会话，非独立上下文、没有另起代理。复审从冻结源码、实际求值/旧镜像身份、负例和原始源绑定运行记录重建结论；不冒充独立会话复审。
+- reviewed_commit=1ae5ebd10cd33163c8b34ab54ea4a62209436b9d；base_commit=5100ce1ac323f51d40ea26819376f17a04c40f3a；worktree=D:/autostack/.wt/os-086/auto-os-distro；branch=codex/plan-086-installed-login；执行检查前后均干净/HEAD未变。依赖084=ad7ba405e672f38da07685646c9c8180353370d8、085=55856eec2b6dfdead804c90181b668cf4f5308ab已final pass，最终range映射纳入合并记录。
+- spec_inputs：旧SD-01文档见085冻结hash；新developer-defaults.md SHA-256=45c541319afc5906f9b08212615f97ff7250fa50f2424111d729824fea74b7db（Git blob648bd57d403258806b80837160edb8d0c8952954），新增iso-build.md SHA-256=24857ca3279b60fa69ff92e1456fdb3fcce6bf89a8da2cdacf986433a8c82de3（blob69488df0bd56772242493a35b9eeeb96de676897）；lock保持aef717f9cd42bf03f57c9479f27b21108fce2a5e9e2ef4e62d718695c8fcd7ba。SD-01/02均为docs/specs当前行为，符合已授权范围；touched_goals为空因目标定义未改，无索引写入。
+
+| AC | 结果 | 证据/覆盖边界 |
+|---|---|---|
+| AC-01 | pass | 真实check-config、target求值确认SSH开机/PAM/密码/22/root=no、实际Neovim包和默认Bash规则；复用G-01真实vim用户init |
+| AC-02 | pass | 复用同字节模块的G-02～05四种HOME/Bash状态与G-06真实密码SSH；个人profile未打包或覆盖 |
+| AC-03 | pass | 已构建87813f6 ISO双端SHA/大小、G-07/08真实payload/ISO内容；候选求值得到同一store输出，未用mock声称fresh安装 |
+| AC-04 | pass | README/INSTALL/两规范无固定密码或个人home；5文件16本地链接及diff格式检查pass0.1576578s；Auto→Nix/M1边界明确 |
+| AC-05 | pass | 本冻结提交及Spec/实际产物已复核；当前上下文限制如实披露 |
+| AC-07 | pass | 四种Sleep默认false进入Live和target；复用G-09/10生成配置与真实VM CanSuspend/CanHibernate=no；未改锁屏，未执行睡眠 |
+| AC-08 | pass | 完整构建/安装链和main基线保留；实际ISO/payload同一；F-MAIN/F-DOC关闭，M1仍executing5/10 |
+| AC-06 | pending merge-owned | ff-only、远端、归档清理尚待实际完成，不预填pass |
+
+| 本次实际检查范围 | 结果/计数 | 准备/发现 | 执行/清理与完整耗时 |
+|---|---|---|---|
+| scripts/test-config.py final-summary.json | 14/14，无跳过 | 真实JSON独立求值；无测试内Nix/编译；无枚举 | 本体含临时清理0.215786829s；外层WSL调用4.3593743s |
+| scripts/check-config.sh | pass；真实Nix求值及全部默认/隔离断言 | 锁定源已备，不编译 | Linux4.90s；外层调用6.8009544s |
+| scripts/test-installer.py 固定上游 + xq9 payload | 4/4旧路径，无跳过 | 上游/包已独立准备，无枚举/编译 | Linux0.06s，含临时清理；外层0.3171383s |
+| scripts/test-launcher.py | 4/4旧路径，无跳过 | 模拟OS命令，不启动真实GUI/构建 | Linux0.07s，含清理；外层0.3088783s |
+| nix flake check --no-build | 全部3包及2配置求值pass | 无构建；继承boot.zfs.forceImportRoot警告 | Linux20.50s，既有旧门，未伪报成新增<=10s case |
+| 文档链接/格式 | 5文件16本地链接pass | 无编译/枚举 | 0.1576578s |
+
+占用等待单列：曾观察AutoIME配置程序构建、AutoUI136测试编译、lang-1172的cargo t ace-native ace-source ace-abi及其musl准备；未启动竞争统一门，期间仅源码/文档检查与无编译的校验器定点测试。13:38:50CST进程复查无cargo/rustc/nextest后才启动本仓统一门。跨多轮等待未独立计时，不虚构总秒数；没有运行跨仓Cargo门。旧X11 GUI探针字节未变，复用M1既有证据，本次未重跑。
+
+| 新case（scripts/test-config.py） | 行为/oracle | 完整秒数 | 结果 |
+|---|---|---|---|
+| valid | 合法真实summary通过 | 0.013483029 | pass |
+| live-ssh-policy-is-separate | Live认证值改变不套用target禁止root规则 | 0.011320116 | pass |
+| reject-root-key-login | target prohibit-password仍不满足禁止所有root SSH | 0.011071253 | pass |
+| reject-disabled-ssh | target服务关闭必须拒绝 | 0.011534635 | pass |
+| reject-disabled-password | 普通密码关闭必须拒绝 | 0.011357010 | pass |
+| reject-disabled-pam | PAM关闭必须拒绝 | 0.011389191 | pass |
+| reject-closed-port | 防火墙未放22必须拒绝 | 0.011424184 | pass |
+| reject-suspend | AllowSuspend=true必须拒绝 | 0.011456403 | pass |
+| reject-missing-bash-rule | 缺失Bash默认规则必须拒绝 | 0.012641605 | pass |
+| reject-disabled-nix-ld | 关闭加载器必须拒绝 | 0.012441098 | pass |
+| reject-missing-vim-command | 缺真实vim包必须拒绝 | 0.013273809 | pass |
+| reject-root-with-python-O | Python优化不能绕过root SSH断言 | 0.053863304 | pass |
+| pipeline-accept | 实际shell入口接收合法JSON、正常返回 | 0.013881590 | pass |
+| pipeline-reject | 实际shell入口传播非法JSON检查失败 | 0.013490566 | pass |
+| wrapper | 上述准备/子进程/断言/清理全程 | 0.215786829 | pass |
+
+新case均使用系统Python/dev脚本和预备JSON，无编译，<=10s。新增校验器hash=7ab7ebc2ad26ad37539e4aff6533f1819254b6c235a01ca4251ee08d41d4f988，测试脚本hash=708daba843f9847b6195d917a1ea0e9be073bbc718a89686cb57b176779a7387。原始config-case-report.json SHA-256=0ae2a7993754056355e2b9dbb9068fbd186ae371ce241e7b657a4c8421c005fe，final-summary.json=b232a35299d523421c7d00d58aaec39b87d7ca6e5be504d3cac1aa59547bd1e1，均暂存本Plan scope，关键结果已完整折入本节，merge后删除。
+
 ## 10. 待澄清事项
 
-revision2的挂起阻塞已关闭：用户明确允许强制重启，恢复SSH后已应用防挂起配置并通过G-10。无work-owned待决问题。新ISO完整空盘安装不在本轮伪造验收；独立review/merge尚待执行。工作盘已安全卸载删除，旧产物保留。
+revision2的挂起阻塞已关闭：用户明确允许强制重启，恢复SSH后已应用防挂起配置并通过G-10。无work-owned待决问题。revision3最终复审已通过；主线合入、远端与归档清理待merge。新ISO完整空盘安装不在本轮伪造验收。工作盘已安全卸载删除，旧产物保留。
+
+### 本轮初审发现
+
+- F-MAIN（AC-08，已关闭于1ae5ebd复审）：初审distro main=5100ce1仅文档，缺少flake与模块。整合原M1预览构建代码并保留其开放验收，未将M1全量误报完成。
+- F-DOC（AC-04/08、SD-01，已关闭于1ae5ebd复审）：初审README仍称实现仅在plan-001-dev，规范包含过时运行叙述/绝对本地计划链接；现已转为持久行为规范和主线构建说明。
+- stage:review / scope:final初审 / outcome:needs_fix / next:work。仅修复本轮交付文档与整合，无运行配置改动；最终复审将在修复后的冻结提交执行。该发现不否定既有ISO与运行检查结果。

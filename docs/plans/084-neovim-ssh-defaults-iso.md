@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-084
-status: execution_done
+status: reviewed
 feature_name: neovim-ssh-defaults-iso
 author: [Codex]
 created_at: 2026-12-01
@@ -12,7 +12,7 @@ new_spec_components: [auto-os-distro/docs/specs/developer-defaults.md]
 touched_goals: []             # 引用 docs/specs/goals.md 的 GOAL-NNN
 
 affects: []                   # 受影响的 specs 路径，如 [auto-lang/vm]
-current_step: 4
+current_step: 5
 total_steps: 6
 ---
 
@@ -86,7 +86,7 @@ revision 2：dry-run 确认仅新增下载 15.3 MiB/解包 50.4 MiB，原 ISO 3.
   - 运行原 check-config，核对实际生效配置和实际 payload，保留执行边界。
 - [x] T-04 构建导出 ISO 与双端校验（owner_stage: work；依赖 T-03；AC-03、04）
   - 提交后建立 WSL 快照，build-iso，Windows 回读 SHA-256，记录源码与锁定身份、耗时。
-- [ ] T-05 独立最终复审（owner_stage: review；依赖 T-04；AC-05）
+- [x] T-05 独立最终复审（owner_stage: review；依赖 T-04；AC-05）
 - [ ] T-06 主线合入与归档（owner_stage: merge；依赖 T-05；AC-06）
 
 ## 9. 复审记录
@@ -129,6 +129,14 @@ scripts/build-iso.sh 的 bash -n 与 git diff --check 通过。flake.lock SHA-25
 | G-01（一次性验收，未新增永久测试套件） | 实际 Nix 包/服务/认证/端口/开机配置 + 原 Live 基线比较 + payload 文件/lock 逐字节一致 | Nix 离线求值，准备好的 payload | 5.84199071s | pass |
 
 原始证据仅在 D:/autostack/plan-artifacts/plan-084/auto-os/：build.log SHA-256=51ab80095e250b2611d02f09b46a7e2364be75372666b18180c8008462e4d940；defaults-report.json SHA-256=b3afd31583fc7bd48371f5fd04b1f89aff12f24d28c6d50dc2e39710641cea3a。Windows 回读收据 windows-hash.json；本节已沉淀关键结果，原始证据不入 Git。
+
+### 2026-12-01 final review · PLAN-084:r2
+
+- stage:review / review_scope:final / outcome:pass / next:merge；reviewer为当前Codex会话，非独立上下文。重新读取唯一实施树和实际diff、Spec及源绑定记录；不将实施者总结等同于独立证据。
+- reviewed_commit=ad7ba405e672f38da07685646c9c8180353370d8；base=79e1435598b0367481919e1a7486d83e599ee358；worktree/branch同§9且干净。flake.lock SHA-256=aef717f9cd42bf03f57c9479f27b21108fce2a5e9e2ef4e62d718695c8fcd7ba；SD-01文档SHA-256=b2fa1c49c75bd59d5667c3ab37b749b4b7e12537454c2f27c83066ff35dc0287。
+- AC-01 pass：实际变更只给共享包追加Neovim、target开启SSH/PAM/密码/22并禁止所有root SSH；复用本提交G-01实际Nix/payload检查5.84199071s及原check-config 2.212s，无配置/锁漂移。AC-02 pass：复用payload字节比对和4/4安装生成路径0.15s，不把mock视为磁盘安装。AC-03 pass：ISO身份/大小/双端摘要及357s构建记录完整，未覆盖旧ISO。AC-04 pass：配置来源与既有VM不自动更新边界明确；历史文档本地链接/执行叙述由086的SD-01统一整理后交付。AC-05 pass：上述证据与本树代码一致，没有work-owned缺口。
+- SD-01新增默认工具/SSH规范，后续085/086顺序扩展而非覆盖退回旧快照；最终主线采用086冻结规范。无legacy ledger或附件入库写入；touched_goals为空因未改目标定义。复审本身未新增/重跑产品测试，不重建ISO；新增G-01既有耗时<10s。当前会话新门与主线整合统一由086复审记录承接。
+- pending_closeout_gates：AC-06、T-06；086主线整合、M1预览阶段收口、ff-only/远端/归档清理仍待实际执行，原M1全量验收开放。
 
 ## 10. 待澄清事项
 
