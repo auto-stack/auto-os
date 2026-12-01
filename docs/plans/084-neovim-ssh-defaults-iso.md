@@ -1,18 +1,18 @@
 ---
 plan_id: PLAN-084
-status: drafting
+status: execution_done
 feature_name: neovim-ssh-defaults-iso
 author: [Codex]
 created_at: 2026-12-01
 updated_at: 2026-12-01
 
-plan_revision: 1
+plan_revision: 2
 supersedes_spec_components: []
 new_spec_components: [auto-os-distro/docs/specs/developer-defaults.md]
 touched_goals: []             # 引用 docs/specs/goals.md 的 GOAL-NNN
 
 affects: []                   # 受影响的 specs 路径，如 [auto-lang/vm]
-current_step: 0
+current_step: 4
 total_steps: 6
 ---
 
@@ -49,6 +49,7 @@ Neovim 默认可用；目标 SSH 开机启动、TCP 22 放行、普通账户密�
 
 共享 systemPackages 追加 neovim。目标 services.openssh.enable/openFirewall=true，ports=[22]，settings.PasswordAuthentication=true、PermitRootLogin="no"、UsePAM=true。使用安装器创建的账户/密码，不内嵌凭证。
 实际求值检查包、开机服务、防火墙及认证；实际构建 payload 并检查安装目标携带内容。构建使用提交后的 git archive 快照，沿用 scripts/build-iso.sh，导出 E:/AutoOS/artifacts/PLAN-084/<source-commit>/，双端核对 SHA-256。
+revision 2：dry-run 确认仅新增下载 15.3 MiB/解包 50.4 MiB，原 ISO 3.53 GiB；按临时 squashfs、store ISO、导出 ISO 三份约 10.6 GiB 加 4 GiB 余量，选 16 GiB 显式门槛，当前 E: 约 19.8 GiB。build-iso 新增 AUTOOS_MIN_FREE_GIB，默认仍为 20，必须正整数；本次显式取 16，不删除其他文件。此为同一已授权构建的资源参数调整，不改变产品验收。
 
 ### 规范增量
 
@@ -77,13 +78,13 @@ Neovim 默认可用；目标 SSH 开机启动、TCP 22 放行、普通账户密�
 
 无原生 TODO 工具时，以本节和进度消息维护任务。
 
-- [ ] T-01 冻结实施基线与构建环境（owner_stage: work；AC-01～03）
+- [x] T-01 冻结实施基线与构建环境（owner_stage: work；AC-01～03）
   - 创建唯一 distro worktree，确认 Nix/缓存/空间及无冲突构建。
-- [ ] T-02 修改默认配置及文档（owner_stage: work；依赖 T-01；AC-01、02、04）
+- [x] T-02 修改默认配置及文档（owner_stage: work；依赖 T-01；AC-01、02、04）
   - 修改 modules/desktop-cosmic.nix、profiles/target.nix；新增 docs/specs/developer-defaults.md。
-- [ ] T-03 求值及安装 payload 核对（owner_stage: work；依赖 T-02；AC-01、02）
+- [x] T-03 求值及安装 payload 核对（owner_stage: work；依赖 T-02；AC-01、02）
   - 运行原 check-config，核对实际生效配置和实际 payload，保留执行边界。
-- [ ] T-04 构建导出 ISO 与双端校验（owner_stage: work；依赖 T-03；AC-03、04）
+- [x] T-04 构建导出 ISO 与双端校验（owner_stage: work；依赖 T-03；AC-03、04）
   - 提交后建立 WSL 快照，build-iso，Windows 回读 SHA-256，记录源码与锁定身份、耗时。
 - [ ] T-05 独立最终复审（owner_stage: review；依赖 T-04；AC-05）
 - [ ] T-06 主线合入与归档（owner_stage: merge；依赖 T-05；AC-06）
@@ -91,6 +92,43 @@ Neovim 默认可用；目标 SSH 开机启动、TCP 22 放行、普通账户密�
 ## 9. 复审记录
 
 2026-12-01 stage:new / revision:1 / outcome:pass / next:work。范围已由用户授权，无必须先询问的新决策。
+
+2026-12-01 work：唯一树与分支已创建。默认配置提交 abab206；预算参数提交 ad7ba405e672f38da07685646c9c8180353370d8。无源代码 WIP 纳入交付。
+原 check-config 通过，2.212s；实际 target-payload 构建成功。首次尝试对整个 services.openssh 求值触及上游已删除的 banner 别名，返回错误；已改为只检查服务实际字段，不视为配置实现失败或隐藏该次检查。
+宿主存在 lang-1172 ace-native --prepare-only 和 auto-ui 目标测试进程；本次不运行跨仓统一测试，不与其共享 target。Nix 构建为用户要求的独立产物交付。
+
+T-03 当前结果：一次性配置/payload 核对通过（5.84199071s，含 Nix 实际求值及文件比对）：Live/target 都有 neovim-0.12.4；target sshEnabled/openFirewall/password/pam=true，root=no，ports/firewall=[22]，wantedBy 含 multi-user.target。Live 认证项与原 79e1435 完全相同（上游安装介质 password=true、root=yes）；未把安装后 root 禁止策略错误套到原 Live 验收。
+实际 payload=/nix/store/qxaam07551238j09mh8p9w5ais30fg61-autoos-target-config，两个模块和 lock 与当前快照逐字节一致，目标 flake 暴露 autoos。
+一次性核对最初误用 programs.neovim.package（未包装包）与显式安装的包装包作比较，并错误假设 Live 默认禁密码，断言失败；已按实际 package 名及锁定 Live 基线修正 oracle。该探索尝试未记录完整耗时，不作为通过证据。另一 shell 引号/登录 PATH 尝试失败发生于求值前，已改成独立文件并从登录 shell 执行；无产品配置变更。
+复用既有 scripts/test-installer.py，输入真实锁定上游 /nix/store/9g961n0kn4iz5409391j0gg12dkn6ljs-src/modules/nixos/main.py 和新 payload：两个用户名成功、安装失败、配置拷贝失败四个既有路径全部通过，总 0.15s。仅 mock OS 效果，不宣称真实磁盘安装。
+scripts/build-iso.sh 的 bash -n 与 git diff --check 通过。flake.lock SHA-256 保持 aef717f9cd42bf03f57c9479f27b21108fce2a5e9e2ef4e62d718695c8fcd7ba。nix flake check --no-build 已通过，保留上游 boot.zfs.forceImportRoot 默认值警告，不改与本次无关的磁盘配置。
+
+### 2026-12-01 work 交付
+
+- stage: work / plan_id: PLAN-084 / plan_revision: 2 / outcome: pass / next_responsible_role: review。
+- worktree_path: D:/autostack/.wt/os-084/auto-os-distro；branch: codex/plan-084-neovim-ssh；base_commit: 79e1435598b0367481919e1a7486d83e599ee358；code_commit: ad7ba405e672f38da07685646c9c8180353370d8；交付工作树干净。
+- T-01～04 / AC-01～04 完成；work-owned 未关闭项为空。T-05/06 与 AC-05/06 保持独立 review/merge 待执行；未关闭原 M1。
+- ISO: E:/AutoOS/artifacts/PLAN-084/ad7ba405e672f38da07685646c9c8180353370d8/nixos-autoos-cosmic-26.05.19800101.dirty-x86_64-linux.iso。
+- size: 3804708864 bytes；SHA-256: fdac5fddabba6ecb3ec1100386126e700dd3ebb7774e253a2ce6145e3dfc1216。SHA256SUMS、manifest.json 同目录；Linux 导出 cmp/sha256sum 成功，Windows Get-FileHash 结果相同。
+- build command: AUTOOS_SOURCE_COMMIT=ad7ba405e672f38da07685646c9c8180353370d8 AUTOOS_PLAN_REVISION=2 AUTOOS_MIN_FREE_GIB=16 AUTOOS_EXPORT_DIR=/mnt/e/AutoOS/artifacts/PLAN-084 bash scripts/build-iso.sh。
+- 构建 Nix 2.35.3、原 lock/nixpkgs URL/narHash 未变。构建+导出由 2026-12-01T02:14:14Z 至 02:20:11Z，约 357s；这是用户明确要求的 ISO 产物构建，不是每日测试。压缩与导出分项未独立计时，不伪造拆分。
+- E: 构建后剩余约 10.64 GiB；未删除旧 ISO、未修改 VMX/虚拟盘、未创建默认凭证、未更新现有硬盘安装。
+- 当前新增 ISO 未做 VMware boot/install/真实 SSH 认证；manifest 保持 built; VMware boot/install validation pending。这是明确的运行验证边界，非以配置证明实际登录。
+
+| 实际检查范围 | 结果/计数 | 准备/构建 | 发现 | 执行 | 清理 | 总耗时 |
+|---|---|---|---|---|---|---|
+| 原 check-config.sh，COSMIC/账户/Live 权限隔离 | pass；原有断言全部执行 | 缓存输入，无编译 | 未单计 | 未单计 | 无额外清理 | 2.212s |
+| G-01 一次性新增默认值与实际 payload 核对 | pass；1 个完整检查 | payload 已在独立构建阶段准备 | 无枚举 | 5.84199071s（含求值与文件比对） | 无临时副作用 | 5.84199071s |
+| 既有 test-installer.py，实际上游生成器 + mock OS | pass；4/4 原有路径，无跳过 | 锁定上游/payload 已备 | 无枚举 | 未单计 | 包含在总计内 | 0.15s |
+| nix flake check --no-build | pass；既有 flake 输出 | 不构建 | 与执行未分计 | 未单计 | 无 | 包含在 357s 产物作业内，不另造数字 |
+| Windows ISO 回读摘要与 Linux 匹配 | pass；完整文件 | 导出已完成 | 无 | 3.9666792s（回读 SHA-256） | 无 | 3.9666792s；字符串比对未单计 |
+| 最终 git diff --check | pass，exit 0 | 无 | 无 | 0.0216829s | 无 | 0.0216829s |
+
+| 新 case ID | 行为与 oracle | profile | 当前完整耗时 | <=10s |
+|---|---|---|---|---|
+| G-01（一次性验收，未新增永久测试套件） | 实际 Nix 包/服务/认证/端口/开机配置 + 原 Live 基线比较 + payload 文件/lock 逐字节一致 | Nix 离线求值，准备好的 payload | 5.84199071s | pass |
+
+原始证据仅在 D:/autostack/plan-artifacts/plan-084/auto-os/：build.log SHA-256=51ab80095e250b2611d02f09b46a7e2364be75372666b18180c8008462e4d940；defaults-report.json SHA-256=b3afd31583fc7bd48371f5fd04b1f89aff12f24d28c6d50dc2e39710641cea3a。Windows 回读收据 windows-hash.json；本节已沉淀关键结果，原始证据不入 Git。
 
 ## 10. 待澄清事项
 
