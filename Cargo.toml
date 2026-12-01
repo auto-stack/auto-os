@@ -21,3 +21,14 @@ debug = "line-tables-only"
 # 时只丢文件:行（panic 位置本已编译进二进制）。
 [profile.dev.package."*"]
 debug = false
+
+# PLAN-064 B-HOST-I：iced fork 补丁。`[patch]` 只在 workspace 根清单生效，
+# auto-ui 根的同类补丁对本工作区不可见；缺它 iced_widget/iced_wgpu 回落
+# crates.io 上游（0.14.2/0.14.0），auto-ui-runtime 的 fork 专有 API
+# （Rich::on_selection / TextInput::on_arrow_navigation / TextEditor::with_value /
+# MouseArea::with_left_press_time）在 os-desktop 构建中缺失。与 auto-ui 根
+# 同源：指向组兄弟 auto-ui 的补丁目录（主检出与 worktree 组均为 ../auto-ui，
+# 与 scripts/desktop.ps1 的兄弟组约束一致）。
+[patch.crates-io]
+iced_widget = { path = "../auto-ui/crates/patches/iced_widget" }
+iced_wgpu = { path = "../auto-ui/crates/patches/iced_wgpu" }
