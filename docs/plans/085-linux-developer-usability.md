@@ -6,7 +6,7 @@ author: [Codex]
 created_at: 2026-12-01
 updated_at: 2026-12-01
 
-plan_revision: 2
+plan_revision: 3
 supersedes_spec_components: [auto-os-distro/docs/specs/developer-defaults.md]
 new_spec_components: []
 touched_goals: []             # 引用 docs/specs/goals.md 的 GOAL-NNN
@@ -54,6 +54,7 @@ total_steps: 5
 
 共享 modules/desktop-cosmic.nix 添加两项声明；不添加庞大通用库清单，先用锁定上游 nix-ld 默认库。网络文档优先 ip -br -4 addr 和 ip route；NAT 宿主默认无需端口转发，同一虚拟网段前提明确。
 现有机器更新共享模块后 nixos-rebuild switch --flake /etc/nixos#autoos，重新登录以加载 NIX_LD 环境；本轮在用户 VM 以普通用户执行 kimi --version/--help，仍缺库时按实际错误补充。不登录 Kimi 账号或发起模型请求。
+revision 3：用户报告直接SSH登录仍需source。现场复现普通登录 shell=-bash、flags=imBHs，PATH无Kimi；远程命令shell自动读取.bashrc因而原G-02漏测。当前无.bash_profile/.bash_login/.profile，.bashrc只有Kimi PATH。以visus身份创建不覆盖既有文件的~/.bash_profile，读取现有~/.bashrc，不改其内容；这是用户登录配置，不把/home/visus写入发行版默认值。补充真实交互SSH和远程命令两种路径验证，不重建系统或ISO。
 独立构建相关运行包与 target-payload，实际运行 shell alias 和 nix-ld/help；以实际求值确认 Live/target 新选项及原 SSH 边界，无伪造真实 Kimi 登录/联网会话。
 
 ### 规范增量
@@ -76,7 +77,7 @@ total_steps: 5
 | AC-03 | work | 文档包含查询IP、宿主VMnet8检查、Windows ssh命令、Kimi应用与重新登录说明；记录本次宿主连通性实测，不重装或重分区，原ISO保持不变 |
 | AC-04 | review | 独立复核源码提交、规范增量和 work 证据 |
 | AC-05 | merge | 按原 M1/084 依赖合入，不冒充本轮重建ISO或安装验证 |
-| AC-06 | work | SSH 更新前备份配置，保留用户账户/硬件/根配置，rebuild 成功；新 SSH 会话中 vim alias 生效、Kimi --version/--help 实际启动；不运行模型任务 |
+| AC-06 | work | SSH 更新前备份配置，保留用户账户/硬件/根配置，rebuild 成功；新SSH远程命令及直接交互登录中vim alias、Kimi --version/--help均可用，无需手动source；不运行模型任务 |
 
 ## 8. 执行步骤
 
@@ -120,6 +121,30 @@ total_steps: 5
 
 无新增永久测试套件，无跨仓统一回归。包准备/系统更新单列，未作为每日测试隐式编译。原始证据仅在D:/autostack/plan-artifacts/plan-085/auto-os；guest-verify.log SHA-256=72fde4f80325bc97f124e9f3e329560b7e4ef28830656db783f8e5b1b1b3b687；local-report.json SHA-256=4fa1253e63934e5691a029030dfcc642c61a61dfb98166c399438cd72ff23b02。
 
+### 2026-12-01 revision 3：直接 SSH 登录 PATH 修复
+
+- stage: work / plan_revision:3 / outcome:pass / next:review。同一worktree/分支；最终文档提交55856eec2b6dfdead804c90181b668cf4f5308ab，代码树干净。原 Nix 配置和包未改，复用其既有证据，无理由重跑构建或完整回归。
+- 复现：`ssh host command` 可找到Kimi，真实无远程命令、带PTY的SSH登录 shell=-bash、flags=imBHs，PATH不含Kimi。用户账户确实是Bash。原G-02只覆盖远程命令模式，未证明直接登录，这项覆盖缺口已修复。
+- 实施：确认.bash_profile/.bash_login/.profile均不存在后，以visus创建权限0600的~/.bash_profile，条件读取原~/.bashrc。noclobber防止覆盖并发新文件，.bashrc先复制到/tmp/autonix-plan085-24c61cf/bashrc.before-login-fix并cmp确认保持。无sudo、无系统/ISO重建，无口令或账号配置变化。
+- 真正的新SSH登录自动完成：启动`ssh -tt visus@192.168.29.131`且不传远程命令，由其标准输入在登录完成后执行检查。实际输出LOGIN_MODE=-bash、LOGIN_SHELL=yes；command-v返回/home/visus/.kimi-code/bin/kimi，版本2.8.1、help退出成功、vim alias=nvim。不在检查前手工source，不用bash -lc代替SSH登录。正则只匹配实际输出整行，不把回显命令当结果。
+- 原远程命令模式重新连接亦找到Kimi并输出2.8.1；.bashrc与备份逐字节一致。
+- 文档加入登录模式差异及现有账户配置，说明home配置不随ISO分发、不覆盖其他账户已有profile。个人设置重启后保留，但未宣称所有未来新用户已经具备初始化策略。
+
+| 本轮检查范围 | 结果/计数 | 准备 | 发现 | 执行 | 清理 | 总耗时 |
+|---|---|---|---|---|---|---|
+| G-03 真实新建交互SSH登录/定位Kimi/版本/help/vim | pass，1个完整case，无跳过 | 验证脚本已准备，无构建 | 无枚举 | 包含SSH创建/退出 | 含在总计 | 0.9249164s |
+| G-04 SSH远程命令/Kimi版本/.bashrc完整性 | pass，1个完整case，无跳过 | 无构建 | 无枚举 | 包含SSH创建/退出 | 含在总计 | 0.5380479s |
+| git diff --check（文档） | pass，exit0 | 无 | 无 | 0.082125s | 无 | 0.082125s |
+
+| 新case | oracle | profile | 耗时 | <=10s |
+|---|---|---|---|---|
+| G-03 | 无手工source的实际-bash登录输出、Kimi2.8.1和help退出成功 | 已修复用户配置、真实SSH PTY | 0.9249164s | pass |
+| G-04 | 远程命令启动Kimi且原bashrc保持 | 真实SSH远程命令 | 0.5380479s | pass |
+
+原始证据D:/autostack/plan-artifacts/plan-085/auto-os/login-report.json，SHA-256=3a9a0e6757ccb012e12da11f9f3a50b980bc597171364012cc3561c8eff55f93。无新增永久测试，无统一回归；所有work-owned AC已满足，独立review/merge仍待执行。
+
 ## 10. 待澄清事项
+
+revision3的直接交互SSH登录PATH缺口已由G-03/G-04实际关闭；原G-02仅远程命令的覆盖边界保留为历史，无待解决work问题。
 
 本次用户机Kimi2.8.1版本和帮助页已实际启动；Kimi账号登录/模型请求以及其他版本的完整兼容性不在本轮验收。公钥SSH已成功；未单独执行SSH密码认证或重启验证，不将其冒充原M1全部通过。无阻止work交接的问题。
