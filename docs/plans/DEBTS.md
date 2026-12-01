@@ -1,5 +1,15 @@
 # Known debt and verification limits
 
+## OS086-VMWARE-S2IDLE-RESUME · 来宾睡眠后无法唤醒（open，已规避）
+
+- **Owner / Plan**：auto-os-distro Linux平台；[PLAN-086](086-installed-login-defaults-iso.md)。2026-12-01现场，Windows上的VMware Workstation26.0.0 build25388281，NixOS26.05/Linux6.18.57、COSMIC Idle1.2.0、UEFI/e1000e/3D虚拟机。
+- **已确认现象**：上一启动日志11:07:25依次为logind请求suspend、systemd冻结user.slice、systemd-sleep执行suspend、内核`PM: suspend entry (s2idle)`；此后无正常resume记录。SSH、Tools心跳及控制台输入恢复均失败。用户明确授权后一次hard reset恢复，用户数据/配置校验值保留。
+- **触发源与根因边界**：CosmicIdle用户配置目录为空，虚拟机识别为接通电源；对应epoch-1.2.0源码默认接电空闲30min、熄屏15min，并监听Wayland seat idle。桌面空闲触发为高置信解释，SSH执行命令不会自动重置该桌面输入计时；日志没有唯一标识发起者，不能冒充已证明具体调用方。`source ~/.bashrc`仅设置PATH，不包含挂起命令。
+- **未定位部分**：日志止于进入s2idle，不能区分睡眠进入阶段卡住与唤醒事件/恢复阶段失败，未证明具体内核、虚拟设备或VMware组件缺陷。已冻结user.slice及进入睡眠是正常流程的一部分，不以此单独证明死锁；没有内核dump/唤醒调用栈。
+- **当前规避**：VMware模块四种AllowSleep*=false（实际键为AllowSuspend/AllowHibernation/AllowHybridSleep/AllowSuspendThenHibernate），当前VM及PLAN086最终ISO均包含；CanSuspend/CanHibernate现场返回no。锁屏保留。此举关闭触发路径，**不等于已修复或验收睡眠恢复能力**。
+- **关闭条件**：在独立可恢复测试VM中确定触发者及失败阶段，绑定内核/VMware/虚拟硬件版本，完成挂起与唤醒后桌面、输入、网络、SSH、Tools恢复验证并保留诊断证据；不在用户工作VM上重复挂起取证。若产品长期不支持来宾睡眠，则在对应支持规范中明确排除，不能仅凭禁用选项把底层恢复缺陷标为已修复。
+
+
 ## PLAN-060 批回归记录（2026-11-05，batch regress due check）
 
 - **VERIFY-APP-LINKS-STALE（open，owner=本仓 verifier 维护）**：
