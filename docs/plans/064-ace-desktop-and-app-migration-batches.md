@@ -2,12 +2,12 @@
 plan_id: PLAN-064
 status: executing
 feature_name: ACE桌面宿主与全应用分批迁移
-plan_revision: 6
+plan_revision: 7
 author: [Codex]
 created_at: 2026-11-07
-updated_at: 2026-11-17
+updated_at: 2026-12-02
 current_step: 1
-total_steps: 97
+total_steps: 103
 depends_on: [auto-lang/PLAN-959, auto-lang/PLAN-969, auto-lang/PLAN-970, auto-lang/PLAN-971, auto-lang/PLAN-973, auto-lang/PLAN-974, auto-lang/PLAN-975, auto-lang/PLAN-978, auto-lang/PLAN-980, auto-lang/PLAN-981, auto-lang/PLAN-982, auto-lang/PLAN-983, auto-os/PLAN-054, auto-os/PLAN-063]
 supersedes_spec_components: [docs/specs/shell/desktop-app-launch.md, docs/specs/apps/independent-repositories.md]
 new_spec_components: [docs/specs/shell/ace-desktop-and-app-compatibility.md]
@@ -18,6 +18,8 @@ affects: [desktop-host, app-assembly, ace-migration]
 # [PLAN-064] ACE桌面宿主与全应用分批迁移
 
 ## 0. 变更摘要
+
+2026-12-02 r7：按 985 的正式签发与接收记录更正 B 入口核验。三波收据均已成立，1068 继续接收各波并负责 M2-B 多后端总验。保留每个 OS 产品及桌面公共宿主的实际适用格验收。按当前登记追加 A29（AutoScape）与 A30（AutoGet）各 I/V/R，任务 97→103，T-01 的 1 项完成沿用。下一项为 B-HOST-I 的来源重钉和真实入口核验。
 
 2026-11-12 r5：按用户要求以963同等标准补本包具体输入/独立预期、类型与代码职责、旧AutoVM/A2R及真实消费者到ACE验证映射；原任务/AC/V/依赖/预算/阶段与进度保留。本轮只修订规划，不实施/建树/生成fixture/运行产品；旧历史记录不作当前完成证明。
 
@@ -32,7 +34,7 @@ affects: [desktop-host, app-assembly, ace-migration]
 
 ## 1. 目标
 
-现有桌面/系统宿主及全部实际应用在ACE下保持原行为、数据与支持模式，生产调用无旧VM/A2X回退。28条是当前apps.manifest快照，不是全生态最终上限；959发现新增可达产品必须追加具名批次、owner与AC，不能以manifest外免验。Reader不因OS054局部排除而退出M2。
+现有桌面/系统宿主及全部实际应用在ACE下保持原行为、数据与支持模式，生产调用无旧VM/A2X回退。T-01 冻结的 28 条已按 r7 当前清单增至 30 条。959 发现新增可达产品时追加具名批次、owner 与 AC，清单外的可达产品也须核实。Reader不因OS054局部排除而退出M2。
 
 非目标：新增业务、新平台、重写compositor、替代UI/AGE底层实现、提前发布M2或批量升级非目标gitlink。本轮仅计划，不实施/测试/启动桌面/提交/推送。
 
@@ -73,6 +75,8 @@ App按OS AGENTS的独立clone主分支规约在D:/autostack/<app>实施，先核
 
 OS域唯一主责仍为本Plan；App改动只在原独立clone，组合gitlink更新沿本仓AGENTS，不在UI波的测试副本里冒产品迁移。
 
+r7 延续 §9 已登记的 B 阶段执行授权。登记分母取 AutoOS `15e74dd` 的 `apps.manifest`，共 30 条，SHA256 `c2a634c803b32d983772713e2e86950c88c5dd07abc2d94f3afc8e4e640b4f7f`。当前 gitlink 为 AutoScape `6705b3035ae64e44ed35138abc94ccceb3d5a0ba`、AutoGet `43eb78f5d80d15222619d5e33b1f2a0b1df56c01`。沿 [桌面启动 LD-08](../specs/shell/desktop-app-launch.md#ld-08-autoscape-浏览器plan-077) 和 [Downloads 宿主规范](../specs/communication/downloads-featurepack-hosting.md) 定各自启动、数据和授权判据。
+
 ## 5. 详细设计
 
 ### M2阶段执行合同（本轮当前）
@@ -81,7 +85,7 @@ OS域唯一主责仍为本Plan；App改动只在原独立clone，组合gitlink�
 |---|---|
 | A准备 | T-01冻结实际登记App/host/源码/原oracle与A/B承接，不改生产manifest/gitlink |
 | A最小 | HOST I/V/R与PROOF I/V/R各自MIN-A-OS部分；正式phase交IF-OS064-A-MIN给985/A，原任务全量部分不提前勾 |
-| B-OS | UI-W1-AV→UI-W2-AC→UI-W3-A2R正式齐后，HOST/PROOF完整余量、A01..A28、ASSEMBLY与原T-05/06/07；实际登记增量有owner/源/期望不漏 |
+| B-OS | UI-W1-AV→UI-W2-AC→UI-W3-A2R正式齐后，HOST/PROOF完整余量、A01..A30、ASSEMBLY与原T-05/06/07；实际登记增量有owner/源/期望不漏 |
 
 A只需980 MIN-A-UI、969/970/978及真实所用库/宿主接口，不等980全包、981完整LANGUAGE/RUST/PARITY、28App或完整OS054业务。现有OS054/063所用平台/协议约束保留，不把完整产品迁移置为最小见证前置。完整OS原required义务全部留B，原独立oracle不缩；一Plan一仓唯一tree保留至整包完成，分期交接不是归档。
 
@@ -91,17 +95,27 @@ A只需980 MIN-A-UI、969/970/978及真实所用库/宿主接口，不等980全�
 
 旧A要求逐项迁交：Notes保存/搜索/重开/坏写保旧→原B-A15-I/V/R；Clock启动暂停恢复/timer释放→B-A12-I/V/R；原完整shell与桌面Node根/28App/双Host/配置/daemon/原模式→B-HOST完整余量＋B-ASSEMBLY-I/V/R；桌面AV/AC/A2R真实guest与数据/包身份→V-SHELL-AGE及最终ASSEMBLY。现有Widgets/ui-gallery的组件/示例由980 UI波以原源消费，两个完整gallery容器、桌面注册/导航/安装来源归本包ASSEMBLY，不重复一套组件实现或要求OS先迁完才能签W1。
 
-OS波开始先消费三波正式来源、源/SDK/ABI与实际后端选择；按原A01..28最小业务依赖迁移，可成组安排但原每App I/V/R与数据/资源oracle保持。桌面公共Node组件/三端host先准备就绪，再逐组App，最后所有R与原额外登记项齐→ASSEMBLY；各App按本版公开支持模式实际验，不能用“本App只跑AV”隐藏公共三端能力缺失。OS产品迁移不另加“每App必须同时实现三端”的门，公共桌面根/能力三端与App声明模式分别核。
+OS波开始先消费三波正式来源、源/SDK/ABI与实际后端选择；按 A01..A30 各自最小业务依赖迁移，可成组安排但原每App I/V/R与数据/资源oracle保持。桌面公共Node组件/三端host先准备就绪，再逐组App，最后所有R与原额外登记项齐→ASSEMBLY；各App按本版公开支持模式实际验，不能用“本App只跑AV”隐藏公共三端能力缺失。OS产品迁移不另加“每App必须同时实现三端”的门，公共桌面根/能力三端与App声明模式分别核。
 
 不等待985/B最终签或986/987安装；OS交产品候选结果给984 CLOSURE/985 B，986再验安装、987退役。不能形成OS→985最终→OS或UI波→OS全量→UI波环。
+
+#### B-OS 正式收据与开工入口
+
+| 波 | 正式来源 | 签发范围与 064 消费 |
+|---|---|---|
+| `UI-W1-AV` | [985 §0 r42](../../../auto-lang/docs/plans/985-ace-m2-certification.md) 与 [AutoUI §14 台账](../../../auto-lang/docs/specs/ace-migration/m2-autoui.md) | 35/35 示例、70/70 Widgets 页，025 按裁定移出，1162 补 index。U02–U06 取后续逐行收据。041 等源漂移按实际消耗版本复验对应行。 |
+| `UI-W2-AC` | [1097 T-09](../../../auto-lang/docs/plans/archive/1097-ace-ac-autoui-w2-and-age-host.md)；[985 §0 r43](../../../auto-lang/docs/plans/985-ace-m2-certification.md) 接收 | 104 = 82 通 + 2 合同排除 + 20 转出。宿主接口取 `IF-1068-AC-DESKTOP` 正式版本。1068 的阶段消费及最终多后端验收依其自身合同。 |
+| `UI-W3-A2R` | [1074 归档](../../../auto-lang/docs/plans/archive/1074-autoui-w3-a2r.md)；[985 W3 接收](../../../auto-lang/docs/plans/985-ace-m2-certification.md) | 82 = 80 通 + 2 转出。`012-clock` 的 storage 桥和 `013-todo` 的本地服务授权按 [1172 归档附录](../../../auto-lang/docs/plans/archive/1172-ac-host-stateful-services.md) 的后续宿主线跟踪。 |
+
+M2A-08 已签，`V-OS-WAVE-ENTRY` 的三波正式收据核验已齐。B-HOST-I 在唯一组树 `D:/autostack/.wt/os-064/auto-os`（`plan-064-dev`）对齐当前 `main`，将还停在 980 fold#7 的兄弟树重钉到实际所用的已落主候选，核 SDK/stdlib/宿主/ABI、源指纹与公开调用。先用现有 `scripts/desktop.ps1` 确认实际来源，再按 V-HOST 走真实注册、激活、窗口和关闭。`012-clock`、`013-todo` 若声明依赖上表未交的 A2R 服务，A12/A13 的对应格在收到补证并实跑前保持待办。982 的 Iced CLI 多单元边界按 [D-982-01](../../../auto-lang/docs/plans/KNOWN-DEBT-AND-RISKS.md) 映射到实际走该入口的工程。某格遇阻时记录原入口、首错和责任方，其余满足各自前置的批次继续。全量 `V-OS-WAVE-FINAL` 仍验公共桌面三端、全部应用实际适用格与资源回收。
 
 ### HOST：宿主与启动服务
 
 最小前置：L969/L970/L973/L978、980/STATE及所验NATIVE或WEB模式；RQ另需UI061–063/OS063适用正式接口。改面：host/desktop/src/main.rs、host/desktop/Cargo.toml、scripts/desktop.ps1、apps.manifest，UI注册表/session实现仍归980。替旧core执行依赖、host install hook/storage调用、App factory和daemon生命周期；launch=vm可保兼容名字，但dispatch须ACE。冻结源/候选SDK/host/协议版本，错二进制拒绝，失败不回退旧VM。
 
-独立oracle：真desktop打开两个隔离App，不串store/焦点/任务；关闭重开、daemon重连、错版本拒绝，主题/pin/launch ID保持。HOST用一个已支持原App作host fixture，无需先等28项全迁完。
+独立oracle：真desktop打开两个隔离App，不串store/焦点/任务；关闭重开、daemon重连、错版本拒绝，主题/pin/launch ID保持。HOST 用一个已支持的原 App 作 host fixture，App 批次随后消费通过的对应宿主。
 
-桌面作者层与原生宿主分工：上述shell/desktop等`.at` pack及其props/model/on/绑定/主题/通知/切换业务进入980/981共同前门；OS仍持窗口/系统服务/启动与授权边界，不能用Rust重写桌面业务来假称AGE执行。原widget源可走正式兼容投影，不强制全文件改Node；ASSEMBLY另用普通AGE Node桌面根复用这些真实组件/协议证明新作者入口，保持原功能，不做新桌面设计。HOST基础接线不等待28 App/完整Node终验，避免阻塞并行。
+桌面作者层与原生宿主分工：上述shell/desktop等`.at` pack及其props/model/on/绑定/主题/通知/切换业务进入980/981共同前门；OS仍持窗口/系统服务/启动与授权边界，不能用Rust重写桌面业务来假称AGE执行。原widget源可走正式兼容投影，不强制全文件改Node；ASSEMBLY另用普通AGE Node桌面根复用这些真实组件/协议证明新作者入口，保持原功能，不做新桌面设计。HOST 基础接线可先于各 App 与完整 Node 桌面验收。
 
 ### 单App批次
 
@@ -137,18 +151,20 @@ OS波开始先消费三波正式来源、源/SDK/ABI与实际后端选择；按�
 | A26 / 027-file-manager (SYSTEM) | auto-explorer：`D:/autostack/auto-explorer` | `apps/auto-explorer` | HOST；980适用模式/978；L973/L975适用库 | 隔离目录列举/复制移动/重命名、权限拒绝保源文件 | `tests/plan023_check.py` |
 | A27 / 024-charts (DATA) | auto-charts：`D:/autostack/auto-charts` | `apps/auto-charts` | HOST；980适用模式/978；L973/L975适用库；OS054该App冻结基线 | 原数据装载/系列切换/绘图，导出与坏数据恢复 | `tests/golden` |
 | A28 / os-config (SYSTEM) | auto-os-config：`D:/autostack/auto-os-config` | `apps/auto-os-config/auto` | HOST；980适用模式/978；L973/L975适用库 | 隔离配置/主题/策略读写，拒绝非法值且保留原设置 | `package.json` |
+| A29 / auto-scape (SYSTEM) | auto-scape：`D:/autostack/auto-scape` | `apps/auto-scape` | HOST 原生/RQ 适用格；OS077 的 native 启动与实际 pin；下载交接另用 A30 的确证服务、OS083 消费权限 | RQ 中以稳定 ID `auto-scape` 采纳、显示 Gallery、关闭回收；独立窗仍可启动。下载交接使用原 App 身份，授权内操作成功，跨主体访问拒绝 | [OS077 T-02/T-04](077-autoscape-native-app.md#8-执行步骤)、[OS083 §3](archived/083-autoscape-autosget-handoff-consumer.md#3-证据) |
+| A30 / auto-get (SERVICE) | auto-get：`D:/autostack/auto-get` | `apps/auto-get` | HOST 登记的适用模式；OS082 下载服务和 OS083 交接协议；冻结现有 manifest 与实际 pin | 真实桌面启动下载中心；两个消费者并发冷启仅有一个 `downloads.fpack/1` 服务；隔离任务、凭据错配拒绝；窗口与服务重开后读回同一任务、回执与输出 | [OS082 C-01..C-04](archive/082-auto-get-explorer-desktop-integration.md#6-测试设计)、[OS083 §3](archived/083-autoscape-autosget-handoff-consumer.md#3-证据) |
 
 测试种子仅证明已有入口，不表示覆盖上述全部oracle。各I读取原runner/README/package.json固定完整命令、隔离端口/数据与expected；缺业务断言补永久case再V。主题截图/首帧/存在进程不能代业务。auto-down区分前后端，musk只用隔离数据，不能写生产计划。缺provider能力交语言owner修复后回本批，不删业务绕过。
 
 ### ASSEMBLY：组合、MIX与候选交接
 
-前置：HOST、A01–A28全部R通过；OS054/063和980–983适用正式来源。App先review/交付成可获取commit，OS才更新目标gitlink为detached同SHA；非目标pins固定，外部repo/local也逐行记身份。双Host沿OS063原合同；MIX-05用981融合场景，MIX-06用隔离安装SDK的文件/后台/动态配置真实App，验证同PID兼容更新、坏更新保旧、关闭资源归零。986/987负责最终安装发行，本包只交候选产品结果。
+前置：HOST、A01–A30 全部 R 通过；OS054/063和980–983适用正式来源。App先review/交付成可获取commit，OS才更新目标gitlink为detached同SHA；非目标pins固定，外部repo/local也逐行记身份。双Host沿OS063原合同；MIX-05用981融合场景，MIX-06用隔离安装SDK的文件/后台/动态配置真实App，验证同PID兼容更新、坏更新保旧、关闭资源归零。986/987负责最终安装发行，本包只交候选产品结果。
 
 收据必须含repo/commit/Plan revision、原源hash、SDK/stdlib/host/模式、完整命令与子终态、旧数据fixture、独立expected、差额；来源变化使受影响收据失效。单批不单独归档，唯一树保留至全计划完成。
 
 ASSEMBLY补桌面本体实证：消费980传统UI、981完整Node/融合正式来源，对同一桌面作者源/资源在AV开发运行和新A2R生成/编译的候选分别验证。普通Node桌面根及装配fixture由B-ASSEMBLY-I在本仓既有测试owner下新增，接原桌面组件/投影协议；不只开一个附带AGE窗口。真实验证桌面图标/启动器、dock/pin、通知/工作区/窗口切换、App启动/聚焦/关闭/重开、主题/配置和daemon/资源寿命；按既有功能实际分母核，不增新UX或删原功能。AV合法body更新无Cargo/rustc，A2R实际执行生成桌面逻辑、不内嵌VM解释该逻辑；错误源/错SDK拒绝，坏更新保旧、修复后同入口真实运行。
 
-原28 App各自原模式/数据/业务门与双Host/direct/RQ条件仍全部保留；新Node桌面例不替它们，反之全部App绿不替桌面`.at`与Node入口。OS064收据由984总闭合核并交AGE M2的M2-OS-REAL联合门；980/981不反向依赖OS064终验，OS064也不等待AGE M2/ACE M2最终标签，防阶段环。
+A01–A30 各自原模式、数据、业务门及适用的双 Host/direct/RQ 条件全部保留；新Node桌面例不替它们，反之全部App绿不替桌面`.at`与Node入口。OS064收据由984总闭合核并交AGE M2的M2-OS-REAL联合门；980/981不反向依赖OS064终验，OS064也不等待AGE M2/ACE M2最终标签，防阶段环。
 
 
 A期候选入口：PROOF优先消费978/980正式构建的显式CandidateDir与os-desktop真实host，I固定AV/A2R启动命令/源与SDK身份。实际需要最小CLI接线时只消费982/PROOF的A接口，不等982全目标命令或B安装；不得静默启动机器旧auto/旧VM以求桌面首帧。
@@ -267,7 +283,7 @@ struct AppMigrationReceipt { app: AppIdentity, mode: HostMode, original_data: Fi
 
 | delta_id | add/modify/retire | docs/specs target | before/after rule | rationale | acceptance IDs |
 |---|---|---|---|---|---|
-| SD-01 | add | docs/specs/shell/ace-desktop-and-app-compatibility.md | 无ACE组合事实→已验host/桌面`.at`及Node根/App/数据/模式/AV与A2R来源 | OS唯一领域知识 | AC-HOST、AC-A01..A28、AC-ASSEMBLY、AC-SHELL-AGE |
+| SD-01 | add | docs/specs/shell/ace-desktop-and-app-compatibility.md | 无ACE组合事实→已验host/桌面`.at`及Node根/App/数据/模式/AV与A2R来源 | OS唯一领域知识 | AC-HOST、AC-A01..A30、AC-ASSEMBLY、AC-SHELL-AGE |
 | SD-02 | modify | docs/specs/shell/desktop-app-launch.md | 旧物理owner/VM执行→UI owner/ACE dispatch，保launch语义 | 名字不等实现 | AC-HOST |
 | SD-03 | modify | docs/specs/apps/independent-repositories.md | 原组合→已review固定来源与结果 | 不自动升级 | AC-ASSEMBLY/AC-CLOSE |
 | SD-PHASE | add | `docs/specs/shell/ace-desktop-and-app-compatibility.md`（沿原owner；仅实际交付后沉淀） | 单一M2口径→已验A/B能力/consumer及来源与旧新义务映射；未交B保持pending | 阶段不减原范围 | AC-PHASE/AC-A-PROOF |
@@ -293,6 +309,8 @@ struct AppMigrationReceipt { app: AppIdentity, mode: HostMode, original_data: Fi
 |---|---|---|
 | V-HOST | AC-HOST | `cargo test -p os-desktop`；`pwsh -File scripts/desktop.ps1 -Track iced -DryRun -LangRoot <lang> -UiRoot <ui> -ManRoot <man> -BuildRoot <scope>/build`，Vue换Track。DryRun仅验来源，正式去DryRun完成两App操作；候选腿用`-CandidateDir <scope>/candidate`。 |
 | V-A01..A28 | AC-A01..A28 | 行内种子+I新增永久反例，V记录冻结命令与真实桌面操作；原源/旧数据对独立expected，Vue/原生/生成/RQ原支持格分别结果。 |
+| V-A29 | AC-A29 | 以隔离 RQ 桌面按 OS077 T-04 经实际注册表调用 `DesktopSession::launch_app`。核 `auto-scape` 的 v2 Gallery 帧、Close 后子进程退出及独立窗对照。复用 OS083 交接入口，在同一实际 App 身份下按权限完成准备、确认、查询或放弃。凭据主体不符时拒绝且任务列表不变。 |
+| V-A30 | AC-A30 | 重放 OS082 C-01..C-04 的桌面、Explorer 和下载中心原入口，并接 OS083 的 AutoScape 原生交接。以隔离 data root、实际 gitlink 和已核候选，验一个 listener、跨主体拒绝、任务 ID 与回执持久化、重启恢复和最终字节。用 `pwsh -File scripts/check-app-submodules.ps1 -OsRoot <candidate>` 核组合来源。 |
 | V-COMBINE | AC-ASSEMBLY | `pwsh -File scripts/check-app-submodules.ps1 -OsRoot <candidate>`及`-SelfTest`；candidate全部子模块初始化，外部/local身份另核。健康门不能代业务。 |
 | V-MIX | AC-ASSEMBLY | 执行981/MIX-05及Design55/MIX-06原场景，scope仓外候选manifest同源、旧新代隔离、坏更新保旧、资源归零。 |
 | V-NEG | AC-ASSEMBLY | 缺一个App来源、错SDK/协议、旧dispatch残留、坏gitlink各负控红，邻近完整候选绿。 |
@@ -323,8 +341,8 @@ struct AppMigrationReceipt { app: AppIdentity, mode: HostMode, original_data: Fi
 | V / 原owner | 输入与关闭谓词 |
 |---|---|
 | V-OS-A-MIN / HOST、PROOF I/V/R A部分 | 从真实desktop候选入口加载正式980最小Node源/SDK，激活/点击计数/两实例/关闭与错协议恢复；独立值/实例/任务回收，AV真正dispatch且无旧fallback。仅DryRun/空host/硬编码Rust窗红；A2R/W2/W3/App全量pending不阻这个A最小。 |
-| V-OS-WAVE-ENTRY / HOST B部分、各App I | 正式三波收据含所有UI/Widgets源/后端/ABI；错源/漏一波/把AXR0当W3必须拒绝开始产品迁移。冻结真实桌面guest选择与模式，不虚构当前有AC桌面CLI。 |
-| V-OS-WAVE-FINAL / ASSEMBLY I/V/R | 三波后的真实shell/Node桌面根三端、A01..28和登记增量各声明模式/旧数据/独立操作、双Host/daemon/错误/关闭；Notes/Clock原V-A-PROOF完整旅程迁此及A12/A15。删App/模式/AC域、旧VM回退或拿UI截图代OS业务须红。 |
+| V-OS-WAVE-ENTRY / HOST B部分、各App I | 按 §5 接三波正式签发范围内的 UI/Widgets 源、后端与 ABI，逐行登记已通过、合同排除、转出与后续补证。错源、漏签发波或以 AXR0 冒 W3 必须拒绝。真实桌面 guest、各 App 声明模式与实际所需端口分别冻结，未通过的实际适用格继续待验。 |
+| V-OS-WAVE-FINAL / ASSEMBLY I/V/R | 三波后的真实shell/Node桌面根三端、A01..A30 及后续登记增量各声明模式/旧数据/独立操作、双Host/daemon/错误/关闭；Notes/Clock原V-A-PROOF完整旅程迁此及A12/A15。删App/模式/AC域、旧VM回退或拿UI截图代OS业务须红。 |
 
 V-A-PROOF/AC-A-PROOF旧文字保留其完整业务oracle，但当前A仅V-OS-A-MIN；其Notes/Clock/完整桌面部分由上表具名原任务在B关闭，不能遗漏，也不让其反卡A。未来原B-PROOF-I核scripts/desktop.ps1与candidate注册接口真实参数，拟见证App由该任务创建；已有cargo test -p os-desktop与desktop.ps1真实非DryRun入口复用。新source/后端case未实施；Windows不跑Linux/WSL，真实平台/窗口单实例与原条件保持。
 
@@ -362,8 +380,10 @@ V-A-PROOF/AC-A-PROOF旧文字保留其完整业务oracle，但当前A仅V-OS-A-M
 | AC-A26 | work | 027-file-manager共同生命周期及隔离目录列举/复制移动/重命名、权限拒绝保源文件；原模式/数据保持，ACE身份可证 | B-A26-I/V |
 | AC-A27 | work | 024-charts共同生命周期及原数据装载/系列切换/绘图，导出与坏数据恢复；原模式/数据保持，ACE身份可证 | B-A27-I/V |
 | AC-A28 | work | os-config共同生命周期及隔离配置/主题/策略读写，拒绝非法值且保留原设置；原模式/数据保持，ACE身份可证 | B-A28-I/V |
+| AC-A29 | work | AutoScape 真实 RQ 注册、Gallery 帧、关闭回收与独立启动通过。原生下载交接保留主体与权限约束，错误凭据不提交任务。 | B-A29-I/V；V-A29 |
+| AC-A30 | work | AutoGet 真实桌面冷启与双消费者共享单下载服务，任务与回执重开可读。错误主体被拒绝，旧数据与现有适用模式保持。 | B-A30-I/V；V-A30 |
 | AC-ASSEMBLY | work | 全候选来源固定、隔离/双Host/MIX/负控齐，unknown零 | B-ASSEMBLY-I/V |
-| AC-SHELL-AGE | work | 桌面本体`.at`及普通AGE Node根在ACE AV与A2R编译候选真实承载桌面业务/原功能；与原28 App组合、启动/焦点/窗口/主题/旧数据/资源/恢复正确，来源/协议/运行模式可核，无旧引擎fallback；新Node入口不要求原App源码全部改写 | B-ASSEMBLY-I/V；V-SHELL-AGE及原HOST/App/ASSEMBLY结果 |
+| AC-SHELL-AGE | work | 桌面本体`.at`及普通AGE Node根在ACE AV与A2R编译候选真实承载桌面业务/原功能；与 A01–A30 组合、启动/焦点/窗口/主题/旧数据/资源/恢复正确，来源/协议/运行模式可核，无旧引擎fallback；新Node入口不要求原App源码全部改写 | B-ASSEMBLY-I/V；V-SHELL-AGE及原HOST/App/ASSEMBLY结果 |
 | AC-REVIEW | review | 每批及全包独立核AC/差额/反例/健康/Spec，无遗漏 | 各R/T-05 |
 | AC-CLOSE | merge | owner正式交付、Spec/归档/清理与组合来源齐 | T-06/07 |
 | AC-A-PROOF | work | A只MIN-A-OS真实启动/激活/窗口链的Node见证/双实例/关闭/错协议；原便笺保存重开、计时隔离及全部业务模式在B-OS具名原任务关闭 | B-PROOF-I/V/R的A部分＋V-OS-A-MIN；完整余量A12/A15/HOST B/ASSEMBLY |
@@ -375,7 +395,7 @@ V-A-PROOF/AC-A-PROOF旧文字保留其完整业务oracle，但当前A仅V-OS-A-M
 
 ## 8. 执行步骤
 
-当前共97任务，0完成。下面是唯一当前执行清单；原ID/AC保留。任务按A/B分组，组内按§5实际前置选择就绪任务，不把行号当依赖。完整Plan只有原终态归档，A部分完成不清唯一树。
+当前共 103 任务，1 项完成。若当前 harness 有原生 TODO 工具，开工时登记下列任务 ID。下面是唯一当前执行清单；原ID/AC保留。任务按A/B分组，组内按§5实际前置选择就绪任务，不把行号当依赖。完整Plan只有原终态归档，A部分完成不清唯一树。
 
 ### M2-A：能力与必要真实验证
 
@@ -397,7 +417,7 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 ### M2-B：全产品接管与完整收口
 
-本组HOST完整余量、各App和ASSEMBLY的产品实施先核M2A-08及UI-W1-AV、UI-W2-AC、UI-W3-A2R三波均已正式交付，再核各App所用精确服务/库输入；不能只凭M2A-08跳过三波启动全量迁移。
+本组HOST完整余量、各App和ASSEMBLY的产品实施按 §5 核对已签 M2A-08 和三波收据的正式来源，开工时验证实际选取的候选、源和 ABI，再核各 App 精确服务/库输入。先做 B-HOST-I，再按各批实际宿主与服务前置分组。
 
 所有本组实现任务先核M2A-08已合入收据，再核本批§5前置；只读准备不充B执行结果。A接口变化须回能力owner修复并定向更新A收据，不静默沿用旧证据。
 
@@ -569,6 +589,14 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [ ] **B-A28-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
+- [ ] **B-A29-I｜M2-B｜owner_stage: work｜AC-A29**：在 AutoScape 独立 clone 对齐实际组合 pin，按 OS077 固定原生 RQ/独立窗入口，按 OS083 固定原生交接及失败反例。交接格以 A30 同版下载服务为前置。
+- [ ] **B-A29-V｜M2-B｜owner_stage: work｜AC-A29**：按 V-A29 实跑正常注册、Gallery、关窗和独立窗，验证同版下载服务的授权交接和失败零提交。
+- [ ] **B-A29-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核 App/宿主/服务来源、结果与反例，交同版收据给 ASSEMBLY。
+
+- [ ] **B-A30-I｜M2-B｜owner_stage: work｜AC-A30**：在 AutoGet 独立 clone 对齐实际组合 pin，冻结 OS082/083 的桌面、服务和消费者入口。先就绪服务与 Explorer 基线供 A29，随后两批共享同版 AutoScape 交接证据。
+- [ ] **B-A30-V｜M2-B｜owner_stage: work｜AC-A30**：按 V-A30 实跑桌面和两个消费者、任务隔离与回执重启恢复，核组合来源和声明的原模式。
+- [ ] **B-A30-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核桌面/服务/消费者来源和正反例，交同版收据给 ASSEMBLY。
+
 - [ ] **B-ASSEMBLY-I｜M2-B-OS最终｜owner_stage: work｜AC-ASSEMBLY/AC-SHELL-AGE**：建立隔离候选、gitlink及外部repo身份，补缺项/错版本/MIX与V-SHELL-AGE；普通Node根复用真实桌面pack/协议，固定AV/A2R命令和业务/状态/画面独立预期，不重写宿主或通用语言。 三UI波正式后接V-OS-WAVE-FINAL：包括公共桌面Node根的真实AC及AV/A2R、gallery容器、全部原App与登记增量；不等待985/B或986/987。
 
 - [ ] **B-ASSEMBLY-V｜M2-B-OS最终｜owner_stage: work｜AC-ASSEMBLY/AC-SHELL-AGE**：执行V-COMBINE/MIX/NEG、V-SHELL-AGE与全候选真实桌面原模式，逐格结果/源和候选身份交984/985及AGE M2联合门；缺桌面或App结果不通过。 三UI波正式后接V-OS-WAVE-FINAL：包括公共桌面Node根的真实AC及AV/A2R、gallery容器、全部原App与登记增量；不等待985/B或986/987。
@@ -618,7 +646,23 @@ B收口：所有B work、原全产品/组合及A证据适用性齐→原全包�
 
 **V-OS-WAVE-ENTRY 判定：拒开始产品迁移**（W2-AC 缺；W1-AV 余量未闭且无 owner）。按 §8 B 组前置「不能只凭 M2A-08 跳过三波启动全量迁移」，本轮不启动 B-HOST 完整余量/A01..A28/ASSEMBLY 任何实施。
 
+**r7 更正。** 此前核验漏读 985 对 W1、W2 的正式收据，并把 1068 的最终多后端验收当作 W2 签发任务。上表及判拒结论保留作 r6 历史，现行来源和开工范围以 §5「B-OS 正式收据与开工入口」为准。
+
 **附带发现（登记增量）。** main@7233348 的 apps.manifest 为 **30** 条，较 T-01 冻结的 28 多 2：`auto-scape`（OS Plan 077，launch native）、`auto-get`（Plan 083 handoff）——按 §1/§10「新增产品先追加 owner/命令/oracle 批次再实施」，B 开工前须有界修订补 A29/A30（属既有规则内的登记增量，非范围变更）。
+
+2026-12-02 stage: new | PLAN-064 r7 | outcome: pass（B 开工合同修订） | 范围：更正 §5/§6 三波来源及 §8 开工顺序，追加 AC-A29/A30、V-A29/A30 和各 I/V/R。已核 30 项登记、两个 gitlink、三波签发记录、独立工作树与组内旧 pin。当前修订只给出静态入口结果 | next: work/B-HOST-I（同步唯一树并重钉实际候选，随后验证宿主）。
+
+r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个清单 ID 与计划逐项相符，新增链接有效。组内旧 pin 下执行 scripts/desktop.ps1 -Track iced -DryRun（明确指定组内 lang/ui/man 与计划输出根），退出 0，解析到组内三个构建根及其 --locked 命令。新 pin 的锁定构建、实窗和实际 ABI 待 B-HOST-I/V。
+
+2026-12-02 stage: work（B-HOST-I 首切片：组树重钉＋候选构建面修正；用户指令「OS-064 可以进入 B 阶段，先做 B-HOST-I」）| PLAN-064 r7 | outcome: pass（本切片）＋ **waiting**（两处裁定，见 §10）| worktree: D:/autostack/.wt/os-064/auto-os @ plan-064-dev，先 ff 至 main 15e74dd，本切片提交 **a7c0cb2**（未落主）。
+
+**组树重钉（实际所用的已落主候选）。** auto-lang 061dd8795c / auto-ui 4977f40e / auto-web 5d97406 / auto-man c4f4842 / auto-down 456c86a（各仓 master HEAD，detached，六树 clean）。各工作区 `cargo metadata --locked` 通过（auto-down 非工作区根，按路径依赖消费）。`scripts/desktop.ps1 -Track iced -DryRun`（BuildRoot=计划 scope 单一 target）退出 0，三构建均为组内根＋`--locked`。
+
+**首错与修正（a7c0cb2）。** 带 `ace-min` 的 `cargo check --locked` 在 auto-ui-runtime 报 5 个缺失方法（`Rich::on_selection`、`TextInput::on_arrow_navigation`、`TextEditor::with_value`、`MouseArea::with_left_press_time`）。根因：auto-ui 根的 `[patch.crates-io]`（iced_widget/iced_wgpu fork）只在它自己的工作区根生效，auto-os 根清单没有对应补丁，iced_widget 回落 crates.io 0.14.2。A 阶段可编译是因为当时 auto-ui 尚未使用这些 API。修正：auto-os 根 Cargo.toml 镜像该补丁（`../auto-ui/crates/patches/…`，与 desktop.ps1 的兄弟组约束一致；fork 版本与锁内上游版本相同）；Cargo.lock 随重钉刷新（+183/−1，仅新增 ACE 闭包包，既有包零改版）。修正后 `cargo check -p os-desktop --features ace-min` **通过**（34s）。**未验证**：完整构建、缺省（无特性）构建、测试与真窗各腿——D 盘空闲在核验期间由 61G 降至 16G（其他会话构建），未开全量构建。
+
+**同版候选的静态核验。** 见证源指纹在新 pin 下未漂移（Hello sha256 `7f9f79a7714a3fb5`、Counter `6016eb863f94499e`，两个 blake3 pin 仍有效）；A 切片引用的公开面在新 pin 编译通过。
+
+**接缝勘定（只读，file:line 见下）。** 真实桌面壳当前没有 ACE 派发路径：①派发裁定 `decide_native_launch`（auto-ui `ui/session.rs:4149`）只有 Outproc（原生 exe）/Inproc/StrictMissing，`launch:"vm"` 恒走 `build_dynamic_component`（`:4439`，旧 VM）；②`DesktopOptions`（`ui/iced/renderer/host.rs:181`）无 spawner/engine 注入位，`outproc_spawner` 仅 auto-ui 内部测试钩子；③接入握手对每个 App 都经旧 VM 构造器——非 adopt 走 `resolve_incubation_component`（`:5690`），adopt 也以 `build_dynamic_component` 造簿记占位（`:5954`）；④`AppSession.component: DynamicComponent`（`:732`）绑旧 VM 组件类型；⑤子进程入口的托管主线程钩子先于 ACE 分支（auto-ui-tools `run_vm.rs:68`）。上游已签的 `IF-1068-AC-DESKTOP`（1097 r13）与 W1/W3 交付的是 **App 在独立 Iced 窗口的车道**（`run_ace_node_desktop_app_entry_with_access`、`NodeDesktopBridge::load_app`、`ace_node_desktop_window`），未交付「ACE 子进程讲桌面 broker 协议、宿主零 VM 接入」的方言。此四处均在 auto-ui 仓，超出本计划声明的宿主改面（「UI 注册表/session 实现仍归 980」）。
 
 2026-11-12 本轮规划静态核验：32份合同原505任务ID/顺序/进度、全部旧AC/V/Spec-delta及原依赖/阶段/预算保留；新增128条V-DETAIL待实施验证，未生成任何测试源码。505处本地引用/围栏/0–10章节/原任务映射核对通过，跨四仓可达222份Plan的显式依赖无缺失/环。只证明规划结构与取材来源，不是旧VM/新ACE运行或独立产品review PASS；959–962归档和963r5未改。
 
@@ -640,12 +684,11 @@ B收口：所有B work、原全产品/组合及A证据适用性齐→原全包�
 
 ## 10. 待澄清事项
 
-原支持格、工具平台/外部服务由T-01/各I有界冻结；缺环境阻该批V，不阻其他就绪批。新增产品先追加owner/命令/oracle批次再实施。当前仅规划授权，不含施工/生产数据/发布；后续实施按指令进入work。
+原支持格、工具平台与外部服务由 T-01 及各 I 有界冻结。环境或适用能力不足时，在对应批次记录证据。后续新增登记按原规则追加 owner、命令和业务判据。
 
-**2026-12-02 待裁定（B 阶段开工，阻塞于三波入口；详见 §9 当日 goal 收据）。** 用户已授权继续（982 归档），但 V-OS-WAVE-ENTRY 按合同判拒：UI-W2-AC（1068，5/17）未交、UI-W1-AV 的 U02–U06 余量未闭且 980/1071 双双归档后无在途 owner。需用户在下列之中裁定，本计划不自行择一：
+三波签发前置已明确，原三选一等待项关闭。下一项是 B-HOST-I 的组树重钉与候选验证。受转出能力影响的实际适用格及 041 等源漂移按 §5 逐项复验。A29/A30 已纳入最终登记分母。
 
-1. **等齐三波再开 B**（合同原文路径）：064 维持 waiting；解除条件＝1068 正式交付 W2-AC ＋ U02–U06 AV 余量有具名 owner 并闭。需同时裁定该余量归谁（1072/985/新立）。
-2. **有界修订阶段合同**（走 /auto-plan:new，r7）：把 B 拆成「仅依赖已交波次的子集先行」——例如仅消费 W1-AV 已交面（U01/Node 桌面入口）与 W3-A2R 的 App 批次先做 I（实现），把依赖 AC 的格留 pending；这改变 §5 阶段表与 §8 B 组前置，属用户决定，不由执行者推定。
-3. **仅授权只读准备**：T-01 续冻（A29/A30 登记增量、各 App 现用模式×三波适用格映射、组兄弟重钉方案），不产生 B 执行结果。
+**2026-12-02 B-HOST-I 待裁定两项（详见 §9 当日 work 收据）。**
 
-另：A29（auto-scape）/A30（auto-get）登记增量随上述任一裁定一并入修订。
+1. **桌面壳的 ACE 派发接缝落在 auto-ui 仓，需定归属。** 真实桌面壳目前只能经旧 VM 接入 App；上游三波交付的是独立窗口车道。可选：(a) 由 UI 线立计划交付「ACE 子进程的桌面 broker 客户端方言＋宿主零 VM 占位接入」，064 只在 main.rs/desktop.ps1/apps.manifest 接线并等其正式来源；(b) 授权 064 作为跨仓计划在组内 auto-ui 树直接实施该接缝（须修订本计划改面与仓库集，auto-ui 需有对应 worktree/分支且无他人写入）；(c) B-HOST 先只做「独立窗口车道＋OS 窗口会话服务」（注册→稳定 ID 激活→真窗→关闭回收→错版本拒绝，App 以进程隔离满足双 App 隔离），虚拟窗内承载另议——这会改变 AC-HOST「真 desktop 打开两个隔离 App」的承载形态，属验收口径变更。未裁定前不实施 (b)(c)。
+2. **磁盘。** 完整候选构建（auto + auto-ui-tool + ui-desktop，单一 target）上次实测约 37G；D 盘现余 16G。需空闲回到约 45G 以上再开 `desktop.ps1` 实窗腿；期间只做 `cargo check` 级核验（已用 1.2G，在 `plan-artifacts/plan-064/auto-os/build/target`）。
