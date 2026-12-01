@@ -1,5 +1,15 @@
 # Known debt and verification limits
 
+## OS-LINUX-COSMIC-LOCK-INPUT · 锁屏仅部分按键可输入（open，调查中）
+
+- **Owner / 验证归属**：auto-os-distro Linux平台，M1的V-05/AC-07锁屏/解锁及实际输入验收。本轮先做现场诊断；没有修改发行版源码、升级组件或重开已归档086，若需源码修复另立Plan。
+- **复现**：2026-12-01晚用户截图，visus锁屏密码框光标仍动，部分字符`wznj.;/7890-`可输入、其他字符无效，无法输入完整密码。Windows切ENG、点击密码框、按松左右Ctrl/Alt/Shift/Win后用户反馈仍复现。SSH仍可正常登录，区别于此前整机s2idle失联。
+- **现场证据**：22:13～22:18CST SSH确认sshd active、uptime约7h；visus的Wayland会话3仍active，cosmic-session1260/compositor1320/locker1438均存活。1438是用户会话内locker，不是首次登录greeter；实际二进制报告`cosmic-greeter 0.1.0 (git commit epoch-1.2.0)`，Nix包名为1.2.0。用户xkb_config及系统X11布局均us/pc104，无fcitx/ibus进程。一次只读EVIOCGKEY快照中左右Ctrl/Alt/Shift/Super均false；仅输出修饰键布尔值，未读取/记录密码或普通键事件。
+- **红字边界**：22:10:22两条locker日志均为`SleepVerbNotSupported: Sleep verb 'suspend' is disabled by config`；最近相关日志未出现实际PM suspend进入。它证明挂起被拒绝，不能据此认定输入缺陷根因，禁挂起和保留锁屏策略继续保持。当前`loginctl LockedHint=no`也不能替代实际锁屏画面判断。
+- **排查方向**：需区分宿主/VMware送键、来宾设备事件、compositor路由/状态、locker文本控件。上游[#589](https://github.com/pop-os/cosmic-greeter/issues/589)报告焦点/Enter/Backspace问题，[#2702](https://github.com/pop-os/cosmic-comp/issues/2702)报告输入法grab；本机只有部分字符失效且无输入法进程，均未证明是同一根因，不能直接套用修补或重启compositor。
+- **恢复尝试**：22:17:22通过同一visus的SSH执行一次`loginctl unlock-session 3`，exit0；桌面/锁屏进程PID保持，无重启、杀进程或注销。随后/run/user/1000/cosmic-greeter-3.lock已消失，同秒PAM对话channel closed，符合locker收到Unlock后终止当前认证对话；这几条PAM错误不能反推为用户又输错密码。当前待用户确认桌面是否出现及相同测试字符能否完整输入；不能将命令exit0或标记消失报告为输入恢复成功。未改home、键盘配置、服务或ISO；本轮没有编译/产品回归。
+- **关闭条件**：保留会话前提下定位丢键边界，证明桌面输入与锁屏完整密码输入/解锁均正常；使用公开非秘密测试串采样，不记录真实密码。修复需绑定实际COSMIC/VMware版本并完成重复锁屏/解锁验证，不能以一次SSH解锁、重启后暂时恢复或只保留SSH可达关闭缺陷。
+
 ## OS086-VMWARE-S2IDLE-RESUME · 来宾睡眠后无法唤醒（open，已规避）
 
 - **Owner / Plan**：auto-os-distro Linux平台；[PLAN-086](archive/086-installed-login-defaults-iso.md)。2026-12-01现场，Windows上的VMware Workstation26.0.0 build25388281，NixOS26.05/Linux6.18.57、COSMIC Idle1.2.0、UEFI/e1000e/3D虚拟机。
