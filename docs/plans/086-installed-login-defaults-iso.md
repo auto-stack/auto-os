@@ -131,12 +131,6 @@ VMware专用模块增加systemd.sleep.settings.Sleep四个Allow*为false；它�
 新增一次性case G-01～09均已列出各自实际耗时，均<=10s，无新增永久套件或跨仓统一回归。r1 ISO与初次读ISO（清理未纳入旧计时0.318918s）保留历史但不代替最终G-08；最终测试包含清理。
 证据仅D:/autostack/plan-artifacts/plan-086/auto-os：build-r2.log SHA-256=6c82790d0597d3b53e6333be9f6a1d4c82453e16f0194657b0852070199ea7e2；hash-r2-report.json=9242ffa891bcba03cb2d256ff95335d5968c39d1ee38a804d2c5505397d7d3e7；sleep-check.json=6ecfd767059689dc2b64221aa504aa88bae3f8031bef38fef67e7a778c5cafe8。关键事实已沉淀本计划，原始证据不进Git。
 
-## 10. 待澄清事项
-
-revision2的挂起阻塞已关闭：用户明确允许强制重启，恢复SSH后已应用防挂起配置并通过G-10。无work-owned待决问题。新ISO完整空盘安装不在本轮伪造验收；独立review/merge尚待执行。
-
-无阻止执行的产品决策。新ISO完整空盘安装不在本轮伪造验收；临时工作盘能力须先验证，空间不足不删除其他产物。
-
 ### 2026-12-01 work最终交接：恢复及防挂起现场验证
 
 - stage:work / plan_revision:2 / outcome:pass / next_responsible_role:review。T-01～04与AC-01～04/07完成，4/6；T-05/06与AC-05/06保持独立review/merge门槛。最终源码87813f68880952f600ae45a1c93c415d4844a918，唯一实施树/分支保持不变、干净；新ISO及SHA记录见§9，未再改镜像。
@@ -152,3 +146,7 @@ revision2的挂起阻塞已关闭：用户明确允许强制重启，恢复SSH�
 
 G-10无编译/枚举/额外清理，SSH进程退出含在总计；现场系统部署单列约16s，强制重启/等待启动单列为恢复操作，未伪造测试时长。其余本轮测试范围/计数/各case时长沿§9表，新增一次性G-01～10均<=10s，无新增永久测试套件，无跨仓统一回归。
 证据D:/autostack/plan-artifacts/plan-086/auto-os/guest-sleep-report.json，SHA-256=8ada8847cf5cc6c276bb1c00ed73de8a151892928b702ac041f68431c6ca9b22。凭据仅交互输入，不入文件或仓库。
+
+## 10. 待澄清事项
+
+revision2的挂起阻塞已关闭：用户明确允许强制重启，恢复SSH后已应用防挂起配置并通过G-10。无work-owned待决问题。新ISO完整空盘安装不在本轮伪造验收；独立review/merge尚待执行。工作盘已安全卸载删除，旧产物保留。
