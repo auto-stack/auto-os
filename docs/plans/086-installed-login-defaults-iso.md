@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-086
-status: executing
+status: execution_done
 feature_name: installed-login-defaults-iso
 author: [Codex]
 created_at: 2026-12-01
@@ -12,7 +12,7 @@ new_spec_components: []
 touched_goals: []             # 引用 docs/specs/goals.md 的 GOAL-NNN
 
 affects: []                   # 受影响的 specs 路径，如 [auto-lang/vm]
-current_step: 3
+current_step: 4
 total_steps: 6
 ---
 
@@ -42,6 +42,7 @@ VMware专用模块增加systemd.sleep.settings.Sleep四个Allow*为false；它�
 ## 4. 需求分析与背景调查
 
 - 用户本轮要求未来ISO安装即有上述三项；本会话授权已覆盖SSH登录、sudo更新测试VM。普通密码指安装时设置的用户密码，不推断需要内置弱口令。
+- 后续挂起无法通过无损唤醒恢复，用户明确选择“允许强制重启并修复”，已告知内存未保存状态可能丢失；授权仅对PLAN-001做一次hard reset，恢复SSH后应用防挂起配置，不重装、不格式化。
 - auto-os主检出其他设计/研究/计划WIP不纳入提交。distro基线55856eec2b6dfdead804c90181b668cf4f5308ab，原085实施树干净；唯一新树D:/autostack/.wt/os-086/auto-os-distro，分支codex/plan-086-installed-login。
 - specs依据：distro/docs/specs/developer-defaults.md及PLAN084/085实测。target SSH默认已在源码，但当前已装VM仍用旧target模块和用户手动SSH配置，更新时只备份/修改共享模块，避免重复目标SSH定义。
 - 锁定上游bash.nix：/etc/profile先执行系统init再读取/etc/bashrc；登录shell最后才读个人profile。interactiveShellInit在/etc/bashrc内执行；全局防重入变量已存在。
@@ -84,7 +85,7 @@ VMware专用模块增加systemd.sleep.settings.Sleep四个Allow*为false；它�
 
 - [x] T-01 建立实施树与独立构建空间（owner_stage: work；AC-03）
 - [x] T-02 修改默认登录、vim与防挂起规范（owner_stage: work；依赖T-01；AC-01、04、07）
-- [ ] T-03 准备相关包并验证系统配置、Bash状态与密码SSH（owner_stage: work；依赖T-02；AC-01、02、07）
+- [x] T-03 准备相关包并验证系统配置、Bash状态与密码SSH（owner_stage: work；依赖T-02；AC-01、02、07）
 - [x] T-04 构建导出ISO并双端校验（owner_stage: work；依赖T-03；AC-03、04；AC07运行检查因挂起待用户恢复，独立完成构建）
 - [ ] T-05 独立最终复审（owner_stage: review；依赖T-04；AC-05）
 - [ ] T-06 合入与归档（owner_stage: merge；依赖T-05；AC-06）
@@ -104,7 +105,7 @@ VMware专用模块增加systemd.sleep.settings.Sleep四个Allow*为false；它�
 - 构建空间适配记录：最初/var/tmp下build-dir被Nix以world-writable父目录拒绝，未伪报成功；改为root安全路径/autonix-build-086。独立WSL调用之间的临时挂载不可依赖，最终在同一root脚本内mount/检查ext4、设置NIX_REMOTE=local（本进程本地store）及build-dir，再构建，EXIT trap卸载。最终启动日志明确/autonix-build-086来自/dev/loop0/ext4，临时盘文件在D盘，非E盘root。
 - 完整ISO作业03:04:59Z启动，NIX_CONFIG build-dir=/autonix-build-086/builds，AUTOOS_MIN_FREE_GIB=8、AUTOOS_EXPORT_DIR=/mnt/d/autostack/builds/autonix/PLAN-086；默认脚本门槛仍20，仅此作业按独立临时盘及导出盘预算取8。E盘只新增store输出，原产物不删。
 
-### revision 2 ISO交付与当前运行阻塞
+### revision 2 ISO交付与当时运行阻塞（后续已关闭）
 
 - 最终源码87813f68880952f600ae45a1c93c415d4844a918，branch/worktree保持唯一，干净。相比r1仅改vmware-guest睡眠策略和文档；shared/target模块字节未变，G-01～06的Vim/rc/密码SSH证据明确复用，不重复执行无关检查。
 - 最终ISO：D:/autostack/builds/autonix/PLAN-086/87813f68880952f600ae45a1c93c415d4844a918/nixos-autoos-cosmic-26.05.19800101.dirty-x86_64-linux.iso；3804708864 bytes；SHA-256=cbda58944925364bb32a1003256933dfc5fc7acd523fe69b281e1dbc9b555446。Linux SHA256SUMS与Windows Get-FileHash一致；manifest.json同目录，LATEST.json指向该提交。
@@ -132,6 +133,22 @@ VMware专用模块增加systemd.sleep.settings.Sleep四个Allow*为false；它�
 
 ## 10. 待澄清事项
 
-revision2：当前VM因来宾挂起而无法SSH（用户给出2026-12-01 11:07:25 CST的system suspend广播，与Tools失联时间一致）。已请求用户自行唤醒；Escape后停止所有控制台输入，不强制重启。AC-07在当前VM上的部署/CanSleep查询待恢复，ISO构建与内容验证独立继续。
+revision2的挂起阻塞已关闭：用户明确允许强制重启，恢复SSH后已应用防挂起配置并通过G-10。无work-owned待决问题。新ISO完整空盘安装不在本轮伪造验收；独立review/merge尚待执行。
 
 无阻止执行的产品决策。新ISO完整空盘安装不在本轮伪造验收；临时工作盘能力须先验证，空间不足不删除其他产物。
+
+### 2026-12-01 work最终交接：恢复及防挂起现场验证
+
+- stage:work / plan_revision:2 / outcome:pass / next_responsible_role:review。T-01～04与AC-01～04/07完成，4/6；T-05/06与AC-05/06保持独立review/merge门槛。最终源码87813f68880952f600ae45a1c93c415d4844a918，唯一实施树/分支保持不变、干净；新ISO及SHA记录见§9，未再改镜像。
+- 用户先反馈Ctrl+G/按键无法恢复，随后明确选择允许强制重启并修复。仅对E:/AutoOS/vms/PLAN-001/AutoOS-COSMIC.vmx执行一次vmrun reset ... hard，命令成功；没有重装或格式化。SSH恢复，visus普通账户/授权键继续可用；uptime确认本次新启动。
+- 写前核对VMware模块原hash=b47984dbf734d6e74e777dd2884e8a0e265139111b658fe4928742ab7ef3f9f5；备份完整/etc/nixos至/var/backups/autonix/plan086-sleep.wdTDfO(root0700)，仅替换vmware-guest.nix。03:29:52Z～03:30:08Z约16s完成rebuild，新代/nix/store/phymhzcfk1x5z6cq4kr0shwg5537bp3i-nixos-system-nixos-26.05.19800101.dirty。
+- 实际systemd/sleep.conf四个Allow*=false；root与普通visus查询CanSuspend、CanHibernate均为s "no"。未执行实际睡眠动作，避免再度失联。锁屏配置未改。
+- G-10完整新SSH连接/服务/CanSleep/Kimi/vim/用户配置hash检查通过1.9310727s（含连接/命令/退出）：sshd=active，CanSuspend=no、CanHibernate=no，Kimi2.8.1，/run/current-system/sw/bin/vim存在。VMware新模块hash2857006cfbf1545d0d0a7cbd8e221bba3c521d528b578257285a3d2165234336；configuration.nix/hardware/flake.lock保持原hash。
+- r2中原唯一阻塞AC-07已实际关闭，work-owned未关闭项为空；不再按前述历史blocked记录交接。用户Escape后没有继续调用任何CUA工具，后续恢复仅CLI且事先取得明确hard reset授权。
+
+| 新case | 行为/oracle | profile | 完整耗时 | <=10s |
+|---|---|---|---|---|
+| G-10 | 实际新SSH会话：sshd active、两项CanSleep=no、Kimi版本/实际vim入口/用户配置保持 | 已部署VM、普通用户；构建已独立完成 | 1.9310727s | pass |
+
+G-10无编译/枚举/额外清理，SSH进程退出含在总计；现场系统部署单列约16s，强制重启/等待启动单列为恢复操作，未伪造测试时长。其余本轮测试范围/计数/各case时长沿§9表，新增一次性G-01～10均<=10s，无新增永久测试套件，无跨仓统一回归。
+证据D:/autostack/plan-artifacts/plan-086/auto-os/guest-sleep-report.json，SHA-256=8ada8847cf5cc6c276bb1c00ed73de8a151892928b702ac041f68431c6ca9b22。凭据仅交互输入，不入文件或仓库。
