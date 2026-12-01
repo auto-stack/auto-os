@@ -1,6 +1,6 @@
 # Known debt and verification limits
 
-## OS-LINUX-COSMIC-LOCK-INPUT · 锁屏仅部分按键可输入（open，调查中）
+## OS-LINUX-COSMIC-LOCK-INPUT · 锁屏及桌面部分按键被拦截（open，关闭Orca后桌面输入已恢复，待锁屏复验）
 
 - **Owner / 验证归属**：auto-os-distro Linux平台，M1的V-05/AC-07锁屏/解锁及实际输入验收。本轮先做现场诊断；没有修改发行版源码、升级组件或重开已归档086，若需源码修复另立Plan。
 - **复现**：2026-12-01晚用户截图，visus锁屏密码框光标仍动，部分字符`wznj.;/7890-`可输入、其他字符无效，无法输入完整密码。Windows切ENG、点击密码框、按松左右Ctrl/Alt/Shift/Win后用户反馈仍复现。SSH仍可正常登录，区别于此前整机s2idle失联。
@@ -9,8 +9,8 @@
 - **排查方向**：需区分宿主/VMware送键、来宾设备事件、compositor路由/状态、locker文本控件。上游[#589](https://github.com/pop-os/cosmic-greeter/issues/589)报告焦点/Enter/Backspace问题，[#2702](https://github.com/pop-os/cosmic-comp/issues/2702)报告输入法grab；本机只有部分字符失效且无输入法进程，均未证明是同一根因，不能直接套用修补或重启compositor。
 - **恢复尝试**：22:17:22通过同一visus的SSH执行一次`loginctl unlock-session 3`，exit0；桌面/锁屏进程PID保持，无重启、杀进程或注销。随后/run/user/1000/cosmic-greeter-3.lock已消失，同秒PAM对话channel closed，符合locker收到Unlock后终止当前认证对话；这几条PAM错误不能反推为用户又输错密码。用户随后确认已回桌面但仍丢相同按键，因此不是密码框独有问题。本轮没有编译/产品回归或ISO/系统模块修改。
 - **分层采样**：经用户配合，在/dev/input/event0以只读、非独占方式统计公开测试键，A/B/C/W/Z/7的keydown各3次全部到达内核；其他键事件丢弃、不保存，未采集真实密码。用户完成后Ctrl+C结束本诊断进程，finally输出6项计数并关闭fd，KeyboardInterrupt是主动结束观测，非产品故障。没有抓取独占键盘、注入按键或把人工观测伪装为自动回归pass。此样本证明测试键在内核之后被拦截/丢失，不支持将其直接归因于宿主未送键。
-- **Orca候选与干预**：进一步发现用户会话Orca50.2 PID1506已自启动，org.a11y.Status.ScreenReaderEnabled=true。其[官方结构导航按键](https://help.gnome.org/orca/commands_structural_navigation.html)占用大量字母与1～6，和7890仍可输入的模式高度相符；尚待用户对照，未提前认定根因。22:23:10经用户会话D-Bus将ScreenReaderEnabled设false；cosmic-session日志Stopping screen reader，Orca进程退出，1260/1320/1438及用户应用保留，无需kill/restart compositor。
-- **持久性与范围**：at-spi2-core2.60.7进程实际DCONF_PROFILE=/nix/store/21fxlgwi4hnv4kcy85is3xy7jpv9kbhr-cosmic-session-1.2.0/etc/dconf/profile/cosmic，内容user-db:cosmic、user-db:user；按此profile读取/org/gnome/desktop/a11y/applications/screen-reader-enabled=false，运行D-Bus也false，证实本次关闭已写入visus的COSMIC用户配置。直接SSH的默认dconf profile为空不能代替此查询。实际gsettings-desktop-schemas50.1该键默认false，不能据已有账户运行true断言ISO默认启用；谁在何时开启尚未定位。AT-SPI总线IsEnabled未关闭，辅助功能软件未卸载，系统挂起禁用及锁屏保留策略不变。当前等待用户确认Orca关闭后完整字符输入，以及后续实际锁屏/密码解锁。
+- **Orca干预与用户验证**：进一步发现用户会话Orca50.2 PID1506已自启动，org.a11y.Status.ScreenReaderEnabled=true。其[官方结构导航按键](https://help.gnome.org/orca/commands_structural_navigation.html)占用大量字母与1～6，和7890仍可输入的模式高度相符。22:23:10经用户会话D-Bus将ScreenReaderEnabled设false；cosmic-session日志Stopping screen reader，Orca进程退出，1260/1320/1438及用户应用保留，无需kill/restart compositor。用户随后明确反馈“现在全部都能正常输入了”；先前单独SSH解锁不能恢复输入，关闭Orca后则恢复，确认本次桌面丢键与Orca的按键拦截有关。谁在何时开启、其导航拦截为何扩展到密码框的细节仍未定位，不直接归因于某个上游代码缺陷。
+- **持久性与范围**：at-spi2-core2.60.7进程实际DCONF_PROFILE=/nix/store/21fxlgwi4hnv4kcy85is3xy7jpv9kbhr-cosmic-session-1.2.0/etc/dconf/profile/cosmic，内容user-db:cosmic、user-db:user；按此profile读取/org/gnome/desktop/a11y/applications/screen-reader-enabled=false，运行D-Bus也false，证实本次关闭已写入visus的COSMIC用户配置。直接SSH的默认dconf profile为空不能代替此查询。实际gsettings-desktop-schemas50.1该键默认false，不能据已有账户运行true断言ISO默认启用；谁在何时开启尚未定位。用户确认恢复后新SSH只读回查（0.4494503s）仍为D-Bus false、实际COSMIC profile false、无Orca进程、sshd active且桌面PID不变；无构建或新增自动测试。AT-SPI总线IsEnabled未关闭，辅助功能软件未卸载，系统挂起禁用及锁屏保留策略不变。关闭状态已持久化，但尚未通过注销/重启验证；后续实际锁屏/密码解锁及重复验证仍pending，不标记本债已关闭。
 - **关闭条件**：保留会话前提下定位丢键边界，证明桌面输入与锁屏完整密码输入/解锁均正常；使用公开非秘密测试串采样，不记录真实密码。修复需绑定实际COSMIC/VMware版本并完成重复锁屏/解锁验证，不能以一次SSH解锁、重启后暂时恢复或只保留SSH可达关闭缺陷。
 
 ## OS086-VMWARE-S2IDLE-RESUME · 来宾睡眠后无法唤醒（open，已规避）
