@@ -604,6 +604,22 @@ B收口：所有B work、原全产品/组合及A证据适用性齐→原全包�
 
 2026-11-17 stage: goal（/auto-plan-goal 完成计划064/A 收口）| plan_id: PLAN-064 | plan_revision: r6 | round: 1 | from: work→review→merge(A fold) | to: user（A 交接完成，B 波待指令）| status: executing 1/97（任务框按 A 交接规则：T-01 勾，双相任务留开）| outcome: pass | worktree: D:/autostack/.wt/os-064/auto-os（保留，同树续 B/resync）| commit: 落主 **06d3a0b**（ff-only，无 merge commit，2383d72→fb1192c→06d3a0b 直线史）+ 簿记 **484c432**（本计划文件入册）| **IF-OS064-A-MIN 交接账（交 985/A 消费）**：交付面=os-desktop `ace_min` 候选见证链（注册表 ace.hello.min/ace.counter.min，blake3 冻结；feature `ace-min` 缺省关=具名拒；真 FFI open→真 Iced 窗→宿主关闭回收→证据 JSON；拒绝腿 错标签/错句柄/撤权零效果+恢复；全链无旧 VM）；消费身份=auto-ui 403c936d（980 §12 MIN-A-UI）/ auto-lang 7f431bd5f（969 facade/ace-host）；V-OS-A-MIN 证据=真窗 372 帧 desktop.ps1 -AceMin 正式腿 + headless 双 App + e2e 372/373 帧，均在 D:/autostack/plan-artifacts/plan-064/auto-os/ | landing 观察：落主 SHA 与实跑验证树同源（ff-only 无重写）；主检组（masters 追新至 ui 2f42d661 等）与落主锁 pin 已漂移——主检出 `--locked` 构建被拒（--locked 只读探测未改动任何文件）；此为 fold#7 后上游 master 移动的既有组态（同样堵主组 desktop.ps1 --locked），非本批引入；续用 pin 组树或下批具名重钉 | 遗留（不阻 A 完成）：B 波全部原义务（B-HOST/B-PROOF 完整余量、A01–A28、ASSEMBLY、V-SHELL-AGE）；P2 记 B（resolve_ui_root 编译期锚、ace-av 别名、4096 步界）；plan-artifacts scope 清理归整包 merge。
 
+2026-12-02 stage: goal（round 2：用户指令「982计划已经归档。可以继续完成计划064了」= B 阶段开工授权；本轮只做入口核验，零 B 实施）| plan_id: PLAN-064 | plan_revision: r6 | from: user | to: waiting | status: executing 1/97 | outcome: **waiting**（V-OS-WAVE-ENTRY 判拒：三波未齐）| worktree: D:/autostack/.wt/os-064/auto-os @ plan-064-dev 已 ff 至 main **7233348**（dirty=0；组兄弟仍钉 fold#7 时点，待 B 正式开工随三波来源重钉；各树 target 已按用户 11-19 指令清理，未重建）| commit: 无新代码。
+
+**依赖面复核（盘上实核）。** depends_on 14 项**全部归档**：lang 959/969/970/971/973/974/975/978/980/981/982（archive/982，37/37，updated 2026-12-02）/983；OS 054/063。M2A-08 已签（985 T-A05 ✅，delivery 95c7fbad8）。
+
+**B 入口闸门（§5/§8：M2A-08 + UI-W1-AV/UI-W2-AC/UI-W3-A2R 三波正式交付）逐波核验：**
+
+| 波 | 现状 owner（980 于 11-19 拆分裁定移交，见 archive/980 §0 后继表） | 实核结论 |
+|---|---|---|
+| UI-W1-AV | archive/1071（5/5，2026-11-19） | **有界交付，非全分母**：U01 全子面＋W1 五组证据闭；其 T-04 收据自述「U02–U06 示例级 AV 完整逐例——**延后（原义务）**…不冒全包完成」，且写明余行「随 980 B-AV-I/V/R 继续跟踪」——而 980 同日已归档 ⇒ 该余量**无在途 owner 计划** |
+| UI-W2-AC | 1068（executing 5/17，updated 11-30） | **未交**：T-01..T-10/T-17 未勾，前置含 1096/1144/1145/1168/1097/1102/1104/1105/1044/1045/1054 等多方正式结果；其子线 1174（executing 0/5）、1175/1176/1178（drafting）、1172、1102（executing 1/5）均在途 |
+| UI-W3-A2R | archive/1074（5/5，2026-12-01） | **已交（含转出）**：W3 分母 82＝80 通＋2 转出 PLAN-1172 |
+
+**V-OS-WAVE-ENTRY 判定：拒开始产品迁移**（W2-AC 缺；W1-AV 余量未闭且无 owner）。按 §8 B 组前置「不能只凭 M2A-08 跳过三波启动全量迁移」，本轮不启动 B-HOST 完整余量/A01..A28/ASSEMBLY 任何实施。
+
+**附带发现（登记增量）。** main@7233348 的 apps.manifest 为 **30** 条，较 T-01 冻结的 28 多 2：`auto-scape`（OS Plan 077，launch native）、`auto-get`（Plan 083 handoff）——按 §1/§10「新增产品先追加 owner/命令/oracle 批次再实施」，B 开工前须有界修订补 A29/A30（属既有规则内的登记增量，非范围变更）。
+
 2026-11-12 本轮规划静态核验：32份合同原505任务ID/顺序/进度、全部旧AC/V/Spec-delta及原依赖/阶段/预算保留；新增128条V-DETAIL待实施验证，未生成任何测试源码。505处本地引用/围栏/0–10章节/原任务映射核对通过，跨四仓可达222份Plan的显式依赖无缺失/环。只证明规划结构与取材来源，不是旧VM/新ACE运行或独立产品review PASS；959–962归档和963r5未改。
 
 2026-11-10 stage=new / r4：直接整理§2与§8当前执行合同，A/B清单分组、最小前置与阶段交接明示，消除旧单阶段总顺序/旧批次数量的冲突。保全部97个原任务ID/原AC、drafting与0进度；未新增实现任务/用例/编号。仅文档核对，未施工/运行产品/独立实现review/阶段fold或归档。
@@ -625,3 +641,11 @@ B收口：所有B work、原全产品/组合及A证据适用性齐→原全包�
 ## 10. 待澄清事项
 
 原支持格、工具平台/外部服务由T-01/各I有界冻结；缺环境阻该批V，不阻其他就绪批。新增产品先追加owner/命令/oracle批次再实施。当前仅规划授权，不含施工/生产数据/发布；后续实施按指令进入work。
+
+**2026-12-02 待裁定（B 阶段开工，阻塞于三波入口；详见 §9 当日 goal 收据）。** 用户已授权继续（982 归档），但 V-OS-WAVE-ENTRY 按合同判拒：UI-W2-AC（1068，5/17）未交、UI-W1-AV 的 U02–U06 余量未闭且 980/1071 双双归档后无在途 owner。需用户在下列之中裁定，本计划不自行择一：
+
+1. **等齐三波再开 B**（合同原文路径）：064 维持 waiting；解除条件＝1068 正式交付 W2-AC ＋ U02–U06 AV 余量有具名 owner 并闭。需同时裁定该余量归谁（1072/985/新立）。
+2. **有界修订阶段合同**（走 /auto-plan:new，r7）：把 B 拆成「仅依赖已交波次的子集先行」——例如仅消费 W1-AV 已交面（U01/Node 桌面入口）与 W3-A2R 的 App 批次先做 I（实现），把依赖 AC 的格留 pending；这改变 §5 阶段表与 §8 B 组前置，属用户决定，不由执行者推定。
+3. **仅授权只读准备**：T-01 续冻（A29/A30 登记增量、各 App 现用模式×三波适用格映射、组兄弟重钉方案），不产生 B 执行结果。
+
+另：A29（auto-scape）/A30（auto-get）登记增量随上述任一裁定一并入修订。
