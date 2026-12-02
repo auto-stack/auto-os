@@ -5,8 +5,8 @@ feature_name: ACE桌面宿主与全应用分批迁移
 plan_revision: 8
 author: [Codex]
 created_at: 2026-11-07
-updated_at: 2026-12-02
-current_step: 7
+updated_at: 2026-12-03
+current_step: 10
 total_steps: 103
 depends_on: [auto-lang/PLAN-959, auto-lang/PLAN-969, auto-lang/PLAN-970, auto-lang/PLAN-971, auto-lang/PLAN-973, auto-lang/PLAN-974, auto-lang/PLAN-975, auto-lang/PLAN-978, auto-lang/PLAN-980, auto-lang/PLAN-981, auto-lang/PLAN-982, auto-lang/PLAN-983, auto-os/PLAN-054, auto-os/PLAN-063]
 supersedes_spec_components: [docs/specs/shell/desktop-app-launch.md, docs/specs/apps/independent-repositories.md]
@@ -161,6 +161,8 @@ M2A-08 已签，`V-OS-WAVE-ENTRY` 的三波正式收据核验已齐。B-HOST-I �
 前置：HOST、A01–A30 全部 R 通过；OS054/063和980–983适用正式来源。App先review/交付成可获取commit，OS才更新目标gitlink为detached同SHA；非目标pins固定，外部repo/local也逐行记身份。双Host沿OS063原合同；MIX-05用981融合场景，MIX-06用隔离安装SDK的文件/后台/动态配置真实App，验证同PID兼容更新、坏更新保旧、关闭资源归零。986/987负责最终安装发行，本包只交候选产品结果。
 
 收据必须含repo/commit/Plan revision、原源hash、SDK/stdlib/host/模式、完整命令与子终态、旧数据fixture、独立expected、差额；来源变化使受影响收据失效。单批不单独归档，唯一树保留至全计划完成。
+
+> **2026-12-03 阶段清理例外（用户正式裁定）**：因已就绪批次（HOST 公共底座、A11、A07、A20）已逐批复审落主，而其余批次受上游入口/编译投影/产品依赖阻塞，且 `D:/autostack/plan-artifacts/plan-064/auto-os/build` 占用约 31+ GiB 空间，用户裁定允许本计划在 **`status: executing` 暂停态**下执行一次受控阶段清理：① 先在 `auto-os main` 提交完整恢复收据（含已交付提交、兄弟仓版本、复验命令与剩余任务恢复条件）；② 保留持久复现证据与 `auto-man-main-checkout-lock-wip.txt` 于 `D:/autostack/plan-artifacts/plan-064/preserved/`；③ 核实 `.wt/os-064/` 各工作树全部干净且零未落主提交、逐棵通过 `wt-guard.ps1` 后移除 `.wt/os-064/` 工作树组并删除可重建构建目录 `auto-os/build` 与 `auto-video/candidate`。后续上游修复每到达一项，即从主线重建同组工作树 `.wt/os-064/*` 按批恢复，无需等待 `auto-ui/103` 整包归档。
 
 ASSEMBLY补桌面本体实证：消费980传统UI、981完整Node/融合正式来源，对同一桌面作者源/资源在AV开发运行和新A2R生成/编译的候选分别验证。普通Node桌面根及装配fixture由B-ASSEMBLY-I在本仓既有测试owner下新增，接原桌面组件/投影协议；不只开一个附带AGE窗口。真实验证桌面图标/启动器、dock/pin、通知/工作区/窗口切换、App启动/聚焦/关闭/重开、主题/配置和daemon/资源寿命；按既有功能实际分母核，不增新UX或删原功能。AV合法body更新无Cargo/rustc，A2R实际执行生成桌面逻辑、不内嵌VM解释该逻辑；错误源/错SDK拒绝，坏更新保旧、修复后同入口真实运行。
 
@@ -535,11 +537,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [ ] **B-A19-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A20-I｜M2-B｜owner_stage: work｜AC-A20**：在`D:/autostack/auto-video`迁移030-video-player工具/执行/配置接线；从`tests/package.json`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A20-I｜M2-B｜owner_stage: work｜AC-A20**：在`D:/autostack/auto-video`迁移030-video-player工具/执行/配置接线；从`tests/package.json`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A20-V｜M2-B｜owner_stage: work｜AC-A20**：执行V-A20原支持格：真实媒体播放/暂停/seek/结束、关闭释放解码和音频资源及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A20-V｜M2-B｜owner_stage: work｜AC-A20**：执行V-A20原支持格：真实媒体播放/暂停/seek/结束、关闭释放解码和音频资源及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A20-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A20-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [ ] **B-A21-I｜M2-B｜owner_stage: work｜AC-A21**：在`D:/autostack/auto-music`迁移020-music-player工具/执行/配置接线；从`tests/test_020_vm.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -852,6 +854,64 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 **关键判定（交上游 `auto-ui-tools` / `ace_node_desktop` / `auto-lang`）**：同一候选工具对 `auto-ui/examples/ui` 示例源在 `--internal-vm-exec-ace` 入口下同样大面积拒绝（015 `DynTypeMismatch`、029/027 `search_filter_util: fn is not part of this source profile`、024 `no local named self`、016 `expected fn, found widget`；仅 014 就绪）。上游 W1-AV 签收走的是示例特设路径，不自动等价于桌面派发入口可用。此差异不缩减任何 App 原 AC；本计划按「就绪先行、阻塞记账」继续核 `A20`。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r8 | round: 5 | from: work(B-A07-I/V)→review(B-A07-R)→merge(app+gitlink+manifest) | to: work(next ready apps) | status: executing 7/103 | outcome: pass | worktree: D:/autostack/.wt/os-064/auto-os | commit: auto-minesweeper d73328b / auto-os(apps.manifest+gitlink) | next: work(screen A15/A22/A23/A25/A26/A01)`
+
+2026-12-03 stage: work + review + merge（**A20 桌面媒体代理接缝 + B-A20 `030-video-player` 完整迁移、独立复审与组合交付**）| PLAN-064 r8 | outcome: **pass** |
+- **桌面派发接缝（`auto-ui master @ efdbe6c7`，经用户裁定授权 064 补齐）**：在 `crates/auto-ui-runtime/src/ui/ace_node_desktop.rs` 为 `pac.at` 声明 `media_root:` 的项目补齐 `resolve_pac_media_decl` / `start_pac_media_proxy_with_env_root` / `PacMediaProxyGuard`（绑定 OS 临时端口替代默认 3358、`Drop` 调用 `remove_app` 摘除路由、`AUTO_MEDIA_ROOT > pac.at` 优先序、经 `prefix_api_url_literals` 仅重写 `Http.*` 相对 `/api/`、非媒体应用恒等零回归）及 `AUTO_UI_SCRIPT` `send` 步骤与 3 条单测（`p064_a20_media_proxy_tests` 3 passed / 0.01s）。经独立只读复审 3 轮关闭 1 P1 + 5 P2（终判 **`PASS` 0 P0/0 P1/0 P2**），基于 `auto-ui master @ 3882c065` ff-only 落主 `efdbe6c7`。
+- **产品仓交付（`D:/autostack/auto-video main @ d42318b`，已推送 `origin/main`）**：基线 `0922b44`，仅增 `tests/ace_acceptance.py`（9 例）与 `README.md` 固定命令，`src/front/**` 与 `pac.at` 零改动。固定验证命令：`AUTO_UI_TOOL_BIN=<candidate>/auto-ui-tool.exe AUTO_MPV_LIB=D:/autostack/tools/mpv/libmpv-2.dll python -m unittest discover -s tests -p ace_acceptance.py -v`（零测试内隐式编译）。
+- **独立复审（B-A20-R，独立只读 subagent，4 轮终判 `PASS` 0 P0/0 P1/0 P2）**：复审人连跑 2 轮全套 9/9 全绿（Run 1 `46.540s` 单测 `0.081s–7.997s`；Run 2 `49.392s` 单测 `0.084s–8.668s`，全部 `<= 10.000s`，`leftover temp: []`）；覆盖真实 `libmpv-2.dll` 播放、`pre-seek < 2.5s` → `SeekFraction(0.6)` 跳转 `>= 2.9s`、`libmpv` 确认 `OnPlayState(false)` 严格后于 `TogglePlay` 且暂停无漂移、`OnEnded` 自动下一首、损坏文件 `OnMediaError` + `Next` 恢复 6.0s 真实播放与出帧、音量/静音/倍速/主题/队列开关、空媒体库诚实态、同窗双实例状态隔离（`test_06a`）、双进程并发真实 `libmpv` 独立端口解码隔离（`test_06b`）、关闭迟到丢弃与重开代际 2（`test_07`）、全量 `mpv engine created >= 1 && created == dropped (terminate_destroy)` 资源回收，以及 `AUTO_UI_ENGINE=vm` 具名拒绝反例（`test_08`）。
+- **真实 AutoOS 桌面派发复核**：使用 `ui-desktop.exe --ace-stamp-candidate` 盖章后的同版候选（含 `auto-ui efdbe6c7`），双产品 App（`030-video-player,011-calculator`）真实桌面派发全绿：`rc=0`、`pass=true`、`all_docked=true`、`isolated_processes_windows_slots=true`、`activate_ok=true`、`close_reclaim_ok=true`、`reopen_ok=true`；子进程日志证实两次拉起分别绑定独立临时回环端口并初始化真实 `libmpv-2.dll`。
+- **AutoOS 组合落地（`auto-os main @ 0d2f33b`）**：`apps/auto-video` gitlink 升级至 detached `d42318b`、`apps.manifest` 中 `030-video-player` 切换为 `"launch": "ace"`、`scripts/check-app-submodules.ps1` 返回 `manifest_repo_entries=29 missing_pac_at=0 healthy`。
+
+---
+
+### 2026-12-03 核实收口：A29 只读核验、单文件源准备最小复现与 26 例首错三分账
+
+**1. A29 (`auto-scape`) 只读核验（零修改脏目录）**
+- 组合基线：`apps/auto-scape` gitlink = `6705b30`（`apps.manifest` 为 `"launch": "native"`，`pac.at` 声明 `desktop_render: "queue"`、`desktop_exe: "target/debug/auto-scape.exe"`、`daemon: "auto-get"`）；ACE 包面探针 `src/front/app.at` 曾得 `rc=0 frames=12 err=[]`。
+- 独立 clone 现状：`D:/autostack/auto-scape` 位于 `7237233` 且存在他人 WIP（`M docs/design/strategy/ase-m0-delivery-roadmap.md` 及 3 个 `.obj`），本地与 `apps/auto-scape` 均无预编 `target/debug/auto-scape.exe`。
+- 只读构建核验：`CARGO_TARGET_DIR=<scratch> cargo build --manifest-path D:/autostack/auto-scape/Cargo.toml --bin auto-scape --locked --offline` 具名返回 `cannot update the lock file D:\autostack\auto-scape\Cargo.lock because --locked was passed`（主检出 `auto-ui`/`auto-lang` 已前移，严禁改写他人脏目录锁文件）。既有 OS077 T-04 已在 `dbb5a96` 留存原生 RQ（51 v2 ops）与独立窗（14 帧）历史收据；本次未重测 RQ/独立窗，下载交接格另前置 `A30 (auto-get)`。
+- **恢复条件**：① `D:/autostack/auto-scape` 清理他人 WIP、对齐 `apps/auto-scape` gitlink 并刷新 `Cargo.lock` 使 `--locked --offline` 可构建同版 `auto-scape.exe` 后重验 RQ/独立窗；② `A30` 解除 `source.lex: unknown character \`` 后同版合验下载交接与错凭据拒绝。
+
+**2. 单文件 `prepare_component_source` 差异最小复现与归属判定**
+- 差异点：`examples/ace_node_desktop_window.rs:246-248` 在 `prepare_component_source` 失败时静默回退原始源；生产单文件入口 `ace_node_desktop.rs:7729-7731` 具名返回 `ace.desktop/source-prep: <err>`。
+- 实测结论（复现夹具持久留存 `D:/autostack/plan-artifacts/plan-064/preserved/single-file-repro/`）：5 个单文件示例（`001-helloworld`/`002-counter`/`005-login`/`010-contact-form`/`012-clock`）与全部 30 个产品 App 中 **0/30** 触发 `ace.desktop/source-prep:`；且 5 个示例在 `auto-ui-tool --internal-vm-exec-ace` 均 `rc=0`。
+- **真正卡住 5 个单前端文件产品 App 的生产入口缺陷（归属 `auto-ui`）**：`crates/auto-ui-tools/src/run_vm.rs:117` 的 `has_sibling_units(entry)` 仅检查 `src/front/` 下是否有第二个 `.at` 文件，未识别 `src/back/api.at` / `photo_root:`，导致 **`A04 (auto-term)`、`A22 (029-photo-gallery)`、`A23 (031-paint)`、`A26 (027-file-manager)`、`A27 (024-charts)`** 被误派进单文件 AV 车道（`ace node desktop lane:`）而非包面 `load_app`（且绕过 `prepare_checked_back_topology` / `register_checked_photos`）。
+
+**3. 剩余 27 项逐项三分账与恢复条件（明确不以 `auto-ui/103` 整包归档作 064 总前置）**
+
+说明：30 个登记 App 中 **3 项已交付**（`A11` `auto-calc@6858886`、`A07` `auto-minesweeper@d73328b`、`A20` `auto-video@d42318b`，均已切 `launch:"ace"`）；其余 27 项按实际首错归为三账，**上游每修通一类即恢复对应批次，无需等待 `auto-ui/103` 归档**（`auto-ui/103` 仅与俯视 2D AC/A2R 触碰消费相关，只按需关联 `A06/A23` 的 2D 扩展格，不阻断其余任何批次）：
+
+| 归属桶 | App 列表 | 实际首错 / 阻塞事实 | 责任方与恢复条件 |
+|---|---|---|---|
+| **① 生产入口（6 项）** | `A04 auto-term`、`A22 029-photo-gallery`、`A23 031-paint`、`A26 027-file-manager`、`A27 024-charts` | 均仅 1 个 `src/front/*.at` + `src/back/api.at`，被 `run_vm.rs:117` `has_sibling_units` 误派到单文件 AV 车道（`use`/`verify.local-type`/`bare-tag`/`node slot`/`design`）；`A22` 另未走 `register_checked_photos` | **`auto-ui` (`auto-ui-tools/src/run_vm.rs`)**：将 `src/back/api.at` / `photo_root:` 工程纳入包面 `load_app` + `prepare_checked_back_topology` 后逐项重探（`A23` 若含 2D AC/A2R 触碰格另挂 `auto-ui/103`） |
+| **① 生产入口（续）** | `A03 jade-garden` | `source.age.back-api: missing back/api.at`（后端在外部 `../../back` 而非 `front/auto/src/back/api.at`） | **`auto-ui` / `auto-down`**：支持外部 `daemon` 契约解析或对齐 `jade-garden` 包布局后恢复 |
+| **② 编译 / 投影 / AV-Core（20 项）— 单文件 AV 车道（3 项）** | `A12 012-clock`、`A08 028-launcher`、`A09 039-syslog` | `A12`：`av-core/src/av.rs:4642` `entry argument #0 has kind str, param slot type 4 — admission violation`；`A08/A09`：`source.age.structure: expected spacer at the declared bare-tag slot` | **`auto-lang` (`av-core` / `ace-core`)**：单文件 AV 车道支持 `str` 参消息与裸标签槽（或开放单文件包面路由）后恢复 |
+| **② 编译 / 投影（续）— 包面 Store/模型/消息（6 项）** | `A01 kanban`、`A05 037-klondike`、`A06 036-tetris`、`A16 016-calendar`、`A18 018-book-reader`、`A19 023-realworld` | `A01/A18`：store→model 未声明字段绑定（`meta`/`last_import`）；`A05`：`.store.waste_card` 未入 store 声明；`A06`：`expected fn, found store`；`A16`：`a widget handler cannot return a value`；`A19`：`unknown widget message LoadPubs` | **`auto-lang` (`ace-core`) / `auto-ui-compiler`**：补齐包面 Store 字段/方法/跨单元消息投影后按批恢复（`A06` 2D 扩展格另可按需挂 `auto-ui/103`） |
+| **② 编译 / 投影（续）— 包面语法/类型/`future`/词法/panic（11 项）** | `A02 auto-musk`、`A10 jade-edit`、`A13 013-todo`、`A14 014-weather`、`A15 015-notes`、`A17 017-chat`、`A21 020-music-player`、`A24 025-sys-monitor`、`A25 026-database`、`A28 os-config`、`A30 auto-get` | `A02`：`widget compile thread panicked`；`A10`：`text.invalid-escape: \u`；`A13`：`expected field or method, found link`；`A14/A15/A24`：`future` 类型不匹配（字段读/期望 list）；`A17`：`expected fn, found widget`；`A21`：`no local named self`（媒体代理 `efdbe6c7` 已就位，修 `self` 即通）；`A25`：`source.view-escape`；`A28`：`undeclared endpoint cfgField`；`A30`：`source.lex: unknown character \`` | **`auto-lang` / `auto-ui-compiler`**（`A28` 另核 `os-config` 后端端点声明；`A02/A15/A17/A30` 同步挂各自 daemon 服务前置）：每修通一类即恢复对应批次；其中 **`A30` 反引号词法修复同时解锁 `A29` 下载交接** |
+| **③ 产品依赖 / 独立 clone WIP（1 项主阻塞）** | `A29 auto-scape` | 见上节只读核验（clone WIP + 锁过期缺 `auto-scape.exe` + 交接待 `A30`） | **`auto-scape` owner + `A30`**：清 WIP/刷锁/对齐 gitlink + `A30` 解除后恢复 |
+
+---
+
+### 2026-12-03 阶段暂停恢复收据（PLAN-064 保持 `status: executing`，`10/103`）
+
+- **已交付且已落主提交**：
+  - `auto-ui master`：`bead68c4`（B-HOST 会话/单实例/daemon 重连）→ `efdbe6c7`（A20 受检回环媒体代理与 `send` 剧本步）。
+  - `auto-os main`：`452022f`（B-HOST 桌面宿主/引擎策略/盖章/`ace_desktop` 5 E2E + `test_desktop_launcher` 14 测）→ `414c616`/`98fb98f`/`ecb4257`（B-A11 `011-calculator`）→ `c8df26e`/`6a5fd4f`（B-A07 `038-minesweeper`）→ `bcb15f3`（30 App 首探台账）→ `0d2f33b`（B-A20 `030-video-player`）→ 本恢复收据提交。
+  - 独立产品仓已推送 `origin/main`：`auto-calc @ 6858886`、`auto-minesweeper @ d73328b`、`auto-video @ d42318b`（对应 `apps.manifest` 均已切换 `"launch": "ace"`，`check-app-submodules.ps1` `manifest_repo_entries=29 missing_pac_at=0 healthy`）。
+- **暂停时点兄弟仓基线（全部 6 棵 `.wt/os-064/*` 工作树已核 `clean`、`ahead=0`、`wt-guard.ps1` 6/6 clean）**：
+  - `auto-os` (`0d2f33b`+本收据)、`auto-ui` (`efdbe6c7`)、`auto-lang` (`c8ff003bf8`，主检出已至 `31510c4e01`)、`auto-man` (`7c3fd82`)、`auto-web` (`5d97406`)、`auto-down` (`ae969d0`)。
+- **持久证据与 WIP 备份（清理构建目录时永久保留）**：
+  - `D:/autostack/plan-artifacts/plan-064/preserved/`（32 文件，~547 KB）：含 `auto-man-main-checkout-lock-wip.txt`（275 KB）、`single-file-repro/` 最小复现夹具与证据 JSON、`a20-{seek_real4,eof_auto_next,corrupt_error}.json`、`a07-minesweeper.json`、`a29-scape.json`、`vos-a-min-*.json`、`desktop-boot-smoke.log`。
+- **计划清理对象**：移除 `D:/autostack/.wt/os-064/{auto-os,auto-ui,auto-lang,auto-man,auto-web,auto-down}` 6 棵工作树与空组目录，并删除可重建目录 `D:/autostack/plan-artifacts/plan-064/auto-os/build`（~31+ GiB）与 `D:/autostack/plan-artifacts/plan-064/auto-video/candidate`（~470 MB）。
+- **恢复续做步骤**：
+  1. 确认目标上游修复已落主（对照上表三分账恢复条件）；
+  2. 从各仓主线重建同组工作树 `D:/autostack/.wt/os-064/{auto-os,auto-ui,auto-lang,auto-man,auto-web,auto-down}`（`auto-os`/`auto-ui` 建/复用 `plan-064-dev`，其余 detached 对齐组锁）；
+  3. 预构建同版候选（`auto-ui-tool --features auto-ui-runtime/mpv-widget,ace-vue` + `ui-desktop` + `auto`）并以 `ui-desktop.exe --ace-stamp-candidate <bin>` 盖章；
+  4. 按批复验已解阻 App 并走 `work → 独立 review → 推产品仓 → 更 auto-os gitlink/manifest → check-app-submodules.ps1`；
+  5. 全部适用项通过后收口 `B-HOST-I/V/R` 余量与 `B-ASSEMBLY-I/V/R`。
+- **剩余任务**：`93/103`（`B-HOST-I/V/R` 整框余量、27 个剩余 App 各 I/V/R、`B-ASSEMBLY-I/V/R`；已完成 `10/103`：`T-01`、`B-A11-I/V/R`、`B-A07-I/V/R`、`B-A20-I/V/R`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r8 | round: 6 | from: work(A20-seam+B-A20-I/V)→review(auto-ui 3r PASS + B-A20-R 4r PASS)→merge(auto-ui+auto-video+auto-os) | to: pause(executing 10/103, phase cleanup exception) | status: executing 10/103 | outcome: pass | commit: auto-ui efdbe6c7 / auto-video d42318b / auto-os 0d2f33b | next: resume on upstream bucket fixes (production entry run_vm.rs / compiler projection / A29+A30)`
 
 4. **B-HOST-I 首成片待用户决定如何落主（2026-12-02）。** 成片在计划分支上：auto-os `plan-064-dev` @ **908f359**（908f359 ← f2514fe ← 24455ef ← e32e7d0 ← a7c0cb2，基于 main 7233348）；auto-ui `plan-064-dev` @ **755a4994**（755a4994 ← 68ff7648 ← d3c9086d ← aa42dffc ← 6f164218 ← 43715519，基于 master 4977f40e）。**四轮**独立复审：第 3 轮确认两处生产缺陷关闭；用户选 (a) 追加的第 4 轮只核测试隔离，又指出两处仅测试的问题（env 锁模块私有、台账守卫先清后锁），已修复（`755a4994`）并以复审人的复现组合压测 **600/600** 绿、会话派发组 200/200 绿——但**这份修复同样未再经独立复核**。work↔review 自动修复循环以三轮为限，我不再自行发起第 5 轮。
 
