@@ -7,7 +7,7 @@ author: [Codex]
 created_at: 2026-12-02
 updated_at: 2026-12-02
 plan_revision: 1
-current_step: 7
+current_step: 8
 total_steps: 8
 supersedes_spec_components: [auto-os-distro/docs/specs/iso-build.md]
 new_spec_components: [auto-os-distro/docs/specs/branding.md]
@@ -133,7 +133,7 @@ ISO 中 `cosmic-bg` 默认 Orion JPG 与 Greeter 内嵌 JPEG 字节一致，加�
   - `owner_stage: work`。依赖 T-05。通过现有 `scripts/build-iso.sh` 构建独立候选，运行 V-04、V-05。覆盖 AC-04、AC-06。
 - [x] T-07 独立复审素材及发行接入
   - `owner_stage: review`。复核选图来源、实际消费、发布摘要和拟沉淀规范，记录当前实施提交和结论。覆盖 AC-07。
-- [ ] T-08 合入规范并归档计划
+- [x] T-08 合入规范并归档计划
   - `owner_stage: merge`。归档已复审交付，核对产品根和发行仓链接、既有标签、产物和清理凭据。覆盖 AC-08。
 
 ## 9. 复审记录
@@ -213,6 +213,16 @@ SD-01 `auto-os-distro/docs/specs/branding.md` 新件 SHA-256 `06b87fab5fc14c0633
 2026-12-02 · stage: merge · canonical_verified · 发行仓实际 `main` 上 `docs/specs/branding.md` 与 `docs/specs/iso-build.md` 的 SHA-256 分别为 `06b87fab5fc14c063352105da812f63f93340dcca74aa12f106afaaef9927dce` 和 `22cd1c3617afaef3b83a7c8aaf5cdcc01eaddd2aa97a4eea35a5011c0feb049c`，与独立复审一致。发行仓 M2 与产品根 README、品牌调研、债务台账互链。产品根在本地 `main` 只提交 OS-093 路线与簿记，保留原工作区。两张权属待核的原图已在 `D:/autostack/assets/aunix/references/` 留存，哈希与 §4 一致，用于内部评审。
 
 2026-12-02 · stage: merge · archive_verified · completion_kind: delivered · 计划已移入 `docs/plans/archive/093-aunix-branding.md`，原 active 路径消失。状态为 archived，T-01～T-07 已完成，T-08 的 worktree 与证据清理仍待核实。八个任务 ID 与 7/8 一致，21 条相关本地文件链接从实际归档及文档位置解析通过（0.002785 s）。合入阶段未写旧账本或生成索引。
+
+### 归档清理完成
+
+2026-12-02 · stage: merge · PLAN-093:r1 · cleaned · 产品根归档检查点 `a5745191cf487126ec41ee0c2cb16c57ab88a1f8` 已提交。本轮双重 wt-guard 均无 reparse point，实施树干净且完整落在交付提交。标准 `git worktree remove`、`git branch -d` 和空组移除均已核实。OS-093 测试 VM 与缓存进程已停止，WSL 临时挂载已卸载。
+
+已将 4,308 件临时文件共 48,917,573,508 字节从登记范围移至 Windows 回收站，无保留 hold。自动审批拒绝了永久递归删除。检查三个卷的现有用量和容量后，将五件大文件分卷移动到临时目录（44.688142 s），使用系统可恢复回收（1.787835 s）。原 scratch 与两个临时路径均已消失，并在 `D:/autostack/plan-artifacts/.retention/policy.json` 回读登记状态为 deleted。候选 ISO 位于 builds/autonix，原素材留在内部参考目录。
+
+最终 ISO 全文件重算仍为 `1eee085cc74da9ebd3642db62e57ce1e01ac4b80dd2854737153a20ac871cc1e`（4.001170 s），同目录 `manifest.json` 已写入交付提交 `48e7b770be6cee72f0edf39f4ac5ca466c34720f`，SHA-256 `2c364386a80d1f8ddf79684dbe6a9a2745caf08e3a2dbe7ff4d39169d3f96547`。可用性及旧制品检查沿用独立复审。AC-08 通过。发行仓的品牌候选和两个仓的路线记录已交付。
+
+2026-12-02 · stage: goal · plan_id: PLAN-093 · plan_revision: r1 · round: 1 · from: merge · to: archived · status: archived · completion_kind: delivered · outcome: pass · delivery_commit: `48e7b770be6cee72f0edf39f4ac5ca466c34720f` · next: done。
 
 ## 10. 待澄清事项
 
