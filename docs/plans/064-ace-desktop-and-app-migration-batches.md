@@ -762,6 +762,13 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 
 **交接给 auto-man（锁）与 auto-ui（锁）维护方。** 两仓 master 的 `Cargo.lock` 相对其源过期：auto-man `+152/−3`（新增 ACE 闭包包与 `auto-ape`，含 `ace-session-host`/`auto-ace-session`），auto-ui 在 `4977f40e` 时为 `+19/−1`（同类两项）。当前主线在组内按 `--locked` 构建须先由各自仓补提交锁。
 
+**064 等待态与解锁条件（2026-12-02 结存）。**
+- 切片：auto-os `plan-064-dev` @ `e69caf3`（5 提交）、auto-ui `plan-064-dev` @ `32f650a5`（6 提交），均**未落主**；组树六仓全部 clean，auto-man 的临时锁刷新已还原（只用于诊断，不留存）。
+- 首切片验收结论**保留有效**（变基前变基等价性已核，变基后复验被上游漂移阻断）：os 缺省 31、ace-min 32＋2＋4、auto-ui 会话 22、tools 入口 4、真实桌面 e2e 2 passed（`pass:true`、`close_reclaim_ok:true`）；四轮独立复审，生产缺陷全部关闭，`755a4994` 未经独立复审（用户已确认接受）。
+- **解锁条件（两项上游落主）**：①auto-ui A2R 维护方在 `master` 补齐 `scene_values` 并验证包入口场景值传递；②auto-man/auto-ui 各自的 `Cargo.lock` 由其维护方补提交（使 `--locked` 在主线成立）。
+- **解锁后的动作（按原授权，无需再开独立复审）**：重新对齐同组主线（两仓切片变基到最新主线，兄弟重钉）→ 复跑入口与会话隔离、OS 缺省与 ACE 构建、真实桌面派发与关窗回收 → 全绿后**先合 auto-ui，再合 auto-os**（auto-os 带 iced 补丁与锁）→ 收据只签「真实桌面的 ACE 派发切片」，`B-HOST-I` 整任务保持待办，生产 `apps.manifest` 继续无 `launch:"ace"` 条目。
+- 主线位置记录：切片基底 auto-ui `d12a0865`／auto-os `167fc1e`；结存时主线已前移至 auto-ui `87ffcdcb`／auto-os `5d77980`——解锁复验时**以当时最新主线为准重新变基**，上表数字需重取。
+
 4. **B-HOST-I 首成片待用户决定如何落主（2026-12-02）。** 成片在计划分支上：auto-os `plan-064-dev` @ **908f359**（908f359 ← f2514fe ← 24455ef ← e32e7d0 ← a7c0cb2，基于 main 7233348）；auto-ui `plan-064-dev` @ **755a4994**（755a4994 ← 68ff7648 ← d3c9086d ← aa42dffc ← 6f164218 ← 43715519，基于 master 4977f40e）。**四轮**独立复审：第 3 轮确认两处生产缺陷关闭；用户选 (a) 追加的第 4 轮只核测试隔离，又指出两处仅测试的问题（env 锁模块私有、台账守卫先清后锁），已修复（`755a4994`）并以复审人的复现组合压测 **600/600** 绿、会话派发组 200/200 绿——但**这份修复同样未再经独立复核**。work↔review 自动修复循环以三轮为限，我不再自行发起第 5 轮。
 
 2026-12-02 stage: work（用户裁定 (b)：验收首切片，变基复验后合入）| outcome: **blocked（上游主线漂移，非本切片缺陷）** | 已完成：①两仓切片分别变基到当前主线（auto-ui `4977f40e→d12a0865`，6 提交无冲突；auto-os `7233348→167fc1e`，5 提交无冲突），逐文件差异行数与变基前完全一致（`session.rs` 500/0、`host.rs` 34/1、`run_vm.rs` 182/23 等），auto-os 五个文件 sha256 与变基前相同；②同组兄弟重钉当前主线（lang `48315da4a7`、down `335c04e`；web/man 未动），五个工作区 `--locked` 元数据一致；③组树那份 auto-ui 临时锁刷新已按裁定剥离（改用主线锁，`--locked` OK）。 | **阻塞**：变基后 `cargo check -p auto-ui-runtime` 报 `ace_a2r_guest.rs:1080` 缺 `ComponentEventProgram.scene_values`。归属已核清：该必填字段由 auto-lang **Plan 1102**（`44f02bda9f`，12-02）引入，auto-ui 侧尚未适配；`git log master..HEAD -- ace_a2r_guest.rs` = **0**（本切片未碰该文件），且在**纯 auto-ui master `d12a0865`** 上同一组 pin 复跑**同样报此错**——即两仓主线之间的既有接口漂移，与本切片无关，但使「变基后复验」无法进行。 | 复验结论（阻塞前可得的）：变基等价性成立；锁一致性成立；构建/测试/真实桌面腿因上述漂移**未能在变基后执行**（变基前的等价证据仍有效：os 缺省 31、ace-min 32＋2＋4、auto-ui 会话 22、tools 入口 4、真实桌面 e2e 2 passed）。 | next：需裁定漂移修复归属（见 §10）。可选：(a) 再做一轮只核测试隔离的独立复核，通过后按 owner 流程合入（auto-ui 先、auto-os 后，auto-os 落主需同时带上 a7c0cb2 的 iced 补丁与锁刷新）；(b) 用户直接验收并指示合入；(c) 暂不落主，继续在计划分支上做 B-HOST-I 余量，成片随更大批次一起合。合入前还须处理：auto-ui 组树的本地 `Cargo.lock` 刷新属上游锁过期，不随本成片提交；auto-os 与 auto-ui 两个主检出在此期间若已前移，需先变基并按受影响面重验。
