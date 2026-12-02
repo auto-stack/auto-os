@@ -683,6 +683,35 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 
 2026-12-02 stage: new | PLAN-064 r8 | outcome: pass（有界修订：改面与仓库集）| 授权：用户裁定「(b) 授权 064 直接改 auto-ui」| 范围：§5 HOST 改面加入 auto-ui 接缝（派发裁定臂/启动器注入位/开机启动/台账快照），§8 B 组同步，§10-1 关闭；目标、AC、阈值与依赖不变 | 设计取材（只读实读，pin ui 4977f40e）：真实桌面壳无 ACE 派发（`decide_native_launch` session.rs:4149；`launch_app` 的 vm 臂 :4439 走旧 VM）；原生槽位子系统可复用——`DesktopCommand::DockNative(ByPid)`（shell_state.rs:3481 `execute_dock_native`：按 pid 定位顶层窗→登记槽位→剥样式→几何→DockConfirmed）、槽位关闭发 `WM_CLOSE`（host.rs:5966）、聚焦 host.rs:6032、`request_host_exit`（renderer/subscriptions.rs:243）| next: work/B-HOST-I（auto-ui 组树建 `plan-064-dev` 后实施）。
 
+2026-12-02 stage: work（B-HOST-I 首个成片：真实桌面壳的 ACE 派发；用户裁定 (b) 授权直改 auto-ui）| PLAN-064 r8 | outcome: pass（本成片可交付独立复核）| worktree: auto-os `D:/autostack/.wt/os-064/auto-os` @ plan-064-dev **e32e7d0**（含 a7c0cb2）；auto-ui `D:/autostack/.wt/os-064/auto-ui` @ plan-064-dev **43715519**、**6f164218**（基于 master 4977f40e）；两仓均未落主 | dependency_revisions: 组 pin 同上条（lang 061dd8795c / ui 4977f40e / web 5d97406 / man c4f4842 / down 456c86a）| task_ids: B-HOST-I 的首个成片（整任务不勾——余量见下）。
+
+**接缝设计（as-built）。** `apps.manifest` 的 `launch:"ace"` → auto-ui `decide_native_launch` 新臂 `AceOutproc`；`DesktopOptions.ace_launcher`（宿主注入，返回待 spawn 的命令）与 `.boot_launch`（开机启动项）。`launch_app_ace`：注册表解析 → 稳定 ID 单实例（已有在跑实例则聚焦其槽位）→ 宿主后端环境由会话投递（启动器不接触受管凭据）→ spawn → 等子进程真实顶层窗 → 按 pid 经**既有原生槽位机制**收编（`DockNative` 同体）→ 进程级台账 `ace_dispatch_ledger()`。失败一律带 `ace-dispatch:` 前缀、终止本次子进程，且失败臂跳过经旧 VM 构造的「不可用」占位页。聚焦/关闭/几何复用槽位机制（关闭发 `WM_CLOSE`）。宿主侧（auto-os `ace_host.rs`）：候选身份清单（三个产物 blake3）、每次启动前核对工具指纹（失配具名拒、不 spawn）、引擎恒为 ACE 车道名（`vm` 等旧名在启动器即拒）、`CREATE_NO_WINDOW`；候选不可用时启动器逐次具名拒，桌面照常启动。
+
+**首错与修正（按发生序）。** ①auto-ui-runtime 在 os 工作区缺 5 个 iced fork 方法 → auto-os 根补 `[patch.crates-io]`（a7c0cb2）。②auto-man/auto-ui master 锁过期 → 组内本地刷新（未提交）。③首个真实桌面腿：两个 App 均「子进程在开窗前退出」——手跑子进程命令得 `Expected term, got View`：`auto-ui-tools` 的 `run_entry_file` 以 `has_ui_keywords`（仅 `widget`/`app` 行）判 UI 入口，`node` 源在 ACE 车道下仍被送进通用解释器。修正：ACE 车道被显式选中时入口一律交 ACE 分支（非 UI 源仍由 ACE 面具名拒；6f164218）。修正后子进程开出真实窗口 `Auto Ui Runtime - Iced`。④拒绝原因只进通知不落 stderr → 失败臂补留痕。
+
+**测试时间表（本会话，组树 pin 同上）。**
+
+| 入口 | 结果 | 用时 |
+|---|---|---|
+| auto-ui `cargo test -p auto-ui-runtime --features ui-iced,ace-bridge --lib -- launch_ace ace_dispatch_tick decide_native_launch native_launch outproc_launch hatch native_slot` | **21 passed**（新增 5：裁定恒 AceOutproc／未注入启动器具名拒／启动器拒绝原样上报／子进程开窗前退出即时回收／服务拍交付一次＋回收；相邻既有 16） | 0.69s |
+| os `cargo test -p os-desktop --locked`（缺省） | **31 passed**（29＋新增 2：候选盖章后被替换即拒／缺产物拒章） | 11.0s |
+| os `cargo test -p os-desktop --features ace-min --locked` | **32＋2＋4 passed** | 11.3s／0.0s／1.5s |
+| os 真实桌面 e2e（`AUTO_OS_ACE_DESKTOP_E2E=1 … --test ace_desktop`，环境门控） | **2 passed** | 合计 9.65s（正例 5.4s；负例 4.0s 含 4s 探针预算） |
+
+真实桌面 e2e 正例实录：真实桌面壳以临时 OS 根启动（`registry=2 desktop_visible=2`）；`ace-hello`/`ace-counter` 均经 `launch_app(ace)` 收编——pid 41260/8588、槽位 1/2、hwnd 各异；对 `ace-hello` 发 `WM_CLOSE` → 台账转 `Exited`、槽位清空，`ace-counter` 仍 `Docked`；stderr 无 `launch_app(inproc)`。负例：身份不符的候选清单 → 真实桌面内该 App 具名拒、零子进程、不落旧 VM、宿主非零退出。构建经 `scripts/desktop.ps1 -Track iced -AceMin`（工具加 `ace-vue`，构建后盖候选身份章）。
+
+**边界（诚实）。** ①本成片只交「`launch:"ace"` 的 App 以独立进程的真实窗口停靠进真实桌面」；生产 `apps.manifest` 尚无任何 `launch:"ace"` 条目（各 App 批次 A01–A30 通过后逐个改声明）。②桌面壳本身（shell pack）与未声明的 App 仍跑旧 VM；「替旧 core 执行依赖」的余量、daemon 重连、主题/pin/launch ID 保持、完整双 Host 未在本片——B-HOST-I 余量与 B-HOST-V 另片。③端到端由临时 OS 根直接拉起候选 `ui-desktop.exe`（环境与 desktop.ps1 同组），未经 desktop.ps1 的启动段（它固定以真实 OS 根为 CWD）；desktop.ps1 只验了构建段。④App 以进程隔离满足「不串 store/焦点/任务」；槽位是真实 HWND 的桌面内停靠，不是 broker 帧协议的虚拟窗。⑤auto-ui lib 测试目标带 `mpv-widget` 时在 master 即不编译（`mpv/widget.rs` 测试 E0509 ×5，既有），故接缝单测以 `ui-iced,ace-bridge` 跑。⑥auto-ui-tools 入口闸变更的影响面待复审逐调用点核。
+
+2026-12-02 stage: review（B-HOST-I 首成片；独立子代理上下文，同树只读；第 1 轮核 auto-os e32e7d0 / auto-ui 43715519+6f164218）| PLAN-064 r8 | outcome: **needs_fix** | 核过：派发臂各失败路径均带 `ace-dispatch:` 前缀且无旧 VM 落点（含 mini 孵化两处按「非 Inproc」跳过、失败臂不出 `launch_fallback` 占位页）；错二进制在 spawn 前具名拒；缺省桌面零变化（其余裁定臂未动、`DesktopOptions` 构造点全带 `..Default::default()`、无开机项时服务拍为空操作）；桌面退出经 `Drop` 收割子进程；改面未触 `apps.manifest`/`shell/`/gitlink | findings：**P1**＝auto-ui-tools `run_entry_file` 的 UI 判据被我放宽为「选中 ACE 车道即全交 ACE」，而通用入口还被 `start_vm_server` 与受管 VM HTTP 后端用来跑非 UI 的 `api.at`（继承环境）——后端会被错误送进 ACE UI 车道；**P2**＝已退出的子进程句柄滞留到桌面退出；三处编译告警。
+
+2026-12-02 stage: work（复审第 1 轮修复）| outcome: pass（修复提交，待复核）| auto-ui **aa42dffc**：通用入口恢复原判据，另立显式专用入口 `run_ace_entry_file`／`--internal-vm-exec-ace`（未选 ACE 车道即具名拒、不落旧 VM 动态 UI 车道），宿主启动器改用之；回收时移除已退出句柄；补回归（专用入口未选车道具名拒）。auto-os **24455ef**：启动器改用专用入口、告警清理。
+
+2026-12-02 stage: review（第 2 轮，复核上述修复）| outcome: **needs_fix** | 已闭：原 P1（`run_entry_file` 与 master 逐字节一致，两处后端启动路径均走通用入口）、告警 P2 | 新 findings：**①（must-fix）专用入口漏装 `install_vm_sys_kill_gate_from_env`**——ACE 子进程内经 `POST /api/system/kill` 以外路由调用 `sys.kill` 不再被 VM 层拦截，非法 `AUTO_UI_VM_SYS_KILL_POLICY` 也不再在启动时封闭失败（PLAN-112 不变量），且与函数自身文档「差别只有一处」相悖；**②回收修正不完整**——只对 Docked 行轮询 `try_wait`，槽位先于进程消失时行转 `Exited` 后句柄不再被回收；无单测覆盖句柄回收。
+
+**连续两轮未过的诊断（修复前写）。** 余量不变量：(a) 新建的并行路径必须与原路径**逐项对照前置步骤**；(b) 回收谓词不得依赖行的状态标签，须以进程事实为准。前两轮检查漏掉的原因：我的验证只覆盖「新路径能跑通」（真实桌面端到端与正例单测），没有做差异清单，也没有「槽位先消失」这一时序的用例——P1 恰是我为修第 1 轮而新建路径时引入的，说明问题在方法而非单点。调整：专用入口的文档改为与通用入口的**差异清单**并以此为核对基准（授权门列为「不省略」项）；回收对全部台账行轮询；两条新回归分别锁「非法策略两入口同样封闭失败」与「槽位先于进程消失后句柄仍被回收」。流程失误（如实）：第 2 轮修复中我一次 `git checkout -- .` 误把未提交修复整体还原，已按确定性补丁重打并全量重跑；此后不在组树使用整树还原。
+
+2026-12-02 stage: work（复审第 2 轮修复）| outcome: pass（修复提交，待第 3 轮复核）| auto-ui **d3c9086d**：专用入口装授权门、文档改差异清单；回收对全部行轮询；回归 `ace_entry_fails_closed_on_invalid_sys_kill_policy_like_generic_entry`、`ace_dispatch_reap_prunes_handle_when_slot_gone_before_exit`。auto-os **f2514fe**：文档笔误。**测试时间表（修复后终态）**：auto-ui 会话接缝及相邻 **22 passed**（0.61s）、tools 入口 **2 passed**（0.0s）；os 缺省 **31 passed**（11.0s）、ace-min **32＋2＋4 passed**（11.1s／0.0s／1.3s）；真实桌面 e2e **2 passed**（合计 8.78s）。逐例均 ≤10s。
+
 2026-11-12 本轮规划静态核验：32份合同原505任务ID/顺序/进度、全部旧AC/V/Spec-delta及原依赖/阶段/预算保留；新增128条V-DETAIL待实施验证，未生成任何测试源码。505处本地引用/围栏/0–10章节/原任务映射核对通过，跨四仓可达222份Plan的显式依赖无缺失/环。只证明规划结构与取材来源，不是旧VM/新ACE运行或独立产品review PASS；959–962归档和963r5未改。
 
 2026-11-10 stage=new / r4：直接整理§2与§8当前执行合同，A/B清单分组、最小前置与阶段交接明示，消除旧单阶段总顺序/旧批次数量的冲突。保全部97个原任务ID/原AC、drafting与0进度；未新增实现任务/用例/编号。仅文档核对，未施工/运行产品/独立实现review/阶段fold或归档。
