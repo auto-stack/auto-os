@@ -130,6 +130,11 @@ Rust 的原生编译路径。应用可按接入方式以子树嵌入或通过 Re
 | 图表工坊 | [auto-charts](https://github.com/auto-stack/auto-charts) | `apps/auto-charts` | 17850 |
 | AutoScape 浏览器 | [auto-scape](https://github.com/auto-stack/auto-scape) | `apps/auto-scape` | — |
 
+### AutoTodo 工作项工作台
+
+AutoTodo 的多视图工作台、两类看板迁移和嵌入面板已进入产品规划。
+系统托管、旧入口迁移及独立 Kanban 退役见 [PLAN-092](docs/plans/092-autotodo-assembly-and-kanban-retirement.md)。
+
 ### 下载中心装配
 
 Windows 桌面使用 AutoGet 子模块固定的发布版本。用
