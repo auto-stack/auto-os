@@ -2,7 +2,7 @@
 //!
 //! 分工：会话与窗口管理归 auto-ui（`launch:"ace"` → 派发臂 → 按 pid 收编为
 //! 原生槽位）；本模块决定**用哪个二进制、什么参数、什么环境**拉起 App，并
-//! 在每次启动前核候选身份。ACE 引擎在子进程（`auto-ui-tool --internal-vm-exec`
+//! 在每次启动前核候选身份。ACE 引擎在子进程（`auto-ui-tool --internal-vm-exec-ace`
 //! + `AUTO_UI_ENGINE=ace`）里运行 App 的真实源；宿主不经手 App 语义。
 //!
 //! 红线：
