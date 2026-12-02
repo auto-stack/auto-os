@@ -716,6 +716,10 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 
 2026-12-02 stage: work（第 3 轮修复，仅测试与格式）| outcome: pass（修复提交；**未再经独立复核——修复循环已达上限，见 §10**）| auto-ui **68ff7648**：入口用例共用一把互斥锁＋Drop 守卫（panic 也还原两个 env）并各自钉住所依赖的变量；会话三条用例加台账互斥锁＋Drop 清理守卫；本切片自有区域 rustfmt（`run_vm.rs` 余 17 处为 master 既有漂移，数量与基线相同，未动）。auto-os **908f359**：宿主测试的两个候选 env 键改 Drop 守卫。**稳定性实测**：入口用例并行 **60/60** 绿、会话派发用例并行 **60/60** 绿。**终态套件**：os 缺省 31、ace-min 32＋2＋4；auto-ui 会话 22、入口 2；真实桌面 e2e 2 passed（9.24s）。如实记录一次环境性偶发：某一轮 ace-min 套件里既有用例 `p054_private_owner_exit_without_drop_does_not_cascade`（PLAN-054，文件本切片未改）在机器高负载下超 4s 红一次，随后该组 12/12、全套复跑均绿——非本切片引入，未改该用例。
 
+2026-12-02 stage: review（第 4 轮：用户选 (a)，只核 68ff7648 / 908f359 的测试隔离；不重开已闭生产缺陷）| outcome: **needs_fix**（仅测试隔离两处）| 已确认：各模块内守卫是真 RAII、锁覆盖整个用例体、生产代码未被两提交改动（`run_vm.rs` 生产区逐 token 相同；`session.rs` 仅 rustfmt 少一逗号）、格式计数 17→17 且 session.rs 为 0、60 次压测与计划记载相符 | 新 findings：**P1**＝env 锁是模块私有——同一测试二进制里 `plan1134_launcher_tests`（`ace-vue` 下编译，经 `prepare_checked_back_topology` 读同一策略键，且另改 `AUTO_UI_BACK_TOPOLOGY`/`AUTO_PHOTO_ROOT`）不参与加锁，复审人按 ~1.7% 复现；**P2**＝台账守卫先清空后取锁，可抹掉持锁者的行 | 基线说明（不可归因）：`auto-ui-runtime --lib` 全量 45 红、`auto-ui-tools --lib` 19 红均为既有（media/gallery/ports/`rust_ui::delivery_*` 等），本切片未触其文件。
+
+2026-12-02 stage: work（第 4 轮修复，仅测试）| outcome: pass（修复提交；见下「落主」）| auto-ui **755a4994**：新增文件级 `process_env` 共享锁＋守卫，`plan1134` 的拓扑/照片两条用例与入口两条用例共用；读这些键的用例各自显式钉住取值；`plan1134` 原「只在正常路径还原」改为 Drop 还原；台账守卫改为**先取锁、再清空**。**压测**：混合筛选（`ace_entry topology photo_window`，正是复审人的复现组合）**600/600** 绿（修复前约 1.7% 红）；会话派发组 **200/200** 绿。**套件**：auto-ui 会话 22、tools 入口组 4；os 缺省 31、ace-min 32＋2＋4；真实桌面 e2e **2 passed**（9.11s，`pass:true`、`close_reclaim_ok:true`）。
+
 2026-11-12 本轮规划静态核验：32份合同原505任务ID/顺序/进度、全部旧AC/V/Spec-delta及原依赖/阶段/预算保留；新增128条V-DETAIL待实施验证，未生成任何测试源码。505处本地引用/围栏/0–10章节/原任务映射核对通过，跨四仓可达222份Plan的显式依赖无缺失/环。只证明规划结构与取材来源，不是旧VM/新ACE运行或独立产品review PASS；959–962归档和963r5未改。
 
 2026-11-10 stage=new / r4：直接整理§2与§8当前执行合同，A/B清单分组、最小前置与阶段交接明示，消除旧单阶段总顺序/旧批次数量的冲突。保全部97个原任务ID/原AC、drafting与0进度；未新增实现任务/用例/编号。仅文档核对，未施工/运行产品/独立实现review/阶段fold或归档。
