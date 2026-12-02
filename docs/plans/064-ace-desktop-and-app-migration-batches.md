@@ -6,7 +6,7 @@ plan_revision: 8
 author: [Codex]
 created_at: 2026-11-07
 updated_at: 2026-12-02
-current_step: 1
+current_step: 4
 total_steps: 103
 depends_on: [auto-lang/PLAN-959, auto-lang/PLAN-969, auto-lang/PLAN-970, auto-lang/PLAN-971, auto-lang/PLAN-973, auto-lang/PLAN-974, auto-lang/PLAN-975, auto-lang/PLAN-978, auto-lang/PLAN-980, auto-lang/PLAN-981, auto-lang/PLAN-982, auto-lang/PLAN-983, auto-os/PLAN-054, auto-os/PLAN-063]
 supersedes_spec_components: [docs/specs/shell/desktop-app-launch.md, docs/specs/apps/independent-repositories.md]
@@ -481,11 +481,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [ ] **B-A10-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A11-I｜M2-B｜owner_stage: work｜AC-A11**：在`D:/autostack/auto-calc`迁移011-calculator工具/执行/配置接线；从`tests/acceptance.atd`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A11-I｜M2-B｜owner_stage: work｜AC-A11**：在`D:/autostack/auto-calc`迁移011-calculator工具/执行/配置接线；从`tests/acceptance.atd`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。 [✅ 2026-12-02 `auto-calc@6858886`（`src/front/**` 与 `pac.at` 零改动；新增永久 ACE 套件 `tests/ace_acceptance.py` 15 例与 `README.md` 固定命令）]
 
-- [ ] **B-A11-V｜M2-B｜owner_stage: work｜AC-A11**：执行V-A11原支持格：输入/优先级/清除/错误恢复，数值精度按原oracle及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A11-V｜M2-B｜owner_stage: work｜AC-A11**：执行V-A11原支持格：输入/优先级/清除/错误恢复，数值精度按原oracle及共同生命周期；核source/SDK/expected/资源/子终态。 [✅ 2026-12-02 15/15 绿且空闲机均 `<=10s`（最高 9.617s）：覆盖 `acceptance.atd` T1–T10 含运算符优先级 `2+3*4=14`、括号覆盖 `(2+3)/100=0.05`、科学 `2^10=1024`/`sqrt(9)=9`、Programmer `HEX FF+1=100`、`2/0=` 除零报错与 `Clear` 直清、双实例隔离、close/late/reopen 与 `AUTO_UI_ENGINE=vm` 具名拒；Vue `AUTO_UI_ACE_VUE=1` 上游单文件车道具名返回 `ace.vue-lane-unsupported` 已如实登记]
 
-- [ ] **B-A11-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A11-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。 [✅ 2026-12-02 独立只读复审两轮通过（`pass` @ `auto-calc 6858886`）；已推送 `origin/main` 并合入 `auto-os` 组合 gitlink + `apps.manifest` `launch:"ace"`，子模块健康闸门全绿]
 
 - [ ] **B-A12-I｜M2-B｜owner_stage: work｜AC-A12**：在`D:/autostack/auto-clock`迁移012-clock工具/执行/配置接线；从`tests/t3_smoke.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -808,6 +808,10 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 **阶段收据边界（诚实）。** 本切片起，**HOST 已满足 App 批次 A01–A30 消费前置**（支持 `launch:"ace"` 真实产品 App 收编、单实例聚焦、关闭重开、daemon 重连、主题/pin/launch ID 保持、候选身份核验、常规 `desktop.ps1 -Track iced` 自动构建 `ace-vue` 并盖章、`-CandidateDir`＋私有 rqhost 双 Host 入口）。`B-HOST-I/V/R` 整任务框继续留开至 B-ASSEMBLY 阶段收口：余量＝①卸载 `os-desktop` 对 `auto_lang_core` 旧 VM 的依赖（须待 `shell/` 桌面包与全部 App 迁离旧 VM 后方可移除）；②Vue 桌面轨非 DryRun 实跑；③A2R/AC 实窗消费者腿（待 App/ASSEMBLY 产出对应 `.a2rmod`/`.acmod` 模块）。生产 `apps.manifest` 保持零改动，待 A01–A30 逐批验收通过后再按批更新。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r8 | round: 3 | from: work→review(B-HOST-R)→merge(phase fold) | to: work(A11/A12 BASIC batch) | status: executing 1/103 | outcome: pass | worktree: D:/autostack/.wt/os-064/auto-os | commit: auto-ui bead68c4 / auto-os 452022f | next: work(B-A11-I)`
+
+2026-12-02 stage: work + review + merge（**B-A11 `011-calculator` 完整迁移、独立复审与组合交付**）| PLAN-064 r8 | outcome: **pass** | **交付来源**：`D:/autostack/auto-calc` `main` @ **`6858886`**（已推送 `origin/main`；基线 `3159a0f`，仅增 `tests/ace_acceptance.py` 15 例与 `README.md` 固定命令，`src/front/**` 与 `pac.at` 零侵入改动）；**AutoOS 组合**：`apps/auto-calc` gitlink 升级至 detached `6858886`、`apps.manifest` 中 `011-calculator` 切换为 `"launch": "ace"`、`scripts/check-app-submodules.ps1` 返回 `manifest_repo_entries=29 missing_pac_at=0 healthy`。**固定验证命令**：`AUTO_UI_TOOL_BIN=<candidate>/auto-ui-tool.exe python -m unittest discover -s tests -p ace_acceptance.py -v`（候选工具来自 `os-064` 组 `auto-ui bead68c4` + `auto-lang c8ff003bf8`，零测试内隐式编译）。**独立复审（B-A11-R，独立只读 subagent）**：①第 1 轮核 `9564ce5` → `needs_fix`（指出 3 处 P1 断言力度：括号忽略未区分、`Clear` 被后续 `Digit` 掩盖、`lifecycle` 未逐字段断言 `closed/applies/late_dropped/generation`，及 3 处 P2）；②修复提交 `6858886` 全部闭环（`t6a` 钉 `2+3*4=14`+`expr_line`、`t6b` 钉 `(2+3)/100=0.05` vs 去括号 `2.03`、`t10b` 直测 `[2,/,0,=,C]` 并经 `dispatch_log[3]` 证先报错后清空、`lifecycle` 逐字段断言、`run_ace_window` 统一断言 `engine=="package"`、`README` 精确区分单测与 OS 宿主）；③第 2 轮同复审人空闲机实跑 8 条修复用例全绿（5.36s–9.39s，全套 15/15 空闲机 0.076s–9.617s 均 `<=10.000s`），终判 **`pass`**。**支持格边界（诚实）**：ACE Iced/AV 包面全绿（含 B-HOST 真实桌面 `p064_real_desktop_product_app_calculator_fixture` 收编/单实例激活/关闭回收 7.362s）；ACE Vue（`AUTO_UI_ACE_VUE=1`）受上游单文件 widget 车道限制（`use prog_util:`+`computed`+`bind`）具名返回 `ace.vue-lane-unsupported`（`auto-ui/examples/ui/011-calculator` 同复现，无静默回落旧道），记待上游 Vue 包面车道补齐后复验。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r8 | round: 4 | from: work(B-A11-I/V)→review(B-A11-R)→merge(app+gitlink+manifest) | to: work(B-A12-I) | status: executing 4/103 | outcome: pass | worktree: D:/autostack/.wt/os-064/auto-os | commit: auto-calc 6858886 / auto-os(apps.manifest+gitlink) | next: work(B-A12-I)`
 
 4. **B-HOST-I 首成片待用户决定如何落主（2026-12-02）。** 成片在计划分支上：auto-os `plan-064-dev` @ **908f359**（908f359 ← f2514fe ← 24455ef ← e32e7d0 ← a7c0cb2，基于 main 7233348）；auto-ui `plan-064-dev` @ **755a4994**（755a4994 ← 68ff7648 ← d3c9086d ← aa42dffc ← 6f164218 ← 43715519，基于 master 4977f40e）。**四轮**独立复审：第 3 轮确认两处生产缺陷关闭；用户选 (a) 追加的第 4 轮只核测试隔离，又指出两处仅测试的问题（env 锁模块私有、台账守卫先清后锁），已修复（`755a4994`）并以复审人的复现组合压测 **600/600** 绿、会话派发组 200/200 绿——但**这份修复同样未再经独立复核**。work↔review 自动修复循环以三轮为限，我不再自行发起第 5 轮。
 
