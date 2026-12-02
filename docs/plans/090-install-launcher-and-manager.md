@@ -5,21 +5,21 @@ feature_name: Install搜索面板与轻量软件管理界面
 author: [Codex]
 created_at: 2026-12-02
 updated_at: 2026-12-02
-plan_revision: 1
-depends_on: [PLAN-088, PLAN-089, PLAN-062]
+plan_revision: 2
+depends_on: [PLAN-089] # 共享入口依赖公共接口；Autonix 签收另需 088/062
 current_step: 0
 total_steps: 9
 supersedes_spec_components: []
 new_spec_components: [docs/specs/software/install-ui.md, auto-ui/docs/specs/runtime/product-ui-host-bridge.md]
 touched_goals: []
-affects: [shell/install, host/install-ui, auto-ui/runtime-seam-if-needed, auto-os-distro/packaging]
+affects: [auto-install/app-and-featurepack, host/install-ui, auto-ui/runtime-seam-if-needed, auto-os-distro/packaging]
 ---
 
 # PLAN-090：Install搜索面板与轻量软件管理界面
 
 ## 0. 变更摘要
 
-交付[设计r3 §2.5](../design/08-software-installation.md#25-launcher搜索与轻量管理界面)的 **Launcher搜索安装为主、轻量管理页为辅**。消费[088](088-autonix-software-baseline.md)目录与[089](089-install-nix-user-backend.md)同一后台，在COSMIC中提供独立原生Install窗口及系统菜单入口；不等待自研桌面或替换COSMIC Launcher。
+交付[设计r4 §2.5](../design/08-software-installation.md#25-launcher搜索与轻量管理界面)的 **Launcher搜索安装为主、轻量管理页为辅**。消费[088](088-autonix-software-baseline.md)目录与[089](089-install-nix-user-backend.md)同一后台，在COSMIC中提供独立原生Install窗口及系统菜单入口；不等待自研桌面或替换COSMIC Launcher。
 
 首版是搜索/详情、已安装和任务。开发环境页与创建项目属于S2，不显示假Rust/Python安装能力；不建设推荐流、排行、评分、评论、账号和支付。
 
@@ -34,7 +34,7 @@ affects: [shell/install, host/install-ui, auto-ui/runtime-seam-if-needed, auto-o
 
 ## 2. 架构方案
 
-OS拥有系统界面和宿主桥接。首选新增shell/install/下Auto页面/状态及host/install-ui/薄原生宿主，消费089平台库；这些是拟新增内部系统表面，不是已存在路径或另立产品app仓。前端用Auto描述，不手写一套Rust/HTML GUI，不在UI内嵌Nix命令。若必须独立产品仓才能满足现有装配，T-01返回归属/方案修订，不在apps子模块直接开发。
+拟由独立产品仓 auto-install 提供 App、可嵌入搜索/详情 FeaturePack 及版本化组件描述。两种入口共用 Auto 页面、状态和确认流程；后台由 AutoOS 装配。OS 的 host/install-ui 为拟新增薄宿主，复用 089 的 provider/任务接口。桌面或设置宿主绑定同版组件，按调用方身份授予读写操作，返回原宿主时恢复焦点。独立 App 与嵌入方均需受信任的后台校验。实现时在独立产品 clone 开发，AutoOS 只更新装配、宿主桥接与交付 pin。
 
 同一窗口优先显示紧凑搜索面板，可展开详情或管理视图；菜单/命令启动同一原生客户端。后续AutoOS Launcher provider复用相同查询/选择/详情模型，但当前不强制把AutoOS完整桌面作为运行前置。沿现有召唤/快捷键配置，不把Super+Space写死为跨平台全局键。
 
@@ -56,7 +56,7 @@ Auto UI视图、已准入的Linux独立Rust生成/原生窗口、089平台库、
 
 来源auto-os main读取时1f8c0d72b942473d7a58bc6ec2691604aa4ed6fd；auto-ui=920cc555efb54e314ada33a5f450a701a233d6c3；这些是规划读源码基线，work时重核，不切走他方WIP。host/desktop/Cargo.toml已有原生宿主/执行能力消费，不证明Linux Install客户端已可生成。
 
-硬前置：088真实目录/基础环境、089稳定API/实际profile门、[062 Linux准入](062-linux-native-rqhost-admission.md)。三项当前均drafting，未达正式代码/发行验收就绪；T-01只能先读源码/确认接缝和依赖。不得拿Windows通过、VMware有桌面或先做静态页面替代Linux准入。
+Autonix 联验前置为 088 真实目录、089 Nix 适配与 [062 Linux 准入](062-linux-native-rqhost-admission.md)。共享组件只依赖 089 公共契约，可先在 Windows 宿主开发并向 [091](091-auto-install-windows-winget.md) 交付固定版本。两平台分别取证。不得拿Windows通过、VMware有桌面或先做静态页面替代Linux准入。
 
 ## 5. 详细设计
 
@@ -81,15 +81,15 @@ Esc/关闭面板不等于取消任务。关闭整个窗口时若已有任务，�
 
 ### 5.3 实施位置与前置决策
 
-auto-os唯一树拟D:/autostack/.wt/os-090/auto-os，codex/plan-090-install-ui；auto-ui若确需通用桥接，同组auto-ui树codex/plan-090-ui-seam；发行装配确需改动同组auto-os-distro树codex/plan-090-distro。每仓一树，产品页面只在OS，所有source pin/依赖冻结；无junction/symlink和额外review树。
+auto-os唯一树拟D:/autostack/.wt/os-090/auto-os，codex/plan-090-install-ui；auto-ui若确需通用桥接，同组auto-ui树codex/plan-090-ui-seam；发行装配确需改动同组auto-os-distro树codex/plan-090-distro。产品页面在拟建独立 clone D:/autostack/auto-install 的 main；在该仓 README 反链本计划，交付后按产品工作流更新组合 pin。OS 与框架各用一棵实施树，所有 source pin/依赖冻结；无junction/symlink和额外review树。
 
-T-01先核前置，沿现有独立原生生成路径验证Auto视图→宿主类型化089调用→异步UI更新→关闭窗口后台继续的完整接缝，只比较现有宿主回调的两种等价接入方式。不能满足时具名needs_replan，不另写手工GUI、扩成全桌面迁移或暗换VM发行。拟新增的host/install-ui、shell/install及对应distro包必须在此冻结具体路径/命令。
+T-01先核前置，沿现有独立原生生成路径验证Auto视图→宿主类型化089调用→异步UI更新→关闭窗口后台继续的完整接缝，只比较现有宿主回调的两种等价接入方式。不能满足时具名needs_replan，不另写手工GUI、扩成全桌面迁移或暗换VM发行。拟新增的 OS host/install-ui、auto-install 产品入口/组件及对应 distro 包必须在此冻结具体路径/命令。
 
 ### 规范增量
 
 | ID | action | target | 新规则 | AC |
 |---|---|---|---|---|
-| SD-01 | add | docs/specs/software/install-ui.md | 搜索/详情/管理、键鼠焦点、真实任务/动作、稳定ID/响应新旧、后台窗口生命周期和S1范围 | AC-01～08 |
+| SD-01 | add | docs/specs/software/install-ui.md | 搜索/详情/管理、键鼠焦点、真实任务/动作、稳定ID/响应新旧、后台窗口生命周期、App/FeaturePack 版本与宿主授权、双入口任务一致性和S1范围 | AC-01～08 |
 | SD-02 | add if needed | auto-ui/docs/specs/runtime/product-ui-host-bridge.md（拟新增） | 通用类型化宿主桥接、只入队/后台完成及快照回传，不放Nix规则；若不改框架则确认无影响后移除拟定delta | AC-03/05/07 |
 
 SD-02是有条件的新规范提案，不是当前已实现接缝。T-01必须核实际回调及现有Spec关系、冻结增量后再改框架；若需不同平台/语言能力则先needs_replan，若无需框架改动则记录无影响并移除该拟定delta，保持OS单仓接口。touched_goals为空，legacy ledger及生成索引不写。
@@ -105,6 +105,7 @@ SD-02是有条件的新规范提案，不是当前已实现接缝。T-01必须�
 | V-01 | AC-01/02 | 真实页面搜索名字/中文用途、无匹配、不支持环境；键盘/鼠标进入相同ID详情；查询文本不作命令，Enter选择结果不安装 |
 | V-02 | AC-02/03 | 系统Neovim与用户样本、同名不同scope；标题/ID/来源/动作一致，系统只读、未知尺寸不造值；Rust不可假安装 |
 | V-03 | AC-03/04 | 查询A→B的乱序响应、旧catalog/plan、重复点击；不把A安装成B、不重复任务，错误可见并从089回读 |
+| V-08 | AC-03/05 | 从嵌入组件以只读身份请求写入及用错版本，后台调用计数为零；获准用户确认后在独立 App 查到同一 job-id，关闭嵌入视图恢复宿主焦点，不丢任务。Autonix 与 091 Windows 分别记录原生证据 |
 | V-04 | AC-04/06 | Linux原生客户端+真089+Nix样本安装/更新/卸载；在新会话查版本/实际状态；真实失败可重试且保数据/旧可用代际 |
 | V-05 | AC-05 | 已提交任务后Esc、关闭全部窗口，再打开客户端；同job不被重发，后台宿主/子进程按所有权继续并完成，空闲后可退出；崩溃后正确对账 |
 | V-06 | AC-01/07 | 中英输入、焦点、Enter/Esc/Tab及鼠标；Vue/VM对应交互对照，真实Linux独立原生门仍必过，不用截图替代 |
@@ -118,7 +119,7 @@ SD-02是有条件的新规范提案，不是当前已实现接缝。T-01必须�
 |---|---|---|
 | AC-01 | work | 名称/用途/中英搜索与状态正确，原生窗口输入/焦点及键鼠操作可用，无隐式下载/编译 |
 | AC-02 | work | 结果→详情→显式动作同稳定ID，预装/外部/用户归属及未知信息真实，未支持环境无可执行动作 |
-| AC-03 | work | UI和CLI消费089同一核心/契约；旧响应/旧计划/重复操作不误装或重复，错误可见 |
+| AC-03 | work | 独立 App 与真实宿主嵌入同版 FeaturePack，对同一 job-id、目标与状态回读一致；只读宿主和接口版本错误在后台调用前拒绝； UI和CLI消费089同一核心/契约；旧响应/旧计划/重复操作不误装或重复，错误可见 |
 | AC-04 | work | 目标Linux原生UI经真实Nix完成安装/更新/卸载并回读，失败/重试和数据保留通过 |
 | AC-05 | work | 关闭视图/窗口不取消已提交任务，后台继续/重开对账/无任务退出真实验证，无乐观成功 |
 | AC-06 | work | 已安装/任务页真实状态、版本/来源/范围、进度/错误、重开/外部改变正确，无假store首页 |
@@ -132,9 +133,9 @@ SD-02是有条件的新规范提案，不是当前已实现接缝。T-01必须�
 有原生TODO工具时登记下列ID，否则用本节/进度消息。当前drafting0/9。
 
 - [ ] T-01 核前置和原生接缝可行性（owner_stage: work；AC-01/03/05/07）
-  - 先读088/089/062真实交付；未就绪只读调查。冻结Auto生成/宿主桥接、后台存活、依赖和实际Spec路径。
+  - 分开核共享契约和 Linux 前置。以 Notes FeaturePack v0 与下载托管 Spec 作基线，冻结独立产品仓/版本、组件导出、真实嵌入宿主和调用方权限。冻结Auto生成/宿主桥接、后台存活、依赖和实际Spec路径。
 - [ ] T-02 实现同源搜索与详情（owner_stage: work；依赖T-01；AC-01/02）
-  - Auto页面/状态消费088/089，不写包列表；键鼠/中英查询和支持边界。
+  - 独立 App 与 FeaturePack 共用 Auto 页面和从 089 取得的目标目录，冻结组件版本供 091 使用；Autonix 消费088/089，不写包列表；键鼠/中英查询和支持边界。
 - [ ] T-03 接入类型化安装/状态桥（owner_stage: work；依赖T-02；AC-03/04）
   - 调089计划/提交/任务/回读，防旧响应与旧计划、重复点击，不内嵌shell/Nix规则。
 - [ ] T-04 实现管理视图与后台窗口生命周期（owner_stage: work；依赖T-03；AC-05/06）
@@ -142,7 +143,7 @@ SD-02是有条件的新规范提案，不是当前已实现接缝。T-01必须�
 - [ ] T-05 打包独立原生入口（owner_stage: work；依赖T-04；AC-07/08）
   - Nix包、COSMIC菜单和命令同入口，受控普通用户，不接管COSMIC Launcher/全局热键。
 - [ ] T-06 完成真实GUI/Nix及对应轨验证（owner_stage: work；依赖T-05；AC-01～08）
-  - V-01～07、实际安装生命周期/乱序/窗口关闭，逐例成本和产物身份，保持M1其余义务。
+  - V-01～08、真实双入口/拒绝路径及实际安装生命周期/乱序/窗口关闭，逐例成本和产物身份，保持M1其余义务。
 - [ ] T-07 沉淀规范和交付边界（owner_stage: work；依赖T-06；AC-08）
   - SD-01及必要通用delta、README/软件路线；不称套件/Auto制品已可用。
 - [ ] T-08 最终复审（owner_stage: review；依赖T-07；AC-09）
@@ -155,6 +156,8 @@ SD-02是有条件的新规范提案，不是当前已实现接缝。T-01必须�
 2026-12-02 stage:new / revision:1 / outcome:pass（合同已成文，当前仅T-01只读依赖/源码调查可开始）/ next:先核088/089/062交付。三项尚未交付，正式原生实现/验收前置pending，不能称功能ready。status=drafting0/9，无界面实现、测试/VM/安装或工作树，未新开代理。此记录不是最终review通过。
 
 文档门pass：本批5文件32本地链接及本Plan的设计锚点、三Plan各9任务/10 AC/编号唯一/状态正确，完整0.1570874s；格式检查通过。没有执行原生GUI、Nix或产品测试，不以文档检查关闭运行AC。
+
+2026-12-02 stage:new / revision:2 / outcome:pass / next:T-01。用户指定跨平台 App/FeaturePack，更新产品归属、依赖、SD-01、AC-03、V-08 和 T-01/02/06。共享组件交付可供 Windows 先验，Linux 原生验收仍为本计划完成条件。
 
 ## 10. 待澄清事项
 

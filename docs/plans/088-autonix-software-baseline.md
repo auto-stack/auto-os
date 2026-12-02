@@ -5,7 +5,7 @@ feature_name: Autonix 默认软件基线与 Install 软件清单
 author: [Codex]
 created_at: 2026-12-02
 updated_at: 2026-12-02
-plan_revision: 2
+plan_revision: 3
 current_step: 0
 total_steps: 9
 supersedes_spec_components: [auto-os-distro/docs/specs/developer-defaults.md, auto-os-distro/docs/specs/iso-build.md]
@@ -18,7 +18,7 @@ affects: [auto-os-distro/software, auto-os-distro/modules, auto-os-distro/flake.
 
 ## 0. 变更摘要
 
-落实[软件设计r3](../design/08-software-installation.md)和[软件路线S0](../roadmaps/autonix-software-install.md)：从一份组合源装配Live/安装目标，补齐日常应用、中文输入和维护工具，导出带搜索展示元数据的真实清单，供后续[089后台](089-install-nix-user-backend.md)及[090搜索/管理界面](090-install-launcher-and-manager.md)消费，并交付新预览ISO。
+落实[软件设计r4](../design/08-software-installation.md)和[软件路线S0](../roadmaps/autonix-software-install.md)：从一份组合源装配Live/安装目标，补齐日常应用、中文输入和维护工具，导出带搜索展示元数据的真实清单，供后续[089后台](089-install-nix-user-backend.md)及[090搜索/管理界面](090-install-launcher-and-manager.md)消费，并交付新预览ISO。
 
 本轮只建立实施合同，不实现代码或创建实施树。可写Install、用户profile适配、开发套件、Auto制品分发分别在S1～S3立项；本计划只读清单不等于应用商店。
 
@@ -109,7 +109,7 @@ auto-os main只维护共享Plan及路线进度；distro canonical文档在其唯
 
 | delta_id | action | docs/specs target | before/after rule | rationale | AC |
 |---|---|---|---|---|---|
-| SD-01 | add | auto-os-distro/docs/specs/software-baseline.md | 无默认目录契约 → 分类/搜索元数据单源、生成清单、只读入口、角色/实际功能边界 | ISO与089/090共享输入，目录不冒充安装事实 | AC-01～04/07 |
+| SD-01 | add | auto-os-distro/docs/specs/software-baseline.md | 无默认目录契约 → 分类/搜索元数据单源、生成清单、只读入口、角色/实际功能边界 | Autonix 的平台映射与089/090共享输入，目录不冒充安装事实 | AC-01～04/07 |
 | SD-02 | modify | auto-os-distro/docs/specs/iso-build.md | 固定两模块payload → 新清单/模块完整源闭包及角色门 | 防止仅修Live、目标漏配置 | AC-02/03/06 |
 | SD-03 | modify | auto-os-distro/docs/specs/developer-defaults.md | 已有开发默认 → 加基础软件/中英文/无障碍默认，原策略保留 | 开箱可用并保留用户选择 | AC-04/05 |
 
@@ -121,7 +121,7 @@ auto-os main只维护共享Plan及路线进度；distro canonical文档在其唯
 
 | ID | AC / 实际入口 | 区分性输入与oracle | 覆盖边界 |
 |---|---|---|---|
-| V-01 | AC-01/02；导出与check-config | shared/角色/实际版本路径对账；可选SDK不预装；同一id的标题/关键词/类型跨Live/target及只读导出一致，缺id/必要搜索元数据拒绝 | 独立预备真实Nix JSON，不在测试内构建，不以optional伪装installed |
+| V-01 | AC-01/02；导出与check-config | shared/角色/实际版本路径对账；可选SDK不预装；换用 Windows 目标时不能选中该 Nix 映射；同一id的标题/关键词/类型跨Live/target及只读导出一致，缺id/必要搜索元数据拒绝 | 独立预备真实Nix JSON，不在测试内构建，不以optional伪装installed |
 | V-02 | AC-01/03/08；清单门 | 重复ID、未知Nix映射、缺必需能力、角色泄漏分别拒绝；恢复合法输入通过；shell失败传播 | 未知包在Nix求值报错，与JSON负例分开，不以mock替代可解析性 |
 | V-03 | AC-03；真实payload、原test-installer.py | 新增源/flake/lock字节一致、目标flake独立求值；锁定上游4条成功/失败路径保持 | mock OS不代替磁盘安装 |
 | V-04 | AC-02/05；预备system closure及只读CLI | 真vim/用户init、工具代表功能；清单可读、缺失/损坏拒绝、无网络/构建/profile修改 | 不只grep包名 |
@@ -136,7 +136,7 @@ auto-os main只维护共享Plan及路线进度；distro canonical文档在其唯
 
 | ID | owner_stage | 可观察结果 |
 |---|---|---|
-| AC-01 | work | 单源驱动装配/搜索元数据导出，ID唯一、类型/标题/关键词/角色/来源/范围正确一致；合法通过，重复ID/缺元数据/错误映射/缺能力失败；不把目录当安装状态 |
+| AC-01 | work | 单源驱动装配/搜索元数据导出，平台无关 ID 唯一、Autonix/Nix 映射单列、类型/标题/关键词/角色/来源/范围正确一致；合法通过，重复ID/缺元数据/错误映射/缺能力失败；不把目录当安装状态 |
 | AC-02 | work | Live/target具备§5.1必需能力，无GNOME/KDE桌面；完整SDK/AI/容器/数据库不预装；只读入口可用且不隐式构建 |
 | AC-03 | work | 新增源完整进入payload且字节一致，目标flake独立求值，安装器成功/失败边界保留；target无Live权限/账户 |
 | AC-04 | work | 新ISO Live及从该ISO空盘安装、断ISO启动的目标逐项通过文件/媒体/中文输入/锁屏完整密码，不以配置或旧VM代替 |
@@ -155,6 +155,7 @@ auto-os main只维护共享Plan及路线进度；distro canonical文档在其唯
   - 核实际main/lock/唯一树；有界盘点COSMIC功能、补位/Fcitx路径及包/闭包/盘预算，确认独立空盘目标，不写未知VM。
 - [ ] T-02 建立清单与共享装配（owner_stage: work；依赖T-01；AC-01/02/05）
   - 新增单源/必要模块及搜索元数据，保留已有默认/用户边界；同一ID供装配、只读导出及未来搜索消费，不为界面复制包表。
+  - 导出平台无关产品 ID 与带 OS/架构/来源的宿主映射；Windows 端可独立提供映射，无需读取本 ISO 或求值 Nix。
 - [ ] T-03 打通只读入口与目标源闭包（owner_stage: work；依赖T-02；AC-02/03）
   - 接flake、/etc/autonix和只读命令，payload/目标flake含全部新引用，不伪造安装能力。
 - [ ] T-04 完成负例和实际配置/安装器门（owner_stage: work；依赖T-03；AC-01/03/05/08）
@@ -183,6 +184,8 @@ new阶段文档自检：设计/路线/本Plan共3文件、13条本地链接可�
 stage:new / revision:2 / outcome:pass / next:T-01。用户批准交互方向后新增§5.2展示字段及安装事实边界，刷新SD-01、V-01、AC-01和T-02，关联089/090。r1的new检查是历史记录；仍drafting0/9，无实现或运行PASS。Install独立原生搜索面板/轻量管理归090，Nix写操作归089，套件页归S2。
 
 本轮文档门pass：设计/路线/088～090共5文件、32本地链接及090设计锚点可解析，三Plan各9任务/10 AC、0～10章节、drafting0/9与唯一编号/next-id091一致；完整0.1570874s，git diff --check通过。无产品测试/编译/VM操作。
+
+2026-12-02 stage:new / revision:3 / outcome:pass / next:T-01。按跨平台范围更新 SD-01、V-01、AC-01、T-02，088 只交付 Autonix 基线和目录映射。
 
 ## 10. 待澄清事项
 

@@ -1,10 +1,10 @@
 # AutoOS 软件安装生态
 
-**目标设计 r3 · 2026-12-02 · 设计阶段，按路线与 Plan 分批实现**
+**目标设计 r4 · 2026-12-02 · 设计阶段，按路线与 Plan 分批实现**
 
 AutoOS在不同宿主提供统一安装入口，Aunix是其中一个Linux发行目标。第三方软件由宿主管理；Auto制品由产品仓发布、AutoOS签发索引、AutoMan安装。产品入口统一叫 **Install · 软件与环境**：Launcher式搜索安装为主，轻量管理页为辅，统一呈现来源、版本和真实任务状态。
 
-本设计承接 [AutoMan 统一 Package / Install 设计](../../../auto-lang/docs/design/strategy/unified-package-install-strategy.md) 的静态索引与本地安装事务，聚焦 AutoOS 的可执行软件。本轮先在现有 x86_64 NixOS + COSMIC / VMware 发行线上验证，产品名暂定 Autonix（会话中也称 Aunix）；[设备发行路线](06-low-power-devices-and-kernel-roadmap.md)的 ARM/嵌入式组合另行裁剪。分期与门槛见[软件组合与 Install 路线图](../roadmaps/autonix-software-install.md)，首个计划为 [PLAN-088](../plans/088-autonix-software-baseline.md)。本文是目标设计，不表示 Install 原生界面、开发套件或制品分发已经实现。
+本设计承接 [AutoMan 统一 Package / Install 设计](../../../auto-lang/docs/design/strategy/unified-package-install-strategy.md) 的静态索引与本地安装事务，聚焦 AutoOS 的可执行软件。首批面向 Windows x64 与 Autonix x86_64 两个独立验收目标。Autonix 沿用 NixOS + COSMIC / VMware 发行线，产品名暂定 Autonix（会话中也称 Aunix）；[设备发行路线](06-low-power-devices-and-kernel-roadmap.md)的 ARM/嵌入式组合另行裁剪。分期与门槛见[软件组合与 Install 路线图](../roadmaps/autonix-software-install.md)，首个计划为 [PLAN-088](../plans/088-autonix-software-baseline.md)。本文是目标设计，不表示 Install 原生界面、开发套件或制品分发已经实现。
 
 ## 1. 职责与状态来源
 
@@ -16,6 +16,20 @@ AutoOS在不同宿主提供统一安装入口，Aunix是其中一个Linux发行�
 | **宿主包管理器** | 负责第三方包的来源、依赖、权限和本地包状态。AutoOS 通过对应适配读取并展示真实结果。 |
 
 Install发起两类操作。Auto原生包调用AutoMan通用制品核心；第三方包调用AutoOS宿主适配。CLI和界面调用相同产品核心，结束后从后台回读真实状态，界面不另写安装脚本或resolver。Launcher按稳定ID读已激活入口；`apps.manifest`描述产品源码组合，不是用户安装状态。 [桌面启动约定](../specs/shell/desktop-app-launch.md) · [应用清单约定](../../AGENTS.md#4-伞形清单appsmanifest)
+
+### auto-install App 与 FeaturePack
+
+`auto-install` 是跨平台产品。独立 App 从系统菜单或命令打开完整搜索、详情、已安装和任务视图。桌面 Launcher 或设置页可嵌入同版 FeaturePack 搜索/详情组件，带入查询或条目，返回时恢复原宿主焦点。两个入口对同一用户显示相同的计划、任务 ID 与宿主回读结果。这里只把可嵌入的 UI 能力叫 FeaturePack；Rust、Python AI 等可安装组合称为开发套件。
+
+产品代码拟由独立 `auto-install` 仓拥有，App 和 FeaturePack 随同一版本发布。AutoOS 负责装配、宿主身份、平台适配和受管任务；桌面绑定固定接口版本。嵌入方默认可查询及打开详情；提交变更须核对调用方授权、目标与范围，并由用户确认。版本不兼容或未获授权时在调用包管理器前拒绝。沿用现有按 App 授权和构建时组件约定，具体传输在两个真实入口验证。 [FeaturePack 系统契约](../specs/communication/featurepack-v0.md) · [下载中心托管先例](../specs/communication/downloads-featurepack-hosting.md)
+
+| 平台 | 第一条交付路径 | 平台通过的证据 |
+|---|---|---|
+| Windows x64 | 原生 App 与 AutoOS 宿主内的 FeaturePack，同一 WinGet 用户范围适配 | 普通用户实际装入、运行、升级、卸载样本；另一个入口和重启后的盘点结果一致 |
+| Autonix x86_64 | COSMIC 内独立 App、可复用组件及 Nix 用户 profile；ISO 默认软件由发行仓装配 | 原生 App 和嵌入入口指向同一任务；Nix 实际代际、版本与可执行程序匹配 |
+| macOS、其他 Linux 发行版 | 分别评估 Homebrew、对应发行版的包管理器和支持的安装范围 | 按 OS、架构、后端逐项交付原生入口和真实安装生命周期。没有目标映射、原生宿主或包管理器时显示原因，仅开放已验证动作 |
+
+跨平台目录共享条目身份与用途，各宿主提供自己的来源、包 ID、范围、读写能力与实际状态。平台选择发生在后台；用户操作、任务和 UI 契约不要求系统具有 Nix、profile 代际或 ISO。中断后由适配器读取本机事实，结果不明时显式标记待核实。Windows 的已安装盘点也含外部安装项，只有身份、归属和用户范围均可证明的条目才开放写操作。 [WinGet 安装范围与精确选包](https://learn.microsoft.com/en-us/windows/package-manager/winget/install) · [WinGet 已安装盘点](https://learn.microsoft.com/en-us/windows/package-manager/winget/list)
 
 ## 2. 第三方软件由宿主管理
 
@@ -63,6 +77,8 @@ Auto 应用通过 Linux 准入及各产品验收后，按稳定能力/应用 ID 
 
 ## 2.3 统一入口与配置边界
 
+下表描述 Autonix 的具体映射。Windows 直接使用本机适配；其他平台按各自支持的范围接入。
+
 | 对象 | 后台落点 | 生命周期 |
 |---|---|---|
 | 用户应用 | 第三方Nix用户profile；Auto应用走AutoMan制品激活 | 用户安装/升级/卸载；预装项回读为系统管理 |
@@ -81,13 +97,13 @@ Install 是配置体系的产品入口，用户不必先手写 Nix。底层保�
 
 发行仓的机器可读软件组合及Nix映射同时被Live/target装配和软件清单导出消费，不在文档、模块、Install页面分别手写包列表。S0交付预装清单及只读入口；S1才接用户安装；S2增加套件/项目环境状态。尚未支持的目录项不能显示为可安装或安装成功。
 
-首批已登记 [088基线](../plans/088-autonix-software-baseline.md)、[089用户安装后台](../plans/089-install-nix-user-backend.md)、[090搜索与管理界面](../plans/090-install-launcher-and-manager.md)。S0不等待AutoUI准入、不扩大AutoMan核心；S1图形入口依赖 [PLAN-062](../plans/062-linux-native-rqhost-admission.md)实际准入和089后台，Auto制品仍保留下述信任/事务契约。
+Windows 线见 [091 WinGet 与双入口](../plans/091-auto-install-windows-winget.md)。Autonix 线已登记 [088基线](../plans/088-autonix-software-baseline.md)、[089用户安装后台](../plans/089-install-nix-user-backend.md)、[090搜索与管理界面](../plans/090-install-launcher-and-manager.md)。S0不等待AutoUI准入、不扩大AutoMan核心；Autonix 的 S1 图形入口依赖 [PLAN-062](../plans/062-linux-native-rqhost-admission.md)实际准入和089后台，Auto制品仍保留下述信任/事务契约。
 
 ## 2.5 Launcher搜索与轻量管理界面
 
 **主入口是快速搜索安装，不先建设推荐流、排行榜、评分、评论或账号体系。** 管理页负责已安装软件和任务，不把安装操作藏进多层商店导航。
 
-S1先以独立原生窗口运行在COSMIC中，菜单/命令可打开搜索面板；不等待替换COSMIC Launcher、桌面或合成器。后续AutoOS Launcher复用相同搜索组件/数据；接入已有Launcher沿现有召唤与热键配置，不硬覆盖用户快捷键。
+Autonix 的 S1 先以独立原生窗口运行在COSMIC中，菜单/命令可打开搜索面板；不等待替换COSMIC Launcher、桌面或合成器。后续AutoOS Launcher复用相同搜索组件/数据；接入已有Launcher沿现有召唤与热键配置，不硬覆盖用户快捷键。
 
 ```text
 Install · 软件与环境
@@ -122,7 +138,7 @@ Install · 软件与环境
 | 安装任务 | 当前/历史任务、失败原因、安全重试，关闭重开可查；S1 |
 | 开发环境 | 套件成员/版本、创建和打开项目；S2真实环境具备后交付，S1不挂假可用入口 |
 
-S1界面与CLI消费089同一适配/任务模型。有任务时关闭全部窗口由宿主隐藏界面并继续工作，完成且无窗口时可退出；无任务关闭窗口可正常退出。宿主崩溃/系统注销后按Nix实际代际和持久任务记录对账，不声称进程跨会话永不间断。前端提交只入队取任务ID，长Nix作业不在UI线程内联执行。S1只做用户应用，Rust/Python套件仍在S2。
+S1界面与CLI消费089同一适配/任务模型。有任务时关闭全部窗口由宿主隐藏界面并继续工作，完成且无窗口时可退出；无任务关闭窗口可正常退出。宿主崩溃/系统注销后按持久任务记录及对应适配器回读结果对账（Nix 使用代际），不声称进程跨会话永不间断。前端提交只入队取任务ID，长Nix作业不在UI线程内联执行。S1只做用户应用，Rust/Python套件仍在S2。
 
 088清单增加title、summary、keywords/category、item_kind（应用/环境/系统组件）、来源/范围/角色和支持状态等展示元数据；实际版本/安装状态由消费者求值/回读。它不包含评分、截图或营销字段，也不为界面再造包列表。
 
@@ -155,4 +171,4 @@ S1界面与CLI消费089同一适配/任务模型。有任务时关闭全部窗�
 | **版本生命周期** | 从已签发的第一版升级到第二版，重启会话后仍可读到活动版本与画板。模拟第二版启动或健康检查失败，恢复到第一版并读回画板。卸载后入口消失，用户数据保留。 |
 | **失败与重复操作** | 篡改索引、过期索引、旧索引、损坏文件或不匹配的目标均被拒绝。断网、安装过程中断或页面与 CLI 重复发起同一操作后，保留有效旧版或形成单份有效安装记录。失败原因在发起入口可见。 |
 
-首版范围为一个实际宿主适配、一个 Auto 桌面应用及其后端、一个稳定渠道，以及用户范围内的操作。其余平台适配、系统服务启用、开放发布账号与审核、私有制品、多镜像和跨包运行时依赖求解进入后续设计。
+本节 S3 的 Autonix 验收样本范围为一个实际宿主适配、一个 Auto 桌面应用及其后端、一个稳定渠道，以及用户范围内的操作。Windows 宿主适配独立按 PLAN-091 验收。系统服务启用、开放发布账号与审核、私有制品、多镜像和跨包运行时依赖求解进入后续设计。

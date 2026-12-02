@@ -5,12 +5,12 @@ feature_name: Install Nix用户安装后台与共享任务核心
 author: [Codex]
 created_at: 2026-12-02
 updated_at: 2026-12-02
-plan_revision: 1
-depends_on: [PLAN-088]
+plan_revision: 2
+depends_on: [] # 088 是 Nix 写入验收的依赖；公共契约可先行
 current_step: 0
 total_steps: 9
 supersedes_spec_components: [auto-os-distro/docs/specs/software-baseline.md]
-new_spec_components: [docs/specs/software/nix-user-install.md]
+new_spec_components: [docs/specs/software/install-provider.md, docs/specs/software/nix-user-install.md]
 touched_goals: []
 affects: [host/install, auto-os-distro/software, auto-os-distro/modules, auto-os-distro/flake.nix]
 ---
@@ -19,7 +19,7 @@ affects: [host/install, auto-os-distro/software, auto-os-distro/modules, auto-os
 
 ## 0. 变更摘要
 
-交付[设计r3](../design/08-software-installation.md)与[路线S1](../roadmaps/autonix-software-install.md)的后台：消费[088](088-autonix-software-baseline.md)清单，以同一核心提供操作预览、Nix用户应用安装/更新/卸载、任务及实际状态回读。CLI先验证真实能力，[090](090-install-launcher-and-manager.md)再接搜索和管理界面。本计划不以AutoMan配置文件安装命令冒充软件安装。
+交付[设计r4](../design/08-software-installation.md)与[路线S1](../roadmaps/autonix-software-install.md)的后台：消费[088](088-autonix-software-baseline.md)清单，以同一核心提供操作预览、Nix用户应用安装/更新/卸载、任务及实际状态回读。CLI先验证真实能力，[090](090-install-launcher-and-manager.md)再接搜索和管理界面。本计划不以AutoMan配置文件安装命令冒充软件安装。
 
 ## 1. 目标
 
@@ -32,7 +32,7 @@ affects: [host/install, auto-os-distro/software, auto-os-distro/modules, auto-os
 
 ## 2. 架构方案
 
-AutoOS拥有宿主Nix适配和产品任务语义；首选新增host/install/平台库及autonix-install JSON CLI，建议路径是新设计而非现有实现。CLI和090宿主调用同一个库，界面不拼Nix命令。AutoMan继续负责S3通用Auto制品核心，本计划不复制其源码resolver或改auto-lang/auto-man。
+AutoOS拥有宿主Nix适配和产品任务语义；首选新增host/install/平台库及跨平台 auto-install JSON CLI，建议路径是新设计而非现有实现。CLI和090宿主调用同一个库，界面不拼Nix命令。AutoMan继续负责S3通用Auto制品核心，本计划不复制其源码resolver或改auto-lang/auto-man。
 
 写入范围为普通用户的Autonix专用Nix profile（位于XDG用户状态目录，T-01冻结），不接管用户手工维护的默认profile，不改/run/current-system或sudo。可读回系统/默认profile以分类；外部项不自动纳管。同ID不同来源/范围不得按显示名错误合并。
 
@@ -48,7 +48,7 @@ Rust平台库/CLI、标准Nix命令和生成的软件目录；用户profile范�
 
 已查源码：auto-os host/desktop/Cargo.toml已有Rust平台宿主与auto-tool-execution消费；目前没有host/install。本Plan主改面在auto-os。auto-man= c4f48428165c2d237e1afbee408fde3d746448ef，其crates/auto/src/cli_spec.rs的EnvAction::Install及runtime/automan.rs的install_config只是复制am.at；不是可复用的Nix用户软件适配。auto-ui=920cc555efb54e314ada33a5f450a701a233d6c3作为未来消费者输入，当前不改它。distro基线仍须执行前核定，088尚drafting，未交付清单/镜像。
 
-根规范已读docs/specs/shell/desktop-app-launch.md：产品入口归OS、app组合不等于安装状态。暂无Nix产品适配Spec，本计划新增；[设计r3](../design/08-software-installation.md)和088是目标合同，不冒充当前运行能力。
+根规范已读docs/specs/shell/desktop-app-launch.md：产品入口归OS、app组合不等于安装状态。暂无Nix产品适配Spec，本计划新增；[设计r4](../design/08-software-installation.md)和088是目标合同，不冒充当前运行能力。
 
 desktop-app-launch.md读取时SHA-256=c3a20adeebe80be86ae7a3c2b309318d19e56fa18988fdb028e062207085fc61。前端merged API可能同步内联，submit必须只入队并返回任务ID，Nix长作业由后台worker持有；不能把函数名async当成UI非阻塞的证据。
 
@@ -63,6 +63,8 @@ T-01最多比较两种标准Nix路径：profile条目操作与聚合声明用户
 新增接口合同至少覆盖：catalog/revision、inventory、plan(op,id,scope,expected-state)、submit(plan-id,idempotency-key)、task(job-id)。先产出计划（实际目标/来源/版本、范围、预期旧代际、可得空间信息），提交时持锁重查。stale计划返回state_changed并要求重新预览；不按旧名单删除新出现的软件。只读查询不隐式下载/编译。
 
 目录支持、后台capability及实际Nix状态共同决定可用动作；supported目录项也不等于installed。Helix为真实未预装样本首候选，最终由T-01按088锁及目标冻结。更新路径需两份固定来源/输出身份；可以独立准备测试目录验证故障路径，但生产安装至少有真实Nixpkgs软件运行证据，不能全靠假nix。
+
+公共接口按 target OS/arch、provider、精确包 ID、scope 和实际支持的动作分派。产品状态凭据对客户端不透明；Nix 代际只在 Nix 适配内解释。未知或缺失适配返回原因并禁写，不能回退到另一个管理器。公共库可在 Windows 无 Nix 的构建中加载。将版本化 schema 和测试样本先交给 [Windows 线](091-auto-install-windows-winget.md) 与 090，Linux 真安装门仍须 088。
 
 ### 5.2 任务与恢复
 
@@ -83,6 +85,7 @@ T-01冻结host/install/Cargo.toml与库/CLI/测试布局、Cargo/Nix源输入和
 | ID | action | target | 规则增量 | AC |
 |---|---|---|---|---|
 | SD-01 | add | docs/specs/software/nix-user-install.md | 单核心API/CLI、用户范围、实际状态/代际、并发/幂等/恢复及数据保留 | AC-01～07 |
+| SD-03 | add | docs/specs/software/install-provider.md | 跨平台查询、身份/能力、显式预览、任务及宿主状态凭据；Nix/WinGet 分别解释回读证据 | AC-01/07 |
 | SD-02 | modify | auto-os-distro/docs/specs/software-baseline.md（088交付后） | 目录与真实可用动作/安装事实区分，专用profile发现与后台包集成 | AC-01/02/07 |
 
 touched_goals为空因未改目标定义；canonical只在实现通过后落地，不写legacy ledger/索引。
@@ -115,7 +118,7 @@ T-01将上述新接口映射到真实测试名和命令，准备后才运行，�
 | AC-04 | work | 同profile串行、幂等重复、stale计划及同名异来源负例通过 |
 | AC-05 | work | 提交前/后故障与宿主中断后重开对账正确，旧可用环境保留，不提前成功 |
 | AC-06 | work | 卸载保留用户数据且不GC，读失败/损坏/缺准备不当成功 |
-| AC-07 | work | API/JSON CLI与未来UI共享一库，后台包和profile发现实际交付；无需新网络服务 |
+| AC-07 | work | 无 Nix 的 Windows 进程可消费同一版本化查询/计划契约，未知 provider 返回不可写，Nix profile 只在 Nix 适配内出现； API/JSON CLI与未来UI共享一库，后台包和profile发现实际交付；无需新网络服务 |
 | AC-08 | work | Spec/运行证据及新增case时长齐全，准备/显式构建分列，CLI真实门通过 |
 | AC-09 | review | 冻结源码/依赖/输入复核全部work AC，独立审查代际/状态/故障oracle，不用fake nix代替真安装 |
 | AC-10 | merge | 各仓线性合入/核canonical及交付身份，主Plan归档入Git后安全清理；UI/S2/S3仍未交付 |
@@ -126,9 +129,9 @@ T-01将上述新接口映射到真实测试名和命令，准备后才运行，�
 
 - [ ] T-01 核依赖并验证Nix代际机制（owner_stage: work；AC-01/02/05）
   - 只读核088/版本/布局，最多两机制有界探测，冻结schema/路径/样本/资源及恢复oracle；088未交付时不开展正式写入门。
-- [ ] T-02 建立同源目录与状态模型（owner_stage: work；依赖T-01；AC-01/03）
-  - 新库的catalog/inventory/plan及错误边界，不读取UI勾选当事实。
-- [ ] T-03 实现用户适配和事务对账（owner_stage: work；依赖T-02；AC-02/03/05/06）
+- [ ] T-02 建立同源目录与状态模型（owner_stage: work；与T-01并行；AC-01/03/07）
+  - 先冻结跨平台 catalog/inventory/plan、能力/错误与状态凭据，在 Windows 无 Nix 情况运行共用契约样本，交接 090/091；Nix 写入仍等 088。覆盖 AC-07；，不读取UI勾选当事实。
+- [ ] T-03 实现用户适配和事务对账（owner_stage: work；依赖T-01/02及088；AC-02/03/05/06）
   - 结构化Nix调用、实际代际读取、用户数据保留、提交失败恢复。
 - [ ] T-04 实现任务与跨进程幂等锁（owner_stage: work；依赖T-03；AC-04/05）
   - 可持久任务、stale预览拒绝、重开对账、明确退出/取消边界。
@@ -137,7 +140,7 @@ T-01将上述新接口映射到真实测试名和命令，准备后才运行，�
 - [ ] T-06 完成真安装及负例门（owner_stage: work；依赖T-05；AC-01～08）
   - V-01～07实际命令/样本、故障前后对照、逐例时长；固定可交给090的接口/产物。
 - [ ] T-07 沉淀规范和消费者交接（owner_stage: work；依赖T-06；AC-08）
-  - SD-01/02、源码/包/接口身份、已测和未测边界，不把后台完成算UI完成。
+  - SD-01/02/03、源码/包/接口身份、已测和未测边界，不把后台完成算UI完成。
 - [ ] T-08 最终复审（owner_stage: review；依赖T-07；AC-09）
   - 同树核实现/真Nix故障恢复及Spec，记录真实上下文。
 - [ ] T-09 合入归档清理（owner_stage: merge；依赖T-08；AC-10）
@@ -148,6 +151,8 @@ T-01将上述新接口映射到真实测试名和命令，准备后才运行，�
 2026-12-02 stage:new / revision:1 / outcome:pass（可进入T-01有界调查，正式实现依赖088交付）/ next:T-01。用户本轮只授权规划；status=drafting0/9，验证均NOT_RUN，无实施树/软件安装。主改面OS宿主适配，AutoMan通用制品核心仍在S3；不新开产品app仓或手改apps子模块。
 
 文档门pass：本批5文件32本地链接及设计锚点、三Plan各9任务/10 AC/编号唯一/状态正确，完整0.1570874s；格式检查通过。new阶段只有文档/源码只读检查，没有运行上述生产/测试入口。
+
+2026-12-02 stage:new / revision:2 / outcome:pass / next:T-01 与 T-02 可并行。用户确认跨平台范围；公共契约与 Nix 实现分开验收，T-02 可在公共接口调查后独立交接，088 仅阻挡 Nix 真安装。更新 SD-03、AC-07、T-02/07。
 
 ## 10. 待澄清事项
 
