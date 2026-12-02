@@ -750,6 +750,18 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 2. **磁盘（已解除）。** D 盘回到 85G 以上后已完成同版候选复验（见 §9 续收据）；单一 target 三产物共 12G。
 5. **【当前阻塞】auto-ui 主线与 auto-lang 主线的接口漂移（2026-12-02，变基复验时发现）。** auto-lang Plan 1102（`44f02bda9f`）给 `ComponentEventProgram` 增加必填字段 `scene_values`，auto-ui `crates/auto-ui-runtime/src/ui/ace_a2r_guest.rs:1080` 的初始化未跟上，导致 **auto-ui master 自身在当前 auto-lang 主线下编译失败**（本切片零改动该文件，纯 master 复现同错）。这不阻塞切片本身的质量结论，但阻塞「变基后复验 + 合入」这条路径。需裁定：(a) 由 auto-ui 线（A2R/1074 谱系 owner）补该字段并在其主线落主，064 等其落主后再复验合入；(b) 授权 064 在组内 auto-ui 树补这一行适配（同样需它的主线先具备，否则合入后主线仍编不过）；(c) 暂缓合入，064 切片停在计划分支上等上游修复。无论哪种，**auto-ui 主线编不过**这一事实都应知会 auto-ui / 1102 的维护方。
 
+**裁定（用户 2026-12-02，选 (a)）**：由 auto-ui A2R 维护方先在 `master` 修复，064 保留首切片验收结论，等主线复验通过后再合入；**不再为同一切片开一轮独立复审**；`B-HOST-I` 整任务继续待办。auto-man 锁单独交其维护方；组内临时刷新只用于诊断，正式合入复验须用已落主的锁（`scripts/desktop.ps1:136` 对 auto-man 执行 `--locked` 构建）。
+
+**交接给 auto-ui（A2R 维护方）——适配点（2026-12-02 实核）。**
+- 位置：`auto-ui/crates/auto-ui-runtime/src/ui/ace_a2r_guest.rs` 的 `build_package_module`，`ComponentEventProgram { … }` 初始化（用户核对的主线 `87ffcdcb` 同点）。
+- 缺项：必填字段 `scene_values`。定义见 auto-lang `experimental/ace/crates/core/src/source/age_component.rs`（`ComponentEventProgram`，由 Plan 1102 `44f02bda9f` 加入）。
+- 取值：`checked` 即 `PackageEventDerivation`（同文件 `…/core/src/source/age_component.rs` 导出），已带 `pub scene_values: Vec<super::age_package::EventSceneValue>`——应直接透传 `scene_values: checked.scene_values`，与既有 `fields/handlers/text_def_ids/cell_names/text_def_ids/list_fields/absent_handlers/hir_profile` 同形。
+- 验收要求：由 A2R 维护方验证**包入口的场景值能正确传递**（PBR/clip 场景值在真窗中按源生效），并覆盖「无场景值的包」不回归。
+- 知会 auto-lang Plan 1102 维护方：1102 已在 auto-lang 落主（归档），auto-ui 侧适配滞后使其主线编不过；若 1102 后续还要改该字段形状，需同步通知 auto-ui。
+- 建议承接：auto-ui 现有 `docs/plans/103-topdown2d-ac-a2r-wave-consumption.md`（drafting，未提该点）可承接，或由 A2R 谱系另立；**064 不代做**（避免与 A2R owner 双写）。
+
+**交接给 auto-man（锁）与 auto-ui（锁）维护方。** 两仓 master 的 `Cargo.lock` 相对其源过期：auto-man `+152/−3`（新增 ACE 闭包包与 `auto-ape`，含 `ace-session-host`/`auto-ace-session`），auto-ui 在 `4977f40e` 时为 `+19/−1`（同类两项）。当前主线在组内按 `--locked` 构建须先由各自仓补提交锁。
+
 4. **B-HOST-I 首成片待用户决定如何落主（2026-12-02）。** 成片在计划分支上：auto-os `plan-064-dev` @ **908f359**（908f359 ← f2514fe ← 24455ef ← e32e7d0 ← a7c0cb2，基于 main 7233348）；auto-ui `plan-064-dev` @ **755a4994**（755a4994 ← 68ff7648 ← d3c9086d ← aa42dffc ← 6f164218 ← 43715519，基于 master 4977f40e）。**四轮**独立复审：第 3 轮确认两处生产缺陷关闭；用户选 (a) 追加的第 4 轮只核测试隔离，又指出两处仅测试的问题（env 锁模块私有、台账守卫先清后锁），已修复（`755a4994`）并以复审人的复现组合压测 **600/600** 绿、会话派发组 200/200 绿——但**这份修复同样未再经独立复核**。work↔review 自动修复循环以三轮为限，我不再自行发起第 5 轮。
 
 2026-12-02 stage: work（用户裁定 (b)：验收首切片，变基复验后合入）| outcome: **blocked（上游主线漂移，非本切片缺陷）** | 已完成：①两仓切片分别变基到当前主线（auto-ui `4977f40e→d12a0865`，6 提交无冲突；auto-os `7233348→167fc1e`，5 提交无冲突），逐文件差异行数与变基前完全一致（`session.rs` 500/0、`host.rs` 34/1、`run_vm.rs` 182/23 等），auto-os 五个文件 sha256 与变基前相同；②同组兄弟重钉当前主线（lang `48315da4a7`、down `335c04e`；web/man 未动），五个工作区 `--locked` 元数据一致；③组树那份 auto-ui 临时锁刷新已按裁定剥离（改用主线锁，`--locked` OK）。 | **阻塞**：变基后 `cargo check -p auto-ui-runtime` 报 `ace_a2r_guest.rs:1080` 缺 `ComponentEventProgram.scene_values`。归属已核清：该必填字段由 auto-lang **Plan 1102**（`44f02bda9f`，12-02）引入，auto-ui 侧尚未适配；`git log master..HEAD -- ace_a2r_guest.rs` = **0**（本切片未碰该文件），且在**纯 auto-ui master `d12a0865`** 上同一组 pin 复跑**同样报此错**——即两仓主线之间的既有接口漂移，与本切片无关，但使「变基后复验」无法进行。 | 复验结论（阻塞前可得的）：变基等价性成立；锁一致性成立；构建/测试/真实桌面腿因上述漂移**未能在变基后执行**（变基前的等价证据仍有效：os 缺省 31、ace-min 32＋2＋4、auto-ui 会话 22、tools 入口 4、真实桌面 e2e 2 passed）。 | next：需裁定漂移修复归属（见 §10）。可选：(a) 再做一轮只核测试隔离的独立复核，通过后按 owner 流程合入（auto-ui 先、auto-os 后，auto-os 落主需同时带上 a7c0cb2 的 iced 补丁与锁刷新）；(b) 用户直接验收并指示合入；(c) 暂不落主，继续在计划分支上做 B-HOST-I 余量，成片随更大批次一起合。合入前还须处理：auto-ui 组树的本地 `Cargo.lock` 刷新属上游锁过期，不随本成片提交；auto-os 与 auto-ui 两个主检出在此期间若已前移，需先变基并按受影响面重验。
