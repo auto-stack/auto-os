@@ -17,7 +17,10 @@
 //! ```text
 //! ui-desktop --ace-stamp-candidate [dir]      写候选身份清单（构建后调用）
 //! ui-desktop --ace-launch <id[,id]> [探针选项] 真实桌面开机启动 ACE App
-//!   --ace-probe-close <id>     全部收编后关闭该 App（关闭回收取证）
+//!   --ace-engine <ace|a2r|ac>  显式选择 ACE 引擎车道（覆盖 AUTO_OS_ACE_ENGINE；缺省 ace）
+//!   --ace-probe-activate <id>  收编后再次请求启动该 App（稳定 ID 单实例聚焦取证）
+//!   --ace-probe-close <id>     收编后关闭该 App（关闭回收取证）
+//!   --ace-probe-reopen         关闭回收后再请求重开被关 App（关闭重开代际取证）
 //!   --ace-evidence <path>      探针证据 JSON 输出路径
 //!   --ace-probe-timeout-ms <n> 探针总预算（缺省 90000）
 //! ```
@@ -35,6 +38,30 @@ const ACE_ENGINES: [&str; 3] = ["ace", "a2r", "ac"];
 const DEFAULT_ENGINE: &str = "ace";
 /// 允许清单覆盖的二进制名（防清单被用来指认任意路径）。
 const TOOL_ENV: &str = "AUTO_UI_TOOL_BIN";
+/// 宿主侧显式 ACE 引擎车道覆盖（CLI `--ace-engine` 优先于本 env）。
+const ENGINE_ENV: &str = "AUTO_OS_ACE_ENGINE";
+
+/// 解析并校验 ACE 引擎车道（CLI `--ace-engine` > `AUTO_OS_ACE_ENGINE` > 缺省 `ace`）。
+/// 非 ACE 名称（含 `vm`/`legacy`/空串）一律具名拒，绝不回退旧 VM。
+pub fn resolve_engine(cli_override: Option<&str>) -> Result<String, String> {
+    let raw = match cli_override {
+        Some(v) => v.to_string(),
+        None => match std::env::var(ENGINE_ENV) {
+            Ok(v) => v,
+            Err(_) => return Ok(DEFAULT_ENGINE.to_string()),
+        },
+    };
+    let normalized = raw.trim().to_ascii_lowercase();
+    if ACE_ENGINES.contains(&normalized.as_str()) {
+        Ok(normalized)
+    } else {
+        Err(format!(
+            "引擎 `{}` 非 ACE 车道（{}）；拒绝启动，不回退旧 VM",
+            raw,
+            ACE_ENGINES.join("|")
+        ))
+    }
+}
 
 fn blake3_file(path: &Path) -> Result<String, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -90,18 +117,26 @@ pub fn stamp_candidate(dir: Option<&Path>) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-/// 已核验的 ACE 候选（工具路径 + 身份清单对其的指纹）。
+/// 已核验的 ACE 候选（工具路径 + 身份清单对其的指纹 + 选定 ACE 引擎车道）。
 #[derive(Clone, Debug)]
 pub struct AceHost {
     pub tool: PathBuf,
     pub tool_digest: String,
     pub manifest: PathBuf,
+    pub engine: String,
 }
 
 impl AceHost {
-    /// 装载候选：定位工具二进制，读身份清单，取工具指纹。**不在启动时
-    /// 预先比对文件**——比对放在每次启动前（清单写就后二进制被替换即拒）。
+    /// 装载候选（缺省引擎车道或 `AUTO_OS_ACE_ENGINE`）。
+    #[allow(dead_code)]
     pub fn load() -> Result<Self, String> {
+        Self::load_with_engine(None)
+    }
+
+    /// 装载候选：校验引擎车道、定位工具二进制、读身份清单、取工具指纹。
+    /// **不在启动时预先比对文件**——比对放在每次启动前（清单写就后二进制被替换即拒）。
+    pub fn load_with_engine(cli_engine: Option<&str>) -> Result<Self, String> {
+        let engine = resolve_engine(cli_engine)?;
         let tool = tool_path()?;
         let manifest = match std::env::var_os("AUTO_OS_ACE_CANDIDATE_MANIFEST") {
             Some(p) => PathBuf::from(p),
@@ -134,6 +169,7 @@ impl AceHost {
             tool,
             tool_digest,
             manifest,
+            engine,
         })
     }
 
@@ -192,22 +228,23 @@ pub struct Launch {
 }
 
 impl Launch {
-    fn from_auto_ui(launch: &auto_ui_runtime::ui::session::AceLaunch) -> Self {
+    fn from_auto_ui(launch: &auto_ui_runtime::ui::session::AceLaunch, engine: &str) -> Self {
         Self {
             app: launch.app.clone(),
             entry: launch.entry.clone(),
-            engine: vec![DEFAULT_ENGINE.to_string()],
+            engine: vec![engine.to_string()],
         }
     }
 }
 
-/// 装入会话的启动器。候选不可用时装入的启动器对每次启动都返回具名拒绝——
-/// 桌面照常启动，`launch:"ace"` 的 App 逐个被拒，其余 App 不受影响。
-pub fn launcher() -> auto_ui_runtime::ui::session::AceLauncher {
-    let host = AceHost::load();
+/// 装入会话的启动器（显式引擎车道覆盖，None = 读 `AUTO_OS_ACE_ENGINE` 或缺省 `ace`）。
+/// 候选/引擎不可用时装入的启动器对每次启动都返回具名拒绝——桌面照常启动，
+/// `launch:"ace"` 的 App 逐个被拒，其余 App 不受影响。
+pub fn launcher_with_engine(cli_engine: Option<&str>) -> auto_ui_runtime::ui::session::AceLauncher {
+    let host = AceHost::load_with_engine(cli_engine);
     Arc::new(
         move |launch: &auto_ui_runtime::ui::session::AceLaunch| match &host {
-            Ok(host) => host.command(&Launch::from_auto_ui(launch)),
+            Ok(host) => host.command(&Launch::from_auto_ui(launch, &host.engine)),
             Err(reason) => Err(reason.clone()),
         },
     )
@@ -258,7 +295,10 @@ pub fn finish_probe(probe: Option<&Probe>, args: &[String]) -> Result<(), std::i
 #[derive(Clone, Debug)]
 pub struct ProbeOptions {
     pub expect: Vec<String>,
+    pub activate: Option<String>,
     pub close: Option<String>,
+    pub reopen: bool,
+    pub engine: String,
     pub timeout_ms: u64,
 }
 
@@ -269,6 +309,7 @@ fn records() -> Vec<auto_ui_runtime::ui::session::AceAppRecord> {
 fn docked(id: &str) -> Option<auto_ui_runtime::ui::session::AceAppRecord> {
     records()
         .into_iter()
+        .rev()
         .find(|r| r.app == id && r.state == auto_ui_runtime::ui::session::AceAppState::Docked)
 }
 
@@ -277,13 +318,16 @@ fn snapshot(ids: &[String]) -> serde_json::Value {
     let rows: Vec<serde_json::Value> = ids
         .iter()
         .map(|id| {
-            let r = all.iter().find(|r| r.app == *id);
+            let r = all.iter().rev().find(|r| r.app == *id);
             serde_json::json!({
                 "app": id,
                 "state": r.map(|r| format!("{:?}", r.state)),
                 "pid": r.map(|r| r.pid),
                 "slot": r.and_then(|r| r.slot),
                 "hwnd": r.and_then(|r| r.hwnd),
+                "generation": r.map(|r| r.generation),
+                "activations": r.map(|r| r.activations),
+                "daemon_url": r.and_then(|r| r.daemon_url.clone()),
             })
         })
         .collect();
@@ -322,10 +366,63 @@ pub fn run_probe(opts: &ProbeOptions) -> serde_json::Value {
         && distinct(&|r| r.pid as u64)
         && distinct(&|r| r.slot.unwrap_or(0))
         && distinct(&|r| r.hwnd.unwrap_or(0) as u64);
+
+    // 可选阶段 1：稳定 ID 单实例激活——同 id 再次 LaunchApp 不重孵第二进程，
+    // 保持原 pid/slot/hwnd 且 activations 递增。
+    let mut activate = serde_json::Value::Null;
+    let mut activate_ok = false;
+    if let Some(act_id) = opts.activate.as_deref() {
+        if let Some(before) = docked(act_id) {
+            auto_ui_runtime::ui::session::request_ace_launch(act_id);
+            let bumped =
+                wait_for(&|| docked(act_id).is_some_and(|r| r.activations > before.activations));
+            let after = docked(act_id);
+            let docked_count = records()
+                .iter()
+                .filter(|r| r.app == act_id && r.state == AceAppState::Docked)
+                .count();
+            let same_instance = after.as_ref().is_some_and(|a| {
+                a.pid == before.pid && a.slot == before.slot && a.hwnd == before.hwnd
+            });
+            activate_ok = bumped && same_instance && docked_count == 1;
+            activate = serde_json::json!({
+                "app": act_id,
+                "pid": before.pid,
+                "slot": before.slot,
+                "hwnd": before.hwnd,
+                "activations_before": before.activations,
+                "activations_after": after.as_ref().map(|a| a.activations),
+                "docked_count": docked_count,
+                "same_instance": same_instance,
+                "ok": activate_ok,
+            });
+        }
+    }
+
+    // 可选阶段 2：关闭回收（WM_CLOSE → 精确匹配被关 pid 转 Exited，其余仍 Docked）。
     let mut close = serde_json::Value::Null;
     let mut close_ok = false;
+    let mut closed_target: Option<auto_ui_runtime::ui::session::AceAppRecord> = None;
+    let mut other_baselines: Vec<(String, u32, Option<u64>, Option<isize>)> = Vec::new();
     if let Some(close_id) = opts.close.as_deref() {
         if let Some(target) = docked(close_id) {
+            let others: Vec<String> = ids
+                .iter()
+                .filter(|id| id.as_str() != close_id)
+                .cloned()
+                .collect();
+            other_baselines = others
+                .iter()
+                .filter_map(|id| docked(id).map(|r| (id.clone(), r.pid, r.slot, r.hwnd)))
+                .collect();
+            let others_unchanged = || {
+                other_baselines.len() == others.len()
+                    && other_baselines.iter().all(|(id, pid, slot, hwnd)| {
+                        docked(id)
+                            .is_some_and(|r| r.pid == *pid && r.slot == *slot && r.hwnd == *hwnd)
+                    })
+            };
+            let others_before = others_unchanged();
             #[cfg(windows)]
             let sent = auto_ui_runtime::ui::native_dock::win32::request_close(
                 auto_ui_runtime::ui::native_dock::NativeHwnd(target.hwnd.unwrap_or(0)),
@@ -333,44 +430,101 @@ pub fn run_probe(opts: &ProbeOptions) -> serde_json::Value {
             .is_ok();
             #[cfg(not(windows))]
             let sent = false;
-            let others: Vec<String> = ids
-                .iter()
-                .filter(|id| id.as_str() != close_id)
-                .cloned()
-                .collect();
-            let others_docked = |others: &[String]| others.iter().all(|id| docked(id).is_some());
-            let others_before = others_docked(&others);
+            let closed_pid = target.pid;
             let reclaimed = wait_for(&|| {
-                records()
-                    .iter()
-                    .any(|r| r.app == close_id && r.state == AceAppState::Exited)
+                records().iter().any(|r| {
+                    r.app == close_id && r.pid == closed_pid && r.state == AceAppState::Exited
+                })
             });
-            std::thread::sleep(std::time::Duration::from_millis(400));
-            let others_after = others_docked(&others);
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            let others_after = others_unchanged();
             close_ok = sent && reclaimed && others_before && others_after;
             close = serde_json::json!({
                 "app": close_id,
+                "closed_pid": closed_pid,
                 "wm_close_sent": sent,
                 "reclaimed": reclaimed,
                 "others_still_docked_before": others_before,
                 "others_still_docked_after": others_after,
                 "after": snapshot(&ids),
             });
+            closed_target = Some(target);
         }
     }
+
+    // 可选阶段 3：关闭重开——再次按稳定 ID 启动已关 App，验证新代际/新进程/新窗、
+    // daemon 重连与其余 App 原实例不受影响。
+    let mut reopen = serde_json::Value::Null;
+    let mut reopen_ok = false;
+    if opts.reopen {
+        if let (Some(close_id), Some(prev)) = (opts.close.as_deref(), closed_target.as_ref()) {
+            if close_ok {
+                auto_ui_runtime::ui::session::request_ace_launch(close_id);
+                let redocked = wait_for(&|| {
+                    docked(close_id)
+                        .is_some_and(|r| r.generation > prev.generation && r.pid != prev.pid)
+                });
+                let after = docked(close_id);
+                let others_unchanged = other_baselines.iter().all(|(id, pid, slot, hwnd)| {
+                    docked(id).is_some_and(|r| r.pid == *pid && r.slot == *slot && r.hwnd == *hwnd)
+                });
+                let distinct_from_old = after.as_ref().is_some_and(|a| {
+                    a.pid != prev.pid
+                        && a.hwnd != prev.hwnd
+                        && a.generation > prev.generation
+                        && a.app == close_id
+                });
+                reopen_ok = redocked && distinct_from_old && others_unchanged;
+                reopen = serde_json::json!({
+                    "app": close_id,
+                    "old_pid": prev.pid,
+                    "old_generation": prev.generation,
+                    "old_daemon_url": prev.daemon_url,
+                    "new_pid": after.as_ref().map(|a| a.pid),
+                    "new_slot": after.as_ref().and_then(|a| a.slot),
+                    "new_hwnd": after.as_ref().and_then(|a| a.hwnd),
+                    "new_generation": after.as_ref().map(|a| a.generation),
+                    "new_daemon_url": after.as_ref().and_then(|a| a.daemon_url.clone()),
+                    "others_still_docked_after": others_unchanged,
+                    "ok": reopen_ok,
+                    "after": snapshot(&ids),
+                });
+            }
+        }
+    }
+
+    // 主题/pin/配置保持快照（真实桌面退出前采集）。
+    let cfg = auto_ui_runtime::ui::desktop_config::load();
+    let theme_policy_dark =
+        auto_ui_runtime::ui::theme_policy::current().and_then(|p| p.resolved_dark());
+
     auto_ui_runtime::ui::iced::renderer::request_host_exit();
+    let expected_activate = opts.activate.is_some();
     let expected_close = opts.close.is_some();
+    let expected_reopen = opts.reopen;
     serde_json::json!({
         "plan": "PLAN-064/B-HOST-I",
+        "engine": opts.engine,
         "boot_launch": ids,
         "all_docked": all_docked,
         "docked": phase_docked,
         "isolated_processes_windows_slots": isolated,
+        "activate": activate,
+        "activate_ok": activate_ok,
         "close": close,
         "close_reclaim_ok": close_ok,
+        "reopen": reopen,
+        "reopen_ok": reopen_ok,
+        "config_dark_theme": cfg.dark_theme,
+        "config_dock_pinned": cfg.dock_pinned,
+        "theme_policy_dark": theme_policy_dark,
         "docked_after_ms": docked_at,
         "elapsed_ms": started.elapsed().as_millis(),
-        "pass": all_docked && isolated && (!expected_close || close_ok),
+        "pass": all_docked
+            && isolated
+            && (!expected_activate || activate_ok)
+            && (!expected_close || close_ok)
+            && (!expected_reopen || reopen_ok),
     })
 }
 
@@ -412,29 +566,48 @@ mod tests {
         dir
     }
 
-    /// 候选定位的两个 env 键是进程级状态：Drop 守卫在 panic 时也还原。
-    struct EnvGuard(Option<std::ffi::OsString>, Option<std::ffi::OsString>);
+    /// 候选定位与引擎车道的三个 env 键是进程级状态：加互斥锁并用 Drop 守卫在
+    /// panic 时也还原，避免同二进制并行用例串扰。
+    static ENV_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    struct EnvGuard {
+        _lock: std::sync::MutexGuard<'static, ()>,
+        saved: Vec<(&'static str, Option<std::ffi::OsString>)>,
+    }
 
     impl EnvGuard {
+        fn acquire(pairs: &[(&'static str, Option<&std::ffi::OsStr>)]) -> Self {
+            let lock = ENV_TEST_LOCK
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut saved = Vec::with_capacity(pairs.len());
+            for (key, value) in pairs {
+                saved.push((*key, std::env::var_os(key)));
+                match value {
+                    Some(v) => std::env::set_var(key, v),
+                    None => std::env::remove_var(key),
+                }
+            }
+            Self { _lock: lock, saved }
+        }
+
         fn install(tool: &Path, manifest: &Path) -> Self {
-            let guard = Self(
-                std::env::var_os(TOOL_ENV),
-                std::env::var_os("AUTO_OS_ACE_CANDIDATE_MANIFEST"),
-            );
-            std::env::set_var(TOOL_ENV, tool);
-            std::env::set_var("AUTO_OS_ACE_CANDIDATE_MANIFEST", manifest);
-            guard
+            Self::acquire(&[
+                (TOOL_ENV, Some(tool.as_os_str())),
+                ("AUTO_OS_ACE_CANDIDATE_MANIFEST", Some(manifest.as_os_str())),
+                (ENGINE_ENV, None),
+            ])
         }
     }
 
     impl Drop for EnvGuard {
         fn drop(&mut self) {
-            let restore = |key: &str, value: &Option<std::ffi::OsString>| match value {
-                Some(value) => std::env::set_var(key, value),
-                None => std::env::remove_var(key),
-            };
-            restore(TOOL_ENV, &self.0);
-            restore("AUTO_OS_ACE_CANDIDATE_MANIFEST", &self.1);
+            for (key, old) in &self.saved {
+                match old {
+                    Some(value) => std::env::set_var(key, value),
+                    None => std::env::remove_var(key),
+                }
+            }
         }
     }
 
@@ -447,6 +620,7 @@ mod tests {
         let _guard =
             EnvGuard::install(&dir.join("auto-ui-tool.exe"), &dir.join(CANDIDATE_MANIFEST));
         let host = AceHost::load().unwrap();
+        assert_eq!(host.engine, "ace");
         let launch = Launch {
             app: "x".into(),
             entry: Some(PathBuf::from("x/src/front/app.at")),
@@ -469,6 +643,39 @@ mod tests {
         std::fs::remove_file(dir.join(CANDIDATE_MANIFEST)).unwrap();
         let err = AceHost::load().unwrap_err();
         assert!(err.contains("候选身份清单缺失"), "{err}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn p064_engine_selection_accepts_ace_a2r_ac_and_refuses_legacy() {
+        let dir = scratch("engine");
+        std::fs::write(dir.join("auto-ui-tool.exe"), b"tool-v1").unwrap();
+        std::fs::write(dir.join("ui-desktop.exe"), b"host-v1").unwrap();
+        stamp_candidate(Some(&dir)).unwrap();
+        let _guard = EnvGuard::acquire(&[
+            (TOOL_ENV, Some(dir.join("auto-ui-tool.exe").as_os_str())),
+            (
+                "AUTO_OS_ACE_CANDIDATE_MANIFEST",
+                Some(dir.join(CANDIDATE_MANIFEST).as_os_str()),
+            ),
+            (ENGINE_ENV, Some(std::ffi::OsStr::new("a2r"))),
+        ]);
+        // env 选定 a2r。
+        assert_eq!(resolve_engine(None).unwrap(), "a2r");
+        let host_a2r = AceHost::load_with_engine(None).unwrap();
+        assert_eq!(host_a2r.engine, "a2r");
+        // CLI 显式覆盖 env（ac / ACE 大小写归一化）。
+        assert_eq!(resolve_engine(Some("ac")).unwrap(), "ac");
+        assert_eq!(resolve_engine(Some(" ACE ")).unwrap(), "ace");
+        let host_ac = AceHost::load_with_engine(Some("ac")).unwrap();
+        assert_eq!(host_ac.engine, "ac");
+        // 旧 VM / 未知 / 空值一律具名拒，绝不静默回退。
+        for bad in ["vm", "legacy", "", "old-vm"] {
+            let err = resolve_engine(Some(bad)).unwrap_err();
+            assert!(err.contains("非 ACE 车道"), "{bad}: {err}");
+            assert!(err.contains("不回退旧 VM"), "{bad}: {err}");
+            assert!(AceHost::load_with_engine(Some(bad)).is_err());
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
     #[test]

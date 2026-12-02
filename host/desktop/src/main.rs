@@ -150,9 +150,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ..Default::default()
     };
     // PLAN-064 B-HOST-I：ACE 派发启动器恒接线（apps.manifest `launch:"ace"`
-    // 的 App 经宿主启动器拉起；候选不可用时逐个具名拒，其余启动不受影响）。
+    // 的 App 经宿主启动器拉起；候选/引擎不可用时逐个具名拒，其余启动不受影响）。
+    // `--ace-engine <ace|a2r|ac>` = 显式 ACE 车道（缺省读 AUTO_OS_ACE_ENGINE 或 ace）。
     // `--ace-launch <id[,id]>` = 真实桌面开机启动项（验收取证入口）。
-    opts.ace_launcher = Some(ace_host::launcher());
+    let ace_engine_arg = ace_host::flag_value(&args, "--ace-engine");
+    opts.ace_launcher = Some(ace_host::launcher_with_engine(ace_engine_arg.as_deref()));
     let ace_ids: Vec<String> = ace_host::flag_value(&args, "--ace-launch")
         .map(|v| {
             v.split(',')
@@ -163,9 +165,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or_default();
     opts.boot_launch = ace_ids.clone();
     let probe = (!ace_ids.is_empty() && args.iter().any(|a| a == "--ace-evidence")).then(|| {
+        let engine_label =
+            ace_host::resolve_engine(ace_engine_arg.as_deref()).unwrap_or_else(|_| {
+                ace_engine_arg
+                    .clone()
+                    .unwrap_or_else(|| "invalid".to_string())
+            });
         ace_host::Probe::start(ace_host::ProbeOptions {
             expect: ace_ids,
+            activate: ace_host::flag_value(&args, "--ace-probe-activate"),
             close: ace_host::flag_value(&args, "--ace-probe-close"),
+            reopen: args.iter().any(|a| a == "--ace-probe-reopen"),
+            engine: engine_label,
             timeout_ms: ace_host::flag_value(&args, "--ace-probe-timeout-ms")
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(90_000),

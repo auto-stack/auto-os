@@ -51,6 +51,14 @@ function Invoke-DesktopCargo([string]$Root, [string]$Target, [string[]]$Argument
     }
 }
 
+function Invoke-DesktopStamp([string]$Desktop, [string]$Bin) {
+    $ErrorActionPreference = 'Stop'
+    $PSNativeCommandUseErrorActionPreference = $false
+    & $Desktop '--ace-stamp-candidate' $Bin
+    $code = $LASTEXITCODE
+    if ($code -ne 0) { Throw-DesktopFailure "ACE candidate stamp failed (exit $code); desktop will not launch" $code }
+}
+
 function Invoke-DesktopProgram([string]$Executable, [string[]]$ArgumentList) {
     $ErrorActionPreference = 'Stop'
     $PSNativeCommandUseErrorActionPreference = $false
@@ -137,10 +145,9 @@ function Invoke-DesktopMain {
             $toolArgs = @('build', '--locked', '-p', 'auto-ui-tools', '--bin', 'auto-ui-tool')
             if ($Track -eq 'iced') {
                 $cliArgs += @('--features', 'mpv-widget')
-                $toolArgs += @('--features', 'auto-ui-runtime/mpv-widget')
-                # PLAN-064 B-HOST-I：桌面 ACE 派发的子进程车道在工具里
-                #（`--internal-vm-exec` + AUTO_UI_ENGINE=ace；ace-vue 含 ace-bridge）。
-                if ($AceMin) { $toolArgs += @('--features', 'ace-vue') }
+                # PLAN-064 B-HOST-I：常规 iced 桌面即支持 `launch:"ace"` 派发
+                #（子进程 `--internal-vm-exec-ace` + AUTO_UI_ENGINE=ace|a2r|ac；ace-vue 含 ace-bridge）。
+                $toolArgs += @('--features', 'auto-ui-runtime/mpv-widget,ace-vue')
             }
             $jobs = @(
                 @{ Root = $ManRoot; Arguments = $cliArgs },
@@ -155,17 +162,15 @@ function Invoke-DesktopMain {
                 Write-Host "[desktop] cwd=$($job.Root) target=$target cargo $($job.Arguments -join ' ')"
                 if (-not $DryRun) { Invoke-DesktopCargo $job.Root $target $job.Arguments }
             }
-            # PLAN-064 B-HOST-I：候选身份清单（ACE 启动器据此拒绝非同版工具）。
-            if ($Track -eq 'iced' -and $AceMin -and -not $DryRun) {
-                Write-Host "[desktop] stamping ACE candidate identity in $bin"
-                & $desktop '--ace-stamp-candidate' $bin
-                $code = $LASTEXITCODE
-                if ($code -ne 0) { Throw-DesktopFailure "ACE candidate stamp failed (exit $code); desktop will not launch" $code }
-            }
         }
         if (-not $DryRun) {
             foreach ($file in $required) {
                 if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { Throw-DesktopFailure "required desktop artifact missing: $file" }
+            }
+            # PLAN-064 B-HOST-I：源模式构建完成后写候选身份清单（ACE 启动器据此拒绝非同版工具）。
+            if ($mode -eq 'source' -and $Track -eq 'iced') {
+                Write-Host "[desktop] stamping ACE candidate identity in $bin"
+                Invoke-DesktopStamp $desktop $bin
             }
         }
         $cwd = if ($Track -eq 'iced') { $os } else { Join-Path $LangRoot 'examples/desktop-host' }

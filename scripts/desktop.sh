@@ -22,6 +22,7 @@ desktop_cargo() {
   local root="$1" target="$2"; shift 2
   (cd "$root" && export CARGO_TARGET_DIR="$(desktop_win_path "$target")" && cargo "$@")
 }
+desktop_stamp() { "$1" --ace-stamp-candidate "$2"; }
 desktop_program() { "$@"; }
 
 desktop_main() (
@@ -86,14 +87,21 @@ desktop_main() (
   }
   if [[ "$mode" = source ]]; then
     local -a cli_args=(build --locked -p auto --bin auto) tool_args=(build --locked -p auto-ui-tools --bin auto-ui-tool)
-    if [[ "$track" = iced ]]; then cli_args+=(--features mpv-widget); tool_args+=(--features auto-ui-runtime/mpv-widget); fi
+    if [[ "$track" = iced ]]; then cli_args+=(--features mpv-widget); tool_args+=(--features auto-ui-runtime/mpv-widget,ace-vue); fi
     desktop_build "$man_root" "${cli_args[@]}"
     desktop_build "$ui_root" "${tool_args[@]}"
     if [[ "$track" = iced ]]; then desktop_build "$os" build --locked -p os-desktop --bin ui-desktop; fi
   fi
   if [[ "$dry_run" != 1 ]]; then
     for file in "$cli" "$tool"; do [[ -f "$file" ]] || desktop_fail "required desktop artifact missing: $file"; done
-    if [[ "$track" = iced ]]; then [[ -f "$desktop" ]] || desktop_fail "required desktop artifact missing: $desktop"; fi
+    if [[ "$track" = iced ]]; then
+      [[ -f "$desktop" ]] || desktop_fail "required desktop artifact missing: $desktop"
+      if [[ "$mode" = source ]]; then
+        printf '[desktop] stamping ACE candidate identity in %s\n' "$bin"
+        if desktop_stamp "$desktop" "$bin"; then :;
+        else local code=$?; desktop_fail "ACE candidate stamp failed (exit $code); desktop will not launch" "$code"; fi
+      fi
+    fi
   fi
   local cwd executable
   local -a arguments

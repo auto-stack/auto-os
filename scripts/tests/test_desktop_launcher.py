@@ -19,6 +19,10 @@ if ($env:NATIVE_CARGO -ne '1') {
         if ($LASTEXITCODE -ne 0) { Throw-DesktopFailure 'controlled build failure' $LASTEXITCODE }
     }
 }
+function Invoke-DesktopStamp([string]$Desktop, [string]$Bin) {
+    & $env:DESKTOP_PYTHON $env:DESKTOP_FIXTURE stamp $Desktop $Bin
+    if ($LASTEXITCODE -ne 0) { Throw-DesktopFailure 'controlled stamp failure' $LASTEXITCODE }
+}
 function Invoke-DesktopProgram([string]$Executable, [string[]]$ArgumentList) {
     & $env:DESKTOP_PYTHON $env:DESKTOP_FIXTURE launch $Executable @ArgumentList
     if ($LASTEXITCODE -ne 0) { Throw-DesktopFailure 'controlled launch failure' $LASTEXITCODE }
@@ -36,6 +40,7 @@ exit $code
 BASH_HARNESS = r'''
 source "$DESKTOP_SCRIPT"
 if [[ "${NATIVE_CARGO:-}" != 1 ]]; then desktop_cargo() { "$DESKTOP_PYTHON" "$DESKTOP_FIXTURE" cargo "$@"; }; fi
+desktop_stamp() { "$DESKTOP_PYTHON" "$DESKTOP_FIXTURE" stamp "$@"; }
 desktop_program() { "$DESKTOP_PYTHON" "$DESKTOP_FIXTURE" launch "$@"; }
 old_dir="$PWD"; old_tool="${AUTO_UI_TOOL_BIN:-}"; old_cli="${AUTO_BIN:-}"
 set +e
@@ -58,6 +63,8 @@ if kind=='cargo':
     if '--example' in args:out=out/'examples';name=args[args.index('--example')+1]
     else:name=args[args.index('--bin')+1]
     out.mkdir(parents=True,exist_ok=True);(out/(name+suffix)).write_text('controlled artifact')
+elif kind=='stamp':
+    sys.exit(int(os.environ.get('STAMP_EXIT','0')))
 else:sys.exit(int(os.environ.get('LAUNCH_EXIT','0')))
 '''
 
@@ -108,13 +115,25 @@ class DesktopLauncher(unittest.TestCase):
         for engine in ('ps','bash'):
             with self.subTest(engine=engine):
                 r,e=self.run_launcher(engine,Track='iced',Fullscreen=True);self.assertEqual(r.returncode,0,r.stdout+r.stderr)
-                builds=e[:-1];self.assertEqual([Path(x['args'][0]).name for x in builds],['auto-man','auto-ui','auto-os'])
+                builds=[x for x in e if x['kind']=='cargo'];stamps=[x for x in e if x['kind']=='stamp']
+                self.assertEqual([Path(x['args'][0]).name for x in builds],['auto-man','auto-ui','auto-os'])
                 self.assertEqual(len({Path(x['args'][1]) for x in builds}),1)
+                self.assertIn('auto-ui-runtime/mpv-widget,ace-vue',builds[1]['args'])
+                self.assertEqual(len(stamps),1)
                 launch=e[-1];self.assertEqual(launch['kind'],'launch');self.assertEqual(Path(launch['args'][0]).name,'ui-desktop'+self.suffix)
                 self.assertEqual(Path(launch['cwd']),self.osroot);self.assertIn('--fullscreen',launch['args']);self.assertEqual(launch['mpv'],'explicit-mpv')
                 self.assertEqual(Path(launch['tool']).parent,Path(builds[0]['args'][1])/'debug')
                 self.assertTrue((Path(launch['args'][0]).parent/('auto'+self.suffix)).is_file())
                 self.assertEqual(Path(launch['cli']),Path(launch['args'][0]).parent/('auto'+self.suffix))
+
+    def test_failed_stamp_blocks_launch(self):
+        self.env['STAMP_EXIT']='29'
+        for engine in ('ps','bash'):
+            with self.subTest(engine=engine):
+                r,e=self.run_launcher(engine,Track='iced')
+                self.assertEqual(r.returncode,29,r.stdout+r.stderr)
+                self.assertEqual([x['kind'] for x in e],['cargo','cargo','cargo','stamp'])
+        self.env.pop('STAMP_EXIT')
 
     def test_failed_build_does_not_launch_stale_artifacts(self):
         target=self.osroot/'.auto/desktop-runtime/target/debug';self.artifacts(target)
