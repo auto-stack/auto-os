@@ -821,6 +821,36 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 - **B-A14 `014-weather`**（`D:/autostack/auto-weather/src/front/app.at`）：首错 `source.type-mismatch: app::app:954:19: field access requires a record-typed value, found future`；责任方 `auto-lang`/`auto-ui` ACE `future`/HTTP 投影。
 - **B-A27 `024-charts`**（`D:/autostack/auto-charts/src/front/app.at`）：首错 `source.syntax: expected fn, found design @Span { start: 1738, end: 1744 }`；责任方 `auto-lang`/`auto-ui` `design` 块语法/预处理。
 
+**2026-12-02 全分母 ACE 首探（30 个登记 App × `auto-ui-tool --internal-vm-exec-ace`，即 B-HOST 派发子进程的实际入口；候选 = `auto-ui bead68c4` + `auto-lang c8ff003bf8`）。** 结论：**仅 3 例直接就绪**——`011-calculator`（已交付）、`038-minesweeper`（已交付）、`auto-scape`（`engine:"package"`，但独立 clone 存在他人 WIP 且交接格前置 `A30` 受阻）；`030-video-player` 已通过编译并进入运行期，仅缺回环媒体代理基址（`http.client: unsupported url scheme: /api/media/scan`，正进一步核实 `A20` 媒体代理接缝）。其余 26 例在该入口被具名拒绝（无静默回退）。逐例首错（原入口、首错、责任面）：
+
+| App | 首错（`VM_SESSION_FATAL:` 后） | 责任面 |
+|---|---|---|
+| A01 kanban | `source.age.component-event: on St_LoadCurrent assigns undeclared model field meta` | 包面 store→model 字段绑定 |
+| A02 auto-musk | `widget compile thread panicked` | 编译器 panic（须上游定位） |
+| A03 jade-garden | `source.age.back-api: missing back/api.at` | 外部 `../../back` 契约发现 |
+| A04 auto-term | `source.unsupported: use is not part of this source profile` | 单文件组件车道不支持 `use` |
+| A05 solitaire | `.store.waste_card is not a field of the store declaration (S1)` | store 字段投影 |
+| A06 tetris | `cannot project Store declarations in app::tetris_store: expected fn, found store` | store 投影器 |
+| A08 launcher / A09 syslog / A23 paint | `source.age.structure: expected spacer at the declared bare-tag slot` | 裸标签槽语法 |
+| A10 jade-edit | `text.invalid-escape: escape \u expects {` | 文本转义 |
+| A12 clock | `entry argument #0 has kind str, param slot type 4 — admission violation`（`av.rs:4642`） | 单文件 AV 组件车道 `str` 参 |
+| A13 todo | `source.syntax: module app::types: expected field or method, found link` | 模块成员语法 |
+| A14 weather（产品 clone）/ A24 monitor | `field access requires a record-typed value, found future` | `future` 字段读（示例 014 在本入口就绪，产品 clone 含 HTTP 调用） |
+| A15 notes | `source.unsupported: view is not part of this source profile` | 单文件组件车道（示例 015 另报 `DynTypeMismatch`） |
+| A16 calendar | `cannot project Store declarations ...: a widget handler cannot return a value` | store 投影 |
+| A17 chat | `source.syntax: expected fn, found widget` | 多单元模块语法 |
+| A18 reader | `on St_ImportBook assigns undeclared model field last_import` | store→model 字段绑定 |
+| A19 blog | `source.age.handler-message: unknown widget message LoadPubs` | 跨单元消息可见性 |
+| A20 video | 运行期 `http.client: unsupported url scheme: /api/media/scan` | 回环媒体代理基址（正核实） |
+| A21 music / A27 charts | `no local named self in scope` / `expected fn, found design` | 闭包捕获 / `design` 块 |
+| A22 photos / A26 explorer | `local l0 has text type str; text types exist only in the text-i32-draft profile` / `expected node at the declared node slot` | 文本类型档 / 槽语法 |
+| A25 database | `source.view-escape: a whole owned element is a view, not a value` | 视图逃逸检查 |
+| A28 os-config | `src/back/api.at: undeclared endpoint cfgField` | back 契约端点 |
+| A29 auto-scape | ACE 包面 `rc=0 frames=12 err=[]`，但 `D:/autostack/auto-scape` 含他人 WIP 且下载交接前置 `A30` 受阻 | 待 WIP 清场与 A30 解阻 |
+| A30 auto-get | `source.lex: unknown character \`` | 词法（反引号） |
+
+**关键判定（交上游 `auto-ui-tools` / `ace_node_desktop` / `auto-lang`）**：同一候选工具对 `auto-ui/examples/ui` 示例源在 `--internal-vm-exec-ace` 入口下同样大面积拒绝（015 `DynTypeMismatch`、029/027 `search_filter_util: fn is not part of this source profile`、024 `no local named self`、016 `expected fn, found widget`；仅 014 就绪）。上游 W1-AV 签收走的是示例特设路径，不自动等价于桌面派发入口可用。此差异不缩减任何 App 原 AC；本计划按「就绪先行、阻塞记账」继续核 `A20`。
+
 `stage: goal | plan_id: PLAN-064 | plan_revision: r8 | round: 5 | from: work(B-A07-I/V)→review(B-A07-R)→merge(app+gitlink+manifest) | to: work(next ready apps) | status: executing 7/103 | outcome: pass | worktree: D:/autostack/.wt/os-064/auto-os | commit: auto-minesweeper d73328b / auto-os(apps.manifest+gitlink) | next: work(screen A15/A22/A23/A25/A26/A01)`
 
 4. **B-HOST-I 首成片待用户决定如何落主（2026-12-02）。** 成片在计划分支上：auto-os `plan-064-dev` @ **908f359**（908f359 ← f2514fe ← 24455ef ← e32e7d0 ← a7c0cb2，基于 main 7233348）；auto-ui `plan-064-dev` @ **755a4994**（755a4994 ← 68ff7648 ← d3c9086d ← aa42dffc ← 6f164218 ← 43715519，基于 master 4977f40e）。**四轮**独立复审：第 3 轮确认两处生产缺陷关闭；用户选 (a) 追加的第 4 轮只核测试隔离，又指出两处仅测试的问题（env 锁模块私有、台账守卫先清后锁），已修复（`755a4994`）并以复审人的复现组合压测 **600/600** 绿、会话派发组 200/200 绿——但**这份修复同样未再经独立复核**。work↔review 自动修复循环以三轮为限，我不再自行发起第 5 轮。
