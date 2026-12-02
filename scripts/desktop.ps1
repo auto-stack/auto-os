@@ -138,6 +138,9 @@ function Invoke-DesktopMain {
             if ($Track -eq 'iced') {
                 $cliArgs += @('--features', 'mpv-widget')
                 $toolArgs += @('--features', 'auto-ui-runtime/mpv-widget')
+                # PLAN-064 B-HOST-I：桌面 ACE 派发的子进程车道在工具里
+                #（`--internal-vm-exec` + AUTO_UI_ENGINE=ace；ace-vue 含 ace-bridge）。
+                if ($AceMin) { $toolArgs += @('--features', 'ace-vue') }
             }
             $jobs = @(
                 @{ Root = $ManRoot; Arguments = $cliArgs },
@@ -151,6 +154,13 @@ function Invoke-DesktopMain {
             foreach ($job in $jobs) {
                 Write-Host "[desktop] cwd=$($job.Root) target=$target cargo $($job.Arguments -join ' ')"
                 if (-not $DryRun) { Invoke-DesktopCargo $job.Root $target $job.Arguments }
+            }
+            # PLAN-064 B-HOST-I：候选身份清单（ACE 启动器据此拒绝非同版工具）。
+            if ($Track -eq 'iced' -and $AceMin -and -not $DryRun) {
+                Write-Host "[desktop] stamping ACE candidate identity in $bin"
+                & $desktop '--ace-stamp-candidate' $bin
+                $code = $LASTEXITCODE
+                if ($code -ne 0) { Throw-DesktopFailure "ACE candidate stamp failed (exit $code); desktop will not launch" $code }
             }
         }
         if (-not $DryRun) {

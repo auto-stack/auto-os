@@ -19,6 +19,7 @@ use auto_ui_runtime::ui::iced::{
 };
 use std::path::PathBuf;
 
+mod ace_host;
 mod ace_min;
 mod health;
 mod native_backends;
@@ -69,6 +70,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let args: Vec<String> = std::env::args().collect();
+
+    // PLAN-064 B-HOST-I：构建后写候选身份清单（不进桌面）。
+    if args.iter().any(|a| a == "--ace-stamp-candidate") {
+        let dir = ace_host::flag_value(&args, "--ace-stamp-candidate").map(PathBuf::from);
+        ace_host::stamp_candidate(dir.as_deref()).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
 
     // PLAN-064 M2-A 最小（MIN-A-OS）：`--ace-min` 候选见证链早分流——
     // 保留宿主真启动迹/主题目录/存储策略（真实 boot 面），跳过生产注册表
@@ -135,12 +143,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // boot 组件表恒空（PLAN-043）：窗口全部经注册表 launch 链。
     let comps = Vec::new();
-    let opts = DesktopOptions {
+    let mut opts = DesktopOptions {
         fullscreen,
         apps_dir: Some(apps_dir),
         hole_mode: std::env::var("AUTO_DESKTOP_HOLE").as_deref() == Ok("1"),
         ..Default::default()
     };
+    // PLAN-064 B-HOST-I：ACE 派发启动器恒接线（apps.manifest `launch:"ace"`
+    // 的 App 经宿主启动器拉起；候选不可用时逐个具名拒，其余启动不受影响）。
+    // `--ace-launch <id[,id]>` = 真实桌面开机启动项（验收取证入口）。
+    opts.ace_launcher = Some(ace_host::launcher());
+    let ace_ids: Vec<String> = ace_host::flag_value(&args, "--ace-launch")
+        .map(|v| {
+            v.split(',')
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    opts.boot_launch = ace_ids.clone();
+    let probe = (!ace_ids.is_empty() && args.iter().any(|a| a == "--ace-evidence")).then(|| {
+        ace_host::Probe::start(ace_host::ProbeOptions {
+            expect: ace_ids,
+            close: ace_host::flag_value(&args, "--ace-probe-close"),
+            timeout_ms: ace_host::flag_value(&args, "--ace-probe-timeout-ms")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(90_000),
+        })
+    });
     let result = if fullscreen {
         run_dynamic_desktop_fullscreen(comps, opts)
     } else {
@@ -160,6 +190,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (Err(e), _) | (_, Err(e)) => Err(e),
     };
     let result = result.and_then(|_| teardown.map_err(|e| std::io::Error::other(e).into()));
+    // PLAN-064 B-HOST-I：探针证据落盘；判据不成立 = 非零退出（真桌面腿红）。
+    let result =
+        result.and_then(|_| ace_host::finish_probe(probe.as_ref(), &args).map_err(Into::into));
     match &result {
         Ok(_) => eprintln!("[ui-desktop] exit ok (code 0)"),
         Err(e) => eprintln!("[ui-desktop] exit err (code 1): {e}"),
