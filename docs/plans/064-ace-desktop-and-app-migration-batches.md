@@ -777,6 +777,38 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 
 **收据范围（仅此切片）。** 本收据只签「真实桌面壳的 ACE 派发」这一成片：`apps.manifest` 声明 `launch:"ace"` 的 App 经宿主启动器拉起为独立子进程、真实窗口按 pid 收编为桌面原生槽位、关闭回收、错二进制具名拒、全程无旧 VM 回退。**不签**：`B-HOST-I` 整任务（余量＝替旧 core 执行依赖、daemon 重连、主题/pin/launch ID 保持、完整双 Host、`desktop.ps1` 启动段、非 Windows、A2R/AC 车道选择）仍为待办；生产 `apps.manifest` 继续**无**任何 `launch:"ace"` 条目；桌面壳（shell pack）与未迁移 App 继续走旧 VM。`755a4994` 的第 3/4 轮测试隔离修复**未经独立复审**（用户已确认接受）。上游两仓的锁已由各自维护方落主（auto-man `7c3fd82` 为本计划按授权做的独立维护；auto-ui 侧随主线 `b262c4b7` 自洽）。
 
+2026-12-02 stage: work + review + merge（B-HOST-I/V/R 第二切片：单实例激活／关闭重开／daemon 重连／主题与 pin 保持／A2R-AC 车道选择／常规 iced 轨默认带 `ace-vue` 与候选盖章／真实产品 App `011-calculator` host fixture／`desktop.ps1 -CandidateDir`＋私有 rqhost 双 Host 腿）| PLAN-064 r8 | outcome: **pass**（独立 `B-HOST-R` 两轮复核通过，ff-only 落主）| worktrees: `D:/autostack/.wt/os-064/auto-ui` @ `plan-064-dev`、`D:/autostack/.wt/os-064/auto-os` @ `plan-064-dev`（均保留续 B）| dependency_revisions: lang `c8ff003bf8` / web `5d97406` / man `7c3fd82` / down `ae969d0` | **交付提交**：**auto-ui `master` @ `bead68c4`**（ff-only 2 提交，基线 `c8d370d3`：接缝 `session.rs` 增 `AceAppRecord.generation/activations/daemon_url`、`request_ace_launch` 运行期启动队列、单实例聚焦递增 `activations` 并重发台账、3 条新单测）；**auto-os `main` @ `452022f`**（ff-only 2 提交，基线 `30a89c6`：`ace_host.rs` `resolve_engine` 接受 `ace|a2r|ac` 具名拒 `vm`/旧名、`Probe` 补 `activate`/`reopen`/精确 `closed_pid`/主题与 `dock_pinned` 快照、`desktop.ps1` 与 `desktop.sh` 常规 iced 轨默认 `ace-vue`＋`Invoke-DesktopStamp`/`desktop_stamp` 盖章与失败拦截、`ace_desktop.rs` 扩至 5 条真实桌面腿含真实产品 App `011-calculator` host fixture 与 `desktop.ps1 -CandidateDir`＋`AUTO_DESKTOP_RQHOST=1`＋回环 `/api/health` daemon）。
+
+**独立复审（B-HOST-R，独立只读 subagent，同树停写）。** ①第 1 轮核 `auto-ui 6cf3aca9`／`auto-os a003c7c`：`needs_fix`——生产代码全部确认干净（r8 接缝范围、单实例/代际/`daemon_url` 无陈旧态、`resolve_engine` 具名拒、`desktop.ps1`/`desktop.sh` 同步与 14/14 绿），指 2 处测试隔离缺陷：**P1** `launch_ace_daemon_probe_reconnects_after_offline` 未取 `ENV_DAEMON_TEST_LOCK` 与同文件 `launch_app_daemon_*` 并行竞争 `AUTOOS_DAEMON`；**P2** `ace_desktop.rs` 仅部分用例隔离 `AUTOOS_DESKTOP_CONFIG` 且经无锁 `EnvGuard` 改父进程 env。②修复提交（仅测试）：`auto-ui 80696614` 先取 `ENV_DAEMON_TEST_LOCK` 再快照 `ENV_DAEMON`（混合并发压测 **50/50** 绿）；`auto-os 23b8e16` 删 `EnvGuard` 全部子进程 env 直挂 `Command`、恒隔离 `AUTOOS_DESKTOP_CONFIG`、非篡改腿显式 `env_remove("AUTO_OS_ACE_CANDIDATE_MANIFEST")`。③第 2 轮同复审人定向复核：`pass`（P1/P2 闭环、生产代码零触碰、`rustfmt --check` 零 diff）。变基对齐最新主线（`auto-ui c8d370d3` 含 PLAN-141、`auto-os 30a89c6` 含 OS-093 归档）零冲突后复跑全绿落主。
+
+**本会话模块/范围耗时与新用例<=10s 门实测（变基落主终态，空闲机 occupancy=0，dev/debug 档，`CARGO_INCREMENTAL=0`）：**
+
+| 模块/实际范围 | 结果（执行/排除） | 测试耗时 | 备注 |
+|---|---|---|---|
+| `auto-ui-runtime --features ui-iced,ace-bridge --lib`（ACE 会话＋daemon 筛选） | **27 passed / 0 failed**（3095 filtered） | 0.65s | 含新增 3 例；混合 `ENV_DAEMON` 并发压测 50/50 绿 |
+| `os-desktop --locked`（缺省） | **32 bin + 5 gated(ace_desktop) passed** | 11.08s | 含新增 `p064_engine_selection_accepts_ace_a2r_ac_and_refuses_legacy` |
+| `os-desktop --features ace-min --locked` | **33 bin + 5 gated + 4 ace_min passed** | 11.18s + 1.45s | 复验全绿（`a003c7c` 实跑，第二轮仅改 `ace_desktop.rs` 未影响） |
+| `scripts/tests/test_desktop_launcher.py`（ps + bash） | **14 passed / 0 failed** | 17.94s | 含新增 `test_failed_stamp_blocks_launch` 及 `ace-vue`/盖章断言 |
+| `scripts/desktop.ps1 -Track iced/vue -DryRun` | **2/2 exit 0** | <1s | 组内三根与 `--locked` 解析核验 |
+| `AUTO_OS_ACE_DESKTOP_E2E=1 cargo test -p os-desktop --test ace_desktop -- --test-threads=1` | **5 passed / 0 failed** | 27.97s | 另记一次机器并行竞争（`plan-023`+`lang-984`）下同组耗时 44.92s（11.16–13.94s），空机复测全在门内 |
+
+| 新增/扩展用例 ID | 行为与独立判据 | 档位 | 空闲机实测 | <=10s 门 |
+|---|---|---|---|---|
+| `session::tests::ace_dispatch_tick_drains_requested_launches_after_boot` | `boot_launch` 一次交付后 `request_ace_launch` 下一拍消费且不重复 | debug | <0.05s | pass |
+| `session::tests::launch_ace_single_instance_focuses_without_respawn` | 已 Docked 实例再启聚焦原槽位、`activations` 1→2、启动器零调用 | debug | <0.05s | pass |
+| `session::tests::launch_ace_daemon_probe_reconnects_after_offline` | 在线→离线→在线重连不缓存陈旧态（`ENV_DAEMON_TEST_LOCK` 串行） | debug | <0.05s | pass |
+| `ace_host::tests::p064_engine_selection_accepts_ace_a2r_ac_and_refuses_legacy` | CLI>env 选 `ace|a2r|ac`，拒 `vm`/`legacy`/空/未知不回退旧 VM | debug | <0.05s | pass |
+| `test_desktop_launcher::test_failed_stamp_blocks_launch` | 候选盖章非零退出阻断桌面启动（ps + bash 双轨） | python | ~1.3s | pass |
+| `ace_desktop::p064_real_desktop_two_ace_apps_dock_isolate_close_reclaim` | 双隔离＋单实例聚焦＋关闭回收＋重开代际 2＋manual 深色主题与 `dock_pinned` 保持 | debug | 6.974s | pass |
+| `ace_desktop::p064_real_desktop_product_app_calculator_fixture` | 真实产品 App `011-calculator`（含 `prog_util.at`+`vendor`）作 host fixture 收编/聚焦/关闭回收 | debug | 7.362s | pass |
+| `ace_desktop::p064_real_desktop_candidate_script_rqhost_and_daemon` | `desktop.ps1 -Track iced -CandidateDir`＋`AUTO_DESKTOP_RQHOST=1` 私有 rqhost＋回环 `/api/health` daemon 首启/重开 `hits=2` | debug | 7.684s | pass |
+| `ace_desktop::p064_real_desktop_tampered_candidate_is_refused` | 篡改候选清单具名拒、零子进程、零旧 VM 回退、非零退 | debug | 3.047s | pass |
+| `ace_desktop::p064_real_desktop_invalid_engine_is_refused` | `--ace-engine vm` 具名拒、零子进程、零旧 VM 回退、非零退 | debug | 2.870s | pass |
+
+**阶段收据边界（诚实）。** 本切片起，**HOST 已满足 App 批次 A01–A30 消费前置**（支持 `launch:"ace"` 真实产品 App 收编、单实例聚焦、关闭重开、daemon 重连、主题/pin/launch ID 保持、候选身份核验、常规 `desktop.ps1 -Track iced` 自动构建 `ace-vue` 并盖章、`-CandidateDir`＋私有 rqhost 双 Host 入口）。`B-HOST-I/V/R` 整任务框继续留开至 B-ASSEMBLY 阶段收口：余量＝①卸载 `os-desktop` 对 `auto_lang_core` 旧 VM 的依赖（须待 `shell/` 桌面包与全部 App 迁离旧 VM 后方可移除）；②Vue 桌面轨非 DryRun 实跑；③A2R/AC 实窗消费者腿（待 App/ASSEMBLY 产出对应 `.a2rmod`/`.acmod` 模块）。生产 `apps.manifest` 保持零改动，待 A01–A30 逐批验收通过后再按批更新。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r8 | round: 3 | from: work→review(B-HOST-R)→merge(phase fold) | to: work(A11/A12 BASIC batch) | status: executing 1/103 | outcome: pass | worktree: D:/autostack/.wt/os-064/auto-os | commit: auto-ui bead68c4 / auto-os 452022f | next: work(B-A11-I)`
+
 4. **B-HOST-I 首成片待用户决定如何落主（2026-12-02）。** 成片在计划分支上：auto-os `plan-064-dev` @ **908f359**（908f359 ← f2514fe ← 24455ef ← e32e7d0 ← a7c0cb2，基于 main 7233348）；auto-ui `plan-064-dev` @ **755a4994**（755a4994 ← 68ff7648 ← d3c9086d ← aa42dffc ← 6f164218 ← 43715519，基于 master 4977f40e）。**四轮**独立复审：第 3 轮确认两处生产缺陷关闭；用户选 (a) 追加的第 4 轮只核测试隔离，又指出两处仅测试的问题（env 锁模块私有、台账守卫先清后锁），已修复（`755a4994`）并以复审人的复现组合压测 **600/600** 绿、会话派发组 200/200 绿——但**这份修复同样未再经独立复核**。work↔review 自动修复循环以三轮为限，我不再自行发起第 5 轮。
 
 2026-12-02 stage: work（用户裁定 (b)：验收首切片，变基复验后合入）| outcome: **blocked（上游主线漂移，非本切片缺陷）** | 已完成：①两仓切片分别变基到当前主线（auto-ui `4977f40e→d12a0865`，6 提交无冲突；auto-os `7233348→167fc1e`，5 提交无冲突），逐文件差异行数与变基前完全一致（`session.rs` 500/0、`host.rs` 34/1、`run_vm.rs` 182/23 等），auto-os 五个文件 sha256 与变基前相同；②同组兄弟重钉当前主线（lang `48315da4a7`、down `335c04e`；web/man 未动），五个工作区 `--locked` 元数据一致；③组树那份 auto-ui 临时锁刷新已按裁定剥离（改用主线锁，`--locked` OK）。 | **阻塞**：变基后 `cargo check -p auto-ui-runtime` 报 `ace_a2r_guest.rs:1080` 缺 `ComponentEventProgram.scene_values`。归属已核清：该必填字段由 auto-lang **Plan 1102**（`44f02bda9f`，12-02）引入，auto-ui 侧尚未适配；`git log master..HEAD -- ace_a2r_guest.rs` = **0**（本切片未碰该文件），且在**纯 auto-ui master `d12a0865`** 上同一组 pin 复跑**同样报此错**——即两仓主线之间的既有接口漂移，与本切片无关，但使「变基后复验」无法进行。 | 复验结论（阻塞前可得的）：变基等价性成立；锁一致性成立；构建/测试/真实桌面腿因上述漂移**未能在变基后执行**（变基前的等价证据仍有效：os 缺省 31、ace-min 32＋2＋4、auto-ui 会话 22、tools 入口 4、真实桌面 e2e 2 passed）。 | next：需裁定漂移修复归属（见 §10）。可选：(a) 再做一轮只核测试隔离的独立复核，通过后按 owner 流程合入（auto-ui 先、auto-os 后，auto-os 落主需同时带上 a7c0cb2 的 iced 补丁与锁刷新）；(b) 用户直接验收并指示合入；(c) 暂不落主，继续在计划分支上做 B-HOST-I 余量，成片随更大批次一起合。合入前还须处理：auto-ui 组树的本地 `Cargo.lock` 刷新属上游锁过期，不随本成片提交；auto-os 与 auto-ui 两个主检出在此期间若已前移，需先变基并按受影响面重验。
