@@ -202,10 +202,11 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 **Owner**：用户/后续计划（AutoIME 引擎启动路径）。
 **Closure**：所有者以 Medium 令牌启动，或启动时主动降低 IL 并给管道 Medium 完整性标签，使 Medium→High 路径消失；在此之前保持 open。
 
-## OS-082 下载服务身份核验（open）
+## OS-082 下载服务身份核验（closed，2026-12-02，AutoUI PLAN-141）
 
-- **OS082-DAEMON-IDENTITY** · AutoGet GET-004 F-04。受管宿主会在健康接口版本
-  不匹配时拒绝连接。现有健康响应仍缺乏对本机监听进程的身份绑定，只有接口版本
-  一致时即可被宿主采信。关闭条件是在交付链上绑定受管服务身份并证明同接口错误
-  实例也收不到凭据，覆盖首次启动、合法已有实例以及重启。范围横跨 AutoUI 宿主和
-  AutoGet 代理，关联 PLAN-082 与 AutoGet PLAN-004。
+- **OS082-DAEMON-IDENTITY** · AutoGet GET-004 F-04。原缺口：受管宿主仅核对健康接口版本，缺乏对本机监听进程的身份绑定，同接口版本的非受管监听者可拿到凭据。
+- **关闭实证（AutoUI PLAN-141 V-01–V-04）**：
+  - AutoUI 在 `ManifestDaemon` 增加 `strict_identity: bool`（要求 `health_interface` 与非空 `bin`），于 `daemon_instance.rs` / `osconfig_daemon.rs` / `session.rs` / `desktop_backends.rs` 实现 Windows `GetExtendedTcpTable` 唯一 `127.0.0.1` 监听 PID + 进程存活 + `GetProcessTimes` 创建时刻（防 PID 复用）+ `QueryFullProcessImageNameW` 映像路径核验与 `MoveFileExW` 原子标记写入；核验通过后投递 `AUTO_GET_DAEMON_PID`，拒绝时受管 VM 代理具名拒启，原生子进程经 `host_strip_env` 强制剔除陈旧继承键。
+  - AutoOS 在 `apps.manifest` 为 `auto-get` 启用 `"strict_identity": true`，同步 `[patch.crates-io]` 使 `os-desktop` 链接最新 `auto-ui-runtime`（`os-desktop` 29/29 通过，`ui-desktop.exe` 真实启动存活）。
+  - 隔离验证全通过：V-01（多宿主并发唯一 spawn、真实 `downloads-service.exe` 监听 PID == `AUTO_GET_DAEMON_PID` != 宿主 PID）、V-02（无 marker / 陈旧 marker / PID 不匹配 / PID 复用 / 通配占用 / 查询失败全部具名拒绝、同接口伪服务凭据请求数 = 0）、V-03（退出换代重启 `generation` 递增、陈旧继承键在真实子进程剔除、未登记 App 拒绝、非严格 daemon 兼容回归）、V-04（下载中心 & Explorer 受管 VM 代理正控 4.070s、伪服务负控含真实 `auto-scape.exe` 浏览器接管且伪服务零请求 9.168s、真实 `auto-scape.exe` + `auto-get c3ff7e2` `downloads-service.exe` 交接确认并逐字节落盘 65,536 字节与主体隔离 8.046s）。
+  - 下游 017 T-03 条件：消费本交付后的 AutoUI/AutoOS、三主体 `fp-policy.json` 及刷新至含 GET-007 `/api/handoff/*` 路由的 `downloads-service.exe` 发布件（`auto-get c3ff7e2` 及以上）。

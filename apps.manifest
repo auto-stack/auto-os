@@ -350,6 +350,7 @@
         "bin": "dist/downloads-service",
         "env_port": "DOWNLOADS_SERVICE_PORT",
         "health_interface": "downloads.fpack/1",
+        "strict_identity": true,
         "data_root": "%APPDATA%/auto-get/data",
         "env": {
           "DOWNLOADS_HOSTED": "1",
