@@ -6,7 +6,7 @@ plan_revision: 8
 author: [Codex]
 created_at: 2026-11-07
 updated_at: 2026-12-02
-current_step: 4
+current_step: 7
 total_steps: 103
 depends_on: [auto-lang/PLAN-959, auto-lang/PLAN-969, auto-lang/PLAN-970, auto-lang/PLAN-971, auto-lang/PLAN-973, auto-lang/PLAN-974, auto-lang/PLAN-975, auto-lang/PLAN-978, auto-lang/PLAN-980, auto-lang/PLAN-981, auto-lang/PLAN-982, auto-lang/PLAN-983, auto-os/PLAN-054, auto-os/PLAN-063]
 supersedes_spec_components: [docs/specs/shell/desktop-app-launch.md, docs/specs/apps/independent-repositories.md]
@@ -457,11 +457,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [ ] **B-A06-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A07-I｜M2-B｜owner_stage: work｜AC-A07**：在`D:/autostack/auto-minesweeper`迁移038-minesweeper工具/执行/配置接线；从`tests/rust_smoke.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A07-I｜M2-B｜owner_stage: work｜AC-A07**：在`D:/autostack/auto-minesweeper`迁移038-minesweeper工具/执行/配置接线；从`tests/rust_smoke.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。 [✅ 2026-12-02 `auto-minesweeper@d73328b`（`src/front/**` 与 `pac.at` 零改动；新增永久 ACE 套件 `tests/ace_acceptance.py` 9 例与 `README.md` 固定命令）]
 
-- [ ] **B-A07-V｜M2-B｜owner_stage: work｜AC-A07**：执行V-A07原支持格：固定雷盘揭开/标记/胜负/重开，坏动作不改变棋盘及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A07-V｜M2-B｜owner_stage: work｜AC-A07**：执行V-A07原支持格：固定雷盘揭开/标记/胜负/重开，坏动作不改变棋盘及共同生命周期；核source/SDK/expected/资源/子终态。 [✅ 2026-12-02 9/9 全绿（0.069s–3.108s，总 22.48s，全 `<=10s`）：覆盖初始 9×9/10、首次安全格泛洪、插旗/撤旗与三类坏动作全状态零变化、确定性踩雷判负 `😵` 与复位、23 步独立算子扫清全盘判胜 `😎`、三档难度动态网格（9×9→16×16→16×30→9×9）、双实例 `'🚩'` 隔离、close/late/reopen 与 `AUTO_UI_ENGINE=vm` 具名拒；ACE Vue 生成受检 SFC 31 文件但上游 `auto-ui-compiler/src/style/base_defaults.rs:138-141` 存在 `,,` 缺陷已登记]
 
-- [ ] **B-A07-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A07-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。 [✅ 2026-12-02 独立只读复审首轮即通过（`pass` @ `auto-minesweeper d73328b`，零 P1）；已推送 `origin/main` 并合入 `auto-os` 组合 gitlink + `apps.manifest` `launch:"ace"`，子模块健康闸门全绿]
 
 - [ ] **B-A08-I｜M2-B｜owner_stage: work｜AC-A08**：在`D:/autostack/auto-launcher`迁移028-launcher工具/执行/配置接线；从`tests/click_input_smoke.mjs`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -812,6 +812,16 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 2026-12-02 stage: work + review + merge（**B-A11 `011-calculator` 完整迁移、独立复审与组合交付**）| PLAN-064 r8 | outcome: **pass** | **交付来源**：`D:/autostack/auto-calc` `main` @ **`6858886`**（已推送 `origin/main`；基线 `3159a0f`，仅增 `tests/ace_acceptance.py` 15 例与 `README.md` 固定命令，`src/front/**` 与 `pac.at` 零侵入改动）；**AutoOS 组合**：`apps/auto-calc` gitlink 升级至 detached `6858886`、`apps.manifest` 中 `011-calculator` 切换为 `"launch": "ace"`、`scripts/check-app-submodules.ps1` 返回 `manifest_repo_entries=29 missing_pac_at=0 healthy`。**固定验证命令**：`AUTO_UI_TOOL_BIN=<candidate>/auto-ui-tool.exe python -m unittest discover -s tests -p ace_acceptance.py -v`（候选工具来自 `os-064` 组 `auto-ui bead68c4` + `auto-lang c8ff003bf8`，零测试内隐式编译）。**独立复审（B-A11-R，独立只读 subagent）**：①第 1 轮核 `9564ce5` → `needs_fix`（指出 3 处 P1 断言力度：括号忽略未区分、`Clear` 被后续 `Digit` 掩盖、`lifecycle` 未逐字段断言 `closed/applies/late_dropped/generation`，及 3 处 P2）；②修复提交 `6858886` 全部闭环（`t6a` 钉 `2+3*4=14`+`expr_line`、`t6b` 钉 `(2+3)/100=0.05` vs 去括号 `2.03`、`t10b` 直测 `[2,/,0,=,C]` 并经 `dispatch_log[3]` 证先报错后清空、`lifecycle` 逐字段断言、`run_ace_window` 统一断言 `engine=="package"`、`README` 精确区分单测与 OS 宿主）；③第 2 轮同复审人空闲机实跑 8 条修复用例全绿（5.36s–9.39s，全套 15/15 空闲机 0.076s–9.617s 均 `<=10.000s`），终判 **`pass`**。**支持格边界（诚实）**：ACE Iced/AV 包面全绿（含 B-HOST 真实桌面 `p064_real_desktop_product_app_calculator_fixture` 收编/单实例激活/关闭回收 7.362s）；ACE Vue（`AUTO_UI_ACE_VUE=1`）受上游单文件 widget 车道限制（`use prog_util:`+`computed`+`bind`）具名返回 `ace.vue-lane-unsupported`（`auto-ui/examples/ui/011-calculator` 同复现，无静默回落旧道），记待上游 Vue 包面车道补齐后复验。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r8 | round: 4 | from: work(B-A11-I/V)→review(B-A11-R)→merge(app+gitlink+manifest) | to: work(B-A12-I) | status: executing 4/103 | outcome: pass | worktree: D:/autostack/.wt/os-064/auto-os | commit: auto-calc 6858886 / auto-os(apps.manifest+gitlink) | next: work(B-A12-I)`
+
+2026-12-02 stage: work + review + merge（**B-A07 `038-minesweeper` 完整迁移、独立复审与组合交付** + **A12/A06/A14/A27 上游阻塞实探记账**）| PLAN-064 r8 | outcome: **pass（B-A07）** | **交付来源**：`D:/autostack/auto-minesweeper` `main` @ **`d73328b`**（已推送 `origin/main`；基线 `6873674`，仅增 `tests/ace_acceptance.py` 9 例与 `README.md` 固定命令，`src/front/**` 与 `pac.at` 零改动）；**AutoOS 组合**：`apps/auto-minesweeper` gitlink 升级至 detached `d73328b`、`apps.manifest` 中 `038-minesweeper` 由 `launch:"vm"` 切换为 `"launch": "ace"`、`scripts/check-app-submodules.ps1` 返回 `manifest_repo_entries=29 missing_pac_at=0 healthy`。**独立复审（B-A07-R，独立只读 subagent）**：首轮 `pass`（零 P1；9/9 全绿 22.48s，单测 0.069s–3.108s 均 `<=10s`；核过确定性 LCG 布雷、23 步泛洪判胜 `won`/`😎`、踩雷判负 `lost`/`😵`、三类坏动作全状态零变化、三档难度、双实例 `'🚩'` 隔离、close/late/reopen 与 `AUTO_UI_ENGINE=vm` 具名拒、全部 `engine=="package"`）。**支持格边界（诚实）**：ACE Iced/AV 包面全绿；ACE Vue（`AUTO_UI_ACE_VUE=1`）`auto gen -r vue` 生成 31 文件受检 `<AcePackageView />`，但复审定位上游 `auto-ui/crates/auto-ui-compiler/src/style/base_defaults.rs:138-141` `render_defaults_js` 发射双逗号（`,,`），待上游修复后复验浏览器构建。
+
+**实探阻塞台账（遇阻登记原入口、首错与责任方，不改业务绕过，继续后续已就绪 App）：**
+- **B-A12 `012-clock`**（`D:/autostack/auto-clock/src/front/app.at`）：单文件 AV 组件车道（`engine:"av"`）秒表与计时器 `Tick` 可跑，但点击任何 `str` 参数消息（`SelectTab(str)` / `SetDialMode(str)`）均报 `Infra("entry argument #0 has kind str, param slot type 4 — admission violation")`（`auto-lang/experimental/ace/crates/av-core/src/av.rs:4642`）并回滚状态，无法切换 tab/表盘；责任方 `auto-lang`/`auto-ui` AV 组件车道（另 W3-A2R 格原已转出 PLAN-1172）。
+- **B-A06 `036-tetris`**（`D:/autostack/auto-tetris/src/front/app.at`）：`auto-ui-tool --internal-vm-exec-ace` 首错 `source.age.store-import: cannot project Store declarations in app::tetris_store: source.syntax: expected fn, found store`；责任方 `auto-lang`/`auto-ui` Store 投影器。
+- **B-A14 `014-weather`**（`D:/autostack/auto-weather/src/front/app.at`）：首错 `source.type-mismatch: app::app:954:19: field access requires a record-typed value, found future`；责任方 `auto-lang`/`auto-ui` ACE `future`/HTTP 投影。
+- **B-A27 `024-charts`**（`D:/autostack/auto-charts/src/front/app.at`）：首错 `source.syntax: expected fn, found design @Span { start: 1738, end: 1744 }`；责任方 `auto-lang`/`auto-ui` `design` 块语法/预处理。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r8 | round: 5 | from: work(B-A07-I/V)→review(B-A07-R)→merge(app+gitlink+manifest) | to: work(next ready apps) | status: executing 7/103 | outcome: pass | worktree: D:/autostack/.wt/os-064/auto-os | commit: auto-minesweeper d73328b / auto-os(apps.manifest+gitlink) | next: work(screen A15/A22/A23/A25/A26/A01)`
 
 4. **B-HOST-I 首成片待用户决定如何落主（2026-12-02）。** 成片在计划分支上：auto-os `plan-064-dev` @ **908f359**（908f359 ← f2514fe ← 24455ef ← e32e7d0 ← a7c0cb2，基于 main 7233348）；auto-ui `plan-064-dev` @ **755a4994**（755a4994 ← 68ff7648 ← d3c9086d ← aa42dffc ← 6f164218 ← 43715519，基于 master 4977f40e）。**四轮**独立复审：第 3 轮确认两处生产缺陷关闭；用户选 (a) 追加的第 4 轮只核测试隔离，又指出两处仅测试的问题（env 锁模块私有、台账守卫先清后锁），已修复（`755a4994`）并以复审人的复现组合压测 **600/600** 绿、会话派发组 200/200 绿——但**这份修复同样未再经独立复核**。work↔review 自动修复循环以三轮为限，我不再自行发起第 5 轮。
 
