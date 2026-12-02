@@ -1,5 +1,11 @@
 # Known debt and verification limits
 
+## OS093-CALAMARES-ABOUT-CONTRAST · Aunix 安装器 About 标签对比度低（open）
+
+- **归属** auto-os-distro 安装器品牌。 [PLAN-093](archive/093-aunix-branding.md)
+- **复现** 在 VMware 以候选 ISO 进入 Live，打开 Install Aunix 并等待欢迎页渲染。1280×800 截图左下角的 About 标签在墨绿侧栏上约为 1.30:1，进度和完成页也可见。已检查其他安装导航文字和发布说明入口，安装全流程通过。
+- **关闭条件** 在同一入口复验 About 的默认、悬停和键盘焦点可见状态，按普通大小文本核对至少 4.5:1，并实际打开 About 对话框。
+
 ## OS-LINUX-COSMIC-LOCK-INPUT · 锁屏及桌面部分按键被拦截（open，关闭Orca后桌面输入已恢复，待锁屏复验）
 
 - **Owner / 验证归属**：auto-os-distro Linux平台，M1的V-05/AC-07锁屏/解锁及实际输入验收。本轮先做现场诊断；没有修改发行版源码、升级组件或重开已归档086，若需源码修复另立Plan。

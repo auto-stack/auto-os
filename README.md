@@ -195,6 +195,10 @@ Windows：设置 `AUTO_LANG_ROOT` 为实际 AutoLang 检出，运行 `scripts/de
 完成早期验证。它证明宿主接缝可以继续向 Linux 演进，完整 Linux 桌面会话与
 发行版仍需后续建设。
 
+基于 NixOS 26.05 和 COSMIC 的 Aunix 品牌候选已完成 VMware 引导和空盘安装验收。
+三套主题和发行素材可供后续 AutoOS 会话复用。 [OS-093 交付记录](docs/plans/archive/093-aunix-branding.md)
+· [发行路线](https://github.com/auto-stack/auto-os-distro/blob/main/ROADMAP.md)
+
 | 工作方向 | 下一阶段需要推进的内容 |
 |---|---|
 | 原生桌面会话 | 在 Linux 合成宿主复用桌面 Shell，完善窗口、输入和显示接入 |
@@ -203,8 +207,7 @@ Windows：设置 `AUTO_LANG_ROOT` 为实际 AutoLang 检出，运行 `scripts/de
 | 发行与维护 | 确定基础系统、依赖与打包方式，逐步形成可复现镜像、安装与升级流程 |
 | 使用质量 | 继续完善桌面交互、应用稳定性和 Web/桌面一致性，验证实际使用场景 |
 
-这是产品路线，具体范围仍需分解为设计和计划；基础发行版、完整镜像与发布日期
-尚未确定。COSMIC 是早期生态参考与探索背景，当前原生宿主路线采用 Smithay。
+正式发行的基础配置、支持范围和发布日期由后续计划确定。当前原生宿主路线采用 Smithay。
 OpenHarmony 集成与自有内核属于更长期方向。
 
 参考 [Linux 宿主当前进展](https://github.com/auto-stack/auto-lang/blob/master/docs/specs/auto-cosmic/project.md)

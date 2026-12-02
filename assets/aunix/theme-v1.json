@@ -1,0 +1,21 @@
+{
+  "status": "draft",
+  "name": "悬岩潮汐",
+  "wallpaper": "basalt-tide-wallpaper-v1.png",
+  "fonts": {
+    "interface": ["Noto Sans", "Noto Sans CJK SC"],
+    "monospace": ["Noto Sans Mono", "Noto Sans Mono CJK SC"],
+    "emoji": "Noto Color Emoji"
+  },
+  "dark": {
+    "background": "#0B110F",
+    "surface": "#14251E",
+    "text": "#EAF4F0",
+    "mutedText": "#ACBFB8",
+    "accent": "#83C6AD",
+    "accentText": "#10251D",
+    "focus": "#83C6AD",
+    "controlBorder": "#6E8F82",
+    "error": "#FF9A9F"
+  }
+}
