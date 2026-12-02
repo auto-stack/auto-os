@@ -664,6 +664,23 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 
 **接缝勘定（只读，file:line 见下）。** 真实桌面壳当前没有 ACE 派发路径：①派发裁定 `decide_native_launch`（auto-ui `ui/session.rs:4149`）只有 Outproc（原生 exe）/Inproc/StrictMissing，`launch:"vm"` 恒走 `build_dynamic_component`（`:4439`，旧 VM）；②`DesktopOptions`（`ui/iced/renderer/host.rs:181`）无 spawner/engine 注入位，`outproc_spawner` 仅 auto-ui 内部测试钩子；③接入握手对每个 App 都经旧 VM 构造器——非 adopt 走 `resolve_incubation_component`（`:5690`），adopt 也以 `build_dynamic_component` 造簿记占位（`:5954`）；④`AppSession.component: DynamicComponent`（`:732`）绑旧 VM 组件类型；⑤子进程入口的托管主线程钩子先于 ACE 分支（auto-ui-tools `run_vm.rs:68`）。上游已签的 `IF-1068-AC-DESKTOP`（1097 r13）与 W1/W3 交付的是 **App 在独立 Iced 窗口的车道**（`run_ace_node_desktop_app_entry_with_access`、`NodeDesktopBridge::load_app`、`ace_node_desktop_window`），未交付「ACE 子进程讲桌面 broker 协议、宿主零 VM 接入」的方言。此四处均在 auto-ui 仓，超出本计划声明的宿主改面（「UI 注册表/session 实现仍归 980」）。
 
+2026-12-02 stage: work（B-HOST-I 首切片续：同版候选实跑；用户「现在有空间了。可以继续了」）| PLAN-064 r7 | outcome: pass（候选复验全绿；接缝裁定仍待 §10-1）| worktree 同上，代码提交仍为 a7c0cb2（未落主）。构建统一走单一 target `plan-artifacts/plan-064/auto-os/build/target`（`CARGO_INCREMENTAL=0`；全量三产物共 **12G**，对比 A 阶段两个 target 共 77G）。
+
+**测试时间表（本会话，组树 pin 同上）。** 命令均为工作树内、`--locked`：
+
+| 入口 | 结果 | 用时 |
+|---|---|---|
+| `cargo test -p os-desktop`（缺省） | **29 passed**（18 基线＋11 纯逻辑；无特性时集成二进制 0 例） | 构建 2m00s；测试 11.1s |
+| `cargo test -p os-desktop --features ace-min` | bin **30 passed**＋集成 **4 passed** | 构建 1m55s；11.2s＋1.8s |
+| `AUTO_OS_ACE_MIN_E2E=1 … --test ace_min p064_window_e2e` | **passed**，真窗 **330 帧**，4 会话全 closed | 9.6s |
+| `scripts/desktop.ps1 -Track iced -AceMin`（全源模式，正式入口） | 三个 `--locked` 构建命中缓存 → 真实 ui-desktop → 真窗 **383 帧**，轨迹 0→1→0→0＋2:1，4 会话（含 close→reopen 世代 1..4）全 closed | 退出 0；证据 `vos-a-min-counter-window.json` |
+
+本切片无新增用例；既有用例逐例均 ≤10s（最长为真窗 e2e 9.6s）。iced 补丁对缺省构建成立（29 passed 即证）。
+
+**上游首错（责任方：auto-man / auto-ui 各自的锁，非本计划改面）。** 干净 master 组上 `desktop.ps1` 源模式的 `--locked` 两处失败：auto-man `Cargo.lock` 相对其源过期（`-p auto --features mpv-widget` 需 +138/−3：ACE 闭包包＋`iced_wgpu` 改指 fork），auto-ui `Cargo.lock` 同类（`auto-ui-tools --features auto-ui-runtime/mpv-widget` 需 +19/−1：`ace-session-host`、`auto-ace-session`）。处置：组内两棵 detached 兄弟树保留**本地**锁刷新（未提交；`plan-artifacts/plan-064/auto-os/index.md` 已登记，移除组树前还原）。此前「各工作区 `cargo metadata --locked` 通过」只覆盖无特性选择，未覆盖本情形——以本条为准。
+
+**真实桌面冒烟（注册面）。** 以候选 `ui-desktop.exe --apps-dir <主检出 apps>` 启动（CWD=组树，存储隔离到计划 scope，约 14s 后结束）：`[desktop-health] apps_dir_src=cli registry=28 desktop_visible=27 skip=no_pac_at:0 apps_empty=0 declared_exe_missing=auto-scape shell_pack=<组树>/shell(=resolved) auto_cli=<候选 auto.exe>`——**真实注册表扫描经同版候选成立**。随后启动在原生后端孵化处**具名失败**：`017-chat: service stdout ended before READY`（后端 exit 101）——Cargo `links` 冲突：App rust-workspace（主检出）解析到的 `auto-web` 与 `auto-lang-core`（工作树组）各带一份 `auto-web-contract`。即**混源候选被封闭拒绝**；真实桌面完整启动（含原生后端）要求 App 与框架整组同源——V-HOST 真实腿须在组内检出 App 子模块后进行。另：`[app-registry]` 的 manifest 条目解析相对 CWD（工作树组内子模块未检出，逐条 `has no pac.at` 跳过），与 `--apps-dir` 的健康扫描是两条解析路径。完整桌面窗口启动、App 激活与关闭回收在真实桌面壳内**未验证**。
+
 2026-11-12 本轮规划静态核验：32份合同原505任务ID/顺序/进度、全部旧AC/V/Spec-delta及原依赖/阶段/预算保留；新增128条V-DETAIL待实施验证，未生成任何测试源码。505处本地引用/围栏/0–10章节/原任务映射核对通过，跨四仓可达222份Plan的显式依赖无缺失/环。只证明规划结构与取材来源，不是旧VM/新ACE运行或独立产品review PASS；959–962归档和963r5未改。
 
 2026-11-10 stage=new / r4：直接整理§2与§8当前执行合同，A/B清单分组、最小前置与阶段交接明示，消除旧单阶段总顺序/旧批次数量的冲突。保全部97个原任务ID/原AC、drafting与0进度；未新增实现任务/用例/编号。仅文档核对，未施工/运行产品/独立实现review/阶段fold或归档。
@@ -691,4 +708,5 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 **2026-12-02 B-HOST-I 待裁定两项（详见 §9 当日 work 收据）。**
 
 1. **桌面壳的 ACE 派发接缝落在 auto-ui 仓，需定归属。** 真实桌面壳目前只能经旧 VM 接入 App；上游三波交付的是独立窗口车道。可选：(a) 由 UI 线立计划交付「ACE 子进程的桌面 broker 客户端方言＋宿主零 VM 占位接入」，064 只在 main.rs/desktop.ps1/apps.manifest 接线并等其正式来源；(b) 授权 064 作为跨仓计划在组内 auto-ui 树直接实施该接缝（须修订本计划改面与仓库集，auto-ui 需有对应 worktree/分支且无他人写入）；(c) B-HOST 先只做「独立窗口车道＋OS 窗口会话服务」（注册→稳定 ID 激活→真窗→关闭回收→错版本拒绝，App 以进程隔离满足双 App 隔离），虚拟窗内承载另议——这会改变 AC-HOST「真 desktop 打开两个隔离 App」的承载形态，属验收口径变更。未裁定前不实施 (b)(c)。
-2. **磁盘。** 完整候选构建（auto + auto-ui-tool + ui-desktop，单一 target）上次实测约 37G；D 盘现余 16G。需空闲回到约 45G 以上再开 `desktop.ps1` 实窗腿；期间只做 `cargo check` 级核验（已用 1.2G，在 `plan-artifacts/plan-064/auto-os/build/target`）。
+2. **磁盘（已解除）。** D 盘回到 85G 以上后已完成同版候选复验（见 §9 续收据）；单一 target 三产物共 12G。
+3. **上游锁过期（待转交 auto-man / auto-ui owner）。** 两仓 master 的 `Cargo.lock` 相对各自的源过期，干净 master 组上 `desktop.ps1` 源模式 `--locked` 失败。本计划以组内本地刷新继续；正式解除需各仓补提交锁。
