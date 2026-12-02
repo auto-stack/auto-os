@@ -69,12 +69,13 @@ try {
         operations = $ownerOps
         dir_scopes = @($ExplorerRoot)
     }
-    # The browser hands downloads over as intents; it never submits or transfers itself.
+    # The browser is a front end of the one download system: it submits tasks
+    # of its own and controls them. The service does the transferring.
     $entries += [ordered]@{
         cred = $scapeCredential
         principal = 'auto-scape'
         source_app_id = 'autoscape'
-        operations = @('handoff_prepare', 'handoff_confirm', 'handoff_get', 'handoff_abandon', 'get', 'list', 'receipt')
+        operations = $ownerOps + @('receipt')
         dir_scopes = @($ScapeRoot)
     }
 
