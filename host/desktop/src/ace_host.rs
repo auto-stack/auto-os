@@ -412,10 +412,29 @@ mod tests {
         dir
     }
 
-    fn restore_env(key: &str, saved: Option<std::ffi::OsString>) {
-        match saved {
-            Some(value) => std::env::set_var(key, value),
-            None => std::env::remove_var(key),
+    /// 候选定位的两个 env 键是进程级状态：Drop 守卫在 panic 时也还原。
+    struct EnvGuard(Option<std::ffi::OsString>, Option<std::ffi::OsString>);
+
+    impl EnvGuard {
+        fn install(tool: &Path, manifest: &Path) -> Self {
+            let guard = Self(
+                std::env::var_os(TOOL_ENV),
+                std::env::var_os("AUTO_OS_ACE_CANDIDATE_MANIFEST"),
+            );
+            std::env::set_var(TOOL_ENV, tool);
+            std::env::set_var("AUTO_OS_ACE_CANDIDATE_MANIFEST", manifest);
+            guard
+        }
+    }
+
+    impl Drop for EnvGuard {
+        fn drop(&mut self) {
+            let restore = |key: &str, value: &Option<std::ffi::OsString>| match value {
+                Some(value) => std::env::set_var(key, value),
+                None => std::env::remove_var(key),
+            };
+            restore(TOOL_ENV, &self.0);
+            restore("AUTO_OS_ACE_CANDIDATE_MANIFEST", &self.1);
         }
     }
 
@@ -425,14 +444,8 @@ mod tests {
         std::fs::write(dir.join("auto-ui-tool.exe"), b"tool-v1").unwrap();
         std::fs::write(dir.join("ui-desktop.exe"), b"host-v1").unwrap();
         stamp_candidate(Some(&dir)).unwrap();
-        let saved_tool = std::env::var_os(TOOL_ENV);
-        let saved_manifest = std::env::var_os("AUTO_OS_ACE_CANDIDATE_MANIFEST");
-        // 同一进程内 env 改动是全局的：本例是这两个键的唯一读写者，断言完即还原。
-        std::env::set_var(TOOL_ENV, dir.join("auto-ui-tool.exe"));
-        std::env::set_var(
-            "AUTO_OS_ACE_CANDIDATE_MANIFEST",
-            dir.join(CANDIDATE_MANIFEST),
-        );
+        let _guard =
+            EnvGuard::install(&dir.join("auto-ui-tool.exe"), &dir.join(CANDIDATE_MANIFEST));
         let host = AceHost::load().unwrap();
         let launch = Launch {
             app: "x".into(),
@@ -445,22 +458,19 @@ mod tests {
         let err = host.command(&launch).unwrap_err();
         assert!(err.contains("身份失配"), "{err}");
         assert!(err.contains("不回退旧 VM"), "{err}");
+        // 非 ACE 引擎名 → 拒（旧 VM 名不得经本启动器）。
+        let bad = Launch {
+            entry: Some(PathBuf::from("e.at")),
+            engine: vec!["vm".into()],
+            ..launch.clone()
+        };
+        assert!(host.command(&bad).unwrap_err().contains("非 ACE 车道"));
         // 清单缺失 → 接线失败具名拒。
         std::fs::remove_file(dir.join(CANDIDATE_MANIFEST)).unwrap();
         let err = AceHost::load().unwrap_err();
         assert!(err.contains("候选身份清单缺失"), "{err}");
-        // 非 ACE 引擎名 → 拒（旧 VM 名不得经本启动器）。
-        restore_env(TOOL_ENV, saved_tool);
-        restore_env("AUTO_OS_ACE_CANDIDATE_MANIFEST", saved_manifest);
-        let bad = Launch {
-            entry: Some(PathBuf::from("e.at")),
-            engine: vec!["vm".into()],
-            ..launch
-        };
-        assert!(host.command(&bad).unwrap_err().contains("非 ACE 车道"));
         let _ = std::fs::remove_dir_all(&dir);
     }
-
     #[test]
     fn p064_stamp_requires_tool_and_host() {
         let dir = scratch("stamp-missing");
