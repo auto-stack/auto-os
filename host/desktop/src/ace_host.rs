@@ -155,14 +155,15 @@ impl AceHost {
         let actual = blake3_file(&self.tool).map_err(|e| format!("工具二进制不可读：{e}"))?;
         if actual != self.tool_digest {
             return Err(format!(
-                "`{}` 身份失配：blake3 期望 {} 实得 {}（非同版候选，拒绝启动；不回退旧 VM）",
+                "`{}` 身份失配：blake3 期望 {} 实得 {}（清单 {}；非同版候选，拒绝启动；不回退旧 VM）",
                 self.tool.display(),
                 &self.tool_digest[..16.min(self.tool_digest.len())],
-                &actual[..16.min(actual.len())]
+                &actual[..16.min(actual.len())],
+                self.manifest.display()
             ));
         }
         let mut cmd = std::process::Command::new(&self.tool);
-        cmd.arg("--internal-vm-exec").arg(entry);
+        cmd.arg("--internal-vm-exec-ace").arg(entry);
         for engine in &launch.engine {
             cmd.env("AUTO_UI_ENGINE", engine);
         }
@@ -178,7 +179,6 @@ impl AceHost {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
-        cmd.stdin(std::process::Stdio::null());
         Ok(cmd)
     }
 }

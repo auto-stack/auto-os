@@ -108,7 +108,7 @@ fn run_desktop(
     timeout_ms: u32,
 ) -> std::process::Output {
     let group = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let mut keys: Vec<(&str, String)> = vec![
+    let keys: Vec<(&str, String)> = vec![
         ("AUTO_OS_ROOT", root.display().to_string()),
         (
             "AUTO_VM_STORAGE_FILE",
