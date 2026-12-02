@@ -5,7 +5,7 @@ feature_name: Autonix 默认软件基线与 Install 软件清单
 author: [Codex]
 created_at: 2026-12-02
 updated_at: 2026-12-02
-plan_revision: 1
+plan_revision: 2
 current_step: 0
 total_steps: 9
 supersedes_spec_components: [auto-os-distro/docs/specs/developer-defaults.md, auto-os-distro/docs/specs/iso-build.md]
@@ -18,14 +18,14 @@ affects: [auto-os-distro/software, auto-os-distro/modules, auto-os-distro/flake.
 
 ## 0. 变更摘要
 
-落实[软件设计r2](../design/08-software-installation.md)和[软件路线S0](../roadmaps/autonix-software-install.md)：从一份组合源装配Live/安装目标，补齐日常应用、中文输入和维护工具，导出可供后续Install消费的真实清单，并交付新预览ISO。
+落实[软件设计r3](../design/08-software-installation.md)和[软件路线S0](../roadmaps/autonix-software-install.md)：从一份组合源装配Live/安装目标，补齐日常应用、中文输入和维护工具，导出带搜索展示元数据的真实清单，供后续[089后台](089-install-nix-user-backend.md)及[090搜索/管理界面](090-install-launcher-and-manager.md)消费，并交付新预览ISO。
 
 本轮只建立实施合同，不实现代码或创建实施树。可写Install、用户profile适配、开发套件、Auto制品分发分别在S1～S3立项；本计划只读清单不等于应用商店。
 
 ## 1. 目标
 
 1. 新镜像安装后普通账户能联网、输入中英文、编辑文本、读图片/PDF、播放基础媒体、鼠标解压ZIP和维护系统。
-2. 同一清单决定预装能力、Live-only项和可选项分类；实际Nix配置、target-payload和目标软件清单可对账。
+2. 同一清单决定预装能力、Live-only项和可选项分类，并提供稳定id、title、summary、keywords/category、item_kind、来源/范围/支持状态；装配、导出、未来Install查询共享源，实际Nix配置和payload可对账。
 3. 提供普通用户可用的只读清单入口，显示实际包身份、来源、版本/输出路径、范围和Live/target角色，不冒充全机用户软件扫描器。
 4. 保留已有SSH/Neovim/Bash/nix-ld/VMware禁挂起与锁屏契约，新ISO的source/lock/SHA明确且旧产物、用户VM不被覆盖。
 
@@ -52,6 +52,8 @@ Auto生成器未交付前，Nix为唯一可执行组合源。JSON仅作自动生
 ### 授权与范围
 
 2026-12-02用户要求继续设计ISO/Install划分、规划Roadmap并做首个计划。本轮授权为设计/路线/计划，不执行代码、安装包、VM操作或ISO构建，不新开代理。后续明确执行本计划时再进入work，核资源/来源及独立测试目标；不能以本次规划视作已执行授权或验收。
+
+revision2授权：用户进一步确认“Launcher搜索安装为主、轻量管理页为辅”，要求更新设计/路线及首批计划。增加搜索展示元数据的单源消费合同，关联089后台与090界面；保持S0软件/安装/输入验收、9任务/10 AC、drafting0/9不变，不把GUI并入088或提前执行代码。
 
 本Plan在auto-os main由scripts/new-plan.sh autonix-software-baseline取号，取前.next-id=088、active/archive/archived最大087，经WSL flock串行后得到088、推进089。此前087占号/WIP保留，不纳入其正文或其他设计/研究。实施证据scope仅D:/autostack/plan-artifacts/plan-088/auto-os/，work时登记retention；当前未创建该scope或实施树。
 
@@ -91,7 +93,7 @@ T-01有界调查只在锁定COSMIC现成能力与上述补位中选择，记录�
 
 ### 5.2 单源、数据与执行路径
 
-清单至少包含id、能力/分类、provider、image_role（shared/live-only/optional）、scope、平台、Nix映射。导出记录实际求值版本/输出路径、source/lock身份及当前系统角色。optional与source availability不是installed状态；真实用户profile/外部安装留给S1回读。
+清单至少包含id、title、summary、keywords/category、item_kind（application/environment/system-component）、provider、image_role（shared/live-only/optional）、scope、平台、Nix映射及支持状态；同源输出供搜索和详情使用，不在UI再写包表。导出记录实际求值版本/输出路径、source/lock身份及当前角色。optional、目录支持或软件位于store中均不是用户installed状态；真实profile/外部安装由089回读。未知大小明确空缺，不生成假百分比/评分/营销字段。
 
 拟新增software/catalog.nix、必要解析辅助、modules/software-baseline.nix、modules/input-method.nix、scripts/test-software-catalog.py、docs/specs/software-baseline.md。T-01冻结实际文件，不要求建议路径全部建立；不在JSON和模块双写列表。
 
@@ -107,7 +109,7 @@ auto-os main只维护共享Plan及路线进度；distro canonical文档在其唯
 
 | delta_id | action | docs/specs target | before/after rule | rationale | AC |
 |---|---|---|---|---|---|
-| SD-01 | add | auto-os-distro/docs/specs/software-baseline.md | 无默认目录契约 → 分类单源、生成清单、只读入口、角色和实际功能边界 | ISO与未来Install共享输入 | AC-01～04/07 |
+| SD-01 | add | auto-os-distro/docs/specs/software-baseline.md | 无默认目录契约 → 分类/搜索元数据单源、生成清单、只读入口、角色/实际功能边界 | ISO与089/090共享输入，目录不冒充安装事实 | AC-01～04/07 |
 | SD-02 | modify | auto-os-distro/docs/specs/iso-build.md | 固定两模块payload → 新清单/模块完整源闭包及角色门 | 防止仅修Live、目标漏配置 | AC-02/03/06 |
 | SD-03 | modify | auto-os-distro/docs/specs/developer-defaults.md | 已有开发默认 → 加基础软件/中英文/无障碍默认，原策略保留 | 开箱可用并保留用户选择 | AC-04/05 |
 
@@ -119,7 +121,7 @@ auto-os main只维护共享Plan及路线进度；distro canonical文档在其唯
 
 | ID | AC / 实际入口 | 区分性输入与oracle | 覆盖边界 |
 |---|---|---|---|
-| V-01 | AC-01/02；导出与check-config | shared在Live/target一致；live-only不进target；可选SDK不在系统包；实际版本/路径对账 | 独立预备真实Nix JSON，不在测试内构建 |
+| V-01 | AC-01/02；导出与check-config | shared/角色/实际版本路径对账；可选SDK不预装；同一id的标题/关键词/类型跨Live/target及只读导出一致，缺id/必要搜索元数据拒绝 | 独立预备真实Nix JSON，不在测试内构建，不以optional伪装installed |
 | V-02 | AC-01/03/08；清单门 | 重复ID、未知Nix映射、缺必需能力、角色泄漏分别拒绝；恢复合法输入通过；shell失败传播 | 未知包在Nix求值报错，与JSON负例分开，不以mock替代可解析性 |
 | V-03 | AC-03；真实payload、原test-installer.py | 新增源/flake/lock字节一致、目标flake独立求值；锁定上游4条成功/失败路径保持 | mock OS不代替磁盘安装 |
 | V-04 | AC-02/05；预备system closure及只读CLI | 真vim/用户init、工具代表功能；清单可读、缺失/损坏拒绝、无网络/构建/profile修改 | 不只grep包名 |
@@ -134,7 +136,7 @@ auto-os main只维护共享Plan及路线进度；distro canonical文档在其唯
 
 | ID | owner_stage | 可观察结果 |
 |---|---|---|
-| AC-01 | work | 单源驱动装配/导出，ID唯一、分类正确；合法通过，错误映射/缺能力失败 |
+| AC-01 | work | 单源驱动装配/搜索元数据导出，ID唯一、类型/标题/关键词/角色/来源/范围正确一致；合法通过，重复ID/缺元数据/错误映射/缺能力失败；不把目录当安装状态 |
 | AC-02 | work | Live/target具备§5.1必需能力，无GNOME/KDE桌面；完整SDK/AI/容器/数据库不预装；只读入口可用且不隐式构建 |
 | AC-03 | work | 新增源完整进入payload且字节一致，目标flake独立求值，安装器成功/失败边界保留；target无Live权限/账户 |
 | AC-04 | work | 新ISO Live及从该ISO空盘安装、断ISO启动的目标逐项通过文件/媒体/中文输入/锁屏完整密码，不以配置或旧VM代替 |
@@ -152,7 +154,7 @@ auto-os main只维护共享Plan及路线进度；distro canonical文档在其唯
 - [ ] T-01 冻结映射、源码与空间预算（owner_stage: work；AC-01/02/06）
   - 核实际main/lock/唯一树；有界盘点COSMIC功能、补位/Fcitx路径及包/闭包/盘预算，确认独立空盘目标，不写未知VM。
 - [ ] T-02 建立清单与共享装配（owner_stage: work；依赖T-01；AC-01/02/05）
-  - 新增单源/必要模块，保留已有默认和用户配置边界，固定输入导出角色化清单。
+  - 新增单源/必要模块及搜索元数据，保留已有默认/用户边界；同一ID供装配、只读导出及未来搜索消费，不为界面复制包表。
 - [ ] T-03 打通只读入口与目标源闭包（owner_stage: work；依赖T-02；AC-02/03）
   - 接flake、/etc/autonix和只读命令，payload/目标flake含全部新引用，不伪造安装能力。
 - [ ] T-04 完成负例和实际配置/安装器门（owner_stage: work；依赖T-03；AC-01/03/05/08）
@@ -176,6 +178,12 @@ auto-os main只维护共享Plan及路线进度；distro canonical文档在其唯
 
 new阶段文档自检：设计/路线/本Plan共3文件、13条本地链接可解析；0～10编号章节齐全、9个唯一T-ID、10条具名AC、仅一份088与.next-id=089一致，pass，完整0.1631905s；git diff --check通过。此为文档检查，没有执行产品测试、编译或构建，不为§6的未来验证填PASS。
 
+### 2026-12-02 revision2衔接
+
+stage:new / revision:2 / outcome:pass / next:T-01。用户批准交互方向后新增§5.2展示字段及安装事实边界，刷新SD-01、V-01、AC-01和T-02，关联089/090。r1的new检查是历史记录；仍drafting0/9，无实现或运行PASS。Install独立原生搜索面板/轻量管理归090，Nix写操作归089，套件页归S2。
+
+本轮文档门pass：设计/路线/088～090共5文件、32本地链接及090设计锚点可解析，三Plan各9任务/10 AC、0～10章节、drafting0/9与唯一编号/next-id091一致；完整0.1570874s，git diff --check通过。无产品测试/编译/VM操作。
+
 ## 10. 待澄清事项
 
-无必须先询问用户的产品划分决策。未知的是T-01实际main/锁变化、查看器/Fcitx能力、空间和空盘预算，均有owner/关闭方法；不足即具名阻塞或明确修订，不把AC-04静默降为求值。后续Plan编号、完成日期和公开发布不预先指定。
+无必须先询问用户的产品划分决策。未知的是T-01实际main/锁变化、查看器/Fcitx能力、空间和空盘预算，均有owner/关闭方法；不足即具名阻塞或明确修订，不把AC-04静默降为求值。089/090已按本轮授权登记；S2～S4后续编号、完成日期和公开发布仍不预先指定。
