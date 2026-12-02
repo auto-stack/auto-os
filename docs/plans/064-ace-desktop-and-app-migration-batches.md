@@ -2,7 +2,7 @@
 plan_id: PLAN-064
 status: executing
 feature_name: ACE桌面宿主与全应用分批迁移
-plan_revision: 7
+plan_revision: 8
 author: [Codex]
 created_at: 2026-11-07
 updated_at: 2026-12-02
@@ -111,7 +111,7 @@ M2A-08 已签，`V-OS-WAVE-ENTRY` 的三波正式收据核验已齐。B-HOST-I �
 
 ### HOST：宿主与启动服务
 
-最小前置：L969/L970/L973/L978、980/STATE及所验NATIVE或WEB模式；RQ另需UI061–063/OS063适用正式接口。改面：host/desktop/src/main.rs、host/desktop/Cargo.toml、scripts/desktop.ps1、apps.manifest，UI注册表/session实现仍归980。替旧core执行依赖、host install hook/storage调用、App factory和daemon生命周期；launch=vm可保兼容名字，但dispatch须ACE。冻结源/候选SDK/host/协议版本，错二进制拒绝，失败不回退旧VM。
+最小前置：L969/L970/L973/L978、980/STATE及所验NATIVE或WEB模式；RQ另需UI061–063/OS063适用正式接口。改面：host/desktop/src/main.rs、host/desktop/Cargo.toml、scripts/desktop.ps1、apps.manifest，UI注册表/session实现仍归980。**r8 扩面（用户裁定 (b)，2026-12-02）**：桌面壳的 ACE 派发接缝由本计划在组内 auto-ui 树（`D:/autostack/.wt/os-064/auto-ui` @ `plan-064-dev`）直接实施，仓库集加入 auto-ui；改动限于该接缝——`apps.manifest` 新 `launch:"ace"` 的派发裁定臂、宿主注入的 ACE 启动器位、开机启动项、派发台账快照，停靠/聚焦/关闭复用既有原生槽位机制。注册表解析、既有 vm/native 两臂与 shell 业务不动。替旧core执行依赖、host install hook/storage调用、App factory和daemon生命周期；launch=vm可保兼容名字，但dispatch须ACE。冻结源/候选SDK/host/协议版本，错二进制拒绝，失败不回退旧VM。
 
 独立oracle：真desktop打开两个隔离App，不串store/焦点/任务；关闭重开、daemon重连、错版本拒绝，主题/pin/launch ID保持。HOST 用一个已支持的原 App 作 host fixture，App 批次随后消费通过的对应宿主。
 
@@ -417,7 +417,7 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 ### M2-B：全产品接管与完整收口
 
-本组HOST完整余量、各App和ASSEMBLY的产品实施按 §5 核对已签 M2A-08 和三波收据的正式来源，开工时验证实际选取的候选、源和 ABI，再核各 App 精确服务/库输入。先做 B-HOST-I，再按各批实际宿主与服务前置分组。
+本组HOST完整余量、各App和ASSEMBLY的产品实施按 §5 核对已签 M2A-08 和三波收据的正式来源，开工时验证实际选取的候选、源和 ABI，再核各 App 精确服务/库输入。先做 B-HOST-I，再按各批实际宿主与服务前置分组。B-HOST-I 的 auto-ui 侧改动按 §5 HOST 的 r8 扩面执行，与 OS 侧同一提交批、同批评审；auto-ui 组树须无他人写入。
 
 所有本组实现任务先核M2A-08已合入收据，再核本批§5前置；只读准备不充B执行结果。A接口变化须回能力owner修复并定向更新A收据，不静默沿用旧证据。
 
@@ -679,7 +679,9 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 
 **上游首错（责任方：auto-man / auto-ui 各自的锁，非本计划改面）。** 干净 master 组上 `desktop.ps1` 源模式的 `--locked` 两处失败：auto-man `Cargo.lock` 相对其源过期（`-p auto --features mpv-widget` 需 +138/−3：ACE 闭包包＋`iced_wgpu` 改指 fork），auto-ui `Cargo.lock` 同类（`auto-ui-tools --features auto-ui-runtime/mpv-widget` 需 +19/−1：`ace-session-host`、`auto-ace-session`）。处置：组内两棵 detached 兄弟树保留**本地**锁刷新（未提交；`plan-artifacts/plan-064/auto-os/index.md` 已登记，移除组树前还原）。此前「各工作区 `cargo metadata --locked` 通过」只覆盖无特性选择，未覆盖本情形——以本条为准。
 
-**真实桌面冒烟（注册面）。** 以候选 `ui-desktop.exe --apps-dir <主检出 apps>` 启动（CWD=组树，存储隔离到计划 scope，约 14s 后结束）：`[desktop-health] apps_dir_src=cli registry=28 desktop_visible=27 skip=no_pac_at:0 apps_empty=0 declared_exe_missing=auto-scape shell_pack=<组树>/shell(=resolved) auto_cli=<候选 auto.exe>`——**真实注册表扫描经同版候选成立**。随后启动在原生后端孵化处**具名失败**：`017-chat: service stdout ended before READY`（后端 exit 101）——Cargo `links` 冲突：App rust-workspace（主检出）解析到的 `auto-web` 与 `auto-lang-core`（工作树组）各带一份 `auto-web-contract`。即**混源候选被封闭拒绝**；真实桌面完整启动（含原生后端）要求 App 与框架整组同源——V-HOST 真实腿须在组内检出 App 子模块后进行。另：`[app-registry]` 的 manifest 条目解析相对 CWD（工作树组内子模块未检出，逐条 `has no pac.at` 跳过），与 `--apps-dir` 的健康扫描是两条解析路径。完整桌面窗口启动、App 激活与关闭回收在真实桌面壳内**未验证**。
+**真实桌面冒烟（注册面）。** 以候选 `ui-desktop.exe --apps-dir <主检出 apps>` 启动（CWD=组树，存储隔离到计划 scope，约 14s 后结束）：`[desktop-health] apps_dir_src=cli registry=28 desktop_visible=27 skip=no_pac_at:0 apps_empty=0 declared_exe_missing=auto-scape shell_pack=<组树>/shell(=resolved) auto_cli=<候选 auto.exe>`——**真实注册表扫描经同版候选成立**。随后启动在原生后端孵化处**具名失败**：`017-chat: service stdout ended before READY`（后端 exit 101）——Cargo `links` 冲突：App rust-workspace（主检出）解析到的 `auto-web` 与 `auto-lang-core`（工作树组）各带一份 `auto-web-contract`。即**混源候选被封闭拒绝**；真实桌面完整启动（含原生后端）要求 App 与框架整组同源——V-HOST 真实腿须在组内检出 App 子模块后进行。另：`[app-registry]` 的 manifest 条目解析相对 CWD（工作树组内子模块未检出，逐条 `has no pac.at` 跳过），与 `--apps-dir` 的健康扫描是两条解析路径。完整桌面窗口启动、App 激活与关闭回收在真实桌面壳内**未验证**。
+
+2026-12-02 stage: new | PLAN-064 r8 | outcome: pass（有界修订：改面与仓库集）| 授权：用户裁定「(b) 授权 064 直接改 auto-ui」| 范围：§5 HOST 改面加入 auto-ui 接缝（派发裁定臂/启动器注入位/开机启动/台账快照），§8 B 组同步，§10-1 关闭；目标、AC、阈值与依赖不变 | 设计取材（只读实读，pin ui 4977f40e）：真实桌面壳无 ACE 派发（`decide_native_launch` session.rs:4149；`launch_app` 的 vm 臂 :4439 走旧 VM）；原生槽位子系统可复用——`DesktopCommand::DockNative(ByPid)`（shell_state.rs:3481 `execute_dock_native`：按 pid 定位顶层窗→登记槽位→剥样式→几何→DockConfirmed）、槽位关闭发 `WM_CLOSE`（host.rs:5966）、聚焦 host.rs:6032、`request_host_exit`（renderer/subscriptions.rs:243）| next: work/B-HOST-I（auto-ui 组树建 `plan-064-dev` 后实施）。
 
 2026-11-12 本轮规划静态核验：32份合同原505任务ID/顺序/进度、全部旧AC/V/Spec-delta及原依赖/阶段/预算保留；新增128条V-DETAIL待实施验证，未生成任何测试源码。505处本地引用/围栏/0–10章节/原任务映射核对通过，跨四仓可达222份Plan的显式依赖无缺失/环。只证明规划结构与取材来源，不是旧VM/新ACE运行或独立产品review PASS；959–962归档和963r5未改。
 
@@ -707,6 +709,6 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 
 **2026-12-02 B-HOST-I 待裁定两项（详见 §9 当日 work 收据）。**
 
-1. **桌面壳的 ACE 派发接缝落在 auto-ui 仓，需定归属。** 真实桌面壳目前只能经旧 VM 接入 App；上游三波交付的是独立窗口车道。可选：(a) 由 UI 线立计划交付「ACE 子进程的桌面 broker 客户端方言＋宿主零 VM 占位接入」，064 只在 main.rs/desktop.ps1/apps.manifest 接线并等其正式来源；(b) 授权 064 作为跨仓计划在组内 auto-ui 树直接实施该接缝（须修订本计划改面与仓库集，auto-ui 需有对应 worktree/分支且无他人写入）；(c) B-HOST 先只做「独立窗口车道＋OS 窗口会话服务」（注册→稳定 ID 激活→真窗→关闭回收→错版本拒绝，App 以进程隔离满足双 App 隔离），虚拟窗内承载另议——这会改变 AC-HOST「真 desktop 打开两个隔离 App」的承载形态，属验收口径变更。未裁定前不实施 (b)(c)。
+1. **已裁定（用户 2026-12-02 选 (b)）**：接缝由本计划直接实施，改面与仓库集见 §5 HOST 的 r8 扩面；下列原选项留档。原问题：**桌面壳的 ACE 派发接缝落在 auto-ui 仓，需定归属。** 真实桌面壳目前只能经旧 VM 接入 App；上游三波交付的是独立窗口车道。可选：(a) 由 UI 线立计划交付「ACE 子进程的桌面 broker 客户端方言＋宿主零 VM 占位接入」，064 只在 main.rs/desktop.ps1/apps.manifest 接线并等其正式来源；(b) 授权 064 作为跨仓计划在组内 auto-ui 树直接实施该接缝（须修订本计划改面与仓库集，auto-ui 需有对应 worktree/分支且无他人写入）；(c) B-HOST 先只做「独立窗口车道＋OS 窗口会话服务」（注册→稳定 ID 激活→真窗→关闭回收→错版本拒绝，App 以进程隔离满足双 App 隔离），虚拟窗内承载另议——这会改变 AC-HOST「真 desktop 打开两个隔离 App」的承载形态，属验收口径变更。未裁定前不实施 (b)(c)。
 2. **磁盘（已解除）。** D 盘回到 85G 以上后已完成同版候选复验（见 §9 续收据）；单一 target 三产物共 12G。
 3. **上游锁过期（待转交 auto-man / auto-ui owner）。** 两仓 master 的 `Cargo.lock` 相对各自的源过期，干净 master 组上 `desktop.ps1` 源模式 `--locked` 失败。本计划以组内本地刷新继续；正式解除需各仓补提交锁。
