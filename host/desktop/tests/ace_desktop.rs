@@ -234,33 +234,6 @@ impl Drop for FakeHealthDaemon {
     }
 }
 
-struct EnvGuard(Vec<(String, Option<std::ffi::OsString>)>);
-
-impl EnvGuard {
-    fn set(keys: &[(&str, String)]) -> Self {
-        let saved = keys
-            .iter()
-            .map(|(key, value)| {
-                let old = std::env::var_os(key);
-                std::env::set_var(key, value);
-                (key.to_string(), old)
-            })
-            .collect();
-        Self(saved)
-    }
-}
-
-impl Drop for EnvGuard {
-    fn drop(&mut self) {
-        for (key, old) in &self.0 {
-            match old {
-                Some(value) => std::env::set_var(key, value),
-                None => std::env::remove_var(key),
-            }
-        }
-    }
-}
-
 struct RunOptions<'a> {
     launch: &'a str,
     activate: Option<&'a str>,
@@ -268,41 +241,35 @@ struct RunOptions<'a> {
     reopen: bool,
     engine: Option<&'a str>,
     config_path: Option<&'a Path>,
+    manifest_override: Option<&'a Path>,
     timeout_ms: u32,
 }
 
 fn run_desktop(root: &Path, evidence: &Path, opts: &RunOptions<'_>) -> std::process::Output {
     let group = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let mut keys: Vec<(&str, String)> = vec![
-        ("AUTO_OS_ROOT", root.display().to_string()),
-        (
-            "AUTO_VM_STORAGE_FILE",
-            root.join("storage.json").display().to_string(),
-        ),
-        ("AUTO_UI_ROOT", group.join("auto-ui").display().to_string()),
-        (
-            "AUTO_LANG_ROOT",
-            group.join("auto-lang").display().to_string(),
-        ),
-        (
-            "AUTO_MAN_ROOT",
-            group.join("auto-man").display().to_string(),
-        ),
-        ("AUTO_BIN", exe_dir().join("auto.exe").display().to_string()),
-        (
-            "AUTO_UI_TOOL_BIN",
-            exe_dir().join("auto-ui-tool.exe").display().to_string(),
-        ),
-        ("AUTO_OUTPROC_STDERR", "1".to_string()),
-    ];
-    if let Some(cfg) = opts.config_path {
-        keys.push(("AUTOOS_DESKTOP_CONFIG", cfg.display().to_string()));
-    }
-    let _guard = EnvGuard::set(&keys);
+    let default_cfg = root.join("desktop-config.at");
+    let cfg = opts.config_path.unwrap_or(&default_cfg);
     let mut cmd = Command::new(exe_dir().join("ui-desktop.exe"));
-    cmd.env_remove("AUTO_DESKTOP_RQHOST")
+    cmd.env("AUTO_OS_ROOT", root)
+        .env("AUTO_VM_STORAGE_FILE", root.join("storage.json"))
+        .env("AUTOOS_DESKTOP_CONFIG", cfg)
+        .env("AUTO_UI_ROOT", group.join("auto-ui"))
+        .env("AUTO_LANG_ROOT", group.join("auto-lang"))
+        .env("AUTO_MAN_ROOT", group.join("auto-man"))
+        .env("AUTO_BIN", exe_dir().join("auto.exe"))
+        .env("AUTO_UI_TOOL_BIN", exe_dir().join("auto-ui-tool.exe"))
+        .env("AUTO_OUTPROC_STDERR", "1")
+        .env_remove("AUTO_DESKTOP_RQHOST")
         .env_remove("AUTO_DESKTOP_HOLE")
         .env_remove("AUTO_OS_ACE_ENGINE");
+    match opts.manifest_override {
+        Some(manifest) => {
+            cmd.env("AUTO_OS_ACE_CANDIDATE_MANIFEST", manifest);
+        }
+        None => {
+            cmd.env_remove("AUTO_OS_ACE_CANDIDATE_MANIFEST");
+        }
+    }
     cmd.arg("--apps-dir")
         .arg(root.join("apps"))
         .arg("--ace-launch")
@@ -365,6 +332,7 @@ fn p064_real_desktop_two_ace_apps_dock_isolate_close_reclaim() {
             reopen: true,
             engine: None,
             config_path: Some(&config_path),
+            manifest_override: None,
             timeout_ms: 45_000,
         },
     );
@@ -457,6 +425,7 @@ fn p064_real_desktop_product_app_calculator_fixture() {
             reopen: false,
             engine: None,
             config_path: None,
+            manifest_override: None,
             timeout_ms: 45_000,
         },
     );
@@ -516,7 +485,6 @@ fn p064_real_desktop_tampered_candidate_is_refused() {
     value["artifacts"]["auto-ui-tool.exe"] = "0".repeat(64).into();
     let bad = root.join("bad-candidate.json");
     std::fs::write(&bad, value.to_string()).unwrap();
-    let _guard = EnvGuard::set(&[("AUTO_OS_ACE_CANDIDATE_MANIFEST", bad.display().to_string())]);
     let evidence_path = root.join("evidence.json");
     let out = run_desktop(
         &root,
@@ -528,6 +496,7 @@ fn p064_real_desktop_tampered_candidate_is_refused() {
             reopen: false,
             engine: None,
             config_path: None,
+            manifest_override: Some(&bad),
             timeout_ms: 2_500,
         },
     );
@@ -571,6 +540,7 @@ fn p064_real_desktop_invalid_engine_is_refused() {
             reopen: false,
             engine: Some("vm"),
             config_path: None,
+            manifest_override: None,
             timeout_ms: 2_500,
         },
     );
@@ -631,6 +601,7 @@ fn p064_real_desktop_candidate_script_rqhost_and_daemon() {
         .env("AUTO_OUTPROC_STDERR", "1")
         .env_remove("AUTO_DESKTOP_HOLE")
         .env_remove("AUTO_OS_ACE_ENGINE")
+        .env_remove("AUTO_OS_ACE_CANDIDATE_MANIFEST")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
