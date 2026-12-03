@@ -5,8 +5,8 @@ feature_name: ACE桌面宿主与全应用分批迁移
 plan_revision: 9
 author: [Codex]
 created_at: 2026-11-07
-updated_at: 2026-12-03
-current_step: 10
+updated_at: 2026-12-04
+current_step: 16
 total_steps: 103
 depends_on: [auto-lang/PLAN-959, auto-lang/PLAN-969, auto-lang/PLAN-970, auto-lang/PLAN-971, auto-lang/PLAN-973, auto-lang/PLAN-974, auto-lang/PLAN-975, auto-lang/PLAN-978, auto-lang/PLAN-980, auto-lang/PLAN-981, auto-lang/PLAN-982, auto-lang/PLAN-983, auto-os/PLAN-054, auto-os/PLAN-063]
 supersedes_spec_components: [docs/specs/shell/desktop-app-launch.md, docs/specs/apps/independent-repositories.md]
@@ -493,11 +493,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [x] **B-A11-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。 [✅ 2026-12-02 独立只读复审两轮通过（`pass` @ `auto-calc 6858886`）；已推送 `origin/main` 并合入 `auto-os` 组合 gitlink + `apps.manifest` `launch:"ace"`，子模块健康闸门全绿]
 
-- [ ] **B-A12-I｜M2-B｜owner_stage: work｜AC-A12**：在`D:/autostack/auto-clock`迁移012-clock工具/执行/配置接线；从`tests/t3_smoke.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A12-I｜M2-B｜owner_stage: work｜AC-A12**：在`D:/autostack/auto-clock`迁移012-clock工具/执行/配置接线；从`tests/t3_smoke.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A12-V｜M2-B｜owner_stage: work｜AC-A12**：执行V-A12原支持格：时间/计时启动暂停恢复，关闭窗口释放timer及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A12-V｜M2-B｜owner_stage: work｜AC-A12**：执行V-A12原支持格：时间/计时启动暂停恢复，关闭窗口释放timer及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A12-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A12-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [ ] **B-A13-I｜M2-B｜owner_stage: work｜AC-A13**：在`D:/autostack/auto-todo`迁移013-todo工具/执行/配置接线；从`tests/run_autotest.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1012,3 +1012,20 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
     - [auto-lang PLAN-1216](../../../auto-lang/docs/plans/1216-ace-os064-package-store-frontdoor-and-future.md)（15 项包面：`A01/A05/A06/A16/A17/A18/A25` Store 投影、`A04/A10/A13/A14/A26` 剩余前门语法、`A19/A23/A24` `future`/`.await`）。
     - **`auto-ui`**：`A02 (auto-musk)` `ace_source_prep.rs:2031-2035` 非 UTF-8 字符边界切片 panic（`t[..open]`/`pos + 1`）；`A03 (jade-garden)` 外部 `../../back/api.at`；`A28 (os-config)` `src/back/api.at: undeclared endpoint cfgField`（待核 `os-config` 后端端点声明）。
   - **阶段清理**：复筛完成后按 §5 例外再次清理 `.wt/os-064/*`（6/6 `wt-guard.ps1 clean`）及 `plan-artifacts/plan-064/auto-os/build`。
+
+### 2026-12-04 `auto-lang PLAN-1215` 归档、`auto-ui` (`4ec33ce6`) 伴随修复与 `B-A12 (012-clock)` 交付（`16/103`）
+
+- **上游修复落主**：
+  - [auto-lang PLAN-1215](../../../auto-lang/docs/plans/archive/1215-ace-os064-singlefile-av-and-runtime-quickwins.md) 已完成独立复审 `PASS`、合入并归档（`ce40ba0def`）：`A12` (`component_event_sessions.rs` 补 `TEXT_RUNTIME_CAPABILITY`)、`A08/A09` (`auto-source.at` 单文件 `for ... key:` + `age-view-entry-sep`)、`A22` (`resolve.rs` `is_age_state_slot`)、`A27` (`resolve.rs` `json.parse(Dyn)`)、`A30` (`fstr.rs` `desugar_backticks_age` + `frontdoor.rs`)。
+  - `auto-ui master` 伴随修复合入（`4ec33ce6`）：`ace_source_prep.rs` 修复 `A02` UTF-8 字符边界切片与 `A15` `view_fn_decls` 基址偏移（`view_fn_tests` 7/7）。
+- **已交付：`B-A12` · `012-clock` (`auto-clock @ bb8684d01ce415190ad6a050f385947478fb9aa5`)**：
+  - 产品源码 `src/front/app.at` 零改动；新增 `D:/autostack/auto-clock/tests/ace_acceptance.py` 并更新 `README.md`。
+  - 验收实证：`AUTO_UI_TOOL_BIN=.../auto-ui-tool.exe python -m unittest discover -s D:/autostack/auto-clock/tests -p ace_acceptance.py -v` -> **`Ran 4 tests in 22.639s` (`OK`)**（`engine == "av"`, `errors == []`，覆盖秒表 `SelectTab("stopwatch")`/走表/计圈/暂停冻结/重置、计时器、闹钟增删、世界时钟、表盘模式切换、独立会话隔离及 `AUTO_UI_ENGINE=vm` 拒绝反例）。
+  - 独立只读复审 `B-A12-R`（`research` subagent）：**`PASS`**（并独立复跑 `ace_acceptance.py` 4/4 in `28.276s` `OK`）。
+  - 真实桌面入口覆核：`scripts/desktop.ps1 -Track iced -CandidateDir .../build/debug` 存活 `>8s`（`ALIVE_8S=True`，`[desktop-health] registry=32 desktop_visible=31 skip=no_pac_at:0 apps_empty=0 orphan_icons=0`，日志存 `preserved/b-a12-desktop-smoke.log`）。
+  - OS 组合落地：`apps.manifest` `012-clock` 已切 `"launch": "ace"`，`apps/auto-clock` gitlink 已同步至 `bb8684d`（进度 `13/103` → `16/103`）。
+- **8 应用复筛与 `B-A22` 实测定责（转入 `PLAN-1216` 上游批处理）**：
+  - **`A22 (029-photo-gallery)`**：`Storage.` → `storage.` + 冷启空串保护后，`test_01`（扫描/坏图恢复/搜索/排序/查看器上下张）、`test_03`（主题/空与缺席目录恢复）、`test_04`（双实例隔离 + VM 拒绝）全绿；但 `test_02` 实测 `ToggleFav` 命中运行期陷阱 **`Trap { kind: DynTypeMismatch }`**（`app.at:730-731` `.photos[i].fav = !.photos[i].fav` / `flipped = .photos[i].fav`，已将 `auto-photos` WIP 暂存 `stash` 保持仓库干净，归上游 `auto-lang` 修复）。
+  - **其余前移次级阻塞**：`A08` (`expected expression, found ; @75239`)、`A09` (`verify.local-type: local l0 has text type str`)、`A15` (前移至 `NotesStore FpEditDraft` 无类型参数 — 并入 `PLAN-1216` Store 组)、`A27` (`donut_chart:86:36: the stdlib text method is not linked`)、`A30` (`downloads_store` `source.age.store-import: source.lex: unknown character \``)、`A02` (`source.use-rs.syntax: use.web`)。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r10 | round: 9 | from: upstream(PLAN-1215+auto-ui 4ec33ce6)→deliver(B-A12 auto-clock) | to: upstream(PLAN-1216+ToggleFav DynTypeMismatch+A08/A09/A27/A30) | status: executing 16/103 | outcome: b_a12_delivered_a22_togglefav_upstream | commit: auto-lang ce40ba0def / auto-ui 4ec33ce6 / auto-clock bb8684d / auto-os(B-A12) | next: execute auto-lang PLAN-1216 + ToggleFav DynTypeMismatch + A08/A09/A27/A30 fixes`
