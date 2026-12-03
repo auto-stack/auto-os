@@ -2,7 +2,7 @@
 plan_id: PLAN-064
 status: executing
 feature_name: ACE桌面宿主与全应用分批迁移
-plan_revision: 8
+plan_revision: 9
 author: [Codex]
 created_at: 2026-11-07
 updated_at: 2026-12-03
@@ -18,6 +18,8 @@ affects: [desktop-host, app-assembly, ace-migration]
 # [PLAN-064] ACE桌面宿主与全应用分批迁移
 
 ## 0. 变更摘要
+
+2026-12-03 r9：将 A04/A22/A23/A26/A27 共用的 ACE 桌面包分流修复交给 [AutoUI PLAN-146](../../../auto-ui/docs/plans/archived/146-os064-ace-desktop-package-entry.md)（已交付归档，`auto-ui master @ 5306915b`，五项原入口收据已回填见 §9）。本计划按逐项入口收据恢复五批 I/V/R，正式产品验收及组合交付仍在本计划。补 §5 的适用前置和 §10 的恢复顺序，进度仍为 10/103。
 
 2026-12-02 r7：按 985 的正式签发与接收记录更正 B 入口核验。三波收据均已成立，1068 继续接收各波并负责 M2-B 多后端总验。保留每个 OS 产品及桌面公共宿主的实际适用格验收。按当前登记追加 A29（AutoScape）与 A30（AutoGet）各 I/V/R，任务 97→103，T-01 的 1 项完成沿用。下一项为 B-HOST-I 的来源重钉和真实入口核验。
 
@@ -108,6 +110,8 @@ OS波开始先消费三波正式来源、源/SDK/ABI与实际后端选择；按 
 | `UI-W3-A2R` | [1074 归档](../../../auto-lang/docs/plans/archive/1074-autoui-w3-a2r.md)；[985 W3 接收](../../../auto-lang/docs/plans/985-ace-m2-certification.md) | 82 = 80 通 + 2 转出。`012-clock` 的 storage 桥和 `013-todo` 的本地服务授权按 [1172 归档附录](../../../auto-lang/docs/plans/archive/1172-ac-host-stateful-services.md) 的后续宿主线跟踪。 |
 
 M2A-08 已签，`V-OS-WAVE-ENTRY` 的三波正式收据核验已齐。B-HOST-I 在唯一组树 `D:/autostack/.wt/os-064/auto-os`（`plan-064-dev`）对齐当前 `main`，将还停在 980 fold#7 的兄弟树重钉到实际所用的已落主候选，核 SDK/stdlib/宿主/ABI、源指纹与公开调用。先用现有 `scripts/desktop.ps1` 确认实际来源，再按 V-HOST 走真实注册、激活、窗口和关闭。`012-clock`、`013-todo` 若声明依赖上表未交的 A2R 服务，A12/A13 的对应格在收到补证并实跑前保持待办。982 的 Iced CLI 多单元边界按 [D-982-01](../../../auto-lang/docs/plans/KNOWN-DEBT-AND-RISKS.md) 映射到实际走该入口的工程。某格遇阻时记录原入口、首错和责任方，其余满足各自前置的批次继续。全量 `V-OS-WAVE-FINAL` 仍验公共桌面三端、全部应用实际适用格与资源回收。
+
+**r9 · 五个 App 的恢复前置。** A04、A22、A23、A26、A27 消费 [AutoUI PLAN-146](../../../auto-ui/docs/plans/archived/146-os064-ace-desktop-package-entry.md) 的落主版本（`auto-ui master @ 5306915b`）与逐 App 的生产入口收据（已回填见 §9）。146 复用已经交付的 B-HOST 切片，负责桌面子会话分流、包准备及相应回归。B-A04、B-A22、B-A23、B-A26、B-A27 仍逐项按应验模式完成真实产品 I/V/R。包入口已修但业务仍有新首错的，只等该项相应 owner 的修复。其他批次沿自身恢复条件推进。 五项的当前安排见[五个 App 实施跟踪](#五个-app-实施跟踪)。
 
 ### HOST：宿主与启动服务
 
@@ -883,7 +887,7 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 
 | 归属桶 | App 列表 | 实际首错 / 阻塞事实 | 责任方与恢复条件 |
 |---|---|---|---|
-| **① 生产入口（6 项）** | `A04 auto-term`、`A22 029-photo-gallery`、`A23 031-paint`、`A26 027-file-manager`、`A27 024-charts` | 均仅 1 个 `src/front/*.at` + `src/back/api.at`，被 `run_vm.rs:117` `has_sibling_units` 误派到单文件 AV 车道（`use`/`verify.local-type`/`bare-tag`/`node slot`/`design`）；`A22` 另未走 `register_checked_photos` | **`auto-ui` (`auto-ui-tools/src/run_vm.rs`)**：将 `src/back/api.at` / `photo_root:` 工程纳入包面 `load_app` + `prepare_checked_back_topology` 后逐项重探（`A23` 若含 2D AC/A2R 触碰格另挂 `auto-ui/103`） |
+| **① 生产入口（5 项，入口缺陷已修）** | `A04 auto-term`、`A22 029-photo-gallery`、`A23 031-paint`、`A26 027-file-manager`、`A27 024-charts` | **[AutoUI PLAN-146](../../../auto-ui/docs/plans/archived/146-os064-ace-desktop-package-entry.md) 已落主（`auto-ui master @ 5306915b`）**：五项均已证实离开单文件车道、进入包准备并到达 `NodeDesktopBridge::load_app`（A22 `photo_registered=true`、A26 `file_access_granted=true`）；五项现各自止于独立包面编译/词法首错（A04 `expected fn, found widget`、A22 `no local named Storage`、A23 `no local named self`、A26 `escape \u expects {`、A27 `expected fn, found design`） | 按下方 **PLAN-146 回填五项入口收据**逐项跟进对应语言/源准备/App owner 修复后，OS-064 以 `auto-ui >= 5306915b` 重钉候选恢复各批 I/V/R（A23 的 Topdown2D AC/A2R 触碰扩展仅在实际适用时消费已归档 `auto-ui/103` `a3114d22`）。 |
 | **① 生产入口（续）** | `A03 jade-garden` | `source.age.back-api: missing back/api.at`（后端在外部 `../../back` 而非 `front/auto/src/back/api.at`） | **`auto-ui` / `auto-down`**：支持外部 `daemon` 契约解析或对齐 `jade-garden` 包布局后恢复 |
 | **② 编译 / 投影 / AV-Core（20 项）— 单文件 AV 车道（3 项）** | `A12 012-clock`、`A08 028-launcher`、`A09 039-syslog` | `A12`：`av-core/src/av.rs:4642` `entry argument #0 has kind str, param slot type 4 — admission violation`；`A08/A09`：`source.age.structure: expected spacer at the declared bare-tag slot` | **`auto-lang` (`av-core` / `ace-core`)**：单文件 AV 车道支持 `str` 参消息与裸标签槽（或开放单文件包面路由）后恢复 |
 | **② 编译 / 投影（续）— 包面 Store/模型/消息（6 项）** | `A01 kanban`、`A05 037-klondike`、`A06 036-tetris`、`A16 016-calendar`、`A18 018-book-reader`、`A19 023-realworld` | `A01/A18`：store→model 未声明字段绑定（`meta`/`last_import`）；`A05`：`.store.waste_card` 未入 store 声明；`A06`：`expected fn, found store`；`A16`：`a widget handler cannot return a value`；`A19`：`unknown widget message LoadPubs` | **`auto-lang` (`ace-core`) / `auto-ui-compiler`**：补齐包面 Store 字段/方法/跨单元消息投影后按批恢复（`A06` 2D 扩展格另可按需挂 `auto-ui/103`） |
@@ -903,15 +907,63 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 - **持久证据与 WIP 备份（清理构建目录时永久保留）**：
   - `D:/autostack/plan-artifacts/plan-064/preserved/`（32 文件，~547 KB）：含 `auto-man-main-checkout-lock-wip.txt`（275 KB）、`single-file-repro/` 最小复现夹具与证据 JSON、`a20-{seek_real4,eof_auto_next,corrupt_error}.json`、`a07-minesweeper.json`、`a29-scape.json`、`vos-a-min-*.json`、`desktop-boot-smoke.log`。
 - **计划清理对象**：移除 `D:/autostack/.wt/os-064/{auto-os,auto-ui,auto-lang,auto-man,auto-web,auto-down}` 6 棵工作树与空组目录，并删除可重建目录 `D:/autostack/plan-artifacts/plan-064/auto-os/build`（~31+ GiB）与 `D:/autostack/plan-artifacts/plan-064/auto-video/candidate`（~470 MB）。
-- **恢复续做步骤**：
-  1. 确认目标上游修复已落主（对照上表三分账恢复条件）；
-  2. 从各仓主线重建同组工作树 `D:/autostack/.wt/os-064/{auto-os,auto-ui,auto-lang,auto-man,auto-web,auto-down}`（`auto-os`/`auto-ui` 建/复用 `plan-064-dev`，其余 detached 对齐组锁）；
-  3. 预构建同版候选（`auto-ui-tool --features auto-ui-runtime/mpv-widget,ace-vue` + `ui-desktop` + `auto`）并以 `ui-desktop.exe --ace-stamp-candidate <bin>` 盖章；
-  4. 按批复验已解阻 App 并走 `work → 独立 review → 推产品仓 → 更 auto-os gitlink/manifest → check-app-submodules.ps1`；
-  5. 全部适用项通过后收口 `B-HOST-I/V/R` 余量与 `B-ASSEMBLY-I/V/R`。
+- **恢复续做步骤（r9）**：
+  1. 五项已接收 [AutoUI PLAN-146](../../../auto-ui/docs/plans/archived/146-os064-ace-desktop-package-entry.md) 的落主版本与原入口收据。按[五个 App 实施跟踪](#五个-app-实施跟踪)推进。A03 外置 daemon、编译/投影批次及 A29/A30 沿上表各自推进。
+  2. 有就绪批次时，从各仓主线重建同组工作树 `D:/autostack/.wt/os-064/{auto-os,auto-ui,auto-lang,auto-man,auto-web,auto-down}`（`auto-os`/`auto-ui` 建或复用 `plan-064-dev`，其余 detached 对齐组锁）。五项对齐 146 已验的 `auto-ui >= 5306915b`、SDK、ABI 和受影响依赖，复用前先核原产品源与 gitlink。
+  3. 预构建候选（`auto-ui-tool --features auto-ui-runtime/mpv-widget,ace-vue`、`ui-desktop`、`auto`），以 `ui-desktop.exe --ace-stamp-candidate <bin>` 盖章。按 `scripts/desktop.ps1 -Track iced -CandidateDir <bin>` 串行实跑正式桌面。优先验 A26，A22/A27 的适配和准备可并行，A23/A04 按各自上游核实情况接续。
+  4. 每个已解阻 App 按各自 I/V/R 做完原业务和适用格：实施 → 独立复核 → 推送独立产品仓 → 更新 OS gitlink/manifest → 运行 `check-app-submodules.ps1`。入口收据随产品证据引用。
+  5. 已就绪时推进 `B-HOST-I/V/R` 与 `B-PROOF-I/V/R` 余量。所有适用产品格齐全后关闭 `B-ASSEMBLY-I/V/R`，再按 §8 做整包复审、合入归档与清理。
 - **剩余任务**：`93/103`（`B-HOST-I/V/R` 整框余量、27 个剩余 App 各 I/V/R、`B-ASSEMBLY-I/V/R`；已完成 `10/103`：`T-01`、`B-A11-I/V/R`、`B-A07-I/V/R`、`B-A20-I/V/R`）。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r8 | round: 6 | from: work(A20-seam+B-A20-I/V)→review(auto-ui 3r PASS + B-A20-R 4r PASS)→merge(auto-ui+auto-video+auto-os) | to: pause(executing 10/103, phase cleanup exception) | status: executing 10/103 | outcome: pass | commit: auto-ui efdbe6c7 / auto-video d42318b / auto-os 0d2f33b | next: resume on upstream bucket fixes (production entry run_vm.rs / compiler projection / A29+A30)`
+
+### 2026-12-03 回填：AutoUI PLAN-146 交付与五项入口收据（AC-05 / T-07 交接）
+
+- **落主与规范身份**：
+  - 归档计划：[AutoUI PLAN-146](../../../auto-ui/docs/plans/archived/146-os064-ace-desktop-package-entry.md)（`r1`，7/7，`completion_kind: delivered`，Final Review R2 独立只读复核 **`PASS`**，0 P0 / 0 P1 / 0 P2）。
+  - `auto-ui master` 交付提交：**`5306915b5c427fa1c3d92c0d02157832fb981f61`**（线性 `--ff-only` 于 `ed7f9201` 之上；由复审提交 `2d70b2d561264d4f3cde394395e03cd8726ad841` 变基得来，首提交 `4d1fad50 → ae885ac8`，`git range-diff` 100% 补丁等价）。
+  - 规范增量：`auto-ui/docs/specs/runtime/ace-package-widgets.md`（sha256 `ec8335396dcded731a71ecd8daeb56a600bf36515414cd7287cc4c922446e9c1`，新增 `ACE desktop launcher package-lane routing (PLAN-146)`）。
+- **验证依赖组与盖章候选身份**：
+  - 同组只读依赖：`auto-lang @ 0d074d13ad28`、`auto-os @ 8cef8678f04b`、`auto-man @ fa216c277b89`、`auto-web @ 5d974063ba0d`、`auto-down @ ab065c6aa387`。
+  - 验证盖章候选（`ui-desktop.exe --ace-stamp-candidate`，清单 sha256 `052a1f3252012ed9`）：`auto-ui-tool.exe` blake3 `e7f9dc5fbba4fdb2b592aed37e334aaf35e0ba3e28339cdcb6d846310f4b4a0a`、`ui-desktop.exe` blake3 `c3e357c19971f8c6619f8de091bc777ab9ed5ec8bc99fc5aba3bc7a24bfbb37b`、`auto.exe` blake3 `b0af384614e155191046a1f8acc78104d441e0ad5285da75a21b93cbaa877b9e`。（PLAN-146 临时证据目录已按 2026-10-31 规则于合入删除；OS-064 恢复时从 `auto-ui >= 5306915b` 重建并盖章同版候选。）
+  - 正式桌面控制（V-04，`scripts/desktop.ps1 -Track iced -CandidateDir`）：两只覆盖本次分流变更的单前端受控包（`v01-back-only` + `v01-photo-only`）通过真子进程/真帧/停靠/激活/关闭回收/重开代际 2（`pass=true`、`AUTO_UI_ACE_ENTRY_TRACE` 1:1 关联 PID、0 孤儿）及 3 组负控（篡改候选清单、坏拓扑 `carrier-pigeon`、损坏 `pac.at`，零 `inproc` 回退、0 孤儿）；受影响门 `run_vm::` 13/13 (`ace-vue`) + 7/7 (default)、`package_images::plan146_package_images_tests` 1/1、`plan1135_photo_window` 2/2、`plan116_av_app_host` 5/5、`os-desktop --test ace_desktop` 5/5 全绿。
+- **五项原产品入口收据与恢复条件（“误派单文件车道”缺陷均已闭合，全部到达 `NodeDesktopBridge::load_app`；真实产品窗与完整 I/V/R 业务验收仍归 OS-064）**：
+
+| App | 冻结源/包身份（sha256 前16） | 旧单文件首错 → 修后已达阶段与宿主服务（`merged` / `split`） | 新独立首错与最小复现 | 责任方、恢复条件与重跑入口 |
+|---|---|---|---|---|
+| **A04 · `auto-term`** | clone `ed991dd1` / gitlink `6eb4613b`；`app.at` `f8ae8b9b047cb96c`、`pac.at` `60578399a299428b`、`api.at` `8023b8540697a7a1` | `source.unsupported: use` → `lane=package`、`reasons=["back_api"]`、拓扑准备通过进入 `load_app`（`photo_reg=false`） | `ace node desktop app lane: source.syntax: expected fn, found widget`；`auto-term/app/src/front/app.at:26-33` 裸 `use back.api` + `widget App` | `auto-lang` (`ace-core`) / `auto-ui-runtime` (`ace_source_prep`/`ace_back_api`)；修复后重跑 `AUTO_UI_ENGINE=ace auto-ui-tool.exe --internal-vm-exec-ace D:/autostack/auto-term/app/src/front/app.at`，再由 OS-064 恢复 `B-A04-I/V/R`（双终端 PTY 隔离/中文/resize/子进程退出） |
+| **A22 · `029-photo-gallery`** | clone=gitlink `7ce8bd25`；`app.at` `f790245058323ec9`、`pac.at` `fa5975413e79ef25`（`photo_root: ""`）、`api.at` `b320055020c01826` | `verify.local-type: str` → `lane=package`、`reasons=["back_api","photo_root"]`、拓扑与受检照片服务已接线（`photo_reg=true`，`app_id=checked-desktop`）进入 `load_app` | `ace node desktop app lane: source.undefined: app::app:444:43: no local named Storage in scope`；`auto-photos/src/front/app.at:444` 大写 `Storage.get("photo-gallery.favs")` | `auto-lang` (`ace-core`) / `auto-ui-runtime` (`ace_source_prep`) 或 OS-064 `B-A22-I`；修复后重跑 `AUTO_UI_ENGINE=ace AUTO_PHOTO_ROOT=<dir> auto-ui-tool.exe --internal-vm-exec-ace D:/autostack/auto-photos/src/front/app.at`，再由 OS-064 恢复 `B-A22-I/V/R`（相册扫描/缩放/坏图恢复/旧主题与同身份字节） |
+| **A23 · `031-paint`** | clone=gitlink `c49ef417`；`app.at` `b2b68debded1989f`、`pac.at` `d6e0f9fe746ba194`、`api.at` `d9a6f777c1958057` | `expected spacer at bare-tag slot` → `lane=package`、`reasons=["back_api"]`、拓扑准备通过进入 `load_app`（`photo_reg=false`） | `ace node desktop app lane: source.undefined: app::app:247:20: no local named self in scope`；`auto-paint/src/front/app.at:247` `while` 内 `if .palette[k] == .cur`（与 A21 同桶） | `auto-lang` (`ace-core` 包面 lowering/checker)；修复后重跑 `AUTO_UI_ENGINE=ace auto-ui-tool.exe --internal-vm-exec-ace D:/autostack/auto-paint/src/front/app.at`，再由 OS-064 恢复 `B-A23-I/V/R`（像素绘制/撤销/保存导出；2D AC/A2R 扩展按需消已归档 `auto-ui/103`） |
+| **A26 · `027-file-manager`** | clone=gitlink `e58488df`；`app.at` `d27ce0dddad41243`、`pac.at` `522a5693c7caaf21`、`api.at` `45bfbbb4e924482a` | `expected node at node slot` → `lane=package`、`reasons=["back_api"]`、拓扑准备通过并授出 `file-manager` 文件访问门（`file_access_granted=true`）进入 `load_app` | `ace node desktop app lane: text.invalid-escape: escape \u expects {`；`auto-explorer/src/front/app.at:1250` `if ch == "\u001f" {`（与 A10 同桶） | `auto-lang` (`ace-core` 词法) 或 OS-064 `B-A26-I`（后续原生目录 provider 按需消 `auto-lang/1190`）；修复后重跑 `AUTO_UI_ENGINE=ace AUTO_FILE_MANAGER_ROOT=<dir> auto-ui-tool.exe --internal-vm-exec-ace D:/autostack/auto-explorer/src/front/app.at`，再由 OS-064 恢复 `B-A26-I/V/R`（隔离目录读写/越权拒绝） |
+| **A27 · `024-charts`** | clone=gitlink `64c9db54`；`app.at` `f8ec84bc25d11707`、`pac.at` `e07054654b9883fd`、`api.at` `660bac7ccc97857b` | 单文件 `expected fn, found design` → `lane=package`、`reasons=["back_api"]`、拓扑准备通过进入 `load_app`（`photo_reg=false`） | `ace node desktop app lane: source.syntax: expected fn, found design`；`auto-charts/src/front/app.at:26-29` 模块顶层 `design { theme: "Auto" mode: "light" }` | `auto-lang` (`ace-core`) / `auto-ui-runtime` (`ace_source_prep` 顶层 `design`) 或 OS-064 `B-A27-I`；修复后重跑 `AUTO_UI_ENGINE=ace auto-ui-tool.exe --internal-vm-exec-ace D:/autostack/auto-charts/src/front/app.at`，再由 OS-064 恢复 `B-A27-I/V/R`（CSV 加载/系列切换/绘图与导出） |
+
+- **未完业务与归属界线**：五个产品的真实窗业务验收、产品仓回归与推送、`apps.manifest` / gitlink 切换、`check-app-submodules.ps1`、以及 `B-HOST` / `B-PROOF` / `B-ASSEMBLY` 余量继续全部归属 OS-064（进度仍为 `10/103`）。
+
+### 五个 App 实施跟踪
+
+以 [AutoUI 146 正式交付](../../../auto-ui/docs/plans/archived/146-os064-ace-desktop-package-entry.md) 的 `5306915b` 为共同入口基线。五个原入口均已通过包分流，实际首错与候选身份见上方交接收据。
+
+| 执行组 | 原批次 | 下一步 | 逐项验收与解阻归属 |
+|---|---|---|---|
+| 优先 | A26 AutoExplorer · `B-A26-I/V/R` | 将产品中两处 `\u001f` 改用表示同一标量的 `\u{1f}`，重钉后复验原入口。 | 用隔离目录验列举、复制、移动、重命名、越权拒绝及保留原文件。复现文件宿主缺口后再接 1190 对应切片。 |
+| 与 A26 并行 | A22 AutoPhotos · `B-A22-I/V/R` | 照片服务已接线，先核能否用现有受检存储入口承接大写 `Storage.get/set`。 | 验收藏跨重启、相册扫描切换、缩放与坏图恢复。现有入口无法保持持久化时交存储 owner。 |
+| 与 A26 并行 | A27 AutoCharts · `B-A27-I/V/R` | 模块顶层 `design` 被拒，先核现有主题声明能否保留独立启动浅色与桌面跟随宿主。 | 验主题、CSV、系列切换、绘图与导出。现有声明无法等价表达时交主题或包前门 owner。 |
+| 核实上游 | A23 AutoPaint · `B-A23-I/V/R` | `while` 内字段访问报 `no local named self`，与 A21 并列取最小例。 | 共因成立再交 AutoLang 共用修复。恢复后验像素、撤销和保存重开。适用 2D 扩展格消费已归档的 AutoUI 103。 |
+| 核实上游 | A04 AutoTerm · `B-A04-I/V/R` | `use back.api` 与 `widget App` 在包面触发 `expected fn, found widget`，先核 1190/T-05 对原入口的覆盖。 | 按剩余缺口交包导入或 PTY owner。恢复后验 PTY 输入输出、中文、resize、双终端隔离和退出。 |
+
+按 App 分别更新候选版本、首错、承接方和 I/V/R 收据。每项独立验收与交付，A26/A22/A27 沿现有产品批次推进。上游缺陷经复现定责后，再登记相应修复计划。
+
+**2026-12-03 UI-146 完工后 OS-064 独立复验实测（同组重建候选：`auto-ui @ 869f038c` 含 `5306915b` + `auto-lang @ ecbc878765` + `auto-os @ 8cef867`）：**
+- **五项包分流全确认**：`A04/A26/A22/A23/A27` 在 `AUTO_UI_ACE_ENTRY_TRACE` 下 5/5 进入 `lane=package` → `loader_entered`（`A26 file_access=true`、`A22 photo_reg=true`），UI-146 入口分流修复全部实证成立。
+- **沙盒副本穿透首错复验（零改动真实产品仓）**：证实 `A26/A22/A27/A04` 均非仅 App 侧表层语法问题，表层首错后方立即命中上游 `ace-core` 编译/类型/包面解析阻断，现阶段**五项均不可直接完成真实业务验收**：
+  - **A04 (`auto-term`)**：`lane=package` (`back_api`) → `source.syntax: expected fn, found widget`（沙盒去掉裸 `use back.api` 后仍同错）。
+  - **A26 (`027-file-manager`)**：`lane=package` (`back_api`, `file_access=true`) → 原首错 `text.invalid-escape: escape \u expects {`（`app.at:1250`）；沙盒将 `\uXXXX` 改为 `\u{XXXX}` 后立即命中 **`source.syntax: expected fn, found widget`**（与 A04/A17/A27 同桶）。
+  - **A22 (`029-photo-gallery`)**：`lane=package` (`back_api, photo_root`, `photo_reg=true`) → 原首错 `no local named Storage in scope`（`app.at:444,768`）；沙盒改为小写 `storage.get/set` 后立即命中 **`source.undefined: app::app:580:44: no builtin method 'lower' on receiver type Dyn in this profile`**（`p.title.lower().contains(ql)`）。
+  - **A23 (`031-paint`)**：`lane=package` (`back_api`) → **`source.undefined: app::app:247:20: no local named self in scope`**（`while` 内 `.palette[k] == .cur`，与 `A21` 同桶）。
+  - **A27 (`024-charts`)**：`lane=package` (`back_api`) → 原首错 `source.syntax: expected fn, found design`（顶层 `design {}`）；沙盒移入 `widget App` 后立即命中 **`source.syntax: module official::bar_chart: expected fn, found widget`**（参数化子部件 `widget BarChart(...)`，与 A04/A17/A26 同桶）。
+- **全分母 27 项同步复筛结论**：`auto-ui@869f038c + auto-lang@ecbc878765` 下尚无新增可直接交付的 App（`A12 012-clock` 启动 `rc=0` 但 `SelectTab("stopwatch")` 仍报 `av.rs:4642` `entry argument #0 has kind str, param slot type 4 — admission violation`；`A29 auto-scape` 独立 clone 已至 `a5be8bd` 但仍含他人 WIP；`A13 013-todo` 与 `A19 023-realworld` 已前移至 `future`/`.await` 新首错）。建议上游优先集中收口三条共用编译/投影阻塞：① 包面 `expected fn, found widget`（A04/A17/A26/A27 四应用共用）；② `while` 内 `self` 作用域丢失（A21/A23 共用）；③ `Dyn.lower()` 与 `Storage` 大小写兼容（A22）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r9 | round: 7 | from: verify(UI-146 post-merge re-screen A04/A26/A22/A23/A27 + 27-app census) | to: blocked_upstream(executing 10/103) | status: executing 10/103 | outcome: entry_verified_compiler_blocked | worktree: D:/autostack/.wt/os-064/auto-os | commit: auto-ui 869f038c / auto-lang ecbc878765 / auto-os(r9+verify) | next: upstream auto-lang/ace-core fixes for (1) expected-fn-found-widget (A04/A17/A26/A27), (2) while-self scope (A21/A23), (3) Dyn.lower()+Storage (A22)`
 
 4. **B-HOST-I 首成片待用户决定如何落主（2026-12-02）。** 成片在计划分支上：auto-os `plan-064-dev` @ **908f359**（908f359 ← f2514fe ← 24455ef ← e32e7d0 ← a7c0cb2，基于 main 7233348）；auto-ui `plan-064-dev` @ **755a4994**（755a4994 ← 68ff7648 ← d3c9086d ← aa42dffc ← 6f164218 ← 43715519，基于 master 4977f40e）。**四轮**独立复审：第 3 轮确认两处生产缺陷关闭；用户选 (a) 追加的第 4 轮只核测试隔离，又指出两处仅测试的问题（env 锁模块私有、台账守卫先清后锁），已修复（`755a4994`）并以复审人的复现组合压测 **600/600** 绿、会话派发组 200/200 绿——但**这份修复同样未再经独立复核**。work↔review 自动修复循环以三轮为限，我不再自行发起第 5 轮。
 
