@@ -547,11 +547,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [x] **B-A20-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A21-I｜M2-B｜owner_stage: work｜AC-A21**：在`D:/autostack/auto-music`迁移020-music-player工具/执行/配置接线；从`tests/test_020_vm.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A21-I｜M2-B｜owner_stage: work｜AC-A21**：在`D:/autostack/auto-music`迁移020-music-player工具/执行/配置接线；从`tests/test_020_vm.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A21-V｜M2-B｜owner_stage: work｜AC-A21**：执行V-A21原支持格：播放/暂停/切曲/seek，列表恢复与关闭音频资源及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A21-V｜M2-B｜owner_stage: work｜AC-A21**：执行V-A21原支持格：播放/暂停/切曲/seek，列表恢复与关闭音频资源及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A21-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A21-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [ ] **B-A22-I｜M2-B｜owner_stage: work｜AC-A22**：在`D:/autostack/auto-photos`迁移029-photo-gallery工具/执行/配置接线；从`tests/test_058_theme.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -969,3 +969,31 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 
 2026-12-02 stage: work（用户裁定 (b)：验收首切片，变基复验后合入）| outcome: **blocked（上游主线漂移，非本切片缺陷）** | 已完成：①两仓切片分别变基到当前主线（auto-ui `4977f40e→d12a0865`，6 提交无冲突；auto-os `7233348→167fc1e`，5 提交无冲突），逐文件差异行数与变基前完全一致（`session.rs` 500/0、`host.rs` 34/1、`run_vm.rs` 182/23 等），auto-os 五个文件 sha256 与变基前相同；②同组兄弟重钉当前主线（lang `48315da4a7`、down `335c04e`；web/man 未动），五个工作区 `--locked` 元数据一致；③组树那份 auto-ui 临时锁刷新已按裁定剥离（改用主线锁，`--locked` OK）。 | **阻塞**：变基后 `cargo check -p auto-ui-runtime` 报 `ace_a2r_guest.rs:1080` 缺 `ComponentEventProgram.scene_values`。归属已核清：该必填字段由 auto-lang **Plan 1102**（`44f02bda9f`，12-02）引入，auto-ui 侧尚未适配；`git log master..HEAD -- ace_a2r_guest.rs` = **0**（本切片未碰该文件），且在**纯 auto-ui master `d12a0865`** 上同一组 pin 复跑**同样报此错**——即两仓主线之间的既有接口漂移，与本切片无关，但使「变基后复验」无法进行。 | 复验结论（阻塞前可得的）：变基等价性成立；锁一致性成立；构建/测试/真实桌面腿因上述漂移**未能在变基后执行**（变基前的等价证据仍有效：os 缺省 31、ace-min 32＋2＋4、auto-ui 会话 22、tools 入口 4、真实桌面 e2e 2 passed）。 | next：需裁定漂移修复归属（见 §10）。可选：(a) 再做一轮只核测试隔离的独立复核，通过后按 owner 流程合入（auto-ui 先、auto-os 后，auto-os 落主需同时带上 a7c0cb2 的 iced 补丁与锁刷新）；(b) 用户直接验收并指示合入；(c) 暂不落主，继续在计划分支上做 B-HOST-I 余量，成片随更大批次一起合。合入前还须处理：auto-ui 组树的本地 `Cargo.lock` 刷新属上游锁过期，不随本成片提交；auto-os 与 auto-ui 两个主检出在此期间若已前移，需先变基并按受影响面重验。
 3. **上游锁过期（待转交 auto-man / auto-ui owner）。** 两仓 master 的 `Cargo.lock` 相对各自的源过期，干净 master 组上 `desktop.ps1` 源模式 `--locked` 失败。本计划以组内本地刷新继续；正式解除需各仓补提交锁。
+
+### 2026-12-03 `auto-lang PLAN-1206` 落主、7 应用复筛、`B-A21 (020-music-player)` 交付与阶段清理收据（`13/103`）
+
+- **上游编译器/绑定根因修复（`auto-lang PLAN-1206`，独立工作树 `lang-1206` 复审 `PASS` 后合入并归档）**：
+  - `auto-lang master` 交付提交：**`c00a5200cb`** → merge **`0fd4b42b5d`** → 归档 **`85d33b45ce`**（`D-1153-03` 已验证闭合；`ace-av` `plan1206` 2/2、`ace-core` 全量 conformance `1100 passed / 2 failed` 零新增失败，仅剩 `master` 既有 2 红）。
+  - `auto-ui master` 配套穷举匹配修复：**`ede32fe4`**（`ace_package_sfc.rs:601` 补 `ComponentStmt::Break/Continue` 臂）。
+- **重钉同组候选（`.wt/os-064/auto-lang @ 85d33b45ce` + `auto-ui @ ede32fe4` + `auto-man @ 574c3bf` + `auto-os @ 90e950f`）与盖章身份（`ace-candidate.json`）**：
+  - `auto-ui-tool.exe` blake3 `d4eef25900dc812b4669c2a8f9c9b333b21551c73a19b7a27169d67a14f6c442`
+  - `ui-desktop.exe` blake3 `c9524d00b42852baf1cbc29178c775b5399e93b11eb31e51153bf5fc9466e490`
+  - `auto.exe` blake3 `80ebd9f9fda8b3d8079035b87c53b042ad624c9665432ed8ea78b35c13e5507e`
+- **已交付：`B-A21` · `020-music-player` (`auto-music @ 60aa1a244a3176c6e861378281238e8a9d4c1688`)**：
+  - 根因定位：`auto-music/src/front/viewport.at` 残留 `w-0 h-0` 隐藏视口（缺失 `auto-lang @ 0fbe45984f` 的 `w-[1px] h-[1px]` 最小实体修复），被 `Container::draw` `bounds.intersection(viewport)` 裁掉导致 `mpv` 不启动；按原规范移植 `w-[1px] h-[1px]`（不加 `key: "media"` 以保持多实例隔离）后，`libmpv-2.dll` 音频解码/时长/进度/seek/暂停/切曲/销毁全通。
+  - 验收实证：`AUTO_UI_TOOL_BIN=.../auto-ui-tool.exe AUTO_MPV_LIB=D:/autostack/tools/mpv/libmpv-2.dll python -m unittest discover -s D:/autostack/auto-music/tests -p ace_acceptance.py -v` -> **`Ran 4 tests in 77.955s` (`OK`)**（含真实 PCM WAV 解码、seek、暂停、切曲、循环模式、损坏音频非致命恢复、空目录恢复、双实例隔离、`created == dropped` mpv 零泄漏、`AUTO_UI_ENGINE=vm` 拒绝反例）。
+  - 独立只读复审 `B-A21-R`（`research` subagent）：**`PASS`**（并独立复跑 `ace_acceptance.py` 4/4 in `113.063s` `OK`）。
+  - 真实桌面入口覆核：`scripts/desktop.ps1 -Track iced -CandidateDir .../build/debug` 存活 `>8s`（`ALIVE_8S=True`，`[desktop-health] registry=32 desktop_visible=31 skip=no_pac_at:0 apps_empty=0 orphan_icons=0`，日志已存 `preserved/b-a21-desktop-smoke.log`）。
+  - OS 组合落地：`apps.manifest` `020-music-player` 已切 `"launch": "ace"`，`apps/auto-music` gitlink 已同步至 `60aa1a24`，`check-app-submodules.ps1` `healthy`（`missing_pac_at=0`）。
+- **7 应用复筛后剩余二次上游阻塞（均以未改动或零副作用实测定责，等待对应 `auto-lang` 修复）**：
+  - **A22 (`029-photo-gallery`)**：`Dyn.lower()` 已解决；`Storage.get/set`（`app.at:444,768`）确认为产品侧旧大小写差异，但在本地验证改为小写 `storage.get/set` 后立即命中 **`verify widget runtime MIR in d_p3_appm3_app___age_p_hidden_runtime_handler_0_0: Invalid { code: "mir.use-after-move", message: "read of moved slot __age_s_0_photos (list source)" }`**（`auto-photos` 已回滚保持干净）。
+  - **A23 (`031-paint`)**：`while` 内 `.palette[k]` `self` 丢失（`app.at:247`）已解决；前移命中 **`source.type-mismatch: app::app:600:24: both operands of == must have the same type (future vs Str)`**。
+  - **A27 (`024-charts`)**：顶层 `design` 与 `bar_chart.at` `while ... break` 均已解决；前移命中 **`source.json-argument: app::app:133:29: json value primitive json.parse has no overload for (Dyn)`**。
+  - **A17 (`auto-chat`)**：前门语法与 `store.field = expr` / `[]Contact` 均已解决；前移命中 **`source.age.component-unsupported: model has no field store. Declare the store in the same package unit.`**（跨模块 `use auth_store` 未与单文件 `inline_stores` 合并）。
+  - **A26 (`027-file-manager`)**：测试替换 4 处 `\u001f`/`\u001e` → `\u{1f}`/`\u{1e}`（`app.at:1250,1262,2858,2860`）后仍命中 **`source.syntax: expected fn, found widget`**（`auto-explorer` 已回滚保持干净）。
+  - **A04 (`auto-term`)**：仍命中 **`source.syntax: expected fn, found widget`**（`auto-term/app/src/front/app.at` 内尚有其余 `expected fn, found widget` 前门缺口）。
+- **阶段清理收据（PLAN-064 §5 例外）**：
+  - 进度更新为 **`13/103`**（已完成：`T-01`、`B-A11-I/V/R`、`B-A07-I/V/R`、`B-A20-I/V/R`、`B-A21-I/V/R`；剩余 `90/103`）。
+  - 清理前已确认 `.wt/os-064/{auto-os,auto-ui,auto-lang,auto-man,auto-web,auto-down}` 6 棵工作树全部 `clean`、`ahead=0`、`wt-guard.ps1` 6/6 `clean`；移除 6 棵工作树与可重建构建目录 `D:/autostack/plan-artifacts/plan-064/auto-os/build`，关键桌面日志保留于 `D:/autostack/plan-artifacts/plan-064/preserved/b-a21-desktop-smoke.log`。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r10 | round: 8 | from: upstream(PLAN-1206 merge+archive)→verify(7-app rescreen)→deliver(B-A21 auto-music) | to: pause(executing 13/103, phase cleanup exception) | status: executing 13/103 | outcome: partial_delivery_remaining_upstream_blocked | commit: auto-lang 85d33b45ce / auto-ui ede32fe4 / auto-music 60aa1a24 / auto-os(B-A21+r10) | next: upstream auto-lang fixes for A22(mir.use-after-move), A23(future vs Str), A27(json.parse(Dyn)), A17(cross-unit store), A26/A04(expected fn, found widget)`
