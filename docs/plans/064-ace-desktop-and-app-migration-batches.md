@@ -997,3 +997,18 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - 清理前已确认 `.wt/os-064/{auto-os,auto-ui,auto-lang,auto-man,auto-web,auto-down}` 6 棵工作树全部 `clean`、`ahead=0`、`wt-guard.ps1` 6/6 `clean`；移除 6 棵工作树与可重建构建目录 `D:/autostack/plan-artifacts/plan-064/auto-os/build`，关键桌面日志保留于 `D:/autostack/plan-artifacts/plan-064/preserved/b-a21-desktop-smoke.log`。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r10 | round: 8 | from: upstream(PLAN-1206 merge+archive)→verify(7-app rescreen)→deliver(B-A21 auto-music) | to: pause(executing 13/103, phase cleanup exception) | status: executing 13/103 | outcome: partial_delivery_remaining_upstream_blocked | commit: auto-lang 85d33b45ce / auto-ui ede32fe4 / auto-music 60aa1a24 / auto-os(B-A21+r10) | next: upstream auto-lang fixes for A22(mir.use-after-move), A23(future vs Str), A27(json.parse(Dyn)), A17(cross-unit store), A26/A04(expected fn, found widget)`
+
+### 2026-12-03 `PLAN-1190` 落主后 26 App 全分母复筛与上游分账（`13/103`）
+
+- **复筛同组基线**：`auto-lang master @ 73e9777fdb`（含 `PLAN-1190` 与 `PLAN-1206`）、`auto-ui master @ 929bf947`（含 `PLAN-1190`）、`auto-os @ 43decea`、`auto-man @ 574c3bf`、`auto-web @ 5d97406`、`auto-down @ 680255b`。
+- **盖章候选身份（`ace-candidate.json`）**：`auto-ui-tool.exe` blake3 `18bbdc088e9777241e19d3c5c7ff44cc1d834e97dd835a932a640be96674b8c5`、`ui-desktop.exe` blake3 `be58af5cb3dcea0d830255682640eef97554acf7acccb22041e1151d4fc80559`、`auto.exe` blake3 `06727fbd6fbd2b8664cf8a75416c4097e0b900d9c76e02564c059d6b3b787f7b`。
+- **全分母 26 App 实测结论（`auto-ui-tool.exe --internal-vm-exec-ace`，`0` 项新增可立即交付）**：
+  - **前移 3 项**：`A14`（越过 `future` 字段读 → `map_view::map_view: expected fn, found widget`）、`A19`（越过未知消息 → `source.age.await: unawaited ~T`）、`A25`（越过 `view-escape` → `Store dependency filter_tree conflicts with an import in this widget`）。
+  - **`A12 (012-clock)`**：冷启 `rc=0 (engine=av)`，但 `SelectTab("stopwatch")` 探针仍报 `av.rs:4642` `entry argument #0 has kind str, param slot type 4 — admission violation`。
+  - **`A29 (auto-scape)`**：`rc=0 (engine=package)`，但 `D:/autostack/auto-scape` 仍含他人 WIP（`M docs/design/strategy/ase-m0-delivery-roadmap.md` + 3 个 `.obj`）且下载交接前置 `A30`。
+  - **临时副本探针（不脏真实产品仓）**：`A22`（`Storage` → `storage`）仍命中 `mir.use-after-move`（`__age_s_0_photos`）；`A26`（`\u001f`/`\u001e` → `\u{1f}`/`\u{1e}`）与 `A10`（`\u{XXXX}`）均命中 `source.syntax: expected fn, found widget`。
+  - **上游计划分账（已按仓立项 `drafting`）**：
+    - [auto-lang PLAN-1215](../../../auto-lang/docs/plans/1215-ace-os064-singlefile-av-and-runtime-quickwins.md)（7 项快赢：`A12` `av.rs:4642`、`A08/A09` bare-tag slot、`A15` single-file `view`、`A22` `mir.use-after-move`、`A27` `json.parse(Dyn)`、`A30` 反引号词法兼解 `A29` 交接）。
+    - [auto-lang PLAN-1216](../../../auto-lang/docs/plans/1216-ace-os064-package-store-frontdoor-and-future.md)（15 项包面：`A01/A05/A06/A16/A17/A18/A25` Store 投影、`A04/A10/A13/A14/A26` 剩余前门语法、`A19/A23/A24` `future`/`.await`）。
+    - **`auto-ui`**：`A02 (auto-musk)` `ace_source_prep.rs:2031-2035` 非 UTF-8 字符边界切片 panic（`t[..open]`/`pos + 1`）；`A03 (jade-garden)` 外部 `../../back/api.at`；`A28 (os-config)` `src/back/api.at: undeclared endpoint cfgField`（待核 `os-config` 后端端点声明）。
+  - **阶段清理**：复筛完成后按 §5 例外再次清理 `.wt/os-064/*`（6/6 `wt-guard.ps1 clean`）及 `plan-artifacts/plan-064/auto-os/build`。
