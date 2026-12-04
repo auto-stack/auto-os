@@ -499,11 +499,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [x] **B-A12-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A13-I｜M2-B｜owner_stage: work｜AC-A13**：在`D:/autostack/auto-todo`迁移013-todo工具/执行/配置接线；从`tests/run_autotest.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A13-I｜M2-B｜owner_stage: work｜AC-A13**：在`D:/autostack/auto-todo`迁移013-todo工具/执行/配置接线；从`tests/run_autotest.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A13-V｜M2-B｜owner_stage: work｜AC-A13**：执行V-A13原支持格：增改完成/删除、筛选与旧任务持久化重开及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A13-V｜M2-B｜owner_stage: work｜AC-A13**：执行V-A13原支持格：增改完成/删除、筛选与旧任务持久化重开及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A13-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A13-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [x] **B-A14-I｜M2-B｜owner_stage: work｜AC-A14**：在`D:/autostack/auto-weather`迁移014-weather工具/执行/配置接线；从`tests/vm_smoke.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1194,3 +1194,11 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - OS 组合落地：`apps.manifest` `016-calendar` 已切 `"launch": "ace"`，`apps/auto-calendar` gitlink 已同步至 `bdc7bd1`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `58/103` → `61/103`）。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r20 | round: 21 | from: upstream(PLAN-1216-W5k)→deliver(B-A16 auto-calendar) | to: deliver(B-A13 auto-todo) | status: executing 61/103 | outcome: b_a16_delivered | commit: auto-lang 7b40264d24 / auto-calendar bdc7bd1 / auto-os(B-A16) | next: deliver B-A13 (auto-todo) and probe A30`
+
+### 2026-12-05 `B-A13 (013-todo)` 交付（`64/103`）
+- **`B-A13 (013-todo / auto-todo @ 6539eb1)` 交付**：
+  - 独立仓 `D:/autostack/auto-todo`（`main @ 6539eb1`）：将 `TreeRow`/`BoardRow`/`ListRow` 移入 `src/front/types.at` 并清除重复后端镜像类型，解除 `workbench_store.at` ↔ `workbench_view.at` 模块环；`workbench_store.at` 补齐 `back.api` 契约类型与 `LinkDisplayRow`/`GitTreeRow` 导入及全部 `back.api` `.await`；`workbench_view.at` / `workbench_store.at` 以字段投影替换整元素列表绑定消除 `source.view-escape`；`src/back/{repository,db,work_items_fp,kanban_migrate,git_plans}.at` 归一 `fs_exists`、提前绑定 `sqlite.last_error()` / `fs_exists(...)`、内联 `json.encode(json.get_at(...))`；新增 `tests/ace_acceptance.py` 与 `README.md` ACE 验收条目。
+  - `python tests/ace_acceptance.py -v` **2/2 连续通过**（497.828s / 498.928s，4/4 `OK`：创建/选择/搜索/切视图/编辑打开/删除与重启持久化 + 双实例隔离、空输入与 `AUTO_TODO_FAULT=write_fail` 保旧、v1 旧库升级 `todos.db.v1.bak` 可读、`AUTO_UI_ENGINE=vm` 拒绝）；独立复审 `B-A13-R Reviewer`（`913ad002`）`PASS`。
+  - OS 组合落地：`apps.manifest` `013-todo` 已切 `"launch": "ace"`，`apps/auto-todo` gitlink 已同步至 `6539eb1`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `61/103` → `64/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r21 | round: 22 | from: deliver(B-A13 auto-todo) | to: plan(next_batch A30/A29/A28/A03/A26/A04/A10/A02) | status: executing 64/103 | outcome: b_a13_delivered | commit: auto-todo 6539eb1 / auto-os(B-A13) | next: plan next batch starting from A30`
