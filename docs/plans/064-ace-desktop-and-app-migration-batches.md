@@ -565,11 +565,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [x] **B-A23-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A24-I｜M2-B｜owner_stage: work｜AC-A24**：在`D:/autostack/auto-monitor`迁移025-sys-monitor工具/执行/配置接线；从`tests/package.json`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A24-I｜M2-B｜owner_stage: work｜AC-A24**：在`D:/autostack/auto-monitor`迁移025-sys-monitor工具/执行/配置接线；从`tests/package.json`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A24-V｜M2-B｜owner_stage: work｜AC-A24**：执行V-A24原支持格：真实采样刷新/图表，取消采样与两实例隔离及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A24-V｜M2-B｜owner_stage: work｜AC-A24**：执行V-A24原支持格：真实采样刷新/图表，取消采样与两实例隔离及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A24-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A24-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [ ] **B-A25-I｜M2-B｜owner_stage: work｜AC-A25**：在`D:/autostack/auto-database`迁移026-database工具/执行/配置接线；从`tests/basic`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1060,3 +1060,15 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - OS 组合落地：`apps.manifest` `031-paint` 已切 `"launch": "ace"`，`apps/auto-paint` gitlink 已同步至 `71dbc2d`，`check-app-submodules.ps1` `healthy`（进度 `19/103` → `22/103`）。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r10 | round: 11 | from: upstream(PLAN-1216-W1)→deliver(B-A23 auto-paint) | to: fix A24 stdlib text method link + PLAN-1216-W2 | status: executing 22/103 | outcome: b_a23_delivered | commit: auto-lang caa3f540e8 / auto-paint 71dbc2d / auto-os(B-A23) | next: fix A24 stdlib text method link and continue PLAN-1216 Wave 2`
+
+### 2026-12-04 `auto-lang PLAN-1216 Wave 2` 落主与 `B-A24 (025-sys-monitor)` 交付（`25/103`）
+
+- **上游 `PLAN-1216 Wave 2` 合入 `auto-lang master @ cc2df85662`**：
+  - 3 项零语法哈希变更修复经独立只读复审 `PASS` 后合入：`A24` `__std_text_compare` 包面按需接枝、`A09` `compile_component_scenario_with_initials` `str` profile、`A25` 目录包别名跨模块等价；`auto-ui-tool.exe` (`37a77714...`, `--features ace-vue`) 与 `ui-desktop.exe` (`b4a3ad03...`) 已重建盖章。
+- **已交付：`B-A24` · `025-sys-monitor` (`auto-monitor @ fd10025026752e8f9ba418089fe1cc07e420aa7a`)**：
+  - `src/front/sys_store.at:193,328` 按 `PLAN-1173` `.await` 合同迁移 `kill_process(.kill_target).await` 与 `system_snapshot().await`；新增 `D:/autostack/auto-monitor/tests/ace_acceptance.py` 并更新 `README.md`。
+  - 验收实证：`python -m unittest tests/ace_acceptance.py -v` **连续 2 次 4/4 `OK`**（76.735s / 94.596s）。
+  - 独立只读复审 `B-A24-R`（`research` subagent）：**`PASS`**（4/4 `OK` in 74.684s）。
+  - OS 组合落地：`apps.manifest` `025-sys-monitor` 已切 `"launch": "ace"`，`apps/auto-monitor` gitlink 已同步至 `fd10025`，`check-app-submodules.ps1` `healthy`（进度 `22/103` → `25/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r11 | round: 12 | from: upstream(PLAN-1216-W2)→deliver(B-A24 auto-monitor) | to: deliver(B-A09 auto-syslog, B-A05, B-A18, B-A25) | status: executing 25/103 | outcome: b_a24_delivered | commit: auto-lang cc2df85662 / auto-monitor fd10025 / auto-os(B-A24) | next: deliver B-A09 039-syslog`
