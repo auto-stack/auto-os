@@ -571,11 +571,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [x] **B-A24-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A25-I｜M2-B｜owner_stage: work｜AC-A25**：在`D:/autostack/auto-database`迁移026-database工具/执行/配置接线；从`tests/basic`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A25-I｜M2-B｜owner_stage: work｜AC-A25**：在`D:/autostack/auto-database`迁移026-database工具/执行/配置接线；从`tests/basic`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A25-V｜M2-B｜owner_stage: work｜AC-A25**：执行V-A25原支持格：隔离库schema/查询/事务、坏SQL回滚与旧连接配置及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A25-V｜M2-B｜owner_stage: work｜AC-A25**：执行V-A25原支持格：隔离库schema/查询/事务、坏SQL回滚与旧连接配置及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A25-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A25-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [ ] **B-A26-I｜M2-B｜owner_stage: work｜AC-A26**：在`D:/autostack/auto-explorer`迁移027-file-manager工具/执行/配置接线；从`tests/plan023_check.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1072,3 +1072,18 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - OS 组合落地：`apps.manifest` `025-sys-monitor` 已切 `"launch": "ace"`，`apps/auto-monitor` gitlink 已同步至 `fd10025`，`check-app-submodules.ps1` `healthy`（进度 `22/103` → `25/103`）。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r11 | round: 12 | from: upstream(PLAN-1216-W2)→deliver(B-A24 auto-monitor) | to: deliver(B-A09 auto-syslog, B-A05, B-A18, B-A25) | status: executing 25/103 | outcome: b_a24_delivered | commit: auto-lang cc2df85662 / auto-monitor fd10025 / auto-os(B-A24) | next: deliver B-A09 039-syslog`
+
+### 2026-12-04 `auto-lang PLAN-1216 Wave 3` 与 `auto-ui` 落主 + `B-A25 (026-database)` 交付（`28/103`）
+
+- **上游 `PLAN-1216 Wave 3` 合入 `auto-lang master @ b2b4fd3e3d`** + **`auto-ui master @ 8e8e0ce565`**：
+  - `auto-lang` 3 项零语法哈希变更修复经独立只读复审 `PASS` 后合入：`A09` 单文件组件 `HirDomain::Closures` AV lowering、`A18` `dynamic` 内建类型词、`A25` `age_package` Store 扁平记录元素克隆；`auto-ui` 修复无 `use { package: ... }` 根应用加载兄弟模块。`auto-ui-tool.exe` (`9c02553b...`, `--features ace-vue`) 与 `ui-desktop.exe` (`0b1ab54b...`) 已重建盖章。
+- **已交付：`B-A25` · `026-database` (`auto-database @ 57c37f93befad5d37c7eea9f2b62fdf001edf302`)**：
+  - `src/front/db_store.at` 8 处 `back.api` 调用按 `PLAN-1173` 迁移 `.await`；新增 `D:/autostack/auto-database/tests/ace_acceptance.py` 并更新 `README.md`。
+  - 验收实证：`python -m unittest tests/ace_acceptance.py -v` **连续 2 次 4/4 `OK`**（55.398s / 32.773s），覆盖真实临时 SQLite 打开（`/api/db/open`/`objects`/`columns`/`table_data`/`schema`/`indexes`）、只读 SQL 查询、写 SQL 拒绝、缺失库报错、双实例隔离与 `AUTO_UI_ENGINE=vm` 拒绝。
+  - 独立只读复审 `B-A25-R`（`research` subagent）：**`PASS`**（4/4 `OK` in 45.831s）。
+  - OS 组合落地：`apps.manifest` `026-database` 已切 `"launch": "ace"`，`apps/auto-database` gitlink 已同步至 `57c37f9`，`check-app-submodules.ps1` `healthy`（进度 `25/103` → `28/103`）。
+- **下轮 Wave 4 待收口阻塞（实测收窄）**：
+  - `A09` (`039-syslog`)：冷启动与视图已过，`on` 中自调用 `.Rebuild()` 被单文件事件道记为 `body_foreign`（与 `A08` 同根因）。
+  - `A05` (`037-klondike`)：入口已进 `components.card_face` 检查；`A18` (`018-book-reader`)：已跨过 `dynamic`，停在 `libview.at:22496` `unknown type Map`。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r12 | round: 13 | from: upstream(PLAN-1216-W3,auto-ui)→deliver(B-A25 auto-database) | to: plan(PLAN-1216-W4) | status: executing 28/103 | outcome: b_a25_delivered | commit: auto-lang b2b4fd3e3d / auto-ui 8e8e0ce565 / auto-database 57c37f9 / auto-os(B-A25) | next: plan PLAN-1216 Wave 4 for A08/A09 self-calls, A18 Map, A05 card_face, and remaining apps`
