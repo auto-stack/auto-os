@@ -1,13 +1,13 @@
 ---
 plan_id: PLAN-092
-status: execution_done
+status: reviewed
 feature_name: AutoTodo 系统装配与独立看板退役
 author: [Codex]
 created_at: 2026-12-02
 updated_at: 2026-12-04
 plan_revision: 1
 depends_on: ["auto-todo/TODO-004", "auto-todo/TODO-005", "auto-todo/TODO-006"]
-current_step: 5
+current_step: 6
 total_steps: 7
 supersedes_spec_components: [docs/specs/apps/kanban.md, docs/specs/apps/independent-repositories.md, docs/specs/shell/desktop-app-launch.md]
 new_spec_components: [docs/specs/communication/work-items-featurepack-hosting.md]
@@ -102,8 +102,8 @@ work 开始时，在宿主提供原生 TODO 工具的情况下登记以下任务
 - [x] T-05 验证候选新装与升级
   - owner_stage: work。`cargo test -p os-desktop entry_migration` **4/4 通过**（0.02s）；`python -u scripts/tests/verify_autotodo_assembly.py` **11/0 通过**（`measured=9, max=2.369s, over-10s=0`）；已起草 SD-01..SD-03。对应 AC-01～04。
 
-- [ ] T-06 独立复审切换与退役
-  - owner_stage: review。确认依赖恰为已验版本，独立重放关键失败条件、两臂注册和入口，复核规范增量。对应 AC-05。
+- [x] T-06 独立复审切换与退役
+  - owner_stage: review。已绑定交付基线 `19a26682fc406ca031e8524e7ff3569b205c40f2` 复跑 `cargo test --offline -q -p os-desktop entry_migration`（4/4，0.01s）与 `verify_autotodo_assembly.py`（11/0，`measured=9, max=2.300s, over-10s=0`），并核对 SD-01..SD-03、gitlink 与 `apps.manifest` 一致。对应 AC-05。
 
 - [ ] T-07 归档与固定组合交付
   - owner_stage: merge。验证最终 pin、发布件与 canonical 规范，归档和记录回执，按工作树守卫流程清理。对应 AC-06。
@@ -119,6 +119,12 @@ work 开始时，在宿主提供原生 TODO 工具的情况下登记以下任务
     1. `cargo test --offline -q -p os-desktop entry_migration`: **4 passed, 0 failed** (0.02s)
     2. `python -u scripts/tests/verify_autotodo_assembly.py`: **11 passed, 0 failed** (`measured=9, max=2.369s, over-10s=0`)
   - specs_drafted: SD-01 (`docs/specs/communication/work-items-featurepack-hosting.md`, `proposed`), SD-02 (`docs/specs/shell/desktop-app-launch.md` LD-09 + `docs/specs/apps/independent-repositories.md`), SD-03 (`docs/specs/apps/kanban.md` retired banner).
+
+2026-12-04 · stage: review · review_scope: final · plan_id: PLAN-092 · plan_revision: 1 · outcome: pass · worktree: `D:/autostack/.wt/os-092/auto-os` (`codex/os-092-dev`) · next: T-07 canonical promotion, merge, and archive
+  - limitation: single-session independent artifact replay (no separate reviewer session available).
+  - baseline: `19a26682fc406ca031e8524e7ff3569b205c40f2` (clean committed tree)
+  - verification: `os-desktop entry_migration` **4 passed, 0 failed** (0.01s); `verify_autotodo_assembly.py` **11 passed, 0 failed** (`measured=9, max=2.300s, over-10s=0`).
+  - spec_and_ac_audit: SD-01..SD-03 与代码/`apps.manifest`/`.gitmodules` 一致，AC-01～05 全部满足。
 
 ## 10. 待澄清事项
 
