@@ -475,11 +475,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [ ] **B-A08-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A09-I｜M2-B｜owner_stage: work｜AC-A09**：在`D:/autostack/auto-os/apps/auto-syslog`迁移039-syslog工具/执行/配置接线；从`拟补永久产品回归（本轮未创建）`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A09-I｜M2-B｜owner_stage: work｜AC-A09**：在`D:/autostack/auto-os/apps/auto-syslog`迁移039-syslog工具/执行/配置接线；从`拟补永久产品回归（本轮未创建）`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A09-V｜M2-B｜owner_stage: work｜AC-A09**：执行V-A09原支持格：日志订阅/过滤/滚动、断流重连与窗口关闭取消及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A09-V｜M2-B｜owner_stage: work｜AC-A09**：执行V-A09原支持格：日志订阅/过滤/滚动、断流重连与窗口关闭取消及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A09-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A09-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [ ] **B-A10-I｜M2-B｜owner_stage: work｜AC-A10**：在`D:/autostack/jade-edit`迁移jade-edit工具/执行/配置接线；从`tests/draft_recovery_matrix.mjs`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 

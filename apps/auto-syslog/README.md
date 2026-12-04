@@ -38,6 +38,7 @@ cd apps/039-syslog && auto run
 
 ```sh
 cd tests && python desktop_mcp.py   # VM 轨 MCP 冒烟（注入→Rebuild→过滤断言）
+python -m unittest tests/ace_acceptance.py -v   # ACE 验收（PLAN-064 / B-A09）
 ```
 
 ## 主题（auto-os/PLAN-057 接入）
