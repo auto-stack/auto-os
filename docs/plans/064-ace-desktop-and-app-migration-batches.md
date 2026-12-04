@@ -6,7 +6,7 @@ plan_revision: 9
 author: [Codex]
 created_at: 2026-11-07
 updated_at: 2026-12-04
-current_step: 16
+current_step: 19
 total_steps: 103
 depends_on: [auto-lang/PLAN-959, auto-lang/PLAN-969, auto-lang/PLAN-970, auto-lang/PLAN-971, auto-lang/PLAN-973, auto-lang/PLAN-974, auto-lang/PLAN-975, auto-lang/PLAN-978, auto-lang/PLAN-980, auto-lang/PLAN-981, auto-lang/PLAN-982, auto-lang/PLAN-983, auto-os/PLAN-054, auto-os/PLAN-063]
 supersedes_spec_components: [docs/specs/shell/desktop-app-launch.md, docs/specs/apps/independent-repositories.md]
@@ -553,11 +553,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [x] **B-A21-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A22-I｜M2-B｜owner_stage: work｜AC-A22**：在`D:/autostack/auto-photos`迁移029-photo-gallery工具/执行/配置接线；从`tests/test_058_theme.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A22-I｜M2-B｜owner_stage: work｜AC-A22**：在`D:/autostack/auto-photos`迁移029-photo-gallery工具/执行/配置接线；从`tests/test_058_theme.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A22-V｜M2-B｜owner_stage: work｜AC-A22**：执行V-A22原支持格：目录图片装载/切换/缩放、坏图恢复与旧主题数据及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A22-V｜M2-B｜owner_stage: work｜AC-A22**：执行V-A22原支持格：目录图片装载/切换/缩放、坏图恢复与旧主题数据及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A22-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A22-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [ ] **B-A23-I｜M2-B｜owner_stage: work｜AC-A23**：在`D:/autostack/auto-paint`迁移031-paint工具/执行/配置接线；从`tests/basic`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1029,3 +1029,21 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - **其余前移次级阻塞**：`A08` (`expected expression, found ; @75239`)、`A09` (`verify.local-type: local l0 has text type str`)、`A15` (前移至 `NotesStore FpEditDraft` 无类型参数 — 并入 `PLAN-1216` Store 组)、`A27` (`donut_chart:86:36: the stdlib text method is not linked`)、`A30` (`downloads_store` `source.age.store-import: source.lex: unknown character \``)、`A02` (`source.use-rs.syntax: use.web`)。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r10 | round: 9 | from: upstream(PLAN-1215+auto-ui 4ec33ce6)→deliver(B-A12 auto-clock) | to: upstream(PLAN-1216+ToggleFav DynTypeMismatch+A08/A09/A27/A30) | status: executing 16/103 | outcome: b_a12_delivered_a22_togglefav_upstream | commit: auto-lang ce40ba0def / auto-ui 4ec33ce6 / auto-clock bb8684d / auto-os(B-A12) | next: execute auto-lang PLAN-1216 + ToggleFav DynTypeMismatch + A08/A09/A27/A30 fixes`
+
+### 2026-12-04 `auto-lang PLAN-1221` 落主归档与 `B-A22 (029-photo-gallery)` 交付（`19/103`）
+
+- **上游修复落主**：
+  - [auto-lang PLAN-1221](../../../auto-lang/docs/plans/archive/1221-ace-os064-dyn-place-assign-and-quick-frontdoor.md) 独立只读复审 `PASS`，合入 `auto-lang master @ 41b0434f0f` 并归档于 **`f37bc12e00`**（修复 5 项根因：`A22 ToggleFav` `age-index-field-tail` 投影与 `Dyn` `PlaceAssign` 解包 coercion、`A30 downloads_store` 反引号脱糖、`A27 donut_chart` `.find()` 链接、`A09` 事件 profile、`A08` `;` 空值）。
+  - 候选二进制基于 `auto-lang @ f37bc12e00`、`auto-ui @ 9b2c1d21`、`auto-os @ 547b75a3` 重建并重盖章（`ace-candidate.json`：`auto-ui-tool.exe` `66cfdfeff3fc132f29450ed3828dc7aeb2342a22a33e54b39b56f71fd85d82aa`、`ui-desktop.exe` `fa1b5695ad8a0701dae3a1292c1b6b605602adf15d14a06dc09e05f5dbecd4f9`、`auto.exe` `9679b77976b23af4a7ac760c014a28d6c8b351287cca92ccc3e53275a6a31639`）。
+- **已交付：`B-A22` · `029-photo-gallery` (`auto-photos @ d9b0b96bb6161eda4783b175b2e552945157d3cf`)**：
+  - `src/front/app.at` 最小适配 `storage.get`/`storage.set` 与空串保护；新增 `D:/autostack/auto-photos/tests/ace_acceptance.py` 并更新 `README.md`。
+  - 验收实证：`AUTO_UI_TOOL_BIN=.../auto-ui-tool.exe python -m unittest discover -s D:/autostack/auto-photos/tests -p ace_acceptance.py -v` **连续 3 次 4/4 `OK`**（~39-41s/轮，覆盖目录扫描/坏图恢复/搜索排序/查看器上下张/收藏与相册切换/子目录 `NavigateDir` + `GoUp`/暗色主题开关/空与缺席目录恢复/双实例隔离与 `AUTO_UI_ENGINE=vm` 拒绝）。
+  - 独立只读复审 `B-A22-R`（`research` subagent）：**`PASS`**（连续 2 轮 4/4 `OK`，39.049s / 43.357s）。
+  - 真实桌面入口覆核：`scripts/desktop.ps1 -Track iced -CandidateDir .../build/debug` 存活 `>=10s`（`ALIVE_10S=True`，日志存 `preserved/b-a22-desktop-smoke.log`）。
+  - OS 组合落地：`apps.manifest` `029-photo-gallery` 已切 `"launch": "ace"`，`apps/auto-photos` gitlink 已同步至 `d9b0b96`，`check-app-submodules.ps1` `healthy`（进度 `16/103` → `19/103`）。
+- **PLAN-1221 后全量复筛摘要**：
+  - `A01 auto-kanban` 已被外部 `PLAN-092 @ 547b75a` 退役并入 `AutoTodo` Work Items 服务。
+  - `A29 auto-scape` 在新候选上已可启动（`engine=package, errs=0`），待外部 WIP 与 `A30` 下载交接。
+  - `A27` 前移至 `donut_chart:163:27`（`no builtin method replace on receiver type Dyn`）；其余 `A02/A03/A04/A05/A06/A08/A09/A10/A13/A14/A15/A16/A17/A18/A19/A23/A24/A25/A26/A28/A30` 转入 `auto-lang PLAN-1216` 及对应后续批处理。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r10 | round: 10 | from: upstream(PLAN-1221)→deliver(B-A22 auto-photos) | to: upstream(PLAN-1216 diagnostics + fixes) | status: executing 19/103 | outcome: b_a22_delivered | commit: auto-lang f37bc12e00 / auto-photos d9b0b96 / auto-os(B-A22) | next: create .wt/lang-1216 and collect PLAN-1216 minimal diagnostics`
