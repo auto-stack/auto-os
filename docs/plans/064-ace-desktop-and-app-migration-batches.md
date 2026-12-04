@@ -517,11 +517,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [x] **B-A15-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A16-I｜M2-B｜owner_stage: work｜AC-A16**：在`D:/autostack/auto-calendar`迁移016-calendar工具/执行/配置接线；从`tests/basic`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A16-I｜M2-B｜owner_stage: work｜AC-A16**：在`D:/autostack/auto-calendar`迁移016-calendar工具/执行/配置接线；从`tests/basic`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A16-V｜M2-B｜owner_stage: work｜AC-A16**：执行V-A16原支持格：跨月/闰日、事件增改删除与持久化恢复及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A16-V｜M2-B｜owner_stage: work｜AC-A16**：执行V-A16原支持格：跨月/闰日、事件增改删除与持久化恢复及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A16-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A16-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [x] **B-A17-I｜M2-B｜owner_stage: work｜AC-A17**：在`D:/autostack/auto-chat`迁移017-chat工具/执行/配置接线；从`tests/acceptance.atd`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1183,3 +1183,14 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - OS 组合落地：`apps.manifest` `015-notes` 已切 `"launch": "ace"`，`apps/auto-notes` gitlink 已同步至 `9984014`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `55/103` → `58/103`）。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r19 | round: 20 | from: upstream(PLAN-1216-W5h..5j+auto-ui@6f432a5a)→deliver(B-A15 auto-notes) | to: plan(next_batch A29/A30/A28/A03/A04/A10/A26/A02) | status: executing 58/103 | outcome: b_a15_delivered | commit: auto-lang 700e25011f / auto-ui 6f432a5a / auto-notes 9984014 / auto-os(B-A15) | next: plan next batch of remaining 10 apps`
+
+### 2026-12-05 `auto-lang PLAN-1216 Wave 5k` + `B-A16 (016-calendar)` 交付（`61/103`）
+- **上游 `auto-lang` (`PLAN-1216 Wave 5k`, `5004a5c66c` -> `master @ 7b40264d24`)**：
+  - `hir_adapter.rs` 新增 `MirType::Char` 的 `Eq`/`Ne` MIR 降级（`CharToCodepoint` -> `BinOp::EqI32`/`NeI32`），`text_semantics.rs` 新增 `char_eq_and_ne_compile_and_evaluate`；`ace-av` `text_semantics` 与 `ace-lowering` 9/9 全绿、`ace-core --test conformance` `1165 passed; 2 failed`（仅 2 条基线）；独立复审 `0af5782d` `PASS`。
+  - 候选二进制重建并刷新 `ace-candidate.json`（`auto_lang_rev = 7b40264d24`、`auto-ui-tool.exe = 9ca0df67...`、`ui-desktop.exe = ad83d260...`）。
+- **`B-A16 (016-calendar / auto-calendar @ bdc7bd1)` 交付**：
+  - 独立仓 `D:/autostack/auto-calendar`（`main @ bdc7bd1`）：`src/front/calendar_store.at` 改为直接从 `back.api` 导入 `CalWorkItemView`；`src/back/repository.at` 归一 `fs_exists`/`fs_mkdir`；`src/back/db.at` 将 struct 字面量与嵌套参数中的跨模块 `repository.*` 调用提前绑定为局部变量并内联 `json.encode(json.get_at(...))`；新增 `tests/ace_acceptance.py` 与 `README.md` ACE 验收条目。
+  - `python tests/ace_acceptance.py -v` **2/2 连续通过**（78.947s / 78.492s，4/4 `OK`：2024-02-29 闰日与跨月/跨年导航 + 事件增改删与重启持久化 + 双实例隔离、无效标题与 `recovery_unproven` 拒写保旧、v1 旧库迁移 `g-v1` 可读、`AUTO_UI_ENGINE=vm` 拒绝）；独立复审 `B-A16-R Reviewer`（`934ba1d7`）`PASS`。
+  - OS 组合落地：`apps.manifest` `016-calendar` 已切 `"launch": "ace"`，`apps/auto-calendar` gitlink 已同步至 `bdc7bd1`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `58/103` → `61/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r20 | round: 21 | from: upstream(PLAN-1216-W5k)→deliver(B-A16 auto-calendar) | to: deliver(B-A13 auto-todo) | status: executing 61/103 | outcome: b_a16_delivered | commit: auto-lang 7b40264d24 / auto-calendar bdc7bd1 / auto-os(B-A16) | next: deliver B-A13 (auto-todo) and probe A30`
