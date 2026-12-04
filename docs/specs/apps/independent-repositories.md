@@ -8,9 +8,9 @@ Status: v0.6 development baseline; product paths updated 2026-10-22 (PLAN-050).
 |---|---|---|---|
 | 计算器 | [auto-calc](https://github.com/auto-stack/auto-calc) | `apps/auto-calc` | 17810 |
 | 时钟 | [auto-clock](https://github.com/auto-stack/auto-clock) | `apps/auto-clock` | 17812 |
-| 待办 | [auto-todo](https://github.com/auto-stack/auto-todo) | `apps/auto-todo` | 17814 / 17815 |
+| 待办 | [auto-todo](https://github.com/auto-stack/auto-todo) | `apps/auto-todo`（PLAN-092 固定 `cb99beb651`） | 17814 / 17815 |
 | 天气 | [auto-weather](https://github.com/auto-stack/auto-weather) | `apps/auto-weather` | 17816 |
-| 便笺 | [auto-notes](https://github.com/auto-stack/auto-notes) | `apps/auto-notes` | 17818 / 17819 |
+| 便笺 | [auto-notes](https://github.com/auto-stack/auto-notes) | `apps/auto-notes`（PLAN-092 固定 `bda3279dfd`） | 17818 / 17819 |
 | 日历 | [auto-calendar](https://github.com/auto-stack/auto-calendar) | `apps/auto-calendar` | 17820 |
 | 聊天 | [auto-chat](https://github.com/auto-stack/auto-chat) | `apps/auto-chat` | 17822 / 17823 |
 | 图书阅读器 | [auto-reader](https://github.com/auto-stack/auto-reader) | `apps/auto-reader` | 17824 / 17825 |
@@ -28,7 +28,7 @@ Status: v0.6 development baseline; product paths updated 2026-10-22 (PLAN-050).
 | 扫雷 | [auto-minesweeper](https://github.com/auto-stack/auto-minesweeper) | `apps/auto-minesweeper` | 17848 |
 | 图表工坊 | [auto-charts](https://github.com/auto-stack/auto-charts) | `apps/auto-charts` | 17850 |
 
-已有看板、终端、配置分别固定在 `apps/auto-kanban`、`apps/auto-term`、`apps/auto-os-config`。
+已有终端、配置分别固定在 `apps/auto-term`、`apps/auto-os-config`；原 `kanban`（`apps/auto-kanban`）已于 PLAN-092 退役并由 `013-todo`（`apps/auto-todo`）承接，独立仓 `D:/autostack/auto-kanban`（`1efe9aa8`）及历史数据原样保留。
 终端的实际应用根为 `apps/auto-term/app`，配置为 `apps/auto-os-config/auto`，通过 manifest 保留启动 ID。
 系统日志 `apps/auto-syslog` 保留为 OS 内部组件。四大主力 app 沿既有外部接入配置，
 不在此次旧基线导入中迁移或改名；其中旧 Jade 配置仍待完整 v0.5 基线恢复后对齐。

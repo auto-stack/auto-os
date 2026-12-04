@@ -77,3 +77,12 @@ PowerShell 与 Bash 入口在源码构建和显式 CandidateDir 两种模式下�
 AutoScape 的产品源码来自 `apps/auto-scape` 子模块。`apps.manifest` 以稳定 ID `auto-scape` 声明 `launch: native`。应用的 `pac.at` 提供标题、图标和可执行文件路径，`src/front/app.at` 提供注册表源码落点。Windows 构建入口为应用仓的 `scripts/build-auto-os.ps1`，将固定 ACE/AGE 源码组合装配在应用的 `target/auto-os/` 并生成 `target/debug/auto-scape.exe`。Gallery 运行需要保留该源码组合。
 
 桌面经原生启动器创建独立进程，传入桌面渲染模式和 broker 端点。AutoScape 使用共享 AutoUI 客户端向桌面提交 DisplayList v2；独立运行时直接开窗。Gallery 与各本地 demo 继续按应用内的 ASE 会话管理，该清单无共享 HTTP 服务或固定监听端口。
+
+## LD-09 旧看板入口迁移到 AutoTodo 看板视图（PLAN-092）
+
+独立 `kanban` 注册退役后，桌面宿主（`host/desktop/src/entry_migration.rs`）在加载 `desktop.conf` 与 `desktop-storage.json` 前执行一次幂等持久化迁移：
+
+- 将 `desktop.conf` 的 `dock_pinned` 与 `desktop-storage.json` 的 `shell.dock.pinned`、`shell.desktop.icons`、`shell.desktop.hidden` 中的 `kanban` 原位替换为 `013-todo`，若 `013-todo` 已在列则去重并保持所有相邻 pin 的既有顺序。
+- 写入 `todo.initial_view = "board"`，使迁移入口打开 AutoTodo 的看板视图。
+- 首次迁移前自动生成 `.pre-os092.bak` 原件备份与 `entry-migration-receipt.json` 回执，支持重复启动幂等及从备份无损回退。
+

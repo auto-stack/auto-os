@@ -21,6 +21,7 @@ use std::path::PathBuf;
 
 mod ace_host;
 mod ace_min;
+mod entry_migration;
 mod health;
 mod native_backends;
 mod private_rqhost;
@@ -68,6 +69,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             std::env::set_var("AUTO_VM_STORAGE_FILE", &path);
         }
     }
+
+    entry_migration::migrate_legacy_kanban_entries();
 
     let args: Vec<String> = std::env::args().collect();
 

@@ -92,7 +92,7 @@ Rust 的原生编译路径。应用可按接入方式以子树嵌入或通过 Re
 ### 既有与系统应用
 
 | 应用 | 用途 | 源码 |
-| Kanban（`kanban`） | 通用看板、计划与任务视图 | [auto-kanban](https://github.com/auto-stack/auto-kanban)；submodule `apps/auto-kanban/` |
+| Kanban（`kanban`，已退役） | 已迁入 `013-todo`（PLAN-092）；独立仓 [auto-kanban](https://github.com/auto-stack/auto-kanban) 仅保留历史源码 |
 | AutoMusk（`auto-musk`） | Coding Agent、开发与计划工作台 | [auto-musk](https://github.com/auto-stack/auto-musk) |
 | Jade Garden（`jade-garden`） | 知识库、笔记与知识工作 | [auto-down](https://github.com/auto-stack/auto-down)，`jade-garden/front/auto/` |
 | AutoTerm（`auto-term`） | 桌面终端，接入进程内终端引擎 | [auto-term](https://github.com/auto-stack/auto-term)，`app/` |
@@ -133,7 +133,7 @@ Rust 的原生编译路径。应用可按接入方式以子树嵌入或通过 Re
 ### AutoTodo 工作项工作台
 
 AutoTodo 的多视图工作台、两类看板迁移和嵌入面板已进入产品规划。
-系统托管、旧入口迁移及独立 Kanban 退役见 [PLAN-092](docs/plans/092-autotodo-assembly-and-kanban-retirement.md)。
+系统托管、旧入口迁移及独立 Kanban 退役见 [PLAN-092](docs/plans/archive/092-autotodo-assembly-and-kanban-retirement.md)。
 
 ### 下载中心装配
 
