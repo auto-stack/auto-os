@@ -511,11 +511,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [x] **B-A14-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A15-I｜M2-B｜owner_stage: work｜AC-A15**：在`D:/autostack/auto-notes`迁移015-notes工具/执行/配置接线；从`tests/acceptance.atd`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A15-I｜M2-B｜owner_stage: work｜AC-A15**：在`D:/autostack/auto-notes`迁移015-notes工具/执行/配置接线；从`tests/acceptance.atd`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A15-V｜M2-B｜owner_stage: work｜AC-A15**：执行V-A15原支持格：编辑/搜索/保存/重开，旧便笺可读、坏写保旧及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A15-V｜M2-B｜owner_stage: work｜AC-A15**：执行V-A15原支持格：编辑/搜索/保存/重开，旧便笺可读、坏写保旧及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A15-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A15-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [ ] **B-A16-I｜M2-B｜owner_stage: work｜AC-A16**：在`D:/autostack/auto-calendar`迁移016-calendar工具/执行/配置接线；从`tests/basic`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1163,3 +1163,23 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - OS 组合落地：`apps.manifest` `028-launcher` 已切 `"launch": "ace"`，`apps/auto-launcher` gitlink 已同步至 `92ff75c`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `52/103` → `55/103`）。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r18 | round: 19 | from: upstream(PLAN-1216-W5g)→deliver(B-A08 auto-launcher) | to: probe(A30,A02,A03,A29)+syntax(A10,A04,A26) | status: executing 55/103 | outcome: b_a08_delivered | commit: auto-lang 36ffc3579e / auto-launcher 92ff75c / auto-os(B-A08) | next: probe A30/A02/A03/A29 and isolate A10/A04/A26 syntax spans`
+
+### 2026-12-05 `auto-lang PLAN-1216 Wave 5h–5j` + `auto-ui` 三项修复 + `B-A15 (015-notes)` 交付（`58/103`）
+- **上游 `auto-lang` (`PLAN-1216 Wave 5h–5j`, `master @ 700e25011f`)**：
+  - **Wave 5h**（`171354b798` -> `master @ 4046404019`）：`age_package.rs` `walk_widget_sites` 支持 3+ 段跨包组件导入（`use pkg.mod: Widget`，解锁 `FpWorkItemsPanel` / `FpDownloadButton`）；`p1216_w5h` `3/3`、全量 `ace-core` `1161 passed; 2 failed`（仅 2 条基线）；复审 `c6e37b9e` `PASS`。
+  - **Wave 5i**（`2284b7b575` -> `master @ d906f47270`）：`age_component.rs` / `cst/frontdoor.rs` 新增 `text_leaf_is_int_param` 修复 `int` widget param `text` 降级（解锁 `fp_editor.at:96`）；`p1216_w5i` `2/2`、全量 `ace-core` `1163 passed; 2 failed`；复审 `94edc6e6` `PASS`。
+  - **Wave 5j**（`6a92cf968d` -> `master @ 700e25011f`）：`widget_runtime.rs` `noop_handler` 允许无 `model {}` 的无状态子 widget 声明空操作处理器（解锁 `NotesWidget`）；`p1216_w5j` `2/2`、全量 `ace-core` `1165 passed; 2 failed`；复审 `e0a96220` `PASS`。
+- **上游 `auto-ui` (`master @ 6f432a5ae3`)**：
+  - `e674480a`：`ace_widget_packages.rs` `promote_module_fns_to_public` 同步提升顶层 `type` 为 `pub type`（复审 `3fb354e6` `PASS`）。
+  - `bb2d061b`：`back_proxy.rs` 按模块前缀叠加/恢复 `import_scope` 与 `fn_return_types`，修复同模块私有 helper 被兄弟模块同名函数遮蔽（复审 `0c2e2d11` `PASS`）。
+  - `6f432a5a`：`back_proxy.rs` 静态路由优先于 `:param` / `*` 通配路由排序（修复 `GET /api/notes/search` 被 `/api/notes/:id` 抢占）；`back_proxy_` `5/5 PASS`；复审 `02b4c89a` `PASS`。
+- **候选二进制重建签章（`D:\autostack\plan-artifacts\plan-064\auto-os\build\debug\ace-candidate.json`）**：
+  - `auto-ui-tool.exe`: `2423fcfd99f33d5baa17ccc84220c01c592e399494bd23767c9e382f1802b2fe`
+  - `ui-desktop.exe`: `0099acc2ef60809e4524f6ba8938be5f26b87d81515c2e721ebf9c3784ac42fa`
+  - `auto.exe`: `2ae303d6992b9420b130458f3cf6de48aeac711d3640752b93d7372e8f3c6562`（`auto_lang_rev = 700e25011f`）。
+- **`B-A15 (015-notes / auto-notes @ 9984014)` 交付**：
+  - 独立仓 `D:/autostack/auto-notes`（`main @ 9984014`）：前端 `app.at`/`types.at`/`notes_store.at` 对齐 `fpack`、`AssetView` 与 `.await`；后端 `repository.at`/`db.at`/`api.at`/`assets.at`/`entry_adapters.at` 归一 `fs_exists`/`fs_mkdir`/`fs_copy`、`json.as_bool(...)` 与 `PLAN-949` 内联 `json.encode(json.get(...))`；新增 `tests/ace_acceptance.py` 与 `README.md` ACE 验收条目。
+  - `python tests/ace_acceptance.py -v` **2/2 连续通过**（456.048s / 443.744s，3/3 `OK`：隔离 `NOTES_DATA_DIR` 新建/编辑/保存/搜索/重开 + 双实例隔离、只读库坏写保旧、Phase-1 旧树升级可读、`AUTO_UI_ENGINE=vm` 拒绝）；独立复审 `B-A15-R Reviewer`（`2d147c48`）`PASS`。
+  - OS 组合落地：`apps.manifest` `015-notes` 已切 `"launch": "ace"`，`apps/auto-notes` gitlink 已同步至 `9984014`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `55/103` → `58/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r19 | round: 20 | from: upstream(PLAN-1216-W5h..5j+auto-ui@6f432a5a)→deliver(B-A15 auto-notes) | to: plan(next_batch A29/A30/A28/A03/A04/A10/A26/A02) | status: executing 58/103 | outcome: b_a15_delivered | commit: auto-lang 700e25011f / auto-ui 6f432a5a / auto-notes 9984014 / auto-os(B-A15) | next: plan next batch of remaining 10 apps`
