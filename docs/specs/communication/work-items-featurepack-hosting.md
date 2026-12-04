@@ -1,6 +1,6 @@
 # Work Items FeaturePack 的桌面托管
 
-状态为 proposed，由 AutoOS PLAN-092 交付（复审归档后升格 active/canonical）。
+状态为 active，由 AutoOS [PLAN-092](../../plans/archive/092-autotodo-assembly-and-kanban-retirement.md) 交付（交付 `19a26682fc406ca031e8524e7ff3569b205c40f2` / 复审 `b05450c749567eab973a57189516c7e30c8e7972`）。
 
 ## 应用和版本
 

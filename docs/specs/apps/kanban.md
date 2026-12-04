@@ -1,9 +1,9 @@
 # Spec: apps/auto-kanban — 配置驱动双模式看板（只读计划板 + 手动普通看板）
 
 > **状态：retired（由 AutoOS PLAN-092 退役；能力已迁入 `013-todo` / AutoTodo）。**
-> 现行迁移与只读计划板规范见 `auto-todo` [kanban-migration.md](../../../../auto-todo/docs/specs/todo/kanban-migration.md)；独立仓 [auto-kanban](../../../auto-kanban)（`1efe9aa8ed2596626bc4ca4c0c66ac948366231c`）及历史源码/数据保留供回退与追溯，以下保留原契约正文。
+> 现行迁移与只读计划板规范见 `auto-todo` [kanban-migration.md](../../../../auto-todo/docs/specs/todo/kanban-migration.md)；独立仓 [auto-kanban](../../../../auto-kanban)（`1efe9aa8ed2596626bc4ca4c0c66ac948366231c`）及历史源码/数据保留供回退与追溯，以下保留原契约正文。
 
-本规范定义 [auto-kanban](../../../auto-kanban)（伞形登记 id: kanban，端口
+本规范定义 [auto-kanban](../../../../auto-kanban)（伞形登记 id: kanban，端口
 17100/17101）的核心契约：模式 = 板 = kind 的双模式架构、泛化 Card 全字段
 契约、manual 无状态文件后端与写四端点。来源：PLAN-021（r2，reviewed
 commit `5f3b4ff2a9e6854e6c226f0048aeaec948c598b2`）；创建计划 PLAN-0579

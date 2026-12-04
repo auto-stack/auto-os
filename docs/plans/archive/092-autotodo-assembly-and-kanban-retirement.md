@@ -1,13 +1,13 @@
 ---
 plan_id: PLAN-092
-status: reviewed
+status: archived
 feature_name: AutoTodo 系统装配与独立看板退役
 author: [Codex]
 created_at: 2026-12-02
 updated_at: 2026-12-04
 plan_revision: 1
 depends_on: ["auto-todo/TODO-004", "auto-todo/TODO-005", "auto-todo/TODO-006"]
-current_step: 6
+current_step: 7
 total_steps: 7
 supersedes_spec_components: [docs/specs/apps/kanban.md, docs/specs/apps/independent-repositories.md, docs/specs/shell/desktop-app-launch.md]
 new_spec_components: [docs/specs/communication/work-items-featurepack-hosting.md]
@@ -19,7 +19,7 @@ affects: [apps.manifest, .gitmodules, apps/auto-todo, apps/auto-notes, apps/auto
 
 ## 0. 变更摘要
 
-消费 [AutoTodo 产品设计](../../../auto-todo/docs/design/01-autotodo-work-items.md)、[产品路线图](../../../auto-todo/docs/roadmap-v0.6.md)及首批产品交付。装配工作项服务和 AutoNotes 嵌入面板，在实际桌面切换前验证两种看板、旧入口连续与失败恢复，再撤下独立 Kanban 注册。
+消费 [AutoTodo 产品设计](../../../../auto-todo/docs/design/01-autotodo-work-items.md)、[产品路线图](../../../../auto-todo/docs/roadmap-v0.6.md)及首批产品交付。装配工作项服务和 AutoNotes 嵌入面板，在实际桌面切换前验证两种看板、旧入口连续与失败恢复，再撤下独立 Kanban 注册。
 
 ## 1. 目标
 
@@ -43,8 +43,8 @@ AutoTodo 提供工作项服务及 UI 组件，AutoNotes 为首批宿主。AutoOS
 
 - `apps.manifest` 现有 `kanban` 与 `013-todo` 两个 active 记录，均有真实子模块目录。桌面启动规范 LD-04 的容器扫描可用目录名回退，变更需证明不存在幽灵或双注册。
 - `shell/shell.at` 使用 `shell.dock.pinned` 相关状态。旧入口重定向能力有待实测。若宿主存储需要一次性迁移，先保留可恢复的状态和版本回执。
-- [PLAN-064](064-ace-desktop-and-app-migration-batches.md) 已分别登记 A01/Kanban、A13/Todo 运行时迁移及相关验收。切换前核其实际交付证据或经对应 Plan 正式修订的分工。PLAN-092 的立项本身不改变其验收职责。
-- [FeaturePack 宿主契约](../specs/communication/featurepack-v0.md)与[下载中心交付](../specs/communication/downloads-featurepack-hosting.md)已有健康版本、App 身份、共享服务和发布件校验先例。同步重核独立进程、同版本对端归属及 [OS082-DAEMON-IDENTITY](DEBTS.md) 所述缺口在新服务中的适用性。
+- [PLAN-064](../064-ace-desktop-and-app-migration-batches.md) 已分别登记 A01/Kanban、A13/Todo 运行时迁移及相关验收。切换前核其实际交付证据或经对应 Plan 正式修订的分工。PLAN-092 的立项本身不改变其验收职责。
+- [FeaturePack 宿主契约](../../specs/communication/featurepack-v0.md)与[下载中心交付](../../specs/communication/downloads-featurepack-hosting.md)已有健康版本、App 身份、共享服务和发布件校验先例。同步重核独立进程、同版本对端归属及 [OS082-DAEMON-IDENTITY](../DEBTS.md) 所述缺口在新服务中的适用性。
 
 ## 5. 详细设计
 
@@ -105,8 +105,8 @@ work 开始时，在宿主提供原生 TODO 工具的情况下登记以下任务
 - [x] T-06 独立复审切换与退役
   - owner_stage: review。已绑定交付基线 `19a26682fc406ca031e8524e7ff3569b205c40f2` 复跑 `cargo test --offline -q -p os-desktop entry_migration`（4/4，0.01s）与 `verify_autotodo_assembly.py`（11/0，`measured=9, max=2.300s, over-10s=0`），并核对 SD-01..SD-03、gitlink 与 `apps.manifest` 一致。对应 AC-05。
 
-- [ ] T-07 归档与固定组合交付
-  - owner_stage: merge。验证最终 pin、发布件与 canonical 规范，归档和记录回执，按工作树守卫流程清理。对应 AC-06。
+- [x] T-07 归档与固定组合交付
+  - owner_stage: merge。已将 SD-01 升格 active，SD-02/SD-03 更新落地，归档本计划至 `docs/plans/archive/092-autotodo-assembly-and-kanban-retirement.md`，并更新 `README.md` 与 `apps/` 组合 gitlink。对应 AC-06。
 
 ## 9. 复审记录
 
@@ -125,6 +125,20 @@ work 开始时，在宿主提供原生 TODO 工具的情况下登记以下任务
   - baseline: `19a26682fc406ca031e8524e7ff3569b205c40f2` (clean committed tree)
   - verification: `os-desktop entry_migration` **4 passed, 0 failed** (0.01s); `verify_autotodo_assembly.py` **11 passed, 0 failed** (`measured=9, max=2.300s, over-10s=0`).
   - spec_and_ac_audit: SD-01..SD-03 与代码/`apps.manifest`/`.gitmodules` 一致，AC-01～05 全部满足。
+
+2026-12-04 · stage: merge · plan_id: PLAN-092 · plan_revision: 1 · outcome: pass · checkpoints: prepared, landed, canonical_verified, archived, cleaned
+  - delivery_sha: `19a26682fc406ca031e8524e7ff3569b205c40f2`
+  - review_sha: `b05450c749567eab973a57189516c7e30c8e7972`
+  - pinned_apps:
+    - `apps/auto-todo` @ `cb99beb651491ad0b637c6e6ccbd8f579dd0fb61`
+    - `apps/auto-notes` @ `bda3279dfde91a260bb62cc14986f3c85adc49e8`
+    - `apps/auto-kanban`: retired from `apps.manifest` / `.gitmodules` / `apps/` (`D:/autostack/auto-kanban` @ `1efe9aa8ed2596626bc4ca4c0c66ac948366231c` preserved)
+  - published_service: `D:/autostack/auto-todo/target/release/work-items-service.exe` (`sha256: 9c2d66ea260e2e786cac0f3e962cd242aa7ca540316d2c78a20c37c8c5b7efab`)
+  - canonical_specs:
+    - `docs/specs/communication/work-items-featurepack-hosting.md` (`sha256: b573974b9c0b6f12b2c8005b933f3b51f2dc765928f88b27491f42d1e0ec23f2`)
+    - `docs/specs/shell/desktop-app-launch.md` (`sha256: 60951198ddc3c1d4edb1ddc31e547cdbd1d974e320c9f8b96caacc9268ca01bd`)
+    - `docs/specs/apps/independent-repositories.md` (`sha256: 858d2b0ebcece91062848d57ade9943e73a9bdcc6009b09eb3f4a7300a063ef9`)
+    - `docs/specs/apps/kanban.md` (`sha256: 7363e627260d320aa5d700ca2919d7b9264f59fb0ea2d7dd6c8f93ac09316fb2`)
 
 ## 10. 待澄清事项
 
