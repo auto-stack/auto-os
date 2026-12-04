@@ -505,11 +505,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [ ] **B-A13-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A14-I｜M2-B｜owner_stage: work｜AC-A14**：在`D:/autostack/auto-weather`迁移014-weather工具/执行/配置接线；从`tests/vm_smoke.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A14-I｜M2-B｜owner_stage: work｜AC-A14**：在`D:/autostack/auto-weather`迁移014-weather工具/执行/配置接线；从`tests/vm_smoke.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A14-V｜M2-B｜owner_stage: work｜AC-A14**：执行V-A14原支持格：地点查询、真实HTTP失败重试与late响应隔离及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A14-V｜M2-B｜owner_stage: work｜AC-A14**：执行V-A14原支持格：地点查询、真实HTTP失败重试与late响应隔离及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A14-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A14-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [ ] **B-A15-I｜M2-B｜owner_stage: work｜AC-A15**：在`D:/autostack/auto-notes`迁移015-notes工具/执行/配置接线；从`tests/acceptance.atd`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1128,4 +1128,17 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - `python tests/ace_acceptance.py -v` **2/2 连续通过**（146.175s / 116.482s，4/4 用例：启动与图型切换、小数 CSV 导入/保存/SVG 落盘/坏 CSV 恢复、双实例隔离、`AUTO_UI_ENGINE=vm` 拒绝）；独立复审 `B-A27-R Reviewer` (`0bf09f5e`) `PASS`。
   - OS 组合落地：`apps.manifest` `024-charts` 已切 `"launch": "ace"`，`apps/auto-charts` gitlink 已同步至 `e68bd20`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `43/103` → `46/103`）。
 
-`stage: goal | plan_id: PLAN-064 | plan_revision: r15 | round: 16 | from: upstream(Wave5e/5f+native_files)→deliver(B-A27 auto-charts) | to: diagnose(B-A14 auto-weather) | status: executing 46/103 | outcome: b_a27_delivered | commit: auto-lang 9c2de3de4d / auto-ui d53cc1c0 / auto-charts e68bd20 / auto-os(B-A27) | next: diagnose B-A14 auto-weather live trap`
+### 2026-12-05 `auto-ui back_proxy` 裸函数返回类型修复 + `B-A14 (014-weather)` 交付（`49/103`）
+- **上游 `auto-ui` (`master @ 056751f1`)**：
+  - `back_proxy.rs` (`load_back_session`): 在 `import_scope` 首次登记 `bare -> qualified` 时同步登记 `codegen.fn_return_types.entry(bare)`，避免 `impl_report_ll` 内 `L(...) + fmt_i(...)` 因 `is_string_expr` 未命中 `bare` 返回类型而被编成数值 `ADD` 导致 `indices[4].note` 序列化为 JSON `null`。
+  - 验证：`back_proxy_bare_fn_return_types_enable_str_concat` (`1 passed; 0 failed`) 与 `back_proxy_sqlite_open_exec_query_and_rand_roundtrip` (`1 passed; 0 failed`)；独立复审 `Auto-UI Back-Proxy Bare Return-Types Reviewer` (`dee18771`) `PASS`。
+- **候选二进制重建签章（`.wt/os-064`）**：
+  - `auto-ui-tool.exe`: `f8ba7d36da131f720d62a8d58b8c045619020f47dd52809cf62d8eecfdafa801`
+  - `ui-desktop.exe`: `fa8ceecd88e61ee9eb7e144c6497e232b3fd65276593a8b88ce94632eb89da63`
+  - `auto.exe`: `fad86f8934ee4efd964d466f9b4819d4c335581725786655f8f4fc766c5b7d52`（`auto_lang_rev = 9c2de3de4d`）。
+- **`B-A14 (014-weather / auto-weather)` 交付**：
+  - 独立仓 `D:/autostack/auto-weather` (`main @ 995fea8`): `src/front/app.at` 全部 21 处 `back.api` 调用迁为 `.await`；新增 `tests/ace_acceptance.py` 与 `README.md` ACE 验收条目。
+  - 实网 Open-Meteo 启动探针 `RC=0`（`engine=package`, `frames=16`, `errors=[]`）；`python tests/ace_acceptance.py -v` **2/2 连续通过**（86.244s / 87.843s，4/4 用例：离线确定性加载与控制、持久化 `cities.json`/`settings.json` 读写与重启往返、双实例隔离、`AUTO_UI_ENGINE=vm` 拒绝）；独立复审 `B-A14-R Reviewer` (`d3a499cc`) `PASS`。
+  - OS 组合落地：`apps.manifest` `014-weather` 已切 `"launch": "ace"`，`apps/auto-weather` gitlink 已同步至 `995fea8`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `46/103` → `49/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r16 | round: 17 | from: upstream(auto-ui 056751f1)→deliver(B-A14 auto-weather) | to: deliver(B-A06 auto-tetris) | status: executing 49/103 | outcome: b_a14_delivered | commit: auto-ui 056751f1 / auto-weather 995fea8 / auto-os(B-A14) | next: deliver B-A06 auto-tetris (52/103)`
