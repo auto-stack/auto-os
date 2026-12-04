@@ -469,11 +469,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [x] **B-A07-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。 [✅ 2026-12-02 独立只读复审首轮即通过（`pass` @ `auto-minesweeper d73328b`，零 P1）；已推送 `origin/main` 并合入 `auto-os` 组合 gitlink + `apps.manifest` `launch:"ace"`，子模块健康闸门全绿]
 
-- [ ] **B-A08-I｜M2-B｜owner_stage: work｜AC-A08**：在`D:/autostack/auto-launcher`迁移028-launcher工具/执行/配置接线；从`tests/click_input_smoke.mjs`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A08-I｜M2-B｜owner_stage: work｜AC-A08**：在`D:/autostack/auto-launcher`迁移028-launcher工具/执行/配置接线；从`tests/click_input_smoke.mjs`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A08-V｜M2-B｜owner_stage: work｜AC-A08**：执行V-A08原支持格：搜索/点选真实App、稳定ID单实例与失败启动恢复及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A08-V｜M2-B｜owner_stage: work｜AC-A08**：执行V-A08原支持格：搜索/点选真实App、稳定ID单实例与失败启动恢复及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A08-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A08-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [x] **B-A09-I｜M2-B｜owner_stage: work｜AC-A09**：在`D:/autostack/auto-os/apps/auto-syslog`迁移039-syslog工具/执行/配置接线；从`拟补永久产品回归（本轮未创建）`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1148,3 +1148,18 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - OS 组合落地：`apps.manifest` `036-tetris` 已切 `"launch": "ace"`，`apps/auto-tetris` gitlink 已同步至 `58fc509`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `49/103` → `52/103`）。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r17 | round: 18 | from: deliver(B-A06 auto-tetris) | to: plan(B-A15+Wave5g) | status: executing 52/103 | outcome: b_a06_delivered | commit: auto-tetris 58fc509 / auto-os(B-A06) | next: plan B-A15 auto-notes and Wave 5g`
+
+### 2026-12-05 `auto-lang PLAN-1216 Wave 5g` 落主 + `B-A08 (028-launcher)` 交付（`55/103`）
+- **上游 `auto-lang` (`PLAN-1216 Wave 5g`, `e95812a8ca` -> `master @ 36ffc3579e`)**：
+  - `experimental/ace/crates/core/src/source/age_component.rs`: 新增 `emit_send_as_call`（package 车道 `package_lists`）与 `check_send_graph` 静态环/深度>=64 检查，将 package 车道 `ComponentStmt::Send` 降格为 `STORE_CALL_MARKER` 避免嵌套自调用展开导致 `VerifyMemory` 超限（`auto-launcher` `handler_0_3` 原 `302MB > 256MB`）。
+  - 验证：`p1216_w5g` `3/3 PASS`、`plan1216_wave4` + `ace-av --test conformance plan1216` `17/17 PASS`、全量 `ace-core --test conformance` `1158 passed; 2 failed`（仅 2 条既有基线）；独立复审 `PLAN-1216 Wave 5g Code Reviewer`（`91e5441a`）`PASS`。
+- **候选二进制重建签章（`D:\autostack\plan-artifacts\plan-064\auto-os\build\debug\ace-candidate.json`）**：
+  - `auto-ui-tool.exe`: `ec57ef80a06787f669c0f9fec5127bb561e530a0a2c9eefb809eede3b2f8bc78`
+  - `ui-desktop.exe`: `fd27dc84206f20b1322f1b5e96e17ceb25e942e6a0b89345fafce6c418f74ce9`
+  - `auto.exe`: `fad86f8934ee4efd964d466f9b4819d4c335581725786655f8f4fc766c5b7d52`（`auto_lang_rev = 36ffc3579e`）。
+- **`B-A08 (028-launcher / auto-launcher @ 92ff75c)` 交付**：
+  - Wave 5g 落主后独立仓 `D:/autostack/auto-launcher`（`main @ 92ff75c`）零源码改动，新增 `tests/ace_acceptance.py` 并更新 `README.md`。
+  - `python tests/ace_acceptance.py -v` **2/2 连续通过**（82.798s / 71.845s，4/4 `OK`）；独立复审 `B-A08-R Reviewer`（`18e01e2c`）`PASS`。
+  - OS 组合落地：`apps.manifest` `028-launcher` 已切 `"launch": "ace"`，`apps/auto-launcher` gitlink 已同步至 `92ff75c`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `52/103` → `55/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r18 | round: 19 | from: upstream(PLAN-1216-W5g)→deliver(B-A08 auto-launcher) | to: probe(A30,A02,A03,A29)+syntax(A10,A04,A26) | status: executing 55/103 | outcome: b_a08_delivered | commit: auto-lang 36ffc3579e / auto-launcher 92ff75c / auto-os(B-A08) | next: probe A30/A02/A03/A29 and isolate A10/A04/A26 syntax spans`
