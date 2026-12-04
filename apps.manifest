@@ -1,17 +1,6 @@
 {
   "apps": [
     {
-      "id": "kanban",
-      "repo": "apps/auto-kanban",
-      "kind": "repo",
-      "ports": [
-        17100,
-        17101
-      ],
-      "status": "active",
-      "added": "2026-09-07"
-    },
-    {
       "id": "auto-musk",
       "repo": "../auto-musk",
       "kind": "repo",
@@ -162,7 +151,28 @@
       ],
       "status": "active",
       "added": "2026-10-03",
-      "launch": "native"
+      "launch": "native",
+      "daemon": {
+        "port": 17815,
+        "bin": "../../../auto-todo/target/release/work-items-service",
+        "env_port": "AUTO_HTTP_PORT",
+        "health_interface": "work-items.fpack/1",
+        "strict_identity": true,
+        "data_root": "%APPDATA%/auto-todo/data",
+        "env": {
+          "TODO_FP_POLICY": "%APPDATA%/auto-todo/data/fp-policy.json"
+        },
+        "host": {
+          "consumer_credentials": {
+            "015-notes": {
+              "env": "WORK_ITEMS_FP_CRED",
+              "path": "%APPDATA%/auto-todo/data/fp-policy.json",
+              "principal": "auto-notes",
+              "field": "cred"
+            }
+          }
+        }
+      }
     },
     {
       "id": "014-weather",
