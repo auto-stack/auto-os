@@ -457,11 +457,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [x] **B-A05-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A06-I｜M2-B｜owner_stage: work｜AC-A06**：在`D:/autostack/auto-tetris`迁移036-tetris工具/执行/配置接线；从`tests/gallery_contract.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A06-I｜M2-B｜owner_stage: work｜AC-A06**：在`D:/autostack/auto-tetris`迁移036-tetris工具/执行/配置接线；从`tests/gallery_contract.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A06-V｜M2-B｜owner_stage: work｜AC-A06**：执行V-A06原支持格：固定序列移动/旋转/消行、真实键盘焦点与停止tick及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A06-V｜M2-B｜owner_stage: work｜AC-A06**：执行V-A06原支持格：固定序列移动/旋转/消行、真实键盘焦点与停止tick及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A06-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A06-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [x] **B-A07-I｜M2-B｜owner_stage: work｜AC-A07**：在`D:/autostack/auto-minesweeper`迁移038-minesweeper工具/执行/配置接线；从`tests/rust_smoke.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。 [✅ 2026-12-02 `auto-minesweeper@d73328b`（`src/front/**` 与 `pac.at` 零改动；新增永久 ACE 套件 `tests/ace_acceptance.py` 9 例与 `README.md` 固定命令）]
 
@@ -1141,4 +1141,10 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - 实网 Open-Meteo 启动探针 `RC=0`（`engine=package`, `frames=16`, `errors=[]`）；`python tests/ace_acceptance.py -v` **2/2 连续通过**（86.244s / 87.843s，4/4 用例：离线确定性加载与控制、持久化 `cities.json`/`settings.json` 读写与重启往返、双实例隔离、`AUTO_UI_ENGINE=vm` 拒绝）；独立复审 `B-A14-R Reviewer` (`d3a499cc`) `PASS`。
   - OS 组合落地：`apps.manifest` `014-weather` 已切 `"launch": "ace"`，`apps/auto-weather` gitlink 已同步至 `995fea8`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `46/103` → `49/103`）。
 
-`stage: goal | plan_id: PLAN-064 | plan_revision: r16 | round: 17 | from: upstream(auto-ui 056751f1)→deliver(B-A14 auto-weather) | to: deliver(B-A06 auto-tetris) | status: executing 49/103 | outcome: b_a14_delivered | commit: auto-ui 056751f1 / auto-weather 995fea8 / auto-os(B-A14) | next: deliver B-A06 auto-tetris (52/103)`
+### 2026-12-05 `B-A06 (036-tetris)` 交付（`52/103`）
+- **独立仓 `D:/autostack/auto-tetris` (`main @ 58fc509`)**：
+  - `src/front/tetris_store.at`: 将 `shapes` 从 `[][]int` 展平为 1D `[]int`（224 ints）并改为 `(.piece * 4 + rot) * 8` 直接索引（消除局部 `[]int` 别名 `source.view-escape`），并将 `list_scores()` / `create_score(...)` 迁移为 `.await`；新增 `tests/ace_acceptance.py` 与 `README.md` ACE 验收条目。
+  - `python tests/ace_acceptance.py -v` **2/2 连续通过**（28.423s / 28.273s，4/4 用例：启动与固定序列移动/旋转/硬降/Blur 暂停/帮助面板、v1 JSON 与旧整数 `records.json` 读取保留、双实例隔离、`AUTO_UI_ENGINE=vm` 拒绝）；独立复审 `B-A06-R Reviewer` (`3f1c8bef`) `PASS`。
+  - OS 组合落地：`apps.manifest` `036-tetris` 已切 `"launch": "ace"`，`apps/auto-tetris` gitlink 已同步至 `58fc509`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `49/103` → `52/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r17 | round: 18 | from: deliver(B-A06 auto-tetris) | to: plan(B-A15+Wave5g) | status: executing 52/103 | outcome: b_a06_delivered | commit: auto-tetris 58fc509 / auto-os(B-A06) | next: plan B-A15 auto-notes and Wave 5g`
