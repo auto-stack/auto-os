@@ -246,7 +246,8 @@
         17825
       ],
       "status": "active",
-      "added": "2026-10-03"
+      "added": "2026-10-03",
+      "launch": "ace"
     },
     {
       "id": "023-realworld",

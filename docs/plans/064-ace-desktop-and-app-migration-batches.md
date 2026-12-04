@@ -529,11 +529,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [ ] **B-A17-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A18-I｜M2-B｜owner_stage: work｜AC-A18**：在`D:/autostack/auto-reader`迁移018-book-reader工具/执行/配置接线；从`tests/epub`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A18-I｜M2-B｜owner_stage: work｜AC-A18**：在`D:/autostack/auto-reader`迁移018-book-reader工具/执行/配置接线；从`tests/epub`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A18-V｜M2-B｜owner_stage: work｜AC-A18**：执行V-A18原支持格：EPUB装载/翻页/目录/批注保存重开、坏书恢复及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A18-V｜M2-B｜owner_stage: work｜AC-A18**：执行V-A18原支持格：EPUB装载/翻页/目录/批注保存重开、坏书恢复及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A18-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A18-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [x] **B-A19-I｜M2-B｜owner_stage: work｜AC-A19**：在`D:/autostack/auto-blog`迁移023-realworld工具/执行/配置接线；从`tests/byte_text_roundtrip.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1087,3 +1087,13 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - `A05` (`037-klondike`)：入口已进 `components.card_face` 检查；`A18` (`018-book-reader`)：已跨过 `dynamic`，停在 `libview.at:22496` `unknown type Map`。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r12 | round: 13 | from: upstream(PLAN-1216-W3,auto-ui)→deliver(B-A25 auto-database) | to: plan(PLAN-1216-W4) | status: executing 28/103 | outcome: b_a25_delivered | commit: auto-lang b2b4fd3e3d / auto-ui 8e8e0ce565 / auto-database 57c37f9 / auto-os(B-A25) | next: plan PLAN-1216 Wave 4 for A08/A09 self-calls, A18 Map, A05 card_face, and remaining apps`
+
+### 2026-12-04 `auto-lang PLAN-1216 Wave 4i` 落主 + `B-A18 (018-book-reader)` 交付（`40/103`）
+- **上游修复 (`auto-lang master @ 7b9c23a24f`)**：`PLAN-1216 Wave 4i`（`7edeaae63e`）在 `experimental/ace/crates/core/src/source/resolve.rs` 修复三项根因：① `BinOp::Add` 文本与 `VT::Dyn` 拼接改为 `RExprKind::TextDisplay`（消除 `auto-reader` `"" + g.created_at` / `"" + b.chapter_count` 的 `DynTypeMismatch`）；② `FnResolver::scan_dynamic_field_locals_block` + `Stmt::Let` `plain_array` 对 `var x = []` 且同函数存在 `x.<field>` 访问的局部扩宽为 `VT::Dyn`（`auto-chat` `var m = []`）；③ `age_package` 下 `Http.post/put/patch` 对象/Dyn 体经 `auto.json.stringify.v1` 序列化。验证：`ace-core plan1216_w4i` PASS、`ace-av plan1216_w4i` PASS、`ace-core --test conformance` `1135 passed; 2 failed`（仅既有基线两项）；独立复审（`15f13e48`）`PASS`。
+- **候选重钉 (`plan-artifacts/plan-064/auto-os/build/debug/ace-candidate.json`)**：`auto-ui-tool.exe` (`d4333722...`)、`ui-desktop.exe` (`42038a57...`)、`auto.exe` (`be87c2d0...`)。
+- **`B-A18 (018-book-reader / auto-reader)` 交付**：
+  - 独立仓 `D:/autostack/auto-reader` (`main @ e471329`)：新增 `tests/ace_acceptance.py` 与 `README.md` ACE 验收条目（`libview.at` 仅保留 `var has` -> `var has_entry` 局部更名）；`python tests/ace_acceptance.py -v` **2/2 连续通过**（99.9s / 50.4s），实机 `~/.autoreader`（33 书 + 3 组）探针 `EXIT=0`（`st_initialized=true`, `st_cache_ready=true`, `st_lib_total=33`, `st_visible_n=33`）；独立复审 `B-A18-R Reviewer`（`1f5193ce`）`PASS`。
+  - OS 组合落地：`apps.manifest` `018-book-reader` 已切 `"launch": "ace"`，`apps/auto-reader` gitlink 已同步至 `e471329`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `37/103` → `40/103`）。
+- **`A17 (auto-chat)` 探针记录**：Wave 4i 后已过前端编译期 `var m = []` 与 `Http.post` 对象体，暴露两项新阻塞：`back-proxy` `Undefined symbol: rand.secure_hex` 与 `source.age.store-runtime: shared Stores require a live widget session for events`，转交下一轮规划。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r13 | round: 14 | from: upstream(PLAN-1216-W4i)→deliver(B-A18 auto-reader) | to: plan(Wave5+A17) | status: executing 40/103 | outcome: b_a18_delivered | commit: auto-lang 7b9c23a24f / auto-reader e471329 / auto-os(B-A18) | next: plan Wave 5 grammar + A17 rand.secure_hex/shared-store`
