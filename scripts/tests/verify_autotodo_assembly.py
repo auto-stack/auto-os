@@ -143,12 +143,15 @@ def main():
     todo_app = apps_by_id.get("013-todo", {})
     daemon = todo_app.get("daemon", {})
     notes_cred_cfg = daemon.get("host", {}).get("consumer_credentials", {}).get("015-notes", {})
+    cal_cred_cfg = daemon.get("host", {}).get("consumer_credentials", {}).get("016-calendar", {})
     record("v01-manifest-daemon-contract",
            daemon.get("port") == 17815
            and daemon.get("health_interface") == "work-items.fpack/1"
            and daemon.get("strict_identity") is True
            and notes_cred_cfg.get("env") == "WORK_ITEMS_FP_CRED"
            and notes_cred_cfg.get("principal") == "auto-notes"
+           and cal_cred_cfg.get("env") == "WORK_ITEMS_FP_CRED"
+           and cal_cred_cfg.get("principal") == "auto-calendar"
            and WORK_ITEMS_EXE.is_file(),
            f"port={daemon.get('port')} exe={WORK_ITEMS_EXE.is_file()}")
 
@@ -163,15 +166,23 @@ def main():
     r1 = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(prov_ps1), "-PolicyPath", str(pol_path)],
                         stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
     raw1 = pol_path.read_bytes()
-    cred1 = json.loads(raw1.decode("utf-8"))["entries"][0]["cred"]
+    e1 = {e["principal"]: e for e in json.loads(raw1.decode("utf-8")).get("entries", [])}
+    cred1 = e1.get("auto-notes", {}).get("cred", "")
+    cal_cred1 = e1.get("auto-calendar", {}).get("cred", "")
     r2 = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(prov_ps1), "-PolicyPath", str(pol_path)],
                         stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
-    cred2 = json.loads(pol_path.read_text(encoding="utf-8"))["entries"][0]["cred"]
+    e2 = {e["principal"]: e for e in json.loads(pol_path.read_text(encoding="utf-8")).get("entries", [])}
+    cred2 = e2.get("auto-notes", {}).get("cred", "")
+    cal_cred2 = e2.get("auto-calendar", {}).get("cred", "")
     record("v01-policy-provisioner-idempotent",
            r1.returncode == 0 and r2.returncode == 0
            and not raw1.startswith(b"\xef\xbb\xbf")
-           and len(cred1) == 64 and cred1 == cred2,
-           f"cred_len={len(cred1)}")
+           and len(cred1) == 64 and cred1 == cred2
+           and len(cal_cred1) == 64 and cal_cred1 == cal_cred2
+           and "unlink" in e2.get("auto-notes", {}).get("operations", [])
+           and "calendar:schedule" in e2.get("auto-calendar", {}).get("scopes", [])
+           and "query_schedule" in e2.get("auto-calendar", {}).get("operations", []),
+           f"notes_len={len(cred1)} cal_len={len(cal_cred1)}")
 
     # Port conflict negative control
     begin_case()
@@ -248,6 +259,50 @@ def main():
                and bad_scope.get("err_code") == "permission_denied"
                and len(t_items_after.get("items", [])) == len(t_items.get("items", [])),
                f"item_id=#{item_id}")
+
+        # PLAN-094 V-01: 016-calendar schedule-create -> query-schedule -> reschedule -> set-done -> unlink
+        begin_case()
+        _, cal_sc = http("POST", B_TODO + "/api/fp/v1/schedule-create", {
+            "cred": cal_cred1, "interface_version": "work-items.fpack/1",
+            "attempt_id": "os94-a1", "operation_id": "os94-cal-sc-1",
+            "scope": "calendar:schedule", "title": "OS094-日历托管日程项",
+            "due_date": "2026-11-10", "recurrence": "daily",
+            "ref_title": "2026-11-10", "ref_locator": "calendar:2026-11-10"
+        })
+        cal_item_id = cal_sc.get("item", {}).get("id", 0)
+        _, cal_qs = http("POST", B_TODO + "/api/fp/v1/query-schedule", {
+            "cred": cal_cred1, "interface_version": "work-items.fpack/1",
+            "scope": "calendar:schedule", "from_date": "2026-11-01", "to_date": "2026-11-15"
+        })
+        _, cal_rs = http("POST", B_TODO + "/api/fp/v1/reschedule", {
+            "cred": cal_cred1, "interface_version": "work-items.fpack/1",
+            "attempt_id": "os94-a2", "operation_id": "os94-cal-rs-1",
+            "scope": "calendar:schedule", "item_id": cal_item_id,
+            "due_date": "2026-11-11", "expected_rev": 1
+        })
+        _, cal_dn = http("POST", B_TODO + "/api/fp/v1/set-done", {
+            "cred": cal_cred1, "interface_version": "work-items.fpack/1",
+            "attempt_id": "os94-a3", "operation_id": "os94-cal-dn-1",
+            "scope": "calendar:schedule", "item_id": cal_item_id,
+            "done": True, "expected_rev": 2
+        })
+        _, note_ul = http("POST", B_TODO + "/api/fp/v1/unlink", {
+            "cred": cred1, "interface_version": "work-items.fpack/1",
+            "attempt_id": "os94-a4", "operation_id": "os94-note-ul-1",
+            "scope": "note:n-1", "item_id": item_id
+        })
+        _, note_dn_after = http("POST", B_TODO + "/api/fp/v1/set-done", {
+            "cred": cred1, "interface_version": "work-items.fpack/1",
+            "attempt_id": "os94-a5", "operation_id": "os94-note-dn-after",
+            "scope": "note:n-1", "item_id": item_id, "done": True, "expected_rev": 1
+        })
+        record("v01-calendar-schedule-and-notes-unlink",
+               cal_sc.get("ok") is True and cal_item_id > 0
+               and any(x["id"] == cal_item_id for x in cal_qs.get("items", []))
+               and cal_rs.get("ok") is True and cal_rs.get("item", {}).get("due_date") == "2026-11-11"
+               and cal_dn.get("ok") is True and cal_dn.get("item", {}).get("status") == "done"
+               and note_ul.get("ok") is True and note_dn_after.get("err_code") == "permission_denied",
+               f"cal_item_id=#{cal_item_id}")
     finally:
         kill_tree(n_proc, n_log)
         kill_tree(t_proc, t_log)

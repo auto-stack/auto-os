@@ -39,13 +39,21 @@ try {
     }
 
     $notesCred = Get-ManagedCredential 'auto-notes'
-    $entries = @($existing | Where-Object { $_.principal -cne 'auto-notes' })
+    $calCred = Get-ManagedCredential 'auto-calendar'
+    $entries = @($existing | Where-Object { $_.principal -cne 'auto-notes' -and $_.principal -cne 'auto-calendar' })
     $entries += [ordered]@{
         cred = $notesCred
         principal = 'auto-notes'
         app_id = '015-notes'
-        operations = @('query', 'create', 'link', 'set_done', 'get', 'receipt')
+        operations = @('query', 'create', 'link', 'set_done', 'get', 'receipt', 'unlink')
         scopes = @($Scopes)
+    }
+    $entries += [ordered]@{
+        cred = $calCred
+        principal = 'auto-calendar'
+        app_id = '016-calendar'
+        operations = @('query_schedule', 'schedule_create', 'reschedule', 'set_done', 'get', 'receipt', 'unlink')
+        scopes = @('calendar:schedule')
     }
 
     $next = @{ entries = $entries } | ConvertTo-Json -Depth 6

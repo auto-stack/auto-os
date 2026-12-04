@@ -13,13 +13,23 @@ if os.path.exists(path):
 cred = next((e["cred"] for e in existing if e.get("principal") == "auto-notes"), None)
 if not cred:
     cred = secrets.token_hex(32)
-entries = [e for e in existing if e.get("principal") != "auto-notes"]
+cal_cred = next((e["cred"] for e in existing if e.get("principal") == "auto-calendar"), None)
+if not cal_cred:
+    cal_cred = secrets.token_hex(32)
+entries = [e for e in existing if e.get("principal") not in ("auto-notes", "auto-calendar")]
 entries.append({
     "cred": cred,
     "principal": "auto-notes",
     "app_id": "015-notes",
-    "operations": ["query", "create", "link", "set_done", "get", "receipt"],
+    "operations": ["query", "create", "link", "set_done", "get", "receipt", "unlink"],
     "scopes": [scope],
+})
+entries.append({
+    "cred": cal_cred,
+    "principal": "auto-calendar",
+    "app_id": "016-calendar",
+    "operations": ["query_schedule", "schedule_create", "reschedule", "set_done", "get", "receipt", "unlink"],
+    "scopes": ["calendar:schedule"],
 })
 tmp = path + ".tmp"
 with open(tmp, "w", encoding="utf-8", newline="\n") as f:
