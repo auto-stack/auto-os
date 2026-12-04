@@ -535,11 +535,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [ ] **B-A18-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A19-I｜M2-B｜owner_stage: work｜AC-A19**：在`D:/autostack/auto-blog`迁移023-realworld工具/执行/配置接线；从`tests/byte_text_roundtrip.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A19-I｜M2-B｜owner_stage: work｜AC-A19**：在`D:/autostack/auto-blog`迁移023-realworld工具/执行/配置接线；从`tests/byte_text_roundtrip.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A19-V｜M2-B｜owner_stage: work｜AC-A19**：执行V-A19原支持格：真实文章读写/转义/评论原支持格，会话与失败事务及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A19-V｜M2-B｜owner_stage: work｜AC-A19**：执行V-A19原支持格：真实文章读写/转义/评论原支持格，会话与失败事务及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A19-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A19-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [x] **B-A20-I｜M2-B｜owner_stage: work｜AC-A20**：在`D:/autostack/auto-video`迁移030-video-player工具/执行/配置接线；从`tests/package.json`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
