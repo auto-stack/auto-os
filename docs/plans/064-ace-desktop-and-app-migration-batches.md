@@ -523,11 +523,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [ ] **B-A16-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A17-I｜M2-B｜owner_stage: work｜AC-A17**：在`D:/autostack/auto-chat`迁移017-chat工具/执行/配置接线；从`tests/acceptance.atd`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A17-I｜M2-B｜owner_stage: work｜AC-A17**：在`D:/autostack/auto-chat`迁移017-chat工具/执行/配置接线；从`tests/acceptance.atd`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A17-V｜M2-B｜owner_stage: work｜AC-A17**：执行V-A17原支持格：双会话消息/重连/旧历史，断线和关闭后late消息隔离及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A17-V｜M2-B｜owner_stage: work｜AC-A17**：执行V-A17原支持格：双会话消息/重连/旧历史，断线和关闭后late消息隔离及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A17-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A17-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [x] **B-A18-I｜M2-B｜owner_stage: work｜AC-A18**：在`D:/autostack/auto-reader`迁移018-book-reader工具/执行/配置接线；从`tests/epub`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1097,3 +1097,20 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 - **`A17 (auto-chat)` 探针记录**：Wave 4i 后已过前端编译期 `var m = []` 与 `Http.post` 对象体，暴露两项新阻塞：`back-proxy` `Undefined symbol: rand.secure_hex` 与 `source.age.store-runtime: shared Stores require a live widget session for events`，转交下一轮规划。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r13 | round: 14 | from: upstream(PLAN-1216-W4i)→deliver(B-A18 auto-reader) | to: plan(Wave5+A17) | status: executing 40/103 | outcome: b_a18_delivered | commit: auto-lang 7b9c23a24f / auto-reader e471329 / auto-os(B-A18) | next: plan Wave 5 grammar + A17 rand.secure_hex/shared-store`
+
+### 2026-12-04 `auto-lang PLAN-1216 Wave 4j` + `auto-ui back-proxy` (`rand.secure_hex` / `SqliteDb`) + `B-A17 (017-chat)` 交付（`43/103`）
+- **上游 `auto-lang` (`PLAN-1216 Wave 4j`, `452fc9e78d` -> `master @ d00e077d74`)**：
+  - `widget_runtime.rs` / `age_package.rs`: 新增 `passthrough_callback` 支持无模型子组件纯透传消息通道（如 `MessageThread.RetryTap(cid) -> on_retry(cid)`）与有状态子组件跳过冗余 handler 生成，并校验通道参数元数；`children.rs` 在 `literals` 为空时保留透传 `payload`。
+  - 验证：`ace-core --test conformance p1216_w4j` `3 passed; 0 failed`，全量 `ace-core --test conformance` `1138 passed; 2 failed`（仅 2 条基线已知红），`ace-av --test conformance plan1216` `12 passed; 0 failed`；独立复审 `PLAN-1216 Wave 4j Code Reviewer`（`25efd5b5`）`PASS`。
+- **上游 `auto-ui` (`master @ c89ea75e83` + `7f2a2bf4dc`)**：
+  - `back_proxy.rs`: 合并拓扑进程内 `AutoVM` 后端新增 `rand.secure_hex(n)`（CSPRNG `getrandom::fill` + `FN_PROLOG 1, 0` 合成 `rand` 模块），并在 `Codegen` 前调用 `NativeInterface::production()` 预填 `BIGVM_NATIVES` + 防御性合成 `SqliteDb` 模块。
+  - 验证：`back_proxy_rand_secure_hex_draws_csprng_hex_and_handles_edge_inputs` 与 `back_proxy_sqlite_open_exec_query_and_rand_roundtrip` 均通过；独立复审 `Auto-UI Back-Proxy Rand Reviewer`（`f5808f82`）与 `Auto-UI Back-Proxy SQLite Reviewer`（`382cc3bf`）均 `PASS`。
+- **候选二进制重建签章（`.wt/os-064`）**：
+  - `auto-ui-tool.exe`: `59b5c0b6e0439a09f946a04d5651f646b4924024af0f002a95b0cf8b097f4520`
+  - `ui-desktop.exe`: `b685a86af535e4551f497f9ce8ab00afc223aab957112a63db26dfd227c60bfc`
+  - `auto.exe`: `2ae303d6992b9420b130458f3cf6de48aeac711d3640752b93d7372e8f3c6562`
+- **`B-A17 (017-chat / auto-chat)` 交付**：
+  - 独立仓 `D:/autostack/auto-chat` (`main @ 3b433f5`)：零源码改动，新增 `tests/ace_acceptance.py` 与 `README.md` ACE 验收条目；`python tests/ace_acceptance.py -v` **2/2 连续通过**（12.980s / 15.835s，隔离 `CHAT_DATA_DIR` 下验证合并后端零链接错误、`1:click:0:3` `DoRegister` 交互与 `AUTO_UI_ENGINE=vm` 拒绝）；独立复审 `B-A17-R Reviewer`（`4d064380`）`PASS`。
+  - OS 组合落地：`apps.manifest` `017-chat` 已切 `"launch": "ace"`，`apps/auto-chat` gitlink 已同步至 `3b433f5`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `40/103` → `43/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r14 | round: 15 | from: upstream(Wave4j+back-proxy)→deliver(B-A17 auto-chat) | to: plan(Wave5) | status: executing 43/103 | outcome: b_a17_delivered | commit: auto-lang d00e077d74 / auto-ui 7f2a2bf4dc / auto-chat 3b433f5 / auto-os(B-A17) | next: plan Wave 5 grammar + pure store helpers`
