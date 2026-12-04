@@ -170,6 +170,12 @@
               "path": "%APPDATA%/auto-todo/data/fp-policy.json",
               "principal": "auto-notes",
               "field": "cred"
+            },
+            "016-calendar": {
+              "env": "WORK_ITEMS_FP_CRED",
+              "path": "%APPDATA%/auto-todo/data/fp-policy.json",
+              "principal": "auto-calendar",
+              "field": "cred"
             }
           }
         }

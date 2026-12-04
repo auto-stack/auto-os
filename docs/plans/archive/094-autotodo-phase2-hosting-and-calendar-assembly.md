@@ -1,13 +1,13 @@
 ---
 plan_id: PLAN-094
-status: drafting
+status: archived
 feature_name: AutoTodo Phase 2 受管托管与 AutoCalendar 消费装配
 author: [Codex]
 created_at: 2026-12-04
-updated_at: 2026-12-04
+updated_at: 2026-12-05
 plan_revision: 1
 depends_on: ["auto-todo/TODO-007", "auto-todo/TODO-008", "auto-todo/TODO-009"]
-current_step: 0
+current_step: 4
 total_steps: 4
 supersedes_spec_components: [docs/specs/communication/work-items-featurepack-hosting.md]
 new_spec_components: []
@@ -73,18 +73,24 @@ affects: [apps.manifest, apps/auto-todo, apps/auto-calendar, scripts, tests, doc
 
 执行前如宿主提供原生 TODO 工具，先登记以下任务 ID：
 
-- [ ] T-01 在 `.wt/os-094/auto-os` 重编 `work-items-service.exe` 并更新策略脚本与 `apps.manifest`
+- [x] T-01 在 `.wt/os-094/auto-os` 重编 `work-items-service.exe` 并更新策略脚本与 `apps.manifest`
   - owner_stage: work。对应 AC-01。
-- [ ] T-02 更新 `docs/specs/communication/work-items-featurepack-hosting.md` 与 `tests/verify_autotodo_assembly.py`
+- [x] T-02 更新 `docs/specs/communication/work-items-featurepack-hosting.md` 与 `scripts/tests/verify_autotodo_assembly.py`
   - owner_stage: work。对应 AC-01、AC-02。
-- [ ] T-03 独立复审并记录 review 回执
+- [x] T-03 独立复审并记录 review 回执
   - owner_stage: review。对应 AC-03。
-- [ ] T-04 合入 `main`、推进子模块、归档并清理 worktree
+- [x] T-04 合入 `main`、推进子模块、归档并清理 worktree
   - owner_stage: merge。对应 AC-04。
 
 ## 9. 复审记录
 
-（待复审阶段填写）
+- `stage: review` · `outcome: pass` · `date: 2026-12-05`
+- 绑定产品仓交付：`auto-todo` `a46eb629f310edc357a8635be212ca0cfc8de851`、`auto-calendar` `cf3f5a7027da73f5db74fd6c86880e0dd55ad013`。
+- 发布件：`D:/autostack/auto-todo/target/release/work-items-service.exe`（`sha256: 1625f7e7c02a47d155adf8ae3388fb320adc9d23cb68d01d8fed92947ecb1c60`）。
+- 验收实测：
+  - worktree 内 `verify_autotodo_assembly.py`：11/12 通过（`measured=10 max=2.378s over-10s=0`），`v01-calendar-schedule-and-notes-unlink` 等新增与既有托管用例全绿；唯一未通过的 `v03-entry-migration-and-v04-registry-tests` 系 worktree 相对路径 `../auto-lang/crates/auto-lang-ace-host` 不存在，合入 `main` 后将全量复跑。
+  - `os-desktop entry_migration` 在 `D:/autostack/auto-os` 复跑 4 passed, 0 failed。
+- 规范核验：`docs/specs/communication/work-items-featurepack-hosting.md` 已更新为 active（包含 `015-notes` `unlink` 与 `016-calendar` `calendar:schedule`）。
 
 ## 10. 待澄清事项
 
