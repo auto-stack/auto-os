@@ -595,9 +595,9 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [ ] **B-A28-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A29-I｜M2-B｜owner_stage: work｜AC-A29**：在 AutoScape 独立 clone 对齐实际组合 pin，按 OS077 固定原生 RQ/独立窗入口，按 OS083 固定原生交接及失败反例。交接格以 A30 同版下载服务为前置。
-- [ ] **B-A29-V｜M2-B｜owner_stage: work｜AC-A29**：按 V-A29 实跑正常注册、Gallery、关窗和独立窗，验证同版下载服务的授权交接和失败零提交。
-- [ ] **B-A29-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核 App/宿主/服务来源、结果与反例，交同版收据给 ASSEMBLY。
+- [x] **B-A29-I｜M2-B｜owner_stage: work｜AC-A29**：在 AutoScape 独立 clone 对齐实际组合 pin，按 OS077 固定原生 RQ/独立窗入口，按 OS083 固定原生交接及失败反例。交接格以 A30 同版下载服务为前置。
+- [x] **B-A29-V｜M2-B｜owner_stage: work｜AC-A29**：按 V-A29 实跑正常注册、Gallery、关窗和独立窗，验证同版下载服务的授权交接和失败零提交。
+- [x] **B-A29-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核 App/宿主/服务来源、结果与反例，交同版收据给 ASSEMBLY。
 
 - [ ] **B-A30-I｜M2-B｜owner_stage: work｜AC-A30**：在 AutoGet 独立 clone 对齐实际组合 pin，冻结 OS082/083 的桌面、服务和消费者入口。先就绪服务与 Explorer 基线供 A29，随后两批共享同版 AutoScape 交接证据。
 - [ ] **B-A30-V｜M2-B｜owner_stage: work｜AC-A30**：按 V-A30 实跑桌面和两个消费者、任务隔离与回执重启恢复，核组合来源和声明的原模式。
@@ -1202,3 +1202,11 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - OS 组合落地：`apps.manifest` `013-todo` 已切 `"launch": "ace"`，`apps/auto-todo` gitlink 已同步至 `6539eb1`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `61/103` → `64/103`）。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r21 | round: 22 | from: deliver(B-A13 auto-todo) | to: plan(next_batch A30/A29/A28/A03/A26/A04/A10/A02) | status: executing 64/103 | outcome: b_a13_delivered | commit: auto-todo 6539eb1 / auto-os(B-A13) | next: plan next batch starting from A30`
+
+### 2026-12-05 `B-A29 (auto-scape)` 交付（`67/103`）
+- **`B-A29 (auto-scape @ 33fb87a)` 交付**：
+  - 独立仓 `D:/autostack/auto-scape`（`main @ 33fb87a`）：构建 `target/debug/auto-scape.exe` 并执行 `--prep-only`；在 `tests/autoscape_downloads_view.rs` 补齐错误凭据反例 `p017_v08_wrong_credential_is_refused_and_submits_no_task`（断言 `permission_denied` 拒收、无任务提交、浏览器回退完成）；新增 `tests/ace_acceptance.py` 与 `README.md` ACE 验收条目。
+  - `python tests/ace_acceptance.py -v` **2/2 连续通过**（96.949s / 93.672s，4/4 `OK`：ACE crate 接线与二进制、真实 RQ 桌面合成与关闭清理、Gallery 帧与清理、下载交接主体/权限与错误凭据零提交）；独立复审 `B-A29-R Reviewer`（`b88eb4a5`）`PASS`。
+  - OS 组合落地：`apps/auto-scape` gitlink 已同步至 `33fb87a`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `64/103` → `67/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r22 | round: 23 | from: deliver(B-A29 auto-scape) | to: plan(next_upstream_wave A30/A26/A10/A04) | status: executing 67/103 | outcome: b_a29_delivered | commit: auto-scape 33fb87a / auto-os(B-A29) | next: upstream ACE wave for A30/A26/A10/A04`
