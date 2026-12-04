@@ -132,7 +132,6 @@ widget CodeEditorPage {
         .SourceChanged -> {
             .edits = .edits + 1
         }
-        .CursorMoved -> { }
         .ToggleWrap -> {
             .wrap = !.wrap
         }
