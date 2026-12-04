@@ -6,7 +6,7 @@ plan_revision: 9
 author: [Codex]
 created_at: 2026-11-07
 updated_at: 2026-12-04
-current_step: 19
+current_step: 22
 total_steps: 103
 depends_on: [auto-lang/PLAN-959, auto-lang/PLAN-969, auto-lang/PLAN-970, auto-lang/PLAN-971, auto-lang/PLAN-973, auto-lang/PLAN-974, auto-lang/PLAN-975, auto-lang/PLAN-978, auto-lang/PLAN-980, auto-lang/PLAN-981, auto-lang/PLAN-982, auto-lang/PLAN-983, auto-os/PLAN-054, auto-os/PLAN-063]
 supersedes_spec_components: [docs/specs/shell/desktop-app-launch.md, docs/specs/apps/independent-repositories.md]
@@ -559,11 +559,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [x] **B-A22-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A23-I｜M2-B｜owner_stage: work｜AC-A23**：在`D:/autostack/auto-paint`迁移031-paint工具/执行/配置接线；从`tests/basic`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A23-I｜M2-B｜owner_stage: work｜AC-A23**：在`D:/autostack/auto-paint`迁移031-paint工具/执行/配置接线；从`tests/basic`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A23-V｜M2-B｜owner_stage: work｜AC-A23**：执行V-A23原支持格：绘制/撤销/保存重开，独立像素oracle与坏保存保旧及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A23-V｜M2-B｜owner_stage: work｜AC-A23**：执行V-A23原支持格：绘制/撤销/保存重开，独立像素oracle与坏保存保旧及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A23-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A23-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [ ] **B-A24-I｜M2-B｜owner_stage: work｜AC-A24**：在`D:/autostack/auto-monitor`迁移025-sys-monitor工具/执行/配置接线；从`tests/package.json`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1047,3 +1047,16 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - `A27` 前移至 `donut_chart:163:27`（`no builtin method replace on receiver type Dyn`）；其余 `A02/A03/A04/A05/A06/A08/A09/A10/A13/A14/A15/A16/A17/A18/A19/A23/A24/A25/A26/A28/A30` 转入 `auto-lang PLAN-1216` 及对应后续批处理。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r10 | round: 10 | from: upstream(PLAN-1221)→deliver(B-A22 auto-photos) | to: upstream(PLAN-1216 diagnostics + fixes) | status: executing 19/103 | outcome: b_a22_delivered | commit: auto-lang f37bc12e00 / auto-photos d9b0b96 / auto-os(B-A22) | next: create .wt/lang-1216 and collect PLAN-1216 minimal diagnostics`
+
+### 2026-12-04 `auto-lang PLAN-1216 Wave 1` 落主与 `B-A23 (031-paint)` 交付（`22/103`）
+
+- **上游 `PLAN-1216 Wave 1` 合入 `auto-lang master @ caa3f540e8`**：
+  - 5 项零语法哈希变更修复经独立只读复审 `PASS` 后合入：`A27` `Dyn.replace`、`A10/A26` `\uXXXX`、`A09` `node.messages` `str` profile、`A05/A18` 无类型 `null`/`{ ... }` store 字段、`A25` 共享导入等价；`auto-ui-tool.exe` (`0b7fd299...`) 与 `ui-desktop.exe` (`5119f250...`) 已重建盖章。
+- **已交付：`B-A23` · `031-paint` (`auto-paint @ 71dbc2d4a7cc37c6517d529a64367b95b5e936e8`)**：
+  - `src/front/app.at:599` 按 `PLAN-1173` `.await` 合同迁移 `export_svg(.export_path, svg).await`；新增 `D:/autostack/auto-paint/tests/ace_acceptance.py` 并更新 `README.md`。
+  - 验收实证：`AUTO_UI_TOOL_BIN=.../auto-ui-tool.exe python -m unittest discover -s D:/autostack/auto-paint/tests -p ace_acceptance.py -v` **连续 2 次 4/4 `OK`**（覆盖绘制/撤销重做/填充/橡皮/清空、Save+Load 与坏快照拒绝、空路径拦截与真实异步 `.await` SVG 落盘、双实例隔离与 `AUTO_UI_ENGINE=vm` 拒绝）。
+  - 独立只读复审 `B-A23-R`（`research` subagent）：**`PASS`**（连续 2 轮 4/4 `OK`，72.787s / 57.832s）。
+  - 真实桌面入口覆核：`scripts/desktop.ps1 -Track iced -CandidateDir .../build/debug` 存活 `>=10s`（日志存 `preserved/b-a23-desktop-smoke.log`）。
+  - OS 组合落地：`apps.manifest` `031-paint` 已切 `"launch": "ace"`，`apps/auto-paint` gitlink 已同步至 `71dbc2d`，`check-app-submodules.ps1` `healthy`（进度 `19/103` → `22/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r10 | round: 11 | from: upstream(PLAN-1216-W1)→deliver(B-A23 auto-paint) | to: fix A24 stdlib text method link + PLAN-1216-W2 | status: executing 22/103 | outcome: b_a23_delivered | commit: auto-lang caa3f540e8 / auto-paint 71dbc2d / auto-os(B-A23) | next: fix A24 stdlib text method link and continue PLAN-1216 Wave 2`
