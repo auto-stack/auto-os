@@ -583,11 +583,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [ ] **B-A26-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A27-I｜M2-B｜owner_stage: work｜AC-A27**：在`D:/autostack/auto-charts`迁移024-charts工具/执行/配置接线；从`tests/golden`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A27-I｜M2-B｜owner_stage: work｜AC-A27**：在`D:/autostack/auto-charts`迁移024-charts工具/执行/配置接线；从`tests/golden`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A27-V｜M2-B｜owner_stage: work｜AC-A27**：执行V-A27原支持格：原数据装载/系列切换/绘图，导出与坏数据恢复及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A27-V｜M2-B｜owner_stage: work｜AC-A27**：执行V-A27原支持格：原数据装载/系列切换/绘图，导出与坏数据恢复及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A27-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A27-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [ ] **B-A28-I｜M2-B｜owner_stage: work｜AC-A28**：在`D:/autostack/auto-os-config`迁移os-config工具/执行/配置接线；从`package.json`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1113,4 +1113,19 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - 独立仓 `D:/autostack/auto-chat` (`main @ 3b433f5`)：零源码改动，新增 `tests/ace_acceptance.py` 与 `README.md` ACE 验收条目；`python tests/ace_acceptance.py -v` **2/2 连续通过**（12.980s / 15.835s，隔离 `CHAT_DATA_DIR` 下验证合并后端零链接错误、`1:click:0:3` `DoRegister` 交互与 `AUTO_UI_ENGINE=vm` 拒绝）；独立复审 `B-A17-R Reviewer`（`4d064380`）`PASS`。
   - OS 组合落地：`apps.manifest` `017-chat` 已切 `"launch": "ace"`，`apps/auto-chat` gitlink 已同步至 `3b433f5`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `40/103` → `43/103`）。
 
-`stage: goal | plan_id: PLAN-064 | plan_revision: r14 | round: 15 | from: upstream(Wave4j+back-proxy)→deliver(B-A17 auto-chat) | to: plan(Wave5) | status: executing 43/103 | outcome: b_a17_delivered | commit: auto-lang d00e077d74 / auto-ui 7f2a2bf4dc / auto-chat 3b433f5 / auto-os(B-A17) | next: plan Wave 5 grammar + pure store helpers`
+### 2026-12-05 `auto-lang PLAN-1216 Wave 5e/5f` + `auto-ui native_files` + `B-A27 (024-charts)` 交付（`46/103`）
+- **上游 `auto-lang` (`PLAN-1216 Wave 5e/5f`, `8147934932` + `1fbc4135b1` -> `master @ 9c2de3de4d`)**：
+  - Wave 5e (`av.rs`): `dyn_materialize_to` 支持 `(Value::Record, DynType::Object|Dyn)` 经 `record_as_object` 装箱；Wave 5f (`av.rs`): `MirInstr::ObjectGet` 支持 `Value::Dyn(Value::Record)` 动态字段/键访问（缺键/非文本键报 `ObjectMissing`，子类型实化后装箱）。
+  - 验证：`ace-av --test conformance plan1216` `17 passed; 0 failed`，`ace-core --test conformance` `1155 passed; 2 failed`（仅 2 条基线已知红）；独立复审 `PLAN-1216 Wave 5e Code Reviewer` (`6804cb0f`) 与 `PLAN-1216 Wave 5f Code Reviewer` (`fb1e1c82`) 均 `PASS`。
+- **上游 `auto-ui` (`master @ d53cc1c0`)**：
+  - `native_files.rs`: 合并车道受检 HTTP 客户端同步放行全部 9 个 `auto.http.{get,get-json,post,post-json,put,put-json,patch,patch-json,delete}.v1` 动词；`cargo test -j 4 --offline -p auto-ui-runtime --features ace-bridge --lib native_files` `1 passed; 0 failed`；独立复审 `Auto-UI Native-Files HTTP Verbs Reviewer` (`47c5b47c`) `PASS`。
+- **候选二进制重建签章（`.wt/os-064`）**：
+  - `auto-ui-tool.exe`: `b6b6ce28b50cd93e2ee92ac4a77703a1864857cc848dca44418f6942534a1437`
+  - `ui-desktop.exe`: `48a5cb16de7a4bcf92c8936095fe61a5d18659a7b94bec7037dce6457c82fafe`
+  - `auto.exe`: `fad86f8934ee4efd964d466f9b4819d4c335581725786655f8f4fc766c5b7d52`（`auto_lang_rev = 9c2de3de4d`）。
+- **`B-A27 (024-charts / auto-charts)` 交付**：
+  - 独立仓 `D:/autostack/auto-charts` (`main @ e68bd20`): `src/front/app.at` 新增 `unwrap_resp` 统一解包后端 `str` 端点双重 JSON 编码并包裹全部 9 处 `Http.*` / `json.parse` 调用；`line_chart.at`、`area_chart.at`、`scatter_chart.at` 补齐 `float` / `.to(int)` 类型注解；新增 `tests/ace_acceptance.py` 与 `README.md` ACE 验收条目。
+  - `python tests/ace_acceptance.py -v` **2/2 连续通过**（146.175s / 116.482s，4/4 用例：启动与图型切换、小数 CSV 导入/保存/SVG 落盘/坏 CSV 恢复、双实例隔离、`AUTO_UI_ENGINE=vm` 拒绝）；独立复审 `B-A27-R Reviewer` (`0bf09f5e`) `PASS`。
+  - OS 组合落地：`apps.manifest` `024-charts` 已切 `"launch": "ace"`，`apps/auto-charts` gitlink 已同步至 `e68bd20`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `43/103` → `46/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r15 | round: 16 | from: upstream(Wave5e/5f+native_files)→deliver(B-A27 auto-charts) | to: diagnose(B-A14 auto-weather) | status: executing 46/103 | outcome: b_a27_delivered | commit: auto-lang 9c2de3de4d / auto-ui d53cc1c0 / auto-charts e68bd20 / auto-os(B-A27) | next: diagnose B-A14 auto-weather live trap`
