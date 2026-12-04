@@ -451,11 +451,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [ ] **B-A04-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A05-I｜M2-B｜owner_stage: work｜AC-A05**：在`D:/autostack/auto-solitaire`迁移037-klondike工具/执行/配置接线；从`tests/rules_golden.cjs`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A05-I｜M2-B｜owner_stage: work｜AC-A05**：在`D:/autostack/auto-solitaire`迁移037-klondike工具/执行/配置接线；从`tests/rules_golden.cjs`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A05-V｜M2-B｜owner_stage: work｜AC-A05**：执行V-A05原支持格：固定牌局发牌/合法非法移动、撤销重启，牌面/得分独立oracle及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A05-V｜M2-B｜owner_stage: work｜AC-A05**：执行V-A05原支持格：固定牌局发牌/合法非法移动、撤销重启，牌面/得分独立oracle及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A05-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A05-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [ ] **B-A06-I｜M2-B｜owner_stage: work｜AC-A06**：在`D:/autostack/auto-tetris`迁移036-tetris工具/执行/配置接线；从`tests/gallery_contract.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
