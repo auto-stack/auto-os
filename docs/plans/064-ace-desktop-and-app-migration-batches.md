@@ -589,11 +589,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [x] **B-A27-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A28-I｜M2-B｜owner_stage: work｜AC-A28**：在`D:/autostack/auto-os-config`迁移os-config工具/执行/配置接线；从`package.json`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A28-I｜M2-B｜owner_stage: work｜AC-A28**：在`D:/autostack/auto-os-config`迁移os-config工具/执行/配置接线；从`package.json`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A28-V｜M2-B｜owner_stage: work｜AC-A28**：执行V-A28原支持格：隔离配置/主题/策略读写，拒绝非法值且保留原设置及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A28-V｜M2-B｜owner_stage: work｜AC-A28**：执行V-A28原支持格：隔离配置/主题/策略读写，拒绝非法值且保留原设置及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A28-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A28-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [x] **B-A29-I｜M2-B｜owner_stage: work｜AC-A29**：在 AutoScape 独立 clone 对齐实际组合 pin，按 OS077 固定原生 RQ/独立窗入口，按 OS083 固定原生交接及失败反例。交接格以 A30 同版下载服务为前置。
 - [x] **B-A29-V｜M2-B｜owner_stage: work｜AC-A29**：按 V-A29 实跑正常注册、Gallery、关窗和独立窗，验证同版下载服务的授权交接和失败零提交。
@@ -1247,3 +1247,14 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - OS 组合落地：`apps.manifest` `jade-edit`（`../jade-edit` 兄弟仓）已标 `"launch": "ace"`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `76/103` → `79/103`）。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r26 | round: 27 | from: upstream(PLAN-1216-W5q)→deliver(B-A10 jade-edit) | to: plan(remaining_apps A28/A03/A02) | status: executing 79/103 | outcome: b_a10_delivered | commit: auto-lang a378049623 / jade-edit a21b381 / auto-os(B-A10) | next: plan remaining 3 active apps (A28/A03/A02)`
+
+### 2026-12-05 `auto-lang PLAN-1216 Wave 5r` + `B-A28 (os-config)` 交付（`82/103`）
+- **上游前置**：
+  - `auto-lang master @ 6ec0926674`（`PLAN-1216 Wave 5r`：`experimental/ace/crates/core/src/source/age_component.rs` `inline_store_decl_with_helpers` 补齐 `node.design` 四表达槽 `value`/`cond`/`then_value`/`else_value` 的 `rewrite_store_expr(..., &widget_fields)?` 重写，保留本地字段优先语义；`ace-core` `wave5r_design_entry` 2/2 + `ace-av` `age_package::live_session` 21/21；独立复审 `4f5e94a5` `PASS`）。
+  - 候选二进制重建并刷新 `ace-candidate.json`（`auto-ui-tool.exe = 90839d6069bbbf999047565dc6c80d5ac8c28dc2447435eb71527e5407cdc896`、`ui-desktop.exe = 5216f9b89a48e202b403d2c4466cece08de75cd37aad1512273a6ae5a09a2a66`、`auto.exe = 2ae303d6992b9420b130458f3cf6de48aeac711d3640752b93d7372e8f3c6562`）。
+- **`B-A28 (auto-os-config @ bf4b462)` 交付**：
+  - 独立仓 `D:/autostack/auto-os-config`（`main @ bf4b46215787e9ff039493a873a35998807716c3`）：`auto-os-config-back` 补 `AUTOOS_CONFIG_ROOT` 隔离与 `put_config_json` 桌面合法值校验；`auto/src/back/api.at` 补齐 `#[api]` 契约、`SystemInfoRes`/`TermRowsRes`、`AUTOOS_UI_STATE_PATH` 隔离与 `Term.engine_*` 端点；`auto/src/front/*.at` 清理 `.await`/事件绑定/store 碰撞与跨 store 调用；新增 `tests/ace_acceptance.py` 与 `README.md` ACE 验收条目。
+  - 验收：`cargo test --lib` 41/41 通过，`python tests/ace_acceptance.py -v` **2/2 连续通过**（270.838s / 270.735s，4/4 `OK`：隔离 `AUTOOS_CONFIG_ROOT`+`AUTOOS_UI_STATE_PATH` 冷启/读写与重启持久化、主题/宿主策略持久化、HTTP 400 + UI 非法值拒绝并字节级保留原设置、`AUTO_UI_ENGINE=vm` 拒绝与 daemon 干净退出）；独立复审 `B-A28-R Reviewer`（`ec4779c3`）`PASS`（含独立 `cargo test --lib` 41/41 + 2/2 复跑 270.850s / 271.815s `OK`）。
+  - OS 组合落地：`apps/auto-os-config` 子模块指针更新至 `bf4b462`，`apps.manifest` `os-config` 已标 `"launch": "ace"`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `79/103` → `82/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r27 | round: 28 | from: upstream(PLAN-1216-W5r)→deliver(B-A28 os-config) | to: plan(remaining_apps A03/A02) | status: executing 82/103 | outcome: b_a28_delivered | commit: auto-lang 6ec0926674 / auto-os-config bf4b462 / auto-os(B-A28) | next: plan remaining 2 active apps (A03/A02)`

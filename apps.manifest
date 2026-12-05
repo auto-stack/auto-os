@@ -412,6 +412,7 @@
       "id": "os-config",
       "repo": "apps/auto-os-config/auto",
       "kind": "repo",
+      "launch": "ace",
       "ports": [
         17700,
         17701
