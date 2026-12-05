@@ -1340,3 +1340,8 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - `test_v_neg_and_ba01.py`：**5/5 passed** (`7.60s`)；
   - `test_host_proof_mix.py -v`：**4/4 OK** (`74.38s`)；
   - `cargo test -p os-desktop --offline`：**36/36 unit + 5/5 `ace_desktop` PASS** (`37.59s`)。
+
+### 2026-12-05 收尾三项后续处理（AC 冒号修复 + 候选迁入 `.auto` 清零 `plan-artifacts` + 债务登记与推远端）
+- **上游 `auto-ui` (`master @ 5fb02719`)**：在隔离 worktree `.wt/os-064-acstem` 新增 `crates/auto-ui-runtime/src/ui/ace_ac_guest.rs::sanitize_module_stem` 与单测 `sanitize_module_stem_handles_package_entry_keys`（2/2 PASS），解锁 `switcher.at`/`notification_center.at`/`dashboard.at` 的 `AC` 包轨（`V-SHELL-AGE` 升至 **21/21 PASS**）。
+- **候选迁出与 `plan-artifacts/plan-064/` 全删**：4 文件候选包迁至 gitignored `D:/autostack/auto-os/.auto/ace-candidate/`（`auto-ui-tool.exe` blake3 `9ec1bbf19e6f5379bb80134e25199f628022260b86294b33918c990a577c6b2f`，`ui-desktop.exe` `35c4ffc74326f2be5244d68dcb0d75ae623ab87723c98b643e4148a2d51fba0c`，`auto.exe` `2ae303d6992b9420b130458f3cf6de48aeac711d3640752b93d7372e8f3c6562`），5 个 `scripts/tests/*.py` 均改为默认读 `OS_ROOT/.auto/ace-candidate`；`D:/autostack/plan-artifacts/plan-064/` 已整目录删除（`deleted-at-merge`，`remaining_files=0`，`remaining_bytes=0`，`holds=[]`）；各独立应用 `tests/ace_acceptance.py` 可通过 `AUTO_UI_TOOL_BIN=D:/autostack/auto-os/.auto/ace-candidate/auto-ui-tool.exe` 指定；7 门全量回归通过（`V-SHELL-AGE` 21/21 `58.59s`，`test_galleries_ace.py` 4/4 `40.86s`，`test_vue_desktop_track.py` 3/3 `67.93s`，`test_v_neg_and_ba01.py` 5/5 `8.13s`，`test_host_proof_mix.py` 4/4 `77.80s`，`os-desktop` 36+5 `81.37s`，`check-app-submodules.ps1` `4.75s`）。
+- **债务登记（`docs/plans/DEBTS.md`）**：`OS064-AC-PKG-COLON`（closed）、`OS064-A2R-DESKTOP-STORAGE`（open）、`OS064-UIGALLERY-VUE-ONLY`（open / by-design boundary）、`OS064-VUE-HOST-API-GLUE`（open）。

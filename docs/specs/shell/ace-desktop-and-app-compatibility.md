@@ -4,8 +4,8 @@
 
 ## 1. Host Architecture & Candidate Identity
 
-- **Candidate Digest (`D:/autostack/plan-artifacts/plan-064/auto-os/build/debug/ace-candidate.json`)**:
-  - `auto-ui-tool.exe`: `9b1f2f229c312cc97206f627bd562a8c4d7fd1508d34160d001285b35197b114`
+- **Candidate Digest (`D:/autostack/auto-os/.auto/ace-candidate/ace-candidate.json`, gitignored local staging; `plan-artifacts/plan-064/` deleted-at-merge)**:
+  - `auto-ui-tool.exe`: `9ec1bbf19e6f5379bb80134e25199f628022260b86294b33918c990a577c6b2f`
   - `ui-desktop.exe`: `35c4ffc74326f2be5244d68dcb0d75ae623ab87723c98b643e4148a2d51fba0c`
   - `auto.exe`: `2ae303d6992b9420b130458f3cf6de48aeac711d3640752b93d7372e8f3c6562`
 - **Host dispatcher**: `host/desktop/src/ace_host.rs` (`ui-desktop.exe --ace-launch ...`, `--ace-stamp-candidate`, `--ace-engine <ace|a2r|ac>`).
@@ -17,12 +17,12 @@
 
 ## 2. Shell, AGE Node Root, Galleries & Vue Track Compatibility
 
-Verified by `scripts/tests/test_v_shell_age.py --strict-shell` (**18/18 PASS**), `scripts/tests/test_galleries_ace.py -v` (**4/4 OK**), and `scripts/tests/test_vue_desktop_track.py -v` (**3/3 OK**):
+Verified by `scripts/tests/test_v_shell_age.py --strict-shell` (**21/21 PASS**), `scripts/tests/test_galleries_ace.py -v` (**4/4 OK**), and `scripts/tests/test_vue_desktop_track.py -v` (**3/3 OK**):
 - **Ordinary AGE Node Desktop Root** (`tests/fixtures/shell_age_node_root/`): verified across **all 3 lanes** — `AV` (`AUTO_UI_ENGINE=ace`), `AC` (`AUTO_UI_ENGINE=ac` with `ac_text_runtime.lib` + `ace_collections_runtime.lib`), and `A2R` (`AUTO_UI_ENGINE=a2r`) — with 5-click scripted protocol assertions (`__desktop_cmd`, `__wm_focused_app`, `active_ws`, `theme_mode`, `__wm_dashboard`, `status_line`), exact 3-lane state parity, and source-edit/syntax-error/recovery checks.
 - **Desktop Shell Modules**:
   - `shell/shell.at` (`Desktop`): verified across **all 3 lanes** (`ace`, `ac`, `a2r`) with 3-click scripted protocol assertions (`workspace_add`, `layout_toggle`, `notes_toggle`).
-  - `shell/desktop.at` (`DesktopSurface`): verified on `ace` with 2-click scripted protocol assertions (`dashboard_toggle`, `wallpaper_pick`); `a2r` currently hits upstream `a2x.unsupported-stmt` (`Eval` in `MenuRemove`).
-  - `shell/switcher.at` (`Switcher`), `shell/notification_center.at` (`NotificationCenter`), `shell/dashboard.at` (`DashboardPanel`): verified on both `ace` (package) and `a2r`; `ac` package-lane hits upstream Windows `app::app.acmod.dll` colon filename restriction.
+  - `shell/desktop.at` (`DesktopSurface`): verified on `ace` with 2-click scripted protocol assertions (`dashboard_toggle`, `wallpaper_pick`); `a2r` hits upstream `a2x.unsupported-stmt` (`Eval` in `MenuRemove`, tracked as `OS064-A2R-DESKTOP-STORAGE` in `docs/plans/DEBTS.md`).
+  - `shell/switcher.at` (`Switcher`), `shell/notification_center.at` (`NotificationCenter`), `shell/dashboard.at` (`DashboardPanel`): verified across **all 3 lanes** (`ace` package, `ac`, and `a2r`; Windows `app::app` colon-stem bug fixed in `auto-ui@5fb02719`, `OS064-AC-PKG-COLON` closed).
 - **Gallery Containers**:
   - `widgets-gallery/` (`render: "vm"`): verified on ACE AV (`engine=package`, `node=App`, `errors=[]`, catalog labels rendered) + `AUTO_UI_ENGINE=vm` refusal.
   - `ui-gallery/` (`render: "vue"`): verified on `registry.at`/`demos-registry.ts` + `vite build` (`dist/index.html`) + `AUTO_UI_ENGINE=vm` refusal.
@@ -51,7 +51,7 @@ Verified by `scripts/tests/test_v_shell_age.py --strict-shell` (**18/18 PASS**),
 
 | Gate | Command | Scope |
 |---|---|---|
-| `V-SHELL-AGE` | `python scripts/tests/test_v_shell_age.py --strict-shell` | 18 checks: candidate/AC libs, 3-lane (`ace`/`ac`/`a2r`) Node root & `shell.at` scripted parity, edit/recovery, `desktop.at`/`switcher`/`notification_center`/`dashboard` |
+| `V-SHELL-AGE` | `python scripts/tests/test_v_shell_age.py --strict-shell` | 21 checks: candidate/AC libs, 3-lane (`ace`/`ac`/`a2r`) Node root & `shell.at` scripted parity, edit/recovery, `desktop.at` (`ace`), `switcher`/`notification_center`/`dashboard` (`ace`/`ac`/`a2r`) |
 | Galleries | `python scripts/tests/test_galleries_ace.py -v` | `widgets-gallery` ACE AV catalog + `vm` refusal; `ui-gallery` Vue production build + `vm` refusal |
 | Vue Track | `python scripts/tests/test_vue_desktop_track.py -v` | `desktop.ps1 -Track vue -DryRun` & live HTTP 200 + `apps-registry.ts`; `AUTO_UI_ACE_VUE=1` SFC build & negative control |
 | `V-NEG` & `B-A01` | `python scripts/tests/test_v_neg_and_ba01.py` | Submodule detector, missing `pac.at` rejection, `vm` engine refusal, `B-A01` retirement |

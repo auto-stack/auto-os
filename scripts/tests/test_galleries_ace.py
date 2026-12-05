@@ -24,7 +24,7 @@ OS_ROOT = Path(__file__).resolve().parents[2]
 CANDIDATE_DIR = Path(
     os.environ.get(
         "AUTO_OS_CANDIDATE_DIR",
-        r"D:\autostack\plan-artifacts\plan-064\auto-os\build\debug",
+        str(OS_ROOT / ".auto" / "ace-candidate"),
     )
 )
 TOOL_EXE = CANDIDATE_DIR / "auto-ui-tool.exe"

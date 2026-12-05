@@ -12,7 +12,9 @@ import tempfile
 from pathlib import Path
 
 OS_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_CANDIDATE_DIR = Path("D:/autostack/plan-artifacts/plan-064/auto-os/build/debug")
+DEFAULT_CANDIDATE_DIR = Path(
+    os.environ.get("AUTO_OS_CANDIDATE_DIR", str(OS_ROOT / ".auto" / "ace-candidate"))
+)
 KANBAN_REPO = Path("D:/autostack/auto-kanban")
 
 

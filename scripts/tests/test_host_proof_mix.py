@@ -2,7 +2,7 @@
 """PLAN-064 B-HOST + B-PROOF (V-OS-A-MIN) + V-MIX acceptance suite for auto-os.
 
 Exercises the stamped candidate `ui-desktop.exe` in
-`D:/autostack/plan-artifacts/plan-064/auto-os/build/debug/`:
+`auto-os/.auto/ace-candidate/` (or `AUTO_OS_CANDIDATE_DIR`):
   1. `test_01_v_os_a_min_proof`:
      - `ui-desktop.exe --ace-min ace.hello.min --ace-evidence ...`
      - `ui-desktop.exe --ace-min ace.counter.min --ace-evidence ...`
@@ -32,7 +32,7 @@ OS_ROOT = pathlib.Path(__file__).resolve().parents[2]
 CANDIDATE_DIR = pathlib.Path(
     os.environ.get(
         "AUTO_OS_CANDIDATE_DIR",
-        r"D:\autostack\plan-artifacts\plan-064\auto-os\build\debug",
+        str(OS_ROOT / ".auto" / "ace-candidate"),
     )
 )
 DEFAULT_AUTO_UI_ROOT = pathlib.Path(

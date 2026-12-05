@@ -10,9 +10,8 @@ Verifies:
    take effect and invalid sources fail closed without legacy VM fallback).
 4. All 5 desktop shell .at modules (shell.at, desktop.at, switcher.at,
    notification_center.at, dashboard.at) with real scripted dispatch/state
-   assertions where interactive buttons exist (`shell.at` on ace/ac/a2r,
-   `desktop.at` on ace, `switcher.at`/`notification_center.at`/`dashboard.at`
-   on ace and a2r).
+   assertions where interactive buttons exist (`shell.at`, `switcher.at`,
+   `notification_center.at`, `dashboard.at` across ace/ac/a2r; `desktop.at` on ace).
 """
 
 from __future__ import annotations
@@ -28,7 +27,9 @@ import time
 from pathlib import Path
 
 OS_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_CANDIDATE_DIR = Path("D:/autostack/plan-artifacts/plan-064/auto-os/build/debug")
+DEFAULT_CANDIDATE_DIR = Path(
+    os.environ.get("AUTO_OS_CANDIDATE_DIR", str(OS_ROOT / ".auto" / "ace-candidate"))
+)
 DEFAULT_AC_TEXT_LIB = Path(
     os.environ.get(
         "ACE_TEXT_RUNTIME_LIB",
@@ -66,6 +67,14 @@ def clean_a2r_package_cache() -> None:
     a2r_dir = Path(r"D:\ace-node-desktop\a2rmod")
     if a2r_dir.is_dir():
         for p in a2r_dir.glob("app_app*"):
+            p.unlink(missing_ok=True)
+
+
+def clean_ac_package_cache() -> None:
+    """Clear shared app_app.* AC cache so distinct isolated shell packages do not collide."""
+    ac_dir = Path(r"D:\ace-node-desktop\acmod")
+    if ac_dir.is_dir():
+        for p in ac_dir.glob("app_app*"):
             p.unlink(missing_ok=True)
 
 
@@ -327,7 +336,7 @@ def main() -> int:
             },
         )
 
-        # 4c. switcher.at, notification_center.at, dashboard.at on ace (package) and a2r
+        # 4c. switcher.at, notification_center.at, dashboard.at on ace (package), ac, and a2r
         for fname, expected_node in (
             ("switcher.at", "Switcher"),
             ("notification_center.at", "NotificationCenter"),
@@ -337,8 +346,10 @@ def main() -> int:
             iso_dir.mkdir()
             dst = iso_dir / fname
             shutil.copy2(OS_ROOT / "shell" / fname, dst)
-            for eng, expected_eng in (("ace", "package"), ("a2r", "a2r")):
-                if eng == "a2r":
+            for eng, expected_eng in (("ace", "package"), ("ac", "ac"), ("a2r", "a2r")):
+                if eng == "ac":
+                    clean_ac_package_cache()
+                elif eng == "a2r":
                     clean_a2r_package_cache()
                 r = run_ace_evidence(tool_exe, dst, eng, iso_dir, hold_ms=2500)
                 ev = r.get("evidence") or {}
