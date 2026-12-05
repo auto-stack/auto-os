@@ -481,11 +481,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [x] **B-A09-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A10-I｜M2-B｜owner_stage: work｜AC-A10**：在`D:/autostack/jade-edit`迁移jade-edit工具/执行/配置接线；从`tests/draft_recovery_matrix.mjs`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A10-I｜M2-B｜owner_stage: work｜AC-A10**：在`D:/autostack/jade-edit`迁移jade-edit工具/执行/配置接线；从`tests/draft_recovery_matrix.mjs`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。 [✅ 2026-12-05 `jade-edit@a21b381`（消费 `auto-lang` `PLAN-1216 Wave 5q @ a378049623`；`src/front/editor_store.at`/`app.at` + `src/back/wsys.at` + `tests/ace_acceptance.py` + `README.md`）]
 
-- [ ] **B-A10-V｜M2-B｜owner_stage: work｜AC-A10**：执行V-A10原支持格：打开/编辑/保存/草稿恢复，坏保存保旧文件，多文档隔离及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A10-V｜M2-B｜owner_stage: work｜AC-A10**：执行V-A10原支持格：打开/编辑/保存/草稿恢复，坏保存保旧文件，多文档隔离及共同生命周期；核source/SDK/expected/资源/子终态。 [✅ 2026-12-05 `python tests/ace_acceptance.py -v` **2/2 连续通过**（395.636s / 396.910s，4/4 `OK`）]
 
-- [ ] **B-A10-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A10-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。 [✅ 2026-12-05 `B-A10-R Reviewer`（`46db267a`）独立审计 + 2/2 连续复跑通过（212.907s / 257.302s `OK`）→ `PASS`]
 
 - [x] **B-A11-I｜M2-B｜owner_stage: work｜AC-A11**：在`D:/autostack/auto-calc`迁移011-calculator工具/执行/配置接线；从`tests/acceptance.atd`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。 [✅ 2026-12-02 `auto-calc@6858886`（`src/front/**` 与 `pac.at` 零改动；新增永久 ACE 套件 `tests/ace_acceptance.py` 15 例与 `README.md` 固定命令）]
 
@@ -1236,3 +1236,14 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - OS 组合落地：`apps/auto-explorer` gitlink 已同步至 `1a7a5f9`，`apps.manifest` `027-file-manager` 已标 `"launch": "ace"`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `73/103` → `76/103`）。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r25 | round: 26 | from: upstream(PLAN-1216-W5o..5p)→deliver(B-A26 auto-explorer) | to: plan(remaining_apps A10/A28/A03/A02) | status: executing 76/103 | outcome: b_a26_delivered | commit: auto-lang e2e636c519 / auto-explorer 1a7a5f9 / auto-os(B-A26) | next: plan remaining 4 apps (A10/A28/A03/A02)`
+
+### 2026-12-05 `auto-lang PLAN-1216 Wave 5q` + `B-A10 (jade-edit)` 交付（`79/103`）
+- **上游前置**：
+  - `auto-lang master @ a378049623`（`PLAN-1216 Wave 5q`：`experimental/ace/crates/av-core/src/{contract.rs,mir.rs,mir_verify/mod.rs}` 为 `MirModule::decoded_module_budget()` 增加 AGE 组件/包面分档 `MAX_DECODED_MODULE_BYTES_AGE_COMPONENT = 128 MiB`，复用 `is_age_face()`，非 AGE profile 与单函数 ABC 线解码维持 16 MiB 冻结基线；`ace-av-core` `verify_budget_tier_tests` 2/2 + `foreign_resources` 11/11 + `ace-av` `live_session` 21/21；独立复审 `66712cd4` `PASS`）。
+  - 候选二进制重建并刷新 `ace-candidate.json`（`auto-ui-tool.exe = ce8ea4384ad6e82db9de5afad6ba869e23f502e0cf7ac21bcd3559314ff7cb2f`、`ui-desktop.exe = 573da68c4a67722290f0d259df85163e40bb5685d74d45e8fc59ffcc0ca68bb7`、`auto.exe = 2ae303d6992b9420b130458f3cf6de48aeac711d3640752b93d7372e8f3c6562`）。
+- **`B-A10 (jade-edit @ a21b381)` 交付**：
+  - 独立仓 `D:/autostack/jade-edit`（`main @ a21b381`）：`src/front/editor_store.at` 替换 `Array<str>`/`map`/`.parse_int()`/未 `.await` 后端调用及 `!exists(...).await` 优先级；`src/front/app.at` 同步 `Open`/`NavCommit` 标量签名、`back.api` `.await`、`r.path` 投影与 `collect_ad_paths(.ft_nodes)` move 修复；`src/back/wsys.at` 为 `write_body` 的 `File.write_text` 补 `try/catch` 返回 `false`；新增 `tests/ace_acceptance.py` 与 `README.md` ACE 验收条目。
+  - 验收：`python tests/ace_acceptance.py -v` **2/2 连续通过**（395.636s / 396.910s，4/4 `OK`：隔离 `AUTO_JADE_WORKSPACE` 冷启/打开编辑保存保留 YAML frontmatter 与重启持久化、草稿检查点与重启 `RecoverCopy` 恢复保原盘不变、OS ACL `icacls /deny *S-1-1-0:(WD,AD,WA,WEA)` 坏保存保旧文件、3 tab 多文档隔离与 `AUTO_UI_ENGINE=vm` 负向拒绝）；独立复审 `B-A10-R Reviewer`（`46db267a`）`PASS`（含独立 2/2 复跑 212.907s / 257.302s `OK`）。
+  - OS 组合落地：`apps.manifest` `jade-edit`（`../jade-edit` 兄弟仓）已标 `"launch": "ace"`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `76/103` → `79/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r26 | round: 27 | from: upstream(PLAN-1216-W5q)→deliver(B-A10 jade-edit) | to: plan(remaining_apps A28/A03/A02) | status: executing 79/103 | outcome: b_a10_delivered | commit: auto-lang a378049623 / jade-edit a21b381 / auto-os(B-A10) | next: plan remaining 3 active apps (A28/A03/A02)`
