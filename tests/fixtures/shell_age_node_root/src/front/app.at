@@ -1,0 +1,122 @@
+// Ordinary AGE Node desktop root fixture for PLAN-064 V-SHELL-AGE / AC-SHELL-AGE.
+// Exercises the AutoOS desktop projection protocol contracts (__desktop_cmd,
+// __wm_wins, __wm_workspaces, __dock_pinned, __wm_notes_unread, __wm_clock)
+// through the ordinary AGE Node entry without legacy VM fallback.
+
+widget DesktopAgeRoot {
+    msg {
+        Init,
+        ActivateApp(str),
+        DockPin(str),
+        DockUnpin(str),
+        WorkspaceSwitch(str),
+        NotifyDismiss(str),
+        ThemeToggle,
+        DashboardToggle,
+        SendCmd(str)
+    }
+
+    model {
+        var __desktop_cmd str = ""
+        var __wm_clock str = "12:00"
+        var __wm_focused_app str = ""
+        var __wm_notes_unread int = 0
+        var __wm_dashboard str = "0"
+        var __dock_pinned_csv str = ",011-calculator,015-notes,"
+        var active_ws str = "1"
+        var theme_mode str = "dark"
+        var status_line str = "ready"
+    }
+
+    view {
+        col {
+            style: "w-full h-full flex flex-col justify-between p-4 bg-background text-foreground"
+
+            // Desktop surface header & status
+            row {
+                style: "w-full flex items-center justify-between"
+                text "AutoOS AGE Desktop Root" { style: "text-sm font-medium" }
+                text .status_line { style: "text-xs text-muted-foreground" }
+            }
+
+            // App launch & workspace controls (projection protocol verbs)
+            row {
+                style: "flex items-center gap-2"
+                button (text: "Launch Calc", onclick: .ActivateApp("011-calculator")) {
+                    style: "px-3 py-1.5 rounded bg-primary text-primary-foreground text-xs"
+                }
+                button (text: "Launch Notes", onclick: .ActivateApp("015-notes")) {
+                    style: "px-3 py-1.5 rounded bg-secondary text-secondary-foreground text-xs"
+                }
+                button (text: "WS 2", onclick: .WorkspaceSwitch("2")) {
+                    style: "px-3 py-1.5 rounded border text-xs"
+                }
+                button (text: "Theme", onclick: .ThemeToggle) {
+                    style: "px-3 py-1.5 rounded border text-xs"
+                }
+                button (text: "Dashboard", onclick: .DashboardToggle) {
+                    style: "px-3 py-1.5 rounded border text-xs"
+                }
+            }
+
+            // Dock / status bar strip
+            row {
+                style: "w-full flex items-center justify-between pt-2 border-t"
+                text .active_ws { style: "text-xs" }
+                text .theme_mode { style: "text-xs" }
+                text .__wm_clock { style: "text-xs" }
+            }
+        }
+    }
+
+    on {
+        .Init -> {
+            .status_line = "age-root-ready"
+        }
+        .ActivateApp(app) -> {
+            .__wm_focused_app = app
+            .status_line = "activate:" + app
+            .SendCmd("activate\t" + app)
+        }
+        .DockPin(app) -> {
+            .status_line = "pin:" + app
+            .SendCmd("dock_pin\t" + app)
+        }
+        .DockUnpin(app) -> {
+            .status_line = "unpin:" + app
+            .SendCmd("dock_unpin\t" + app)
+        }
+        .WorkspaceSwitch(ws) -> {
+            .active_ws = ws
+            .status_line = "ws:" + ws
+            .SendCmd("workspace\t" + ws)
+        }
+        .NotifyDismiss(id) -> {
+            .status_line = "dismiss:" + id
+            .SendCmd("notes_dismiss\t" + id)
+        }
+        .ThemeToggle -> {
+            if .theme_mode == "dark" {
+                .theme_mode = "light"
+                .SendCmd("set_theme\tlight")
+            } else {
+                .theme_mode = "dark"
+                .SendCmd("set_theme\tdark")
+            }
+        }
+        .DashboardToggle -> {
+            if .__wm_dashboard == "1" {
+                .__wm_dashboard = "0"
+            } else {
+                .__wm_dashboard = "1"
+            }
+            .SendCmd("dashboard_toggle")
+        }
+        .SendCmd(rec) -> {
+            if .__desktop_cmd != "" {
+                .__desktop_cmd = .__desktop_cmd + "\n"
+            }
+            .__desktop_cmd = .__desktop_cmd + rec
+        }
+    }
+}
