@@ -1,6 +1,6 @@
 # ACE Desktop & App Compatibility (SD-01)
 
-> Plan: `PLAN-064` (`docs/plans/064-ace-desktop-and-app-migration-batches.md`)
+> Plan: `PLAN-064` (`docs/plans/archive/064-ace-desktop-and-app-migration-batches.md`, `archived`, `103/103`)
 
 ## 1. Host Architecture & Candidate Identity
 

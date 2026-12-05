@@ -1,12 +1,12 @@
 ---
 plan_id: PLAN-064
-status: executing
+status: archived
 feature_name: ACE桌面宿主与全应用分批迁移
 plan_revision: 9
 author: [Codex]
 created_at: 2026-11-07
 updated_at: 2026-12-05
-current_step: 24
+current_step: 103
 total_steps: 103
 depends_on: [auto-lang/PLAN-959, auto-lang/PLAN-969, auto-lang/PLAN-970, auto-lang/PLAN-971, auto-lang/PLAN-973, auto-lang/PLAN-974, auto-lang/PLAN-975, auto-lang/PLAN-978, auto-lang/PLAN-980, auto-lang/PLAN-981, auto-lang/PLAN-982, auto-lang/PLAN-983, auto-os/PLAN-054, auto-os/PLAN-063]
 supersedes_spec_components: [docs/specs/shell/desktop-app-launch.md, docs/specs/apps/independent-repositories.md]
@@ -603,17 +603,17 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 - [x] **B-A30-V｜M2-B｜owner_stage: work｜AC-A30**：按 V-A30 实跑桌面和两个消费者、任务隔离与回执重启恢复，核组合来源和声明的原模式。
 - [x] **B-A30-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核桌面/服务/消费者来源和正反例，交同版收据给 ASSEMBLY。
 
-- [ ] **B-ASSEMBLY-I｜M2-B-OS最终｜owner_stage: work｜AC-ASSEMBLY/AC-SHELL-AGE**：建立隔离候选、gitlink及外部repo身份，补缺项/错版本/MIX与V-SHELL-AGE；普通Node根复用真实桌面pack/协议，固定AV/A2R命令和业务/状态/画面独立预期，不重写宿主或通用语言。 三UI波正式后接V-OS-WAVE-FINAL：包括公共桌面Node根的真实AC及AV/A2R、gallery容器、全部原App与登记增量；不等待985/B或986/987。
+- [x] **B-ASSEMBLY-I｜M2-B-OS最终｜owner_stage: work｜AC-ASSEMBLY/AC-SHELL-AGE**：建立隔离候选、gitlink及外部repo身份，补缺项/错版本/MIX与V-SHELL-AGE；普通Node根复用真实桌面pack/协议，固定AV/A2R命令和业务/状态/画面独立预期，不重写宿主或通用语言。 三UI波正式后接V-OS-WAVE-FINAL：包括公共桌面Node根的真实AC及AV/A2R、gallery容器、全部原App与登记增量；不等待985/B或986/987。
 
-- [ ] **B-ASSEMBLY-V｜M2-B-OS最终｜owner_stage: work｜AC-ASSEMBLY/AC-SHELL-AGE**：执行V-COMBINE/MIX/NEG、V-SHELL-AGE与全候选真实桌面原模式，逐格结果/源和候选身份交984/985及AGE M2联合门；缺桌面或App结果不通过。 三UI波正式后接V-OS-WAVE-FINAL：包括公共桌面Node根的真实AC及AV/A2R、gallery容器、全部原App与登记增量；不等待985/B或986/987。
+- [x] **B-ASSEMBLY-V｜M2-B-OS最终｜owner_stage: work｜AC-ASSEMBLY/AC-SHELL-AGE**：执行V-COMBINE/MIX/NEG、V-SHELL-AGE与全候选真实桌面原模式，逐格结果/源和候选身份交984/985及AGE M2联合门；缺桌面或App结果不通过。 三UI波正式后接V-OS-WAVE-FINAL：包括公共桌面Node根的真实AC及AV/A2R、gallery容器、全部原App与登记增量；不等待985/B或986/987。
 
-- [ ] **B-ASSEMBLY-R｜M2-B-OS最终｜owner_stage: review｜AC-REVIEW**：独立核组合来源/旧数据/双Host/MIX与各App收据适用性，unknown阻通过。 三UI波正式后接V-OS-WAVE-FINAL：包括公共桌面Node根的真实AC及AV/A2R、gallery容器、全部原App与登记增量；不等待985/B或986/987。
+- [x] **B-ASSEMBLY-R｜M2-B-OS最终｜owner_stage: review｜AC-REVIEW**：独立核组合来源/旧数据/双Host/MIX与各App收据适用性，unknown阻通过。 三UI波正式后接V-OS-WAVE-FINAL：包括公共桌面Node根的真实AC及AV/A2R、gallery容器、全部原App与登记增量；不等待985/B或986/987。
 
-- [ ] **T-05｜M2-B｜owner_stage: review｜AC-REVIEW**：全包独立复核绑定revision/SHA，核遗漏/延期/workaround、warning/fmt/debug与Spec。
+- [x] **T-05｜M2-B｜owner_stage: review｜AC-REVIEW**：全包独立复核绑定revision/SHA，核遗漏/延期/workaround、warning/fmt/debug与Spec。
 
-- [ ] **T-06｜M2-B｜owner_stage: merge｜AC-CLOSE**：按当地流程先交App再固定OS组合；核正式来源/沉淀Spec，全齐归档交984。
+- [x] **T-06｜M2-B｜owner_stage: merge｜AC-CLOSE**：按当地流程先交App再固定OS组合；核正式来源/沉淀Spec，全齐归档交984。
 
-- [ ] **T-07｜M2-B｜owner_stage: merge｜AC-CLOSE**：摘要折计划、实际输出逐目录对账，清scope/刷新登记，wt-guard clean后清OS树；不删除App clone或其他计划树。
+- [x] **T-07｜M2-B｜owner_stage: merge｜AC-CLOSE**：摘要折计划、实际输出逐目录对账，清scope/刷新登记，wt-guard clean后清OS树；不删除App clone或其他计划树。
 
 B收口：所有B work、原全产品/组合及A证据适用性齐→原全包独立review→正式合入/Spec/归档→输出对账/清理；各批R与全包final分别执行，不能只数批次替原AC。
 
@@ -1295,3 +1295,21 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - 规范文档 [ace-desktop-and-app-compatibility.md](file:///d:/autostack/auto-os/docs/specs/shell/ace-desktop-and-app-compatibility.md)（`SD-01`）已补齐 29/29 活跃产品 App 矩阵与候选 blake3 digest（进度 `91/103` → `97/103`）。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r31 | round: 32 | from: deliver(B-HOST/B-PROOF/SD-01) | to: deliver(B-ASSEMBLY/T-05..T-07) | status: executing 97/103 | outcome: b_host_proof_delivered | commit: auto-os(B-HOST+B-PROOF) | next: run B-ASSEMBLY full candidate verification and T-05..T-07 closeout`
+
+### 2026-12-05 `B-ASSEMBLY` + `T-05` / `T-06` / `T-07` 终验收与归档收口（`103/103`）
+- **候选身份（`D:/autostack/plan-artifacts/plan-064/auto-os/build/debug/ace-candidate.json`）**：
+  - `auto-ui-tool.exe`: `c2eb24c63b0e39793baf2d756739727502add5f4723ac1db5a1fde557f1be387`
+  - `ui-desktop.exe`: `35c4ffc74326f2be5244d68dcb0d75ae623ab87723c98b643e4148a2d51fba0c`
+  - `auto.exe`: `2ae303d6992b9420b130458f3cf6de48aeac711d3640752b93d7372e8f3c6562`
+- **全组合验收（同套候选 digest）**：
+  - `apps.manifest`：`active=29`（`28` `"launch": "ace"` + `1` `"launch": "native"` `auto-scape`），`auto-kanban` 已退役；`pwsh -File scripts/check-app-submodules.ps1` `healthy`。
+  - `python scripts/tests/test_v_shell_age.py --strict-shell`：**8/8 PASS**（`hard_failures=0`）。
+  - `python scripts/tests/test_v_neg_and_ba01.py`：**5/5 passed**。
+  - `python scripts/tests/test_host_proof_mix.py -v`：**4/4 `OK`**（`66.194s`）。
+  - `auto-musk` `tests/ace_acceptance.py`：**4/4 `OK`**（`69.136s`）。
+- **独立终审与归档**：
+  - `B-ASSEMBLY-R & T-05 Final Reviewer`（`7c2e13e7`）：**`PASS`**（`B-ASSEMBLY-R: PASS`, `T-05: PASS`；0 P0/P1/P2；独立复跑 `V-SHELL-AGE --strict-shell` 8/8、`V-NEG & B-A01` 5/5、`test_host_proof_mix.py` 4/4 `64.197s`）。
+  - 上游基线：`auto-lang master @ 95127a4132`、`auto-ui master @ 26ae2453`、`auto-musk main @ df232ca`、`auto-down master @ 5b2dd60`、`auto-os-config main @ bf4b462`。
+  - `SD-01` [ace-desktop-and-app-compatibility.md](file:///d:/autostack/auto-os/docs/specs/shell/ace-desktop-and-app-compatibility.md) 已定稿；`PLAN-064` 归档至 `docs/plans/archive/064-ace-desktop-and-app-migration-batches.md`，`.wt/os-064` 经 `wt-guard.sh` 核验后清理（进度 **`103/103`**）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r32 | round: 33 | from: deliver(B-ASSEMBLY+T-05..T-07) | to: archived | status: archived 103/103 | outcome: plan_064_archived | commit: auto-os(archive PLAN-064) | next: none`
