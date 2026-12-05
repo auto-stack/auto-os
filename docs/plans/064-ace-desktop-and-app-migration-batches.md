@@ -577,11 +577,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [x] **B-A25-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A26-I｜M2-B｜owner_stage: work｜AC-A26**：在`D:/autostack/auto-explorer`迁移027-file-manager工具/执行/配置接线；从`tests/plan023_check.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A26-I｜M2-B｜owner_stage: work｜AC-A26**：在`D:/autostack/auto-explorer`迁移027-file-manager工具/执行/配置接线；从`tests/plan023_check.py`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A26-V｜M2-B｜owner_stage: work｜AC-A26**：执行V-A26原支持格：隔离目录列举/复制移动/重命名、权限拒绝保源文件及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A26-V｜M2-B｜owner_stage: work｜AC-A26**：执行V-A26原支持格：隔离目录列举/复制移动/重命名、权限拒绝保源文件及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A26-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A26-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [x] **B-A27-I｜M2-B｜owner_stage: work｜AC-A27**：在`D:/autostack/auto-charts`迁移024-charts工具/执行/配置接线；从`tests/golden`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1224,3 +1224,15 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - OS 组合落地：`apps/auto-term` gitlink 已同步至 `af8a3c6`，`apps.manifest` `auto-term` 已标 `"launch": "ace"`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `70/103` → `73/103`）。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r24 | round: 25 | from: deliver(B-A04 auto-term) | to: plan(remaining_apps A26/A10/A28/A03/A02) | status: executing 73/103 | outcome: b_a04_delivered | commit: auto-term af8a3c6 / auto-os(B-A04) | next: tackle remaining 5 apps (A26/A10/A28/A03/A02)`
+
+### 2026-12-05 `auto-lang PLAN-1216 Wave 5o/5p` + `B-A26 (027-file-manager)` 交付（`76/103`）
+- **上游前置**：
+  - `auto-lang master @ 9aba26ad64`（`PLAN-1216 Wave 5o`：在 `age-package` profile 准入软关键字 `ext`/`has`/`tag`、`catch (e)` 与对象字面量尾逗号；独立复审 `84935796` `PASS`）。
+  - `auto-lang master @ e2e636c519`（`PLAN-1216 Wave 5p`：`experimental/ace/crates/av/src/age_package/live_session.rs` 将参数化/有状态子组件纳入 `requires_child_state` 使 `WidgetProgram::prepare` 启用 `ChildrenProgram`，避免 `auto-explorer` 回落到每拍全量重放；`age_package::live_session` `21 passed`；独立复审 `6f150ae5` `PASS`）。
+  - 候选二进制重建并刷新 `ace-candidate.json`（`auto-ui-tool.exe = ff8be0f5...`、`ui-desktop.exe = fb37f3f2...`、`auto.exe = 2ae303d6...`）。
+- **`B-A26 (027-file-manager / auto-explorer @ 1a7a5f9)` 交付**：
+  - 独立仓 `D:/autostack/auto-explorer`（`main @ 1a7a5f9`）：`src/back/api.at` 新增 `AUTO_EXPLORER_ROOT` 隔离、6 项写端点 `fs_mkdir`/`fs_new_file`/`fs_rename`/`fs_copy`/`fs_move`/`fs_delete`（含 `try/catch` 权限错误返回 `FsOpResult`）与 `FpTaskView`；`src/front/app.at` 接入 `back.api` `.await`、横幅提示、`Env.track()` 门控、`fpack` 下载契约及 `cs`/`.crumbs` move 顺序修复，移除 `src/front/components/download_tasks.at`；`file_icon.at`/`fs_util.at` 避让软关键字 `ext` 并修复 `base_name("")` 与 `sort_indices` `Dyn` 字符串比较；新增 `tests/ace_acceptance.py` 与 `README.md` ACE 验收条目。
+  - 验收：`python tests/ace_acceptance.py -v` **2/2 连续通过**（140.997s / 143.410s，4/4 `OK`：隔离 `AUTO_EXPLORER_ROOT` 冷启列举与面包屑坍缩/展开、mkdir/copy/rename/move 落盘与重启持久化、同名冲突与 OS ACL `icacls /deny *S-1-1-0:(WD,AD)` 权限拒绝保源文件、`AUTO_UI_ENGINE=vm` 负向拒绝）；独立复审 `B-A26-R Reviewer`（`14604d92`）`PASS`（含独立 2/2 复跑 154.994s / 158.795s `OK`）。
+  - OS 组合落地：`apps/auto-explorer` gitlink 已同步至 `1a7a5f9`，`apps.manifest` `027-file-manager` 已标 `"launch": "ace"`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `73/103` → `76/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r25 | round: 26 | from: upstream(PLAN-1216-W5o..5p)→deliver(B-A26 auto-explorer) | to: plan(remaining_apps A10/A28/A03/A02) | status: executing 76/103 | outcome: b_a26_delivered | commit: auto-lang e2e636c519 / auto-explorer 1a7a5f9 / auto-os(B-A26) | next: plan remaining 4 apps (A10/A28/A03/A02)`
