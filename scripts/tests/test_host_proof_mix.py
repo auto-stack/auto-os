@@ -36,10 +36,10 @@ CANDIDATE_DIR = pathlib.Path(
     )
 )
 DEFAULT_AUTO_UI_ROOT = pathlib.Path(
-    os.environ.get("AUTO_UI_ROOT", r"D:\autostack\.wt\os-064\auto-ui")
+    os.environ.get("AUTO_UI_ROOT", str(OS_ROOT.parent / "auto-ui"))
 )
 DEFAULT_AUTO_LANG_ROOT = pathlib.Path(
-    os.environ.get("AUTO_LANG_ROOT", r"D:\autostack\.wt\os-064\auto-lang")
+    os.environ.get("AUTO_LANG_ROOT", str(OS_ROOT.parent / "auto-lang"))
 )
 
 
