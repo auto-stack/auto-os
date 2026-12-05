@@ -433,11 +433,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [x] **B-A01-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A02-I｜M2-B｜owner_stage: work｜AC-A02**：在`D:/autostack/auto-musk`迁移auto-musk工具/执行/配置接线；从`tests/musk-ui-smoke.sh`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A02-I｜M2-B｜owner_stage: work｜AC-A02**：在`D:/autostack/auto-musk`迁移auto-musk工具/执行/配置接线；从`tests/musk-ui-smoke.sh`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A02-V｜M2-B｜owner_stage: work｜AC-A02**：执行V-A02原支持格：隔离daemon读取真实计划、修改隔离记录后重开，不改生产任务及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A02-V｜M2-B｜owner_stage: work｜AC-A02**：执行V-A02原支持格：隔离daemon读取真实计划、修改隔离记录后重开，不改生产任务及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A02-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A02-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [x] **B-A03-I｜M2-B｜owner_stage: work｜AC-A03**：在`D:/autostack/auto-down`迁移jade-garden工具/执行/配置接线；从`jade-garden`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1278,3 +1278,11 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - 验收：`python scripts/tests/test_v_neg_and_ba01.py` **2/2 连续通过**（5/5 `passed`）；独立复审 `B-A01-R Reviewer`（`c417ad42`）`PASS`（含独立 2/2 复跑 5/5 `passed`）。（进度 `85/103` → `88/103`）。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r29 | round: 30 | from: upstream(Wave 5s)+deliver(B-A01) | to: deliver(B-HOST/B-PROOF/V-MIX/SD-01) | status: executing 88/103 | outcome: wave5s_ba01_delivered | commit: auto-lang 95127a4132 / auto-os(B-A01) | next: execute B-HOST + B-PROOF + V-MIX + SD-01 (awaiting Track A B-A02)`
+
+### 2026-12-05 `B-A02 (auto-musk)` 交付（`91/103`）
+- **`B-A02 (auto-musk @ df232ca)` 交付**：
+  - 独立仓 `D:/autostack/auto-musk`（`main @ df232ca`，已推送 `origin/main`）：保持原 Vue `pac.at` 与 `src/front/` 零改动，新建独立 ACE 桌面包 `front/ace/`（`pac.at`、`vendor/themes/`、`src/back/api.at`、`src/front/app.at`，全量 `#[api]` + `.await` + `AUTO_MUSK_DAEMON`/`MUSK_SERVE_PORT`），构建 `backend/target/release/musk.exe`；新增 `tests/ace_acceptance.py`（隔离 `MUSK_SERVE_PORT` / `--workdir` / `MUSK_CONFIG_DIR` / `AUTOOS_HOME`，校验生产 `docs/plans/` 字节零变更）与 `README.md` 固定验收命令。
+  - 验收：`python -m unittest discover -s tests -p ace_acceptance.py -v` **2/2 连续通过**（69.310s / 69.189s，4/4 `OK`）；独立复审 `B-A02-R Reviewer` `PASS`（独立 2/2 复跑 69.306s / 69.191s `OK`）。
+  - OS 组合落地：`apps.manifest` `auto-musk`（`../auto-musk/front/ace`，`daemon.bin: ../../backend/target/release/musk`）已标 `"launch": "ace"`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `88/103` → `91/103`；活跃产品 App 29/29 全清）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r30 | round: 31 | from: deliver(B-A02 auto-musk) | to: deliver(B-HOST/B-PROOF/V-MIX/SD-01) | status: executing 91/103 | outcome: b_a02_delivered | commit: auto-musk df232ca / auto-os(B-A02) | next: fix test_host_proof_mix.py and close B-HOST + B-PROOF + SD-01`

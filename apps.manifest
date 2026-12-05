@@ -2,8 +2,9 @@
   "apps": [
     {
       "id": "auto-musk",
-      "repo": "../auto-musk",
+      "repo": "../auto-musk/front/ace",
       "kind": "repo",
+      "launch": "ace",
       "ports": [
         17200,
         17201
@@ -12,7 +13,7 @@
       "added": "2026-09-11",
       "daemon": {
         "port": 17201,
-        "bin": "backend/target/release/musk",
+        "bin": "../../backend/target/release/musk",
         "env_port": "MUSK_SERVE_PORT"
       }
     },
