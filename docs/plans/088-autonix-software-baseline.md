@@ -18,7 +18,7 @@ affects: [auto-os-distro/software, auto-os-distro/modules, auto-os-distro/flake.
 
 ## 0. 变更摘要
 
-落实[软件设计r4](../design/08-software-installation.md)和[软件路线S0](../roadmaps/autonix-software-install.md)：从一份组合源装配Live/安装目标，补齐日常应用、中文输入和维护工具，导出带搜索展示元数据的真实清单，供后续[089后台](089-install-nix-user-backend.md)及[090搜索/管理界面](090-install-launcher-and-manager.md)消费，并交付新预览ISO。
+落实[Autonix 默认软件设计](../design/08-software-installation.md)和[软件路线S0](../roadmaps/autonix-software-install.md)：从一份组合源装配Live/安装目标，补齐日常应用、中文输入和维护工具，导出带搜索展示元数据的真实清单，供后续[AutoMan PLAN-006 后台](../../../auto-man/docs/plans/006-install-cli-and-nix-provider.md)及 [PLAN-007 图形界面](../../../auto-man/docs/plans/007-install-app-and-featurepack.md)消费，并交付新预览ISO。
 
 本轮只建立实施合同，不实现代码或创建实施树。可写Install、用户profile适配、开发套件、Auto制品分发分别在S1～S3立项；本计划只读清单不等于应用商店。
 
@@ -93,7 +93,7 @@ T-01有界调查只在锁定COSMIC现成能力与上述补位中选择，记录�
 
 ### 5.2 单源、数据与执行路径
 
-清单至少包含id、title、summary、keywords/category、item_kind（application/environment/system-component）、provider、image_role（shared/live-only/optional）、scope、平台、Nix映射及支持状态；同源输出供搜索和详情使用，不在UI再写包表。导出记录实际求值版本/输出路径、source/lock身份及当前角色。optional、目录支持或软件位于store中均不是用户installed状态；真实profile/外部安装由089回读。未知大小明确空缺，不生成假百分比/评分/营销字段。
+清单至少包含id、title、summary、keywords/category、item_kind（application/environment/system-component）、provider、image_role（shared/live-only/optional）、scope、平台、Nix映射及支持状态；同源输出供搜索和详情使用，不在UI再写包表。导出记录实际求值版本/输出路径、source/lock身份及当前角色。optional、目录支持或软件位于store中均不是用户installed状态；真实 profile 与外部安装由 AutoMan PLAN-006 回读。未知大小明确空缺，不生成假百分比/评分/营销字段。
 
 拟新增software/catalog.nix、必要解析辅助、modules/software-baseline.nix、modules/input-method.nix、scripts/test-software-catalog.py、docs/specs/software-baseline.md。T-01冻结实际文件，不要求建议路径全部建立；不在JSON和模块双写列表。
 
@@ -109,7 +109,7 @@ auto-os main只维护共享Plan及路线进度；distro canonical文档在其唯
 
 | delta_id | action | docs/specs target | before/after rule | rationale | AC |
 |---|---|---|---|---|---|
-| SD-01 | add | auto-os-distro/docs/specs/software-baseline.md | 无默认目录契约 → 分类/搜索元数据单源、生成清单、只读入口、角色/实际功能边界 | Autonix 的平台映射与089/090共享输入，目录不冒充安装事实 | AC-01～04/07 |
+| SD-01 | add | auto-os-distro/docs/specs/software-baseline.md | 无默认目录契约 → 分类/搜索元数据单源、生成清单、只读入口、角色/实际功能边界 | Autonix 的平台映射供 AutoMan PLAN-006/007 共用，目录不冒充安装事实 | AC-01～04/07 |
 | SD-02 | modify | auto-os-distro/docs/specs/iso-build.md | 固定两模块payload → 新清单/模块完整源闭包及角色门 | 防止仅修Live、目标漏配置 | AC-02/03/06 |
 | SD-03 | modify | auto-os-distro/docs/specs/developer-defaults.md | 已有开发默认 → 加基础软件/中英文/无障碍默认，原策略保留 | 开箱可用并保留用户选择 | AC-04/05 |
 
@@ -187,6 +187,8 @@ stage:new / revision:2 / outcome:pass / next:T-01。用户批准交互方向后�
 
 2026-12-02 stage:new / revision:3 / outcome:pass / next:T-01。按跨平台范围更新 SD-01、V-01、AC-01、T-02，088 只交付 Autonix 基线和目录映射。
 
+2026-12-05 · 安装产品计划迁至 AutoMan。原 AutoOS 089/090 的消费者分别对应 AutoMan 006/007。此处更新引用，§5～8 的发行基线合同继续以 PLAN-088 r3 为准。
+
 ## 10. 待澄清事项
 
-无必须先询问用户的产品划分决策。未知的是T-01实际main/锁变化、查看器/Fcitx能力、空间和空盘预算，均有owner/关闭方法；不足即具名阻塞或明确修订，不把AC-04静默降为求值。089/090已按本轮授权登记；S2～S4后续编号、完成日期和公开发布仍不预先指定。
+无必须先询问用户的产品划分决策。未知的是T-01实际main/锁变化、查看器/Fcitx能力、空间和空盘预算，均有owner/关闭方法；不足即具名阻塞或明确修订，不把AC-04静默降为求值。后续 Install 专项计划见 [AutoMan 路线](../../../auto-man/docs/roadmaps/auto-install-roadmap.md)。
