@@ -18,8 +18,9 @@
     },
     {
       "id": "jade-garden",
-      "repo": "../auto-down/jade-garden/front/auto",
+      "repo": "../auto-down/jade-garden/front/ace",
       "kind": "repo",
+      "launch": "ace",
       "ports": [
         17300,
         17301

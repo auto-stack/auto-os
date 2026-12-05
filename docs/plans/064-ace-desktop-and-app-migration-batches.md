@@ -439,11 +439,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [ ] **B-A02-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A03-I｜M2-B｜owner_stage: work｜AC-A03**：在`D:/autostack/auto-down`迁移jade-garden工具/执行/配置接线；从`jade-garden`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A03-I｜M2-B｜owner_stage: work｜AC-A03**：在`D:/autostack/auto-down`迁移jade-garden工具/执行/配置接线；从`jade-garden`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A03-V｜M2-B｜owner_stage: work｜AC-A03**：执行V-A03原支持格：文章/集合读写、真实后端错误与重连、关闭daemon回收及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A03-V｜M2-B｜owner_stage: work｜AC-A03**：执行V-A03原支持格：文章/集合读写、真实后端错误与重连、关闭daemon回收及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A03-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A03-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [x] **B-A04-I｜M2-B｜owner_stage: work｜AC-A04**：在`D:/autostack/auto-term`迁移auto-term工具/执行/配置接线；从`拟补永久产品回归（本轮未创建）`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1258,3 +1258,11 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - OS 组合落地：`apps/auto-os-config` 子模块指针更新至 `bf4b462`，`apps.manifest` `os-config` 已标 `"launch": "ace"`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `79/103` → `82/103`）。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r27 | round: 28 | from: upstream(PLAN-1216-W5r)→deliver(B-A28 os-config) | to: plan(remaining_apps A03/A02) | status: executing 82/103 | outcome: b_a28_delivered | commit: auto-lang 6ec0926674 / auto-os-config bf4b462 / auto-os(B-A28) | next: plan remaining 2 active apps (A03/A02)`
+
+### 2026-12-05 `B-A03 (jade-garden)` 交付（`85/103`）
+- **`B-A03 (auto-down/jade-garden @ 5b2dd60)` 交付**：
+  - 独立仓 `D:/autostack/auto-down`（`master @ 5b2dd60`）：`jade-garden/back/server/src/state.rs` 新增 `JADE_GARDEN_CONFIG_PATH` 隔离；保留 `front/auto` Vue 构建树零改动，新建独立 ACE 桌面包 `jade-garden/front/ace/`（`pac.at`、`vendor/themes/`、`src/back/api.at`、`src/front/app.at`，全量 `#[api]` + `.await` + `JADE_GARDEN_DAEMON`）；新增 `jade-garden/tests/ace_acceptance.py` 与 `jade-garden/README.md` ACE 验收条目。
+  - 验收：`cargo test` 48/48 通过，`cargo build --release` 产出 `jade-garden-back.exe`；`python jade-garden/tests/ace_acceptance.py -v` **2/2 连续通过**（52.766s / 53.718s，4/4 `OK`：冷启/集合与文章创建编辑保存重启持久化、真实 404/400/daemon 离线错误与重启 `Reconnect` 恢复、搜索与删文、`AUTO_UI_ENGINE=vm` 拒绝与 daemon 干净回收）；独立复审 `B-A03-R Reviewer`（`f92a8ab0`）`PASS`（含独立 `cargo test` 48/48 + 2/2 复跑 53.600s / 53.919s `OK`）。
+  - OS 组合落地：`apps.manifest` `jade-garden`（`../auto-down/jade-garden/front/ace`）已标 `"launch": "ace"`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `82/103` → `85/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r28 | round: 29 | from: deliver(B-A03 jade-garden) | to: plan(remaining_app A02 + shell-age/B-A01/closeout) | status: executing 85/103 | outcome: b_a03_delivered | commit: auto-down 5b2dd60 / auto-os(B-A03) | next: cherry-pick plan-064-shell-age (3a5021f) and plan A02 (auto-musk)`
