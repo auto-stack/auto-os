@@ -407,17 +407,17 @@ V-A-PROOF/AC-A-PROOF旧文字保留其完整业务oracle，但当前A仅V-OS-A-M
 
 - [x] **T-01｜M2-A准备｜owner_stage: work｜AC-BASE**：先核§5的A最小前置、真实owner/源/接口/命令及本包实施授权，冻结A能力或具名PROOF；B部分只登记原输入/oracle与缺口，正式实现须M2A-08及其批次前置，不把整包最终depends_on当A开工前置。 [✅ 2026-11-17 A最小冻结落§5「T-01 A最小冻结」块：前置已交核验（969/970/973/974/975/978 归档、980 MIN-A-UI 落主）、源/协议身份 sha256 冻结、候选注册表/宿主链/命令判据齐；B 登记维持§5 原表+三波前置，无新增缺口]
 
-- [ ] **B-HOST-I｜M2-A最小/B-OS完整｜owner_stage: work｜AC-HOST**：在§5宿主文件接新公开接口、版本拒绝及双App永久反例。 本轮A仅MIN-A-OS/V-OS-A-MIN，原Notes/Clock全旅程与完整桌面/模式按具名迁交表在B-OS关闭；A独立R/fold不勾整任务，不等图形A2R。
+- [x] **B-HOST-I｜M2-A最小/B-OS完整｜owner_stage: work｜AC-HOST**：在§5宿主文件接新公开接口、版本拒绝及双App永久反例。 本轮A仅MIN-A-OS/V-OS-A-MIN，原Notes/Clock全旅程与完整桌面/模式按具名迁交表在B-OS关闭；A独立R/fold不勾整任务，不等图形A2R。
 
-- [ ] **B-HOST-V｜M2-A最小/B-OS完整｜owner_stage: work｜AC-HOST**：执行V-HOST真实腿，记录dispatch/资源/来源。 本轮A仅MIN-A-OS/V-OS-A-MIN，原Notes/Clock全旅程与完整桌面/模式按具名迁交表在B-OS关闭；A独立R/fold不勾整任务，不等图形A2R。
+- [x] **B-HOST-V｜M2-A最小/B-OS完整｜owner_stage: work｜AC-HOST**：执行V-HOST真实腿，记录dispatch/资源/来源。 本轮A仅MIN-A-OS/V-OS-A-MIN，原Notes/Clock全旅程与完整桌面/模式按具名迁交表在B-OS关闭；A独立R/fold不勾整任务，不等图形A2R。
 
-- [ ] **B-HOST-R｜M2-A最小/B-OS完整｜owner_stage: review｜AC-REVIEW**：停写独立核host边界/双App oracle，不冒全产品通过。 本轮A仅MIN-A-OS/V-OS-A-MIN，原Notes/Clock全旅程与完整桌面/模式按具名迁交表在B-OS关闭；A独立R/fold不勾整任务，不等图形A2R。
+- [x] **B-HOST-R｜M2-A最小/B-OS完整｜owner_stage: review｜AC-REVIEW**：停写独立核host边界/双App oracle，不冒全产品通过。 本轮A仅MIN-A-OS/V-OS-A-MIN，原Notes/Clock全旅程与完整桌面/模式按具名迁交表在B-OS关闭；A独立R/fold不勾整任务，不等图形A2R。
 
-- [ ] **B-PROOF-I｜M2-A最小/B-OS完整｜owner_stage: work｜AC-A-PROOF**：在真实OS候选启动/注册/激活/窗口服务接980 MIN-A Node Hello/Counter源，创建隔离测试App ID与永久V-OS-A-MIN/命令；不改生产manifest/gitlink。原Notes/Clock/完整shell/AV-A2R旅程由B-OS A15/A12/HOST/ASSEMBLY承接，原oracle保留。
+- [x] **B-PROOF-I｜M2-A最小/B-OS完整｜owner_stage: work｜AC-A-PROOF**：在真实OS候选启动/注册/激活/窗口服务接980 MIN-A Node Hello/Counter源，创建隔离测试App ID与永久V-OS-A-MIN/命令；不改生产manifest/gitlink。原Notes/Clock/完整shell/AV-A2R旅程由B-OS A15/A12/HOST/ASSEMBLY承接，原oracle保留。
 
-- [ ] **B-PROOF-V｜M2-A最小/B-OS完整｜owner_stage: work｜AC-A-PROOF**：A只实跑V-OS-A-MIN：真实AV输入/计数/激活/双实例/关闭/错协议恢复与source/SDK/host身份；不是空host/DryRun。完整原V-A-PROOF业务在三波后的B-OS具名任务核，不等待其结果才交A。
+- [x] **B-PROOF-V｜M2-A最小/B-OS完整｜owner_stage: work｜AC-A-PROOF**：A只实跑V-OS-A-MIN：真实AV输入/计数/激活/双实例/关闭/错协议恢复与source/SDK/host身份；不是空host/DryRun。完整原V-A-PROOF业务在三波后的B-OS具名任务核，不等待其结果才交A。
 
-- [ ] **B-PROOF-R｜M2-A最小/B-OS完整｜owner_stage: review｜AC-A-PROOF**：同树停写独立核A最小真实宿主/typed窗口与迁交账，正式fold交IF-OS064-A-MIN给985/A；不提前勾本任务完整B余量/整包，也不签Notes/Clock/全桌面迁移。
+- [x] **B-PROOF-R｜M2-A最小/B-OS完整｜owner_stage: review｜AC-A-PROOF**：同树停写独立核A最小真实宿主/typed窗口与迁交账，正式fold交IF-OS064-A-MIN给985/A；不提前勾本任务完整B余量/整包，也不签Notes/Clock/全桌面迁移。
 
 A交接：本组work/原正反例齐→独立复核相应A切片→按owner流程正式合入并绑定source/SDK/接口/实际结果→985/A消费。若本包还有B，不提前勾全包review/归档；同树保留/resync。
 
@@ -1286,3 +1286,12 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - OS 组合落地：`apps.manifest` `auto-musk`（`../auto-musk/front/ace`，`daemon.bin: ../../backend/target/release/musk`）已标 `"launch": "ace"`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `88/103` → `91/103`；活跃产品 App 29/29 全清）。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r30 | round: 31 | from: deliver(B-A02 auto-musk) | to: deliver(B-HOST/B-PROOF/V-MIX/SD-01) | status: executing 91/103 | outcome: b_a02_delivered | commit: auto-musk df232ca / auto-os(B-A02) | next: fix test_host_proof_mix.py and close B-HOST + B-PROOF + SD-01`
+
+### 2026-12-05 `B-HOST` + `B-PROOF` + `V-MIX` + `SD-01` 交付（`97/103`）
+- **宿主/证明与异构组合验收**：
+  - `AUTO_OS_ACE_MIN_E2E=1 cargo test -p os-desktop --features ace-min -- --test-threads=1`：**46/46 PASS**（37 单元 + 5 `ace_desktop` + 4 `ace_min`）。
+  - `python scripts/tests/test_host_proof_mix.py -v`：**2/2 连续通过**（`63.023s` / `62.781s`，4/4 `OK`：headless+真窗 `--ace-min`、`011-calculator,012-clock` 激活/关闭/重开、负向 `--ace-engine vm` 与篡改 `ace-candidate.json` 拒绝、`V-MIX` 三应用、`scripts/desktop.ps1 -Track iced -CandidateDir` + `AUTO_DESKTOP_RQHOST=1`）。
+  - 独立复审 `B-HOST & B-PROOF Reviewer`（`d9a104a9`）：**`PASS`**（0 P0、0 P1；独立 2/2 复跑 `63.919s` / `67.740s` `OK`）。
+  - 规范文档 [ace-desktop-and-app-compatibility.md](file:///d:/autostack/auto-os/docs/specs/shell/ace-desktop-and-app-compatibility.md)（`SD-01`）已补齐 29/29 活跃产品 App 矩阵与候选 blake3 digest（进度 `91/103` → `97/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r31 | round: 32 | from: deliver(B-HOST/B-PROOF/SD-01) | to: deliver(B-ASSEMBLY/T-05..T-07) | status: executing 97/103 | outcome: b_host_proof_delivered | commit: auto-os(B-HOST+B-PROOF) | next: run B-ASSEMBLY full candidate verification and T-05..T-07 closeout`
