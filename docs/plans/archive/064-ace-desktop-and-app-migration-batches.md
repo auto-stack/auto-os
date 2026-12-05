@@ -29,7 +29,7 @@ affects: [desktop-host, app-assembly, ace-migration]
 
 历史修订：2026-11-09 r3当前：用户正式拆M2为A语言/新库完善、B全产品替换；本包归属**跨M2-A/B**，以§5阶段合同为当前启动/验收边界。旧日期范围/义务不删，所有任务仍未执行；仅规划，不授权施工。
 
-由语言[PLAN-984](../../../auto-lang/docs/plans/984-ace-m2-os-apps.md)拆出OS域实施正文。HOST、28个单App、ASSEMBLY及A期PROOF共31个可独立实施/验证/复核批次，97任务，全部未执行。语言984保通用嵌入/非桌面消费者/全分母交接；OS054/063原合同不变。
+由语言[PLAN-984](../../../auto-lang/docs/plans/archive/984-ace-m2-os-apps.md)拆出OS域实施正文。HOST、28个单App、ASSEMBLY及A期PROOF共31个可独立实施/验证/复核批次，97任务，全部未执行。语言984保通用嵌入/非桌面消费者/全分母交接；OS054/063原合同不变。
 历史修订：2026-11-09 r2：用户明确AGE M2结果须可用ACE直接承接AGE游戏、传统App及AutoOS桌面本身。本包补桌面`.at`/普通Node根的AV与A2R真实组合验收，复用原HOST/ASSEMBLY，新增AC-SHELL-AGE/V-SHELL-AGE；不新增Plan或任务，仍drafting、0/94，仅规划。
 
 2026-11-16 r6当前：HOST/PROOF A只交MIN-A-OS真实启动/激活/窗口链的Node Hello/Counter隔离见证；原shell/Notes/Clock全旅程、28项App、完整Node桌面与双Host/模式迁到三波后OS波。97任务/0完成保持，用户仅授权规划。
