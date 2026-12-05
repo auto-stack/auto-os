@@ -6,7 +6,7 @@ plan_revision: 9
 author: [Codex]
 created_at: 2026-11-07
 updated_at: 2026-12-05
-current_step: 23
+current_step: 24
 total_steps: 103
 depends_on: [auto-lang/PLAN-959, auto-lang/PLAN-969, auto-lang/PLAN-970, auto-lang/PLAN-971, auto-lang/PLAN-973, auto-lang/PLAN-974, auto-lang/PLAN-975, auto-lang/PLAN-978, auto-lang/PLAN-980, auto-lang/PLAN-981, auto-lang/PLAN-982, auto-lang/PLAN-983, auto-os/PLAN-054, auto-os/PLAN-063]
 supersedes_spec_components: [docs/specs/shell/desktop-app-launch.md, docs/specs/apps/independent-repositories.md]
@@ -445,11 +445,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 - [ ] **B-A03-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
-- [ ] **B-A04-I｜M2-B｜owner_stage: work｜AC-A04**：在`D:/autostack/auto-term`迁移auto-term工具/执行/配置接线；从`拟补永久产品回归（本轮未创建）`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A04-I｜M2-B｜owner_stage: work｜AC-A04**：在`D:/autostack/auto-term`迁移auto-term工具/执行/配置接线；从`拟补永久产品回归（本轮未创建）`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A04-V｜M2-B｜owner_stage: work｜AC-A04**：执行V-A04原支持格：PTY输入输出、中文/resize、双终端隔离与关闭子进程及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A04-V｜M2-B｜owner_stage: work｜AC-A04**：执行V-A04原支持格：PTY输入输出、中文/resize、双终端隔离与关闭子进程及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A04-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A04-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [x] **B-A05-I｜M2-B｜owner_stage: work｜AC-A05**：在`D:/autostack/auto-solitaire`迁移037-klondike工具/执行/配置接线；从`tests/rules_golden.cjs`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1216,4 +1216,11 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - 验收：`python tests/ace_acceptance.py -v` **2/2 连续通过**（61.067s / 61.407s，4/4 `OK`：ACE 冷启与双消费者共享单 `downloads.fpack/1` 服务、UI+服务重启持久化与回执可读、错主体/错凭据/越界 `dir_scopes` 拒绝且无凭据泄漏、`test_hosting.py` 6/6 保留、`AUTO_UI_ENGINE=vm` 负向拒绝）；独立复审 `B-A30-R Reviewer`（`222697fd`）`PASS`（含独立 2/2 复跑 62.386s / 59.766s `OK`）。
   - OS 组合落地：`apps/auto-get` gitlink 已同步至 `94050b0`，`apps.manifest` `auto-get` 已标 `"launch": "ace"`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `67/103` → `70/103`）。
 
-`stage: goal | plan_id: PLAN-064 | plan_revision: r23 | round: 24 | from: deliver(B-A30 auto-get) | to: plan(next_batch B-A04 auto-term) | status: executing 70/103 | outcome: b_a30_delivered | commit: auto-get 94050b0 / auto-os(B-A30) | next: diagnose & deliver B-A04 (auto-term)`
+### 2026-12-05 `B-A04 (auto-term)` 交付（`73/103`）
+- **`B-A04 (auto-term @ af8a3c6)` 交付**：
+  - 上游前置：`auto-ui master @ 26ae2453`（`back_proxy.rs` 按会话重绑 `auto.term.config_*` 四项原生，避开与 2990..2993 `future_all/race` 撞号）+ `auto-lang master @ df8af87340`（`PLAN-1216 Wave 5n`：`project.rs` 投影 handler `loop` 内 `break`/`continue` token 节点；`auto-ui-tool.exe` + `ui-desktop.exe` 已重编并重钉 `ace-candidate.json`）。
+  - 产品迁移：`app/src/front/app.at`、`app/src/back/api.at`、`app/tests/ace_acceptance.py`、`app/README.md`。
+  - 验收：`python tests/ace_acceptance.py -v` **2/2 连续通过**（17.824s / 17.509s，3/3 `OK`：merged ACE 冷启与布局/动作状态、split PTY ASCII + 中文 `中 文 终 端 测 试 _A04` I/O、`84x26` resize、双终端分屏隔离、close-pane 清理与末 Tab/未知 Pane 拒绝、`AUTO_UI_ENGINE=vm` 负向拒绝）；独立复审 `B-A04-R Reviewer`（`36d49d8d`）`PASS`（含独立 2/2 复跑 20.498s / 19.739s `OK`）。
+  - OS 组合落地：`apps/auto-term` gitlink 已同步至 `af8a3c6`，`apps.manifest` `auto-term` 已标 `"launch": "ace"`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `70/103` → `73/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r24 | round: 25 | from: deliver(B-A04 auto-term) | to: plan(remaining_apps A26/A10/A28/A03/A02) | status: executing 73/103 | outcome: b_a04_delivered | commit: auto-term af8a3c6 / auto-os(B-A04) | next: tackle remaining 5 apps (A26/A10/A28/A03/A02)`
