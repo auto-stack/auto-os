@@ -1098,7 +1098,11 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r13 | round: 14 | from: upstream(PLAN-1216-W4i)→deliver(B-A18 auto-reader) | to: plan(Wave5+A17) | status: executing 40/103 | outcome: b_a18_delivered | commit: auto-lang 7b9c23a24f / auto-reader e471329 / auto-os(B-A18) | next: plan Wave 5 grammar + A17 rand.secure_hex/shared-store`
 
-### 2026-12-04 `auto-lang PLAN-1216 Wave 4j` + `auto-ui back-proxy` (`rand.secure_hex` / `SqliteDb`) + `B-A17 (017-chat)` 交付（`43/103`）
+### 2026-12-04 `B-A19 (023-realworld / auto-blog)` 交付回填（`34/103`）
+- **`B-A19 (023-realworld / auto-blog @ cd6dd743)`**：
+  - 独立仓 `D:/autostack/auto-blog`（`cd6dd7430eeaba73a2ac55951f8bb52998ba9b9a`）：补齐 ACE 兼容与 `tests/ace_acceptance.py`；OS 组合落地于 `auto-os @ 61d1e60`（`apps.manifest` `023-realworld` 切 `"launch": "ace"`，`apps/auto-blog` gitlink 同步至 `cd6dd743`）。
+
+### 2026-12-05 `auto-lang PLAN-1216 Wave 4j` + `auto-ui back-proxy` (`rand.secure_hex` / `SqliteDb`) + `B-A17 (017-chat)` 交付（`43/103`）
 - **上游 `auto-lang` (`PLAN-1216 Wave 4j`, `452fc9e78d` -> `master @ d00e077d74`)**：
   - `widget_runtime.rs` / `age_package.rs`: 新增 `passthrough_callback` 支持无模型子组件纯透传消息通道（如 `MessageThread.RetryTap(cid) -> on_retry(cid)`）与有状态子组件跳过冗余 handler 生成，并校验通道参数元数；`children.rs` 在 `literals` 为空时保留透传 `payload`。
   - 验证：`ace-core --test conformance p1216_w4j` `3 passed; 0 failed`，全量 `ace-core --test conformance` `1138 passed; 2 failed`（仅 2 条基线已知红），`ace-av --test conformance plan1216` `12 passed; 0 failed`；独立复审 `PLAN-1216 Wave 4j Code Reviewer`（`25efd5b5`）`PASS`。
@@ -1324,3 +1328,15 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - `.wt/os-064` 确认已移除；已合入分支 `auto-os/plan-064-dev` (`90e950f`) 与 `auto-ui/plan-064-dev` (`ede32fe4`) 已安全删除（`git branch -d`）；未合入 `auto-ui` 分支 `fix/os064-a2r-stem-and-pkg-perf` (`389cba53`) 原样保留待其 owner 处理。
   - `D:/autostack/plan-artifacts/plan-064/` 已回收 `73,173` 文件 / `50,637,720,355` 字节，仅保留 `4` 文件 / `559,453,519` 字节候选包（`ace-candidate.json`, `auto-ui-tool.exe`, `ui-desktop.exe`, `auto.exe`）并于 `D:/autostack/plan-artifacts/.retention/policy.json` 登记具名保留（`cleaned-with-named-hold`）。
 - **清理后 `main @ 311e2fd` 全门复验通过**：`check-app-submodules.ps1` `healthy` (`4.13s`)、`test_v_shell_age.py --strict-shell` `8/8 PASS` (`30.17s`)、`test_v_neg_and_ba01.py` `5/5` (`5.86s`)、`test_host_proof_mix.py -v` `4/4 OK` (`65.874s`)、`cargo test -p os-desktop --offline` `36+5 PASS` (`87.23s`)。
+
+### 2026-12-05 三项实质缺口补齐与终态复验（`V-SHELL-AGE` 3 端行为 + 双 Gallery + Vue 轨）
+- **上游 `auto-ui` (`master @ 505f04f3`)**：落地 `170171fa`（U1 `a2r` stem 清洗、U2 包装载性能、U3 `use.web` 适配）、`d60bae66`（`focus_ring_js` 去重逗号修复 ACE-Vue SFC）、`da07514b`（`editorBridge.ts` TS 5.9 `ArrayBuffer` 修复）、`505f04f3`（`host.rs` 64 MiB worker 栈修复 Vue desktop host）。
+- **候选重签（`ace-candidate.json`）**：`auto-ui-tool.exe` = `9b1f2f229c312cc97206f627bd562a8c4d7fd1508d34160d001285b35197b114`，`ui-desktop.exe` = `35c4ffc74326f2be5244d68dcb0d75ae623ab87723c98b643e4148a2d51fba0c`，`auto.exe` = `2ae303d6992b9420b130458f3cf6de48aeac711d3640752b93d7372e8f3c6562`；已建 `ac_text_runtime.lib` 与 `ace_collections_runtime.lib`。
+- **7 门全量回归通过**：
+  - `check-app-submodules.ps1`：`healthy` (`7.38s`)；
+  - `test_v_shell_age.py --strict-shell`：**18/18 PASS** (`54.59s`，Node 根与 `shell.at` 三端 `ace`/`ac`/`a2r` 行为与等价性 + 改源重建/错源拒绝/恢复 + `desktop.at`/`switcher`/`notification_center`/`dashboard`)；
+  - `test_galleries_ace.py -v`：**4/4 OK** (`53.18s`，`widgets-gallery` ACE AV 目录渲染 + `ui-gallery` Vue 生产构建 + `vm` 拒绝)；
+  - `test_vue_desktop_track.py -v`：**3/3 OK** (`63.53s`，`-Track vue -DryRun` + 隔离 `DESKTOP_OS_ROOT` 实起 HTTP 200 & `apps-registry.ts` + `AUTO_UI_ACE_VUE=1` `desktop-host`/`auto-minesweeper` SFC 构建与负控)；
+  - `test_v_neg_and_ba01.py`：**5/5 passed** (`7.60s`)；
+  - `test_host_proof_mix.py -v`：**4/4 OK** (`74.38s`)；
+  - `cargo test -p os-desktop --offline`：**36/36 unit + 5/5 `ace_desktop` PASS** (`37.59s`)。
