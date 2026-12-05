@@ -369,6 +369,7 @@
       "ports": [17852, 17853, 17854],
       "status": "active",
       "added": "2026-11-30",
+      "launch": "ace",
       "daemon": {
         "port": 17854,
         "bin": "dist/downloads-service",

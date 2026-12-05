@@ -5,8 +5,8 @@ feature_name: ACE桌面宿主与全应用分批迁移
 plan_revision: 9
 author: [Codex]
 created_at: 2026-11-07
-updated_at: 2026-12-04
-current_step: 22
+updated_at: 2026-12-05
+current_step: 23
 total_steps: 103
 depends_on: [auto-lang/PLAN-959, auto-lang/PLAN-969, auto-lang/PLAN-970, auto-lang/PLAN-971, auto-lang/PLAN-973, auto-lang/PLAN-974, auto-lang/PLAN-975, auto-lang/PLAN-978, auto-lang/PLAN-980, auto-lang/PLAN-981, auto-lang/PLAN-982, auto-lang/PLAN-983, auto-os/PLAN-054, auto-os/PLAN-063]
 supersedes_spec_components: [docs/specs/shell/desktop-app-launch.md, docs/specs/apps/independent-repositories.md]
@@ -599,9 +599,9 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 - [x] **B-A29-V｜M2-B｜owner_stage: work｜AC-A29**：按 V-A29 实跑正常注册、Gallery、关窗和独立窗，验证同版下载服务的授权交接和失败零提交。
 - [x] **B-A29-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核 App/宿主/服务来源、结果与反例，交同版收据给 ASSEMBLY。
 
-- [ ] **B-A30-I｜M2-B｜owner_stage: work｜AC-A30**：在 AutoGet 独立 clone 对齐实际组合 pin，冻结 OS082/083 的桌面、服务和消费者入口。先就绪服务与 Explorer 基线供 A29，随后两批共享同版 AutoScape 交接证据。
-- [ ] **B-A30-V｜M2-B｜owner_stage: work｜AC-A30**：按 V-A30 实跑桌面和两个消费者、任务隔离与回执重启恢复，核组合来源和声明的原模式。
-- [ ] **B-A30-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核桌面/服务/消费者来源和正反例，交同版收据给 ASSEMBLY。
+- [x] **B-A30-I｜M2-B｜owner_stage: work｜AC-A30**：在 AutoGet 独立 clone 对齐实际组合 pin，冻结 OS082/083 的桌面、服务和消费者入口。先就绪服务与 Explorer 基线供 A29，随后两批共享同版 AutoScape 交接证据。
+- [x] **B-A30-V｜M2-B｜owner_stage: work｜AC-A30**：按 V-A30 实跑桌面和两个消费者、任务隔离与回执重启恢复，核组合来源和声明的原模式。
+- [x] **B-A30-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核桌面/服务/消费者来源和正反例，交同版收据给 ASSEMBLY。
 
 - [ ] **B-ASSEMBLY-I｜M2-B-OS最终｜owner_stage: work｜AC-ASSEMBLY/AC-SHELL-AGE**：建立隔离候选、gitlink及外部repo身份，补缺项/错版本/MIX与V-SHELL-AGE；普通Node根复用真实桌面pack/协议，固定AV/A2R命令和业务/状态/画面独立预期，不重写宿主或通用语言。 三UI波正式后接V-OS-WAVE-FINAL：包括公共桌面Node根的真实AC及AV/A2R、gallery容器、全部原App与登记增量；不等待985/B或986/987。
 
@@ -1209,4 +1209,11 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - `python tests/ace_acceptance.py -v` **2/2 连续通过**（96.949s / 93.672s，4/4 `OK`：ACE crate 接线与二进制、真实 RQ 桌面合成与关闭清理、Gallery 帧与清理、下载交接主体/权限与错误凭据零提交）；独立复审 `B-A29-R Reviewer`（`b88eb4a5`）`PASS`。
   - OS 组合落地：`apps/auto-scape` gitlink 已同步至 `33fb87a`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `64/103` → `67/103`）。
 
-`stage: goal | plan_id: PLAN-064 | plan_revision: r22 | round: 23 | from: deliver(B-A29 auto-scape) | to: plan(next_upstream_wave A30/A26/A10/A04) | status: executing 67/103 | outcome: b_a29_delivered | commit: auto-scape 33fb87a / auto-os(B-A29) | next: upstream ACE wave for A30/A26/A10/A04`
+### 2026-12-05 `B-A30 (auto-get)` 交付（`70/103`）
+- **`B-A30 (auto-get @ 94050b0)` 交付**：
+  - 上游前置：`auto-lang master @ 18a9f1df84`（`PLAN-1216 Wave 5m`：`project.rs` 解包 `age-on-try-body` 使 `try { ... } catch { ... }` 在 `age-component`/`age-package` 正常执行；`auto-ui-tool.exe` + `ui-desktop.exe` 已重编并重钉 `ace-candidate.json`）。
+  - 产品迁移：`src/front/downloads_store.at`、`src/front/components/fp_download_list.at`、`src/front/components/fp_download_progress.at`、`src/back/db.at`、`tests/ace_acceptance.py`、`README.md`。
+  - 验收：`python tests/ace_acceptance.py -v` **2/2 连续通过**（61.067s / 61.407s，4/4 `OK`：ACE 冷启与双消费者共享单 `downloads.fpack/1` 服务、UI+服务重启持久化与回执可读、错主体/错凭据/越界 `dir_scopes` 拒绝且无凭据泄漏、`test_hosting.py` 6/6 保留、`AUTO_UI_ENGINE=vm` 负向拒绝）；独立复审 `B-A30-R Reviewer`（`222697fd`）`PASS`（含独立 2/2 复跑 62.386s / 59.766s `OK`）。
+  - OS 组合落地：`apps/auto-get` gitlink 已同步至 `94050b0`，`apps.manifest` `auto-get` 已标 `"launch": "ace"`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `67/103` → `70/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r23 | round: 24 | from: deliver(B-A30 auto-get) | to: plan(next_batch B-A04 auto-term) | status: executing 70/103 | outcome: b_a30_delivered | commit: auto-get 94050b0 / auto-os(B-A30) | next: diagnose & deliver B-A04 (auto-term)`
