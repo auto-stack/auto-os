@@ -24,15 +24,22 @@ Verified by `scripts/tests/test_v_shell_age.py --strict-shell`:
 ## 3. Product App Migration & Retirement Matrix
 
 - **Migrated & Verified Active Apps (29/29)**:
-  - Demo/core & product apps (`002-counter` .. `030-auto-get`, `013-todo`, `015-notes`, `auto-term`, `auto-explorer`, `jade-edit`, `os-config`, `jade-garden`, `auto-musk`) declare `"launch": "ace"` (`28` ACE UI apps + `1` native `auto-scape`), route backend/system/OS calls through checked `#[api]` endpoints with `.await`, and pass isolated `tests/ace_acceptance.py` suites + independent reviews.
+  - All 29 active `apps.manifest` products (`011-calculator`, `012-clock`, `013-todo`, `014-weather`, `015-notes`, `016-calendar`, `017-chat`, `018-book-reader`, `020-music-player`, `023-realworld`, `024-charts`, `025-sys-monitor`, `026-database`, `027-file-manager`, `028-launcher`, `029-photo-gallery`, `030-video-player`, `031-paint`, `036-tetris`, `037-klondike`, `038-minesweeper`, `039-syslog`, `auto-term`, `auto-get`, `os-config`, `jade-edit`, `jade-garden`, `auto-musk`, plus native `auto-scape`) are verified: `28` declare `"launch": "ace"` and `1` (`auto-scape`) declares `"launch": "native"`, routing backend/system/OS calls through checked `#[api]` endpoints with `.await`, and passing isolated `tests/ace_acceptance.py` suites + independent reviews.
   - `jade-garden` (`D:/autostack/auto-down/jade-garden`, `master @ 5b2dd60`) and `auto-musk` (`D:/autostack/auto-musk`, `main @ df232ca`) use standalone `front/ace/` packages so their Vue SFC trees (`front/auto/` / root `src/front/`) remain untouched.
 - **Retired / Reconciled (`B-A01`)**:
   - `auto-kanban` is retired from `apps.manifest` / `.gitmodules` and superseded by `013-todo` (`active`, `"launch": "ace"`) + `host/desktop/src/entry_migration.rs`; historical `D:/autostack/auto-kanban` remains intact (`scripts/tests/test_v_neg_and_ba01.py`).
 - **Host, Proof & Mix Verification (`B-HOST` + `B-PROOF` + `V-MIX`)**:
   - `AUTO_OS_ACE_MIN_E2E=1 cargo test -p os-desktop --features ace-min -- --test-threads=1`: **46/46 PASS** (`37` unit + `5` `ace_desktop` + `4` `ace_min`).
-  - `python scripts/tests/test_host_proof_mix.py -v`: **2/2 consecutive 4/4 `OK`** (`63.023s` / `62.781s`), independent `B-HOST & B-PROOF Reviewer` (`d9a104a9`) **`PASS`** (`63.919s` / `67.740s`).
+  - `cargo test -p os-desktop --offline` (post-cleanup `main @ 311e2fd`): **36/36** unit + **5/5** `ace_desktop` (`87.23s`).
+  - `python scripts/tests/test_host_proof_mix.py -v`: **2/2 consecutive 4/4 `OK`** (`63.023s` / `62.781s`), independent `B-HOST & B-PROOF Reviewer` (`d9a104a9`) **`PASS`** (`63.919s` / `67.740s`), plus post-cleanup `main @ 311e2fd` **4/4 `OK`** (`65.874s`). See [plan-064-ace-migration-closeout.md](../../reports/plan-064-ace-migration-closeout.md).
 
-## 4. Verification Gates
+## 4. Phase & Wave Accounting (`SD-PHASE` / `SD-OS-WAVES`)
+
+- **M2-A (`IF-OS064-A-MIN`)**: Delivered the minimal `os-desktop` `ace_min` proof chain (`ace.hello.min`, `ace.counter.min`), consumed by `PLAN-985/A`.
+- **M2-B Three-Wave Consumption (`V-OS-WAVE-ENTRY`)**: Consumed formal receipts from `UI-W1-AV`, `UI-W2-AC`, and `UI-W3-A2R` before full product migration.
+- **Common Desktop vs. Per-App Matrix**: The common desktop shell (`shell/*.at`) and ordinary AGE Node root are verified across both `AV` (`AUTO_UI_ENGINE=ace`) and `A2R` (`AUTO_UI_ENGINE=a2r`) lanes; individual product apps are verified against their declared launch/engine modes (`28` `"ace"` + `1` `"native"`).
+
+## 5. Verification Gates
 
 | Gate | Command | Scope |
 |---|---|---|

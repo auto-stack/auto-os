@@ -2,7 +2,7 @@
 plan_id: PLAN-064
 status: archived
 feature_name: ACE桌面宿主与全应用分批迁移
-plan_revision: 9
+plan_revision: 32
 author: [Codex]
 created_at: 2026-11-07
 updated_at: 2026-12-05
@@ -401,7 +401,7 @@ V-A-PROOF/AC-A-PROOF旧文字保留其完整业务oracle，但当前A仅V-OS-A-M
 
 ## 8. 执行步骤
 
-当前共 103 任务，1 项完成。若当前 harness 有原生 TODO 工具，开工时登记下列任务 ID。下面是唯一当前执行清单；原ID/AC保留。任务按A/B分组，组内按§5实际前置选择就绪任务，不把行号当依赖。完整Plan只有原终态归档，A部分完成不清唯一树。
+当前共 103 任务，103 项完成。若当前 harness 有原生 TODO 工具，开工时登记下列任务 ID。下面是唯一当前执行清单；原ID/AC保留。任务按A/B分组，组内按§5实际前置选择就绪任务，不把行号当依赖。完整Plan只有原终态归档，A部分完成不清唯一树。
 
 ### M2-A：能力与必要真实验证
 
@@ -1313,3 +1313,14 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - `SD-01` [ace-desktop-and-app-compatibility.md](file:///d:/autostack/auto-os/docs/specs/shell/ace-desktop-and-app-compatibility.md) 已定稿；`PLAN-064` 归档至 `docs/plans/archive/064-ace-desktop-and-app-migration-batches.md`，`.wt/os-064` 经 `wt-guard.sh` 核验后清理（进度 **`103/103`**）。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r32 | round: 33 | from: deliver(B-ASSEMBLY+T-05..T-07) | to: archived | status: archived 103/103 | outcome: plan_064_archived | commit: auto-os(archive PLAN-064) | next: none`
+
+### 2026-12-05 归档后补齐收尾（`T-06` Spec 同步 + 正式报告 + `T-07` 清理与保留登记）
+- **正式交付报告**：[plan-064-ace-migration-closeout.md](../../reports/plan-064-ace-migration-closeout.md)。
+- **规范同步 (`SD-01`..`SD-03`)**：
+  - `SD-01` [ace-desktop-and-app-compatibility.md](../../specs/shell/ace-desktop-and-app-compatibility.md)（修正活跃应用列表、`SD-PHASE`/`SD-OS-WAVES`、关联报告；SHA256 `89664d20f05e3dcbc1c1061061195996a8e5cadfb9d692754ede0463162c4bb9`）。
+  - `SD-02` [desktop-app-launch.md](../../specs/shell/desktop-app-launch.md)（新增 `LD-10`；SHA256 `15dd84148e9ee0e1e5309aeba37283d10cad336952fd6dfe70a506b52e900055`）。
+  - `SD-03` [independent-repositories.md](../../specs/apps/independent-repositories.md)（新增 `PLAN-064` 25 子模块固定 SHA + 1 本地 + 3 外部兄弟仓 + `auto-kanban` 退役基线；SHA256 `c954312d398d38c2c30cb78a976f5ab312eaeffad93ba5a30d222a692e3ae9b5`）。
+- **清理与保留登记 (`T-07`)**：
+  - `.wt/os-064` 确认已移除；已合入分支 `auto-os/plan-064-dev` (`90e950f`) 与 `auto-ui/plan-064-dev` (`ede32fe4`) 已安全删除（`git branch -d`）；未合入 `auto-ui` 分支 `fix/os064-a2r-stem-and-pkg-perf` (`389cba53`) 原样保留待其 owner 处理。
+  - `D:/autostack/plan-artifacts/plan-064/` 已回收 `73,173` 文件 / `50,637,720,355` 字节，仅保留 `4` 文件 / `559,453,519` 字节候选包（`ace-candidate.json`, `auto-ui-tool.exe`, `ui-desktop.exe`, `auto.exe`）并于 `D:/autostack/plan-artifacts/.retention/policy.json` 登记具名保留（`cleaned-with-named-hold`）。
+- **清理后 `main @ 311e2fd` 全门复验通过**：`check-app-submodules.ps1` `healthy` (`4.13s`)、`test_v_shell_age.py --strict-shell` `8/8 PASS` (`30.17s`)、`test_v_neg_and_ba01.py` `5/5` (`5.86s`)、`test_host_proof_mix.py -v` `4/4 OK` (`65.874s`)、`cargo test -p os-desktop --offline` `36+5 PASS` (`87.23s`)。

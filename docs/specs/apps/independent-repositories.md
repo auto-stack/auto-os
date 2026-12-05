@@ -1,6 +1,6 @@
 # 独立应用仓与 AutoOS 组合
 
-Status: v0.6 development baseline; product paths updated 2026-10-22 (PLAN-050).
+Status: v0.6 development baseline; product paths updated 2026-10-22 (PLAN-050); ACE migration baseline updated 2026-12-05 (PLAN-064).
 
 ## 仓库归属
 
@@ -116,3 +116,48 @@ python scripts/verify-app-links.py 核对固定 SHA、manifest、端口、依赖
 物理目录按产品仓名命名；manifest `id` 不随目录移动改变。注册表按相邻 manifest 的 `repo` 路径匹配稳定 ID，主扫描、容器扫描与 Vue 采用同一规则；无匹配或清单不可读时回退目录名。`.gitmodules` 逻辑节名和 `.git/modules` 内部存储名保留，以避免重新初始化或改写子模块历史。历史导入报告保留原路径；校验器按当前 manifest/产品仓解析现路径。`--metadata-only` 仅核对组合元数据，完整默认校验仍要求初始化检出。
 
 迁移映射与日常操作见[产品目录命名](../../design/strategy/app-directory-names.md)。
+
+## ACE 迁移组合基线（PLAN-064）
+
+`PLAN-064`（2026-12-05 归档）完成 29 个活跃产品应用向 ACE 桌面组合的迁移与固定来源锁定（28 `"launch": "ace"` + 1 `"launch": "native"` `auto-scape`；`auto-kanban` 退役由 `013-todo` 与 `entry_migration.rs` 承接）：
+
+### 1. 子模块 Gitlink 固定提交（25 项）
+
+| App ID | 子模块路径 | Launch | 固定 Commit |
+|---|---|---|---|
+| `023-realworld` | `apps/auto-blog` | `ace` | `cd6dd7430eeaba73a2ac55951f8bb52998ba9b9a` |
+| `011-calculator` | `apps/auto-calc` | `ace` | `685888623f6721e027df6488ec6780a00975ab97` |
+| `016-calendar` | `apps/auto-calendar` | `ace` | `bdc7bd1d926c3ccca5b07cf730c68c40e492735b` |
+| `024-charts` | `apps/auto-charts` | `ace` | `e68bd2055ee0dbe59ddb859a3fdce4abf539334a` |
+| `017-chat` | `apps/auto-chat` | `ace` | `3b433f53ff95ea19299236d27e1a88182c2c6cd6` |
+| `012-clock` | `apps/auto-clock` | `ace` | `bb8684d01ce415190ad6a050f385947478fb9aa5` |
+| `026-database` | `apps/auto-database` | `ace` | `57c37f93befad5d37c7eea9f2b62fdf001edf302` |
+| `027-file-manager` | `apps/auto-explorer` | `ace` | `1a7a5f90e7d8d71ab0a67f0736fe10dc3250ffe0` |
+| `auto-get` | `apps/auto-get` | `ace` | `94050b024a65e0de0233f865e9e7c613f40dfe5b` |
+| `028-launcher` | `apps/auto-launcher` | `ace` | `92ff75c33267a1dd2ea4a49fd8826e844d8f2cf3` |
+| `038-minesweeper` | `apps/auto-minesweeper` | `ace` | `d73328bc766e794a265f2715b5f7f096d30ef787` |
+| `025-sys-monitor` | `apps/auto-monitor` | `ace` | `fd10025026752e8f9ba418089fe1cc07e420aa7a` |
+| `020-music-player` | `apps/auto-music` | `ace` | `60aa1a244a3176c6e861378281238e8a9d4c1688` |
+| `015-notes` | `apps/auto-notes` | `ace` | `99840140def5c44e7b3aeb2d05e05d1c1a7e517d` |
+| `os-config` | `apps/auto-os-config/auto` | `ace` | `bf4b46215787e9ff039493a873a35998807716c3` |
+| `031-paint` | `apps/auto-paint` | `ace` | `71dbc2d4a7cc37c6517d529a64367b95b5e936e8` |
+| `029-photo-gallery` | `apps/auto-photos` | `ace` | `d9b0b96bb6161eda4783b175b2e552945157d3cf` |
+| `018-book-reader` | `apps/auto-reader` | `ace` | `e47132904cbf939455f53464216c5f61b510680a` |
+| `auto-scape` | `apps/auto-scape` | `native` | `33fb87aba83d78000414e9a504f5dab9624f2c59` |
+| `037-klondike` | `apps/auto-solitaire` | `ace` | `6d545f420f9005225563348cb4e607462e08add2` |
+| `auto-term` | `apps/auto-term/app` | `ace` | `af8a3c6a29e3260679f7cc146e1ba9a4199651d0` |
+| `036-tetris` | `apps/auto-tetris` | `ace` | `58fc509359203b7147d536ff6f3fa14a687db91d` |
+| `013-todo` | `apps/auto-todo` | `ace` | `6539eb15c4e9512c68d2fc9d4dda96b3bc289860` |
+| `030-video-player` | `apps/auto-video` | `ace` | `d42318bb279f513db87009ba1f235cb08bac7105` |
+| `014-weather` | `apps/auto-weather` | `ace` | `995fea8368cebe234f77646134f65ccaad191b88` |
+
+### 2. OS 本地应用与外部兄弟仓（4 项）
+
+- **OS 本地（1 项）**：`039-syslog`（`apps/auto-syslog`，`launch: ace`）。
+- **外部兄弟仓（3 项）**：
+  - `auto-musk`（`../auto-musk/front/ace`，`launch: ace`，`main @ df232ca`）——独立 `front/ace/` 包，保持原 Vue 树零改动。
+  - `jade-garden`（`../auto-down/jade-garden/front/ace`，`launch: ace`，`master @ 5b2dd60`）——独立 `front/ace/` 包，保持 `front/auto/` Vue 树零改动。
+  - `jade-edit`（`../jade-edit`，`launch: ace`，`main @ a21b381`）。
+- **退役（1 项）**：`auto-kanban`（`B-A01` / `PLAN-092`）已自 `apps.manifest` / `.gitmodules` 移除并由 `013-todo` 承接，历史仓 `D:/autostack/auto-kanban` 原样保留。
+- 详见 [ace-desktop-and-app-compatibility.md](../shell/ace-desktop-and-app-compatibility.md) 与 [064-ace-desktop-and-app-migration-batches.md](../../plans/archive/064-ace-desktop-and-app-migration-batches.md)。
+

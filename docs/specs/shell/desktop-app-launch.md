@@ -86,3 +86,15 @@ AutoScape 的产品源码来自 `apps/auto-scape` 子模块。`apps.manifest` �
 - 写入 `todo.initial_view = "board"`，使迁移入口打开 AutoTodo 的看板视图。
 - 首次迁移前自动生成 `.pre-os092.bak` 原件备份与 `entry-migration-receipt.json` 回执，支持重复启动幂等及从备份无损回退。
 
+## LD-10 ACE 启动声明与宿主分派（PLAN-064）
+
+自 `PLAN-064` 起，`apps.manifest` 新增 `"launch": "ace"` 声明（当前基线：28 个活跃应用声明 `"ace"`，1 个原生应用 `auto-scape` 声明 `"native"`，`auto-kanban` 已退役）。
+
+- **权威物理归属**：
+  - `auto-os/host/desktop/src/ace_host.rs`：实现 `--ace-launch`、`--ace-stamp-candidate`、`--ace-engine <ace|a2r|ac>` 与启动前 `ace-candidate.json` blake3 摘要校验，并通过 `auto-ui-tool.exe --internal-vm-exec-ace <app.at>`（注入 `AUTO_UI_ENGINE=<ace|a2r|ac>`）拉起并接管子进程窗口。
+  - `auto-os/host/desktop/src/ace_min.rs`：实现 `--ace-min` 隔离最小证明链（`ace.hello.min` / `ace.counter.min`）。
+  - `auto-ui` (`crates/auto-ui-runtime/src/ui/session.rs`)：桌面壳 ACE 派发臂，替代迁移前的 `auto-lang` 物理路径。
+- **Fail-Closed 契约**：旧 `vm` / `legacy` 引擎值及缺失或被篡改的 `ace-candidate.json` 候选摘要均具名拒绝（exit 非零），严禁静默回退到旧 VM。
+- **兼容矩阵与验证门**：见 [ace-desktop-and-app-compatibility.md](ace-desktop-and-app-compatibility.md)。
+
+
