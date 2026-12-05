@@ -427,11 +427,11 @@ A交接：本组work/原正反例齐→独立复核相应A切片→按owner流�
 
 所有本组实现任务先核M2A-08已合入收据，再核本批§5前置；只读准备不充B执行结果。A接口变化须回能力owner修复并定向更新A收据，不静默沿用旧证据。
 
-- [ ] **B-A01-I｜M2-B｜owner_stage: work｜AC-A01**：在`D:/autostack/auto-kanban`迁移kanban工具/执行/配置接线；从`tests/run.mjs`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
+- [x] **B-A01-I｜M2-B｜owner_stage: work｜AC-A01**：在`D:/autostack/auto-kanban`迁移kanban工具/执行/配置接线；从`tests/run.mjs`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
-- [ ] **B-A01-V｜M2-B｜owner_stage: work｜AC-A01**：执行V-A01原支持格：新建/移动卡片、列顺序、刷新与旧数据重开及共同生命周期；核source/SDK/expected/资源/子终态。
+- [x] **B-A01-V｜M2-B｜owner_stage: work｜AC-A01**：执行V-A01原支持格：新建/移动卡片、列顺序、刷新与旧数据重开及共同生命周期；核source/SDK/expected/资源/子终态。
 
-- [ ] **B-A01-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
+- [x] **B-A01-R｜M2-B｜owner_stage: review｜AC-REVIEW**：独立核该App全部AC/反例/实际dispatch，缺陷回本I；原义务保持，同版本收据交ASSEMBLY。
 
 - [ ] **B-A02-I｜M2-B｜owner_stage: work｜AC-A02**：在`D:/autostack/auto-musk`迁移auto-musk工具/执行/配置接线；从`tests/musk-ui-smoke.sh`补§5业务/失败/旧数据永久fixture并固定命令，不改非目标功能。
 
@@ -1266,3 +1266,15 @@ r7 预检：103 个任务 ID 唯一，原 97 项及勾选状态保留，30 个�
   - OS 组合落地：`apps.manifest` `jade-garden`（`../auto-down/jade-garden/front/ace`）已标 `"launch": "ace"`，`check-app-submodules.ps1` `healthy`，10s 桌面启动冒烟通过（进度 `82/103` → `85/103`）。
 
 `stage: goal | plan_id: PLAN-064 | plan_revision: r28 | round: 29 | from: deliver(B-A03 jade-garden) | to: plan(remaining_app A02 + shell-age/B-A01/closeout) | status: executing 85/103 | outcome: b_a03_delivered | commit: auto-down 5b2dd60 / auto-os(B-A03) | next: cherry-pick plan-064-shell-age (3a5021f) and plan A02 (auto-musk)`
+
+### 2026-12-05 `auto-lang PLAN-1216 Wave 5s` + `V-SHELL-AGE --strict-shell` 8/8 + `B-A01 (auto-kanban 退役核销)` 交付（`88/103`）
+- **上游前置 (`PLAN-1216 Wave 5s`)**：
+  - `auto-lang master @ 95127a4132`：`experimental/ace/crates/core/src/source/resolve.rs` 为 `TextRecord`/`AgeH0`/`Collections`/`is_age_family()` 放开 `Str.contains`（经 `__ace_text_find` / `MirInstr::StrFind`）；`experimental/ace/crates/lowering/src/hir_adapter.rs` 跳过已由 call site 直接 lower 的 `text_scan_signature` 内建；`experimental/ace/crates/av-core/src/mir_verify/mod.rs` 在 `is_owned` 与 `MirInstr::StrFind` 准入 `TEXT_SCAN_CAPABILITY`；`experimental/ace/crates/av/src/component_event_sessions.rs` 为组件事件车道授予 `av.text.scan/1` 并增单测 `wave5s_component_event_contains`。
+  - 验收：`ace-av` `wave5s_component_event_contains` 1/1 + `age_package::live_session` 21/21 + `ace-av-core` `mir::verify_budget_tier_tests` 2/2；独立复审 `PLAN-1216 Wave 5s Code Reviewer`（`40967769`）`PASS`。
+  - 候选重建并重钉 `ace-candidate.json`：`auto-ui-tool.exe = c2eb24c63b0e39793baf2d756739727502add5f4723ac1db5a1fde557f1be387`、`ui-desktop.exe = 35c4ffc74326f2be5244d68dcb0d75ae623ab87723c98b643e4148a2d51fba0c`、`auto.exe = 2ae303d6992b9420b130458f3cf6de48aeac711d3640752b93d7372e8f3c6562`。
+  - `python scripts/tests/test_v_shell_age.py --strict-shell`：**8/8 PASS**（`hard_failures=0`，`shell_isolated_desktop.at` 解锁通过）。
+- **`B-A01 (auto-kanban 退役核销)` 交付**：
+  - `auto-kanban` 已自 `apps.manifest` / `.gitmodules` 退役并由 `013-todo`（`status: active`, `launch: ace`, `B-A13` 已交付）与 `host/desktop/src/entry_migration.rs` 承接，历史仓 `D:/autostack/auto-kanban` 原样保留。
+  - 验收：`python scripts/tests/test_v_neg_and_ba01.py` **2/2 连续通过**（5/5 `passed`）；独立复审 `B-A01-R Reviewer`（`c417ad42`）`PASS`（含独立 2/2 复跑 5/5 `passed`）。（进度 `85/103` → `88/103`）。
+
+`stage: goal | plan_id: PLAN-064 | plan_revision: r29 | round: 30 | from: upstream(Wave 5s)+deliver(B-A01) | to: deliver(B-HOST/B-PROOF/V-MIX/SD-01) | status: executing 88/103 | outcome: wave5s_ba01_delivered | commit: auto-lang 95127a4132 / auto-os(B-A01) | next: execute B-HOST + B-PROOF + V-MIX + SD-01 (awaiting Track A B-A02)`
