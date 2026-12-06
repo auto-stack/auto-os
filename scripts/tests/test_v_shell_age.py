@@ -310,31 +310,38 @@ def main() -> int:
                 },
             )
 
-        # 4b. desktop.at on ace with scripted ToggleDashboardBlank + MenuWallpaperBlank
+        # 4b. desktop.at on ace and ac (D-984-09) with scripted ToggleDashboardBlank + MenuWallpaperBlank
         desk_iso = tmp_root / "desktop"
         desk_iso.mkdir()
         desk_dst = desk_iso / "desktop.at"
         shutil.copy2(OS_ROOT / "shell" / "desktop.at", desk_dst)
-        r_desk = run_ace_evidence(tool_exe, desk_dst, "ace", desk_iso, script="1:click:0:4,2:click:0:5", hold_ms=3500)
-        ev_desk = r_desk.get("evidence") or {}
-        st_desk = last_states(ev_desk) if ev_desk else {}
-        record(
-            "shell_behavior_desktop.at_ace",
-            (
-                r_desk["returncode"] == 0
-                and ev_desk.get("engine") == "av"
-                and ev_desk.get("node") == "DesktopSurface"
-                and ev_desk.get("errors") == []
-                and len(ev_desk.get("dispatch_log") or []) == 2
-                and st_desk.get("__desktop_cmd") == "dashboard_toggle\nwallpaper_pick"
-            ),
-            {
-                "rc": r_desk["returncode"],
-                "elapsed_s": r_desk["elapsed_s"],
-                "dispatch_len": len(ev_desk.get("dispatch_log") or []),
-                "__desktop_cmd": st_desk.get("__desktop_cmd"),
-            },
-        )
+        for eng, expected_eng in (("ace", "av"), ("ac", "ac")):
+            if eng == "ac":
+                clean_ac_package_cache()
+            r_desk = run_ace_evidence(tool_exe, desk_dst, eng, desk_iso, script="1:click:0:4,2:click:0:5", hold_ms=3500)
+            ev_desk = r_desk.get("evidence") or {}
+            st_desk = last_states(ev_desk) if ev_desk else {}
+            record(
+                f"shell_behavior_desktop.at_{eng}",
+                (
+                    r_desk["returncode"] == 0
+                    and ev_desk.get("engine") == expected_eng
+                    and ev_desk.get("node") == "DesktopSurface"
+                    and ev_desk.get("errors") == []
+                    and (ev_desk.get("frames_rendered") or 0) >= 1
+                    and len(ev_desk.get("dispatch_log") or []) == 2
+                    and st_desk.get("__desktop_cmd") == "dashboard_toggle\nwallpaper_pick"
+                ),
+                {
+                    "rc": r_desk["returncode"],
+                    "elapsed_s": r_desk["elapsed_s"],
+                    "engine": ev_desk.get("engine"),
+                    "frames_rendered": ev_desk.get("frames_rendered"),
+                    "dispatch_len": len(ev_desk.get("dispatch_log") or []),
+                    "__desktop_cmd": st_desk.get("__desktop_cmd"),
+                    "stderr": r_desk["stderr"][-300:] if r_desk["returncode"] != 0 else "",
+                },
+            )
 
         # 4c. switcher.at, notification_center.at, dashboard.at on ace (package), ac, and a2r
         for fname, expected_node in (
