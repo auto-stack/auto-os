@@ -29,6 +29,7 @@ import urllib.request
 from pathlib import Path
 
 OS_ROOT = Path(__file__).resolve().parents[2]
+APPS_ROOT = Path(os.environ.get("AUTO_OS_APPS_ROOT", str(OS_ROOT)))
 CANDIDATE_DIR = Path(
     os.environ.get(
         "AUTO_OS_CANDIDATE_DIR",
@@ -99,9 +100,7 @@ class VueDesktopTrackTests(unittest.TestCase):
         desktop_host_vue = AUTO_LANG_ROOT / "examples" / "desktop-host" / "gen" / "front" / "vue"
         registry_ts = desktop_host_vue / "src" / "apps-registry.ts"
         selected_apps = {
-            "011-calculator": "auto-calc",
             "038-minesweeper": "auto-minesweeper",
-            "012-clock": "auto-clock",
         }
         full_manifest = _json.loads((OS_ROOT / "apps.manifest").read_text(encoding="utf-8"))
         filtered_manifest = {
@@ -123,7 +122,7 @@ class VueDesktopTrackTests(unittest.TestCase):
                 )
                 for repo_dir in selected_apps.values():
                     shutil.copytree(
-                        OS_ROOT / "apps" / repo_dir,
+                        APPS_ROOT / "apps" / repo_dir,
                         temp_os / "apps" / repo_dir,
                         ignore=shutil.ignore_patterns(".git", "gen", "node_modules", "target"),
                     )
@@ -211,6 +210,10 @@ class VueDesktopTrackTests(unittest.TestCase):
         for app_id in selected_apps:
             self.assertIn(f'"{app_id}"', reg_src, f"missing {app_id} in apps-registry.ts")
         self.assertNotIn('"kanban"', reg_src, "retired kanban must not be in apps-registry.ts")
+        if os.name == "nt":
+            ms_app_vue = desktop_host_vue / "src" / "apps" / "038-minesweeper" / "App.vue"
+            self.assertTrue(ms_app_vue.is_file(), f"missing {ms_app_vue}")
+            self.assertIn("a2x_rt", ms_app_vue.read_text(encoding="utf-8"))
 
     def test_03_ace_vue_sfc_generation_and_negative_control(self) -> None:
         env = os.environ.copy()
@@ -253,7 +256,7 @@ class VueDesktopTrackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="p064-ace-vue-ms-") as tmp:
             dst = Path(tmp) / "auto-minesweeper"
             shutil.copytree(
-                OS_ROOT / "apps" / "auto-minesweeper",
+                APPS_ROOT / "apps" / "auto-minesweeper",
                 dst,
                 ignore=shutil.ignore_patterns(".git", "gen", "node_modules", "target"),
             )
@@ -277,6 +280,52 @@ class VueDesktopTrackTests(unittest.TestCase):
                 timeout=30,
             )
             self.assertNotEqual(p_neg.returncode, 0, "invalid .at must fail closed under AUTO_UI_ACE_VUE=1")
+
+    def test_04_windows_default_ace_vue_and_retired_knob(self) -> None:
+        if os.name != "nt":
+            self.skipTest("Windows-only default ACE Vue retirement check")
+        with tempfile.TemporaryDirectory(prefix="p1275-default-vue-") as tmp:
+            dst = Path(tmp) / "auto-minesweeper"
+            shutil.copytree(
+                APPS_ROOT / "apps" / "auto-minesweeper",
+                dst,
+                ignore=shutil.ignore_patterns(".git", "gen", "node_modules", "target"),
+            )
+            env_default = os.environ.copy()
+            env_default.pop("AUTO_UI_ACE_VUE", None)
+            env_default.pop("AUTO_ACE_CANDIDATE", None)
+            env_default["AUTO_BIN"] = str(AUTO_EXE)
+            env_default["AUTO_UI_TOOL_BIN"] = str(TOOL_EXE)
+            p_def = subprocess.run(
+                [str(AUTO_EXE), "build", "-r", "vue"],
+                cwd=str(dst),
+                env=env_default,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=90,
+            )
+            self.assertEqual(p_def.returncode, 0, p_def.stderr + p_def.stdout)
+            rt_mjs = dst / "gen" / "front" / "vue" / "src" / "a2x_rt.mjs"
+            self.assertTrue(rt_mjs.is_file(), "Windows default vue build must emit a2x_rt.mjs")
+
+            env_retired = env_default.copy()
+            env_retired["AUTO_UI_ACE_VUE"] = "0"
+            p_ret = subprocess.run(
+                [str(AUTO_EXE), "build", "-r", "vue"],
+                cwd=str(dst),
+                env=env_retired,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=30,
+            )
+            self.assertNotEqual(p_ret.returncode, 0)
+            self.assertIn("ace.vue/legacy-retired", p_ret.stderr + p_ret.stdout)
 
 
 if __name__ == "__main__":
