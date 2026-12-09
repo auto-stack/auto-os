@@ -33,13 +33,13 @@ DEFAULT_CANDIDATE_DIR = Path(
 DEFAULT_AC_TEXT_LIB = Path(
     os.environ.get(
         "ACE_TEXT_RUNTIME_LIB",
-        r"D:\autostack\auto-lang\experimental\ace\target\runtime-release\ac_text_runtime.lib",
+        r"D:\autostack\auto-lang\target\runtime-release\ac_text_runtime.lib",
     )
 )
 DEFAULT_AC_COLL_LIB = Path(
     os.environ.get(
         "ACE_COLLECTIONS_RUNTIME_INPROCESS_LIB",
-        r"D:\autostack\auto-lang\experimental\ace\target-runtime-ip\runtime-release\ace_collections_runtime.lib",
+        r"D:\autostack\auto-lang\target-runtime-ip\runtime-release\ace_collections_runtime.lib",
     )
 )
 
