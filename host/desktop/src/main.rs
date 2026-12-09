@@ -15,7 +15,7 @@
 //! `AUTO_DESKTOP_RQHOST=1`（孵化合成器 daemon）、`AUTO_DESKTOP_HOLE=1`（真洞）。
 
 use auto_ui_runtime::ui::iced::{
-    run_dynamic_desktop_fullscreen, run_dynamic_desktop_with_options, DesktopOptions,
+    run_desktop_fullscreen, run_desktop_with_options, DesktopOptions,
 };
 use std::path::PathBuf;
 
@@ -144,8 +144,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    // boot 组件表恒空（PLAN-043）：窗口全部经注册表 launch 链。
-    let comps = Vec::new();
+    // boot 组件表恒空（PLAN-1316 退役旧 DynamicComponent 桌面会话）。
     let mut opts = DesktopOptions {
         fullscreen,
         apps_dir: Some(apps_dir),
@@ -186,9 +185,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
     });
     let result = if fullscreen {
-        run_dynamic_desktop_fullscreen(comps, opts)
+        run_desktop_fullscreen(opts)
     } else {
-        run_dynamic_desktop_with_options(comps, opts)
+        run_desktop_with_options(opts)
     };
     let rqhost_result = private_rqhost.close();
     if let Err(e) = &rqhost_result {
