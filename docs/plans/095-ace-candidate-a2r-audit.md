@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-095
-status: drafting
+status: execution_done
 plan_revision: 1
 feature_name: ace-candidate-a2r-audit
 author: []
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: []
-current_step: 0
+current_step: 3
 total_steps: 3
 ---
 
@@ -57,13 +57,20 @@ Windows、Rust、Cargo dev、Python 标准库、Git。
 
 ## 8. 执行步骤
 
-- [ ] T-01（work）修改 SHA-256 盖章及校验，覆盖 AC-01。
-- [ ] T-02（work，依赖 T-01）冻结兄弟仓和应用组合，构建、盖章、校验候选，覆盖 AC-02。
-- [ ] T-03（work，依赖 T-02）完成 28 应用审计及报告，覆盖 AC-03。
+- [x] T-01（work）修改 SHA-256 盖章及校验，覆盖 AC-01。
+- [x] T-02（work，依赖 T-01）冻结兄弟仓和应用组合，构建、盖章、校验候选，覆盖 AC-02。
+- [x] T-03（work，依赖 T-02）完成 28 应用审计及报告，覆盖 AC-03。
 
 ## 9. 复审记录
 
 stage: new · revision: 1 · outcome: pass · next: work。实现 worktree 为 `C:/Users/zhaop/.codex/worktrees/os-095/auto-os`，分支 `codex/plan-095-dev`。
+
+stage: work · revision: 1 · outcome: pass · next: review。候选源码提交为 `f7d226d92bbe1cfa6f999efb0b43e4a58bc7648c`，实现和报告在工作树 `codex/plan-095-dev@a1d9497f0905007dc6183a5089b0103346da848d`。报告路径为该工作树的 `docs/reports/plan-095-a2r-audit.md`。详细提交和 app pin 在报告表与机器可读清单中。
+
+- T-01 / AC-01：V-NEG / V-COMBINE / B-A01 5/5，13.953 s。真实宿主盖章、篡改、缺文件探针 3/3，合计 0.183 s，单项分别为 0.076719、0.000471、0.000362 s。真实候选的三个 SHA-256 还通过独立 `Get-FileHash` 回读。
+- T-02 / AC-02：Cargo dev 三次构建退出码均为 0，分别耗时 175.517、257.092、185.106 s，合计 617.716 s。子模块健康 12.308 s，零缺件。
+- T-03 / AC-03：28/28 个应用已执行，6 个首帧通过，22 个有运行诊断。全量审计 670.131 s，输入预检 4.869 s，结束时提交、入口和候选摘要读回一致。Calculator 三次交互单会话为 7.001、6.852、5.647 s，包含快照读回的总墙钟为 15.109、14.569、13.401 s。四按钮显示 5，通过首帧后的 A2R 直接派发与视图发布差异已登记。
+- 原始证据保存在 `D:/autostack/plan-artifacts/plan-095`，其中 `candidate/ace-candidate.json` 提供候选身份，`full-audit/report.json` 提供逐应用日志索引与输入读回状态。构建前等待另一编译任务释放资源。构建与审计耗时分别记录，初次等待未独立测时。
 
 ## 10. 待澄清事项
 
