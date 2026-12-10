@@ -1,5 +1,5 @@
-// src/gallery/AppViewport.vm.at — PLAN-625 T-10 生成产物(勿手改)
-// AppViewport 的 VM 形态:按 app prop(=selected_id)条件实例化 Demo* 子
+// src/gallery/AppViewport.native.at — ACE 原生桌面视口(勿手改)
+// AppViewport 的 ACE 原生桌面形态:按 app prop(=selected_id)条件实例化 Demo* 子
 // widget,实时渲染示例。web 臂不经此文件(AppViewport.vue 动态挂载不变)。
 // 重新生成:auto build / auto run(generate_gallery_host)。
 
@@ -107,7 +107,7 @@ widget AppViewport(app: str, reloadKey: int, viewportMode: str) {
                     style: "w-full h-full min-h-[360px] flex flex-col items-center justify-center gap-3"
                     text "该示例暂无内嵌形态（依赖独立运行的后端进程或原生能力）" { style: "text-xs text-muted-foreground" }
                     text f"独立运行：cd examples/ui/${.app}" { style: "text-xs text-muted-foreground/80 font-mono" }
-                    text "然后执行 auto run（Vue 臂）或 auto run -r vm（VM 臂）" { style: "text-xs text-muted-foreground/60 font-mono" }
+                    text "然后执行 auto run（Vue 臂）或 auto run -r av（AV 臂）" { style: "text-xs text-muted-foreground/60 font-mono" }
                 }
             }
             }
