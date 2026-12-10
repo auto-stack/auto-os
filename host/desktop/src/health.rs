@@ -135,7 +135,7 @@ pub fn snapshot(apps_dir: &Path, apps_dir_src: &'static str) -> Snapshot {
     let storage = std::env::var_os("AUTO_VM_STORAGE_FILE").map(PathBuf::from);
     let mut known: HashSet<String> = entries.iter().map(|e| e.id.clone()).collect();
     known.extend(manifest_known);
-    let orphan_icons = auto_lang_core::host_runtime::storage::storage_host_read("shell.desktop.icons")
+    let orphan_icons = auto_host_runtime::host_runtime::storage::storage_host_read("shell.desktop.icons")
         .map(|icons| orphan_ids(&icons, &known).len())
         .unwrap_or(0);
     let auto_cli = auto_ui_runtime::ui::desktop_protocol::rqhost::resolve_auto_cli();

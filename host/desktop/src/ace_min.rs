@@ -407,18 +407,18 @@ mod imp {
     /// 直呼用于拒绝腿与关后回收观察，业务事件循环仍由桥的受控 tick 承载）。
     fn lane(body: &str) -> Result<i32, String> {
         let src = format!("use.rs ui980_native\nfn main() int {{ return {body} }}");
-        let mut request = auto_lang_core::AceRequest::simple(&src);
+        let mut request = auto_host_runtime::AceRequest::simple(&src);
         request.provider = Some(and::UI980_PROVIDER_NAME);
-        let report = auto_lang_core::run_ace(auto_lang_core::AceEngineChoice::AceAV, &request);
+        let report = auto_host_runtime::run_ace(auto_host_runtime::AceEngineChoice::AceAV, &request);
         match report.outcome {
-            auto_lang_core::AceOutcome::Success {
-                value: auto_lang_core::AceValue::I32(v),
+            auto_host_runtime::AceOutcome::Success {
+                value: auto_host_runtime::AceValue::I32(v),
                 ..
             } => Ok(v),
-            auto_lang_core::AceOutcome::Denied { code, message } => {
+            auto_host_runtime::AceOutcome::Denied { code, message } => {
                 Err(format!("denied {code}: {message}"))
             }
-            auto_lang_core::AceOutcome::Success { .. } => Err("ace-min: 车道结果非 int".into()),
+            auto_host_runtime::AceOutcome::Success { .. } => Err("ace-min: 车道结果非 int".into()),
             other => Err(format!("ace-min: 车道终态 {other:?}")),
         }
     }

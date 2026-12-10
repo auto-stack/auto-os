@@ -48,7 +48,7 @@ fn resolve_apps_dir() -> (PathBuf, &'static str) {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    auto_lang_core::set_ui_host_install_hook(auto_ui_runtime::install_ui_host_capabilities);
+    auto_host_runtime::set_ui_host_install_hook(auto_ui_runtime::install_ui_host_capabilities);
     auto_ui_runtime::install_ui_host_capabilities();
     // 桌面轨宿主 log crate trap：本入口无 logger，装环即全量收 error/warn/info。
     auto_ui_runtime::ui::syslog::install_host_logger();
