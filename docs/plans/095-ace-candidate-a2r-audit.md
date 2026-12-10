@@ -1,0 +1,70 @@
+---
+plan_id: PLAN-095
+status: drafting
+plan_revision: 1
+feature_name: ace-candidate-a2r-audit
+author: []
+created_at: 2026-12-10
+updated_at: 2026-12-10
+supersedes_spec_components: []
+new_spec_components: []
+touched_goals: []
+affects: []
+current_step: 0
+total_steps: 3
+---
+
+# [PLAN-095] ACE 候选 SHA-256 与 28 应用 A2R 审计
+
+## 0. 变更摘要
+
+修复候选摘要验证，用当前提交构建 Windows 桌面候选，并对 AutoOS 清单中 28 个启用 ACE 的应用执行 A2R 首帧审计。
+
+## 1. 目标
+
+提供逐文件摘要可验证、按提交和 gitlink 可复跑的审计证据。用户于 2026-12-10 授权修改 AutoOS 校验、构建三个候选并全量执行审计。
+
+## 2. 架构方案
+
+沿用 PLAN-064 构建和启动入口。候选清单增加 SHA-256 映射，现有 BLAKE3 字段继续服务启动器。V-NEG 和批量审计调用同一校验函数。
+
+## 3. 技术栈
+
+Windows、Rust、Cargo dev、Python 标准库、Git。
+
+## 4. 需求分析与背景调查
+
+入口见 `scripts/desktop.ps1`、`host/desktop/src/ace_host.rs`、`scripts/tests/test_v_neg_and_ba01.py` 和 `apps.manifest`。原 V-NEG 只看摘要字段长度。现有清单的 `artifacts` 是 BLAKE3。候选源以本会话固定的 OS 与兄弟仓提交为准。应用组合以 OS 提交中的 gitlink 及 manifest 外部仓提交为准。App 开发与组合见 `docs/design/strategy/app-submodule-workflow.md`。
+
+## 5. 详细设计
+
+重建产物放在计划暂存目录并重新盖章。应用按清单顺序单独运行，缓存、日志、证据与运行配置位于独立目录。报告保存二进制身份、源码身份、命令、首帧证据和完整诊断。仅本地提交与取证。
+
+### 规范增量
+
+- SD-01 对应 `host/desktop/src/ace_host.rs` 的 PLAN-064 候选清单。增加三个可核算的 SHA-256 摘要，V-NEG 对当前磁盘字节比较。见 AC-01。
+- SD-02 对应 `apps.manifest` 的 ACE 装配验证。可用相同候选和 pins 复跑所有 active ACE 应用的 A2R 启动与首帧。见 AC-02、AC-03。
+
+## 6. 测试设计
+
+执行 V-NEG 和篡改、缺文件反例。检查子模块组合。使用冻结提交的 dev 构建在 Windows 运行完整应用审计。编译失败和超时属于被审计结果。
+
+## 7. 验收标准
+
+- AC-01 真实文件 SHA-256 一致才通过。缺文件和篡改均拒绝。
+- AC-02 三个候选从登记提交构建，最终摘要与盖章一致。
+- AC-03 28 条记录均已尝试，逐项保存输入身份、返回码、耗时、引擎、帧和诊断，并提供复跑命令。
+
+## 8. 执行步骤
+
+- [ ] T-01（work）修改 SHA-256 盖章及校验，覆盖 AC-01。
+- [ ] T-02（work，依赖 T-01）冻结兄弟仓和应用组合，构建、盖章、校验候选，覆盖 AC-02。
+- [ ] T-03（work，依赖 T-02）完成 28 应用审计及报告，覆盖 AC-03。
+
+## 9. 复审记录
+
+stage: new · revision: 1 · outcome: pass · next: work。实现 worktree 为 `C:/Users/zhaop/.codex/worktrees/os-095/auto-os`，分支 `codex/plan-095-dev`。
+
+## 10. 待澄清事项
+
+无。
