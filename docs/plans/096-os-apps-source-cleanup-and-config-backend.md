@@ -1,0 +1,88 @@
+---
+plan_id: PLAN-096
+status: drafting               # drafting → executing → execution_done → reviewed → archived
+feature_name: os-apps-source-cleanup-and-config-backend
+author: []
+created_at: 2026-12-10
+updated_at: 2026-12-10
+plan_revision: 1
+depends_on:
+  - auto-ui/PLAN-172
+  - auto-os/PLAN-095
+
+# /auto-plan:review 结束时填写：
+supersedes_spec_components: []
+new_spec_components: []
+touched_goals: []             # 引用 docs/specs/goals.md 的 GOAL-NNN
+
+affects: [apps, os-config]
+current_step: 0
+total_steps: 4
+---
+
+# [PLAN-096] os-apps-source-cleanup-and-config-backend
+
+## 0. 变更摘要
+
+2026-12-10 r1。合并承接两路基线收敛出的产品侧与配置后端交集任务：① A2R 28 应用审计暴露的 5 个产品仓源码/注解缺陷（`auto-todo`、`auto-term`、`auto-notes`、`auto-reader`、`auto-solitaire`）；② [AutoUI PLAN-172](../../../auto-ui/docs/plans/archived/172-av-backend-and-40-demos-closure.md) 明确转交的 `auto-os-config` 混合后端补齐，与 [AutoLang PLAN-1324](../../../auto-lang/docs/plans/1324-m2-windows-app-acceptance.md) T-02 保持单一口径互链。
+
+## 1. 目标
+
+在独立产品仓（遵守 `AGENTS.md §2.1`，`D:/autostack/<产品仓名>`）完成上述 6 个 AutoOS 产品仓的源码修整与 `auto-os-config` 后端 `#[api]` 端点补全，再统一更新 `auto-os` 组合子模块 gitlink 与校验，为 [AutoUI PLAN-180](../../../auto-ui/docs/plans/180-av-71-gallery-and-dual-lane-reverification.md)（71/71 AV 画廊，替代原占位号 `PLAN-173`）与 `PLAN-1324`（Windows M2 逐格验收）提供干净的 App 源码与后端基线。
+
+## 2. 架构方案
+
+- **开发树隔离纪律（`AGENTS.md §2.1`）**：每个 app 的编辑、构建与测试统一在独立 clone `D:/autostack/<产品仓名>` 的 `main` 分支完成并推送；禁止在 `auto-os/apps/<产品仓名>` 直接开发或使用 junction/symlink。
+- **双轨一致**：修完 `src/back/api.at` 与 `src/front/*` 后，确保同时满足 `ACE/AV` 进程内后端绑定与 `ACE/A2R` 前端打包要求；`auto-os-config` 以 `auto/pac.at` + `auto/src/front/modules_store.at` + `auto/src/back/api.at` + `auto-os-config-back` 实际核对出的全量 API 分母为准。
+- **组合收编**：独立仓 commit/push 后，再在干净子模块 fetch 并 detached 到交付提交，更新 `apps.manifest` / `auto-os` gitlink 并过 `scripts/check-app-submodules.ps1`。
+
+## 3. 需求分析与背景调查
+
+- **A2R 28 应用审计现状（[PLAN-095](archive/095-ace-candidate-a2r-audit.md) 及后续复跑）**：
+  - `013-todo`（`auto-todo`）与 `os-config`（`auto-os-config`）的 A2R 前端 DLL 已编译通过，当前均卡在各自 `src/back/api.at` 语法/导入顺序错误（`auto-todo`: `source.module-import-order`；`auto-os-config`: `expected parameter name, found spec`）。
+  - `auto-term` 卡在 `back::db` `term_send` 返回类型无法推断（`source.inference`）。
+  - `015-notes`（`auto-notes`）卡在 `NotesStore` handler `FpEditDraft` 参数 `v` 缺少类型注解且无 `msg` 声明。
+  - `018-book-reader`（`auto-reader`）`book_store.at` 存在未使用的裸 `var real_books = []`；`037-klondike`（`auto-solitaire`）已通过 `st_stock_cards` 推断，现停在同类的 `st_col0_cards` 裸 `[]` 字段。
+- **AV 交接现状（[AutoUI PLAN-172](../../../auto-ui/docs/plans/archived/172-av-backend-and-40-demos-closure.md) & [AutoLang PLAN-1324 §5 os-config 专项](../../../auto-lang/docs/plans/1324-m2-windows-app-acceptance.md#os-config-专项)）**：
+  - `auto-os-config-back` 在 PLAN-172 时仅注册 17/54 端点，`modulesCount` 返回 `HTTP 404`，且 `auto/src/back/api.at` 含旧 VM 语法（另一会话估算约 42 处缺口；本计划 T-02 先建唯一端到端来源对账表以确认准确数字）。
+
+## 4. 详细设计
+
+### T-01：5 个独立产品仓源码快速清理
+- `D:/autostack/auto-todo`：检查 `src/back/api.at` span `6091..6097` 附近声明后置 `use` 语句，按标准调整至文件顶部 import 区。
+- `D:/autostack/auto-term`：`app/src/back/db.at` 的 `term_send` 补齐显式返回类型标注。
+- `D:/autostack/auto-notes`：`src/front/notes_store.at` 为 `NotesStore` 补充 `msg` 块或为 `FpEditDraft(v <Type>)` 补齐参数类型。
+- `D:/autostack/auto-reader`：`src/front/book_store.at` 定型或清理未使用的裸 `var real_books = []`。
+- `D:/autostack/auto-solitaire`：`src/front/klondike_store.at` 为 `st_col0_cards` 等裸 `[]` 模型字段补齐显式元素类型或确保单义写点。
+
+### T-02：`auto-os-config` 后端核账与迁移（对齐 `PLAN-1324 T-02`）
+- 读取 `D:/autostack/auto-os-config` 内的 `auto/pac.at`、`auto/src/front/modules_store.at`、`auto/src/back/api.at` 与 `auto-os-config-back`，列出「已声明 / 前端调用 / `#[api]` 注册 / 旧 VM 语法依赖」逐项对账表，确认精确缺失数量。
+- 在 `auto-os-config-back` 补齐缺失 `#[api]` 端点（含 `modulesCount`、模块分组、配置读写等），并清理 `auto/src/back/api.at` 中的 `spec` 参数命名、`any`/`json.get`/`Term.engine_*` 等旧 VM 语法，使其既能走外部 `cdylib` 也可通过受检 `.at` 绑定。
+
+## 5. 测试设计
+
+- 每个改动的产品仓在各自独立 clone 运行仓内既有单测 / E2E / `auto run -r av` 与 `auto-ui-tool --internal-vm-exec-ace`（`AUTO_UI_ENGINE=a2r`）。
+- `auto-os-config` 使用含多模块、多分组的隔离配置核对 `modulesCount` 返回非空精确计数且前端侧栏匹配；额外验证非法配置与缺失后端时的受控错误。
+- `auto-os` 侧更新 gitlink 后运行 `pwsh -File scripts/check-app-submodules.ps1` 与 `python scripts/tests/test_v_neg_and_ba01.py`。
+
+## 6. 验收标准
+
+- **AC-01**：5 个独立产品仓（`auto-todo`、`auto-term`、`auto-notes`、`auto-reader`、`auto-solitaire`）源码修复提交并推送，不再因上述语法/裸 `[]`/类型缺口在编译器或组件前端门报错。
+- **AC-02**：`auto-os-config` 全量 API 对账完成，缺失 `#[api]` 端点补齐且 `auto/src/back/api.at` 通过受检绑定，`modulesCount` 在 AV 与 A2R 均返回真实数据，负控受控拒绝。
+- **AC-03**：`auto-os` 子模块 gitlink 同步到已推送交付提交，`check-app-submodules.ps1` 退出 0，`test_v_neg_and_ba01.py` 5/5 通过。
+- **AC-04**：向 [AutoUI PLAN-180](../../../auto-ui/docs/plans/180-av-71-gallery-and-dual-lane-reverification.md) 与 [AutoLang PLAN-1324](../../../auto-lang/docs/plans/1324-m2-windows-app-acceptance.md) 交付冻结 gitlink 与抽验收据。
+
+## 7. 执行步骤
+
+- [ ] **T-01** 在独立产品仓完成 `auto-todo`、`auto-term`、`auto-notes`、`auto-reader`、`auto-solitaire` 源码清理与本地验证。
+- [ ] **T-02** 在独立仓 `D:/autostack/auto-os-config` 完成全量端点核账、`auto-os-config-back` 补齐与 `auto/src/back/api.at` 旧语法清理（对齐 `PLAN-1324 T-02`）。
+- [ ] **T-03** 推送 6 个产品仓交付提交；在干净子模块 fetch 并 detached 到交付提交，更新 `auto-os` gitlink 并运行 `scripts/check-app-submodules.ps1` 与 `test_v_neg_and_ba01.py`。
+- [ ] **T-04** 使用候选工具链对 6 个应用运行 AV 首屏与 A2R 首帧抽验，记录对比证据并交接 `auto-ui/PLAN-180` 与 `auto-lang/PLAN-1324` 后进入复审归档。
+
+## 8. 复审记录
+
+2026-12-10 · `stage: new | plan_id: auto-os/PLAN-096 | plan_revision: 1 | status: drafting`。与 `auto-lang/PLAN-1327`（编译器/后端原语轨）、`auto-lang/PLAN-1328`（生成体量优化）、`auto-ui/PLAN-180`（71/71 AV 对比画廊）及 `auto-lang/PLAN-1324`（M2 Windows 业务终验）协同排期，代码改面严格隔离在独立产品仓与 `auto-os` 子模块 pin。
+
+## 9. 待澄清事项
+
+- `auto-os-config` 在 `auto/src/back/api.at` 与 `auto-os-config-back` 之间的精确缺失端点数（`17/54` vs 约 42 旧 VM 端点）将在 T-02 首步通过实仓核账确定。
