@@ -45,11 +45,13 @@ def main() -> int:
         checks.append({"name": name, "ok": ok, "detail": detail})
 
     # V-NEG-03: verify the executable bytes before use.
+    candidate_verified = False
     try:
         digests = verify_candidate(args.candidate_dir)
     except (OSError, ValueError) as exc:
         record("v_neg_candidate_digest_manifest_valid", False, str(exc))
     else:
+        candidate_verified = True
         record("v_neg_candidate_digest_manifest_valid", True, f"SHA-256 matched: {', '.join(digests)}")
 
     # 1. V-COMBINE: check-app-submodules.ps1 -SelfTest
@@ -135,7 +137,7 @@ def main() -> int:
     # 3. V-NEG-02: Legacy engine named refusal (AUTO_UI_ENGINE=vm on auto-ui-tool.exe)
     tool_exe = args.candidate_dir / "auto-ui-tool.exe"
     node_entry = OS_ROOT / "tests" / "fixtures" / "shell_age_node_root" / "src" / "front" / "app.at"
-    if checks[0]['ok'] and node_entry.is_file():
+    if candidate_verified and node_entry.is_file():
         env_vm = os.environ.copy()
         env_vm["AUTO_UI_ENGINE"] = "vm"
         vm_res = run_cmd([str(tool_exe), "--internal-vm-exec-ace", str(node_entry)], env=env_vm, timeout_s=6.0)
