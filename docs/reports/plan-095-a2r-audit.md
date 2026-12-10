@@ -4,7 +4,7 @@
 
 ## 候选 SHA-256 校验
 
-清单的 `artifacts` 字段登记启动器使用的 BLAKE3。新增的 `sha256` 字段由宿主盖章时计算。V-NEG 与审计入口从磁盘重新计算三个文件的 SHA-256。真实宿主反例验证了带旧 Kanban 入口的配置和存储在盖章前后字节一致。
+清单的 `artifacts` 字段登记启动器使用的 BLAKE3。新增的 `sha256` 字段由宿主盖章时计算。V-NEG 与审计入口从磁盘重新计算三个文件的 SHA-256。真实宿主探针验证了带旧 Kanban 入口的配置和存储在盖章前后字节一致。
 
 | 产物 | SHA-256 |
 |---|---|
@@ -41,11 +41,11 @@
 | `auto-ui` | `cargo build --locked --offline -j 12 -p auto-ui-tools --bin auto-ui-tool --features auto-ui-runtime/mpv-widget,ace-vue` | 257.092 s |
 | `auto-os` | `cargo build --locked --offline -j 12 -p os-desktop --bin ui-desktop --features ace-min` | 185.106 s |
 
-三项构建合计 617.716 s。 `apps.manifest` SHA-256 为 `9c4e0f8eb7805bc6c5863edca6b7ca0c786a873a06db06ef4b1c597ee07b8be8`。
+三项构建合计 617.716 s。`apps.manifest` SHA-256 为 `9c4e0f8eb7805bc6c5863edca6b7ca0c786a873a06db06ef4b1c597ee07b8be8`。
 
 ## 28 应用冷启动结果
 
-审计总计 **670.131 s**，输入预检 4.869 s，单应用进程预算 240 s。每个应用使用独立冷缓存、日志、存储和证据目录。模块就绪时刻取 A2R receipt 的写入时间，相对于本应用开始；总时间包含进程退出与日志收集。
+审计总计 **670.131 s**，输入预检 4.869 s，单应用进程预算 240 s，本轮没有进程超时。每个应用使用独立冷缓存、日志、存储和证据目录。模块就绪时刻取 A2R receipt 的写入时间，相对于本应用开始。总时间包含进程退出与日志收集。
 
 | 结果 | 数量 | 应用 |
 |---|---:|---|
@@ -86,7 +86,8 @@
 | auto-get | `ec841ef89c47` | 生成 Rust 编译 | 16.661 | — | — | E0106, E0308  ·  error[E0106]: missing lifetime specifier |
 | os-config | `2e1b8cda10a6` | ACE/AV 后端 | 59.385 | 58.802 | — | source.syntax  ·  expected parameter name, found `spec` |
 
-Launcher 在本轮生成 61.58 MiB Rust 源，源码写入于 18.791 s，模块 receipt 时间为 — s。
+Launcher 在本轮生成 61.58 MiB Rust 源，源码在 18.791 s 时写入。175.588 s 时以 Rust 编译错误退出。
+
 首个 E0308 位于生成 Rust 第 8748 行。文本显示辅助函数 `a2x_str_display_i32` 要求 `i32`，实参为 `A2xDyn`。该错误发生在模块发布前，缓存启动测量依赖先产出可加载模块。
 Video Player 和 Photo Gallery 的首条 rustc 诊断也指向同一参数类型错配。
 
@@ -121,7 +122,7 @@ python -B scripts/tests/audit_a2r_apps.py `
 
 要重建候选，在表中的三个仓根执行对应的 Cargo 命令，设置同一个空 `CARGO_TARGET_DIR`。从其 `debug` 子目录复制三个 exe 到新的候选目录并执行 `ui-desktop.exe --ace-stamp-candidate <候选目录>`。先运行 `python -B scripts/tests/test_v_neg_and_ba01.py --candidate-dir <候选目录>`，再启动审计。
 
-媒体依赖使用 `D:\autostack\tools\mpv\libmpv-2.dll`，SHA-256 为 `673e6397920ab64a9c5b3a618f7f16d38854efe72b58665f1f84e4e873b763a4`。 `full-audit/report.json` 保存完整 pin、绝对入口、进程参数、诊断和日志路径。各应用目录保存完整 stdout、stderr 和可用的帧证据与模块。
+媒体依赖使用 `D:\autostack\tools\mpv\libmpv-2.dll`，SHA-256 为 `673e6397920ab64a9c5b3a618f7f16d38854efe72b58665f1f84e4e873b763a4`。`full-audit/report.json` 保存完整 pin、绝对入口、进程参数、诊断和日志路径。各应用目录保存完整 stdout、stderr 和可用的帧证据与模块。
 
 ### 应用 pin 输入
 
