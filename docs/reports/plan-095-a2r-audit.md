@@ -272,4 +272,4 @@ python -B scripts/tests/audit_a2r_apps.py `
 ]
 ```
 
-[PLAN-095 执行记录](../plans/095-ace-candidate-a2r-audit.md) · [复审记录](../reviews/plan-095-a2r-audit-review.md)
+[PLAN-095 执行记录](../plans/archive/095-ace-candidate-a2r-audit.md) · [复审记录](../reviews/plan-095-a2r-audit-review.md)
