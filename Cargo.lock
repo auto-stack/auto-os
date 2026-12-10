@@ -5184,6 +5184,7 @@ dependencies = [
  "auto-ui-runtime",
  "blake3",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

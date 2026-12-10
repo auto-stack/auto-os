@@ -11,6 +11,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from ace_candidate import verify_candidate
+
 OS_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CANDIDATE_DIR = Path(
     os.environ.get("AUTO_OS_CANDIDATE_DIR", str(OS_ROOT / ".auto" / "ace-candidate"))
@@ -41,6 +43,14 @@ def main() -> int:
 
     def record(name: str, ok: bool, detail: str) -> None:
         checks.append({"name": name, "ok": ok, "detail": detail})
+
+    # V-NEG-03: verify the executable bytes before use.
+    try:
+        digests = verify_candidate(args.candidate_dir)
+    except (OSError, ValueError) as exc:
+        record("v_neg_candidate_digest_manifest_valid", False, str(exc))
+    else:
+        record("v_neg_candidate_digest_manifest_valid", True, f"SHA-256 matched: {', '.join(digests)}")
 
     # 1. V-COMBINE: check-app-submodules.ps1 -SelfTest
     sm_script = OS_ROOT / "scripts" / "check-app-submodules.ps1"
@@ -125,7 +135,7 @@ def main() -> int:
     # 3. V-NEG-02: Legacy engine named refusal (AUTO_UI_ENGINE=vm on auto-ui-tool.exe)
     tool_exe = args.candidate_dir / "auto-ui-tool.exe"
     node_entry = OS_ROOT / "tests" / "fixtures" / "shell_age_node_root" / "src" / "front" / "app.at"
-    if tool_exe.is_file() and node_entry.is_file():
+    if checks[0]['ok'] and node_entry.is_file():
         env_vm = os.environ.copy()
         env_vm["AUTO_UI_ENGINE"] = "vm"
         vm_res = run_cmd([str(tool_exe), "--internal-vm-exec-ace", str(node_entry)], env=env_vm, timeout_s=6.0)
@@ -135,21 +145,7 @@ def main() -> int:
             f"rc={vm_res.returncode} stderr={(vm_res.stderr or vm_res.stdout).strip()[:160]}",
         )
     else:
-        record("v_neg_legacy_vm_engine_refused", False, "auto-ui-tool.exe or fixture missing")
-
-    # 4. V-NEG-03: Candidate manifest integrity & tamper detection
-    cand_manifest = args.candidate_dir / "ace-candidate.json"
-    if cand_manifest.is_file() and tool_exe.is_file():
-        meta = json.loads(cand_manifest.read_text(encoding="utf-8"))
-        arts = meta.get("artifacts", {})
-        has_all = all(k in arts and len(str(arts[k])) == 64 for k in ("auto-ui-tool.exe", "ui-desktop.exe", "auto.exe"))
-        record(
-            "v_neg_candidate_digest_manifest_valid",
-            has_all,
-            f"keys={sorted(arts.keys())}",
-        )
-    else:
-        record("v_neg_candidate_digest_manifest_valid", False, "ace-candidate.json missing")
+        record("v_neg_legacy_vm_engine_refused", False, "candidate integrity or fixture prerequisite failed")
 
     # 5. B-A01 (kanban) retirement reconciliation
     manifest_data = json.loads((OS_ROOT / "apps.manifest").read_text(encoding="utf-8"))

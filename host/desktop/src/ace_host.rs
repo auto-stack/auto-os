@@ -25,6 +25,8 @@
 //!   --ace-probe-timeout-ms <n> 探针总预算（缺省 90000）
 //! ```
 
+use sha2::{Digest, Sha256};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc};
 
@@ -82,13 +84,34 @@ fn tool_path() -> Result<PathBuf, String> {
     Ok(exe_dir()?.join("auto-ui-tool.exe"))
 }
 
-/// 写候选身份清单：逐个登记在场的候选二进制的 blake3（工具与宿主必须在场）。
+fn candidate_digests(path: &Path) -> std::io::Result<(String, String)> {
+    let mut file = std::fs::File::open(path)?;
+    let mut blake3 = blake3::Hasher::new();
+    let mut sha256 = Sha256::new();
+    let mut buffer = [0; 64 * 1024];
+    loop {
+        let count = file.read(&mut buffer)?;
+        if count == 0 {
+            break;
+        }
+        let bytes = &buffer[..count];
+        blake3.update(bytes);
+        sha256.update(bytes);
+    }
+    Ok((
+        blake3.finalize().to_hex().to_string(),
+        format!("{:x}", sha256.finalize()),
+    ))
+}
+
+/// 写候选身份清单：登记启动器使用的 BLAKE3 和审计使用的 SHA-256。
 pub fn stamp_candidate(dir: Option<&Path>) -> Result<PathBuf, String> {
     let dir = match dir {
         Some(dir) => dir.to_path_buf(),
         None => exe_dir()?,
     };
     let mut artifacts = serde_json::Map::new();
+    let mut sha256 = serde_json::Map::new();
     for name in CANDIDATE_ARTIFACTS {
         let path = dir.join(name);
         if !path.is_file() {
@@ -100,12 +123,16 @@ pub fn stamp_candidate(dir: Option<&Path>) -> Result<PathBuf, String> {
                 path.display()
             ));
         }
-        artifacts.insert(name.to_string(), blake3_file(&path)?.into());
+        let (blake3_digest, sha256_digest) =
+            candidate_digests(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        artifacts.insert(name.to_string(), blake3_digest.into());
+        sha256.insert(name.to_string(), sha256_digest.into());
     }
     let manifest = serde_json::json!({
         "format": CANDIDATE_FORMAT,
         "plan": "PLAN-064/B-HOST-I",
         "artifacts": artifacts,
+        "sha256": sha256,
     });
     let path = dir.join(CANDIDATE_MANIFEST);
     std::fs::write(

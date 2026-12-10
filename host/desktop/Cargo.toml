@@ -23,6 +23,7 @@ serde_json = "1"
 auto-tool-execution = { path = "../../../auto-lang/crates/auto-tool-execution" }
 # 源/产物身份 hash（与 provider_digest 同族；PLAN-064 A 最小候选注册表）。
 blake3 = "1"
+sha2 = "0.10"
 
 # PLAN-064 M2-A 最小（MIN-A-OS）：ACE 候选见证链，缺省关——
 # 关 = `--ace-min` 具名拒（绝不落旧 VM 解释）；开 = 消费 980 已交
