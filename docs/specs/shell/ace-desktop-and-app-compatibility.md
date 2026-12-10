@@ -9,7 +9,7 @@
   - `ui-desktop.exe`: `35c4ffc74326f2be5244d68dcb0d75ae623ab87723c98b643e4148a2d51fba0c`
   - `auto.exe`: `2ae303d6992b9420b130458f3cf6de48aeac711d3640752b93d7372e8f3c6562`
 - **Host dispatcher**: `host/desktop/src/ace_host.rs` (`ui-desktop.exe --ace-launch ...`, `--ace-stamp-candidate`, `--ace-engine <ace|a2r|ac>`).
-  - Enforces blake3 candidate verification against `ace-candidate.json` (`auto-ui-tool.exe`, `ui-desktop.exe`, `auto.exe`) before spawning any ACE app process.
+  - The candidate stamp records BLAKE3 in `artifacts` and SHA-256 in `sha256`. The dispatcher verifies the tool's BLAKE3 before each ACE child spawn. V-NEG and the A2R audit verify SHA-256 for all three candidate binaries before use. Stamping exits before desktop configuration migration.
   - Refuses legacy `vm` / `legacy` engine values (`resolve_engine` -> named rejection, no fallback to legacy VM).
   - Spawns `auto-ui-tool.exe --internal-vm-exec-ace <app.at>` with `AUTO_UI_ENGINE=<ace|a2r|ac>`, adopting child windows by PID into native desktop slots.
 - **MIN-A-OS Proof Chain**: `host/desktop/src/ace_min.rs` (`ui-desktop.exe --ace-min <id>`).
@@ -54,6 +54,7 @@ Verified by `scripts/tests/test_v_shell_age.py --strict-shell` (**21/21 PASS**),
 | `V-SHELL-AGE` | `python scripts/tests/test_v_shell_age.py --strict-shell` | 21 checks: candidate/AC libs, 3-lane (`ace`/`ac`/`a2r`) Node root & `shell.at` scripted parity, edit/recovery, `desktop.at` (`ace`), `switcher`/`notification_center`/`dashboard` (`ace`/`ac`/`a2r`) |
 | Galleries | `python scripts/tests/test_galleries_ace.py -v` | `widgets-gallery` ACE AV catalog + `vm` refusal; `ui-gallery` Vue production build + `vm` refusal |
 | Vue Track | `python scripts/tests/test_vue_desktop_track.py -v` | `desktop.ps1 -Track vue -DryRun` & live HTTP 200 + `apps-registry.ts`; `AUTO_UI_ACE_VUE=1` SFC build & negative control |
-| `V-NEG` & `B-A01` | `python scripts/tests/test_v_neg_and_ba01.py` | Submodule detector, missing `pac.at` rejection, `vm` engine refusal, `B-A01` retirement |
+| `V-NEG` & `B-A01` | `python scripts/tests/test_v_neg_and_ba01.py` | Candidate SHA-256 verification, submodule detector, missing `pac.at` rejection, `vm` engine refusal, `B-A01` retirement |
+| A2R startup audit | `python scripts/tests/audit_a2r_apps.py` | Checks pinned active ACE applications in isolated cold-cache sessions and records frontend, Rust compiler, backend and first-frame results. See the [PLAN-095 audit report](../../reports/plan-095-a2r-audit.md) for exact replay inputs. |
 | `V-HOST` / `V-PROOF` / `V-MIX` | `python scripts/tests/test_host_proof_mix.py -v` | `--ace-min` proof, dual-app `--ace-launch` activate/close/reopen, tampered digest & `vm` refusal, heterogeneous `V-MIX` |
 | Submodule Health | `pwsh -File scripts/check-app-submodules.ps1` | Submodule initialization, `pac.at` presence, bulk-delete guard |

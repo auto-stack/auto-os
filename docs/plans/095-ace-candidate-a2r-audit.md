@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-095
-status: execution_done
+status: reviewed
 plan_revision: 1
 feature_name: ace-candidate-a2r-audit
 author: []
@@ -71,6 +71,8 @@ stage: work · revision: 1 · outcome: pass · next: review。候选源码提交
 - T-02 / AC-02：Cargo dev 三次构建退出码均为 0，分别耗时 175.517、257.092、185.106 s，合计 617.716 s。子模块健康 12.308 s，零缺件。
 - T-03 / AC-03：28/28 个应用已执行，6 个首帧通过，22 个有运行诊断。全量审计 670.131 s，输入预检 4.869 s，结束时提交、入口和候选摘要读回一致。Calculator 三次交互单会话为 7.001、6.852、5.647 s，包含快照读回的总墙钟为 15.109、14.569、13.401 s。四按钮显示 5，通过首帧后的 A2R 直接派发与视图发布差异已登记。
 - 原始证据保存在 `D:/autostack/plan-artifacts/plan-095`，其中 `candidate/ace-candidate.json` 提供候选身份，`full-audit/report.json` 提供逐应用日志索引与输入读回状态。构建前等待另一编译任务释放资源。构建与审计耗时分别记录，初次等待未独立测时。
+
+stage: review · scope: final · outcome: pass · reviewed_commit: a1d9497f0905007dc6183a5089b0103346da848d · next: merge。[复审记录](../reviews/plan-095-a2r-audit-review.md)。
 
 ## 10. 待澄清事项
 

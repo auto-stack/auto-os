@@ -107,10 +107,9 @@ Video Player 和 Photo Gallery 的首条 rustc 诊断也指向同一参数类型
 
 在承载上述提交的同级检出组内执行。保留同一份 `apps.manifest`，组合应用按该提交的 gitlink 检出。外部应用使用表中的 auto-musk、auto-down、jade-edit 提交。运行 `git submodule status --recursive` 和 `pwsh -File scripts/check-app-submodules.ps1` 复核组合。
 
-复跑现成候选时，从本计划 AutoOS 工作树运行。每次给 `--output-dir` 一个新目录。追加 `--only 028-launcher` 可单独复现一个应用。退出码 1 表示应用未全部通过，完整性以 JSON 的 `remaining=0` 和 `input_readback=verified` 为准。
+复跑现成候选时，从上述同级检出组中的 AutoOS 根目录运行。每次给 `--output-dir` 一个新目录。追加 `--only 028-launcher` 可单独复现一个应用。退出码 1 表示应用未全部通过，完整性以 JSON 的 `remaining=0` 和 `input_readback=verified` 为准。
 
 ```powershell
-Set-Location 'C:/Users/zhaop/.codex/worktrees/os-095/auto-os'
 $auditRoot = 'D:/autostack/plan-artifacts/plan-095'
 python -B scripts/tests/audit_a2r_apps.py `
   --candidate-dir "$auditRoot/candidate" `
@@ -273,4 +272,4 @@ python -B scripts/tests/audit_a2r_apps.py `
 ]
 ```
 
-[PLAN-095 执行记录](../plans/095-ace-candidate-a2r-audit.md)
+[PLAN-095 执行记录](../plans/095-ace-candidate-a2r-audit.md) · [复审记录](../reviews/plan-095-a2r-audit-review.md)
