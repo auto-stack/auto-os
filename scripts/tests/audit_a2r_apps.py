@@ -169,6 +169,7 @@ def run_app(app: dict, output: Path, bin_dir: Path, timeout: float, mpv: Path | 
     directory = output / app["id"]
     directory.mkdir()
     started = time.monotonic()
+    wall_started = time.time()
     if not app["entry"]:
         return {**app, "status": "input", "diagnostic": "missing frontend entry", "elapsed_s": 0}
     env = app_env(directory, bin_dir, mpv)
@@ -209,11 +210,13 @@ def run_app(app: dict, output: Path, bin_dir: Path, timeout: float, mpv: Path | 
             evidence = {"errors": [f"invalid evidence: {exc}"]}
     stderr = stderr_path.read_text(encoding="utf-8", errors="replace")
     status, diagnostic = classify(timed_out, returncode, evidence, stderr)
-    modules = {
-        path.relative_to(directory).as_posix(): path.stat().st_size
-        for path in (directory / "cache" / "a2rmod").rglob("*.a2rmod.*")
-        if path.is_file()
-    }
+    modules = {}
+    for path in sorted((directory / "cache" / "a2rmod").rglob("*.a2rmod.*")):
+        if path.is_file():
+            info = path.stat()
+            modules[path.relative_to(directory).as_posix()] = {
+                "bytes": info.st_size, "written_s": round(info.st_mtime - wall_started, 3),
+            }
     return {
         **app, "command": command, "status": status, "diagnostic": launch_error or diagnostic,
         "elapsed_s": round(time.monotonic() - started, 3), "returncode": returncode,
@@ -221,6 +224,8 @@ def run_app(app: dict, output: Path, bin_dir: Path, timeout: float, mpv: Path | 
         "errors": evidence.get("errors"), "modules": modules,
         "stdout": str(stdout_path), "stderr": str(stderr_path),
         "evidence": str(evidence_path) if evidence_path.is_file() else None,
+        "evidence_written_s": round(evidence_path.stat().st_mtime - wall_started, 3)
+        if evidence_path.is_file() else None,
     }
 
 
