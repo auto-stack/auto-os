@@ -83,6 +83,30 @@ total_steps: 4
 
 2026-12-10 · `stage: new | plan_id: auto-os/PLAN-096 | plan_revision: 1 | status: drafting`。与 `auto-lang/PLAN-1327`（编译器/后端原语轨）、`auto-lang/PLAN-1328`（生成体量优化）、`auto-ui/PLAN-180`（71/71 AV 对比画廊）及 `auto-lang/PLAN-1324`（M2 Windows 业务终验）协同排期，代码改面严格隔离在独立产品仓与 `auto-os` 子模块 pin。
 
+### PLAN-1327 固定候选交接
+
+2026-12-11 用户指定本计划承接剩余源码诊断。以下是 PLAN-1327 全量 9/28 的实际首个诊断。先在独立产品仓核对是否已修，再复现导入与语法边界；编译器或标准库侧的诊断由对应 owner 协同处理。
+
+| 应用 | 证据位置 | 首个诊断 |
+|---|---|---|
+| jade-garden | `6cdc26304a4c` | source.hof-elem-domain  /  back::api:176:19: the stdlib HOF family runs over List<int>; `Str` elements stay with the stdlib generics owner |
+| auto-term | `241073d2ff1e` | source.module-missing  /  module `back::db`: unknown module `auto.term` |
+| 037-klondike | `6d545f420f90` | source.age.component-unsupported: the component slice supports `int`/`i32`/`bool`/`str`/`f32`/`f64` and `[]T`/`[N]T`/`List` model fields; field `st_col0_cards` is `[]` |
+| 036-tetris | `e1629d545731` | source.index-base  /  back::db:23:21: indexing requires a List receiver, found `str` |
+| 013-todo | `239b3a6addb9` | source.module-missing  /  module `back::git_plans`: unknown module `auto` |
+| 014-weather | `d8952aa7d51c` | source.syntax  /  expected `fn`, found `#` |
+| 015-notes | `99840140def5` | source.age.component-unsupported: store `NotesStore` handler `FpEditDraft` parameter `v` has no type annotation and the store declares no `msg` block to take the payload from |
+| 016-calendar | `27318d5e8206` | source.module-missing  /  module `back::db`: unknown module `auto` |
+| 017-chat | `3b433f53ff95` | source.syntax  /  module `back::repository`: expected expression, found `}` |
+| 018-book-reader | `e47132904cbf` | source.age.component-unsupported: the component slice supports `int`/`i32`/`bool`/`str`/`f32`/`f64` and `[]T`/`[N]T`/`List` model fields; field `st_real_books` is `[]` |
+| 023-realworld | `bb0b5915f86a` | source.syntax  /  module `back::drafts`: unbracketed expression cannot continue across a newline |
+| 026-database | `4074075c2d21` | source.module-missing  /  module `back::db`: unknown module `auto` |
+| 024-charts | `e68bd2055ee0` | source.unsupported  /  module `back::chart_project`: `const` is not part of this source profile |
+| auto-get | `ec841ef89c47` | source.syntax  /  expected `;`, newline or `}`, found `,` |
+| os-config | `2e1b8cda10a6` | source.syntax  /  expected parameter name, found `spec` |
+
+Minesweeper 是同候选首帧重放项。全量原窗口零帧，单独冷跑同窗口发布 19 帧。源码修改后按 240 秒启动上限、2 秒首帧窗口进行全量复验，单次全量与补跑各自记账。Launcher、Jade Edit、File Manager 的冷编译由 AutoLang PLAN-1328 跟进。
+
 ## 9. 待澄清事项
 
 - `auto-os-config` 在 `auto/src/back/api.at` 与 `auto-os-config-back` 之间的精确缺失端点数（`17/54` vs 约 42 旧 VM 端点）将在 T-02 首步通过实仓核账确定。
