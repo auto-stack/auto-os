@@ -107,6 +107,8 @@ total_steps: 4
 
 Minesweeper 是同候选首帧重放项。全量原窗口零帧，单独冷跑同窗口发布 19 帧。源码修改后按 240 秒启动上限、2 秒首帧窗口进行全量复验，单次全量与补跑各自记账。Launcher、Jade Edit、File Manager 的冷编译由 AutoLang PLAN-1328 跟进。
 
+2026-12-11 · PLAN-1327 同步 PLAN-175 后的固定候选以相同 28 个 app pin 复跑。上表 15 项全部得到同一首个源码诊断。本轮 Minesweeper 在原 2 秒首帧窗口发布 14 帧，保留上轮全量零帧作为波动对照。全量首帧 10/28，输入回读 `verified`。证据见 `D:/autostack/plan-artifacts/plan-1327/audit-28-review.md` 和 `audit-28-review/report.json`。
+
 ## 9. 待澄清事项
 
 - `auto-os-config` 在 `auto/src/back/api.at` 与 `auto-os-config-back` 之间的精确缺失端点数（`17/54` vs 约 42 旧 VM 端点）将在 T-02 首步通过实仓核账确定。
