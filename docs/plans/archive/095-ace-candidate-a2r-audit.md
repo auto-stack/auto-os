@@ -76,6 +76,8 @@ stage: review · scope: final · outcome: pass · reviewed_commit: a1d9497f09050
 
 stage: merge · outcome: pass · landed: 0b36885217800f3c668fdb03d4406ce8ebb5f56e · canonical_verified: shell/ace-desktop-and-app-compatibility。原始审计、pins 与候选因共享显示错配跟进保留。关闭条件为后继计划完成对照复验。
 
+stage: cleanup · outcome: pass。通过 reparse point 检查后删除已合入的 PLAN-095 工作树组、开发分支和构建 target。具名保留 OS095-A2R-STARTUP-COVERAGE 的候选、原始日志与冻结输入，供 PLAN-1326 对照。
+
 ## 10. 待澄清事项
 
 无。
