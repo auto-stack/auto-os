@@ -48,6 +48,15 @@ fn resolve_apps_dir() -> (PathBuf, &'static str) {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args: Vec<String> = std::env::args().collect();
+
+    // PLAN-064 B-HOST-I：构建后写候选身份清单（不进桌面）。
+    if args.iter().any(|a| a == "--ace-stamp-candidate") {
+        let dir = ace_host::flag_value(&args, "--ace-stamp-candidate").map(PathBuf::from);
+        ace_host::stamp_candidate(dir.as_deref()).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+
     auto_host_runtime::set_ui_host_install_hook(auto_ui_runtime::install_ui_host_capabilities);
     auto_ui_runtime::install_ui_host_capabilities();
     // 桌面轨宿主 log crate trap：本入口无 logger，装环即全量收 error/warn/info。
@@ -71,15 +80,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     entry_migration::migrate_legacy_kanban_entries();
-
-    let args: Vec<String> = std::env::args().collect();
-
-    // PLAN-064 B-HOST-I：构建后写候选身份清单（不进桌面）。
-    if args.iter().any(|a| a == "--ace-stamp-candidate") {
-        let dir = ace_host::flag_value(&args, "--ace-stamp-candidate").map(PathBuf::from);
-        ace_host::stamp_candidate(dir.as_deref()).map_err(std::io::Error::other)?;
-        return Ok(());
-    }
 
     // PLAN-064 M2-A 最小（MIN-A-OS）：`--ace-min` 候选见证链早分流——
     // 保留宿主真启动迹/主题目录/存储策略（真实 boot 面），跳过生产注册表
