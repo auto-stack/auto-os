@@ -227,4 +227,5 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 ## PLAN-095 Windows A2R 应用审计（2026-12-10）
 
 - **OS095-A2R-STARTUP-COVERAGE（open）**：28 个启用 ACE 的应用在固定提交上实跑，6 个达到 A2R 首帧。其余 22 个的首个失败分别落在受检 ACE/AV 后端、前端绑定、A2R 降阶或生成 Rust 编译。Launcher 冷启动约 176 秒，在生成 Rust 中将 `A2xDyn` 传给 `a2x_str_display_i32`，Video Player、Photo Gallery 同样复现。**Owner**：源码诊断由对应 app 或 ACE 源码层承接，生成 Rust 由 auto-lang A2R 承接，后端宿主和组合由 auto-ui / AutoOS 承接。**关闭条件**：在带修复的固定候选和 app pin 上完成同口径审计，全部 28 个应用达到首帧。逐项复现入口见 [PLAN-095 审计报告](../reports/plan-095-a2r-audit.md)。
+  - [AutoLang PLAN-1326](../../../auto-lang/docs/plans/1326-a2r-desktop-dyn-display.md) 沿用 PLAN-095 的 app pin 修复动态显示类型。Video Player 和 Photo Gallery 在定向和全量都达到首帧。Launcher 的该调用已改用动态助手，两次冷编译仍到达 240 秒预算。全量原始值为 6/28，Syslog 和 Calculator 均在原参数补跑恢复，合计确认 8/28。
 - **OS095-A2R-CALC-FRAME-PUBLICATION（open）**：Calculator 在 A2R 会话的四次直接消息中，Rust 客体的 Equals 回执为 `5`，帧证据仍为 `0`。三次直接消息后点击等号复现 `Invalid expression`，四次按钮点击显示 `5`。**Owner**：auto-ui 桌面会话与 auto-lang A2R 投影。**关闭条件**：同一候选下三条重放路径的运算结果和发布帧均显示 `5`，保留客体派发计数与帧证据。命令和输入见 [Calculator 交互复验](../reports/plan-095-a2r-audit.md#calculator-交互复验)。
