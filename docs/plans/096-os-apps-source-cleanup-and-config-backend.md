@@ -1,10 +1,10 @@
 ---
 plan_id: PLAN-096
-status: drafting               # drafting → executing → execution_done → reviewed → archived
+status: executing              # drafting → executing → execution_done → reviewed → archived
 feature_name: os-apps-source-cleanup-and-config-backend
 author: []
 created_at: 2026-12-10
-updated_at: 2026-12-10
+updated_at: 2026-12-11
 plan_revision: 1
 depends_on:
   - auto-ui/PLAN-172
@@ -82,6 +82,8 @@ total_steps: 4
 ## 8. 复审记录
 
 2026-12-10 · `stage: new | plan_id: auto-os/PLAN-096 | plan_revision: 1 | status: drafting`。与 `auto-lang/PLAN-1327`（编译器/后端原语轨）、`auto-lang/PLAN-1328`（生成体量优化）、`auto-ui/PLAN-180`（71/71 AV 对比画廊）及 `auto-lang/PLAN-1324`（M2 Windows 业务终验）协同排期，代码改面严格隔离在独立产品仓与 `auto-os` 子模块 pin。
+
+2026-12-11 · `stage: work | owner: 验证 auto-edit 的 AV 模式兼容性 | status: executing`。按用户授权核对当前会话与工作树后接手 096。另一会话「排查 AutoOS Rust 适配问题」继续持有 1327 r3。「裁定 OS-062 Notes 阻断方向」正在独立推进 Notes 的构建与验证，先核对可消费的提交，避免并发修改同一源码。AutoOS 装配树 `C:/Users/zhaop/.codex/worktrees/os-096/auto-os`，`codex/os-096-dev`，基线 `739b2e5ac9e6ca3f83c441dc09e7f9331f143425`。设置后端树同组 `auto-os-config`，`codex/os-096-config`，承接 1324 已实测的 `19f508620f2eecccf8c8606c7c53eda194e5a43b`，沿用其原生桥并继续核对本地 `.at` 后端及剩余端点。验证材料在 `D:/autostack/plan-artifacts/plan-096`。
 
 ### PLAN-1327 固定候选交接
 
