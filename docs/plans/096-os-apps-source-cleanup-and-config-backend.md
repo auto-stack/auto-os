@@ -16,7 +16,7 @@ new_spec_components: []
 touched_goals: []             # 引用 docs/specs/goals.md 的 GOAL-NNN
 
 affects: [apps, os-config]
-current_step: 0
+current_step: 1
 total_steps: 4
 ---
 
@@ -75,7 +75,7 @@ total_steps: 4
 ## 7. 执行步骤
 
 - [ ] **T-01** 在独立产品仓完成 `auto-todo`、`auto-term`、`auto-notes`、`auto-reader`、`auto-solitaire` 源码清理与本地验证。
-- [ ] **T-02** 在独立仓 `D:/autostack/auto-os-config` 完成全量端点核账、`auto-os-config-back` 补齐与 `auto/src/back/api.at` 旧语法清理（对齐 `PLAN-1324 T-02`）。
+- [x] **T-02** 在独立仓 `D:/autostack/auto-os-config` 完成全量端点核账、`auto-os-config-back` 补齐与 `auto/src/back/api.at` 旧语法清理（对齐 `PLAN-1324 T-02`）。
 - [ ] **T-03** 推送 6 个产品仓交付提交；在干净子模块 fetch 并 detached 到交付提交，更新 `auto-os` gitlink 并运行 `scripts/check-app-submodules.ps1` 与 `test_v_neg_and_ba01.py`。
 - [ ] **T-04** 使用候选工具链对 6 个应用运行 AV 首屏与 A2R 首帧抽验，记录对比证据并交接 `auto-ui/PLAN-180` 与 `auto-lang/PLAN-1324` 后进入复审归档。
 
@@ -92,6 +92,10 @@ T-02 受检 `.at` 暴露 54 条路由。承接的原生 DLL 已覆盖 29 条，�
 T-02 本地后端准备。专用 `os-096-compose` 入口把本会话的 1324 设置接线与 1327 r3 已提交实现放在隔离检出用于功能定位，1327 权威工作树保持由其会话实施。AutoLang `bd2ca1e9`，AutoUI `e686f7c2`，AutoWeb `60ff12fb`、AutoDown `6cdc263`。预检发现 `host.rs` 独一项合并冲突，保留 1327 的异步 HTTP worker、显式模块接收者与 1324 的会话终端管理，同时添加设置所需的 JSON 键、数据目录和 POST 文本能力。正式 1324 交付仍需使用通过上游回归的候选复验。
 
 T-02 实窗编辑。`01c4de7` 修正原生桥的配置、系统概要与空 sidecar 回包字段类型。`1afc719` 用已缓存的模块分组完成选择，并把编辑器首次读取延后到子件挂载之后，避开原 `SelectModule` 一点就挂起的路径。同一已安装 Windows 工具和正式 DLL 下，AV merged/split 两格均从实际侧栏选模块、新增配置块、确认保存、确认未保存提示消失并正常退出；原 `count : 1` 保持且 `.bak` 含初始内容。墙钟为 24.615 / 20.586 秒，见 `settings-editor-deferred-merged-final/ui-editor-merged/receipt.json` 与 `settings-editor-deferred-verified/ui-editor-split/receipt.json`。后端原库 42/42 已在专用 `AUTOOS_CONFIG_ROOT` 夹具重跑，执行 0.070 秒。首次原库执行进入默认配置根并回写配置，后续收据只取隔离复验。
+
+T-02 验证结束。设置应用 `1afc719` 的 A2R merged/split 实窗也通过同一编辑、保存和备份判据，59.445 / 20.342 秒；AV 两格复开后均读到原字段和新配置块，19.861 / 17.508 秒。Compose `8bb68fab` 保留 1327 的每请求 HTTP 工作隔离，将终端会话归属修正为整个受检后端。真实 Windows 本地 `.at` merged/split 启动通过，15.749 / 15.666 秒。split 现场数清 3 个模块并从实际 PTY 走完 7 个终端端点，包含回显、resize、中断、释放和失效句柄拒绝。原生 DLL 与受检回退组合同时启用的 split 现场数清 12 个模块、读回原生 JSON 文本配置，也通过 7 项终端端点，20.956 秒。47 条原生路由及 7 条受检回退合计对应 54 条合同路由。见 `settings-editor-a2r-verified`、`settings-editor-reopen-verified`、`settings-local-checked-lifetime-{merged,split}`、`settings-hybrid-checked-split/receipt.json`。最终装包、两计划的正式组合身份与固定回归仍由 T-03/T-04 核对。
+
+T-01 当前组合对照确认 AutoTodo 和 AutoTerm 的余项分别是 `auto` 和 `auto.term` 模块绑定，Notes 是 `Upload /api/assets/v1/upload`。这些失败仍能由 Compose 诊断候选复现，见 `checks/composed`。OS-062 正在验证 Notes 的受检 Rust 后端入口，Reader PLAN-012 仍负责书架同源供料。Solitaire 和 Tetris 修复均已在独立产品仓本地提交，正式 gitlink 待组合候选齐备。
 
 ### PLAN-1327 固定候选交接
 
