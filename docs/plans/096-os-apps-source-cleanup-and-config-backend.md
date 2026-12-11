@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-096
-status: executing              # drafting → executing → execution_done → reviewed → archived
+status: execution_done         # drafting → executing → execution_done → reviewed → archived
 feature_name: os-apps-source-cleanup-and-config-backend
 author: []
 created_at: 2026-12-10
@@ -77,7 +77,7 @@ total_steps: 4
 - [x] **T-01** 在独立产品仓完成 `auto-todo`、`auto-term`、`auto-notes`、`auto-reader`、`auto-solitaire` 源码清理与本地验证。
 - [x] **T-02** 在独立仓 `D:/autostack/auto-os-config` 完成全量端点核账、`auto-os-config-back` 补齐与 `auto/src/back/api.at` 旧语法清理（对齐 `PLAN-1324 T-02`）。
 - [x] **T-03** 推送 6 个产品仓交付提交；在干净子模块 fetch 并 detached 到交付提交，更新 `auto-os` gitlink 并运行 `scripts/check-app-submodules.ps1` 与 `test_v_neg_and_ba01.py`。
-- [ ] **T-04** 使用候选工具链对 6 个应用运行 AV 首屏与 A2R 首帧抽验，记录对比证据并交接 `auto-ui/PLAN-180` 与 `auto-lang/PLAN-1324` 后进入复审归档。
+- [x] **T-04** 使用候选工具链对 6 个应用运行 AV 首屏与 A2R 首帧抽验，记录对比证据并交接 `auto-ui/PLAN-180` 与 `auto-lang/PLAN-1324` 后进入复审归档。
 
 ## 8. 复审记录
 
@@ -176,3 +176,11 @@ Minesweeper 是同候选首帧重放项。全量原窗口零帧，单独冷跑�
 ## 9. 待澄清事项
 
 - `auto-os-config` 在 `auto/src/back/api.at` 与 `auto-os-config-back` 之间的精确缺失端点数（`17/54` vs 约 42 旧 VM 端点）将在 T-02 首步通过实仓核账确定。
+
+## Windows 候选与交接核销
+
+2026-12-11 · 安装候选 `1327-f` 的未修改安装清单校验 5,728 文件。应用组合 `61f24aa` 和产品 pin 已远端读回。Notes `938760e`、Reader `1a43f34`、Config `1afc719` 通过发布引用供料。产品默认分支同步需保留平行计划和本地进行中的编辑。该候选输入、锁和私有发布工件身份纳入复审。候选由冻结生产者组合构建，生产者后续改动仍随各自归属计划交付。
+
+相同 f 安装的 AV/A2R 业务收据均完成。Notes 上传下载分别 158.825、150.331 秒。Todo 实窗新增、API 写入和 SQLite 读回分别 114.220、120.995 秒。设置 AV/A2R split 分别 14.734、15.749 秒，实窗 12 个模块与 7 个 PTY API。原非法主题负控保留旧设置，所声明原生后端缺 DLL 的负控保留 `backend_load_failed`，现候选继续走相同装载分支。
+
+向 [AutoUI PLAN-180](../../../auto-ui/docs/plans/180-av-71-gallery-and-dual-lane-reverification.md) 和 [AutoLang PLAN-1324](../../../auto-lang/docs/plans/1324-m2-windows-app-acceptance.md) 写入相同交接。见 [安装、固定输入和抽验收据](D:/autostack/plan-artifacts/plan-096/096-windows-release-handoff.md)。
