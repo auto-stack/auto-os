@@ -143,6 +143,10 @@ T-03 完成。Todo、Term、Solitaire 和配套 Tetris 的固定提交推送各�
 
 PLAN-1327 正式交付核实。AutoLang `8a567333ed`（归档 `c3fb6429f8`）与 AutoUI `c00f6a61` 已落默认分支。将两处已落地提交合入本轮 Windows 组合，保留 per-request HTTP/资源与 session 终端生命周期，以及已在设置中验证的七项终端与 JSON 配置路径，候选分别 `a2de1be757` 与 `2b70057b`。AutoOS 宿主 `f021cb1` 包含正式组合 gitlink `61f24aa`，Notes 的子模块 `c39ac7f` 已从真实远端取出并纳入固定源回放。四仓锁预检全部成功，正式安装及产品回放仍执行中。上一轮组装编译暴露合并时删除 `tag` 词类字段的错误，已恢复映射后重建，保留 `windows-candidate-096-1327/tool.log` 原诊断。
 
+采用 `cd46a78e9c` 保留 1327 的普通 `tag` / `copy` 标识词口径及 096 的 `link` 字段，三种语法配置分别解析普通声明、link 记录和 tag/copy 原有拼写，实测 9/9。该语法与 1327 正式主线组合，初装候选 `1327-d` 对 7 个产品执行 Windows 安装桌面注册、激活和关闭，AV 与 A2R 14/14。Todo 208.548 / 125.160 秒，Notes 122.004 / 166.170 秒，Reader 111.130 / 127.960 秒。实窗原收据见 `C:/Users/zhaop/.codex/worktrees/os-096-rust/windows-096-install-1327-d/desktop-probes-installed-sdk`。
+
+AutoUI `02d29b48` 修复 `Term.engine_*` 在受检设置回退中生成带点的函数声明。AutoMan `182883d` 纳入 `auto-term@a6a554b` 正式构建的 `autoterm_core.dll` 与 `autoterm-ctrlc.exe`，允许安装器指定 Windows 终端产物并核实哈希，同类事务测试 12/12（0.344 秒）。候选 `1327-f` 安装后逐文件校验 5,728 项，manifest SHA-256 `d560ec7d1a8a56598b089f9d1d5dd4164cf27f279fe61347c7b8413627dfda35`。正式安装的 `ui-desktop.exe` 与 `auto-ui-tool.exe` 使用同目录印章、SDK 和终端产物。设置 split AV / A2R 均从真实窗口加载分组、返回准确 12 个模块并经 7 项受检终端端点走完回显、调尺寸、释放和失效拒绝，14.734 / 15.749 秒，不设置开发 DLL 路径。AutoTerm 对照用同源 DLL 验原套件 3/3（含中文、resize 和双 PTY 隔离），见 1324 `t04-installed-terminal-exact/A04/receipt.json`。最终同包的 Notes 上传及 Todo 编辑专项正在复验。
+
 ### PLAN-1327 固定候选交接
 
 2026-12-11 用户指定本计划承接剩余源码诊断。以下是 PLAN-1327 全量 9/28 的实际首个诊断。先在独立产品仓核对是否已修，再复现导入与语法边界；编译器或标准库侧的诊断由对应 owner 协同处理。
