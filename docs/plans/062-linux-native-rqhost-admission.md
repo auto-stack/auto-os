@@ -576,3 +576,8 @@ T-11完成后为execution_done；T-12/13保持真正待办，不在work阶段伪
 - 最小复现确认同步 Bearer HTTP 进入嵌套 Tokio 运行时的独立根因。由 [AutoLang PLAN-1332](../../../auto-lang/docs/plans/archive/1332-synchronous-bearer-runtime-boundary.md) 修复，公开签名和严格装配继续作为门禁。
 - 既有 COSMIC 会话的旧开发闭包再次收到 Notes RQ 首帧。VMware 客体窗已前置，控制台捕获的客体区域仍为黑屏。实体控件输入和中文 IME 证据待补，正式固定源码三包和干净普通用户安装态仍待验收。OS-062 保持 4/13。
 - AutoLang PLAN-1332 已独立复审并合入本地 `master`，归档提交 `4da79be94d`。Windows/Linux 最小复现均通过，Windows `a2r-std http auto-host-runtime` 固定组通过。Windows 原有 Notes 验收在预热后达到 2/3。保留证据记录 610 个渲染帧，以及新建端点写入的 `legacy_id=1, revision=1`。原脚本在编辑器呈现前投递文字，随后使用会重排的目标编号。现用按事件名等待就绪的脚本复跑，维持原业务断言。
+
+- Windows 按实际绑定名投递的新建、编辑、保存、双实例重开搜索、坏写保旧、旧便笺迁移和 VM 拒绝套件通过 3/3，906.342 秒。独立复审发现提前关窗和动作被新帧撤销均可能在旧脚本判据下漏报。AutoUI `8e8b2c3e` 独立计入已被当前帧接收的命名动作，Notes `684623f` 要求坏写的 `SaveDraft` 实际到达终态且应用报告冲突或错误。加严重跑首项首次在 240 秒的进程启动预算超时，另两项通过。Notes `2cb1986` 将含严格生成及 Cargo 的外层进程预算增至 360 秒。窗口内交互预算沿用原值，最终候选复跑中。见 `notes-followup/windows-plan185-{ordered-ace,hardened-ace,final-named-actions}.log`。
+- AutoWeb `3393b82` 用已解析的端点合同在合并 Rust 准备阶段拒绝流式端点，AutoUI `0add3f51` 扩展双端最小复现。Windows 与 Linux 都通过完整 HTTP、JSON、SQLite、时间、上传、文件、未绑定模块和具名流式拒绝。见 `notes-followup/{windows,linux}-plan185-stream-guard.log`。
+- 从隔离的产品数据副本启动 NixOS 开发闭包，独立窗和 RQ 窗都收到 Wayland 对该测试窗投递的 Tab 按下、释放。两格的焦点均很快离开，未收到编辑器 text-input enable 和 IME 提交。见 `notes-followup/nixos-notes-ordered-keyboard.log`。
+- T-09 的源码预检在全新源根用 `auto gen -r rust` 生成 Counter 与 Notes 前端清单。生成 workspace 成员的标识依赖规范化路径。Notes 的正式 `auto build -r rust` 另有后端成员，因此发行包须在固定源和锁下经过完整入口。已运行的开发闭包与源码发布锁分别保留。见 `notes-followup/linux-os062-source-gen-preflight.log`。
