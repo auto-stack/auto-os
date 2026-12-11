@@ -97,6 +97,14 @@ T-02 验证结束。设置应用 `1afc719` 的 A2R merged/split 实窗也通过�
 
 T-01 当前组合对照确认 AutoTodo 和 AutoTerm 的余项分别是 `auto` 和 `auto.term` 模块绑定，Notes 是 `Upload /api/assets/v1/upload`。这些失败仍能由 Compose 诊断候选复现，见 `checks/composed`。OS-062 正在验证 Notes 的受检 Rust 后端入口，Reader PLAN-012 仍负责书架同源供料。Solitaire 和 Tetris 修复均已在独立产品仓本地提交，正式 gitlink 待组合候选齐备。
 
+2026-12-11 T-01 后端选择复现。按 SHA 固定 PLAN-185 的 Windows 工具 eed7ce90，在 Todo ef6055c、AutoTerm 48b871c、Notes 938760e 上运行 split AV。三者分别在 2.420 / 1.526 / 2.747 秒失败，依次报告 unknown module auto、unknown module auto.term、unknown module auto。对声明 Rust API 的产品，merged 执行严格 Rust 生成，split 仍选择 AV。独立工具候选 AutoUI 8473ec0d 将已选 Rust API 的路由接入 checked split 代理。候选基于 AutoUI 29690aac、AutoWeb 2798b5c 和 AutoLang 5fa646694e，分别保留 PLAN-185 和 PLAN-1327 的实施树。Notes 938760e 已通过完整源码的严格 Rust 生成，148.213 秒。本轮明确停在 Cargo 前，尚缺该精确提交的上传及实际窗口回读。PLAN-185 自己的 Windows Notes 2cb1986 原套件 3/3 和专项上传证据独立保留。
+
+Todo 严格生成首错落在合成记录 LinkResult 的 link 字段。只在临时副本替换该字段，原工具即生成整个 Rust 后端。发布必须保留已有 HTTP link 字段和消费者断言。AutoLang 5f0047ddf8 在普通 Auto 和包语法的记录声明、构造、成员读取准入此字段名。以原 grammar runner 验证基线拒绝、候选接受、AGE 对照维持通过，单轮 0.067–0.109 秒。正式产品编译与旧数据重开待验证。Reader 53d14eec 的同一 Rust 入口诊断为 library_import_shared 的 sh_import 未定义，继续按 PLAN-012 的源码交付复验。
+
+AutoTerm 严格生成虽能发出 Rust 源码，生成文件的 auto.term 符号和现有 app/term.rs 对退役 VM 接口的引用仍挡住桌面走 Rust。候选 AutoUI 40b78cea 将显式导入绑定到 TerminalHostProvider，后端会话持有并释放自己创建的句柄。桌面 AV 后端需复用宿主队列以保留定向键入、resize 与视口。具名 profile 的回读仍须复验，现有 UI provider 的配置方法返回空值。
+
+组合门预检使用原 AutoOS gitlink。check-app-submodules.ps1 核对 28 个 active repo 条目、0 个缺 pac.at，7.380 秒。已盖章的 1327 phase4 三件 Windows 候选用于原基线 test_v_neg_and_ba01.py，5/5，5.199 秒。HTTPS 能从正式远端读取，AutoTerm push dry-run 通过。交付候选的精确 pin 更新后，两门仍需重验。材料见 D:/autostack/plan-artifacts/plan-096 下的 rust-product-probe 和 delivery-preflight。
+
 ### PLAN-1327 固定候选交接
 
 2026-12-11 用户指定本计划承接剩余源码诊断。以下是 PLAN-1327 全量 9/28 的实际首个诊断。先在独立产品仓核对是否已修，再复现导入与语法边界；编译器或标准库侧的诊断由对应 owner 协同处理。
