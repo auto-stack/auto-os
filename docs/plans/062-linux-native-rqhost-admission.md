@@ -573,5 +573,6 @@ T-11完成后为execution_done；T-12/13保持真正待办，不在work阶段伪
 ### 2026-12-11 / 合并标准库与客体复测
 
 - [AutoUI PLAN-185](../../../auto-ui/docs/plans/185-checked-merged-rust-backend.md) 候选让合并桌面消费 Notes 已声明的 Rust API。Linux 历史 Notes 源在严格装配下生成并编成共享库，ACE 桌面越过原标准库绑定阻断，随后明确报告 F0 前端提供者目标不匹配。Windows 同源第一轮 1 过、2 次超时，产品回归保持待办。
-- 最小复现确认同步 Bearer HTTP 进入嵌套 Tokio 运行时的独立根因。由 [AutoLang PLAN-1332](../../../auto-lang/docs/plans/1332-synchronous-bearer-runtime-boundary.md) 修复，公开签名和严格装配继续作为门禁。
+- 最小复现确认同步 Bearer HTTP 进入嵌套 Tokio 运行时的独立根因。由 [AutoLang PLAN-1332](../../../auto-lang/docs/plans/archive/1332-synchronous-bearer-runtime-boundary.md) 修复，公开签名和严格装配继续作为门禁。
 - 既有 COSMIC 会话的旧开发闭包再次收到 Notes RQ 首帧。VMware 客体窗已前置，控制台捕获的客体区域仍为黑屏。实体控件输入和中文 IME 证据待补，正式固定源码三包和干净普通用户安装态仍待验收。OS-062 保持 4/13。
+- AutoLang PLAN-1332 已独立复审并合入本地 `master`，归档提交 `4da79be94d`。Windows/Linux 最小复现均通过，Windows `a2r-std http auto-host-runtime` 固定组通过。Windows 原有 Notes 验收在预热后达到 2/3。保留证据记录 610 个渲染帧，以及新建端点写入的 `legacy_id=1, revision=1`。原脚本在编辑器呈现前投递文字，随后使用会重排的目标编号。现用按事件名等待就绪的脚本复跑，维持原业务断言。
