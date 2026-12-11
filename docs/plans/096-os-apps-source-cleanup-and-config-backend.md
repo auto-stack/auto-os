@@ -91,6 +91,8 @@ T-02 受检 `.at` 暴露 54 条路由。承接的原生 DLL 已覆盖 29 条，�
 
 T-02 本地后端准备。专用 `os-096-compose` 入口把本会话的 1324 设置接线与 1327 r3 已提交实现放在隔离检出用于功能定位，1327 权威工作树保持由其会话实施。AutoLang `bd2ca1e9`，AutoUI `e686f7c2`，AutoWeb `60ff12fb`、AutoDown `6cdc263`。预检发现 `host.rs` 独一项合并冲突，保留 1327 的异步 HTTP worker、显式模块接收者与 1324 的会话终端管理，同时添加设置所需的 JSON 键、数据目录和 POST 文本能力。正式 1324 交付仍需使用通过上游回归的候选复验。
 
+T-02 实窗编辑。`01c4de7` 修正原生桥的配置、系统概要与空 sidecar 回包字段类型。`1afc719` 用已缓存的模块分组完成选择，并把编辑器首次读取延后到子件挂载之后，避开原 `SelectModule` 一点就挂起的路径。同一已安装 Windows 工具和正式 DLL 下，AV merged/split 两格均从实际侧栏选模块、新增配置块、确认保存、确认未保存提示消失并正常退出；原 `count : 1` 保持且 `.bak` 含初始内容。墙钟为 24.615 / 20.586 秒，见 `settings-editor-deferred-merged-final/ui-editor-merged/receipt.json` 与 `settings-editor-deferred-verified/ui-editor-split/receipt.json`。后端原库 42/42 已在专用 `AUTOOS_CONFIG_ROOT` 夹具重跑，执行 0.070 秒。首次原库执行进入默认配置根并回写配置，后续收据只取隔离复验。
+
 ### PLAN-1327 固定候选交接
 
 2026-12-11 用户指定本计划承接剩余源码诊断。以下是 PLAN-1327 全量 9/28 的实际首个诊断。先在独立产品仓核对是否已修，再复现导入与语法边界；编译器或标准库侧的诊断由对应 owner 协同处理。
