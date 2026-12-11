@@ -16,7 +16,7 @@ new_spec_components: []
 touched_goals: []             # 引用 docs/specs/goals.md 的 GOAL-NNN
 
 affects: [apps, os-config]
-current_step: 1
+current_step: 3
 total_steps: 4
 ---
 
@@ -74,7 +74,7 @@ total_steps: 4
 
 ## 7. 执行步骤
 
-- [ ] **T-01** 在独立产品仓完成 `auto-todo`、`auto-term`、`auto-notes`、`auto-reader`、`auto-solitaire` 源码清理与本地验证。
+- [x] **T-01** 在独立产品仓完成 `auto-todo`、`auto-term`、`auto-notes`、`auto-reader`、`auto-solitaire` 源码清理与本地验证。
 - [x] **T-02** 在独立仓 `D:/autostack/auto-os-config` 完成全量端点核账、`auto-os-config-back` 补齐与 `auto/src/back/api.at` 旧语法清理（对齐 `PLAN-1324 T-02`）。
 - [ ] **T-03** 推送 6 个产品仓交付提交；在干净子模块 fetch 并 detached 到交付提交，更新 `auto-os` gitlink 并运行 `scripts/check-app-submodules.ps1` 与 `test_v_neg_and_ba01.py`。
 - [ ] **T-04** 使用候选工具链对 6 个应用运行 AV 首屏与 A2R 首帧抽验，记录对比证据并交接 `auto-ui/PLAN-180` 与 `auto-lang/PLAN-1324` 后进入复审归档。
@@ -128,6 +128,12 @@ Reader 的受检 Rust 后端补齐合并和独立 crate 的作用域注册（Aut
 使用书架原样本单独读回真实窗口，`initialized`、`preferences_loaded`、`cache_ready` 均为 true，单本实际样书的总数、可见数、标题、缓存和 list 偏好均通过。AutoUI `40edb40c` 仅在采集验收证据时记录已匹配后端路由和状态，Reader 原套件无需改动即 2/2（86.413 秒）。同一工具 `50f9bf1c` 编译并打开 Reader `1a43f34` 的 merged A2R 窗口（121.737 秒）。AutoUI `ab4d193f` 另整合 1324 `eca6226a` 的正式桌面外置后端装载，保留原 Rust 选择和生命周期，供 Windows 安装候选复验。
 
 Solitaire `55ee475` 将废牌、基础牌槽及各展示列保持为同字段的显式模型记录，盖章诊断工具 `f964f1fa` 的 A2R 和 AV merged 首窗分别 3.538 和 3.373 秒，原 AV 操作套件 4/4（9.640 秒）。Tetris 配套提交 `7d6f837` 采用受检环境变量与文件模块，保留旧整数记录和版本化 JSON 逻辑。在其提交前相同源码上，工具 `205ec330` 的 AV 和 A2R merged 首窗 11.303 / 15.889 秒。Tetris 为 A06 配套补验，五个 T-01 产品的正式安装身份仍单列核验。
+
+T-01 本地源码工作核销。选定 `auto-todo@6333ada`、`auto-term@a6a554b`、`auto-notes@938760e`、`auto-reader@1a43f34`、`auto-solitaire@55ee475`。设置沿用 `1afc719`，A06 补充源码为 `7d6f837`。仓内实际业务、双引擎启动和此前失败对照均保留。发布 gitlink 与同一安装候选的受检复验分别继续由 T-03 与 T-04 核销。
+
+使用正式 Man 安装入口构建 Windows 候选。组内 `auto-lang@faf1164f06`、`auto-ui@ab4d193f`、`auto-web@9dee0d7`、`auto-down@6cdc263` 固定，候选 `auto-man@e294968`、`auto-os@faacde0` 的锁差异只接入 AutoWeb 本地依赖。工具和 CLI 同锁构建 53.589 / 202.319 秒。D 盘空间下降后转 C 盘重建桌面 199.550 秒，复用两个已校验二进制。盖章 6.750 秒，V-NEG/B-A01 5/5（7.051 秒），安装 21.214 秒，全量逐文件校验 5,704 个条目（3.038 秒）。产物 `C:/Users/zhaop/.codex/worktrees/os-096-rust/windows-096-install/install`，安装 manifest SHA-256 `49f5ce9b8b4059507fefea6c54c15ede0896f9279185692ce22789e80b4c5355`。完整源码、锁和产物证明见 `D:/autostack/plan-artifacts/plan-096/windows-candidate-096-locked`。此轮为本计划固定装配候选，上游交付身份与新的组合 gitlink 尚需核对。
+
+安装桌面首轮单 App 到达停靠、单实例激活和关闭回收，因既有 B-HOST-I 探针要求两个不同进程，完整判据返回失败。保留原记录，改用原样计算器作固定控制后，终端与设置通过真正安装入口的 AV 复验（5.575 / 14.535 秒），设置关闭后成功以新进程重开。其余产品和 A2R 同批复验继续执行。
 
 ### PLAN-1327 固定候选交接
 
