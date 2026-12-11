@@ -569,3 +569,9 @@ T-11完成后为execution_done；T-12/13保持真正待办，不在work阶段伪
 - 工具 d5c01953 收紧 Linux 发布镜像校验。Linux 检查真实 ELF 通过，拒绝损坏开头、截断、错误类型及 PE；Windows 原有后端发布及保旧测试通过。用该工具复跑两款产品正负门，Counter 在不完整语法时非零，Notes 在实际 Future 等待点恢复旧拼写时非零，两款的既有有效发布件分别保持 SHA256 75ecf112… 与 6160618e…。私有探针源码已还原。见 notes-followup/linux-os062-current-guard-product.log 与 {linux,windows}-os062-image-publish-guard*.log。
 - Windows 最终 ACE 原剧本结果 1 过、2 败，两项均进入 Bind，根因是合并后端未接入 auto 标准库。与同源 Linux 真实后端诊断一致。见 notes-followup/windows-plan184-final-ace-ace.log。T-05 至 T-13 仍按各自合同验收。
 - 发行启动器候选的离线 flake 检查通过，原 ISO/target 配置摘要逐字节一致。Notes、Counter 的安装入口闭包各 67 个 store 路径，闭包检查未发现 Cargo、rustc、Node 或 vendoring 和源归档。见 notes-followup/nixos-distro-os062-launcher-eval.log 与 nixos-app-launcher-runtime-closure.log。
+
+### 2026-12-11 / 合并标准库与客体复测
+
+- [AutoUI PLAN-185](../../../auto-ui/docs/plans/185-checked-merged-rust-backend.md) 候选让合并桌面消费 Notes 已声明的 Rust API。Linux 历史 Notes 源在严格装配下生成并编成共享库，ACE 桌面越过原标准库绑定阻断，随后明确报告 F0 前端提供者目标不匹配。Windows 同源第一轮 1 过、2 次超时，产品回归保持待办。
+- 最小复现确认同步 Bearer HTTP 进入嵌套 Tokio 运行时的独立根因。由 [AutoLang PLAN-1332](../../../auto-lang/docs/plans/1332-synchronous-bearer-runtime-boundary.md) 修复，公开签名和严格装配继续作为门禁。
+- 既有 COSMIC 会话的旧开发闭包再次收到 Notes RQ 首帧。VMware 客体窗已前置，控制台捕获的客体区域仍为黑屏。实体控件输入和中文 IME 证据待补，正式固定源码三包和干净普通用户安装态仍待验收。OS-062 保持 4/13。
