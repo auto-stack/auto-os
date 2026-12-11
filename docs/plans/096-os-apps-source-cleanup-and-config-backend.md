@@ -85,6 +85,12 @@ total_steps: 4
 
 2026-12-11 · `stage: work | owner: 验证 auto-edit 的 AV 模式兼容性 | status: executing`。按用户授权核对当前会话与工作树后接手 096。另一会话「排查 AutoOS Rust 适配问题」继续持有 1327 r3。「裁定 OS-062 Notes 阻断方向」正在独立推进 Notes 的构建与验证，先核对可消费的提交，避免并发修改同一源码。AutoOS 装配树 `C:/Users/zhaop/.codex/worktrees/os-096/auto-os`，`codex/os-096-dev`，基线 `739b2e5ac9e6ca3f83c441dc09e7f9331f143425`。设置后端树同组 `auto-os-config`，`codex/os-096-config`，承接 1324 已实测的 `19f508620f2eecccf8c8606c7c53eda194e5a43b`，沿用其原生桥并继续核对本地 `.at` 后端及剩余端点。验证材料在 `D:/autostack/plan-artifacts/plan-096`。
 
+T-01 定向复验。AutoSolitaire `a43a351` 明确牌堆和撤销快照类型，移除战绩端点旧参数拼写，按整个记录更新模块存储。实际固定工具首窗通过（6.707 秒），随仓 ACE 套件 4/4（14.837 秒）。AutoTodo `ef6055c` 调整导入顺序，AutoTerm `48b871c` 明确两条写入返回 `void`。原样和修订版实跑的首个阻断仍分别为 `auto` 和 `auto.term` 模块绑定，保留成对收据。Notes 在隔离 `codex/os-096-notes@938760e` 补齐现有 FeaturePack 消息声明，补齐 A13 相对组件原料后，实跑 8.158 秒到达受检后端的 `Upload` 拒绝。Reader 的候选 `53d14ee` 已移除 `real_books` 并走强类型书架路径，归 Reader PLAN-012 供料。A06 已转交的 Tetris 字符串索引问题在 `a06b6b6` 改用受检字符串 API 保持记录扫描，固定候选首窗与随仓测试 4/4（18.584 秒）均过。逐项材料见 `checks/`。
+
+T-02 受检 `.at` 暴露 54 条路由。承接的原生 DLL 已覆盖 29 条，余项包括 18 条设置读写和编辑器投影、7 条会话终端路由。`1201957`、`295b57f`、`e9b8ed8` 补齐前 18 条，`listImagesSafe.items` 改成原合同的 JSON 文本。用 1324 真实隔离安装的 AV split、实机 DLL 和非空模块组复验，10 项投影、8 项编辑器路由、10 个模块计数、主题非法值保留旧数据均通过，`settings-editor-routes/receipt.json` 记录启动总墙钟 34.299 秒及编辑器段 0.069 秒。会话终端和本地后端的验证仍开，待当前工具组合回读。
+
+T-02 本地后端准备。专用 `os-096-compose` 入口把本会话的 1324 设置接线与 1327 r3 已提交实现放在隔离检出用于功能定位，1327 权威工作树保持由其会话实施。AutoLang `bd2ca1e9`，AutoUI `e686f7c2`，AutoWeb `60ff12fb`、AutoDown `6cdc263`。预检发现 `host.rs` 独一项合并冲突，保留 1327 的异步 HTTP worker、显式模块接收者与 1324 的会话终端管理，同时添加设置所需的 JSON 键、数据目录和 POST 文本能力。正式 1324 交付仍需使用通过上游回归的候选复验。
+
 ### PLAN-1327 固定候选交接
 
 2026-12-11 用户指定本计划承接剩余源码诊断。以下是 PLAN-1327 全量 9/28 的实际首个诊断。先在独立产品仓核对是否已修，再复现导入与语法边界；编译器或标准库侧的诊断由对应 owner 协同处理。
