@@ -1,5 +1,11 @@
 # Known debt and verification limits
 
+## OS062-NOTES-NATIVE-LIST · Linux Notes 有存档时列表为空（open）
+
+- **归属** OS-062 Notes 原生界面，优先核对列表读回、`NavTree` 渲染和布局。 [PLAN-062 T-07](062-linux-native-rqhost-admission.md)
+- **复现** NixOS COSMIC 的 Notes 独立窗内中文输入并保存。用户截图显示顶栏与 Notes widget，便笺列表区域为空。对隔离测试库只读核验有 5 条 active 记录，其中 1 条正文非空。
+- **关闭条件** 同一有存档的数据目录在独立窗和 RQHost 均能显示并选择已保存记录，重开后能从列表打开并继续保存。保存失败与恢复的专项验收保持待测。
+
 ## OS062-NOTES-WAIT · Notes 旧等待语法阻断 Rust 生成（open）
 
 - **归属** auto-notes 产品源码，AutoOS 消费迁移后固定提交。 [PLAN-062 T-04](062-linux-native-rqhost-admission.md#8-执行步骤)
