@@ -581,3 +581,6 @@ T-11完成后为execution_done；T-12/13保持真正待办，不在work阶段伪
 - AutoWeb `3393b82` 用已解析的端点合同在合并 Rust 准备阶段拒绝流式端点，AutoUI `0add3f51` 扩展双端最小复现。Windows 与 Linux 都通过完整 HTTP、JSON、SQLite、时间、上传、文件、未绑定模块和具名流式拒绝。见 `notes-followup/{windows,linux}-plan185-stream-guard.log`。
 - 从隔离的产品数据副本启动 NixOS 开发闭包，独立窗和 RQ 窗都收到 Wayland 对该测试窗投递的 Tab 按下、释放。两格的焦点均很快离开，未收到编辑器 text-input enable 和 IME 提交。见 `notes-followup/nixos-notes-ordered-keyboard.log`。
 - T-09 的源码预检在全新源根用 `auto gen -r rust` 生成 Counter 与 Notes 前端清单。生成 workspace 成员的标识依赖规范化路径。Notes 的正式 `auto build -r rust` 另有后端成员，因此发行包须在固定源和锁下经过完整入口。已运行的开发闭包与源码发布锁分别保留。见 `notes-followup/linux-os062-source-gen-preflight.log`。
+
+- Windows Notes 在 AutoUI `0add3f51`、AutoWeb `3393b82`、Notes `2cb1986` 的冻结组合通过 ACE 同源 3/3，共 830.035 秒。正式原生 Windows/Linux 编译和 Windows Vue 13/13 证据保留。新版坏写实际执行 `SaveDraft`、模型报告冲突或错误，SQLite 中的原记录保留。见 `notes-followup/windows-plan185-final-named-actions{.log,-inputs.txt}`。后续独立复审发现 HTTP 服务复用与合并库共用收据的问题，修复单列 PLAN-185。
+- 用户选择在既有 `visus` COSMIC 会话继续取证。测试仍使用隔离 profile、HOME 和产品数据。正式干净普通用户的验收状态保持待办。Linux RQHost 的 IME 启用原先落到非 Windows 空平台实现。T-05 新候选在 RQ 窗口重绘时把应用已声明的 ImeReq 交给 Iced 的平台桥，借现有 IME 消息上行，正在做目标客体实窗验证。
