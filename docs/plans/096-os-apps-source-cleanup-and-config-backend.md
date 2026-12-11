@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-096
-status: execution_done         # drafting → executing → execution_done → reviewed → archived
+status: reviewed               # drafting → executing → execution_done → reviewed → archived
 feature_name: os-apps-source-cleanup-and-config-backend
 author: []
 created_at: 2026-12-10
@@ -184,3 +184,5 @@ Minesweeper 是同候选首帧重放项。全量原窗口零帧，单独冷跑�
 相同 f 安装的 AV/A2R 业务收据均完成。Notes 上传下载分别 158.825、150.331 秒。Todo 实窗新增、API 写入和 SQLite 读回分别 114.220、120.995 秒。设置 AV/A2R split 分别 14.734、15.749 秒，实窗 12 个模块与 7 个 PTY API。原非法主题负控保留旧设置，所声明原生后端缺 DLL 的负控保留 `backend_load_failed`，现候选继续走相同装载分支。
 
 向 [AutoUI PLAN-180](../../../auto-ui/docs/plans/180-av-71-gallery-and-dual-lane-reverification.md) 和 [AutoLang PLAN-1324](../../../auto-lang/docs/plans/1324-m2-windows-app-acceptance.md) 写入相同交接。见 [安装、固定输入和抽验收据](D:/autostack/plan-artifacts/plan-096/096-windows-release-handoff.md)。
+
+2026-12-11 · 正式独立复审通过。review_scope 为 final，绑定 c4a11ae63177b10701809df5cd328504bfd504b4 和候选 1327-f。复审覆盖 AC-01 至 AC-04，当前合同增量为设置 README。见 [独立复审](../reviews/plan-096-review.md)。
