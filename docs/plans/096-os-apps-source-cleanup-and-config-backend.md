@@ -16,7 +16,7 @@ new_spec_components: []
 touched_goals: []             # 引用 docs/specs/goals.md 的 GOAL-NNN
 
 affects: [apps, os-config]
-current_step: 3
+current_step: 4
 total_steps: 4
 ---
 
@@ -76,7 +76,7 @@ total_steps: 4
 
 - [x] **T-01** 在独立产品仓完成 `auto-todo`、`auto-term`、`auto-notes`、`auto-reader`、`auto-solitaire` 源码清理与本地验证。
 - [x] **T-02** 在独立仓 `D:/autostack/auto-os-config` 完成全量端点核账、`auto-os-config-back` 补齐与 `auto/src/back/api.at` 旧语法清理（对齐 `PLAN-1324 T-02`）。
-- [ ] **T-03** 推送 6 个产品仓交付提交；在干净子模块 fetch 并 detached 到交付提交，更新 `auto-os` gitlink 并运行 `scripts/check-app-submodules.ps1` 与 `test_v_neg_and_ba01.py`。
+- [x] **T-03** 推送 6 个产品仓交付提交；在干净子模块 fetch 并 detached 到交付提交，更新 `auto-os` gitlink 并运行 `scripts/check-app-submodules.ps1` 与 `test_v_neg_and_ba01.py`。
 - [ ] **T-04** 使用候选工具链对 6 个应用运行 AV 首屏与 A2R 首帧抽验，记录对比证据并交接 `auto-ui/PLAN-180` 与 `auto-lang/PLAN-1324` 后进入复审归档。
 
 ## 8. 复审记录
@@ -134,6 +134,10 @@ T-01 本地源码工作核销。选定 `auto-todo@6333ada`、`auto-term@a6a554b`
 使用正式 Man 安装入口构建 Windows 候选。组内 `auto-lang@faf1164f06`、`auto-ui@ab4d193f`、`auto-web@9dee0d7`、`auto-down@6cdc263` 固定，候选 `auto-man@e294968`、`auto-os@faacde0` 的锁差异只接入 AutoWeb 本地依赖。工具和 CLI 同锁构建 53.589 / 202.319 秒。D 盘空间下降后转 C 盘重建桌面 199.550 秒，复用两个已校验二进制。盖章 6.750 秒，V-NEG/B-A01 5/5（7.051 秒），安装 21.214 秒，全量逐文件校验 5,704 个条目（3.038 秒）。产物 `C:/Users/zhaop/.codex/worktrees/os-096-rust/windows-096-install/install`，安装 manifest SHA-256 `49f5ce9b8b4059507fefea6c54c15ede0896f9279185692ce22789e80b4c5355`。完整源码、锁和产物证明见 `D:/autostack/plan-artifacts/plan-096/windows-candidate-096-locked`。此轮为本计划固定装配候选，上游交付身份与新的组合 gitlink 尚需核对。
 
 安装桌面首轮单 App 到达停靠、单实例激活和关闭回收，因既有 B-HOST-I 探针要求两个不同进程，完整判据返回失败。保留原记录，改用原样计算器作固定控制后，终端与设置通过真正安装入口的 AV 复验（5.575 / 14.535 秒），设置关闭后成功以新进程重开。其余产品和 A2R 同批复验继续执行。
+
+T-03 完成。Todo、Term、Solitaire 和配套 Tetris 的固定提交推送各产品 main 并逐条读回。Notes、Reader、os-config 的固定提交分别从已发布的 `codex/os-096-notes`、`codex/os-096-reader-epub`、`codex/os-096-config` 供料，保留对应产品的并行计划源树。AutoOS 组合 `61f24aa3476745c502f498bfd8a43c9448aded0c` 已推送并读回 `codex/os-096-package`。在隔离 AutoOS 检出从实际远端取得所有 pin，子模块健康原闸门通过，28/28 个 active repo 具备 pac.at，V-NEG/B-A01 对新 gitlink 重放 5/5（3.807 秒）。证据见 `windows-candidate-096-locked/{composition-pins.txt,composition-health-restored.log,composition-remote.txt,composition-v-neg-ba01.log}`。仅本次命令把 AutoGet 的 SSH 地址映射到同一官方 HTTPS 仓。先前中断初始化造成的缺文件，只在本计划新建的隔离子模块中按其固定 HEAD 恢复。
+
+受检 Rust 装包复验曾在注册 Todo 时报告 `Web producer source missing`。对照验收程序错误把 `AUTO_WEB_ROOT` 指向 `sdk/auto-web`。安装闭包中的源文件在规范 `sdk/crates/auto-web`，发布工具从实际 exe 旁自动发现。修订复验去掉源码检出路径和错误的环境覆盖，用固定安装目录的公开桌面入口继续跑七个产品及控制组。
 
 ### PLAN-1327 固定候选交接
 
