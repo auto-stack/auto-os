@@ -105,6 +105,10 @@ AutoTerm 严格生成虽能发出 Rust 源码，生成文件的 auto.term 符号
 
 组合门预检使用原 AutoOS gitlink。check-app-submodules.ps1 核对 28 个 active repo 条目、0 个缺 pac.at，7.380 秒。已盖章的 1327 phase4 三件 Windows 候选用于原基线 test_v_neg_and_ba01.py，5/5，5.199 秒。HTTPS 能从正式远端读取，AutoTerm push dry-run 通过。交付候选的精确 pin 更新后，两门仍需重验。材料见 D:/autostack/plan-artifacts/plan-096 下的 rust-product-probe 和 delivery-preflight。
 
+AutoTerm a6a554b 与 AutoUI c7827807 建成实测工具 4386220b。产品原套件 3/3，7.496 秒，含 merged 冷启、split 中文与 ASCII 实际 PTY 回显、84×26 resize、双 Pane 隔离和关闭、拒绝旧 VM。独立宿主分层复现场景在 0.139 秒完成两 PTY、拒绝跨会话句柄和两种清理；探针单独准备 2.084 秒。A2R merged/split 两种产品窗口均成功启动并关闭，6.297 / 3.875 秒。套件以隔离空 profile 目录运行，具名 profile 与安装成品仍待核验。第一版 Windows 原套件曾在 split resize 返回 0，修复为在未注册全局提供者的直接桌面入口创建 UI 终端提供者。同一工具起动探针、分层测试与产品套件分别留证。
+
+在 AutoLang 已合主线的 Bearer 修复上直接构建当前工具，Todo 的 link 字段已越过，随后的 db.at 生成报 type str，Notes 则报 http.post_bearer 的同步与异步签名不符。两项均属于 PLAN-1329 的合法后端签名与生成器收口。独立组 os-096-rust 配对 AutoLang cc650c7a22，把已存在的 1329 同源供料 482013b152、1332 的生产代码、link 修复纳入同一诊断工具。任何未合入的上游快照只用于实测，正式装包仍须核验已审核并落地的生产者版本。
+
 ### PLAN-1327 固定候选交接
 
 2026-12-11 用户指定本计划承接剩余源码诊断。以下是 PLAN-1327 全量 9/28 的实际首个诊断。先在独立产品仓核对是否已修，再复现导入与语法边界；编译器或标准库侧的诊断由对应 owner 协同处理。
