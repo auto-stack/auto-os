@@ -117,6 +117,10 @@ Todo 原套件 2/4，478.987 秒，旧 SQLite 升级和拒绝 VM 已通过。两
 
 Todo split AV 的独立实窗对照用具名控件新增实际工作项，随后从同一受检代理读取，创建关联并从公开 link 字段读回，拒绝自关联，更新为 done，关闭后从 SQLite 读回 done。15 帧、92.598 秒，见 todo-named-workbench-ace/receipt.json。Reader 的可复用生产者修复已定位为 AutoWeb 2db8094 与 AutoLang 02eac89bb3。其独立团队已用该组合通过完整 Reader 后端生成与实际 EPUB/文档表面，详见 Reader PLAN-012。与当前 PLAN-185 的 AutoWeb 候选合并会在 api_gen.rs 发生冲突，须在正式共享生产者组合中保留两边的严格装配与合并收据隔离。临时限定调用和提取辅助函数的对照进一步进入 epub.at 类型准入，没有改动 Reader 实施源码。
 
+Todo 6333ada 的原套件通过 4/4，834.329 秒，保留原业务断言与样本。A2R split 的两个探索回放均能加载窗、打开创建区、写入可读的标题模型；CreateNew 出现在 dispatch log，未出现该消息终态，SQLite 无写入。25 秒和 75 秒两次窗口对照均保留，延长窗口没有改变该症状。继续核验 AutoUI 1362a8c7 和 fb5f6571 复用的 1324 受检 Store 归属修复，正式的 A2R 业务待通过。
+
+Reader 生成器组合留在隔离组 codex/os-096-rust-scoped-lang（b52c2b1a76）和 codex/os-096-rust-scoped-web（d329117）。冲突解析覆盖限定导入、HTTP 整体作用域、严格类型证明、合并动态库和独立 HTTP 收据互斥。两份解析后的 Rust 文件通过 rustfmt 语法解析，正在执行 Windows 编译和实产品复验。原 PLAN-012、PLAN-1327 和 PLAN-185 的实施树未切换。
+
 ### PLAN-1327 固定候选交接
 
 2026-12-11 用户指定本计划承接剩余源码诊断。以下是 PLAN-1327 全量 9/28 的实际首个诊断。先在独立产品仓核对是否已修，再复现导入与语法边界；编译器或标准库侧的诊断由对应 owner 协同处理。
