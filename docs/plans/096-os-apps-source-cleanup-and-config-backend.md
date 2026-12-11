@@ -111,6 +111,10 @@ AutoTerm a6a554b 与 AutoUI c7827807 建成实测工具 4386220b。产品原套�
 
 交叉供料复验。AutoLang cc650c7a22、AutoUI c7827807、AutoWeb 2798b5c、AutoDown 6cdc263 构成 Windows 工具 47dccb40，工具 debug 准备 150.813 秒。Todo ef6055c 保留原 HTTP link 字段，成功从实源生成 Rust、编译并打开 merged AV 应用，关闭退出 0，312.342 秒。Notes 938760e 依赖 Todo ef6055c，用同工具在 split AV 启动，真实 POST /api/assets/v1/upload 提交 Unicode 文件名附件，能列举、按原始 SHA 和字节读取、返回正确 Range 206，未知便笺拒收且无额外 SQLite 行。11 帧、退出 0，生成及启动 318.710 秒，请求 0.416 秒，总计 324.986 秒。随仓原行为套件另跑。Reader PLAN-012 当前实现 aefb589 在此候选仍因严格生成的裸 sh_import 不可用，临时限定导入名对照后推进到 API 内部辅助函数 fp_err，未改 Reader 分支。材料见 rust-product-probe。
 
+Notes 同源随仓原套件 3/3，536.950 秒，覆盖编辑、保存、双实例检索、坏写保旧、旧数据重开和 VM 拒绝。A2R split 实窗以现有 PNG 夹具与 Unicode 文本附件通过各自哈希、下载或 Range 读回、未知便笺拒绝及 SQLite 行对账，5 帧正常关闭。A2R 首轮请求完成后等窗口的 90 秒上限触发，保留该轮对照。原项目路径、独立数据副本复跑，后端启动 126.432 秒，请求 0.523 秒，总长 257.379 秒。见 auto-notes-upload-a2r/retry/receipt.json。
+
+Todo 原套件 2/4，478.987 秒，旧 SQLite 升级和拒绝 VM 已通过。两个交互用例的原脚本依赖固定 widget 索引与相邻帧时序，实际分别停在空的新增窗和未派发的确认删除。Todo 6333ada 保留原断言与时限，改为等待具名创建、输入、选择和确认控件，正在以同身份复验。Reader 的临时 AV 对照另外定位到 back::epub 的 for-in 语法诊断，保留 PLAN-012 工作树的归属。
+
 ### PLAN-1327 固定候选交接
 
 2026-12-11 用户指定本计划承接剩余源码诊断。以下是 PLAN-1327 全量 9/28 的实际首个诊断。先在独立产品仓核对是否已修，再复现导入与语法边界；编译器或标准库侧的诊断由对应 owner 协同处理。
