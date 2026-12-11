@@ -139,6 +139,10 @@ T-03 完成。Todo、Term、Solitaire 和配套 Tetris 的固定提交推送各�
 
 受检 Rust 装包复验曾在注册 Todo 时报告 `Web producer source missing`。对照验收程序错误把 `AUTO_WEB_ROOT` 指向 `sdk/auto-web`。安装闭包中的源文件在规范 `sdk/crates/auto-web`，发布工具从实际 exe 旁自动发现。修订复验去掉源码检出路径和错误的环境覆盖，用固定安装目录的公开桌面入口继续跑七个产品及控制组。
 
+用默认入口读取正式 `ace-candidate` 安装时复现两个独立闭包缺口。AutoLang `fb0a4c5ec5` 在受检服务路径准入此合法 profile，保留来源、文件哈希、依赖归属及未登记文件拒绝。既有定向测试实际 1/1（0.030 秒）。AutoMan `500507b` 把桌面候选的已检印章原封随包，带印章和历史包仍经各自原有验证，事务套件 12/12（0.330 秒）。第二版安装校验 5,705 项，manifest SHA-256 `3eb59d95ba7107dc643e806c97ac15f39ffaaa1b50075936fc451cbcabbca150`，默认入口已从安装目录加载工具和印章。下一首错是生成工作区仍走开发兄弟布局。`d746dc1147` 为默认 Web owner 优先用同一已检 `sdk/crates/auto-web`，保留显式开发路径和同组约束。
+
+PLAN-1327 正式交付核实。AutoLang `8a567333ed`（归档 `c3fb6429f8`）与 AutoUI `c00f6a61` 已落默认分支。将两处已落地提交合入本轮 Windows 组合，保留 per-request HTTP/资源与 session 终端生命周期，以及已在设置中验证的七项终端与 JSON 配置路径，候选分别 `a2de1be757` 与 `2b70057b`。AutoOS 宿主 `f021cb1` 包含正式组合 gitlink `61f24aa`，Notes 的子模块 `c39ac7f` 已从真实远端取出并纳入固定源回放。四仓锁预检全部成功，正式安装及产品回放仍执行中。上一轮组装编译暴露合并时删除 `tag` 词类字段的错误，已恢复映射后重建，保留 `windows-candidate-096-1327/tool.log` 原诊断。
+
 ### PLAN-1327 固定候选交接
 
 2026-12-11 用户指定本计划承接剩余源码诊断。以下是 PLAN-1327 全量 9/28 的实际首个诊断。先在独立产品仓核对是否已修，再复现导入与语法边界；编译器或标准库侧的诊断由对应 owner 协同处理。
