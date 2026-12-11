@@ -61,7 +61,7 @@
 ## OS062-NOTES-ACE-MERGED-STDLIB · 真实合并应用的受检标准库绑定（open）
 
 - **归属** AutoUI ACE/AV 后端入口及 AutoLang 受检标准库。 [PLAN-062](062-linux-native-rqhost-admission.md)
-- **复现** Notes 固定 565cb09。进程内资源适配、上下文 tag、List 与多行字面量的最小复现均已通过；Windows 原始 ACE 同源用例 1 过、2 败，失败均在 Bind 报告 unknown module auto。Linux 实际 Notes 合并后端诊断复现同一根因。仓中声明依赖 JSON、SQLite、环境变量、时间及 HTTP。标准库审批与后续独立计划待裁定。
+- **复现** Notes 固定 565cb09。进程内资源适配、上下文 tag、List 与多行字面量的最小复现均已通过；Windows 原始 ACE 同源用例 1 过、2 败，失败均在 Bind 报告 unknown module auto。Linux 实际 Notes 合并后端诊断复现同一根因。仓中声明依赖 JSON、SQLite、环境变量、时间及 HTTP。已授权由 [AutoUI PLAN-185](../../../auto-ui/docs/plans/185-checked-merged-rust-backend.md) 独立修复。Notes 的 `api: "rust"` 声明提供了复用原 AutoWeb 受检装配和路由的入口。
 - **关闭条件** 复用受检标准库与既有宿主能力，验证当前公开 ABI、严格装配及进程内资源拓扑，Windows 原版 ACE 同源用例通过。
 
 ## OS062-NOTES-VUE-CHILD-STORE · Windows ACE Vue 嵌套侧栏看不到 App 数据（open）
