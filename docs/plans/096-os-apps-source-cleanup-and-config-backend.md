@@ -121,6 +121,10 @@ Todo 6333ada 的原套件通过 4/4，834.329 秒，保留原业务断言与样�
 
 Reader 生成器组合留在隔离组 codex/os-096-rust-scoped-lang（b52c2b1a76）和 codex/os-096-rust-scoped-web（d329117）。冲突解析覆盖限定导入、HTTP 整体作用域、严格类型证明、合并动态库和独立 HTTP 收据互斥。两份解析后的 Rust 文件通过 rustfmt 语法解析，正在执行 Windows 编译和实产品复验。原 PLAN-012、PLAN-1327 和 PLAN-185 的实施树未切换。
 
+Todo 的 A2R split 已通过业务复验。复用 1324 的 Store 归属修复（AutoUI fb5f6571、AutoLang faf1164f06）后，工具 50fecfd4 实际新增、创建和读取公开 link 关联、拒绝自关联、勾选并在关闭后读回 SQLite done。13 帧，119.358 秒。先前两次空 SQLite 作为失败对照保留。见 `rust-product-probe/todo-named-workbench-a2r-checked-owner/receipt.json`。
+
+Reader 的受检 Rust 后端补齐合并和独立 crate 的作用域注册（AutoWeb 9dee0d7）。工具 205ec330 用 PLAN-012 的 EPUB 源码及解析修复生成并编译真实产品，开启 merged AV 书架窗口。交付候选 `1a43f34` 只含 EPUB，保留 PLAN-012 的 PDF 提交在原实施树，启动并正常关闭 106.963 秒。现有 Reader 业务套件 1/2（91.030 秒），首个断言仍缺合并 Rust 路由日志 `GET /api/books`，该条尚未通过，保留待验。Solitaire 当前同组合工具 merged AV 首屏通过，A2R 拒绝 `st_waste_card` 的匿名对象。Tetris 补充对照同开始后端 Rust 编译丢失旧拼写的 `get` 与 `File` 绑定，原字符串索引修复继续有效。
+
 ### PLAN-1327 固定候选交接
 
 2026-12-11 用户指定本计划承接剩余源码诊断。以下是 PLAN-1327 全量 9/28 的实际首个诊断。先在独立产品仓核对是否已修，再复现导入与语法边界；编译器或标准库侧的诊断由对应 owner 协同处理。
