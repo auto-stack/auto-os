@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-096
-status: reviewed               # drafting → executing → execution_done → reviewed → archived
+status: archived
 feature_name: os-apps-source-cleanup-and-config-backend
 author: []
 created_at: 2026-12-10
@@ -24,11 +24,11 @@ total_steps: 4
 
 ## 0. 变更摘要
 
-2026-12-10 r1。合并承接两路基线收敛出的产品侧与配置后端交集任务：① A2R 28 应用审计暴露的 5 个产品仓源码/注解缺陷（`auto-todo`、`auto-term`、`auto-notes`、`auto-reader`、`auto-solitaire`）；② [AutoUI PLAN-172](../../../auto-ui/docs/plans/archived/172-av-backend-and-40-demos-closure.md) 明确转交的 `auto-os-config` 混合后端补齐，与 [AutoLang PLAN-1324](../../../auto-lang/docs/plans/1324-m2-windows-app-acceptance.md) T-02 保持单一口径互链。
+2026-12-10 r1。合并承接两路基线收敛出的产品侧与配置后端交集任务：① A2R 28 应用审计暴露的 5 个产品仓源码/注解缺陷（`auto-todo`、`auto-term`、`auto-notes`、`auto-reader`、`auto-solitaire`）；② [AutoUI PLAN-172](../../../../auto-ui/docs/plans/archived/172-av-backend-and-40-demos-closure.md) 明确转交的 `auto-os-config` 混合后端补齐，与 [AutoLang PLAN-1324](../../../../auto-lang/docs/plans/1324-m2-windows-app-acceptance.md) T-02 保持单一口径互链。
 
 ## 1. 目标
 
-在独立产品仓（遵守 `AGENTS.md §2.1`，`D:/autostack/<产品仓名>`）完成上述 6 个 AutoOS 产品仓的源码修整与 `auto-os-config` 后端 `#[api]` 端点补全，再统一更新 `auto-os` 组合子模块 gitlink 与校验，为 [AutoUI PLAN-180](../../../auto-ui/docs/plans/180-av-71-gallery-and-dual-lane-reverification.md)（71/71 AV 画廊，替代原占位号 `PLAN-173`）与 `PLAN-1324`（Windows M2 逐格验收）提供干净的 App 源码与后端基线。
+在独立产品仓（遵守 `AGENTS.md §2.1`，`D:/autostack/<产品仓名>`）完成上述 6 个 AutoOS 产品仓的源码修整与 `auto-os-config` 后端 `#[api]` 端点补全，再统一更新 `auto-os` 组合子模块 gitlink 与校验，为 [AutoUI PLAN-180](../../../../auto-ui/docs/plans/180-av-71-gallery-and-dual-lane-reverification.md)（71/71 AV 画廊，替代原占位号 `PLAN-173`）与 `PLAN-1324`（Windows M2 逐格验收）提供干净的 App 源码与后端基线。
 
 ## 2. 架构方案
 
@@ -38,12 +38,12 @@ total_steps: 4
 
 ## 3. 需求分析与背景调查
 
-- **A2R 28 应用审计现状（[PLAN-095](archive/095-ace-candidate-a2r-audit.md) 及后续复跑）**：
+- **A2R 28 应用审计现状（[PLAN-095](095-ace-candidate-a2r-audit.md) 及后续复跑）**：
   - `013-todo`（`auto-todo`）与 `os-config`（`auto-os-config`）的 A2R 前端 DLL 已编译通过，当前均卡在各自 `src/back/api.at` 语法/导入顺序错误（`auto-todo`: `source.module-import-order`；`auto-os-config`: `expected parameter name, found spec`）。
   - `auto-term` 卡在 `back::db` `term_send` 返回类型无法推断（`source.inference`）。
   - `015-notes`（`auto-notes`）卡在 `NotesStore` handler `FpEditDraft` 参数 `v` 缺少类型注解且无 `msg` 声明。
   - `018-book-reader`（`auto-reader`）`book_store.at` 存在未使用的裸 `var real_books = []`；`037-klondike`（`auto-solitaire`）已通过 `st_stock_cards` 推断，现停在同类的 `st_col0_cards` 裸 `[]` 字段。
-- **AV 交接现状（[AutoUI PLAN-172](../../../auto-ui/docs/plans/archived/172-av-backend-and-40-demos-closure.md) & [AutoLang PLAN-1324 §5 os-config 专项](../../../auto-lang/docs/plans/1324-m2-windows-app-acceptance.md#os-config-专项)）**：
+- **AV 交接现状（[AutoUI PLAN-172](../../../../auto-ui/docs/plans/archived/172-av-backend-and-40-demos-closure.md) & [AutoLang PLAN-1324 §5 os-config 专项](../../../../auto-lang/docs/plans/1324-m2-windows-app-acceptance.md#os-config-专项)）**：
   - `auto-os-config-back` 在 PLAN-172 时仅注册 17/54 端点，`modulesCount` 返回 `HTTP 404`，且 `auto/src/back/api.at` 含旧 VM 语法（另一会话估算约 42 处缺口；本计划 T-02 先建唯一端到端来源对账表以确认准确数字）。
 
 ## 4. 详细设计
@@ -70,7 +70,7 @@ total_steps: 4
 - **AC-01**：5 个独立产品仓（`auto-todo`、`auto-term`、`auto-notes`、`auto-reader`、`auto-solitaire`）源码修复提交并推送，不再因上述语法/裸 `[]`/类型缺口在编译器或组件前端门报错。
 - **AC-02**：`auto-os-config` 全量 API 对账完成，缺失 `#[api]` 端点补齐且 `auto/src/back/api.at` 通过受检绑定，`modulesCount` 在 AV 与 A2R 均返回真实数据，负控受控拒绝。
 - **AC-03**：`auto-os` 子模块 gitlink 同步到已推送交付提交，`check-app-submodules.ps1` 退出 0，`test_v_neg_and_ba01.py` 5/5 通过。
-- **AC-04**：向 [AutoUI PLAN-180](../../../auto-ui/docs/plans/180-av-71-gallery-and-dual-lane-reverification.md) 与 [AutoLang PLAN-1324](../../../auto-lang/docs/plans/1324-m2-windows-app-acceptance.md) 交付冻结 gitlink 与抽验收据。
+- **AC-04**：向 [AutoUI PLAN-180](../../../../auto-ui/docs/plans/180-av-71-gallery-and-dual-lane-reverification.md) 与 [AutoLang PLAN-1324](../../../../auto-lang/docs/plans/1324-m2-windows-app-acceptance.md) 交付冻结 gitlink 与抽验收据。
 
 ## 7. 执行步骤
 
@@ -183,6 +183,8 @@ Minesweeper 是同候选首帧重放项。全量原窗口零帧，单独冷跑�
 
 相同 f 安装的 AV/A2R 业务收据均完成。Notes 上传下载分别 158.825、150.331 秒。Todo 实窗新增、API 写入和 SQLite 读回分别 114.220、120.995 秒。设置 AV/A2R split 分别 14.734、15.749 秒，实窗 12 个模块与 7 个 PTY API。原非法主题负控保留旧设置，所声明原生后端缺 DLL 的负控保留 `backend_load_failed`，现候选继续走相同装载分支。
 
-向 [AutoUI PLAN-180](../../../auto-ui/docs/plans/180-av-71-gallery-and-dual-lane-reverification.md) 和 [AutoLang PLAN-1324](../../../auto-lang/docs/plans/1324-m2-windows-app-acceptance.md) 写入相同交接。见 [安装、固定输入和抽验收据](D:/autostack/plan-artifacts/plan-096/096-windows-release-handoff.md)。
+向 [AutoUI PLAN-180](../../../../auto-ui/docs/plans/180-av-71-gallery-and-dual-lane-reverification.md) 和 [AutoLang PLAN-1324](../../../../auto-lang/docs/plans/1324-m2-windows-app-acceptance.md) 写入相同交接。见 [安装、固定输入和抽验收据](D:/autostack/plan-artifacts/plan-096/096-windows-release-handoff.md)。
 
-2026-12-11 · 正式独立复审通过。review_scope 为 final，绑定 c4a11ae63177b10701809df5cd328504bfd504b4 和候选 1327-f。复审覆盖 AC-01 至 AC-04，当前合同增量为设置 README。见 [独立复审](../reviews/plan-096-review.md)。
+2026-12-11 · 正式独立复审通过。review_scope 为 final，绑定 c4a11ae63177b10701809df5cd328504bfd504b4 和候选 1327-f。复审覆盖 AC-01 至 AC-04，当前合同增量为设置 README。见 [独立复审](../../reviews/plan-096-review.md)。
+
+2026-12-11 · AutoOS main 快进至 64082cb61f333c66a3f689ca92405689ea2bfb9a，七个产品 pin 已逐项检出，组合健康检查 28/28。设置合同已在远端 main 读回 3ba9762e8543d2dec0aa0d8686abecdd1969b626。见 [交付报告](../../reports/plan-096-delivery.md)。
