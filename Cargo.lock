@@ -1165,6 +1165,7 @@ dependencies = [
  "auto-ui-compiler",
  "auto-ui-dialect",
  "auto-val",
+ "auto-web",
  "autodown-core",
  "axum",
  "base64 0.22.1",
@@ -1217,6 +1218,44 @@ dependencies = [
  "regex",
  "serde",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "auto-web"
+version = "0.1.0"
+dependencies = [
+ "a2r-std",
+ "ace-a2x-core",
+ "ace-a2x-rust",
+ "ace-av",
+ "ace-av-core",
+ "ace-core",
+ "ace-lowering",
+ "auto-ace-config",
+ "auto-api-contract",
+ "auto-diagnostics",
+ "auto-generation-core",
+ "auto-host-runtime",
+ "auto-media-core",
+ "auto-stdlib-assembly",
+ "auto-val",
+ "auto-web-contract",
+ "axum",
+ "base64 0.22.1",
+ "futures",
+ "hyper",
+ "hyper-util",
+ "lazy_static",
+ "mime_guess",
+ "regex",
+ "semver 1.0.28",
+ "serde",
+ "serde_json",
+ "sha1 0.10.7",
+ "sha2",
+ "socket2 0.5.10",
+ "tokio",
+ "toml",
 ]
 
 [[package]]
