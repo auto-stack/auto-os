@@ -188,3 +188,5 @@ Minesweeper 是同候选首帧重放项。全量原窗口零帧，单独冷跑�
 2026-12-11 · 正式独立复审通过。review_scope 为 final，绑定 c4a11ae63177b10701809df5cd328504bfd504b4 和候选 1327-f。复审覆盖 AC-01 至 AC-04，当前合同增量为设置 README。见 [独立复审](../../reviews/plan-096-review.md)。
 
 2026-12-11 · AutoOS main 快进至 64082cb61f333c66a3f689ca92405689ea2bfb9a，七个产品 pin 已逐项检出，组合健康检查 28/28。设置合同已在远端 main 读回 3ba9762e8543d2dec0aa0d8686abecdd1969b626。见 [交付报告](../../reports/plan-096-delivery.md)。
+
+2026-12-11 · 已清理 AutoOS、Notes、Config 的交付 worktree 与本地开发分支，以及 AutoDown、AutoMusk、Jade Edit 的只读检出。Windows 安装和双轨证据具名保留为 OS096-WINDOWS-1324-180。Reader 的本地工作树和远端 EPUB 固定引用留给产品主线核对。Notes 本地 main 已快进至冻结提交，远端冻结引用继续供组合取用。
