@@ -109,6 +109,8 @@ AutoTerm a6a554b 与 AutoUI c7827807 建成实测工具 4386220b。产品原套�
 
 在 AutoLang 已合主线的 Bearer 修复上直接构建当前工具，Todo 的 link 字段已越过，随后的 db.at 生成报 type str，Notes 则报 http.post_bearer 的同步与异步签名不符。两项均属于 PLAN-1329 的合法后端签名与生成器收口。独立组 os-096-rust 配对 AutoLang cc650c7a22，把已存在的 1329 同源供料 482013b152、1332 的生产代码、link 修复纳入同一诊断工具。任何未合入的上游快照只用于实测，正式装包仍须核验已审核并落地的生产者版本。
 
+交叉供料复验。AutoLang cc650c7a22、AutoUI c7827807、AutoWeb 2798b5c、AutoDown 6cdc263 构成 Windows 工具 47dccb40，工具 debug 准备 150.813 秒。Todo ef6055c 保留原 HTTP link 字段，成功从实源生成 Rust、编译并打开 merged AV 应用，关闭退出 0，312.342 秒。Notes 938760e 依赖 Todo ef6055c，用同工具在 split AV 启动，真实 POST /api/assets/v1/upload 提交 Unicode 文件名附件，能列举、按原始 SHA 和字节读取、返回正确 Range 206，未知便笺拒收且无额外 SQLite 行。11 帧、退出 0，生成及启动 318.710 秒，请求 0.416 秒，总计 324.986 秒。随仓原行为套件另跑。Reader PLAN-012 当前实现 aefb589 在此候选仍因严格生成的裸 sh_import 不可用，临时限定导入名对照后推进到 API 内部辅助函数 fp_err，未改 Reader 分支。材料见 rust-product-probe。
+
 ### PLAN-1327 固定候选交接
 
 2026-12-11 用户指定本计划承接剩余源码诊断。以下是 PLAN-1327 全量 9/28 的实际首个诊断。先在独立产品仓核对是否已修，再复现导入与语法边界；编译器或标准库侧的诊断由对应 owner 协同处理。
