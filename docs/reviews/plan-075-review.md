@@ -7,7 +7,7 @@
 - reviewer: Codex /root/final075，独立上下文，未参与实现。2026-12-13 复核代码和既有 Windows 原始记录，未在共享工作站启动构建、统一回归或新桌面。
 - 首轮 verdict: needs_fix（F-01，启动器兼容性）。AC-02、AC-03 和 Windows V-01 证据可保留。AC-01 的入口兼容边界、AC-04 待修复和复核。AC-05 由合入方负责。
 - 首轮受审提交 9b049e2c4e43a879d3a1935ee81229388a749c61
-- [计划 r5](../plans/075-ace-age-single-window-desktop-composition.md) 的审批口径按该提交 §0～8，Git blob 6becbe019b43ed74ba35bb8f4690659baa86ed0f。首轮工作阶段为 execution_done，记录裁定前复查三树干净，差异无空白错误。
+- [计划 r5](../plans/archive/075-ace-age-single-window-desktop-composition.md) 的审批口径按该提交 §0～8，Git blob 6becbe019b43ed74ba35bb8f4690659baa86ed0f。首轮工作阶段为 execution_done，记录裁定前复查三树干净，差异无空白错误。
 
 ## F-01 非 Windows 的 PowerShell 启动器误关私有 RQHost
 

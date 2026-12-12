@@ -339,3 +339,9 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
   - 2026-12-11 PLAN-096 已归档。用交付候选 `1327-f` 和原 28 个 pin 全量出首帧 12/28，切换七个交付 pin 后全量 15/28，AutoMusk 两次同配置冷跑恢复，累计确认 16/28。相对 PLAN-1327 新增 Terminal、Solitaire、Tetris、Chat、Reader、设置六项。其中 Chat 在原 pin 组已通过，另外五项在交付 pin 组通过。Todo 原 pin 出首帧，交付 pin 与 Notes、Launcher、File Manager 均耗尽 240 秒启动预算，冷启动证据已写入 PLAN-1328。其余八项保留各自的源码、检查或后端编译诊断。两组各 28 条记录的候选及输入回读均通过。[可复跑报告](../../../plan-artifacts/plan-096/audit-28-after-delivery/report.md) · [PLAN-1328](../../../auto-lang/docs/plans/archive/1328-a2r-module-size-and-compile-time.md)
   - 2026-12-12 PLAN-1328 已归档。按原 28 个交付 pin，单轮首帧 19/28，原 16 项全保持，新增 Launcher、Todo、Notes。File Manager 在 50.856 秒生成 DLL，旧 E0382 未复现，固定 pin 的 `src/back/downloads.at:185` 后端 `let task` 仍被 AGE 局部名规则拒绝。关闭该子项须让固定源码通过 AGE 装配并出首帧。其余 8 项及起停异常保留在逐项审计中。 [PLAN-1328 交付报告](../../../auto-lang/docs/plans/reports/1328-delivery.md) · [审计与复跑](../../../plan-artifacts/plan-1328/report.md)
 - **OS095-A2R-CALC-FRAME-PUBLICATION（open）**：Calculator 在 A2R 会话的四次直接消息中，Rust 客体的 Equals 回执为 `5`，帧证据仍为 `0`。三次直接消息后点击等号复现 `Invalid expression`，四次按钮点击显示 `5`。**Owner**：auto-ui 桌面会话与 auto-lang A2R 投影。**关闭条件**：同一候选下三条重放路径的运算结果和发布帧均显示 `5`，保留客体派发计数与帧证据。命令和输入见 [Calculator 交互复验](../reports/plan-095-a2r-audit.md#calculator-交互复验)。
+
+## OS075-RQ-LOAD · Windows 高负载输入和桌面退出（观察中）
+
+- 范围为 [PLAN-075](archive/075-ace-age-single-window-desktop-composition.md) 的 Windows Iced 交互及退出时延。负责人为 AutoOS 桌面与 AutoUI RQ 维护者。
+- 在同机并行构建时运行 N8 计算器 2+3=，原样本 inputgpup5b8 在等号后 654 ms 仍显示 2+3，缺少后续采样。三轮相同节奏复跑在原时点和延后采样均为 5。另有桌面收到关闭到进程结束约 10 秒的样本，r5a 显式原生窗口对照一次超过 15 秒。重试和普通窗口回收实测见[报告](../reports/plan-075-delivery.md)。
+- 关闭条件为记录高负载时每次输入、应用结果、呈现及退出各阶段时间，定位固定截图差异和长尾，验证无漏键、无残留进程，并在相同负载下完成重复验证。保留对应诊断直至复核完成。

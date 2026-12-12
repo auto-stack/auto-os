@@ -1,13 +1,14 @@
 ---
 plan_id: PLAN-075
-status: reviewed
+status: archived
+delivered: true
 feature_name: ACE／AGE 桌面单窗口共享合成
 author: [Codex]
 created_at: 2026-11-24
 updated_at: 2026-12-13
 plan_revision: 5
 depends_on: [PLAN-064]
-current_step: 5
+current_step: 6
 total_steps: 6
 supersedes_spec_components: [docs/specs/shell/rqhost-assembly-and-fidelity.md, docs/specs/shell/desktop-app-launch.md]
 new_spec_components: []
@@ -56,7 +57,7 @@ ACE／AGE App 进程 → RQ 命令与资源 → 桌面 broker → 虚拟窗口�
 显式独立窗口入口 → standalone RQHost → 原生窗口
 ```
 
-AutoOS 拥有桌面会话、窗口策略和输出装配。AutoUI 拥有 RQ 协议、提交验证和重放。共享设备与队列在桌面输出宿主保持单一所有权。每个 App 有自己的状态、资源与表面身份；特效临时目标、视频或嵌入缓冲由实际功能需要授权。Aunix 原生 Wayland 多输出、KMS 平面分配与低功耗设备后端沿 [设计 06](../design/06-low-power-devices-and-kernel-roadmap.md) 推进。
+AutoOS 拥有桌面会话、窗口策略和输出装配。AutoUI 拥有 RQ 协议、提交验证和重放。共享设备与队列在桌面输出宿主保持单一所有权。每个 App 有自己的状态、资源与表面身份；特效临时目标、视频或嵌入缓冲由实际功能需要授权。Aunix 原生 Wayland 多输出、KMS 平面分配与低功耗设备后端沿 [设计 06](../../design/06-low-power-devices-and-kernel-roadmap.md) 推进。
 
 ## 3. 技术栈
 
@@ -64,10 +65,10 @@ AutoOS 拥有桌面会话、窗口策略和输出装配。AutoUI 拥有 RQ 协�
 
 ## 4. 需求分析与背景调查
 
-- 11 月调查时 OS 仓主线 `cdb4883`。[桌面启动 Spec](../specs/shell/desktop-app-launch.md) 与 [RQHost 装配 Spec](../specs/shell/rqhost-assembly-and-fidelity.md) 区分桌面内 broker 与独立 RQHost。当时的[桌面入口](../../host/desktop/src/main.rs) 只有在配置启用时才孵化 [私有 RQHost](../../host/desktop/src/private_rqhost.rs)。仅凭同名进程在场，无法判断普通桌面窗口走哪条链。
-- 11 月调查时 UI 仓主线 `d2f6069c`。[公开入口与宿主服务 Spec](../../../auto-ui/docs/specs/runtime/rq-execution-input-and-host-services.md) 给出独立 `rq` 与桌面 `desktop` 的路由。当时的[虚拟桌面视图](../../../auto-ui/crates/auto-ui-runtime/src/ui/iced/renderer/host.rs#L6799) 已跳过隐藏、最小化和其他工作区窗口，普通窗口之间的遮挡、局部重绘以及 AGE 换轨后的具体呈现身份待 T-01 核验。
-- 语言仓调查时为 `e9951b370`。[OS034 内存样本](../../../auto-lang/docs/plans/reports/assets/034/memory-matrix.txt) 测的是共享 daemon 下 1／2／5 个原生窗的 Windows `PrivateUsage`。它说明原生窗存在每窗增量，可作对照，正式基线用当前发布产物重测。
-- 依赖是 [OS064](archive/064-ace-desktop-and-app-migration-batches.md) 的桌面／产品迁移交付，以及 [ACE／AGE R1](../../../auto-lang/docs/design/strategy/age-m2-three-route-strategy.md) 的 **OS 正式 UI 组合**及 [语言 986](../../../auto-lang/docs/plans/archive/986-ace-m2-release.md) 的相应发布或等价正式落地记录。A 期样板、单应用通过或候选构建只是准备证据。本计划是这些交付的下游，开工时固定实际版本与证据。
+- 11 月调查时 OS 仓主线 `cdb4883`。[桌面启动 Spec](../../specs/shell/desktop-app-launch.md) 与 [RQHost 装配 Spec](../../specs/shell/rqhost-assembly-and-fidelity.md) 区分桌面内 broker 与独立 RQHost。当时的[桌面入口](../../../host/desktop/src/main.rs) 只有在配置启用时才孵化 [私有 RQHost](../../../host/desktop/src/private_rqhost.rs)。仅凭同名进程在场，无法判断普通桌面窗口走哪条链。
+- 11 月调查时 UI 仓主线 `d2f6069c`。[公开入口与宿主服务 Spec](../../../../auto-ui/docs/specs/runtime/rq-execution-input-and-host-services.md) 给出独立 `rq` 与桌面 `desktop` 的路由。当时的[虚拟桌面视图](../../../../auto-ui/crates/auto-ui-runtime/src/ui/iced/renderer/host.rs#L6799) 已跳过隐藏、最小化和其他工作区窗口，普通窗口之间的遮挡、局部重绘以及 AGE 换轨后的具体呈现身份待 T-01 核验。
+- 语言仓调查时为 `e9951b370`。[OS034 内存样本](../../../../auto-lang/docs/plans/reports/assets/034/memory-matrix.txt) 测的是共享 daemon 下 1／2／5 个原生窗的 Windows `PrivateUsage`。它说明原生窗存在每窗增量，可作对照，正式基线用当前发布产物重测。
+- 依赖是 [OS064](064-ace-desktop-and-app-migration-batches.md) 的桌面／产品迁移交付，以及 [ACE／AGE R1](../../../../auto-lang/docs/design/strategy/age-m2-three-route-strategy.md) 的 **OS 正式 UI 组合**及 [语言 986](../../../../auto-lang/docs/plans/archive/986-ace-m2-release.md) 的相应发布或等价正式落地记录。A 期样板、单应用通过或候选构建只是准备证据。本计划是这些交付的下游，开工时固定实际版本与证据。
 - 2026-12-12 用户要求检查并更新计划，尝试实施以改善 RQ 窗口体验。AutoOS 主责，AutoUI 同组实现桌面合成及无窗客户端。沿用现有协议。
 
 ## 5. 详细设计
@@ -87,7 +88,7 @@ AutoOS 拥有桌面会话、窗口策略和输出装配。AutoUI 拥有 RQ 协�
 
 ## 6. 测试设计
 
-以 OS 正式桌面入口和 AGE 正式应用入口验证。沿用 [Windows RQ 观测入口](../../scripts/rq-final-acceptance/README.md) 与冻结发布产物的目录和进程隔离。证据目录为 `D:/autostack/plan-artifacts/plan-075/`。如需复用专用脚本，由 T-01 按发布基线核实命令并固定产物。以下为验收设计。分阶段结果见 §9。
+以 OS 正式桌面入口和 AGE 正式应用入口验证。沿用 [Windows RQ 观测入口](../../../scripts/rq-final-acceptance/README.md) 与冻结发布产物的目录和进程隔离。证据目录为 `D:/autostack/plan-artifacts/plan-075/`。如需复用专用脚本，由 T-01 按发布基线核实命令并固定产物。以下为验收设计。分阶段结果见 §9。
 
 | 用例 | 对应 | 实际路径与区分性观测 |
 |---|---|---|
@@ -126,7 +127,7 @@ V-04 增补。记录从创建宿主到全员首个有效 DisplayList 以及其�
   - owner_stage 为 work。执行 V-03／04，记录命令、运行身份和观测样本。若试验发现新增 App 仍带一套呈现链或超出冻结界限，回到对应任务修复。关联 AC-03。
 - [x] T-05 独立复审
   - owner_stage 为 review。检查适用边界、实际代码和 V-01～04，确认 SD-01／02 和交付提交。关联 AC-04。
-- [ ] T-06 落地规范与归档
+- [x] T-06 落地规范与归档
   - owner_stage 为 merge。合入已审变更、更新 canonical 规范和归档记录，并按工作树守卫及材料制度收尾。关联 AC-05。
 
 ## 9. 复审记录
@@ -137,7 +138,7 @@ V-04 增补。记录从创建宿主到全员首个有效 DisplayList 以及其�
 
 ### 2026-12-12 · stage work · r3 · executing
 
-- T-01 已核 Windows 开发与发布参照。OS064 r32 已归档，[语言 986 交付](../../../auto-lang/docs/plans/reports/986-delivery.md) 已完成，[1324 Windows 报告](../../../auto-lang/docs/reports/plan-1324-delivery.md) 明确 v12 与增量范围，1336 联签和 M2 标签仍独立推进。冻结 1324 的 product-sources-v12/archives、apps.manifest 与 §8 版本。原生对照 v12 证据见 §0。同一桌面的普通 App 不允许增加呈现设备、输出或可见 HWND；正式 V-04 同源对照的内存和时延界限仍待发布样本校准。
+- T-01 已核 Windows 开发与发布参照。OS064 r32 已归档，[语言 986 交付](../../../../auto-lang/docs/plans/reports/986-delivery.md) 已完成，[1324 Windows 报告](../../../../auto-lang/docs/reports/plan-1324-delivery.md) 明确 v12 与增量范围，1336 联签和 M2 标签仍独立推进。冻结 1324 的 product-sources-v12/archives、apps.manifest 与 §8 版本。原生对照 v12 证据见 §0。同一桌面的普通 App 不允许增加呈现设备、输出或可见 HWND；正式 V-04 同源对照的内存和时延界限仍待发布样本校准。
 - T-02／AC-01 已实现桌面默认路由。V-01 的旧代迟到帧专项仍待补齐。AutoUI 9a2a3ebc，AutoOS 7adfc6f，分支及依赖见 §8。先按槽位接入，再校验 Hello 应用名，首个有效 DisplayList 才登记 Docked。关闭、异常退出和断连清缓存。桌面负责输入、拖动、缩放、最小化、还原、最大化及 Z 序。Windows Iced 脚本不再默认启动私有 daemon。显式独立入口保留。Shell 修复动态图标、按钮缺少主动作及 taskbar 循环纵排裁切。
 - T-03／AC-02 已实现不透明矩形裁剪，全遮时跳过内容，部分遮挡按可见区域回放，仍泵送帧及 ACK。尚未证明全遮时零额外 present。部分裁剪仍可能重复构建几何。位图命令先于对应上传到达时见短暂 placeholder 日志。透明依赖、像素对照、输入法及跨 DPI 的完整验证未完成。
 - 证据根为 D:/autostack/plan-artifacts/plan-075/。入口 Open-RQ.ps1，附 -Probe 执行计算器和时钟的激活、关闭、重开检查。desktop-075/ace-candidate.json 记录二进制哈希。运行环境 Windows x64，RTX 4060 Ti，1200×800 逻辑像素，225%，2700×1800 输出。开发构建使用 --locked --offline、CARGO_PROFILE_DEV_DEBUG=0 与独立 target。这里只在测试进程设置环境。不要替换 Windows LOCALAPPDATA 等全部用户配置目录，隔离试验曾在 DX12 选卡或 Vulkan 配置输出时超时。保留系统配置再隔离 App 配置后两个后端均通过双应用探针，shortprofile5 与 shortvkorig5 分别用时 7.827 s、8.005 s。
@@ -165,7 +166,7 @@ Open-RQ.ps1 -Probe 用时 7.096 s，通过。修正测试过滤参数后，最�
 
 ### 2026-12-13 · stage work · r4 · executing
 
-- 部署代码 AutoWeb 727e112、AutoUI 5c3a3023、d67689c4、1a0a34f6、ef57227e、fe2cc714、cb421e6a，AutoOS 9f28e67 和 da60451。新入口见 [prepare-rq-bundle.ps1](../../scripts/prepare-rq-bundle.ps1)。每次派发仍核对工具 BLAKE3，使用流式读，包内 Rust 后端校验对应工具、API、同目录 .at、pac.at、侧车源与库的 SHA-256。打包与运行使用同一应用入口解析。ui980 沿用 prepared provider 的源码及身份核验。
+- 部署代码 AutoWeb 727e112、AutoUI 5c3a3023、d67689c4、1a0a34f6、ef57227e、fe2cc714、cb421e6a，AutoOS 9f28e67 和 da60451。新入口见 [prepare-rq-bundle.ps1](../../../scripts/prepare-rq-bundle.ps1)。每次派发仍核对工具 BLAKE3，使用流式读，包内 Rust 后端校验对应工具、API、同目录 .at、pac.at、侧车源与库的 SHA-256。打包与运行使用同一应用入口解析。ui980 沿用 prepared provider 的源码及身份核验。
 - r3 的 119.647 s 包括三条按需后端准备链。日志显示 photo、todo、reader 均晚于其他五个应用，其中 reader 最后到达。三次 Cargo 日志耗时有交叠和锁等待，不可相加。r4 在开发工具里增加 resolved、generated、cargo_start/end、assembly_verified、library_verified 分段。并行构建期间的 todoDev8 生成阶段 145.152 s，Cargo 段 11.962 s，180 s 截止未等到首帧。todoDev82 生成阶段 213.971 s，随后 Cargo 与测试争用同一个 target，420 s 截止。两轮仅用于定位阶段，不能倒推 r3 各段精确耗时或充当基准。
 - T-03 在可见内容变更时重建缓存几何。局部遮挡只按可见区域裁剪，网络图片及 AGE 外部场景保守刷新；同一 Tick 仍推进所有客户端，内容未变不因 Tick 单独 present。位图上传先于对应帧，重开时拒绝旧槽位，动态 SVG 的可重算像素缓存独立限制为每进程 8 MiB。未更改既有资源引用或上传额度。开发中间候选 covergpudev83 完全遮挡的 2.609 s 区间收到 81 次时钟帧更新，重放及呈现为 0。inputgpudev82/result.png 记录 2 + 3 = 5。
 - 开发测试 ut9.log 15 项 5.30 s。另用同一测试二进制执行旧代路由、SVG 上限、遮挡切割和位图刷新四项，含进程 0.080 s。webut8.log 首次准备 353 s，源变更／清单负控 1 项 0.01 s。中间开发版宿主、工具准备分别 33.40 s、100 s，ui980 和两个轻应用打包 1.28 s。
@@ -251,11 +252,13 @@ Windows x64、RTX 4060 Ti、DX12，输出 2700×1800，缩放 225%。release075-
 
 新增 10 项均低于 10 秒。rq_wire_child_body 直接调用无子进程环境时只作辅助入口，实际跨进程断言由父用例执行。子模块健康检查主检出 6.778 秒，16 项 Git 指针漂移，缺失 pac.at 为 0，原状保留。按交付 Git 对象和嵌套依赖在独立目录检出，health5.py frozen5 155cb641 准备 13.427 秒，check-app-submodules.ps1 -OsRoot 指向该固定检出，28 项齐全，6.079 秒通过。工作验收 AC-01～03 完成，T-05 核对代码、SD-01／02 与上述测量边界，T-06 负责合入、归档和清理。
 
-2026-12-13 · `stage: review` · r5 · final · `outcome: needs_fix`。受审 OS 9b049e2、UI 87195728、Web 727e112。[正式复审](../reviews/plan-075-review.md) 文档提交 7aa6136。F-01 复现非 Windows PowerShell 的 iced 启动器默认误关私有宿主，重开 T-02／AC-01 的兼容边界，AC-04 待复核。保留 Windows V-01 和 AC-02／03 实测。下一步修复平台条件，回放默认值及显式覆盖后交 T-05。
+2026-12-13 · `stage: review` · r5 · final · `outcome: needs_fix`。受审 OS 9b049e2、UI 87195728、Web 727e112。[正式复审](../../reviews/plan-075-review.md) 文档提交 7aa6136。F-01 复现非 Windows PowerShell 的 iced 启动器默认误关私有宿主，重开 T-02／AC-01 的兼容边界，AC-04 待复核。保留 Windows V-01 和 AC-02／03 实测。下一步修复平台条件，回放默认值及显式覆盖后交 T-05。
 
 2026-12-13 · stage work · r5 · F-01 修复。恢复 T-02 与 AC-01。scripts/desktop.ps1 复用现有 Win32NT 判定得到的 .exe 后缀，只有 Windows iced 且未配置时将 AUTO_DESKTOP_RQHOST 设为 0。两条脚本的显式配置优先；其他轨道默认 1。提取实际 PowerShell 分支，以空／.exe、iced／vue、未设／0／1 交叉验证。修复前 0.04964 s 内 12 项有一项错误，修复后 0.05998 s 全部通过。这是非 Windows 分支模拟，未实启 Linux。复跑 python -B scripts/tests/test_desktop_launcher.py -v --durations 0，限定 DesktopLauncher 的 test_candidate_iced_needs_no_source_or_cargo、test_iced_respects_explicit_rqhost、test_vue_project_and_environment。临时副本三项分别为 0.628、0.688、1.748 s，正式工作树分别为 2.584、2.791、5.474 s，均通过。每项覆盖 pwsh 与 Git Bash，使用受控进程夹具，无真实构建。新增显式覆盖用例，另两项增强现有断言。本轮仅改脚本与测试，保留 r5b Windows 运行实证与首轮复审记录。待 T-05 复验。
 
-2026-12-13 · `stage: review` · r5 · final · `outcome: pass`。受审 OS 9c9abd1、UI 87195728、Web 727e112。[独立复审报告](../reviews/plan-075-review.md) 文档提交 c5e8f0c。F-01 新旧分支回放 0.11610 秒，修复版 12/12 通过。DesktopLauncher 定向 3 项通过、12 项未选，执行 6.019 秒，墙钟 6.11319 秒。报告链接和计数核对 0.03127 秒。复用未变的 V-01～04 发布证据，保留八应用首次截图异常、退出尾延迟和 GPU 计数边界。T-05／AC-04 完成，AC-01～03、SD-01／02 通过，下一步 T-06／AC-05 合入与归档。
+2026-12-13 · `stage: review` · r5 · final · `outcome: pass`。受审 OS 9c9abd1、UI 87195728、Web 727e112。[独立复审报告](../../reviews/plan-075-review.md) 文档提交 c5e8f0c。F-01 新旧分支回放 0.11610 秒，修复版 12/12 通过。DesktopLauncher 定向 3 项通过、12 项未选，执行 6.019 秒，墙钟 6.11319 秒。报告链接和计数核对 0.03127 秒。复用未变的 V-01～04 发布证据，保留八应用首次截图异常、退出尾延迟和 GPU 计数边界。T-05／AC-04 完成，AC-01～03、SD-01／02 通过，下一步 T-06／AC-05 合入与归档。
+
+2026-12-13 · stage merge · r5。prepared 核验 OS 9c9abd1、UI 87195728、Web 727e112 与 F-01 复审通过记录。UI 主线新增 PLAN-207 归档文档和 PLAN-208 独立 3D 窗口示例，重放后 11 个提交 range-diff 等价。landed 经 ff-only 到 OS 285816f3ada5、UI bb662dc313ea、Web 727e11244040。canonical_verified 核实 SD-01／02 的 Git 对象 cf968c13d5ab、fb7a9e64ae1a 与复审一致。archived 将本计划、[复审](../../reviews/plan-075-review.md)、[交付报告](../../reports/plan-075-delivery.md) 和 [OS075-RQ-LOAD](../DEBTS.md) 关联。T-01～06 和 AC-01～05 对应交付。清理另记。
 
 ## 10. 待澄清事项
 
