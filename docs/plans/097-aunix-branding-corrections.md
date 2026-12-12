@@ -1,12 +1,12 @@
 ---
 plan_id: PLAN-097
-status: execution_done
+status: reviewed
 feature_name: Aunix 品牌与 Live 安装入口修正
 author: [Codex]
 created_at: 2026-12-13
 updated_at: 2026-12-13
 plan_revision: 1
-current_step: 3
+current_step: 4
 total_steps: 5
 supersedes_spec_components: [auto-os-distro/docs/specs/branding.md, auto-os-distro/docs/specs/iso-build.md]
 new_spec_components: []
@@ -78,7 +78,7 @@ affects: [auto-os-distro/branding, auto-os-distro/installer, auto-os-distro/prof
   - owner_stage: work。使用 V-02，覆盖 AC-03。
 - [x] T-03 检验候选 ISO 与 Live 实机
   - owner_stage: work。执行 V-02/V-03，记录应用归属和镜像体积。
-- [ ] T-04 独立复审
+- [x] T-04 独立复审
   - owner_stage: review。复核 AC-01～03。
 - [ ] T-05 归档交付
   - owner_stage: merge。核对证据和源码。
@@ -98,6 +98,8 @@ V-01 通过。品牌清单 30 项，两张主 PNG 与用户原文件及构建出
 V-03 在独立无硬盘 QEMU/KVM UEFI 来宾完成。未点应用前出现 Aunix Installer，关闭后通过 Launcher 搜索 `install`，由唯一图形安装入口再次打开。外观页显示三套主题缩略图，桌面默认是紫雷原图。证据 `D:/autostack/plan-artifacts/plan-097/vm/` 内 `new-uefi.png`、`new-live.png`、`new-search.png`、`new-reopen.png`、`new-appearance.png`。本案验证 Live 启动与目标装配，未对空盘执行安装。旧 Xvfb 补充诊断分别遇到缺 GLX（13.55 s）和软件渲染下 10 s 内未出现窗口（14.23 s），记录在 `plan-097/x11/`。实际 Live 窗口证据用于 V-03。
 
 候选文件 `D:/autostack/builds/autonix/PLAN-097/d88bb21287598cf2985b10818864aa32a892ccdc/aunix-26.05-x86_64-linux.iso` 共 3,813,998,592 字节。WSL Nix 产物与 Windows 导出副本独立核对 SHA-256，均为 `57d794f570063baeeb983bc6d8d681e3ad6fedc323b70b79d12b1515a1a48757`。旧预览及日用 VMware 实例保留。
+
+2026-12-13 · stage: review · PLAN-097 r1 · outcome: pass · `fbfd3cda02798b392582023e11b352157674a078` · AC-01～04 · next: merge T-05。[正式复审](../reviews/plan-097-review.md)
 
 ## 10. 待澄清事项
 
