@@ -1,12 +1,12 @@
 ---
 plan_id: PLAN-062
-status: reviewed
+status: archived
 feature_name: M2 Windows 本地依赖与原生应用回归收尾
 author: [codex]
 created_at: 2026-11-05
 updated_at: 2026-12-13
 plan_revision: 3
-current_step: 4
+current_step: 5
 total_steps: 5
 depends_on: [auto-ui/PLAN-063, auto-ui/PLAN-073]
 supersedes_spec_components: []
@@ -31,7 +31,7 @@ AutoMan 从已求值声明保留本地根，避免误用筛选后的原生目标
 
 ## 3. 范围与身份
 
-AutoOS e201e5a4 起，codex/plan-062-dev。AutoMan 5ea9783a 起，codex/os-062-cli-dep-closure，81f4537 实现，16ca3a0 规范。Notes 938760e → 78d2b4a77a9a604708bd6cd4eeda03ebf69538b2。Windows v12 由 [1324](../../../auto-lang/docs/plans/archive/1324-m2-windows-app-acceptance.md) 签收。未换包或重复派发。
+AutoOS e201e5a4 起，codex/plan-062-dev。AutoMan 5ea9783a 起，codex/os-062-cli-dep-closure，81f4537 实现，16ca3a0 规范。Notes 938760e → 78d2b4a77a9a604708bd6cd4eeda03ebf69538b2。Windows v12 由 [1324](../../../../auto-lang/docs/plans/archive/1324-m2-windows-app-acceptance.md) 签收。未换包或重复派发。
 
 ## 4. 历史与适用性
 
@@ -39,7 +39,7 @@ r2 的 V-13、V-14、V-17 中 Windows 与来源义务保留。原 Linux 专用�
 
 ## 5. 规范增量
 
-SD-01 见 [AutoMan 本地依赖](../../../auto-man/docs/specs/cli/ui-local-dependencies.md)，仅涉及生成请求中依赖根的保存时机。旧 SD 草案由 M3 按实际实现重新核定。
+SD-01 见 [AutoMan 本地依赖](../../../../auto-man/docs/specs/cli/ui-local-dependencies.md)，仅涉及生成请求中依赖根的保存时机。旧 SD 草案由 M3 按实际实现重新核定。
 
 ## 6. 验证记录
 
@@ -58,11 +58,11 @@ AC-01 工作阶段核实 Windows 声明和生成请求、共享 ABI 与产品回
 - [x] T-02 核对 Windows 候选，补齐依赖生成用例，AC-01。
 - [x] T-03 分离 M3 资料、确认备份和规范，AC-02。
 - [x] T-04 独立复审 AC-01～03，核实采用范围。
-- [ ] T-05 合入、归档及清理，AC-04。
+- [x] T-05 合入、归档及清理，AC-04。
 
 ## 9. 复审记录
 
-2026-12-13 r3 · [复审通过](../reviews/plan-062-review.md)，95bed0a。仅限 Windows 验收与平台范围交接，待核对主线和清理。
+2026-12-13 r3 · [复审通过](../../reviews/plan-062-review.md)，95bed0a。仅限 Windows 验收与平台范围交接，AutoMan 4618785、Notes 70cc028、AutoOS bed43f9 已落主，核对提交差量与已测文件无差别。主检出原有子模块目录不动。10 个工作树各自经 wt-guard 后移除，旧分支已有备份引用。6 个构建缓存合计 27461 文件、3946407663 字节已删除。保留此前批准保护的链接目标、在用输出、源码归档与备份。
 
 ## 10. 后续范围
 
