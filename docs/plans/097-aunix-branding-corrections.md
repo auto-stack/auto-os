@@ -1,12 +1,12 @@
 ---
 plan_id: PLAN-097
-status: drafting
+status: executing
 feature_name: Aunix 品牌与 Live 安装入口修正
 author: [Codex]
 created_at: 2026-12-13
 updated_at: 2026-12-13
 plan_revision: 1
-current_step: 0
+current_step: 2
 total_steps: 5
 supersedes_spec_components: [auto-os-distro/docs/specs/branding.md, auto-os-distro/docs/specs/iso-build.md]
 new_spec_components: []
@@ -72,9 +72,9 @@ affects: [auto-os-distro/branding, auto-os-distro/installer, auto-os-distro/prof
 
 使用 `D:/autostack/.wt/os-097/auto-os-distro`，分支 `codex/plan-097-aunix-branding`。计划留在产品根 main，有原生任务工具时登记任务 ID。
 
-- [ ] T-01 修正素材与品牌标识
+- [x] T-01 修正素材与品牌标识
   - owner_stage: work。使用 V-01。覆盖 AC-01、AC-02。
-- [ ] T-02 接入唯一 Live 安装器
+- [x] T-02 接入唯一 Live 安装器
   - owner_stage: work。使用 V-02，覆盖 AC-03。
 - [ ] T-03 检验候选 ISO 与 Live 实机
   - owner_stage: work。执行 V-02/V-03，记录应用归属和镜像体积。
@@ -86,6 +86,12 @@ affects: [auto-os-distro/branding, auto-os-distro/installer, auto-os-distro/prof
 ## 9. 复审记录
 
 2026-12-13 · stage: new · PLAN-097 r1 · outcome: pass · next: work T-01。
+
+2026-12-13 · work · `D:/autostack/.wt/os-097/auto-os-distro` · base `48e7b770be6cee72f0edf39f4ac5ca466c34720f` · commit `d88bb21287598cf2985b10818864aa32a892ccdc`。旧 ISO 实际 `system-path/share/applications` 同时发布 `autoos-install.desktop` 和 Calamares 的 `calamares.desktop`。后者自带安装入口，现从包装包中移除。工作树提交提供单一 `install-aunix.desktop`，仅 Live 额外配置自动启动。
+
+V-01 通过。品牌清单 30 项，两张主 PNG 与用户原文件及构建出的桌面素材摘要逐字节相同。标准 Auto 的三段 SVG 几何与共享图标、单色标及启动字标逐段相同。配置门及 `nix flake check --no-build` 通过。包装脚本五例通过（0.58 s），覆盖临时 X11 授权恢复、自动启动参数剥离和竞争入口锁。延迟 Xwayland 补充用例先模拟两次连接失败，随后打开一次且恢复 ACL（0.570 s）。安装器先漏传测试参数，纠正后使用锁定上游脚本与已有 target payload，四个路径通过（0.20 s）。候选 ISO 构建及实机仍由 T-03 跟踪。
+
+旧介质 3,804,708,864 字节，其中 SquashFS 3,748,757,504 字节。按 SquashFS 内普通文件逻辑字节归因，COSMIC Reader 经 Tesseract 引用的全语言 OCR 模型约 1,015 MiB，已压缩的 Linux firmware 约 824 MiB，LLVM 库约 540 MiB，Firefox 约 385 MiB，Mesa 约 264 MiB，MBROLA 全声音约 259 MiB，全 locale 约 222 MiB。逻辑体积不等于压缩镜像的可节省量。后续构建对照以中英文 OCR、硬件范围、可选浏览器／语言与语音数据及最低安装依赖为独立变量。
 
 ## 10. 待澄清事项
 
