@@ -7,6 +7,8 @@ PLAN-074/075 修复交付。未在本页写明的行为不视为已实现。
 
 ## 1. 装配面与两 Host 管道（已验）
 
+Windows Iced 的 ACE 子进程路径见第 4 节和 [LD-11](desktop-app-launch.md)。下表的历史 attach 客户端和 standalone daemon 适用各自的入口。
+
 | Host | 管道 | 客户端语义 | 装配物 |
 |---|---|---|---|
 | desktop-RQ（虚拟窗嵌载） | session broker：常量 `autodesk-broker`（env `AUTOOS_BROKER_PIPE` 独占井盖） | `--render-mode=desktop --desktop-endpoint=<broker> --autodesk-incubate --app386=<注册表id> --autodesk-broker=<broker>`；宿主 attach 按**注册表 id** 经 `app_resolver` 自装载（客户端不带组件语义） | ui-desktop 注册表/健康门/私 rqhost（`autodesk-rqhost-desktop-<pid>`，OS 专有，DirectChildOnly） |
@@ -50,3 +52,21 @@ PLAN-074/075 修复交付。未在本页写明的行为不视为已实现。
 
 产品 gitlink = 父仓记录组合（OS054 交付 pin）；UI 谱系 = master（074/075 交付后）；
 工具链 cargo/rustc 1.98.0。运行身份绑定（哈希+PID）随各战役收据（PLAN-063 §9）。
+
+## 4. Windows ACE 单窗口合成（PLAN-075）
+
+### 设备、画面和更新
+
+1. 单输出桌面由 `ui-desktop` 持有一套 wgpu 设备、队列、呈现面和 Renderer。每个 ACE 子进程拥有独立的槽位、代际和 RQ 逻辑表面。Shell 的背景、窗口及 Dock 在同一桌面内呈现。诊断按 PID 分列主窗口与不显示在任务栏的 Winit 工具窗。
+2. 只扣除上层不透明面板内部。抗锯齿边缘留出一个逻辑像素，偏移阴影、透明层及依赖底图的效果继续采样所需背景。完整遮挡和最小化时仍处理协议、计时、位图确认与业务变更。不可见内容单独更新不触发重放或桌面呈现。移动、恢复、关闭及解遮挡使用最新帧。
+3. 局部可见区域分为互不重叠的矩形。多重采样临时目标按设备像素复用 1024 × 1024 分块，保持输出分辨率和采样数。按可见区域挑选相交块，在片元阶段和合成阶段应用同一物理裁剪。部分覆盖的块仍有顶点、采样和裁剪成本。外部场景与异步图片可独立刷新。
+
+### 关闭与资源
+
+位图引用帧在相应上传之后发送，额度耗尽时等 ACK 归还。关闭或断连时失效原槽位，回收其位图键、重放缓存及不再使用的上传记录。Renderer 清理后跟踪 GPU 队列完成，空闲时以非阻塞轮询推进。共用字形和可复用图集可留存，应用专属资源不得因进程退出而失去回收路径。进程级 GPU 计数不能单独证明对象销毁。
+
+### Windows 测量
+
+启用 `AUTO_OS_RQ_METRICS=1` 记录槽位、重放面积、提交、关窗及完成事件。该诊断下 `AUTO_OS_RQ_NO_CULL=1` 为同源整窗对照，`AUTO_OS_RQ_FULL_MSAA=1` 为全尺寸临时目标对照。配合 `--ace-probe-reopen` 可设 `AUTO_OS_RQ_PROBE_CYCLES` 在同一桌面重复关闭与重开，范围 1～32。窗口数按可见顶层窗与实际进程身份核实。
+
+固定应用集、分辨率、缩放和后端，分别记录 1、4、8 个应用的空前端缓存与复用缓存数据。启动计至全员首个有效帧后的首次 present，输入计至对应内容提交。工作集、进程私有字节、GPU 专用与共享计数分列。宿主 200～300 MiB 是参考量级，具体硬件回归数据随交付记录。

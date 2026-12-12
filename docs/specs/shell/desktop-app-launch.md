@@ -91,10 +91,16 @@ AutoScape 的产品源码来自 `apps/auto-scape` 子模块。`apps.manifest` �
 自 `PLAN-064` 起，`apps.manifest` 新增 `"launch": "ace"` 声明（当前基线：28 个活跃应用声明 `"ace"`，1 个原生应用 `auto-scape` 声明 `"native"`，`auto-kanban` 已退役）。
 
 - **权威物理归属**：
-  - `auto-os/host/desktop/src/ace_host.rs`：实现 `--ace-launch`、`--ace-stamp-candidate`、`--ace-engine <ace|a2r|ac>` 与启动前 `ace-candidate.json` blake3 摘要校验，并通过 `auto-ui-tool.exe --internal-vm-exec-ace <app.at>`（注入 `AUTO_UI_ENGINE=<ace|a2r|ac>`）拉起并接管子进程窗口。
+  - `auto-os/host/desktop/src/ace_host.rs`：实现 `--ace-launch`、`--ace-stamp-candidate`、`--ace-engine <ace|a2r|ac>` 与启动前 `ace-candidate.json` blake3 摘要校验，并通过 `auto-ui-tool.exe --internal-vm-exec-ace <app.at>`（注入 `AUTO_UI_ENGINE=<ace|a2r|ac>`）启动独立子进程。Windows Iced 桌面的窗口归属按 LD-11 执行。
   - `auto-os/host/desktop/src/ace_min.rs`：实现 `--ace-min` 隔离最小证明链（`ace.hello.min` / `ace.counter.min`）。
   - `auto-ui` (`crates/auto-ui-runtime/src/ui/session.rs`)：桌面壳 ACE 派发臂，替代迁移前的 `auto-lang` 物理路径。
 - **Fail-Closed 契约**：旧 `vm` / `legacy` 引擎值及缺失或被篡改的 `ace-candidate.json` 候选摘要均具名拒绝（exit 非零），严禁静默回退到旧 VM。
 - **兼容矩阵与验证门**：见 [ace-desktop-and-app-compatibility.md](ace-desktop-and-app-compatibility.md)。
 
+## LD-11 Windows Iced 桌面上的 ACE 窗口归属（PLAN-075）
 
+- `ui-desktop` 同时承担 RenderHost。经 `--ace-launch`、桌面图标或 Dock 启动的普通 ACE 应用共用同一派发路径。子进程拥有业务状态及自己的协议端点，提交内容并接收输入。Windows 只为桌面显示主窗口。每个子应用在桌面中有逻辑窗口，不能增加可见顶层 HWND 或系统任务栏项。
+- 启动器为当代应用分配槽位，传入 `AUTO_OS_RQ_ENDPOINT`、`AUTO_OS_RQ_ROUTE` 和 `AUTO_OS_RQ_APP`。以收到有效 DisplayList 为停靠就绪依据。重复激活保留进程和槽位，重开须分配新代际。旧端点、错误路由和失效包均不得触发原生窗口回退。
+- Windows `--native-windows` 显式选择独立原生窗口路径。既有 `launch: "native"`、独立 RQHost 及非 Windows 入口保留各自契约。显式启动辅助 daemon 不能改变普通桌面应用的窗口归属。
+- 受信构建可通过 `scripts/prepare-rq-bundle.ps1` 准备 ui980 及合并式 Rust 后端。使用 `--rq-bundle <目录>` 时按应用校验程序、源输入和动态库身份，缺失或过期时报告准备失败。该路径无需在启动时执行 Cargo。前端 AV 缓存仍可独立冷启动。未指定包时保留源码准备流程。
+- [共享合成与回收规则](rqhost-assembly-and-fidelity.md)规定可见性、资源和度量口径。
