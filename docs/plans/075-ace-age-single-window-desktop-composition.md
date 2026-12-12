@@ -4,10 +4,10 @@ status: executing
 feature_name: ACE／AGE 桌面单窗口共享合成
 author: [Codex]
 created_at: 2026-11-24
-updated_at: 2026-12-12
-plan_revision: 3
+updated_at: 2026-12-13
+plan_revision: 4
 depends_on: [PLAN-064]
-current_step: 1
+current_step: 2
 total_steps: 6
 supersedes_spec_components: [docs/specs/shell/rqhost-assembly-and-fidelity.md, docs/specs/shell/desktop-app-launch.md]
 new_spec_components: []
@@ -19,6 +19,10 @@ touched_goals: []
 ## 0. 变更摘要
 
 2026-11-24 将单窗口虚拟桌面的共享 GPU 合成和窗口遮挡纳入 ACE／AGE UI 交付后的计划。首验环境选 Windows，便于和既有独立 RQHost、虚拟桌面证据对照。开工前复查新生产路径已经实现的部分，有等价实证就复用；实施聚焦尚存差额。
+
+### 2026-12-13 r4 启动与资源补充
+
+本轮按用户要求继续执行 T-02～04，调查 r3 八应用 119.647 s 的来源。发布候选分离构建和使用。打包时用同一工具处理 ui980、Rust API 生成、装配校验及 release 动态库，启动时用 `--rq-bundle <目录>` 加载。没有选择包的源码入口保留原有生成校验。显式选包后不允许运行时补编或改走独立窗口。部署目录须来自可信的构建，哈希用于一致性检查。样本为 Windows x64 的同源本地候选，正式分发及签发流程仍由发布计划管理。
 
 ### 2026-12-12 r3 实施状态
 
@@ -92,6 +96,8 @@ AutoOS 拥有桌面会话、窗口策略和输出装配。AutoUI 拥有 RQ 协�
 
 V-01 增补：Windows 正式 Iced 桌面启动及 Shell 激活经相同派发入口。对照启动前后 EnumWindows 按 PID 统计可见顶层窗口，桌面可呈现的主窗恰好 1，辅助窗口单列，每个普通 ACE 子进程 0。必须同时有独立 PID、不同逻辑槽位、首帧与真实内容。切换焦点、拖动、缩放、最小化恢复、点击计算器并核验结果。关闭/重开隔离，旧代际迟到帧不能覆盖新窗。端点故障不可静默弹独立窗口。独立对照保留原生判据。开发期测量与 V-04 发布数据分列。
 
+V-04 增补。记录从创建宿主到全员首个有效 DisplayList 以及其后第一次 present 的时间。已经被遮挡的逻辑窗只需交出首帧；全员首帧不表示所有窗口同时露出。隔离前端缓存的首次启动与复用缓存启动分列。会话私有内存和工作集对同一采样时刻求和，列出宿主单项、应用合计、Shell 及辅助进程。工作集可能重复计入共享页，GPU 使用独立计数器，三者不相加。时延用投递输入到相应画面提交的间隔，不能代替显示器实测。
+
 ## 7. 验收标准
 
 | ID | owner_stage | 完成条件 |
@@ -104,11 +110,11 @@ V-01 增补：Windows 正式 Iced 桌面启动及 Shell 激活经相同派发入
 
 ## 8. 执行步骤
 
-实施组 C:/Users/zhaop/.codex/worktrees/os-075/ 下 auto-os（codex/os-075-auto-os，9b90145）、auto-ui（codex/os-075-auto-ui，073c6f3b）。只读依赖 auto-man 4cac66c、auto-lang 774b20ef4d、auto-web ca1fd8a、auto-down 84f67df。制品 D:/autostack/plan-artifacts/plan-075/。样本按 OS068 的 N1 calc、N4 加 clock/todo/charts、N8 加 reader/monitor/photos/video。开发基线 Windows x64，GPU 及正式制品身份须实测登记。
+实施组 C:/Users/zhaop/.codex/worktrees/os-075/ 下 auto-os（codex/os-075-auto-os，9b90145）、auto-ui（codex/os-075-auto-ui，073c6f3b）。r4 增加 auto-web（codex/os-075-auto-web，ca1fd8a），由原有 merged backend 生成器负责发布预制和核验。只读依赖 auto-man 4cac66c、auto-lang 774b20ef4d、auto-down 84f67df。制品 D:/autostack/plan-artifacts/plan-075/。样本按 OS068 的 N1 calc、N4 加 clock/todo/charts、N8 加 reader/monitor/photos/video。开发基线 Windows x64，GPU 及正式制品身份须实测登记。
 
 - [x] T-01 核验发布基线与实现差额
   - owner_stage 为 work。核 OS064／AGE R1／发布记录，冻结入口、版本、样本和基线。核 OS `host/desktop/src/{main,private_rqhost}.rs` 与 UI 的桌面 broker、replay 和实际 output。若现有生产路径已经满足某项，附运行证据并复用。关联 AC-01～03。
-- [ ] T-02 收敛桌面共享呈现
+- [x] T-02 收敛桌面共享呈现
   - owner_stage 为 work。按 T-01 结果复用单窗口会话，处理默认路由、共享 wgpu 和显式独立入口。运行 V-01 并核实际设备、输出和 App 身份。关联 AC-01。
 - [ ] T-03 实现并验证窗口可见性
   - owner_stage 为 work。在桌面场景／宿主重放边界实现缺失的遮挡、变更及露出处理。执行 V-02，补充必要的负控和像素对照。关联 AC-02。
@@ -153,6 +159,49 @@ Open-RQ.ps1 -Probe 用时 7.096 s，通过。修正测试过滤参数后，最�
 
 - T-04／AC-03 待完成正式发布组合的 V-03／04。开发探针只能说明进程和表面身份，不能推出 GPU 驻留、在途资源回落、遮挡提交收益或端到端输入延迟。尚待验证异常退出、旧代迟到帧和重媒体实际工作负载，之后再进入 T-05 独立复审和 T-06 合入归档。
 
+### 2026-12-13 · stage work · r4 · executing
+
+- 部署代码 AutoWeb 727e112、AutoUI 5c3a3023、d67689c4、1a0a34f6、ef57227e、fe2cc714、cb421e6a，AutoOS 9f28e67 和 da60451。新入口见 [prepare-rq-bundle.ps1](../../scripts/prepare-rq-bundle.ps1)。每次派发仍核对工具 BLAKE3，使用流式读，包内 Rust 后端校验对应工具、API、同目录 .at、pac.at、侧车源与库的 SHA-256。打包与运行使用同一应用入口解析。ui980 沿用 prepared provider 的源码及身份核验。
+- r3 的 119.647 s 包括三条按需后端准备链。日志显示 photo、todo、reader 均晚于其他五个应用，其中 reader 最后到达。三次 Cargo 日志耗时有交叠和锁等待，不可相加。r4 在开发工具里增加 resolved、generated、cargo_start/end、assembly_verified、library_verified 分段。并行构建期间的 todoDev8 生成阶段 145.152 s，Cargo 段 11.962 s，180 s 截止未等到首帧。todoDev82 生成阶段 213.971 s，随后 Cargo 与测试争用同一个 target，420 s 截止。两轮仅用于定位阶段，不能倒推 r3 各段精确耗时或充当基准。
+- T-03 在可见内容变更时重建缓存几何。局部遮挡只按可见区域裁剪，网络图片及 AGE 外部场景保守刷新；同一 Tick 仍推进所有客户端，内容未变不因 Tick 单独 present。位图上传先于对应帧，重开时拒绝旧槽位，动态 SVG 的可重算像素缓存独立限制为每进程 8 MiB。未更改既有资源引用或上传额度。开发中间候选 covergpudev83 完全遮挡的 2.609 s 区间收到 81 次时钟帧更新，重放及呈现为 0。inputgpudev82/result.png 记录 2 + 3 = 5。
+- 开发测试 ut9.log 15 项 5.30 s。另用同一测试二进制执行旧代路由、SVG 上限、遮挡切割和位图刷新四项，含进程 0.080 s。webut8.log 首次准备 353 s，源变更／清单负控 1 项 0.01 s。中间开发版宿主、工具准备分别 33.40 s、100 s，ui980 和两个轻应用打包 1.28 s。
+
+- 联跑补修。待办和视频首帧上传分别超过两槽，原路径直接弃置超额位图。现在 V2 保留一帧及其同批资源，BitmapAck 归还后续发，再发引用帧，断连清空，写入失败归还槽。慢宿主、世代、两槽五图和回收等 6 项 0.67 s，视频第 12 张图已在首帧前缓存。对照图还发现 225% 下窗口底边混色差异，覆盖计算改为只扣除内缩一个逻辑像素的不透明区域。最后一次相关 15 项回归 0.70 s。中间候选 gpufinala8 在 wgpu 回退设备允许的最大边长 2048 时配置 2700×1800 失败，已改用适配器原生分辨率。中间测试还修复了退出时进程已消失和窗口样式读零两处采样竞态。保留未通过轮次的原始记录。
+- 构建与测试分列。osut9 第一次断言路径使用混合分隔符，改用路径拼接后 osut10 4 项 0.01 s，准备 7.98 s；webut9 1 项 1.61 s，准备 3.25 s。ut9、ut11、ut12 准备分别 280、40.31、45.46 s。开发阶段真实桌面计算器与 ace-hello 现有集成用例 product10.log 通过，构建负载下 26.68 s，超过日常 10 s 目标，单列，不计入快速组。首次 release 工具、宿主、CLI 的 Cargo 时间为 34m22s、20m23s、17m35s；高 DPI 修复后 rel5 宿主、工具、CLI 为 4m46s、5m39s、3.38s。包括共享目录锁等待，不能简单相加。预热后端依赖 todo、reader、photos 用时 28m25s、14.95s、3m16s；中间包准备 64.36、62.55 s，rel5 为 59.69 s，均不计入启动。三次打包各使用当轮工具，没有替换清单哈希。
+- 最终候选目录 release075-checked、bundle075-checked。以相应仓为当前目录，CARGO_TARGET_DIR 指向证据目录下 target，RUSTFLAGS 为 `-C link-arg=/STACK:536870912`，分别运行 `cargo build --release --offline --locked -p os-desktop --bin ui-desktop`、`cargo build --release --offline --locked -p auto-ui-tools --bin auto-ui-tool --features auto-ui-runtime/mpv-widget,ace-vue` 和 `cargo build --release --offline --locked -p auto --bin auto --features mpv-widget`。复制到同一新目录并执行 ui-desktop --ace-stamp-candidate。将 CARGO_TARGET_DIR 切到 backend-release，去掉上面的 RUSTFLAGS，按生成器设置链接栈 268435456。用 prepare-rq-bundle.ps1 的 -CandidateDir、-OsRoot、-Destination、-AppId 依次指定该候选目录、sample、新包目录、r3 八应用 ID 数组。运行 `.\Open-RQ-Release.ps1 -Count 8`，或用 `.\run-release.ps1 -Tag repeat01 -Controls` 重测，每轮使用新 Tag。Windows Python 依赖 psutil、Pillow、pywin32。性能观测是用户指定的独立操作，不置入日常回归。
+
+#### r4 诊断对照
+
+- 原配置的 119.647 s 是开发版首帧口径。rel5 已用三个 release 程序重测运行时按源码准备后端（sourceprofile8）。复用同一套前端缓存及 ui980，旧生成器仍按开发配置编译后端，首帧 54.849 s，随后的呈现 55.151 s。待办生成从 1.522 到 33.602 s，调用 Cargo 从 33.621 到 38.491 s，装配复核到 51.120 s，首帧 51.666 s。阅读器生成从 2.239 到 33.334 s，后端就绪 50.585 s，首帧 54.849 s。相册就绪 22.024 s。日志含 package cache 与 build directory 锁等待。相同 release 程序按包运行的三次复用缓存呈现为 6.768、5.644、7.509 s。不同轮次资源竞争不同，不能把差额精确分摊给某一项。
+- rel5 经旧脚本和修正后的 Dock 点击分别验证。八应用中相册遮住计算器标题栏，点击旧坐标会落到相册；统一改为通过桌面 Dock 激活计算器，并等待相应内容提交后输入下一键。高 DPI 回退诊断档实测最大纹理边长 16384，八应用呈现 7.365 s。测试脚本只向目标客户区发消息，PrintWindow 只读取该窗口。正常的 release 关闭与重开见 reopenverified2、reopenverified8，分别 13.580、12.506 s。视频窗口重开前后槽位 8→9，表面 12→14。stressgpuverified8 模拟子进程中止，最后一次提交 seq=17 的回调先于槽位回收，私有内存从 562.2 降到 534.5 MiB，GPU 计数未立即下降。失效端点 wrongendpoint 5.13 s 明确返回 1；负控 rejectbundle 1.46 s 拒绝损坏的动态库哈希并回收应用。中间真实桌面 probe 9.434 s 通过。
+- rel5 真实图库负载发现 12 张照片可枚举但缩略图显示问号。已接通受检应用注册的进程内照片读取，沿用已签发图片标识及原服务的尺寸和路径检查。只有应用工具开启 ace-bridge，宿主与 Shell 沿用 rel5 的 release 文件。ut13 包含照片标识、缩略图、原图、注销及 RQ 位图回归，7 项 0.55 s，准备 45.35 s，开发工具 51.16 s，release 工具 3m59s。
+
+- 发布候选的应用工具 SHA-256 前缀 2C6FD32633C3，宿主 6DC05C24F403、Shell 325A8A24D681，完整值见 release075-checked/ace-candidate.json。新包准备 48.76 s，复用已编译依赖。galleryloadstressgpu2 用四张 2700×1800 窗口截图各复制三份，图库显示 12 项，首帧之前上传四张不同的 260×173 缩略图。终止相册进程后仍能在同一桌面完成计算。真实相册和压力探针在性能矩阵之外。
+
+#### 最终发布候选测量方法
+
+Windows x64、RTX 4060 Ti、DX12，输出 2700×1800，缩放 225%。release075-checked 是本机可复跑的 release 组合，需保留 §8 的工作树、图标、应用及媒体运行库。执行 `.\run-release.ps1 -Tag checked -Controls` 和 `.\run-more.ps1`，证据前缀为 gpuchecked、gpufresh。重复采集请另取新目录或新 Tag，避免覆盖已有记录。后者补两次空缓存。各组空缓存与复用各 3 次，均重新创建进程，清空应用状态。仅控制 AUTO_AV_CACHE_DIR，不重置系统文件缓存及驱动缓存。启动时将 Cargo 和 rustc 指向不存在的程序，按 PID 检查无编译子进程。计时含跟踪开销，工作站有其他任务，未独占 CPU/GPU。
+
+- 启动时间从创建 ui-desktop 到最后一个应用首个有效帧后的第一次 wgpu present 返回；屏幕物理扫描、后续异步内容另计。内存每约 75 ms 同时采集宿主、Shell、App 与本会话 conhost，按上屏约一秒后到退出前的短稳态窗口取中位数，组内再取中位数。峰值是同一采样时刻的进程私有字节合计。工作集包含共享页，跨进程相加会重复计入。GPU 来自 GPUProcessMemory 的 DedicatedUsage、SharedUsage 与 TotalCommitted，不能与进程私有字节相加，不能从该计数器断言单个 wgpu 纹理的驻留或释放时间。
+- 判据沿用 r3 固定的一台设备、一个输出、一个 Renderer、一个桌面主窗和每个普通应用零可见顶层窗口。主窗外的 Winit Thread Event Target 按 WS_EX_TOOLWINDOW 单列。记录 18 轮原始数据和逐进程内存，保留离群样本。200～300 MiB 是宿主参考；本轮不以本次结果倒设通过阈值。
+
+#### 最终数据与验收结论
+
+每格为三次中位数，时间为秒，内存为 MiB。空缓存和复用两列均为呈现时间。后五列使用复用缓存。详见 checked-matrix.json、report-checked.json、各目录 run.json、gpu.json 与 log。
+
+| 应用数 | 空缓存（范围） | 复用（范围） | 全部首帧 | 宿主私有 | 应用私有合计 | 会话私有 / 工作集 | GPU 专用 / 共享 |
+|---|---|---|---|---|---|---|---|
+| 1 | 3.36（2.74～3.39） | 1.89（1.83～2.07） | 1.14 | 248.2 | 7.6 | 263.3 / 755.4 | 178.0 / 38.5 |
+| 4 | 3.76（2.83～6.69） | 2.71（2.32～3.34） | 2.68 | 274.8 | 64.7 | 350.8 / 1181.4 | 186.0 / 55.2 |
+| 8 | 8.70（5.86～11.29） | 5.10（4.07～5.28） | 5.07 | 327.1 | 213.4 | 558.7 / 1848.7 | 194.1 / 87.5 |
+
+- 空缓存下 N1／4／8 会话私有稳态分别为 269.5、406.0、663.6，峰值中位数 274.3、650.1、996.1。N8 最高 1119.2。复用缓存峰值中位数 263.7、351.1、668.2。N8 的宿主工作集 742.6，Shell 私有 3.6、系统辅助控制台进程私有合计 12.5。应用私有依次为计算器 7.8、时钟 14.8、待办 13.8、图表 28.4、阅读器 24.3、监视器 82.4、相册 8.6、视频播放器 32.2。各项独立求中位数，不要求相加等于同刻总额。应用协议帧更新／重建几何／present 每秒的中位数分别为 32.4／0／0、126.3／1.1／1.1、243.3／1.1／1.1，取样窗口短，不能推断持续负载。
+- T-02／AC-01 通过。18 轮各有 1 设备、1 输出、1 renderer、1 桌面主窗、0 应用可见顶层窗，GPU 进程计数仅宿主有用量。nativegpuchecked1 的应用出现独立可见窗。wrongchecked 错误端点 5.39 s 返回 1 且应用无窗，rejectchecked 错误库校验值 1.30 s 明确报错、桌面存活并回收子进程。reopenchecked2／8 通过，耗时 3.121、8.686 s，N8 视频槽位 8→9、表面 10→14。Open-RQ-Release.ps1 -Count 8 -Probe 11.477 s 通过。downlevelgpuchecked8 设备上限 16384、原分辨率呈现 4.461 s。
+- T-03／AC-02 的像素对照见 controls-checked2.json。并排、最大化、解遮挡、最小化和关闭后的静态区域像素一致。排除跨轮变化的时间读数和指针后，拖动局部遮挡与恢复仍有 8 个圆角附近像素的通道差异，最大 4/255；旧底边 506 像素差异已消失。时钟局部绘制面积由 300900 降至 182628，分三片裁剪。此窗口只使用不透明面板、抗锯齿边缘及半透明偏移阴影，无额外模糊半径。严格逐像素一致仍待解决。
+- 延长完全遮挡观测。从计算器最大化 400 ms 后计至请求截图前，covergpuquiet 的 5.603 s 内时钟推进 180 次帧更新，时钟重绘 0 次，桌面 present 1 次。该次呈现按日志创建时间推算接近 01:57:00，未单独追踪触发原因。同一候选关闭遮挡剔除后，covercomparegpuquiet 的 5.620 s 内时钟推进 183 次帧更新，时钟重绘及桌面 present 各 6 次。
+- T-04／AC-03 的输入与回收。实际点击 2+3=，N1／4／8 与强制结束播放器、相册后均显示 5，结果区域逐像素一致。投递至对应内容提交四键耗时分别为 176／251／66／701、33／142／26／39、43／86／39／89 ms，包含应用、排队和日志采样，不能视为显示器时延。stressgpuchecked8 结束视频进程，会话私有从 544.7 降至 519.4，槽 8 回收前有 12 个位图键。最后一次提交 seq=15，释放记录 8252.90 ms，队列完成回调 8254.56 ms。GPU 提交内存仍为 277.6 MiB。真实图库关闭前后稳定区间会话私有 288.4→274.7。进程级计数不能证明每个 GPU 对象的销毁时刻，不能据此承诺所有在途资源均回落。N8 宿主私有超出参考上限 27.1 MiB。T-04 测量已交，长期回收和预算验收保留。
+- 阶段结论为 executing。当前候选没有改动主分支程序或正式发行物。后续保留 T-03／04 差额、T-05 独立复审与 T-06 合入归档。实现期间工作树曾被启动清理自动归档，已从完整快照恢复并锁定在用的工作树，复审后按原守卫收尾。
+
 ## 10. 待澄清事项
 
-正式发布 SKU、GPU 分进程观测和内存、延迟回归界限在 T-04 补齐。当前工程实现和开发验证不改变公开协议。
+200～300 MiB 继续按宿主参考量级记录。正式 SKU、持续运行时长和可接受的 GPU 驻留回落范围仍需在发布验收时明确。未改变公开协议。
