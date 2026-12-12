@@ -1,13 +1,13 @@
 ---
 plan_id: PLAN-075
-status: executing
+status: execution_done
 feature_name: ACE／AGE 桌面单窗口共享合成
 author: [Codex]
 created_at: 2026-11-24
 updated_at: 2026-12-13
 plan_revision: 5
 depends_on: [PLAN-064]
-current_step: 2
+current_step: 4
 total_steps: 6
 supersedes_spec_components: [docs/specs/shell/rqhost-assembly-and-fidelity.md, docs/specs/shell/desktop-app-launch.md]
 new_spec_components: []
@@ -120,9 +120,9 @@ V-04 增补。记录从创建宿主到全员首个有效 DisplayList 以及其�
   - owner_stage 为 work。核 OS064／AGE R1／发布记录，冻结入口、版本、样本和基线。核 OS `host/desktop/src/{main,private_rqhost}.rs` 与 UI 的桌面 broker、replay 和实际 output。若现有生产路径已经满足某项，附运行证据并复用。关联 AC-01～03。
 - [x] T-02 收敛桌面共享呈现
   - owner_stage 为 work。按 T-01 结果复用单窗口会话，处理默认路由、共享 wgpu 和显式独立入口。运行 V-01 并核实际设备、输出和 App 身份。关联 AC-01。
-- [ ] T-03 实现并验证窗口可见性
+- [x] T-03 实现并验证窗口可见性
   - owner_stage 为 work。在桌面场景／宿主重放边界实现缺失的遮挡、变更及露出处理。执行 V-02，补充必要的负控和像素对照。关联 AC-02。
-- [ ] T-04 验证进程资源与发布性能
+- [x] T-04 验证进程资源与发布性能
   - owner_stage 为 work。执行 V-03／04，记录命令、运行身份和观测样本。若试验发现新增 App 仍带一套呈现链或超出冻结界限，回到对应任务修复。关联 AC-03。
 - [ ] T-05 独立复审
   - owner_stage 为 review。检查适用边界、实际代码和 V-01～04，确认 SD-01／02 和交付提交。关联 AC-04。
@@ -209,6 +209,47 @@ Windows x64、RTX 4060 Ti、DX12，输出 2700×1800，缩放 225%。release075-
 ### r5 · stage work · 执行中
 
 在 §8 同组续作，起点 OS 6903df8、UI cb421e6a、Web 727e112。检查工作树、独立 Git 分支和只读依赖，未改主检出上其他工作。r4 的 gpufreshx8 在 3965 ms 附近会话峰值时，图表、视频、宿主各约 379、227、252 MiB。开发宿主与 r4 发布应用的诊断对照中，stressgpu54 槽 8 在 13719.74 ms 登记 2 份网格和 135 个图片 ID，在 13787.25 ms 队列完成后专属剩余 0，另 10 个图片 ID 有存活窗口的绘制引用。covergpu52、54、55、56 与各自的禁用剔除对照在局部遮挡仍有 8、8、20、12 个像素不一致。试验性的 16 逻辑像素内缩没有改善，已撤回。开发诊断不代替发布验收。
+
+#### r5 实现、候选和发布测量
+
+- 实现范围限定在 Windows Iced 普通 ACE 桌面。桌面内的 AGE 独立游戏和 2D／3D 视口、Linux、非默认独立宿主、整机预算及长时间媒体播放不在本轮结论内。桌面 HWND 和逻辑窗口的生命周期分开，应用启动、激活与输入走既有协议。1024×1024 物理像素的 MSAA 临时目标分块复用，保留 4 倍采样和原始分辨率。按屏幕位置裁切，避免在分数 DPI 边界上重复混合。回收跟踪在实际绘制时登记，关窗后核对上传表、存活窗口引用及提交完成；空闲时也推进队列。新字形键含色彩和字体身份。实测时关闭绘制剔除与使用整幅 MSAA 属于两个独立对照。
+- 故障与纠正。开发宿主 58 的 512 块像素通过，N8 宿主仍约 375 MiB，59、60 的 1024 块分别约 266.4、266.6 MiB。r5a 的 18 轮中 N8 空缓存有两轮 1050.9、1037.8 MiB，图表与播放器同时出现短时大块分配。编译前只有少量源模块，旧判断却依据编译后的上百单元。改按至少 4 个输入模块、已有 RQ 端点且 AV 未命中判定，同缓存大包限并发，文件锁最多等 3 秒，锁不可用或超时允许继续。新增边界及并发释放断言。diagpup5b8 记录 6 次获得许可，等待 0～2583 ms，峰值 828.4 MiB。无跨会话硬内存上限。
+- 冻结交付为 OS 155cb641（main 84d43ee）、UI 87195728（master 7f4c4a27）、Web 727e112（master ca1fd8a）。原构建 OS cb9773b、UI bdc2101c 经 rebase 后分别为 155cb641、97ae0f7a，range-diff 的 8、10 项全等，Web 未变。主线变化为文档、测试、示例及不参与本次构建的图形驱动。首次重新准备 UI 测试时 --locked 拒绝主线缺失的 rapier2d、parry2d，离线生成差额并独立提交 87195728。cargo tree 和发布特性核对无该可选驱动，OS 与 Shell 锁未改。只读依赖沿用 §8。
+- 发布构建按 UI 的 auto-ui-tools／auto-ui-tool 加 --features auto-ui-runtime/mpv-widget,ace-vue，OS 的 os-desktop／ui-desktop，auto-man 的 auto／auto 加 --features mpv-widget，均用 cargo build --release --locked --offline -p <包> --bin <程序>，RUSTFLAGS=-C link-arg=/STACK:536870912。r5a 准备用时依次 202、129、122 秒（误在语言仓执行 Shell 构建被拒，改用 auto-man），后端 38.248 秒。r5b 依次为 201、1.46、2.20 秒，执行 ui-desktop --ace-stamp-candidate 和 scripts/prepare-rq-bundle.ps1，后端 38.197 秒，已准备的依赖可复用。r5b 的工具、宿主、Shell SHA-256 前缀分别为 6bf7b3273818、cad7a87f9012、e8e207bfd574。宿主及 Shell 二进制同 r5a。
+- 复跑目录 D:/autostack/builds/auto-os/rq-075-r5b，保留发布组合、同一组应用源、输入素材和测量脚本。PowerShell 执行 .\Open-RQ-Release.ps1 -Count 8 -Probe，交互时省略 -Probe。需 D:/autostack 同机资源。复跑使用新标签替代 p5b，依次执行 python r5.py p5b r5b matrix、controls、extra、cycles、confirm、dock（逐次替换最后一项），再运行 python inspect5.py p5b matrix controls confirm cycles、python diff5.py quietp5b2、python validate5.py p5b。需要 Python、psutil、pywin32、Pillow、numpy 和 Windows GPU 性能计数器。发布测量按明确的 V-01～04 任务独立执行，含计时观测段、多进程压力、截图和多个重启周期，未把整批实验作为新增日常测试。
+- 同 r4 的应用顺序、硬件和测量口径。不同阶段不共享进程。18 轮均有 1 个有标题桌面主窗、1 个无标题 Winit 工具窗，每个普通子进程可见顶层窗为 0。每轮恰好 1 次 device、output、renderer 创建，仅宿主有 GPU 用量。按 HWND 所属 PID、样式、实际停靠与截图判定，不直接读取 Explorer 图标。所有真实应用均提交独立首帧，三份合并后端按需加载。启动时禁用 Cargo、rustc 且未观察到相关子进程。采样为约 75 ms 间隔的进程私有字节同步和，可能漏掉更短的尖峰。稳态取就绪后短区间各轮 20～21 个点，再取三轮中位数。工作集会重复计共享页。没有重置 OS 和驱动缓存。机器上同时有 PLAN-1336 的 ace-source／ace-av 等任务，结果包含并行负载。
+
+| 应用／缓存 | 三次全员首帧后呈现（秒） | 首帧／呈现中位秒 | 会话私有峰值三次 MiB | 宿主私有／工作集 | 应用私有／工作集 | 会话私有／工作集 | GPU 专用／共享 | 协议帧／重放／呈现每秒 |
+|---|---|---|---|---|---|---|---|---|
+| 1 空 | 1.952 / 1.793 / 1.774 | 1.254 / 1.793 | 207.0 / 205.0 / 207.5 | 177.9 / 155.3 | 17.1 / 58.0 | 203.0 / 246.8 | 94.2 / 55.2 | 32.17 / 0 / 0 |
+| 1 复用 | 2.012 / 1.780 / 1.236 | 1.225 / 1.780 | 195.9 / 195.7 / 195.7 | 181.1 / 157.0 | 7.5 / 44.6 | 195.4 / 235.0 | 94.2 / 55.2 | 32.42 / 0 / 0 |
+| 4 空 | 3.847 / 4.472 / 4.741 | 4.445 / 4.472 | 572.7 / 532.0 / 605.2 | 223.9 / 208.0 | 121.4 / 497.4 | 356.6 / 757.8 | 102.2 / 84.5 | 126.14 / 1.14 / 1.14 |
+| 4 复用 | 1.661 / 2.330 / 2.043 | 2.025 / 2.043 | 299.0 / 301.0 / 298.1 | 222.7 / 192.6 | 64.9 / 427.0 | 298.5 / 674.1 | 102.2 / 84.2 | 93.05 / 1.12 / 1.14 |
+| 8 空 | 11.797 / 7.785 / 9.012 | 8.885 / 9.012 | 719.1 / 813.5 / 742.2 | 273.4 / 244.3 | 329.7 / 1149.7 | 619.5 / 1476.8 | 102.3 / 124.5 | 206.81 / 1.69 / 1.69 |
+| 8 复用 | 6.749 / 4.864 / 5.649 | 5.561 / 5.649 | 562.2 / 633.3 / 598.1 | 272.9 / 243.2 | 210.6 / 1016.6 | 499.0 / 1342.3 | 102.3 / 124.5 | 216.34 / 1.70 / 1.70 |
+
+复用缓存时 N1／4／8 的 Shell 私有 3.3／3.5／3.5、控制台辅助进程合计 3.7／7.5／12.7 MiB。N8 各应用按 §8 顺序分别为 7.8、14.8、14.3、28.6、24.4、79.7、9.5、31.1 MiB，各分项独立取中位数。r4 到 r5b，N8 私有峰值最大值从 1119.2 降至 813.5，复用时宿主 327.1 降至 272.9，会话 558.7 降至 499.0 MiB。GPU 专用下降、共享上升，合计提交约 226.8 MiB。启动中位数从 8.70／5.10 变为 9.01／5.65 秒。内存目标通过，未测得启动提速。
+
+#### r5 功能与资源验收
+
+- V-01／AC-01。nativegpup5b1 确有独立应用 HWND，3.784 秒退出。wrongp5b1 不可达端点 5.465 秒返回 1，rejectp5b013-todo 校验失败 1.490 秒报 missing or stale，桌面正常退出。两种失败均无可见应用窗。reopenp5b2／8 单实例与回收通过，2→3、8→9 分配新槽位。直接使用交付目录脚本 -Count 8 -Probe，首次 5981 ms，主窗 1，应用可见窗 0，计算器激活重开通过。首次 Dock 测量用了未固定计算器的空配置，点错图标导致 65 秒超时。改在隔离配置明确固定 011-calculator，docklaunchinputgpupin5b1 无 --ace-launch，点击 Dock 后 2755.79 ms 派发 PID 9804，3164.15 ms 收到首帧。界面和计算结果与自动启动一致。resizegpup5b1 拖拽右下角放大再缩回，恢复后全幅逐像素相同。最大化、最小化、拖动、还原及重叠层切换见 V-02。
+- V-02／AC-02。covergpuquietp5b2 与 covercomparegpuquietp5b2 使用同版本，完整、全遮、解遮、局部、最小化、恢复、关闭七幅对照，在排除运行时钟指针和时分秒区域后差异均为 0，另对比时钟指针区域确认解遮后更新。全遮稳定段 5610.67 ms 时钟协议帧 183，时钟重放和桌面提交均为 0。关闭剔除时 5608.84 ms 分别为 179、6、19。局部重放逻辑面积 300900→182628，保留半透明阴影与抗锯齿边缘下层。实际场景没有额外背景模糊。downlevelgpup5b8 在第二设备档仍保持 2700×1800。全幅 MSAA 对照 fullmsaagpup5b8 宿主 306.2 MiB、GPU 专用／共享 186.0／79.5 MiB。
+- V-03／AC-03。真实图库加载 12 张图片并显示缩略图，强制结束后会话私有 242.5→224.7 MiB，槽 2 的 4 份网格与 112 个图片键在 seq=9 完成后专属剩余 0（5756.17→5791.84 ms）。N8 异常结束播放器 500.8→480.8 MiB，槽 8 的 2 份网格及 135 个图片键，seq=26 完成后专属剩余 0（7657.68→7888.77 ms），4 个 ID 有存活绘制引用。此后输入均正确。按图片键计数，不代表纹理分配数。每次退出牵涉的资源清单与该次提交回调按 PID、槽和序号核对。
+- 同一桌面保持计算器 PID 不变，图库、播放器各连续关闭重开 6 轮，所有旧代在下次派发前得到完成凭证且 live=0。每次回收后取 Windows GPU Process Memory 的 TotalCommitted。图库 168.4、168.7、168.7、172.7、172.7、172.7 MiB，完成间隔 30.9～56.4 ms。播放器 165.7、166.7、166.7、166.7、166.7、166.7 MiB，17.8～32.8 ms。两组专用量均约 102.2 MiB。回收后无持续增长，实测高点分别为 172.7、166.7 MiB，属于本机观察值。不能从进程级计数断言驱动逐个物理页归还。分块临时目标单组 RGBA8 4x 加 resolve 约 20 MiB。
+- V-04 输入。用 Windows 消息点 2、+、3、=，比对计算器结果区为 5。投递至该槽下一次重放后的呈现间隔（ms）N1 为 695／464／72／614，N4 为 571／70／103／57，N8 第一次为 147／567／36／273，但等号后约 654 ms 的固定截图仍为 2+3，这次未通过结果判定。没有后续截图，无法判明是负载下延迟或单次漏键，不能把首次重放视为结果到屏。保留原失败，增加相同原时间点和延后 1.6 秒两次断言。相同可执行文件、坐标、缓存和操作节奏重复 N8 三轮，四键分别为 51／69／80／76、46／34／46／40、61／51／63／39，6 张结果截图均与 N1 相同。强制结束播放器、相册及 Dock 真实启动的三次分别为 41／36／39／37、165／104／65／167、141／38／69／143，结果相同。以上为应用及桌面提交代理值，不含物理屏幕扫描实测。
+- 退出边界。r5a 原生正控收到关窗后 15 秒未退出，被观测器终止。r5b 的 controls 与 confirm 将退出观测上限单列为 35 秒，原生复测约 211 ms 后正常退出。普通 RQ 的 18 轮均按原 15 秒上限退出。部分桌面关窗仍有约 10 秒的尾部等待，重复图库探针含启动至进程完全退出共 54.557 秒，播放器 27.780 秒。与首帧时间分开，整桌面退出延迟及高负载固定截图异常留作后续观察。
+
+#### r5 开发验证与交接
+
+按工作阶段分仓执行针对性检查。02:40、02:44、02:49 观察到其他任务运行，含 PLAN-1336 cargo t ace-source ace-av --run-prepared（43132／37740）及图形驱动构建，未启动统一回归或其准备。开发样本按仓分别预编译，测试运行阶段禁用 Cargo、rustc，单独执行测试二进制 --exact <ID> --test-threads=1。无全仓回归结论。保留早期 §9 时长和失败。条件式产品路径在 r4 已跑，r5 以 Windows 发布实跑替代重复采集，未把未选项记为本轮通过。
+
+- cargo test --offline --locked --no-run -p auto-ui-runtime --lib --features mpv-widget,ace-bridge，准备 92.24940 s，列举 0.42963 s，28 项通过，合计 5.34194 s，未选 1526 项。分项秒数如下。rq_gallery_only_reads_issued_photo_urls_while_registered 0.08956、bridge_cache_roundtrip_reuses_live_program_and_recovers_from_corruption 0.81288、rq_cold_compile_permit_is_exclusive_bounded_and_released 0.07521、bitmap_generation_only_on_negotiated_lines 0.07635、glyph_font_identity_is_content_addressed 0.10637、rq_wire_t03_frame_atomicity_and_guards 0.0764、rq_svg_raster_cache_is_bounded_independently_of_bitmap_leases 0.07596、rq_wire_child_body 0.07547、rq_wire_first_frame_waits_for_more_images_than_bitmap_slots 0.15856、rq_wire_generation_capability_is_negotiated_and_applied 0.13865、rq_wire_media_poster_frame_crosses_the_wire 0.12587、rq_wire_old_host_rejects_v3_frames_and_recovers_on_v2 0.56285、rq_wire_slow_host_backpressures_without_overwrite_and_catches_up 0.38276、rq_wire_stale_ack_does_not_break_slot_accounting 0.1732、rq_wire_two_process_v2_v3_pairing 0.18061、p034_bitmap_wire_round_trip 0.07517、p034_bitmap_channel_inproc_roundtrip 0.18764、p034_bitmap_prefix_arm_put_miss_and_refresh 0.07577、p062_bitmap_generation_rejects_late_and_duplicate_uploads 0.07687、images_composite_after_geometry 1.2035、covered_surfaces_reappear_without_overdraw 0.0672、partial_cover_keeps_the_fractional_edge_background 0.07768、resize_keeps_titlebar_and_controls_in_workspace 0.07553、stale_routes_never_bind_to_a_reopened_window 0.07507、scoped_commands_and_flat_rows 0.07893、broker_pipe_defaults_to_pid_scoped_name 0.07391、daemon_env_key_formats_upper_snake 0.07676、parse_desktop_bus_cmds_roundtrip 0.08721。
+
+- cargo test --offline --locked --no-run -p os-desktop --bin ui-desktop，准备 22.48634 s，列举 0.11269 s，4 项通过，合计 0.15178 s，未选 33 项。分项秒数如下。p064_engine_selection_accepts_ace_a2r_ac_and_refuses_legacy 0.01207、p064_stamp_requires_tool_and_host 0.01176、p064_stamp_then_tampered_tool_is_refused 0.0105、p075_bundle_rejects_unknown_provider_and_invalid_app_paths 0.11745。
+
+- cargo test --offline --locked --no-run -p auto-web --lib，准备 0.95351 s，列举 0.13950 s，1 项通过，合计 0.10893 s，未选 155 项。分项秒数如下。rq_bundle_tracks_api_companions_and_manifest 0.10893。
+
+新增 10 项均低于 10 秒。rq_wire_child_body 直接调用无子进程环境时只作辅助入口，实际跨进程断言由父用例执行。子模块健康检查主检出 6.778 秒，16 项 Git 指针漂移，缺失 pac.at 为 0，原状保留。按交付 Git 对象和嵌套依赖在独立目录检出，health5.py frozen5 155cb641 准备 13.427 秒，check-app-submodules.ps1 -OsRoot 指向该固定检出，28 项齐全，6.079 秒通过。工作验收 AC-01～03 完成，T-05 核对代码、SD-01／02 与上述测量边界，T-06 负责合入、归档和清理。
 
 ## 10. 待澄清事项
 
