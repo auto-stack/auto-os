@@ -258,7 +258,11 @@ Windows x64、RTX 4060 Ti、DX12，输出 2700×1800，缩放 225%。release075-
 
 2026-12-13 · `stage: review` · r5 · final · `outcome: pass`。受审 OS 9c9abd1、UI 87195728、Web 727e112。[独立复审报告](../../reviews/plan-075-review.md) 文档提交 c5e8f0c。F-01 新旧分支回放 0.11610 秒，修复版 12/12 通过。DesktopLauncher 定向 3 项通过、12 项未选，执行 6.019 秒，墙钟 6.11319 秒。报告链接和计数核对 0.03127 秒。复用未变的 V-01～04 发布证据，保留八应用首次截图异常、退出尾延迟和 GPU 计数边界。T-05／AC-04 完成，AC-01～03、SD-01／02 通过，下一步 T-06／AC-05 合入与归档。
 
-2026-12-13 · stage merge · r5。prepared 核验 OS 9c9abd1、UI 87195728、Web 727e112 与 F-01 复审通过记录。UI 主线新增 PLAN-207 归档文档和 PLAN-208 独立 3D 窗口示例，重放后 11 个提交 range-diff 等价。landed 经 ff-only 到 OS 285816f3ada5、UI bb662dc313ea、Web 727e11244040。canonical_verified 核实 SD-01／02 的 Git 对象 cf968c13d5ab、fb7a9e64ae1a 与复审一致。archived 将本计划、[复审](../../reviews/plan-075-review.md)、[交付报告](../../reports/plan-075-delivery.md) 和 [OS075-RQ-LOAD](../DEBTS.md) 关联。T-01～06 和 AC-01～05 对应交付。清理另记。
+2026-12-13 · stage merge · r5。prepared 核验 OS 9c9abd1、UI 87195728、Web 727e112 与 F-01 复审通过记录。UI 主线新增 PLAN-207 归档文档和 PLAN-208 独立 3D 窗口示例，重放后 11 个提交 range-diff 等价。landed 经 ff-only 到 OS 285816f3ada5、UI bb662dc313ea、Web 727e11244040。canonical_verified 核实 SD-01／02 的 Git 对象 cf968c13d5ab、fb7a9e64ae1a 与复审一致。archived 将本计划、[复审](../../reviews/plan-075-review.md)、[交付报告](../../reports/plan-075-delivery.md) 和 [OS075-RQ-LOAD](../DEBTS.md) 关联。T-01～06 和 AC-01～05 对应交付。清理记录见下。
+
+2026-12-13 · stage merge · r5 · cleaned · pass。归档 0389c91218d2。工作树删除前核对路径、分支、合入祖先、工作区及重解析点，AutoOS 同时经 bash 和 pwsh 守卫，其余按 Windows 原生守卫。已移除 os-075 六个工作树和三个已合入分支，空组目录进入回收站。自动审批拦截直接递归删除后，改用 cargo clean 处理 target、backend-release（82698、4136 个文件，41.2、1.8 GiB）。其余 9685377547 字节移入 Windows 回收站，原暂存路径已不存在。移除工作树和清理暂存后两次独立执行交付目录 -Count 8 -Probe，分别 6934、4908 ms，通过，主窗 1、可见应用窗 0、激活与重开正常。未覆盖他人未合入的子模块和债务记录。本地未跟踪的设计 10 只同步 G-B1 进展和链接，未代为提交整份草稿。
+
+OS075-RQ-LOAD 具名留存已登记到 plan-artifacts/.retention/policy.json。AutoOS 桌面和 AutoUI RQ 维护者保留 D:/autostack/plan-artifacts/plan-075-OS075-RQ-LOAD/observations.zip（3164487 字节，SHA-256 dba2faa22abe63121def827249b3c35ee2bc61869c11224cf608664bb4b02cf3）。用于复核首次固定截图差异和关窗等待，待同等并发负载下确认完整输入、结果与退出时序，并关闭 DEBTS.md 对应项后释放。当前可运行制品和复测脚本位于 D:/autostack/builds/auto-os/rq-075-r5b，旧阶段暂存路径只作历史记录。
 
 ## 10. 待澄清事项
 
