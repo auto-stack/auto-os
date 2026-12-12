@@ -1,9 +1,12 @@
 # PLAN-075 r5 独立复审
 
 - review_scope: final
+- verdict: pass
+- reviewed_commit: 9c9abd1e7339273606188953720514a1028e8ef7
+- 2026-12-13 修复复核通过，F-01 已关闭，AC-01～04 完成。T-06／AC-05 待合入。下文保留首轮发现及验证，最终复核见末节。
 - reviewer: Codex /root/final075，独立上下文，未参与实现。2026-12-13 复核代码和既有 Windows 原始记录，未在共享工作站启动构建、统一回归或新桌面。
 - 首轮 verdict: needs_fix（F-01，启动器兼容性）。AC-02、AC-03 和 Windows V-01 证据可保留。AC-01 的入口兼容边界、AC-04 待修复和复核。AC-05 由合入方负责。
-- reviewed_commit: 9b049e2c4e43a879d3a1935ee81229388a749c61
+- 首轮受审提交 9b049e2c4e43a879d3a1935ee81229388a749c61
 - [计划 r5](../plans/075-ace-age-single-window-desktop-composition.md) 的审批口径按该提交 §0～8，Git blob 6becbe019b43ed74ba35bb8f4690659baa86ed0f。首轮工作阶段为 execution_done，记录裁定前复查三树干净，差异无空白错误。
 
 ## F-01 非 Windows 的 PowerShell 启动器误关私有 RQHost
@@ -65,3 +68,19 @@
 SD-01 冻结 [共享合成 §4](../specs/shell/rqhost-assembly-and-fidelity.md) blob cf968c13d5ab5fa14975d8d6bf102f37ec93e0d7。SD-02 冻结 [启动 LD-10/11](../specs/shell/desktop-app-launch.md) blob fb7a9e64ae1a8048cd6a9f329eb4c24cdd895e11，待 F-01 修复。显式包通过 prepare-rq-bundle.ps1 预制，run_vm.rs 选择 open_desktop_backend，AutoWeb rq_package.rs 核工具、源和库，ui980 使用 prepared 注册，显式包失败不走源码构建。supersedes_spec_components 为上述两份文件，new_spec_components 和 touched_goals 为空，无旧 JSON 变更。
 
 合入前仍需复核目标主线，发布已审增量，归档计划、复审链接与结果摘要，按守卫处理工作树及制品。health5-frozen5.log 固定 Git 对象 28 项齐全，准备 13.427 秒、检查 6.079 秒。主检出已有 16 项指针漂移，不能用固定检出结果称主检出健康，勿覆盖他人修改。
+
+## 2026-12-13 · F-01 修复后的最终裁定
+
+同一独立审查人、工作树和基线。OS 9c9abd1e7339273606188953720514a1028e8ef7，UI 与 Web 仍为上表提交。计划 r5 交接 blob 06bc0e03d4e3959d6203a2c2ba1047b7189dec03，审批语义不变。三树干净，git diff --check 通过。相对首轮，除计划及复审记录外仅修改 desktop.ps1 和 scripts/tests/test_desktop_launcher.py。交付程序及规范内容均未改，首轮 Windows V-01～04 运行与资源证据继续适用。UI master 在复审期间更新到 8c5cb153，仅两份 PLAN-207 文档变化。
+
+复核直接从新旧 Git 版本的 PowerShell AST 提取实际条件，交叉注入 .exe／空、iced／vue、未设／0／1。合计 0.11610 秒。首轮 1/12 错误，精确复现 F-01。修复版 12/12 正确，Windows iced 默认 0，其他默认 1，显式配置优先。非 Windows 只模拟分支。另查验工作方 launcher-r5fix.log 及 check-rq-defaults.ps1。
+
+本次独立运行 python -B scripts/tests/test_desktop_launcher.py -v --durations 0，限定以下三个 DesktopLauncher 方法，3 项通过，12 项未选，执行 6.019 秒，含 Python 启动的墙钟 6.11319 秒。无产品构建或统一回归。发现时间未单列，单项含临时目录、pwsh 和 Git Bash 受控子进程、断言与清理。模拟 Cargo 和程序入口，无真实编译。各项均低于 10 秒。
+
+| 用例 | 验证 | 秒 |
+|---|---|---|
+| test_iced_respects_explicit_rqhost（修复新增） | 显式设置优先于平台默认值 | 1.418 |
+| test_candidate_iced_needs_no_source_or_cargo | 候选启动无需源码构建，Windows iced 默认关闭私有宿主 | 1.859 |
+| test_vue_project_and_environment | Vue 路线仍保留默认私有宿主和原环境约定 | 2.742 |
+
+首轮报告与计划互链、步骤计数检查 0.12093 秒通过。首轮正式记录为独立文档提交 7aa6136，状态收据 f36335e。F-01 关闭，SD-01／02 按冻结 blob 通过。AC-04 完成，合入方按 T-06 执行发布、归档、健康核对与清理，不扩大运行结论。
