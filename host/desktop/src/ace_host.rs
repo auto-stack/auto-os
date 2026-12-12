@@ -821,7 +821,7 @@ mod tests {
         assert!(cmd
             .get_envs()
             .any(|(key, value)| key == "AUTO_OS_PREPARED_BACKEND"
-                && value == Some(dir.join("backends/013-todo").as_os_str())));
+                && value == Some(dir.join("backends").join("013-todo").as_os_str())));
         std::fs::remove_dir_all(dir).unwrap();
     }
 
