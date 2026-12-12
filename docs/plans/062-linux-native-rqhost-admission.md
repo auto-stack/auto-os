@@ -1,12 +1,12 @@
 ---
 plan_id: PLAN-062
-status: execution_done
+status: reviewed
 feature_name: M2 Windows 本地依赖与原生应用回归收尾
 author: [codex]
 created_at: 2026-11-05
 updated_at: 2026-12-13
 plan_revision: 3
-current_step: 3
+current_step: 4
 total_steps: 5
 depends_on: [auto-ui/PLAN-063, auto-ui/PLAN-073]
 supersedes_spec_components: []
@@ -57,12 +57,12 @@ AC-01 工作阶段核实 Windows 声明和生成请求、共享 ABI 与产品回
 - [x] T-01 核实 r2、用户调整与冻结身份，AC-02。
 - [x] T-02 核对 Windows 候选，补齐依赖生成用例，AC-01。
 - [x] T-03 分离 M3 资料、确认备份和规范，AC-02。
-- [ ] T-04 独立复审 AC-01～03，核实采用范围。
+- [x] T-04 独立复审 AC-01～03，核实采用范围。
 - [ ] T-05 合入、归档及清理，AC-04。
 
 ## 9. 复审记录
 
-待复审。
+2026-12-13 r3 · [复审通过](../reviews/plan-062-review.md)，95bed0a。仅限 Windows 验收与平台范围交接，待核对主线和清理。
 
 ## 10. 后续范围
 
