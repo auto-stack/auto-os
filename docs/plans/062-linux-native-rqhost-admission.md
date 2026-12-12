@@ -4,9 +4,9 @@ status: executing
 feature_name: Linux 平台准入：Counter、Notes 原生 Rust、RQHost 与 Nix 安装
 author: [codex]
 created_at: 2026-11-05
-updated_at: 2026-12-11
+updated_at: 2026-12-13
 plan_revision: 2
-current_step: 4
+current_step: 5
 total_steps: 13
 depends_on: [auto-ui/PLAN-063, auto-ui/PLAN-073]
 supersedes_spec_components:
@@ -305,7 +305,7 @@ Linux/客体的 native 构建优先使用 Nix 受管理 sandbox/构建目录；�
 | [x] | T-02 | work | T-01环境/来源正式就绪；原型与生产权限按后续授权 | UI主导，Notes/Man/distro配合：有界比较UDS+mmap与memfd两案，真实双进程探针；核Notes完整Rust-rq编辑/初始化、Linux IME、依赖与故障入口，新增设计决策文档 ；消费UI063/073正式合同，核帧/段/媒体类别边界及Notes实际覆盖，不复制Windows旧修复| V-03/04最小控制及完整可行性结论；一个选择冻结，超范围则needs_replan，不删失败格 ；V-15/16| AC-01、AC-03、AC-04 |
 | [x] | T-03 | work | T-02 | UI：desktop_protocol/{transport,shm,endpoint,client_entry,rqhost}.rs及新增Linux模块/测试；真实通道、映射、claim、peer/容量/回收 | V-03/04/09协议部分，Windows同族合法对照；资源负控失败非零 | AC-03、AC-06、AC-09 |
 | [x] | T-04 | work | T-02 | UI tools/Man：rust_ui.rs、cmd_build/run/tool_ui_ops等实际发现/发布/子进程接缝；修复两应用Linux构建；Lang仅对已归属缺陷必要修复 | V-02，Counter与Notes真实ELF/后端/资产、失败保旧产物与来源记录 | AC-02、AC-07、AC-09 |
-| [ ] | T-05 | work | T-03、T-04 | UI：rqhost/输入/窗口/renderer及必要通用Notes编辑面；正确Wayland焦点、键盘/IME/resize及rq初始化，不重做产品 | 两模式真实输入，覆盖诊断不降级；V-05/06输入边界对照 | AC-04、AC-05 |
+| [x] | T-05 | work | T-03、T-04 | UI：rqhost/输入/窗口/renderer及必要通用Notes编辑面；正确Wayland焦点、键盘/IME/resize及rq初始化，不重做产品 | 两模式真实输入，覆盖诊断不降级；V-05/06输入边界对照 | AC-04、AC-05 |
 | [ ] | T-06 | work | T-05 | OS/UI Counter：新增Linux准入驱动，真实例的两模式计数、身份、关闭重开 | V-05逐值与进程证据；故意选错模式/旧ELF时驱动失败 | AC-04、AC-06 |
 | [ ] | T-07 | work | T-05 | Notes独立clone：tests/basic/verify_standalone.py或同源新增Linux Rust驱动；数据根/端口/POSIX进程/后端路径；真实保存/失败/重开，无业务重写 | V-06/07/08两模式与同库跨模式；产品既有相关门保持，不能复用VM-only结论 | AC-05、AC-06、AC-09 |
 | [ ] | T-08 | work | T-06、T-07 | OS/UI/Notes：两app同宿主、并发孵化、关其一/末窗/pending、host与backend故障恢复 | V-09/10与自有PID/端点/段终态，旁观实例对照存活 | AC-06 |
@@ -586,3 +586,21 @@ T-11完成后为execution_done；T-12/13保持真正待办，不在work阶段伪
 - 用户选择在既有 `visus` COSMIC 会话继续取证。测试仍使用隔离 profile、HOME 和产品数据。正式干净普通用户的验收状态保持待办。Linux RQHost 的 IME 启用原先落到非 Windows 空平台实现。T-05 新候选在 RQ 窗口重绘时把应用已声明的 ImeReq 交给 Iced 的平台桥，借现有 IME 消息上行，正在做目标客体实窗验证。
 - 用户实测 Linux 独立窗可用中文输入法提交并保存。截图中顶栏与 Notes widget 可见，便笺列表区域为空。对本轮启动的隔离数据库只读核验，存在 5 条 active 记录，其中 1 条正文非空，最高 revision 为 2。尚未确定活动记录在哪一层失去展示。独立窗的中文输入与保存有证据，列表和跨模式读回仍卡在 [OS062-NOTES-NATIVE-LIST](DEBTS.md#os062-notes-native-list--linux-notes-有存档时列表为空-open)。
 - 用户实测 RQ 窗口收到首帧，宿主反复报告字形段对应的字体内容身份未装载，且一张位图降级为占位图。用同一 Notes 产物与旧 Nix 启动器在隔离空库复现。较新的 RQHost `0ee7fdae…` 在隔离有数据副本中仍报告 21 次缺字体，但一次位图缓存成功且无占位警告。AutoUI `8c70ead7` 在宿主开始合成前登记与生产端相同的内置 Inter 字重，仍按内容身份解析字形。复跑空库与有数据副本均收到首帧，字体缺失 0、位图占位 0、位图缓存 1。客体开发启动器为 `$HOME/plan-artifacts/plan-062/nixos-rqhost-ime/launch-notes-rq-fixed-host.sh`。见 `notes-followup/nixos-notes-rq-resource-{probe,control,fonts-fixed,seeded-fixed}.log`。正式 Nix 发布候选与列表、RQ 编辑保存及跨模式验收仍需各自取证。
+
+### 2026-12-13 · r2 与 AutoLang PLAN-1336 联合核销，T-05 完成
+
+按用户裁定先核销，再只补缺。下表取代上文的阶段进度，首红仍保留。证据根为宿主 plan-artifacts/plan-1336（dev-N.png / target-N.png）及两客体 ~/plan-artifacts/plan-1336。开发态为 .131 visus 的隔离 COSMIC 会话，安装态为全新硬盘 verify-1336 的 autotest，均为 NixOS Wayland。各自数据根独立。开发机没有改系统安装。
+
+H 的发行源码为 auto-os-distro 3297080，.131 nix-h.log 的三个输出与 .139 target-569/572 的 profile 一致。Counter sf9zpbvpwv0cxzf8i7bcx9ag919dvw84、Notes zp3r2prakpcsp2wrz4wnhkjhw6r2vx37、RQHost 5107jamzw9lxrakz3ikqfa7z6bm763pm。实际 ELF SHA256 依次为 3b5b05ce79dae6a4e48122109095b30acd8d6d4ea0a849082274fddea243dfe0、794553ae155970880c0c0814a963a1f509cd356e87f0815f6921d4c04e433d82、a57f8b6a8a4363cacc57b806b42a1c0c1717bafe5020d4c2a3326ce4af600004。A/D/E/F/G 的真实行为按改动面引用，不能改记为 H 的新运行。G 改宿主回收，H 修空库首次创建失败后重试，保留两处单独复验。
+
+| 对应任务 / 验收 | 已核销的实际观察 | 剩余 |
+| --- | --- | --- |
+| T-01～04，AC-01～03，V-01～04 | 沿用本计划前四步。1336 同源 Linux IPC 二进制 1d7726a5…，长路径首轮 7/8，短 XDG 重放 8/8 用时 0.11 s。未将同进程或 Windows 当双进程证据 | 最终核查各负控归属和版本 |
+| T-05/06，AC-04，V-05 | .131 dev-518～535，H 同一 Counter 的 independent 567925→568107、rq 568161/165→568231/236。上、上、下、Home 每步 0/1/2/1/0，变窗后再加一，重开 0，四次退出 0，组内余留空。安装 F target-308～350 含实鼠与键盘，rq 26913/26963，独立 28060。G 再核互不干扰 | T-06 固化驱动，错模式和错 ELF 拒绝 |
+| T-05/07，AC-04/05，V-06/07 | dev-538～548，H 独立 568299，鼠标建 n-1，fcitx5 AutoInput 组合中文，换行 Linux-🙂，只读库 rev2。0444 真拒写，保稿，恢复 0644 原进程重试 rev3 加 -retry。dev-549～561，RQ 568555/568559 采纳 notes，同库读回，再次中文组合换行 RQ-🙂。拒写后原 rev3 仍在，仅恢复 db 时 shm 仍只读，两次失败保留，恢复 shm 后原窗重试 rev4。RQ 首次 bitmap-1 占位，bitmap-2 slot 0 缓存，重绘后列表和正文可见。两窗日志变尺 480×320 至 1707×927，按 16wh+4 上界 25318228 字节，未超过 64 MiB。没有用独立窗替代 RQ | T-07 补选择删除、后续保存和收据驱动 |
+| T-07/10，AC-05，V-06～08 | 安装 D target-221～242 独立 n-1/3→4、41 s 写锁拒绝后重试 5，RQ 重开。E target-270～307 RQ 中文、换行、Line-2-🙂 保存 6，同样拒绝重试 7，独立重开追加至 8。F/G 推进至 10。H target-454～481 两模式空目录 0500 创建失败，0700 原窗重试各得 n-1/1，旧库仍 10。开发态强杀 568555 后独立 568797 读回 rev4 三行 dev-562，正常退出 | 0.5 s 时仍有 568559，驱动介入，不能算自然回收 |
+| T-08，AC-06，V-09/10 | F 僵尸 62 s 首红。G target-372～404 并发 31929+31930 单宿主 31994，4/40 s 无僵尸，关 Counter 后 Notes 保存 rev10，末窗退出。405～428 中止宿主 34071，Notes 34012 三秒内 HostLost，独立 33727 仍能加一，重启读回。429～434 强杀 35764，35369/35445 继续工作，末窗无余留 | 真 pending、后端不可用、端点和段终态逐项查漏 |
+| T-09，AC-07，V-11/16 | .131 固定源 Nix 构建、H 离线导出 863 对象，gzip SHA256 785fd164fd627fd838fb865b1fed5559ff2b6b8c48189c19e9d892bea598765a。devh-*/receipt.json 的四个 Desktop Exec 与实际标题一致，退出 0，无残留 | 闭包、发布失败保护及来源最终核查 |
+| T-10，AC-08，V-12/15 | 硬盘安装后四格见上。授权仅一次硬复位后 target-568～574，原 ext4 rw、失败单元 0，原代 mahvj1w1…，Wayland、vmwgfx，PATH 无 cargo/npm。sqlite3 不在 PATH，改同批 store 工具只读 quick_check=ok，n-1/10 中文三行和表情未丢。T-01 实测 llvmpipe 只作软件路径功能证据 | 三包移除重装、菜单及离线再编辑、实际驱动核验 |
+| T-11，AC-09/10，V-13/14/17 | 保留 Windows 已测范围和版本，Windows M1 独立，未声称全平台准入 | 受影响族与 SD-01～06、反链和交付身份 |
+| T-12/13，AC-11/12 | 仍为 executing | 独立复审、合入、归档与守卫清理 |
