@@ -22,7 +22,7 @@ use themes.themes: Auto
 
 widget App {
     msg {
-        Init, SetQ(str), Rebuild, ToggleLevel(str), TogglePause,
+        Init, HostSnapshot(str), SetQ(str), Rebuild, ToggleLevel(str), TogglePause,
         Select(int), CopySel, DemoLine
     }
 
@@ -219,6 +219,28 @@ widget App {
 
     // ---- handlers（状态法；launcher ApplyFilter 同规）----
     on {
+        // The parent republishes complete snapshots after missed ticks.
+        .HostSnapshot(payload) -> {
+            .hosted = "1"
+            .__syslog_seq = []
+            .__syslog_time = []
+            .__syslog_level = []
+            .__syslog_source = []
+            .__syslog_msg = []
+            let lines = payload.split("\n")
+            for line in lines {
+                let fields = line.split("\t")
+                if fields.len() == 5 {
+                    .__syslog_seq.push(fields[0])
+                    .__syslog_time.push(fields[1])
+                    .__syslog_level.push(fields[2])
+                    .__syslog_source.push(fields[3])
+                    .__syslog_msg.push(fields[4])
+                }
+            }
+            .Rebuild()
+        }
+
         .Init -> {
         if .hosted == "0" {
             // 独立模式 mock 种子（vue 调试轨自证；desktop 模式列表为空待注入）。

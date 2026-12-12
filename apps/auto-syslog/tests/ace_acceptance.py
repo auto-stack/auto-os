@@ -108,6 +108,25 @@ def run_ace_syslog(
 
 
 class AutoSyslogAceAcceptanceTests(unittest.TestCase):
+    def test_host_snapshot_recovers_after_pause_and_retains_tail(self) -> None:
+        rows = "\n".join(f"{i}\t12:00:00\tinfo\thost\tline {i}" for i in range(401))
+        _, ev = run_ace_syslog(
+            script=(
+                "2:send:0:HostSnapshot:0\t12:00:00\tinfo\thost\told,"
+                "4:send:0:TogglePause,"
+                f"6:send:0:HostSnapshot:{rows},8:send:0:TogglePause"
+            ),
+            hold_ms=29000,
+            min_frames=15,
+            tick_ms=110,
+        )
+        state = component_states(ev)
+        self.assertEqual(state["hosted"], "1")
+        self.assertEqual(state["total"], 401)
+        self.assertEqual(state["n"], 400)
+        self.assertEqual(state["pending"], 0)
+        self.assertEqual(state["paused"], "0")
+
     def test_01_init_and_demo_line_generation(self) -> None:
         _, ev = run_ace_syslog(
             script="1:send:0:DemoLine,2:send:0:DemoLine,3:send:0:Select:0",
