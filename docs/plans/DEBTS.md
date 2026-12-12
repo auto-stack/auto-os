@@ -1,96 +1,100 @@
 # Known debt and verification limits
 
-## OS062-NOTES-NATIVE-LIST · Linux Notes 有存档时列表为空（open）
+## OS-062 r3 范围更新（2026-12-13）
 
-- **归属** OS-062 Notes 原生界面，优先核对列表读回、`NavTree` 渲染和布局。 [PLAN-062 T-07](062-linux-native-rqhost-admission.md)
+以下十四条保留原始失败和关闭条件。Windows 采用 AutoUI 181–185、AutoLang 1325 / 1332、AutoOS 096、AutoLang 1324 及本计划 §6 的实际复验，覆盖生成、编译、文件收发、合并后端、Vue 以及写失败恢复。原 Linux 专项与其他平台尚未证明的差异由 M3 按新计划判定。详见 [范围与证据](archive/062-linux-native-rqhost-admission.md)。
+
+## OS062-NOTES-NATIVE-LIST · Linux Notes 有存档时列表为空（M3 重新核定）
+
+- **归属** OS-062 Notes 原生界面，优先核对列表读回、`NavTree` 渲染和布局。 [PLAN-062 T-07](archive/062-linux-native-rqhost-admission.md)
 - **复现** NixOS COSMIC 的 Notes 独立窗内中文输入并保存。用户截图显示顶栏与 Notes widget，便笺列表区域为空。对隔离测试库只读核验有 5 条 active 记录，其中 1 条正文非空。
 - **关闭条件** 同一有存档的数据目录在独立窗和 RQHost 均能显示并选择已保存记录，重开后能从列表打开并继续保存。保存失败与恢复的专项验收保持待测。
 
-## OS062-NOTES-WAIT · Notes 旧等待语法阻断 Rust 生成（open）
+## OS062-NOTES-WAIT · Notes 旧等待语法阻断 Rust 生成（Windows 已复核，Linux 转 M3）
 
 - **归属** auto-notes 产品源码，AutoOS 消费迁移后固定提交。 [PLAN-062 T-04](062-linux-native-rqhost-admission.md#8-执行步骤)
 - **复现** Notes `99840140` 配 auto-lang `1179d4aac2` 在 Linux 运行 `auto build -r rust`，UI 模块校验报告 20 条旧 `.await` 诊断。`notes_store.at` 有 139 处该文本命中。语言 PLAN-1299 已统一 Future 等待语法为 `.wait`。
 - **进展与关闭条件** Notes 本地候选 `6479472` 已迁移 139 个实际等待点，`565cb09` 的 Windows/Linux 干净生成均越过原诊断并进入 Rust 编译。原生发射和 Windows 产品回归仍需闭合，之后按原合同完成双模式与安装态。
 
-## OS062-JSON-AS-BOOL · Rust API 装配拒绝 JSON 布尔转换（open）
+## OS062-JSON-AS-BOOL · Rust API 装配拒绝 JSON 布尔转换（Windows 已复核，Linux 转 M3）
 
-- **归属** auto-lang 标准库声明、A2R 宿主与装配。 [PLAN-062](062-linux-native-rqhost-admission.md)
+- **归属** auto-lang 标准库声明、A2R 宿主与装配。 [PLAN-062](archive/062-linux-native-rqhost-admission.md)
 - **复现** 固定 SDK `1179d4aac2` 下，用 `auto build -r rust` 生成含 `use auto.json` 及 `return json.as_bool(json.parse(text))` 的普通 Rust 后端 API 端点。在无 Notes 依赖的 Linux 最小项目和真实 Notes 的 Windows/Linux 后端均得到 `STDASSEMBLY.SIGNATURE_DRIFT`。`stdlib/auto/json.at` 声明 `int`，`stdlib/auto/json.rs.at` 映射到 `0/1`，`auto-host-runtime` 的 A2R facade 实际返回 `bool`。
 - **关闭条件** 以有明确兼容约定的固定 SDK 通过最小端点正例及受影响的标准库消费者，再以同一 Notes 提交重跑 Windows/Linux Rust 生成与编译。保留严格装配校验和 Notes 原产品行为。
 - **候选证据** AutoLang PLAN-1325 的 `6615fcfe` 在两端最小 API 各 12/12，Notes 真后端预检从调用点取得 6 份 `JsonValue.as_bool` 签名证明。OS-062 固定 SDK `9e45b3ee` 包含 `38ad29b55e` 回移适配，Notes `565cb09` 的 72 个后端源单元均通过严格装配，包含 30 份签名证明。双端完整生成均越过原装配错误，Rust 编译仍待原生发射修复。 [AutoLang PLAN-1325](../../../auto-lang/docs/plans/1325-json-as-bool-assembly-abi.md)
 
-## OS062-NOTES-ACE-BACKEND · PLAN-1320 后的 Notes 后端发射阻断（open）
+## OS062-NOTES-ACE-BACKEND · PLAN-1320 后的 Notes 后端发射阻断（Windows 已复核，Linux 转 M3）
 
-- **归属** AutoLang 的 Web/A2R 发射校验、Notes 后端源兼容。 [PLAN-062](062-linux-native-rqhost-admission.md)
+- **归属** AutoLang 的 Web/A2R 发射校验、Notes 后端源兼容。 [PLAN-062](archive/062-linux-native-rqhost-admission.md)
 - **复现** Notes `6479472` 用 AutoLang `6615fcfe` 的实际共享生成/装配函数预检。Windows/Linux 各 72 项中 64 通过，其余为 5 个 `fp_todo_*` 端点调用 `http.post_bearer` 的 async 签名不符，`assets.at`、`db.at` 的 `str` 与 `repository.at` 的 `tag` 不被当前 profile 接受。
 - **关闭条件** 绑定可发布的同源工具链，验证上述原 API 行为和端点/模块发射，之后完成完整 Notes Rust 生成、编译和产品运行门。
 
-## OS062-NOTES-WINDOWS-GATES · Notes 当前 Windows 产品回归入口受阻（open）
+## OS062-NOTES-WINDOWS-GATES · Notes 当前 Windows 产品回归入口受阻（Windows 已复核，Linux 转 M3）
 
-- **归属** Notes、AutoUI、AutoMan 的当前产品运行合同。 [PLAN-062](062-linux-native-rqhost-admission.md)
+- **归属** Notes、AutoUI、AutoMan 的当前产品运行合同。 [PLAN-062](archive/062-linux-native-rqhost-admission.md)
 - **复现** Notes `6479472` 的 Windows `auto build -r vue --gen-only` 到达 `App.vue has no complete factory`。现有 `tests/ace_acceptance.py` 在迁移前后都因 `FpEditDraft(v)` 缺少可推断的 payload 类型失败 2/3。当前 Windows CLI 退役 `-r vm`，公开 `-r av` 拒绝应用清单现有 `api: "rust"`。
 - **关闭条件** 明确当前工具链上受支持的同源性回归入口和依赖组合，恢复受影响的 Windows Vue、原生与 Rust 产品门，验证编辑、保存、失败保稿和重开。任何原有验收义务的替换须有对应的新入口和行为证据。
 - **复测** 用 SDK `9e45b3ee`、Notes `565cb09` 重建 Windows `ace-vue` 工具后，两条失败仍可重放。临时按原 API 的入参类型显式注解 18 个 store handler，确认 ACE 随后在 `/api/assets/v1/upload` 拒绝 `Upload`。该诊断副本仅证明类型缺口之后还有完整产品能力门。
 
-## OS062-NOTES-NATIVE-RUST-EMIT · Notes 原生 Rust 发射阻断（open）
+## OS062-NOTES-NATIVE-RUST-EMIT · Notes 原生 Rust 发射阻断（Windows 已复核，Linux 转 M3）
 
-- **归属** AutoUI Native Rust UI 生成器，AutoOS T-04 消费固定工具和真实 Notes 源。 [PLAN-062](062-linux-native-rqhost-admission.md)
+- **归属** AutoUI Native Rust UI 生成器，AutoOS T-04 消费固定工具和真实 Notes 源。 [PLAN-062](archive/062-linux-native-rqhost-admission.md)
 - **复现** Notes `565cb09` 与固定 SDK `9e45b3ee` 从干净源码执行 `auto build -r rust`，Windows/Linux 均生成前后端并报同样的 Rust 错误。`crates/auto-ui-compiler/src/ui_gen/rust.rs` 的 `ast_expr_to_rust` 将 Notes API 的 `.wait` 表达式发射为 `/* expr */`。`child_callback_bindings` 按组件类型将 `src/front/app.at` 的 `FpNoteEditor` 编辑、新建实例绑定合并，产生三条 `native callback binding must name a declared parent message`。开发态直依赖 `auto-host-runtime` 已另修于 `9c46f020`，Linux manifest 诊断证明补依赖后两类错误仍在。
 - **关闭条件** 原生 UI 发射正确表达 Future 等待的结果、顺序及错误传播。编辑、新建的独立实例各调用原来声明的 App 回调。先用对应的最小源复现验证实际生成 Rust 能编译运行，再从同一 Notes 提交做双端干净全构建，复核初始化、编辑、新建、保存、失败保稿和重开。
 - **修复交付** [AutoUI PLAN-179](../../../auto-ui/docs/plans/archived/179-native-rust-waits-and-child-callbacks.md) 独立终审通过并在 AutoUI `2d806438` 合入。OS-062 固定 UI 已回移终审修复 `976c4efd`。
 - **消费复测** AutoUI `2bd97d6d`、AutoLang `9e45b3ee`、Notes `565cb09` 和 AutoTodo `6539eb15` 在双端生成逐字一致的 Notes Rust 主源。各 139 个等待均绑定到实际调用，双实例分别绑定编辑与新建，原两类发射错误消失。完整 UI、合并后端类型及运行证据见下条。
 
-## OS062-NOTES-NATIVE-RUST-PRODUCT · Notes 的 Rust 产品编译阻断（open）
+## OS062-NOTES-NATIVE-RUST-PRODUCT · Notes 的 Rust 产品编译阻断（Windows 已复核，Linux 转 M3）
 
-- **归属** AutoUI Native Rust 类型和值发射、AutoLang 合并后端发射，以及 Notes 的完整产品回归。 [PLAN-062](062-linux-native-rqhost-admission.md)
+- **归属** AutoUI Native Rust 类型和值发射、AutoLang 合并后端发射，以及 Notes 的完整产品回归。 [PLAN-062](archive/062-linux-native-rqhost-admission.md)
 - **复现** 采用上一条固定组合，一并带上 `workitemsfp` 后执行原生生成和 `cargo check --offline`。Windows/Linux 各报 132 条诊断。代表性独立错误为前端保留了裸 `json.encode`，声明为 `str` 的编辑器正文 prop 在发射时被升级为 JSON 值，合并后端在同步端点里发射了九处 HTTP `.await`，资源端点缺少 `UploadRequest` 和 `FileResponse` 类型。还见记录成员和 `String` 借用不匹配。编辑器正文类型错位在回移前生成物已可复现。
 - **关闭条件** 修复各真实发射面并验证 JSON 值、业务拒绝、编辑器输入、HTTP 调用和资源行为，完整编译同一 Notes 固定源。再完成 Windows 同源产品回归、Linux 双模式实窗与持久化，以及固定源 Nix 安装态。
 - **根因分工** 80 条前端诊断归 [AutoUI PLAN-181](../../../auto-ui/docs/plans/181-notes-native-frontend-codegen.md)。49 条合并后端诊断归 [AutoLang PLAN-1329](../../../auto-lang/docs/plans/1329-notes-merged-backend-assembly.md)。3 条资源包装诊断由两仓按类型生产和消费分工。因此共 132 条，按错误码、正文、行和列比对，两平台完全一致。
 - **入口复跑** Windows 严格 Vue 和 Rust 生成在 `asset_upload` 的 AutoWeb 混合状态检查拒绝。同源 Linux 原生前端虽写出诊断工程，合并层改坏 `~UploadReceipt` 仍会丢掉实际后端吸收。Windows ACE 发现阶段遗漏 `FpEditDraft` 的推断依据。各候选、证据和关闭门见 [OS-062 同源重放](062-linux-native-rqhost-admission.md#2026-12-11-同源候选产品重放)。
 - **原生编译复测** 固定 Notes `565cb09`、AutoTodo `6539eb15`、AutoUI `388c70e3`、AutoLang `cf671e6033`、AutoWeb `25128c4` 和 AutoMan `81f4537` 的 Windows/Linux 原生干净编译均成功。产品行为、目标平台运行与干净安装仍按关闭条件验收。Windows 的 Vue 分离后端由 AutoWeb `ca116d5` 校正所有权，合并 ACE 仍在上传契约停住。
 
-## OS062-NOTES-ACE-MERGED-UPLOAD · Windows ACE 同源回归被 Upload 拒绝（open）
+## OS062-NOTES-ACE-MERGED-UPLOAD · Windows ACE 同源回归被 Upload 拒绝（Windows 已复核，Linux 转 M3）
 
-- **归属** AutoUI 进程内 ACE/AV 后端及其资源接口。 [PLAN-062](062-linux-native-rqhost-admission.md)
+- **归属** AutoUI 进程内 ACE/AV 后端及其资源接口。 [PLAN-062](archive/062-linux-native-rqhost-admission.md)
 - **修复计划** 用户已授权 [AutoUI PLAN-182](../../../auto-ui/docs/plans/182-ace-av-merged-upload.md) 原拓扑补齐上传。
 - **复现** 固定迁移后 Notes `565cb09`，在带 ACE 的 Windows 同源工具链跑 `tests/ace_acceptance.py`。用例 1 过、2 败，拓扑报告 `merged (in-process backend, zero TCP)`，`native_proxy/av_backend.rs` 明确拒绝 `/api/assets/v1/upload` 的 Upload。
 - **关闭条件** 在原进程内零 TCP 合同下实现和验证支持的资源传输，保留严格装配、附件与 Notes 数据语义，再复跑同源产品门。
 - **当前证据** PLAN-182 的 Windows AV 最小复现已通过实际落盘、冲突、拒绝和清理，Notes 同源入口已越过上传。Linux 最小复现待跑。
 
-## OS062-NOTES-ACE-MERGED-FILE · Windows ACE 合并后端拒绝附件读取（open）
+## OS062-NOTES-ACE-MERGED-FILE · Windows ACE 合并后端拒绝附件读取（Windows 已复核，Linux 转 M3）
 
-- **归属** AutoUI 原生 ACE/AV 资源传输。 [PLAN-062](062-linux-native-rqhost-admission.md)
+- **归属** AutoUI 原生 ACE/AV 资源传输。 [PLAN-062](archive/062-linux-native-rqhost-admission.md)
 - **复现** 固定 Notes `565cb09` 重放 Windows `ace_acceptance.py`。搭载已验证的 PLAN-182 上传候选后，合并后端明确拒绝 `/api/assets/v1/:aid/raw` 的 `FileResponse`。结果仍为 1 过、2 败。
 - **关闭条件** 在保持进程内、零 TCP 和严格装配的条件下，真实复用文件读取合同及原有权限，验证 GET、HEAD、Range 和文件流，再复跑 Notes 的原始 ACE 门。
 - **候选证据** [AutoUI PLAN-183](../../../auto-ui/docs/plans/183-ace-av-merged-file-response.md) Windows 文件与上传最小复现 3/3。仍需 Linux 和 Windows Notes 产品门复验。
 
-## OS062-NOTES-ACE-MERGED-STDLIB · 真实合并应用的受检标准库绑定（open）
+## OS062-NOTES-ACE-MERGED-STDLIB · 真实合并应用的受检标准库绑定（Windows 已复核，Linux 转 M3）
 
-- **归属** AutoUI ACE/AV 后端入口及 AutoLang 受检标准库。 [PLAN-062](062-linux-native-rqhost-admission.md)
+- **归属** AutoUI ACE/AV 后端入口及 AutoLang 受检标准库。 [PLAN-062](archive/062-linux-native-rqhost-admission.md)
 - **复现** Notes 固定 565cb09。进程内资源适配、上下文 tag、List 与多行字面量的最小复现均已通过；Windows 原始 ACE 同源用例 1 过、2 败，失败均在 Bind 报告 unknown module auto。Linux 实际 Notes 合并后端诊断复现同一根因。仓中声明依赖 JSON、SQLite、环境变量、时间及 HTTP。已授权由 [AutoUI PLAN-185](../../../auto-ui/docs/plans/185-checked-merged-rust-backend.md) 独立修复。Notes 的 `api: "rust"` 声明提供了复用原 AutoWeb 受检装配和路由的入口。
 - **关闭条件** 复用受检标准库与既有宿主能力，验证当前公开 ABI、严格装配及进程内资源拓扑，Windows 原版 ACE 同源用例通过。
 
-## OS062-NOTES-VUE-CHILD-STORE · Windows ACE Vue 嵌套侧栏看不到 App 数据（open）
+## OS062-NOTES-VUE-CHILD-STORE · Windows ACE Vue 嵌套侧栏看不到 App 数据（Windows 已复核，Linux 转 M3）
 
 - **归属** AutoUI 受检 Vue 渲染与 Store 传播。 [PLAN-181](../../../auto-ui/docs/plans/181-notes-native-frontend-codegen.md)
 - **复现** 生产前端及生成的 Rust 后端均通过编译。启动 Windows 浏览器实跑 `tests/smoke.spec.ts`，5 过、8 败。HTTP 返回 6 条种子笔记，App 的模型为 6/1/5，NavTree 同名 Store 仍为 0/0/0。侧栏因此为空，依赖列表行的编辑及删除测试失败。
 - **关闭条件** 最小受检包复现父子组件共享 Store 的初载、读取和双向事件。保持实例自己的局部状态和 Store 事务约定，重放 Notes 的列表、筛选、编辑、提交、删除与重开。
 - **正式回放** AutoUI `07f7ee46` 重新生成 Notes 的同源 Vue 生产包，13 个冒烟和 2 个强杀重开阶段均通过，同一笔记 revision 2→3。独立复审和固定版本交付按 PLAN-181 跟踪。
 
-## OS062-NOTES-STORE-TEXT · 标签拒绝回归中的 Store 文本所有权（open）
+## OS062-NOTES-STORE-TEXT · 标签拒绝回归中的 Store 文本所有权（Windows 已复核，Linux 转 M3）
 
 - **归属** AutoLang AGE Store 参数及 A2X JS 发射。 [PLAN-1329](../../../auto-lang/docs/plans/1329-notes-merged-backend-assembly.md)
 - **复现** 用 Windows 同源 Vue 生成、Rust 分离后端和 Notes 的 R9-2，用正确的负向响应触发 TagAdded。实际浏览器上报字符串重复释放；编译候选 fd60c5c104 仍复现。生成器的调用和清理都持有同一文本句柄，保留异常路径也会触发清理。
 - **关闭条件** 同一编译和产品路径验证 Store 文本的调用、悬挂、正常完成和异常清理，保留 R9-2 对正文 revision 与错误行为的门。复验原 Windows 烟测和重开保稿两阶段。
 
-## OS062-LINUX-BUILD-STORAGE · E: 空间耗尽使 WSL 构建中断（open）
+## OS062-LINUX-BUILD-STORAGE · E: 空间耗尽使 WSL 构建中断（M3 重新核定）
 
 - **复现** WSL 的 Nix Notes 开发包已进入 derivation，底层出现 I/O 错误并将文件系统改为只读。宿主 E: 仅余约 8 MiB，WSL 虚拟磁盘和既有 COSMIC 客体盘都在该卷。现有客体的根文件系统和 COSMIC 会话仍可只读核验。
 - **恢复进展** 用户授权移动闲置历史镜像，哈希核对后迁移 ISO `cd7bc1df` 及清单，共回收约 3.5 GiB。当前客体镜像保持原位。暂存 Nix 输入已迁入既有 COSMIC 客体且校验通过，Linux 构建改在客体执行。WSL 仍报 I/O 错误。
 - **替代构建环境** 在 C: 建立校验后的独立 Ubuntu 22.04.5 WSL2，锚定 Rust 1.98.0。旧 WSL 无法启动用户进程，COSMIC 客体仍在 E:。
-- **关闭条件** 恢复可用宿主空间，在健康的 Linux 构建环境从已校验的固定输入生成 NixOS 可用闭包，再按 OS-062 运行两格。发行固定源与干净安装仍须完成各自的验收。 [PLAN-062](062-linux-native-rqhost-admission.md)
+- **关闭条件** 恢复可用宿主空间，在健康的 Linux 构建环境从已校验的固定输入生成 NixOS 可用闭包，再按 OS-062 运行两格。发行固定源与干净安装仍须完成各自的验收。 [PLAN-062](archive/062-linux-native-rqhost-admission.md)
 
-## OS062-LINUX-ACE-VUE · auto-ui-tool 默认 feature 的 Linux 编译缺口（open）
+## OS062-LINUX-ACE-VUE · auto-ui-tool 默认 feature 的 Linux 编译缺口（M3 重新核定）
 
 - **归属** AutoUI 工具与 Node 桌面装配。 [PLAN-062 T-04](062-linux-native-rqhost-admission.md#8-执行步骤)
 - **复现** OS-062 的 Linux 工具构建默认启用 `ace-vue`，`ace_node_desktop` 对 Windows-only AC/A2R guest 的引用未通过编译。以 `--no-default-features` 构建的工具已生成 Counter 的 Rust 工程，并运行到 Notes 源校验。
