@@ -6,7 +6,7 @@ author: [codex]
 created_at: 2026-11-05
 updated_at: 2026-12-13
 plan_revision: 2
-current_step: 5
+current_step: 6
 total_steps: 13
 depends_on: [auto-ui/PLAN-063, auto-ui/PLAN-073]
 supersedes_spec_components:
@@ -306,7 +306,7 @@ Linux/客体的 native 构建优先使用 Nix 受管理 sandbox/构建目录；�
 | [x] | T-03 | work | T-02 | UI：desktop_protocol/{transport,shm,endpoint,client_entry,rqhost}.rs及新增Linux模块/测试；真实通道、映射、claim、peer/容量/回收 | V-03/04/09协议部分，Windows同族合法对照；资源负控失败非零 | AC-03、AC-06、AC-09 |
 | [x] | T-04 | work | T-02 | UI tools/Man：rust_ui.rs、cmd_build/run/tool_ui_ops等实际发现/发布/子进程接缝；修复两应用Linux构建；Lang仅对已归属缺陷必要修复 | V-02，Counter与Notes真实ELF/后端/资产、失败保旧产物与来源记录 | AC-02、AC-07、AC-09 |
 | [x] | T-05 | work | T-03、T-04 | UI：rqhost/输入/窗口/renderer及必要通用Notes编辑面；正确Wayland焦点、键盘/IME/resize及rq初始化，不重做产品 | 两模式真实输入，覆盖诊断不降级；V-05/06输入边界对照 | AC-04、AC-05 |
-| [ ] | T-06 | work | T-05 | OS/UI Counter：新增Linux准入驱动，真实例的两模式计数、身份、关闭重开 | V-05逐值与进程证据；故意选错模式/旧ELF时驱动失败 | AC-04、AC-06 |
+| [x] | T-06 | work | T-05 | OS/UI Counter：新增Linux准入驱动，真实例的两模式计数、身份、关闭重开 | V-05逐值与进程证据；故意选错模式/旧ELF时驱动失败 | AC-04、AC-06 |
 | [ ] | T-07 | work | T-05 | Notes独立clone：tests/basic/verify_standalone.py或同源新增Linux Rust驱动；数据根/端口/POSIX进程/后端路径；真实保存/失败/重开，无业务重写 | V-06/07/08两模式与同库跨模式；产品既有相关门保持，不能复用VM-only结论 | AC-05、AC-06、AC-09 |
 | [ ] | T-08 | work | T-06、T-07 | OS/UI/Notes：两app同宿主、并发孵化、关其一/末窗/pending、host与backend故障恢复 | V-09/10与自有PID/端点/段终态，旁观实例对照存活 | AC-06 |
 | [ ] | T-09 | work | T-04；交付依赖T-08 ；E-03真实发行源/锁已绑定| distro：基于已确认M1构建源新增packages/与flake输出、固定源码vendor/lock和launchers/desktop assets；原ISO输出不变 ；不得假定旧plan-001-dev或失效Windows目录为当前发行源| V-11，真实sandbox源构建三包及闭包检查，错误候选不替旧有效产物 ；V-16| AC-07 |
@@ -600,7 +600,14 @@ H 的发行源码为 auto-os-distro 3297080，.131 nix-h.log 的三个输出与 
 | T-05/07，AC-04/05，V-06/07 | dev-538～548，H 独立 568299，鼠标建 n-1，fcitx5 AutoInput 组合中文，换行 Linux-🙂，只读库 rev2。0444 真拒写，保稿，恢复 0644 原进程重试 rev3 加 -retry。dev-549～561，RQ 568555/568559 采纳 notes，同库读回，再次中文组合换行 RQ-🙂。拒写后原 rev3 仍在，仅恢复 db 时 shm 仍只读，两次失败保留，恢复 shm 后原窗重试 rev4。RQ 首次 bitmap-1 占位，bitmap-2 slot 0 缓存，重绘后列表和正文可见。两窗日志变尺 480×320 至 1707×927，按 16wh+4 上界 25318228 字节，未超过 64 MiB。没有用独立窗替代 RQ | T-07 补选择删除、后续保存和收据驱动 |
 | T-07/10，AC-05，V-06～08 | 安装 D target-221～242 独立 n-1/3→4、41 s 写锁拒绝后重试 5，RQ 重开。E target-270～307 RQ 中文、换行、Line-2-🙂 保存 6，同样拒绝重试 7，独立重开追加至 8。F/G 推进至 10。H target-454～481 两模式空目录 0500 创建失败，0700 原窗重试各得 n-1/1，旧库仍 10。开发态强杀 568555 后独立 568797 读回 rev4 三行 dev-562，正常退出 | 0.5 s 时仍有 568559，驱动介入，不能算自然回收 |
 | T-08，AC-06，V-09/10 | F 僵尸 62 s 首红。G target-372～404 并发 31929+31930 单宿主 31994，4/40 s 无僵尸，关 Counter 后 Notes 保存 rev10，末窗退出。405～428 中止宿主 34071，Notes 34012 三秒内 HostLost，独立 33727 仍能加一，重启读回。429～434 强杀 35764，35369/35445 继续工作，末窗无余留 | 真 pending、后端不可用、端点和段终态逐项查漏 |
-| T-09，AC-07，V-11/16 | .131 固定源 Nix 构建、H 离线导出 863 对象，gzip SHA256 785fd164fd627fd838fb865b1fed5559ff2b6b8c48189c19e9d892bea598765a。devh-*/receipt.json 的四个 Desktop Exec 与实际标题一致，退出 0，无残留 | 闭包、发布失败保护及来源最终核查 |
+| T-09，AC-07，V-11/16 | .131 固定源 Nix 构建、H 总闭包 863 对象，仅导出变更的 4 个，增量 gzip SHA256 785fd164fd627fd838fb865b1fed5559ff2b6b8c48189c19e9d892bea598765a。devh-*/receipt.json 的四个 Desktop Exec 与实际标题一致，退出 0，无残留 | 闭包、发布失败保护及来源最终核查 |
 | T-10，AC-08，V-12/15 | 硬盘安装后四格见上。授权仅一次硬复位后 target-568～574，原 ext4 rw、失败单元 0，原代 mahvj1w1…，Wayland、vmwgfx，PATH 无 cargo/npm。sqlite3 不在 PATH，改同批 store 工具只读 quick_check=ok，n-1/10 中文三行和表情未丢。T-01 实测 llvmpipe 只作软件路径功能证据 | 三包移除重装、菜单及离线再编辑、实际驱动核验 |
 | T-11，AC-09/10，V-13/14/17 | 保留 Windows 已测范围和版本，Windows M1 独立，未声称全平台准入 | 受影响族与 SD-01～06、反链和交付身份 |
 | T-12/13，AC-11/12 | 仍为 executing | 独立复审、合入、归档与守卫清理 |
+
+### 2026-12-13 · T-06、T-10 分项核销
+
+- V-05 由 scripts/tests/verify_linux_counter.py 在开发机复核，证据在 ~/plan-artifacts/plan-062/reconcile。python3 -B verify_linux_counter.py ../../plan-1336 counter.json 退出 0，5.002 s。逐帧人工读数和 PNG 哈希绑定 dev-518～522/525/527 以及 528～532/534/535，核实 desktop、实际 ELF、启动命令、PID、adopt/首帧、关闭和新进程，两组均为 0/1/2/1/0/1/0。模式错配、宿主哈希错配、第二次加一错误各退出 1，0.093/0.404/0.550 s。图像判读由人工完成。未重跑已验交互。
+- V-12/15 安装态 target-575～577 核三个实际 ELF、闭包 863，import-h 4。断开 ens160 后用 nix profile remove --offline 移除指定三包，空 profile、入口消失，原路径离线重装。install 别名有弃用提示。前中后三次 inbox.db SHA256 55eff885be59911379f986dba4f05f5511831c91aa93404ab6c7dc752146dff0。两份菜单文件通过 gio launch 实际启动。
+- V-06/08 target-579～603 独立 PID 5826 最大化读回 n-1/10，鼠标定位、输入 -os062x，Shift+左 选中 x，退格后点击 Save 成功。早期禁键盘的指针工具无按键事件，Ctrl+S 也未触发保存。最终 Wayland button 272 按放有记录，requests.update、notes 及 UI 均为 n-1/11，quick_check ok，断网状态另核。Mesa 26.1.8 libvulkan_lvp.so，llvmpipe LLVM 21.1.8，wl_surface.attach。Counter 菜单起窗 0。
+- target-604～614 同库 CLI RQ PID 9364/9412，adopt 与 first frame，480×320→1280×732，Wayland wl_shm 双缓冲，未见该宿主加载 Vulkan。读回 /11 后实际选择删除，保存 -rq62，收据与原库 /12、quick_check ok。末窗退出 0，PID、两段消失，ss 无监听，两个 .sock 文件仍在，T-08 处理。flock 文件与活动锁分开判断。使用原连接恢复网络成功。本记录不承诺硬件加速。
