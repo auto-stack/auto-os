@@ -1,13 +1,13 @@
 ---
 plan_id: PLAN-075
-status: execution_done
+status: reviewed
 feature_name: ACE／AGE 桌面单窗口共享合成
 author: [Codex]
 created_at: 2026-11-24
 updated_at: 2026-12-13
 plan_revision: 5
 depends_on: [PLAN-064]
-current_step: 4
+current_step: 5
 total_steps: 6
 supersedes_spec_components: [docs/specs/shell/rqhost-assembly-and-fidelity.md, docs/specs/shell/desktop-app-launch.md]
 new_spec_components: []
@@ -124,7 +124,7 @@ V-04 增补。记录从创建宿主到全员首个有效 DisplayList 以及其�
   - owner_stage 为 work。在桌面场景／宿主重放边界实现缺失的遮挡、变更及露出处理。执行 V-02，补充必要的负控和像素对照。关联 AC-02。
 - [x] T-04 验证进程资源与发布性能
   - owner_stage 为 work。执行 V-03／04，记录命令、运行身份和观测样本。若试验发现新增 App 仍带一套呈现链或超出冻结界限，回到对应任务修复。关联 AC-03。
-- [ ] T-05 独立复审
+- [x] T-05 独立复审
   - owner_stage 为 review。检查适用边界、实际代码和 V-01～04，确认 SD-01／02 和交付提交。关联 AC-04。
 - [ ] T-06 落地规范与归档
   - owner_stage 为 merge。合入已审变更、更新 canonical 规范和归档记录，并按工作树守卫及材料制度收尾。关联 AC-05。
@@ -254,6 +254,8 @@ Windows x64、RTX 4060 Ti、DX12，输出 2700×1800，缩放 225%。release075-
 2026-12-13 · `stage: review` · r5 · final · `outcome: needs_fix`。受审 OS 9b049e2、UI 87195728、Web 727e112。[正式复审](../reviews/plan-075-review.md) 文档提交 7aa6136。F-01 复现非 Windows PowerShell 的 iced 启动器默认误关私有宿主，重开 T-02／AC-01 的兼容边界，AC-04 待复核。保留 Windows V-01 和 AC-02／03 实测。下一步修复平台条件，回放默认值及显式覆盖后交 T-05。
 
 2026-12-13 · stage work · r5 · F-01 修复。恢复 T-02 与 AC-01。scripts/desktop.ps1 复用现有 Win32NT 判定得到的 .exe 后缀，只有 Windows iced 且未配置时将 AUTO_DESKTOP_RQHOST 设为 0。两条脚本的显式配置优先；其他轨道默认 1。提取实际 PowerShell 分支，以空／.exe、iced／vue、未设／0／1 交叉验证。修复前 0.04964 s 内 12 项有一项错误，修复后 0.05998 s 全部通过。这是非 Windows 分支模拟，未实启 Linux。复跑 python -B scripts/tests/test_desktop_launcher.py -v --durations 0，限定 DesktopLauncher 的 test_candidate_iced_needs_no_source_or_cargo、test_iced_respects_explicit_rqhost、test_vue_project_and_environment。临时副本三项分别为 0.628、0.688、1.748 s，正式工作树分别为 2.584、2.791、5.474 s，均通过。每项覆盖 pwsh 与 Git Bash，使用受控进程夹具，无真实构建。新增显式覆盖用例，另两项增强现有断言。本轮仅改脚本与测试，保留 r5b Windows 运行实证与首轮复审记录。待 T-05 复验。
+
+2026-12-13 · `stage: review` · r5 · final · `outcome: pass`。受审 OS 9c9abd1、UI 87195728、Web 727e112。[独立复审报告](../reviews/plan-075-review.md) 文档提交 c5e8f0c。F-01 新旧分支回放 0.11610 秒，修复版 12/12 通过。DesktopLauncher 定向 3 项通过、12 项未选，执行 6.019 秒，墙钟 6.11319 秒。报告链接和计数核对 0.03127 秒。复用未变的 V-01～04 发布证据，保留八应用首次截图异常、退出尾延迟和 GPU 计数边界。T-05／AC-04 完成，AC-01～03、SD-01／02 通过，下一步 T-06／AC-05 合入与归档。
 
 ## 10. 待澄清事项
 
