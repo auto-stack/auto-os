@@ -157,7 +157,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // `--ace-engine <ace|a2r|ac>` = 显式 ACE 车道（缺省读 AUTO_OS_ACE_ENGINE 或 ace）。
     // `--ace-launch <id[,id]>` = 真实桌面开机启动项（验收取证入口）。
     let ace_engine_arg = ace_host::flag_value(&args, "--ace-engine");
-    opts.ace_launcher = Some(ace_host::launcher_with_engine(ace_engine_arg.as_deref()));
+    let bundle = if args.iter().any(|s| s == "--rq-bundle") {
+        let dir = ace_host::flag_value(&args, "--rq-bundle")
+            .ok_or_else(|| std::io::Error::other("--rq-bundle requires a directory"))?;
+        Some(PathBuf::from(dir).canonicalize()?)
+    } else {
+        None
+    };
+    opts.ace_launcher = Some(ace_host::launcher_with_engine(ace_engine_arg.as_deref(), bundle));
     let ace_ids: Vec<String> = ace_host::flag_value(&args, "--ace-launch")
         .map(|v| {
             v.split(',')

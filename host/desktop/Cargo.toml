@@ -13,7 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 # 渲染/会话/投影/桌面协议的实现方（auto-ui 独立仓）。
-auto-ui-runtime = { path = "../../../auto-ui/crates/auto-ui-runtime", default-features = false, features = ["ui-iced", "mpv-widget"] }
+auto-ui-runtime = { path = "../../../auto-ui/crates/auto-ui-runtime", default-features = false, features = ["ui-iced", "mpv-widget", "desktop-rq-present"] }
 # Host runtime / UI hook / ACE contracts (`set_ui_host_install_hook`, `storage_host_read`).
 # Decoupled from legacy `auto-lang-core` (PLAN-1319).
 auto-host-runtime = { path = "../../../auto-lang/crates/auto-host-runtime" }

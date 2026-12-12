@@ -17,6 +17,7 @@
 //! ```text
 //! ui-desktop --ace-stamp-candidate [dir]      写候选身份清单（构建后调用）
 //! ui-desktop --ace-launch <id[,id]> [探针选项] 真实桌面开机启动 ACE App
+//!   --rq-bundle <dir>         预装 ui980 和发布版 Rust 后端，缺失或过期时拒绝启动
 //!   --native-windows          Windows 原生窗口对照，默认共用桌面输出
 //!   --ace-engine <ace|a2r|ac>  显式选择 ACE 引擎车道（覆盖 AUTO_OS_ACE_ENGINE；缺省 ace）
 //!   --ace-probe-activate <id>  收编后再次请求启动该 App（稳定 ID 单实例聚焦取证）
@@ -67,8 +68,11 @@ pub fn resolve_engine(cli_override: Option<&str>) -> Result<String, String> {
 }
 
 fn blake3_file(path: &Path) -> Result<String, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(blake3::hash(&bytes).to_hex().to_string())
+    let mut hasher = blake3::Hasher::new();
+    std::fs::File::open(path)
+        .and_then(|file| hasher.update_reader(file))
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(hasher.finalize().to_hex().to_string())
 }
 
 fn exe_dir() -> Result<PathBuf, String> {
@@ -269,14 +273,52 @@ impl Launch {
     }
 }
 
+fn configure_bundle(
+    command: &mut std::process::Command,
+    root: &Path,
+    id: &str,
+) -> Result<(), String> {
+    let app = Path::new(id);
+    if !id.starts_with(|c: char| c.is_ascii_alphanumeric())
+        || !id
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+    {
+        return Err(format!("invalid bundled app ID: {}", id));
+    }
+    let provider = root.join("provider");
+    let stamp = std::fs::read_to_string(provider.join("out/f0-build-stamp.txt"))
+        .map_err(|e| format!("missing packaged ui980 provider: {e}"))?;
+    let rustc = stamp
+        .lines()
+        .nth(2)
+        .filter(|s| s.starts_with("rustc "))
+        .ok_or("invalid packaged ui980 provider identity")?;
+    command
+        .env("ACE_NODE_DESKTOP_ROOT", provider)
+        .env("ACE_NODE_DESKTOP_PREPARED_RUSTC", rustc)
+        .env("AUTO_OS_PREPARED_BACKEND", root.join("backends").join(app));
+    Ok(())
+}
+
 /// 装入会话的启动器（显式引擎车道覆盖，None = 读 `AUTO_OS_ACE_ENGINE` 或缺省 `ace`）。
 /// 候选/引擎不可用时装入的启动器对每次启动都返回具名拒绝——桌面照常启动，
 /// `launch:"ace"` 的 App 逐个被拒，其余 App 不受影响。
-pub fn launcher_with_engine(cli_engine: Option<&str>) -> auto_ui_runtime::ui::session::AceLauncher {
+pub fn launcher_with_engine(
+    cli_engine: Option<&str>,
+    bundle: Option<PathBuf>,
+) -> auto_ui_runtime::ui::session::AceLauncher {
     let host = AceHost::load_with_engine(cli_engine);
     Arc::new(
         move |launch: &auto_ui_runtime::ui::session::AceLaunch| match &host {
-            Ok(host) => host.command(&Launch::from_auto_ui(launch, &host.engine)),
+            Ok(host) => {
+                let mut command = host.command(&Launch::from_auto_ui(launch, &host.engine))?;
+                command.env_remove("AUTO_OS_PREPARED_BACKEND");
+                if let Some(root) = &bundle {
+                    configure_bundle(&mut command, root, &launch.app)?;
+                }
+                Ok(command)
+            }
             Err(reason) => Err(reason.clone()),
         },
     )
@@ -761,6 +803,28 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
+    #[test]
+    fn p075_bundle_rejects_unknown_provider_and_invalid_app_paths() {
+        let dir = scratch("rq-bundle");
+        let mut cmd = std::process::Command::new("unused");
+        assert!(configure_bundle(&mut cmd, &dir, "013-todo").is_err());
+        let out = dir.join("provider/out");
+        std::fs::create_dir_all(&out).unwrap();
+        let stamp = out.join("f0-build-stamp.txt");
+        std::fs::write(&stamp, "first\nsecond\ninvalid\n").unwrap();
+        assert!(configure_bundle(&mut cmd, &dir, "013-todo").is_err());
+        std::fs::write(stamp, "first\nsecond\nrustc 1.98\n").unwrap();
+        for bad in ["", "..", "../app", "app/sub", "foo:bar"] {
+            assert!(configure_bundle(&mut cmd, &dir, bad).is_err());
+        }
+        configure_bundle(&mut cmd, &dir, "013-todo").unwrap();
+        assert!(cmd
+            .get_envs()
+            .any(|(key, value)| key == "AUTO_OS_PREPARED_BACKEND"
+                && value == Some(dir.join("backends/013-todo").as_os_str())));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn p064_stamp_requires_tool_and_host() {
         let dir = scratch("stamp-missing");
