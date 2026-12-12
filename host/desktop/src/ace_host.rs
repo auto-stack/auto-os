@@ -412,6 +412,33 @@ fn snapshot(ids: &[String]) -> serde_json::Value {
 
 /// 运行探针，返回证据 JSON（`pass` = 全部判据成立）。
 pub fn run_probe(opts: &ProbeOptions) -> serde_json::Value {
+    // Optional repeated lifecycle measurement on the *same* desktop. Keep
+    // normal verification single-shot and its evidence schema unchanged.
+    let rounds = if opts.reopen && !opts.native_windows
+        && std::env::var_os("AUTO_OS_RQ_METRICS").is_some()
+    {
+        std::env::var("AUTO_OS_RQ_PROBE_CYCLES").ok()
+            .and_then(|s| s.parse::<usize>().ok())
+            .unwrap_or(1).clamp(1, 32)
+    } else {
+        1
+    };
+    let mut evidence = probe_once(opts, rounds > 1);
+    if rounds > 1 {
+        let mut cycles = vec![evidence.clone()];
+        while cycles.len() < rounds && cycles.last().is_some_and(|v| v["pass"] == true) {
+            cycles.push(probe_once(opts, true));
+        }
+        evidence["pass"] = serde_json::json!(
+            cycles.len() == rounds && cycles.iter().all(|v| v["pass"] == true)
+        );
+        evidence["cycles"] = serde_json::Value::Array(cycles);
+    }
+    auto_ui_runtime::ui::iced::renderer::request_host_exit();
+    evidence
+}
+
+fn probe_once(opts: &ProbeOptions, sample: bool) -> serde_json::Value {
     use auto_ui_runtime::ui::session::AceAppState;
     let started = std::time::Instant::now();
     let budget = std::time::Duration::from_millis(opts.timeout_ms);
@@ -523,6 +550,9 @@ pub fn run_probe(opts: &ProbeOptions) -> serde_json::Value {
                             .is_some_and(|r| r.pid == *pid && r.slot == *slot && r.hwnd == *hwnd)
                     })
             };
+            if sample {
+                std::thread::sleep(std::time::Duration::from_millis(1000));
+            }
             let others_before = others_unchanged();
             #[cfg(windows)]
             let sent = target.hwnd.is_some()
@@ -544,7 +574,7 @@ pub fn run_probe(opts: &ProbeOptions) -> serde_json::Value {
                     r.app == close_id && r.pid == closed_pid && r.state == AceAppState::Exited
                 })
             });
-            std::thread::sleep(std::time::Duration::from_millis(200));
+            std::thread::sleep(std::time::Duration::from_millis(if sample { 2000 } else { 200 }));
             let others_after = others_unchanged();
             close_ok = sent && reclaimed && others_before && others_after;
             close = serde_json::json!({
@@ -619,7 +649,6 @@ pub fn run_probe(opts: &ProbeOptions) -> serde_json::Value {
     let theme_policy_dark =
         auto_ui_runtime::ui::theme_policy::current().and_then(|p| p.resolved_dark());
 
-    auto_ui_runtime::ui::iced::renderer::request_host_exit();
     let expected_activate = opts.activate.is_some();
     let expected_close = opts.close.is_some();
     let expected_reopen = opts.reopen;
