@@ -1,12 +1,12 @@
 ---
 plan_id: PLAN-097
-status: executing
+status: execution_done
 feature_name: Aunix 品牌与 Live 安装入口修正
 author: [Codex]
 created_at: 2026-12-13
 updated_at: 2026-12-13
 plan_revision: 1
-current_step: 2
+current_step: 3
 total_steps: 5
 supersedes_spec_components: [auto-os-distro/docs/specs/branding.md, auto-os-distro/docs/specs/iso-build.md]
 new_spec_components: []
@@ -76,7 +76,7 @@ affects: [auto-os-distro/branding, auto-os-distro/installer, auto-os-distro/prof
   - owner_stage: work。使用 V-01。覆盖 AC-01、AC-02。
 - [x] T-02 接入唯一 Live 安装器
   - owner_stage: work。使用 V-02，覆盖 AC-03。
-- [ ] T-03 检验候选 ISO 与 Live 实机
+- [x] T-03 检验候选 ISO 与 Live 实机
   - owner_stage: work。执行 V-02/V-03，记录应用归属和镜像体积。
 - [ ] T-04 独立复审
   - owner_stage: review。复核 AC-01～03。
@@ -92,6 +92,12 @@ affects: [auto-os-distro/branding, auto-os-distro/installer, auto-os-distro/prof
 V-01 通过。品牌清单 30 项，两张主 PNG 与用户原文件及构建出的桌面素材摘要逐字节相同。标准 Auto 的三段 SVG 几何与共享图标、单色标及启动字标逐段相同。配置门及 `nix flake check --no-build` 通过。包装脚本五例通过（0.58 s），覆盖临时 X11 授权恢复、自动启动参数剥离和竞争入口锁。延迟 Xwayland 补充用例先模拟两次连接失败，随后打开一次且恢复 ACL（0.570 s）。安装器先漏传测试参数，纠正后使用锁定上游脚本与已有 target payload，四个路径通过（0.20 s）。候选 ISO 构建及实机仍由 T-03 跟踪。
 
 旧介质 3,804,708,864 字节，其中 SquashFS 3,748,757,504 字节。按 SquashFS 内普通文件逻辑字节归因，COSMIC Reader 经 Tesseract 引用的全语言 OCR 模型约 1,015 MiB，已压缩的 Linux firmware 约 824 MiB，LLVM 库约 540 MiB，Firefox 约 385 MiB，Mesa 约 264 MiB，MBROLA 全声音约 259 MiB，全 locale 约 222 MiB。逻辑体积不等于压缩镜像的可节省量。后续构建对照以中英文 OCR、硬件范围、可选浏览器／语言与语音数据及最低安装依赖为独立变量。
+
+2026-12-13 · stage: work · PLAN-097 r1 · outcome: pass · AC-01～03 · next: independent review。生产源码 `d88bb21287598cf2985b10818864aa32a892ccdc`，实施树最新提交 `97d325f` 只修旧 X11 测试夹具，生产文件相同。V-02 实际读回 ISO Publisher/App ID 均为 AUNIX、BIOS/UEFI 条目齐全、UEFI Logo 与官方图形导出逐字节一致。启动引用的系统闭包只公开 `Install Aunix`，自动启动生成器得到 `After=graphical-session.target`、COSMIC 条件和正确的 Exec。实际 target payload `zs6s6pchwiss8kg573dkqxjvbhz9ylvh-autoos-target-config` 复核两份 PNG 字节和 Live 隔离。
+
+V-03 在独立无硬盘 QEMU/KVM UEFI 来宾完成。未点应用前出现 Aunix Installer，关闭后通过 Launcher 搜索 `install`，由唯一图形安装入口再次打开。外观页显示三套主题缩略图，桌面默认是紫雷原图。证据 `D:/autostack/plan-artifacts/plan-097/vm/` 内 `new-uefi.png`、`new-live.png`、`new-search.png`、`new-reopen.png`、`new-appearance.png`。本案验证 Live 启动与目标装配，未对空盘执行安装。旧 Xvfb 补充诊断分别遇到缺 GLX（13.55 s）和软件渲染下 10 s 内未出现窗口（14.23 s），记录在 `plan-097/x11/`。实际 Live 窗口证据用于 V-03。
+
+候选文件 `D:/autostack/builds/autonix/PLAN-097/d88bb21287598cf2985b10818864aa32a892ccdc/aunix-26.05-x86_64-linux.iso` 共 3,813,998,592 字节。WSL Nix 产物与 Windows 导出副本独立核对 SHA-256，均为 `57d794f570063baeeb983bc6d8d681e3ad6fedc323b70b79d12b1515a1a48757`。旧预览及日用 VMware 实例保留。
 
 ## 10. 待澄清事项
 
