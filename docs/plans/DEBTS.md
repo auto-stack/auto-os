@@ -100,6 +100,12 @@
 - **复现** OS-062 的 Linux 工具构建默认启用 `ace-vue`，`ace_node_desktop` 对 Windows-only AC/A2R guest 的引用未通过编译。以 `--no-default-features` 构建的工具已生成 Counter 的 Rust 工程，并运行到 Notes 源校验。
 - **关闭条件** 在 AutoUI 声明的 Linux 支持组合验证默认 feature 构建和所支持的入口，按平台检查 guest 选择并复核 Windows 原路径。若缺口实际阻断 OS-062 原合同中的必需入口，由 AutoUI 据最小复现收敛该入口所需适配。
 
+## OS097-AUNIX-INSTALL-RECHECK · Aunix 修正候选的安装复验（待发行验收）
+
+- **归属** auto-os-distro 发行验收。 [PLAN-097](archive/097-aunix-branding-corrections.md)
+- **现有证据** 候选 `d88bb21` 在 QEMU/KVM UEFI 中自动打开 Install Aunix，关闭后可从 Launcher 重开。已验证目标装配和安装器脚本。旧 Xvfb 补充诊断遇到 GLX 缺失及软件渲染启动超时。
+- **关闭条件** 用绑定源码及 SHA-256 的发行候选，按发行仓 `docs/verification/M1-CHECKLIST.md` 在 VMware UEFI 上从空盘完成安装，断开 ISO 从目标盘启动，验证登录及 Live 启动项隔离。
+
 ## OS093-CALAMARES-ABOUT-CONTRAST · Aunix 安装器 About 标签对比度低（open）
 
 - **归属** auto-os-distro 安装器品牌。 [PLAN-093](archive/093-aunix-branding.md)

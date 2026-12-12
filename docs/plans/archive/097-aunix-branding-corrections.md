@@ -1,12 +1,12 @@
 ---
 plan_id: PLAN-097
-status: reviewed
+status: archived
 feature_name: Aunix 品牌与 Live 安装入口修正
 author: [Codex]
 created_at: 2026-12-13
 updated_at: 2026-12-13
 plan_revision: 1
-current_step: 4
+current_step: 5
 total_steps: 5
 supersedes_spec_components: [auto-os-distro/docs/specs/branding.md, auto-os-distro/docs/specs/iso-build.md]
 new_spec_components: []
@@ -36,7 +36,7 @@ affects: [auto-os-distro/branding, auto-os-distro/installer, auto-os-distro/prof
 
 2026-12-13 用户要求修正现有 ISO，指定 `D:/autostack/docs/icon` 为标准图形来源，`D:/Down/stella-os/wallpapers/purple.png` 与 `songyu.png` 为主壁纸。用户同时询问 Live 应用归属、后续输入法和设置替换及 ISO 瘦身。应用、输入法及设置在本批维持阶段性配置。
 
-[PLAN-093 归档](archive/093-aunix-branding.md) 的实物预览为 3,804,708,864 字节，构建源码 `c37ee8e2`，发行仓 main 为 `48e7b77`。上一版用文本提示生成了两张替代壁纸，旧 SVG 为自行绘制。旧 ISO 的卷标是 Aunix，Publisher/App ID 仍为 NIXOS。现有代码仅有手动桌面入口。确认用户所见第二入口的实际来源，并在交付候选上核对公开应用菜单。
+[PLAN-093 归档](093-aunix-branding.md) 的实物预览为 3,804,708,864 字节，构建源码 `c37ee8e2`，发行仓 main 为 `48e7b77`。上一版用文本提示生成了两张替代壁纸，旧 SVG 为自行绘制。旧 ISO 的卷标是 Aunix，Publisher/App ID 仍为 NIXOS。现有代码仅有手动桌面入口。确认用户所见第二入口的实际来源，并在交付候选上核对公开应用菜单。
 
 ## 5. 详细设计
 
@@ -80,7 +80,7 @@ affects: [auto-os-distro/branding, auto-os-distro/installer, auto-os-distro/prof
   - owner_stage: work。执行 V-02/V-03，记录应用归属和镜像体积。
 - [x] T-04 独立复审
   - owner_stage: review。复核 AC-01～03。
-- [ ] T-05 归档交付
+- [x] T-05 归档交付
   - owner_stage: merge。核对证据和源码。
 
 ## 9. 复审记录
@@ -99,7 +99,9 @@ V-03 在独立无硬盘 QEMU/KVM UEFI 来宾完成。未点应用前出现 Aunix
 
 候选文件 `D:/autostack/builds/autonix/PLAN-097/d88bb21287598cf2985b10818864aa32a892ccdc/aunix-26.05-x86_64-linux.iso` 共 3,813,998,592 字节。WSL Nix 产物与 Windows 导出副本独立核对 SHA-256，均为 `57d794f570063baeeb983bc6d8d681e3ad6fedc323b70b79d12b1515a1a48757`。旧预览及日用 VMware 实例保留。
 
-2026-12-13 · stage: review · PLAN-097 r1 · outcome: pass · `fbfd3cda02798b392582023e11b352157674a078` · AC-01～04 · next: merge T-05。[正式复审](../reviews/plan-097-review.md)
+2026-12-13 · stage: review · PLAN-097 r1 · outcome: pass · `fbfd3cda02798b392582023e11b352157674a078` · AC-01～04 · next: merge T-05。[正式复审](../../reviews/plan-097-review.md)
+
+2026-12-13 · stage: merge · PLAN-097 r1 · outcome: delivered · AC-05。main 上的 PLAN-001 文档归档已保留。重放后的三笔补丁与原分支等价，候选 ISO derivation 一致。发行仓本地 main 已快进至 `d9c4104ca0a337a5179ddce3710a65e1d2b46b37`，交付规范与复审版本一致。实际构建分支 `codex/plan-097-aunix-branding` 及所属工作树延后清理，作为候选原始提交的追溯入口。本次无新标签。[交付报告](../../reports/plan-097-delivery.md)
 
 ## 10. 待澄清事项
 
