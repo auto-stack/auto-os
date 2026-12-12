@@ -617,3 +617,16 @@ H 的发行源码为 auto-os-distro 3297080，.131 nix-h.log 的三个输出与 
 - H 的生成日志显示 merged=true、模块 62、11 个端点；后端在 Notes ELF 内运行，无旁路开发服务器。强杀后在 .131 隔离库重开，dev-617～620 独立 570584，变窗、实鼠定位、输入 after062x、Shift+左 与退格、点击保存。原 n-1 的中文、表情及三行保留，追加 after062，/4→5，正常关闭 66.823 s 无残留。独立 Notes 树从 9984014 的干净 detached 切到 codex/os-062-notes-gate，以已验 742d235 为基面。tests/basic/verify_linux_rust.py 只读核对两个模式、四次启动、全五条 requests.doc_json 与最新 SQLite 行，0.626 s 通过，错误第三版正文 0.491 s 退出 1。强杀后的辅助进程仍按前述单列。
 - 更正首次对照：原窗口仅显示当前文档，不能由此推出可从左侧列表选择。旧 OS062-NOTES-NATIVE-LIST 明确要求选中旧记录再保存。H 生成 Rust 的 NavTree 外列 w-auto，内列 w-80；两个截图都缺少整列，T-07 暂不勾选，定向修正并验证。
 - T-08 的 .131 受影响模块在 ~/plan-artifacts/plan-062/reconcile/sdk 上增量构建，原 H transport.rs 与 8c70ead7 及 1336 ui-ime-eg 同哈希 ec3534b7b117f20a53c85fbb64b7d455c79e11d4e649481712248b1e924d7531。新增最后引用释放路径时复查 socket 类型、UID 与设备/inode；不删除锁文件，flock 由文件描述符关闭释放。cargo test --locked --offline -p auto-ui-runtime --lib 过滤 linux_ipc_tests，准备 4m37s，5/5（0.03s），包含双进程、同名共享、旧 socket、替换 socket 及普通文件。新增 pending 用例后增量编译 95s，linux_ipc::tests 3 项、真实并发与探测 2 项、新待采纳用例 1 项，6/6（0.19s）。新测试用两次真实 adopt/Hello，等待生产线程发布，实调 rq_update 先关第一窗，确认未停，Tick 采纳第二窗，再关后确认停机。未手填队列。旧库 test 有 259 条历史告警，涉及改动行另审。
+
+### 2026-12-13 · V-11、V-13、V-15～17 查漏
+
+- 旧探针的上限不能替代实现。对照 8c70ead7 发现段乘积、位图槽算术和 UDS 控制帧上限缺口，补到 Linux 正式源及两个固定包的共同补丁。几何 1707×927 的单槽为 25,318,228 字节（以 16wh+4 公式为准），两槽总量另算，真实启动位图映射为 4,915,208 字节。未将变窗后的理论值写成实测分配。
+- Windows 采用冻结 UI-180 组的运行库测试二进制 5980184AE0F2B8160E4C560AC870D3C3DF2D4C3ADD5318FFF5CFA35FD9B95A55，transport、shm、client_entry、render_cli、rqhost、endpoint、codec、message、glyph_fonts 73/73，7.25 s，命令 7.358 s。共享算术增量在相同 Windows 测试树临时应用对应两文件，cargo test --locked --offline -p auto-ui-runtime --features ace-bridge --lib 过滤 shm 与 rqhost，14/14，1.17 s，含编译共 114.528 s，已逆应用且索引无差。Windows 安装包、注册派发均未改动。
+- E-03 采用发行主线 48e7b77 的 OS-062 组合与打包补丁，独立安装来源仍为 79e1435。开发机 /etc/nixos/flake.lock 9ee8fa51… 含开发配置，发行锁 aef717f9cd42bf03f57c9479f27b21108fce2a5e9e2ef4e62d718695c8fcd7ba。逐项核对 nixpkgs 均为 26.05.12297.cd4ea8d57de1、narHash sha256-OtQ9jaQ9aXZDm61TqykPLZdXJa2NMykYG3d0tbT683U=。未把开发配置充作发行输入。sandbox=true，sandbox-fallback=false。negative.sh 替换一位源哈希，实际 nix build --offline 退出 1，requireFile 明确拒绝，H 三 ELF 和原始收据哈希复核全部相同，5.700 s。
+- 首轮宿主编译完成后旧 Nix 安装钩子复制整个依赖目录导致空间不足，退出 1。只清理 .131 本计划与 1336 指定构建缓存（3160 个 .rlib/.rmeta，共 7166511325 字节）和 6 份已与宿主逐条 SHA256 相符的导出副本。CLI、UI 工具与 ash-server.so 哈希前后一致。次轮宿主安装检查通过，因正式容量约束缺口主动停止未交付的旧应用构建。新安装阶段只取当前构建目录唯一 Linux 目标 auto 并保留原 installCheck。
+
+### 2026-12-13 · 用户调整本轮 M2 范围，暂停 Linux 验收
+
+实施进度保持 6/13。用户将 Linux 留到后续任务。保留以上全部实证、缺口、源和工作树，未签收 T-07～13。开发机 reconcile/nix-bounds-codec.log 首轮 553.707 s，宿主归档缺少应用已有的 CodecError::InvalidPayload，单独添加 rqhost-codec-error.patch 后的构建在 165.332 s 按范围调整中止。bounds.sh 增量编译 846.638 s 同步停止。二者均未取得通过收据，未安装新包。恢复时核定补丁身份后续跑，补旧记录选择、宿主及后端故障终态、三包闭包与更改部分安装核验。
+
+经用户授权，wt-guard 发现的 4 个工作树链接与 7087 个暂存区链接全部仅摘除链接本身，保留目标。初次清单 54 项，追加清单 7037 项，两个根复扫 clean。三份旧实现的本地 Git 原始字节备份 refs/backup/os-062/previous-<仓名>-20261213 已逐文件比较，auto-lang 6e6d6f88（3）、auto-ui 8e2e3d3f（13）、auto-man 1d8ed13c（5）。保留旧改动和在途材料供后续接续，未清空工作树。
