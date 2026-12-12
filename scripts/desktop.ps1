@@ -128,7 +128,7 @@ function Invoke-DesktopMain {
         $env:AUTO_BIN = $cli
         $env:AUTO_UI_TOOL_BIN = $tool
         $env:AUTO_OS_ROOT = $os
-        if (-not $env:AUTO_DESKTOP_RQHOST) { $env:AUTO_DESKTOP_RQHOST = '1' }
+        if (-not $env:AUTO_DESKTOP_RQHOST) { $env:AUTO_DESKTOP_RQHOST = if ($Track -eq 'iced') { '0' } else { '1' } }
         if (-not $env:AUTO_MPV_LIB) {
             $mpv = Join-Path $parent 'tools/mpv/libmpv-2.dll'
             if (Test-Path -LiteralPath $mpv -PathType Leaf) { $env:AUTO_MPV_LIB = $mpv }

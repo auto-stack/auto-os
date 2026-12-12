@@ -359,6 +359,9 @@ widget Desktop {
                                         // 秒关（菜单项不可达，用户实测）。
                                         popover (open: (.dock_hover == w.wid && .win_menu == "") || .win_menu == w.wid, placement: "top", ondismiss: .WinMenuClose, class: "p-1 border rounded bg-card") {
                                             button (icon: w.icon, variant: "ghost") {
+                                                // The compiled button requires a primary action even when
+                                                // the outer mouse-area handles an open preview.
+                                                onclick: .IconClick(w.wid)
                                                 oncontextmenu.prevent: .WinMenu(w.wid)
                                                 style: if w.focused == "1" {
                                                     "h-11 w-11 px-0 text-4xl rounded-xl bg-white/50 text-foreground hover:bg-white/50"

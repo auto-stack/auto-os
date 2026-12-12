@@ -235,6 +235,7 @@ impl Drop for FakeHealthDaemon {
 }
 
 struct RunOptions<'a> {
+    native_windows: bool,
     launch: &'a str,
     activate: Option<&'a str>,
     close: Option<&'a str>,
@@ -269,6 +270,9 @@ fn run_desktop(root: &Path, evidence: &Path, opts: &RunOptions<'_>) -> std::proc
         None => {
             cmd.env_remove("AUTO_OS_ACE_CANDIDATE_MANIFEST");
         }
+    }
+    if opts.native_windows {
+        cmd.arg("--native-windows");
     }
     cmd.arg("--apps-dir")
         .arg(root.join("apps"))
@@ -326,6 +330,7 @@ fn p064_real_desktop_two_ace_apps_dock_isolate_close_reclaim() {
         &root,
         &evidence_path,
         &RunOptions {
+            native_windows: true,
             launch: "ace-hello,ace-counter",
             activate: Some("ace-hello"),
             close: Some("ace-hello"),
@@ -406,7 +411,7 @@ fn p064_real_desktop_two_ace_apps_dock_isolate_close_reclaim() {
 
 /// 真实产品 App host fixture（§5 HOST）：真实产品 App `011-calculator`（多单元
 /// `prog_util.at` + `vendor/themes` + `vendor/stylekit`）经 `launch:"ace"`
-/// 在真实桌面收编、单实例聚焦并经 `WM_CLOSE` 关闭回收，邻近 `ace-hello` 不受影响。
+/// 在共享桌面收编、单实例聚焦并经 RQ 关闭回收，邻近 `ace-hello` 不受影响。
 #[test]
 fn p064_real_desktop_product_app_calculator_fixture() {
     if !gated() {
@@ -419,6 +424,7 @@ fn p064_real_desktop_product_app_calculator_fixture() {
         &root,
         &evidence_path,
         &RunOptions {
+            native_windows: false,
             launch: "011-calculator,ace-hello",
             activate: Some("011-calculator"),
             close: Some("011-calculator"),
@@ -450,7 +456,15 @@ fn p064_real_desktop_product_app_calculator_fixture() {
     assert!(health.contains("registry=2"), "registry line: {health}");
     assert_eq!(ev["pass"], true, "{ev}");
     assert_eq!(ev["all_docked"], true, "{ev}");
-    assert_eq!(ev["isolated_processes_windows_slots"], true, "{ev}");
+    assert_eq!(ev["shared_desktop_rq"], true, "{ev}");
+    assert_eq!(ev["desktop_titled_windows"], 1, "{ev}");
+    assert_eq!(ev["apps_with_visible_windows"], 0, "{ev}");
+    let apps = ev["docked"].as_array().unwrap();
+    assert_eq!(apps.len(), 2);
+    assert!(apps.iter().all(|r| r["hwnd"].is_null() && r["rq_surface"].is_u64()));
+    for field in ["pid", "slot", "rq_surface"] {
+        assert_ne!(apps[0][field], apps[1][field], "{ev}");
+    }
     assert_eq!(ev["activate_ok"], true, "{ev}");
     assert_eq!(ev["activate"]["same_instance"], true, "{ev}");
     assert_eq!(ev["close_reclaim_ok"], true, "{ev}");
@@ -490,6 +504,7 @@ fn p064_real_desktop_tampered_candidate_is_refused() {
         &root,
         &evidence_path,
         &RunOptions {
+            native_windows: false,
             launch: "ace-hello",
             activate: None,
             close: None,
@@ -534,6 +549,7 @@ fn p064_real_desktop_invalid_engine_is_refused() {
         &root,
         &evidence_path,
         &RunOptions {
+            native_windows: false,
             launch: "ace-hello",
             activate: None,
             close: None,
@@ -584,7 +600,7 @@ fn p064_real_desktop_candidate_script_rqhost_and_daemon() {
     let group = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
 
     let ps_cmd = format!(
-        "& '{}' -Track iced -CandidateDir '{}' -ExtraArgs @('--ace-launch','ace-hello,ace-counter','--ace-probe-close','ace-hello','--ace-probe-reopen','--ace-evidence','{}','--ace-probe-timeout-ms','45000')",
+        "& '{}' -Track iced -CandidateDir '{}' -ExtraArgs @('--native-windows','--ace-launch','ace-hello,ace-counter','--ace-probe-close','ace-hello','--ace-probe-reopen','--ace-evidence','{}','--ace-probe-timeout-ms','45000')",
         script.display().to_string().replace('\'', "''"),
         bin.display().to_string().replace('\'', "''"),
         evidence_path.display().to_string().replace('\'', "''"),

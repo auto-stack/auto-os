@@ -148,6 +148,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut opts = DesktopOptions {
         fullscreen,
         apps_dir: Some(apps_dir),
+        native_windows: !cfg!(windows) || args.iter().any(|a| a == "--native-windows"),
         hole_mode: std::env::var("AUTO_DESKTOP_HOLE").as_deref() == Ok("1"),
         ..Default::default()
     };
@@ -174,6 +175,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .unwrap_or_else(|| "invalid".to_string())
             });
         ace_host::Probe::start(ace_host::ProbeOptions {
+            native_windows: opts.native_windows,
             expect: ace_ids,
             activate: ace_host::flag_value(&args, "--ace-probe-activate"),
             close: ace_host::flag_value(&args, "--ace-probe-close"),

@@ -69,7 +69,11 @@ desktop_main() (
   if [[ "$track" = vue && ! -d "$lang_root/examples/desktop-host" ]]; then desktop_fail 'Vue desktop requires the language examples/desktop-host project'; fi
   local cli="$bin/auto$suffix" tool="$bin/auto-ui-tool$suffix" file
   export AUTO_BIN="$cli" AUTO_UI_TOOL_BIN="$tool" AUTO_OS_ROOT="$(desktop_win_path "$os")"
-  export AUTO_DESKTOP_RQHOST="${AUTO_DESKTOP_RQHOST:-1}"
+  if [[ "$track" == iced && "$suffix" == .exe ]]; then
+    export AUTO_DESKTOP_RQHOST="${AUTO_DESKTOP_RQHOST:-0}"
+  else
+    export AUTO_DESKTOP_RQHOST="${AUTO_DESKTOP_RQHOST:-1}"
+  fi
   if [[ -z "${AUTO_MPV_LIB:-}" && -f "$parent/tools/mpv/libmpv-2.dll" ]]; then export AUTO_MPV_LIB="$(desktop_win_path "$parent/tools/mpv/libmpv-2.dll")"; fi
   # Keep the prior shell desktop storage location; never overwrite explicit isolation.
   export AUTO_VM_STORAGE_FILE="${AUTO_VM_STORAGE_FILE:-$(desktop_win_path "$HOME/.config/autoos/desktop-storage.json")}"

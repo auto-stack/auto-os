@@ -1,7 +1,7 @@
 //! PLAN-064 B-HOST-I：桌面 ACE 派发的宿主侧——启动与授权边界。
 //!
-//! 分工：会话与窗口管理归 auto-ui（`launch:"ace"` → 派发臂 → 按 pid 收编为
-//! 原生槽位）；本模块决定**用哪个二进制、什么参数、什么环境**拉起 App，并
+//! 分工：会话与窗口管理归 auto-ui（`launch:"ace"` → 派发臂 →
+//! 桌面 RQ 逻辑窗口，显式原生模式按 PID 定位）；本模块决定**用哪个二进制、什么参数、什么环境**拉起 App，并
 //! 在每次启动前核候选身份。ACE 引擎在子进程（`auto-ui-tool --internal-vm-exec-ace`
 //! + `AUTO_UI_ENGINE=ace`）里运行 App 的真实源；宿主不经手 App 语义。
 //!
@@ -17,6 +17,7 @@
 //! ```text
 //! ui-desktop --ace-stamp-candidate [dir]      写候选身份清单（构建后调用）
 //! ui-desktop --ace-launch <id[,id]> [探针选项] 真实桌面开机启动 ACE App
+//!   --native-windows          Windows 原生窗口对照，默认共用桌面输出
 //!   --ace-engine <ace|a2r|ac>  显式选择 ACE 引擎车道（覆盖 AUTO_OS_ACE_ENGINE；缺省 ace）
 //!   --ace-probe-activate <id>  收编后再次请求启动该 App（稳定 ID 单实例聚焦取证）
 //!   --ace-probe-close <id>     收编后关闭该 App（关闭回收取证）
@@ -233,7 +234,11 @@ impl AceHost {
         cmd.env("AUTO_UI_IN_DESKTOP", "1")
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null());
+            .stderr(if std::env::var_os("AUTO_OUTPROC_STDERR").is_some() {
+                std::process::Stdio::inherit()
+            } else {
+                std::process::Stdio::null()
+            });
         // 工具是控制台程序：无控制台窗口拉起（可见控制台会被会话按 pid
         // 误认成 App 窗口）。
         #[cfg(windows)]
@@ -321,6 +326,7 @@ pub fn finish_probe(probe: Option<&Probe>, args: &[String]) -> Result<(), std::i
 
 #[derive(Clone, Debug)]
 pub struct ProbeOptions {
+    pub native_windows: bool,
     pub expect: Vec<String>,
     pub activate: Option<String>,
     pub close: Option<String>,
@@ -352,6 +358,7 @@ fn snapshot(ids: &[String]) -> serde_json::Value {
                 "pid": r.map(|r| r.pid),
                 "slot": r.and_then(|r| r.slot),
                 "hwnd": r.and_then(|r| r.hwnd),
+                "rq_surface": r.and_then(|r| r.rq_surface),
                 "generation": r.map(|r| r.generation),
                 "activations": r.map(|r| r.activations),
                 "daemon_url": r.and_then(|r| r.daemon_url.clone()),
@@ -383,16 +390,38 @@ pub fn run_probe(opts: &ProbeOptions) -> serde_json::Value {
     let live: Vec<_> = ids.iter().filter_map(|id| docked(id)).collect();
     let distinct = |f: &dyn Fn(&auto_ui_runtime::ui::session::AceAppRecord) -> u64| {
         let values: Vec<u64> = live.iter().map(f).collect();
-        values.len() >= 2
+        !values.is_empty()
+            && (values.len() >= 2 || !opts.native_windows)
             && values
                 .iter()
                 .enumerate()
                 .all(|(i, v)| !values[..i].contains(v))
     };
+    let desktop_pid = std::process::id();
+    let visible = auto_ui_runtime::ui::native_dock::win32::list_top_level_windows();
+    let desktop_windows = visible
+        .iter()
+        .filter(|(_, pid, _)| *pid == desktop_pid)
+        .count();
+    let app_windows = live
+        .iter()
+        .filter(|app| {
+            auto_ui_runtime::ui::native_dock::win32::find_top_level_by_pid(app.pid).is_some()
+        })
+        .count();
     let isolated = all_docked
         && distinct(&|r| r.pid as u64)
         && distinct(&|r| r.slot.unwrap_or(0))
-        && distinct(&|r| r.hwnd.unwrap_or(0) as u64);
+        && if opts.native_windows {
+            live.iter().all(|r| r.hwnd.is_some()) && distinct(&|r| r.hwnd.unwrap_or(0) as u64)
+        } else {
+            desktop_windows == 1
+                && app_windows == 0
+                && live
+                    .iter()
+                    .all(|r| r.hwnd.is_none() && r.rq_surface.is_some())
+                && distinct(&|r| r.rq_surface.unwrap_or_default())
+        };
 
     // 可选阶段 1：稳定 ID 单实例激活——同 id 再次 LaunchApp 不重孵第二进程，
     // 保持原 pid/slot/hwnd 且 activations 递增。
@@ -409,7 +438,10 @@ pub fn run_probe(opts: &ProbeOptions) -> serde_json::Value {
                 .filter(|r| r.app == act_id && r.state == AceAppState::Docked)
                 .count();
             let same_instance = after.as_ref().is_some_and(|a| {
-                a.pid == before.pid && a.slot == before.slot && a.hwnd == before.hwnd
+                a.pid == before.pid
+                    && a.slot == before.slot
+                    && a.hwnd == before.hwnd
+                    && a.rq_surface == before.rq_surface
             });
             activate_ok = bumped && same_instance && docked_count == 1;
             activate = serde_json::json!({
@@ -451,12 +483,19 @@ pub fn run_probe(opts: &ProbeOptions) -> serde_json::Value {
             };
             let others_before = others_unchanged();
             #[cfg(windows)]
-            let sent = auto_ui_runtime::ui::native_dock::win32::request_close(
-                auto_ui_runtime::ui::native_dock::NativeHwnd(target.hwnd.unwrap_or(0)),
-            )
-            .is_ok();
+            let sent = target.hwnd.is_some()
+                && auto_ui_runtime::ui::native_dock::win32::request_close(
+                    auto_ui_runtime::ui::native_dock::NativeHwnd(target.hwnd.unwrap_or(0)),
+                )
+                .is_ok();
             #[cfg(not(windows))]
             let sent = false;
+            let sent = if let (None, Some(slot)) = (target.hwnd, target.slot) {
+                auto_ui_runtime::ui::session::request_ace_close(slot);
+                true
+            } else {
+                sent
+            };
             let closed_pid = target.pid;
             let reclaimed = wait_for(&|| {
                 records().iter().any(|r| {
@@ -469,7 +508,8 @@ pub fn run_probe(opts: &ProbeOptions) -> serde_json::Value {
             close = serde_json::json!({
                 "app": close_id,
                 "closed_pid": closed_pid,
-                "wm_close_sent": sent,
+                "wm_close_sent": sent && target.hwnd.is_some(),
+                "rq_close_sent": sent && target.hwnd.is_none(),
                 "reclaimed": reclaimed,
                 "others_still_docked_before": others_before,
                 "others_still_docked_after": others_after,
@@ -497,7 +537,18 @@ pub fn run_probe(opts: &ProbeOptions) -> serde_json::Value {
                 });
                 let distinct_from_old = after.as_ref().is_some_and(|a| {
                     a.pid != prev.pid
-                        && a.hwnd != prev.hwnd
+                        && a.slot != prev.slot
+                        && (if opts.native_windows {
+                            a.hwnd != prev.hwnd
+                        } else {
+                            a.hwnd.is_none()
+                                && a.rq_surface.is_some()
+                                && a.rq_surface != prev.rq_surface
+                                && auto_ui_runtime::ui::native_dock::win32::find_top_level_by_pid(
+                                    a.pid,
+                                )
+                                .is_none()
+                        })
                         && a.generation > prev.generation
                         && a.app == close_id
                 });
@@ -510,6 +561,7 @@ pub fn run_probe(opts: &ProbeOptions) -> serde_json::Value {
                     "new_pid": after.as_ref().map(|a| a.pid),
                     "new_slot": after.as_ref().and_then(|a| a.slot),
                     "new_hwnd": after.as_ref().and_then(|a| a.hwnd),
+                    "new_rq_surface": after.as_ref().and_then(|a| a.rq_surface),
                     "new_generation": after.as_ref().map(|a| a.generation),
                     "new_daemon_url": after.as_ref().and_then(|a| a.daemon_url.clone()),
                     "others_still_docked_after": others_unchanged,
@@ -530,12 +582,16 @@ pub fn run_probe(opts: &ProbeOptions) -> serde_json::Value {
     let expected_close = opts.close.is_some();
     let expected_reopen = opts.reopen;
     serde_json::json!({
-        "plan": "PLAN-064/B-HOST-I",
+        "plan": if opts.native_windows { "PLAN-064/B-HOST-I" } else { "PLAN-075" },
         "engine": opts.engine,
         "boot_launch": ids,
         "all_docked": all_docked,
         "docked": phase_docked,
-        "isolated_processes_windows_slots": isolated,
+        "isolated_processes_windows_slots": opts.native_windows && isolated,
+        "shared_desktop_rq": !opts.native_windows && isolated,
+        "desktop_pid": desktop_pid,
+        "desktop_titled_windows": desktop_windows,
+        "apps_with_visible_windows": app_windows,
         "activate": activate,
         "activate_ok": activate_ok,
         "close": close,
