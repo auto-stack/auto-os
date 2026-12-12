@@ -1,13 +1,13 @@
 ---
 plan_id: PLAN-075
-status: executing
+status: execution_done
 feature_name: ACE／AGE 桌面单窗口共享合成
 author: [Codex]
 created_at: 2026-11-24
 updated_at: 2026-12-13
 plan_revision: 5
 depends_on: [PLAN-064]
-current_step: 3
+current_step: 4
 total_steps: 6
 supersedes_spec_components: [docs/specs/shell/rqhost-assembly-and-fidelity.md, docs/specs/shell/desktop-app-launch.md]
 new_spec_components: []
@@ -118,7 +118,7 @@ V-04 增补。记录从创建宿主到全员首个有效 DisplayList 以及其�
 
 - [x] T-01 核验发布基线与实现差额
   - owner_stage 为 work。核 OS064／AGE R1／发布记录，冻结入口、版本、样本和基线。核 OS `host/desktop/src/{main,private_rqhost}.rs` 与 UI 的桌面 broker、replay 和实际 output。若现有生产路径已经满足某项，附运行证据并复用。关联 AC-01～03。
-- [ ] T-02 收敛桌面共享呈现
+- [x] T-02 收敛桌面共享呈现
   - owner_stage 为 work。按 T-01 结果复用单窗口会话，处理默认路由、共享 wgpu 和显式独立入口。运行 V-01 并核实际设备、输出和 App 身份。关联 AC-01。
 - [x] T-03 实现并验证窗口可见性
   - owner_stage 为 work。在桌面场景／宿主重放边界实现缺失的遮挡、变更及露出处理。执行 V-02，补充必要的负控和像素对照。关联 AC-02。
@@ -252,6 +252,8 @@ Windows x64、RTX 4060 Ti、DX12，输出 2700×1800，缩放 225%。release075-
 新增 10 项均低于 10 秒。rq_wire_child_body 直接调用无子进程环境时只作辅助入口，实际跨进程断言由父用例执行。子模块健康检查主检出 6.778 秒，16 项 Git 指针漂移，缺失 pac.at 为 0，原状保留。按交付 Git 对象和嵌套依赖在独立目录检出，health5.py frozen5 155cb641 准备 13.427 秒，check-app-submodules.ps1 -OsRoot 指向该固定检出，28 项齐全，6.079 秒通过。工作验收 AC-01～03 完成，T-05 核对代码、SD-01／02 与上述测量边界，T-06 负责合入、归档和清理。
 
 2026-12-13 · `stage: review` · r5 · final · `outcome: needs_fix`。受审 OS 9b049e2、UI 87195728、Web 727e112。[正式复审](../reviews/plan-075-review.md) 文档提交 7aa6136。F-01 复现非 Windows PowerShell 的 iced 启动器默认误关私有宿主，重开 T-02／AC-01 的兼容边界，AC-04 待复核。保留 Windows V-01 和 AC-02／03 实测。下一步修复平台条件，回放默认值及显式覆盖后交 T-05。
+
+2026-12-13 · stage work · r5 · F-01 修复。恢复 T-02 与 AC-01。scripts/desktop.ps1 复用现有 Win32NT 判定得到的 .exe 后缀，只有 Windows iced 且未配置时将 AUTO_DESKTOP_RQHOST 设为 0。两条脚本的显式配置优先；其他轨道默认 1。提取实际 PowerShell 分支，以空／.exe、iced／vue、未设／0／1 交叉验证。修复前 0.04964 s 内 12 项有一项错误，修复后 0.05998 s 全部通过。这是非 Windows 分支模拟，未实启 Linux。复跑 python -B scripts/tests/test_desktop_launcher.py -v --durations 0，限定 DesktopLauncher 的 test_candidate_iced_needs_no_source_or_cargo、test_iced_respects_explicit_rqhost、test_vue_project_and_environment。临时副本三项分别为 0.628、0.688、1.748 s，正式工作树分别为 2.584、2.791、5.474 s，均通过。每项覆盖 pwsh 与 Git Bash，使用受控进程夹具，无真实构建。新增显式覆盖用例，另两项增强现有断言。本轮仅改脚本与测试，保留 r5b Windows 运行实证与首轮复审记录。待 T-05 复验。
 
 ## 10. 待澄清事项
 

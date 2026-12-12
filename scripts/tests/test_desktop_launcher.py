@@ -53,7 +53,7 @@ FIXTURE = r'''
 import json, os, sys
 from pathlib import Path
 kind=sys.argv[1]
-record={'kind':kind,'cwd':os.getcwd(),'args':sys.argv[2:],'tool':os.environ.get('AUTO_UI_TOOL_BIN'),'cli':os.environ.get('AUTO_BIN'),'os':os.environ.get('AUTO_OS_ROOT'),'mpv':os.environ.get('AUTO_MPV_LIB'),'extra':os.environ.get('AUTO_DESKTOP_APPS_EXTRA')}
+record={'kind':kind,'rqhost':os.environ.get('AUTO_DESKTOP_RQHOST'),'cwd':os.getcwd(),'args':sys.argv[2:],'tool':os.environ.get('AUTO_UI_TOOL_BIN'),'cli':os.environ.get('AUTO_BIN'),'os':os.environ.get('AUTO_OS_ROOT'),'mpv':os.environ.get('AUTO_MPV_LIB'),'extra':os.environ.get('AUTO_DESKTOP_APPS_EXTRA')}
 with open(os.environ['TRACE'],'a',encoding='utf-8') as f:f.write(json.dumps(record,ensure_ascii=False)+'\n')
 if kind=='cargo':
     root,target=sys.argv[2:4];args=sys.argv[4:]
@@ -79,7 +79,7 @@ class DesktopLauncher(unittest.TestCase):
         self.trace=self.root/'trace.jsonl';self.fixture=self.root/'fixture.py';self.fixture.write_text(FIXTURE)
         self.ps=self.root/'harness.ps1';self.ps.write_text(PS_HARNESS);self.sh=self.root/'harness.sh';self.sh.write_text(BASH_HARNESS)
         self.env=os.environ.copy()
-        for k in ['AUTO_LANG_ROOT','AUTO_UI_ROOT','AUTO_MAN_ROOT','AUTO_DESKTOP_BUILD_ROOT','CARGO_TARGET_DIR']:self.env.pop(k,None)
+        for k in ['AUTO_LANG_ROOT','AUTO_UI_ROOT','AUTO_MAN_ROOT','AUTO_DESKTOP_BUILD_ROOT','CARGO_TARGET_DIR','AUTO_DESKTOP_RQHOST']:self.env.pop(k,None)
         self.env.update(DESKTOP_OS_ROOT=str(self.osroot),TRACE=str(self.trace),DESKTOP_FIXTURE=str(self.fixture),DESKTOP_PYTHON=sys.executable,AUTO_UI_TOOL_BIN='previous-tool',AUTO_BIN='previous-cli',AUTO_DESKTOP_APPS_EXTRA='previous-extra',AUTO_MPV_LIB='explicit-mpv',CARGO_TARGET_DIR='previous-target')
         self.suffix='.exe' if os.name=='nt' else ''
 
@@ -166,6 +166,17 @@ class DesktopLauncher(unittest.TestCase):
                 r,e=self.run_launcher(engine,Track='iced',CandidateDir=str(bundle));self.assertEqual(r.returncode,0,r.stdout+r.stderr)
                 self.assertEqual([x['kind'] for x in e],['launch']);self.assertEqual(Path(e[0]['tool']),bundle/('auto-ui-tool'+self.suffix))
                 self.assertEqual(Path(e[0]['cli']),bundle/('auto'+self.suffix))
+                self.assertEqual(e[0]['rqhost'], '0' if self.suffix == '.exe' else '1')
+
+    def test_iced_respects_explicit_rqhost(self):
+        bundle = self.root/'candidate'
+        self.artifacts(bundle)
+        self.env['AUTO_DESKTOP_RQHOST'] = '1' if self.suffix else '0'
+        for engine in ('ps', 'bash'):
+            with self.subTest(engine=engine):
+                r, events = self.run_launcher(engine, Track='iced', CandidateDir=str(bundle))
+                self.assertEqual(r.returncode, 0, r.stdout+r.stderr)
+                self.assertEqual(events[-1]['rqhost'], self.env['AUTO_DESKTOP_RQHOST'])
 
     def test_candidate_missing_tool_has_no_fallback(self):
         bundle=self.root/'candidate';self.artifacts(bundle);(bundle/('auto-ui-tool'+self.suffix)).unlink()
@@ -177,6 +188,7 @@ class DesktopLauncher(unittest.TestCase):
         for engine in ('ps','bash'):
             with self.subTest(engine=engine):
                 r,e=self.run_launcher(engine);self.assertEqual(r.returncode,0,r.stdout+r.stderr);self.assertEqual(len(e),3)
+                self.assertEqual(e[-1]['rqhost'], '1')
                 self.assertEqual(e[-1]['args'][1:],['run','--desktop']);self.assertEqual(Path(e[-1]['cwd']),self.root/'auto-lang/examples/desktop-host');self.assertIsNone(e[-1]['extra'])
                 self.assertEqual(Path(e[-1]['cli']),Path(e[-1]['args'][0]))
 
