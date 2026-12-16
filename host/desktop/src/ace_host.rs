@@ -862,4 +862,364 @@ mod tests {
         assert!(err.contains("候选产物缺失"), "{err}");
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    fn make_elf64_x86_64_stub(extra: &[u8]) -> Vec<u8> {
+        let mut bytes = vec![0u8; 64 + extra.len()];
+        bytes[0..4].copy_from_slice(&[0x7f, b'E', b'L', b'F']);
+        bytes[4] = 2; // ELFCLASS64
+        bytes[5] = 1; // ELFDATA2LSB
+        bytes[6] = 1; // EV_CURRENT
+        bytes[16..18].copy_from_slice(&3u16.to_le_bytes()); // ET_DYN (PIE)
+        bytes[18..20].copy_from_slice(&0x003eu16.to_le_bytes()); // EM_X86_64
+        bytes[64..].copy_from_slice(extra);
+        bytes
+    }
+
+    fn write_synthetic_pkg(
+        pkg_dir: &Path,
+        release_path: &Path,
+        app_id: &str,
+        services: &[&str],
+    ) -> crate::linux_pkg::ReleaseIdentity {
+        let bin_dir = pkg_dir.join("bin");
+        let desk_dir = pkg_dir.join("share").join("applications");
+        std::fs::create_dir_all(&bin_dir).unwrap();
+        std::fs::create_dir_all(&desk_dir).unwrap();
+
+        let bin_name = crate::linux_pkg::bin_name_for_app(app_id);
+        let entry_rel = format!("bin/{bin_name}");
+        let elf_path = bin_dir.join(&bin_name);
+        let elf_bytes = make_elf64_x86_64_stub(app_id.as_bytes());
+        std::fs::write(&elf_path, &elf_bytes).unwrap();
+        let elf_sha256 = crate::linux_pkg::sha256_hex(&elf_bytes);
+        let source_sha256 = crate::linux_pkg::sha256_hex(format!("src-{app_id}").as_bytes());
+
+        std::fs::write(
+            desk_dir.join(format!("{bin_name}.desktop")),
+            format!(
+                "[Desktop Entry]\nType=Application\nVersion=1.0\nName={app_id}\nExec={bin_name}\nTerminal=false\nX-AutoOS-AppId={app_id}\nX-AutoOS-Engine=a2r\n"
+            ),
+        )
+        .unwrap();
+
+        let svc_vec: Vec<String> = services.iter().map(|s| (*s).to_string()).collect();
+        let render_modes = vec!["independent".to_string(), "rq".to_string()];
+        let manifest = crate::linux_pkg::LinuxPackageManifest {
+            schema: crate::linux_pkg::PACKAGE_SCHEMA.to_string(),
+            app_id: app_id.to_string(),
+            engine: crate::linux_pkg::REQUIRED_ENGINE.to_string(),
+            entry: entry_rel.clone(),
+            arch: crate::linux_pkg::REQUIRED_ARCH.to_string(),
+            abi: crate::linux_pkg::REQUIRED_ABI.to_string(),
+            render_modes: render_modes.clone(),
+            services: svc_vec.clone(),
+            source_sha256: source_sha256.clone(),
+            elf_sha256: elf_sha256.clone(),
+        };
+        let manifest_bytes = manifest.to_json_pretty_bytes();
+        let manifest_sha256 = crate::linux_pkg::sha256_hex(&manifest_bytes);
+        std::fs::write(pkg_dir.join(crate::linux_pkg::MANIFEST_FILE), &manifest_bytes).unwrap();
+
+        let release = crate::linux_pkg::ReleaseIdentity {
+            schema: crate::linux_pkg::RELEASE_SCHEMA.to_string(),
+            app_id: app_id.to_string(),
+            manifest_sha256,
+            source_sha256,
+            elf_sha256,
+            entry: entry_rel,
+            arch: crate::linux_pkg::REQUIRED_ARCH.to_string(),
+            abi: crate::linux_pkg::REQUIRED_ABI.to_string(),
+            render_modes,
+            services: svc_vec,
+            signature_status: "digest-only-unsigned-m3-w2".to_string(),
+        };
+        std::fs::write(release_path, release.to_json_pretty_bytes()).unwrap();
+        release
+    }
+
+    fn zero_exit_status() -> std::process::ExitStatus {
+        #[cfg(windows)]
+        {
+            std::process::Command::new("cmd")
+                .args(["/C", "exit", "0"])
+                .status()
+                .expect("cmd exit 0")
+        }
+        #[cfg(not(windows))]
+        {
+            std::process::Command::new("true")
+                .status()
+                .expect("true exit 0")
+        }
+    }
+
+    #[test]
+    fn p099_linux_pkg_valid_launch_menu_and_xdg_notes_mapping() {
+        let dir = scratch("p099-valid");
+        let root = dir.join("pkgs");
+        let cfg_home = dir.join("xdg-cfg");
+        let data_home = dir.join("xdg-data");
+        let _guard = EnvGuard::acquire(&[
+            ("XDG_CONFIG_HOME", Some(cfg_home.as_os_str())),
+            ("XDG_DATA_HOME", Some(data_home.as_os_str())),
+            (crate::linux_pkg::ENV_PACKAGES_ROOT, None),
+            (crate::linux_pkg::ENV_RELEASE_MANIFEST, None),
+        ]);
+
+        let pkg_dir = root.join("counter");
+        let release_path = dir.join("counter.release.json");
+        write_synthetic_pkg(&pkg_dir, &release_path, "counter", &[]);
+
+        for mode in ["independent", "rq"] {
+            let mut spawns = 0usize;
+            let cfg = crate::linux_pkg::LaunchConfig {
+                app_id: "counter".to_string(),
+                render_mode: mode.to_string(),
+                package_roots: vec![root.clone()],
+                release_manifest: Some(release_path.clone()),
+                available_services: std::collections::BTreeMap::new(),
+                current_exe: None,
+                verify_only: false,
+                extra_args: Vec::new(),
+            };
+            let status = crate::linux_pkg::verify_and_launch_with(&cfg, |plan, cmd| {
+                spawns += 1;
+                assert_eq!(plan.app_id, "counter");
+                assert_eq!(plan.render_mode, mode);
+                assert_eq!(plan.entry_path, pkg_dir.join("bin/autonix-counter"));
+                assert_eq!(plan.config_dir, cfg_home.join("autoos").join("counter"));
+                assert_eq!(plan.data_dir, data_home.join("autoos").join("counter"));
+                assert_eq!(cmd.get_program(), pkg_dir.join("bin/autonix-counter").as_os_str());
+                let argv: Vec<String> = cmd
+                    .get_args()
+                    .map(|a| a.to_string_lossy().into_owned())
+                    .collect();
+                assert_eq!(argv, vec!["--render-mode", mode]);
+                Ok(zero_exit_status())
+            })
+            .unwrap();
+            assert!(status.success());
+            assert_eq!(spawns, 1);
+        }
+
+        // `015-notes` keeps legacy `notes` XDG leaf per PLAN-099 §5.1.
+        let (notes_cfg, notes_data) = crate::linux_pkg::resolve_xdg_app_dirs("015-notes").unwrap();
+        assert_eq!(notes_cfg, cfg_home.join("autoos").join("notes"));
+        assert_eq!(notes_data, data_home.join("autoos").join("notes"));
+
+        // Menu desktop entry routes through ui-desktop --launch-installed.
+        let desktop_txt = crate::linux_pkg::render_launcher_desktop_entry(
+            Path::new("/usr/bin/ui-desktop"),
+            "counter",
+            "rq",
+            Some(Path::new("/usr/share/autoos/packages")),
+            Some(Path::new("/etc/autoos/releases/counter.release.json")),
+        )
+        .unwrap();
+        assert!(desktop_txt.contains(
+            "Exec=/usr/bin/ui-desktop --launch-installed counter --render-mode rq --packages-root /usr/share/autoos/packages --release-manifest /etc/autoos/releases/counter.release.json"
+        ));
+        assert!(desktop_txt.contains("X-AutoOS-AppId=counter"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn p099_linux_pkg_rejects_duplicates_services_modes_and_self_recursion_before_spawn() {
+        let dir = scratch("p099-negatives");
+        let root_a = dir.join("root-a");
+        let root_b = dir.join("root-b");
+        let cfg_home = dir.join("xdg-cfg");
+        let data_home = dir.join("xdg-data");
+        let _guard = EnvGuard::acquire(&[
+            ("XDG_CONFIG_HOME", Some(cfg_home.as_os_str())),
+            ("XDG_DATA_HOME", Some(data_home.as_os_str())),
+        ]);
+
+        let pkg_a = root_a.join("counter");
+        let pkg_b = root_b.join("counter");
+        let release_path = dir.join("counter.release.json");
+        write_synthetic_pkg(&pkg_a, &release_path, "counter", &[]);
+        write_synthetic_pkg(&pkg_b, &release_path, "counter", &[]);
+
+        // Duplicate app_id across roots -> refused before spawn.
+        let mut spawns = 0usize;
+        let dup_cfg = crate::linux_pkg::LaunchConfig {
+            app_id: "counter".to_string(),
+            render_mode: "independent".to_string(),
+            package_roots: vec![root_a.clone(), root_b.clone()],
+            release_manifest: Some(release_path.clone()),
+            available_services: std::collections::BTreeMap::new(),
+            current_exe: None,
+            verify_only: false,
+            extra_args: Vec::new(),
+        };
+        let err = crate::linux_pkg::verify_and_launch_with(&dup_cfg, |_, _| {
+            spawns += 1;
+            Ok(zero_exit_status())
+        })
+        .unwrap_err();
+        assert_eq!(spawns, 0);
+        assert!(err.contains("duplicate packages"), "{err}");
+
+        // Unknown render mode -> refused before spawn.
+        let bad_mode_cfg = crate::linux_pkg::LaunchConfig {
+            render_mode: "wayland-hack".to_string(),
+            package_roots: vec![root_a.clone()],
+            ..dup_cfg.clone()
+        };
+        let err = crate::linux_pkg::verify_and_launch_with(&bad_mode_cfg, |_, _| {
+            spawns += 1;
+            Ok(zero_exit_status())
+        })
+        .unwrap_err();
+        assert_eq!(spawns, 0);
+        assert!(err.contains("unsupported render_mode"), "{err}");
+
+        // Required service missing provider -> refused before spawn.
+        let svc_root = dir.join("svc-root");
+        let svc_pkg = svc_root.join("service-counter");
+        let svc_release = dir.join("service-counter.release.json");
+        write_synthetic_pkg(&svc_pkg, &svc_release, "service-counter", &["counter-api"]);
+        let svc_cfg = crate::linux_pkg::LaunchConfig {
+            app_id: "service-counter".to_string(),
+            render_mode: "independent".to_string(),
+            package_roots: vec![svc_root],
+            release_manifest: Some(svc_release),
+            available_services: std::collections::BTreeMap::new(),
+            current_exe: None,
+            verify_only: false,
+            extra_args: Vec::new(),
+        };
+        let err = crate::linux_pkg::verify_and_launch_with(&svc_cfg, |_, _| {
+            spawns += 1;
+            Ok(zero_exit_status())
+        })
+        .unwrap_err();
+        assert_eq!(spawns, 0);
+        assert!(err.contains("has no bound provider"), "{err}");
+
+        // Binding the required service unblocks verification.
+        let mut avail = std::collections::BTreeMap::new();
+        avail.insert(
+            "counter-api".to_string(),
+            "http://127.0.0.1:18080".to_string(),
+        );
+        let svc_ok_cfg = crate::linux_pkg::LaunchConfig {
+            available_services: avail,
+            ..svc_cfg
+        };
+        crate::linux_pkg::resolve_and_verify(&svc_ok_cfg).unwrap();
+
+        // Self-recursion guard: entry matching current_exe is refused.
+        let entry_path = pkg_a.join("bin/autonix-counter");
+        let self_cfg = crate::linux_pkg::LaunchConfig {
+            package_roots: vec![root_a],
+            current_exe: Some(entry_path),
+            ..dup_cfg
+        };
+        let err = crate::linux_pkg::verify_and_launch_with(&self_cfg, |_, _| {
+            spawns += 1;
+            Ok(zero_exit_status())
+        })
+        .unwrap_err();
+        assert_eq!(spawns, 0);
+        assert!(err.contains("self-recursion"), "{err}");
+
+        // CLI argument validation before spawn.
+        assert!(crate::linux_pkg::parse_launch_cli(&[
+            "ui-desktop".to_string(),
+            "--launch-installed".to_string(),
+            "../evil".to_string(),
+        ])
+        .is_err());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn p099_linux_pkg_matches_real_b03_counter_and_all_10_mutations() {
+        let b03_root = PathBuf::from("D:/autostack/plan-artifacts/plan-251/auto-ui");
+        if !b03_root.join("out/counter").is_dir() {
+            if std::env::var_os("AUTO_OS_PLAN099_REQUIRE_B03").is_some() {
+                panic!("missing B03 real artifacts under {}", b03_root.display());
+            }
+            return;
+        }
+        let dir = scratch("p099-b03");
+        let cfg_home = dir.join("xdg-cfg");
+        let data_home = dir.join("xdg-data");
+        let _guard = EnvGuard::acquire(&[
+            ("XDG_CONFIG_HOME", Some(cfg_home.as_os_str())),
+            ("XDG_DATA_HOME", Some(data_home.as_os_str())),
+        ]);
+
+        let counter_pkg = b03_root.join("out/counter");
+        let counter_release = b03_root.join("out/counter.release.json");
+        for mode in ["independent", "rq"] {
+            let mut spawns = 0usize;
+            let cfg = crate::linux_pkg::LaunchConfig {
+                app_id: "counter".to_string(),
+                render_mode: mode.to_string(),
+                package_roots: vec![counter_pkg.clone()],
+                release_manifest: Some(counter_release.clone()),
+                available_services: std::collections::BTreeMap::new(),
+                current_exe: None,
+                verify_only: true,
+                extra_args: Vec::new(),
+            };
+            let status = crate::linux_pkg::verify_and_launch_with(&cfg, |plan, _cmd| {
+                spawns += 1;
+                assert_eq!(plan.app_id, "counter");
+                assert_eq!(plan.render_mode, mode);
+                assert!(plan.entry_path.is_file());
+                Ok(zero_exit_status())
+            })
+            .unwrap();
+            assert!(status.success());
+            assert_eq!(spawns, 1);
+        }
+
+        let mutations_dir = b03_root.join("mutations/counter");
+        let mut_release = mutations_dir.join("counter.release.json");
+        let expected_mutations = [
+            ("bad-elf-sha256", "elf_sha256 mismatch"),
+            ("bad-source-sha256", "source_sha256 mismatch"),
+            ("corrupt-elf-bytes", "linux_pkg.elf:"),
+            ("cross-app-swap", "cross-app mismatch"),
+            ("duplicate-service", "duplicate service id"),
+            ("missing-binary", "missing entry"),
+            ("traversal-entry", "must not contain traversal"),
+            ("unknown-schema", "unsupported schema"),
+            ("wrong-abi", "unsupported abi"),
+            ("wrong-arch", "unsupported arch"),
+        ];
+        for (name, expected_needle) in expected_mutations {
+            let mut_pkg = mutations_dir.join(name);
+            assert!(mut_pkg.is_dir(), "missing B03 mutation {}", mut_pkg.display());
+            let mut spawns = 0usize;
+            let cfg = crate::linux_pkg::LaunchConfig {
+                app_id: "counter".to_string(),
+                render_mode: "independent".to_string(),
+                package_roots: vec![mut_pkg.clone()],
+                release_manifest: Some(mut_release.clone()),
+                available_services: std::collections::BTreeMap::new(),
+                current_exe: None,
+                verify_only: false,
+                extra_args: Vec::new(),
+            };
+            let err = crate::linux_pkg::verify_and_launch_with(&cfg, |_, _| {
+                spawns += 1;
+                Ok(zero_exit_status())
+            })
+            .expect_err(&format!("mutation `{name}` unexpectedly passed"));
+            assert_eq!(spawns, 0, "mutation `{name}` must fail before spawn");
+            assert!(
+                err.contains(expected_needle),
+                "mutation `{name}` error `{err}` did not contain `{expected_needle}`"
+            );
+        }
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

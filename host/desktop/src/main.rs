@@ -23,6 +23,7 @@ mod ace_host;
 mod ace_min;
 mod entry_migration;
 mod health;
+mod linux_pkg;
 mod native_backends;
 mod private_rqhost;
 
@@ -55,6 +56,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let dir = ace_host::flag_value(&args, "--ace-stamp-candidate").map(PathBuf::from);
         ace_host::stamp_candidate(dir.as_deref()).map_err(std::io::Error::other)?;
         return Ok(());
+    }
+
+    // PLAN-099 (B05): Linux installed A2R package verification & launch
+    // before any desktop/UI/storage initialization so menu & CLI hit one path.
+    if args
+        .iter()
+        .any(|a| a == "--launch-installed" || a.starts_with("--launch-installed="))
+    {
+        match linux_pkg::dispatch_cli(&args) {
+            Ok(0) => return Ok(()),
+            Ok(code) => std::process::exit(code),
+            Err(e) => return Err(std::io::Error::other(e).into()),
+        }
     }
 
     auto_host_runtime::set_ui_host_install_hook(auto_ui_runtime::install_ui_host_capabilities);
