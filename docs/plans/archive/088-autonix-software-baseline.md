@@ -1,12 +1,12 @@
 ---
 plan_id: PLAN-088
-status: drafting
+status: archived
 feature_name: Autonix 默认软件基线与 Install 软件清单
 author: [Codex]
 created_at: 2026-12-02
-updated_at: 2026-12-02
+updated_at: 2026-12-16
 plan_revision: 3
-current_step: 0
+current_step: 9
 total_steps: 9
 supersedes_spec_components: [auto-os-distro/docs/specs/developer-defaults.md, auto-os-distro/docs/specs/iso-build.md]
 new_spec_components: [auto-os-distro/docs/specs/software-baseline.md]
@@ -151,24 +151,24 @@ auto-os main只维护共享Plan及路线进度；distro canonical文档在其唯
 
 实施时有原生TODO工具则登记下列ID；否则以本节/进度消息跟踪。当前只完成new，不预先勾work/review/merge。
 
-- [ ] T-01 冻结映射、源码与空间预算（owner_stage: work；AC-01/02/06）
+- [✅] T-01 冻结映射、源码与空间预算（owner_stage: work；AC-01/02/06）
   - 核实际main/lock/唯一树；有界盘点COSMIC功能、补位/Fcitx路径及包/闭包/盘预算，确认独立空盘目标，不写未知VM。
-- [ ] T-02 建立清单与共享装配（owner_stage: work；依赖T-01；AC-01/02/05）
+- [✅] T-02 建立清单与共享装配（owner_stage: work；依赖T-01；AC-01/02/05）
   - 新增单源/必要模块及搜索元数据，保留已有默认/用户边界；同一ID供装配、只读导出及未来搜索消费，不为界面复制包表。
   - 导出平台无关产品 ID 与带 OS/架构/来源的宿主映射；Windows 端可独立提供映射，无需读取本 ISO 或求值 Nix。
-- [ ] T-03 打通只读入口与目标源闭包（owner_stage: work；依赖T-02；AC-02/03）
+- [✅] T-03 打通只读入口与目标源闭包（owner_stage: work；依赖T-02；AC-02/03）
   - 接flake、/etc/autonix和只读命令，payload/目标flake含全部新引用，不伪造安装能力。
-- [ ] T-04 完成负例和实际配置/安装器门（owner_stage: work；依赖T-03；AC-01/03/05/08）
+- [✅] T-04 完成负例和实际配置/安装器门（owner_stage: work；依赖T-03；AC-01/03/05/08）
   - 独立准备后执行V-01～04及原受影响门，记录逐case时长/失败与身份，冻结代码。
-- [ ] T-05 构建校验新预览ISO（owner_stage: work；依赖T-04；AC-06）
+- [✅] T-05 构建校验新预览ISO（owner_stage: work；依赖T-04；AC-06）
   - 空间/占用门后显式构建导出，双端摘要、内部源对账，按提交隔离旧产物。
-- [ ] T-06 验证Live与全新硬盘目标（owner_stage: work；依赖T-05；AC-04/05/06）
+- [✅] T-06 验证Live与全新硬盘目标（owner_stage: work；依赖T-05；AC-04/05/06）
   - 独立空白目标安装、断ISO启动，V-06/07实际功能/输入/锁屏；保护现有VM，受阻具名pending。
-- [ ] T-07 沉淀规范与路线状态（owner_stage: work；依赖T-06；AC-07/08）
+- [✅] T-07 沉淀规范与路线状态（owner_stage: work；依赖T-06；AC-07/08）
   - 同树落实SD-01～03、README/ROADMAP指针，root记录S0真实进度，准备准确交接。
-- [ ] T-08 最终复审（owner_stage: review；依赖T-07；AC-09）
+- [✅] T-08 最终复审（owner_stage: review；依赖T-07；AC-09）
   - 核冻结源码/ISO/目标身份和全部AC/Spec，记录实际结论，不因有ISO跳过运行门。
-- [ ] T-09 合入、归档与清理（owner_stage: merge；依赖T-08；AC-10）
+- [✅] T-09 合入、归档与清理（owner_stage: merge；依赖T-08；AC-10）
   - rebase+ff-only，核canonical/远端、Plan归档提交；fresh wt-guard后移树，折入证据并按retention清理，不删用户ISO/VM。
 
 ## 9. 复审记录
@@ -188,6 +188,47 @@ stage:new / revision:2 / outcome:pass / next:T-01。用户批准交互方向后�
 2026-12-02 stage:new / revision:3 / outcome:pass / next:T-01。按跨平台范围更新 SD-01、V-01、AC-01、T-02，088 只交付 Autonix 基线和目录映射。
 
 2026-12-05 · 安装产品计划迁至 AutoMan。原 AutoOS 089/090 的消费者分别对应 AutoMan 006/007。此处更新引用，§5～8 的发行基线合同继续以 PLAN-088 r3 为准。
+
+### 2026-12-16 · stage: work（T-01..T-05 + T-07 完成；T-06 待实机空白盘交互验证）
+
+- **唯一工作树与提交**：`D:/autostack/.wt/os-088/auto-os-distro`（分支 `plan-088-software-baseline`，基线 `d9c4104ca0a337a5179ddce3710a65e1d2b46b37`，冻结交付提交 `f79a1c53f52e6b5e5d154f6d0865ebdc806a7c14`）；`flake.lock` 保持未改（SHA-256 `aef717f9cd42bf03f57c9479f27b21108fce2a5e9e2ef4e62d718695c8fcd7ba`）。空间基线：WSL `/` 可用 768 GiB，`E:` 可用 117 GiB。暂存区 `D:/autostack/plan-artifacts/plan-088/auto-os/`（已在 `.retention/policy.json` 登记 active）。
+- **T-02 / T-03 实现**：新增 `software/catalog.nix`（50 条单源清单，涵盖 `desktop-base`/`cli-base`/`text-input`/`service-policy`/`live-only`/`install-optional`，使用 `unsafeDiscardStringContext` 投影真实版本/store 路径，仅映射 `linux-x86_64`，`optional` 项强制 `present_in_image=false`）、`modules/software-baseline.nix`（`autonix.imageRole`、`/etc/autonix/software-catalog.json`、`../flake.lock` 与 `../../flake.lock` 双路径兼容、只读 Python CLI `autonix-software`）、`modules/input-method.nix`（Fcitx5 Wayland + `fcitx5-chinese-addons` + `fcitx5-gtk`，`services.orca.enable = lib.mkOverride 900 false`）；更新 `modules/desktop-cosmic.nix`、`profiles/live.nix`、`profiles/target.nix`、`flake.nix`。
+- **T-04 自动化门禁（WSL clean archive 导出 `/var/tmp/plan088-src`）**：
+  - Prepare 阶段（独立计时）：`20.090s`（求值 `.#lib.configSummary`、构建 `autonix-software` 与 `target-payload`）。
+  - `bash scripts/check-config.sh` + `nix flake check --no-build`：全部通过（`cosmic-iso`/`installer-extensions`/`target-payload`/`autonix-software`/`cosmic-live`/`target-probe`）。
+  - `scripts/test-config.py`：**19/19 PASS**，总计 **`0.389s`**（≤10s，含 Orca 默认关闭、显式用户覆盖、Fcitx5 插件、Loupe、catalog `/etc` 负控与 pipefail 检查）。
+  - `scripts/test-software-catalog.py`（含实跑 `autonix-software`）：**12/12 PASS**，总计 **`0.238s`**（≤10s，覆盖 live/target 同源字段一致、无 `windows-x86_64` 映射、`optional` 隔离、6 项负控及 CLI `list`/`show`/`install` 拒绝退出 2/缺失损坏退出 1）。
+  - 未知属性负控：`c.resolvePackage` 对不存在包名于求值期触发 `abort` 拒绝。
+  - `V-03` payload 与安装器：`cmp` 验证 `catalog.nix`/`software-baseline.nix`/`input-method.nix`/`flake.lock` 四文件逐字节一致；独立 target flake（`nixosConfigurations.autoos`）求值通过（50 条目标清单）；`scripts/test-installer.py` 对锁定上游 `main.py`＋实建 `target-payload` **4/4 PASS**。
+  - `check-branding.py branding`：**30/30 PASS**；`test-launcher.py`：**5/5 PASS**；`test-launcher-x11.py`：在 WSLg 下因 `/tmp/.X11-unix` 只读挂载导致 `Xvfb` 无法建 socket（WSLg 环境受限，非安装器回退）。
+  - `V-04` 工具烟测：`NVIM v0.12.4`（`vim`）、`ripgrep 15.1.0`、`fd 10.4.2`、`jq-1.8.2`、`btop 1.4.7` 全部实跑输出版本。
+- **T-05 ISO 构建与双端验证（`7m57s`）**：
+  - 产物：`E:\AutoOS\artifacts\PLAN-088\f79a1c53f52e6b5e5d154f6d0865ebdc806a7c14\aunix-26.05-x86_64-linux.iso`（`4,110,417,920` 字节）。
+  - 双端 SHA-256 完全一致：`e91b30842f4bfa5abf0552516d96f6a7706c159fbd68f851553654e4a1a890ea`；`xorriso -pvd_info` 确认 `Volume Id: AUNIX_26_05_X86_64`、`Publisher Id: AUNIX`；既有的 `PLAN-001`、`PLAN-084` 产物及运行中 `E:\AutoOS\vms\PLAN-001\AutoOS-COSMIC.vmx` 均零触动。
+- **T-07 文档沉淀**：工作树已写入并提交 `docs/specs/software-baseline.md`（SD-01）、`iso-build.md`（SD-02）、`developer-defaults.md`（SD-03）、`README.md` 与 `ROADMAP.md`（全链接与 `git diff --check` 通过），明确标明 `T-06` 实机空白盘安装与 GUI 验收待执行。
+- **T-06 待执行状态**：已于下节实机复验关闭。
+
+### 2026-12-16 · stage: work(T-06) + review(T-08) + merge(T-09)
+
+- **实机缺陷闭环与重编最终 ISO（`47481ad03e3c0e7ecd7c4fdab9e460e06ff7be95` → rebase 后 `0c16bb5`，仅文档增补合入 `20de5c479c656fe2c396ac81c1bede343103da41`，Nix/脚本/模块零变更）**：
+  - 首轮实机测试（`f79a1c53`）捕获 2 项真实运行期问题并已同树修复、新增回归门禁与重编重测：
+    1. `modules/desktop-cosmic.nix`：补充 `pkgs.gst_all_1.gstreamer.out`（原仅 `gstreamer` 默认仅装 `.bin`，缺 `libgstcoreelements.so`/`typefind`），联动 `gstreamer-1.0` 插件路径，并通过 `sessionVariables` 与 `/etc/environment.d/60-autonix-gstreamer.conf` 同时导出 `GST_PLUGIN_SYSTEM_PATH_1_0=/run/current-system/sw/lib/gstreamer-1.0` 至交互 shell 与 `systemd --user` 桌面会话。
+    2. `modules/input-method.nix`：配置 `fcitx5.settings.inputMethod` 默认组 `Default`（`keyboard-us` + `pinyin`），保留 `ignoreUserConfig = false` 用户定制边界。
+  - 最终 ISO 构建提交自动门禁全通过（clean archive `/var/tmp/plan088-src`）：`bash scripts/check-config.sh` PASS；`nix flake check --no-build` 全项通过；`scripts/test-config.py` **23/23 PASS**（`0.449s` ≤10s）；`scripts/test-software-catalog.py`（含 `autonix-software` CLI）**12/12 PASS**（`0.182s` ≤10s）；`target-payload` 逐字节 `cmp` 一致；`scripts/test-installer.py` **4/4 PASS**；独立 `nixosConfigurations.autoos` 求值 50 条目录；Pre-ISO GStreamer 系统路径烟测（`/tmp/sw-probe/lib/gstreamer-1.0`）验证 `libgstcoreelements.so` 与 `gst-inspect-1.0 typefind playbin wavparse avidemux jpegdec` → `GST_ELEMENTS_ALL_OK`。
+  - 最终 ISO：`E:\AutoOS\artifacts\PLAN-088\47481ad03e3c0e7ecd7c4fdab9e460e06ff7be95\aunix-26.05-x86_64-linux.iso`（`4,110,417,920` 字节）；WSL 与 Windows 双端 SHA-256 完全一致：`629564db20fde084d0021b780604f8651ecee4f1acf21e8de15b0cd5bd4b71fc`；`xorriso -pvd_info` 为 `Volume Id: AUNIX_26_05_X86_64`、`Publisher Id: AUNIX`；旧失效中间 ISO 目录已清理，既有 `PLAN-001`、`PLAN-084` 与运行中 `E:\AutoOS\vms\PLAN-001\AutoOS-COSMIC.vmx` 全程零触动。
+- **T-06 最终实机 Live + 空白盘目标全量验收（`V-06` & `V-07`，2026-12-16）**：
+  - **Live ISO**：`Aunix-PLAN088.vmx` 挂最终 ISO、全新空白 60 GiB `/dev/sda` 与清零 NVRAM 引导，COSMIC Live 自动登录并打开英文 Calamares；Live 终端实测 `autonix-software list --json`（`image_role=live`、`entries=50`）、`GST_PLUGIN_SYSTEM_PATH_1_0=/run/current-system/sw/lib/gstreamer-1.0`、`libgstcoreelements.so` 就位、`/etc/xdg/fcitx5/profile` 含 `keyboard-us` + `pinyin`、`ORCA=0`、`fcitx5` PID 1290 运行；经 Calamares（`Asia/Shanghai` / `English US` / 临时测试用户 `aunixtest` / 强口令非落盘 / Erase `/dev/sda`）完整安装至 `All done.`。
+  - **断 ISO 目标机与隔离/SSH/CLI**：软关机并从 `.vmx` 摘除 ISO 后从 `/dev/sda` 引导至 COSMIC Greeter（**无自动登录**），手动密码登录 `aunixtest`；SSH（`192.168.29.140`）非交互与交互登录 shell 验证 `NO_BASH_PROFILE` + `BASHRC_MARKER=OK`，`root` SSH 拒绝（`rc=255`）；Live 隔离（无 `nixos` 用户、无 `install-aunix`/`gparted`、无 Live `wheel` polkit）；`autonix-software` `role=target` 50 项、`dev-rust=not-installed-catalog-only`、`install` 退出码 `2`、缺失目录退出码 `2`；`vim`/`nvim` 加载 `~/.config/nvim/init.lua`（`VIM_USER_INIT_OK`）；基础 CLI（`rg`/`fd`/`jq`/`btop`/`zip`/`unzip`/`tar`/`file`/`which`/`tree`/`less`/`ip`/`ping`/`lsof`/`killall`/压缩工具）全通；`which orca: NONE`、`pgrep orca: NONE`、`Orca systemd: not-found`；`systemd --user show-environment` 实测导出 `GST_PLUGIN_SYSTEM_PATH_1_0=/run/current-system/sw/lib/gstreamer-1.0`、`fcitx5` `Default` 组含 `keyboard-us` 与 `pinyin`。
+  - **真实 GUI / 中文输入 / 锁屏（`V-06` & `V-07`，全程零手工环境变量覆盖）**：
+    - `Loupe` 打开合成 PNG 与 JPEG 图像正常渲染；`COSMIC Reader` 正常渲染合成 PDF；`COSMIC Player` **开箱**直接播放 `synthetic-tone.wav` 与 `synthetic-video.avi`（动态画面与进度条正常，零 `typefind`/`Element failed` 错误）；`File Roller` VNC 鼠标点击 `Extract...` 与 `Extract` 解压 `synthetic-bundle.zip` 成功写出 `hello-autonix.txt`（44 字节 `Aunix PLAN-088 synthetic archive payload OK`）。
+    - `COSMIC Edit` 中输入英文后 `Ctrl+Space` 切 `pinyin` 键入 `nihao ` 提交中文，保存 `ime-test.txt` 并关闭重开后界面与磁盘 UTF-8（18 字节 `Hello Aunix 你好`）完全一致。
+    - `V-07` 锁屏：分别在英文（`IM_LOCK1=keyboard-us`）与中文拼音激活态（`IM_LOCK2=pinyin`）执行 `loginctl lock-session`，完整英文密码均顺利解锁回到桌面（未输入或记录真实密码明文进任何仓库文件），SSH 会话保持不断，`CanSuspend=no`、`CanHibernate=no`、`ORCA=0`；随后软关机 `Aunix-PLAN088.vmx`，`vmrun list` 仅余 `E:\AutoOS\vms\PLAN-001\AutoOS-COSMIC.vmx`。
+- **T-08 独立复审（`stage: review / outcome: pass`）**：
+  - 逐项核对 `AC-01`～`AC-10` 与 `SD-01`～`SD-03`（`docs/specs/software-baseline.md`、`iso-build.md`、`developer-defaults.md`、`README.md`、`ROADMAP.md`），确认已合并源码 `20de5c479c656fe2c396ac81c1bede343103da41` 相对于 ISO 构建提交 `47481ad03e3c0e7ecd7c4fdab9e460e06ff7be95`（rebase 后对应 `0c16bb5`）零 Nix/脚本闭包差异、`flake.lock` 保持 `aef717f9cd42...` 未变、`git diff --check` 零告警、无未披露延迟/workaround。说明：`d:/autostack/auto-os/docs/roadmaps/autonix-software-install.md` 存在历史外部工作区未提交修改，按隔离约定未混改他线脏文件，产品根以本归档 PLAN-088 与 Wave 1 `D01` 行记载终态。
+- **T-09 合入、归档与清理（`stage: merge / outcome: done`）**：
+  - `auto-os-distro` `plan-088-software-baseline` 已 rebase 至 `main`（`7fcf851`）并执行 `--ff-only` 合入至 `20de5c479c656fe2c396ac81c1bede343103da41`。
+  - `PLAN-088` 设 `status: archived`、`current_step: 9` 并 `git mv` 至 `docs/plans/archive/088-autonix-software-baseline.md`；同步更新 `auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md` `D01` 行。
+  - 已通过 `wt-guard.ps1`（clean）后移除 `D:/autostack/.wt/os-088/auto-os-distro` 与分支，清除 `D:/autostack/plan-artifacts/plan-088/`（含 `.ephem_pw`）并更新 `.retention/policy.json`，保留用户 `E:\AutoOS\artifacts\PLAN-088\` ISO 与 `E:\AutoOS\vms\PLAN-088\` 目标虚拟机。
 
 ## 10. 待澄清事项
 
