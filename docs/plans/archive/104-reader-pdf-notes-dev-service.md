@@ -1,6 +1,7 @@
 ---
 plan_id: PLAN-104
-status: reviewed
+status: archived
+completion_kind: delivered
 feature_name: Reader PDF 按书授权与 Notes 开发服务交付
 author: [Codex]
 created_at: 2026-12-20
@@ -10,7 +11,7 @@ supersedes_spec_components: [docs/specs/communication/featurepack-v0.md]
 new_spec_components: []
 touched_goals: []
 affects: [auto-os, scripts]
-current_step: 3
+current_step: 4
 total_steps: 4
 ---
 
@@ -34,7 +35,7 @@ Python 标准库，Git，Windows x64，Notes 既有 Rust 开发服务，环回 H
 
 ## 4. 需求分析与背景调查
 
-用户已授权为 Reader 012 修复必要的其他仓库并酌情提交。依据 [OS-067](archived/067-notes-featurepack-product-closure.md)、[联合合同](../specs/communication/featurepack-v0.md) §2、§5、§6 及 Reader 012 r2 §5～8。OS main d690d9e 的供给脚本只授五项，旧 007 服务缺导入和删除。NOTES-008 8a6b623 已交付同版本扩展，Reader 011 使用隔离开发服务。OS 的 Notes 78d2b4a 与 70cc028 后端源码树相同。沿用现有操作和版本，不改 Notes、Reader、AutoUI、桌面策略、gitlink 或用户数据。OS-100/102 不涉及此服务。
+用户已授权为 Reader 012 修复必要的其他仓库并酌情提交。依据 [OS-067](../archived/067-notes-featurepack-product-closure.md)、[联合合同](../../specs/communication/featurepack-v0.md) §2、§5、§6 及 Reader 012 r2 §5～8。OS main d690d9e 的供给脚本只授五项，旧 007 服务缺导入和删除。NOTES-008 8a6b623 已交付同版本扩展，Reader 011 使用隔离开发服务。OS 的 Notes 78d2b4a 与 70cc028 后端源码树相同。沿用现有操作和版本，不改 Notes、Reader、AutoUI、桌面策略、gitlink 或用户数据。OS-100/102 不涉及此服务。
 
 ## 5. 详细设计
 
@@ -62,7 +63,7 @@ Windows 上预备独立的 70cc028 开发服务与生成输入。用 python -B s
 - [x] T-01 work 在 scripts/reader_notes_dev.py 实施包准备，补 scripts/tests/verify_reader_notes_dev.py 的 V-01，核 AC-01。
 - [x] T-02 work 依赖 T-01，完成同入口按书授权、V-02 与 SD-01，核 AC-02。
 - [x] T-03 review 依赖 T-02，冻结实施树后独立复验 V-01、V-02，核 AC-03。
-- [ ] T-04 merge 依赖 T-03 通过，精确交付、归档和保留可供 Reader 复验的隔离包，核 AC-04。
+- [x] T-04 merge 依赖 T-03 通过，精确交付、归档和保留可供 Reader 复验的隔离包，核 AC-04。
 
 ## 9. 复审记录
 
@@ -89,7 +90,11 @@ python -B scripts/tests/verify_reader_notes_dev.py V-02 --package "$h/package" -
 
 上述两项均单独执行，无跳过。Notes 接受不透明定位，V-02 的来源仅供服务协议校验。PDF 真实性与双端全链仍由 Reader 验证。
 
-2026-12-20 · stage: review · review_scope: final · PLAN-104 r1 · outcome: pass。独立复审者 independent216 核 c957aaa66c942a5d0b18a4deb01bd865852dcc64，V-01 2.5062963 s、V-02 4.8512898 s，额外源码与清单陈旧拒绝 1.3272068 s，详见[独立复审](../reviews/plan-104-review.md)。T-03 完成，AC-01 至 AC-03 通过。next: merge。
+2026-12-20 · stage: review · review_scope: final · PLAN-104 r1 · outcome: pass。独立复审者 independent216 核 c957aaa66c942a5d0b18a4deb01bd865852dcc64，V-01 2.5062963 s、V-02 4.8512898 s，额外源码与清单陈旧拒绝 1.3272068 s，详见[独立复审](../../reviews/plan-104-review.md)。T-03 完成，AC-01 至 AC-03 通过。next: merge。
+
+2026-12-20 · stage: merge · PLAN-104 r1 · outcome: pass（delivery）。主检出以 fc204cd 为落地基线。脚本与 SD-01 的 e751c78、c957aaa 变基后对应 1c03a7f、33336eb，range-diff 两项等价，ff-only 交付 33336eb2cfcdbaa1fc6a071453b557129203ee03。T-04、AC-04 完成。见[交付报告](../../reports/plan-104-delivery.md)。
+
+合入前 pwsh -NoProfile -File scripts/check-app-submodules.ps1 退出 0，28 项、缺失 0，16.8299937 秒。复用已冻结的 2/2 环回结果，未触发其他应用回归。交付三文件与独立复审一致。SD-01 的 SHA-256 317fd5c6e61beafb8ea56078bd3234f8233e811ba10864c069ff935b9af37790，制备脚本 eab467ee120aa89b0840903339e3cf13b56dd1ae7426debbe6b6a8953ab199f4，验证脚本 69dc438fc05fade9d86a2705486038ba8b7749c826734185dbf10d87e12a7e84。归档后仅清理本计划受检工作树。Reader 012 负责持有输入、开发服务及日志，复验结束再判定清理。
 
 ## 10. 待澄清事项
 
