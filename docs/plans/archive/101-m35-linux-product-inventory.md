@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: [docs/specs/release/m35-linux-product-inventory.md]
 touched_goals: []
 affects: [auto-os, apps, release]
-current_step: 8
+current_step: 9
 total_steps: 9
 ---
 
@@ -160,7 +160,7 @@ python3 -B scripts/m35_linux_inventory.py diff --before "$P/run1" --after "$P/ru
 - [x] T-06 · work · S 接 T-02、05，逐行核独立投影与生成器输出，先五款再补所有产品的责任、证据和重验入口，构造 SSH、Weston 与 ARM64 来宾冒签反控，登记 W3a、W3b。V-05、06，AC-04、05。
 - [x] T-07 · work · S 接 T-06，形成正式报告和 S5b 分派，S 用首发及非首发抽样演练接手。V-06，AC-05。
 - [x] T-08 · review · 独立复核 T-01～07，从清单另算产品和首发，重放变异并检查未验项和 SD。V-01～06，AC-06。
-- [ ] T-09 · merge · 接 T-08，按冻结提交重建与对账，核仓库边界、文档及采用入口，归档并清理本案材料。AC-07。
+- [x] T-09 · merge · 接 T-08，按冻结提交重建与对账，核仓库边界、文档及采用入口，归档并清理本案材料。AC-07。
 
 ## 9. 复审记录
 
@@ -220,6 +220,12 @@ Spark Codex 依用户四案并行分工单写。主检出 `main`、专树 `~/.co
 - `plan-101-dev` 复审后专树与主线干净，Linux 等价守卫通过。仅主检出计划簿记变化，rebase 至 `1dc2343` 后 `git range-diff` 四项均为等价映射 `b757a4e → 1cf14ab`、`d236d4c → 9ddd4a3`、`ed42e3a → e23a27e`、`17c648b → 8f5e1d6`。主检出 `git merge --ff-only plan-101-dev` 落地 `8f5e1d6fc43bd9f6af1a141ac149565301a7f39e`，复核报告、规范及测试源码哈希与复审相同。SD-01 SHA-256 `d661b1f6a4012f19413e662728d578b0ebd7ae282eb5078dddc3108dd7ade036`。本仓仅改清单、测试、规范、报告、复审、债务及簿记，跨仓路线由语言仓主办者更新。
 - AC-07 冻结版 Python 3.12.3 `-B -Werror` 重跑上表 9/9，0 失败、跳过或条件排除。无编译，进程核空，等待 0。发现 0.012543s、执行 2.844710s、总计 2.896s，含准备及清理的逐例秒数按上表顺序为 1.141132、0.141506、0.153564、0.211084、0.284691、0.489837、0.124976、0.126692、0.170841。build 两次各 0.087s、verify 0.088s、diff 加 jq 断言 0.028s，回读两次产出与工作轮、正式清单和独立预期 0.040s，均 exit 0，版本和摘要同 T-06。旧 metadata 0.109s 和真实组合健康 0.320s 各 exit 1，前者仍拒 auto-get SSH，后者 24 个未初始化项与首次逐字节相同。按本案 §4、§6 只读保留现况，见 OS101-SOURCES。产品执行及 W3 尚待责任案验证。
 - 合入范围限清单。应用仓、引脚、原 C01、主机配置及发布默认均无变化。W3b 的引用同步 OS-101、Lang-1397 归档位置。
+
+### 2026-12-19 · stage: merge · r4 · T-09 · cleaned · outcome: pass
+
+归档 `42d2fb22b87e5f2526abb9dbfd4759f8feab9843`。63 个相对链接与锚点通过，0.016s。按用户批准的 Spark Linux 等价守卫复核 `~/.codex/worktrees/os-101/auto-os` 与 `~/autostack/plan-artifacts/plan-101/auto-os` 的父路径、`scripts/check-junctions.sh`、全深 `find -type l`、挂载和活动进程，均无本案占用或链接。首次进程核查因用户级 systemd 的受限 cwd 停止，另一次枚举将 fd 目录误作链接，修正后辨认 systemd、sshd、sd-pam、ssh-agent、sd_espeak-ng-mb 受保护服务，无相关活动迹象，再从头复核守卫。权限范围外未读取描述符内容。
+
+主线已含专树，树无改动或忽略残留，25 个 gitlink 均空。Git 移除专树、已合入分支和空组 0.057s（1,066 文件、203,139,223 B）。按登记核明材料 37 文件、1,218,082 B，逐件清除及移除空父目录 0.0012s。两路径与分支均不存在，登记已转 deleted。无外置安装、构建副本或第二证据目录。产品和外机未执行，未改动其他案。至此清单交付 9/9。
 
 ## 10. 待澄清事项
 
