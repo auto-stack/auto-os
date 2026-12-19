@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-104
-status: executing
+status: execution_done
 feature_name: Reader PDF 按书授权与 Notes 开发服务交付
 author: [Codex]
 created_at: 2026-12-20
@@ -10,7 +10,7 @@ supersedes_spec_components: [docs/specs/communication/featurepack-v0.md]
 new_spec_components: []
 touched_goals: []
 affects: [auto-os, scripts]
-current_step: 0
+current_step: 2
 total_steps: 4
 ---
 
@@ -59,14 +59,35 @@ Windows 上预备独立的 70cc028 开发服务与生成输入。用 python -B s
 
 实施和顺序复审使用 D:/autostack/.wt/os-104/auto-os，分支 codex/os-104。计划记账在主检出。
 
-- [ ] T-01 work 在 scripts/reader_notes_dev.py 实施包准备，补 scripts/tests/verify_reader_notes_dev.py 的 V-01，核 AC-01。
-- [ ] T-02 work 依赖 T-01，完成同入口按书授权、V-02 与 SD-01，核 AC-02。
+- [x] T-01 work 在 scripts/reader_notes_dev.py 实施包准备，补 scripts/tests/verify_reader_notes_dev.py 的 V-01，核 AC-01。
+- [x] T-02 work 依赖 T-01，完成同入口按书授权、V-02 与 SD-01，核 AC-02。
 - [ ] T-03 review 依赖 T-02，冻结实施树后独立复验 V-01、V-02，核 AC-03。
 - [ ] T-04 merge 依赖 T-03 通过，精确交付、归档和保留可供 Reader 复验的隔离包，核 AC-04。
 
 ## 9. 复审记录
 
 2026-12-20 · stage: new · PLAN-104 r1 · outcome: pass · next: work T-01。仅合同就绪。现有 70cc028 隔离开发构建已具备，包制备和新授权未验。
+
+2026-12-20 · stage: work · PLAN-104 r1 · outcome: pass · next: review。实施树 D:/autostack/.wt/os-104/auto-os，codex/os-104，基线 8f367cd。实现 e751c78，含 SD-01 的冻结提交 c957aaa66c942a5d0b18a4deb01bd865852dcc64。T-01、T-02 与 AC-01、AC-02 完成。T-03、T-04 待独立复验和交付。未修改主应用、服务源码、用户策略、稳定发布件或 gitlink。
+
+**准备与交付范围。** 脚本和复建步骤见 SD-01。隔离输入为 Notes 70cc02828ca74af1d766de7926e2365cb973ef29、Todo 35104d4、AutoDown c39ac7f9、AutoLang 6de0a9ac6、AutoWeb 10db13179、AutoUI 工具 67f80edea（SHA-256 443431c972e0cb292cf3d4873afe5a198c6a5aace77ba40e1414dc4852e56c5f）。此前通过 Reader 012 预备的开发服务复用一次，生成 215.214582 s、离线 dev 构建 21.073286 s，8 份后端源码与生成清单相符。生成阶段提示前端 types.at 不含组件或存储声明，后端编译 123 条警告。未在测试内生成或编译，未重测 Notes 编辑器或 Reader 界面。
+
+开发包位于 C:/Users/zhaop/.codex/reader-artifacts/plan-012/notes-owner/package，附 receipt.json。服务摘要 2feb2c0be72cc8b044c8716cd21d7571a07de2a91888c03e010ddad9c547bbbd，消费者指纹 c0589e4407175f6e。目录上一级的 inputs.json、provenance.json 记录命令与依赖。以下两项在 Windows 单独执行，含全部子进程及清理。准备好的 OS-067 反例 SHA-256 f57d004d4e2653ae0dc5d1778fcb4cd805c6e04e4f34b036af70045bc19687ac。
+
+```powershell
+$h='C:/Users/zhaop/.codex/reader-artifacts/plan-012/notes-owner'
+$p=Get-Content "$h/provenance.json" -Raw | ConvertFrom-Json
+$i=Get-Content "$h/inputs.json" -Raw | ConvertFrom-Json
+python -B scripts/tests/verify_reader_notes_dev.py V-01 --notes-root D:/autostack/auto-notes --commit $p.commit --generated $i.cmd[2] --generator $p.tool_path --generator-sha256 $p.tool_sha256 --service $p.binary --sha256 $p.binary_sha256
+python -B scripts/tests/verify_reader_notes_dev.py V-02 --package "$h/package" --sha256 $p.binary_sha256
+```
+
+| 用例 | 实测及范围 | 准备和发现 / 执行含子进程 / 目录清理 / 总计（秒） |
+|---|---|---|
+| V-01 | 初测 1.695999 通过。补错误工具校验后，错误摘要、错误工具、旧服务及覆盖已存在目标均拒绝，合法包读回一致 | 0.022522 / 1.885315 / 0.006823 / 1.914682 通过 |
+| V-02 | 初测 2.364578 失败，列表与捕获的响应字段集不同。按实际协议核 ID、正文、修订及来源后 2.821365 通过。补另一本书删除、替换已有行及最终正文不变对照后，七项操作、旧策略拒绝、额外操作拒绝、跨书隔离与重启回执均成立 | 0.021877 / 4.139631 / 0.001449 / 4.162977 通过 |
+
+上述两项均单独执行，无跳过。Notes 接受不透明定位，V-02 的来源仅供服务协议校验。PDF 真实性与双端全链仍由 Reader 验证。
 
 ## 10. 待澄清事项
 
