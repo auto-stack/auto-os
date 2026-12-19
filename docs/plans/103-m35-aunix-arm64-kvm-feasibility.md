@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-103
-status: executing
+status: execution_done
 feature_name: M3.5 L2 · Spark 上 Aunix ARM64 与 COSMIC 来宾可行性验证
 author: [Codex]
 created_at: 2026-12-19
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [release, shell]
-current_step: 5
+current_step: 9
 total_steps: 11
 ---
 
@@ -136,10 +136,10 @@ python3 -B scripts/probe_arm64_guest.py run --profile cosmic --bundle "$cosmic" 
 - [✅] T-03 · work · 接 T-02 实现最小 QMP 探针、错误响应与超时测试，先无盘确认 K。V-02 / AC-01。
 - [✅] T-04 · work · 接 T-01、02，独立实验入口导入同锁 nixpkgs，核 ARM/x64 输出与模块差异，评估开销。V-03 / AC-02。
 - [✅] T-05 · work · 接 T-03、04，构建最小系统，串口实启动、正常关机再启动。V-04 / AC-02。
-- [ ] T-06 · work · 接 T-05 导入真实 Aunix 模块，比较失败与最小适配，提交逐模块表和可复现参数。V-03、05 / AC-02。
-- [ ] T-07 · work · 接 T-06 在已授权桌面验真实登录、两个窗口、重绘和输入，记录渲染器与恢复。V-05 / AC-02。
-- [ ] T-08 · work · 接 T-07，核真实 Counter 输入、装载与坏包，重复开机、换写层并核旧环境。V-06、07 / AC-03。
-- [ ] T-09 · work · 接 T-03～08，逐层填成功、受限或技术断点，补 §9 与指南，向 S5c/d 交成本、适用范围和 x64 必验集合。V-08 / AC-03。
+- [✅] T-06 · work · 接 T-05 导入真实 Aunix 模块，比较失败与最小适配，提交逐模块表和可复现参数。V-03、05 / AC-02。
+- [✅] T-07 · work · 接 T-06 在已授权桌面验真实登录、两个窗口、重绘和输入，记录渲染器与恢复。V-05 / AC-02。
+- [✅] T-08 · work · 接 T-07，核真实 Counter 输入、装载与坏包，重复开机、换写层并核旧环境。V-06、07 / AC-03。
+- [✅] T-09 · work · 接 T-03～08，逐层填成功、受限或技术断点，补 §9 与指南，向 S5c/d 交成本、适用范围和 x64 必验集合。V-08 / AC-03。
 - [ ] T-10 · review · 独立抽验成功链或最小反例，检查否定路径、假阳性、原发行不变及未验项。AC-04。
 - [ ] T-11 · merge · 接通过复审，复核冻结后差额和指南，回填 L2，折叠证据，核守卫后清理本案磁盘、目录、进程与专树。AC-05。
 
@@ -223,6 +223,28 @@ K 受环境阻断，§5.1 所需补工具授权待答复。无盘、Nix 求值�
 
 - 等待 OS-100、语言仓任务约 139 s 后，01:22:09 在无并发构建的空档启动 `nix build --no-link --print-out-paths --no-write-lock-file path:$P/nix-counter-01#packages.aarch64-linux.cosmic`，343.54 s、退出 0，唯一输出 `/nix/store/1930j5szwzw2zsbza4z8iwa5pril1qhw-os103-cosmic`。NixOS 闭包较最小系统从 593 路径、1,549,441,768 NAR B 到 1191 路径、7,493,626,848 NAR B（nix path-info -r --json，0.100457/0.093264 s）。COSMIC comp/greeter/session 1.2.0、Mesa 26.1.8、nix-ld 2.0.6 和 Counter 均在闭包。Counter 与交件逐字节相同。Image 与最小包相同，initrd SHA-256 `4924d3f64fd474a2be52aba8578c67f18499d1c67ee4dea20b5995f887b74f6f`，root.raw 11,040,358,400 B，SHA-256 `d5dcadc12e3833b8a220b239644765df39ab2099707a2632dc1fe3bfedce2206`。
 - `8165e4ae26165f8ba0323f51803f9fe186fb6953` 新增 `scripts/arm64_private.sh` 和指南。私有工具 check、无盘 kvm、originalTarget 求值 0.21/0.13/0.71 s，均退出 0，第二次实际 KVM 证实加速。越界 F 和复用 check 目录分别退出 1/2。24 个 APT 包复验 SHA-512 0.05 s，指南 8 段 Bash 语法 0.011603 s。已构建的两个 path flake 使用原始提交 87162c6。新提交只变更运行侧和文档，`git diff --exit-code 87162c6..HEAD -- experiments/aunix-arm64 scripts/prepare_arm64_guest.py` 通过，另从发行和实验提交逐项重算 35/36 个文件及实际 ELF，0.172459/0.414051 s，无差异。更换实施提交重新导出时 source.json 记录会变化，按新摘要重新绑定。
+
+### 2026-12-20 · stage: work · PLAN-103 r1 · T-06～09 · outcome: pass · next: T-10
+
+**采用基线**　唯一实施树与依赖沿上。冻结 `c678307c0f71bf4ee8bee08ae310de74615dfe5d`，最终实验 Nix 输入见 87162c6，宿主入口 8165e4a，之后仅补指南与 OS103-ARM64-LOADER。按 [复现指南](../guides/aunix-arm64-kvm.md) 在本机解锁、UI-277 已冻结窗口记录且无竞争真窗后执行。01:28:12 起错开 OS-100 的构建峰值约 207 s，01:31:39 启第一轮。仅本案 GTK 本地前端，QMP 第二通道先核属主、PID、程序、随机名称、KVM 和运行态再送虚拟按键、鼠标及取屏。已清除各轮临时口令。两轮实际入口为 `bash scripts/arm64_private.sh run --profile cosmic --bundle /nix/store/1930j5szwzw2zsbza4z8iwa5pril1qhw-os103-cosmic --source-sha256 b2f594131aeb0b193bb3f6a40a260e287a2bbbfa56a4c4415903baf24c84fda7 --out "$P/desktop-01"`，第二轮换 desktop-02。退出均为 0。
+
+**V-05 桌面**　原模块未改。两轮来宾系统 ybqwz7h8k32p2fxn4yv54k0lvlfnxhwc、aarch64 6.18.57，boot ID 分别 b27c34f5-8a2a-467f-b402-6034a03099d6、306dc749-b037-4694-88f9-34b93ca935f5。登录前在来宾 VT8 匿名输入临时口令，回 VT1 正常登录。首开 640×480 会裁切向导，在来宾用 `cosmic-randr mode Virtual-1 1280 768`。会话 3 的 cosmic-comp PID 978，终端 PID 1984、3049，分别打印 OS103-ONE、OS103-TWO，拖动后窗口约 856×494 → 709×409，回第一窗输入 OS103-RETURN，切回并关第二窗后只剩 1984。点击 Log Out、Confirm，回 greeter 重登会话 7，合成器 3989。第二次冷启的合成器 983。均为 Active=yes、Remote=no、Desktop=COSMIC、Type=wayland，wayland-1 监听 PID 与实际二进制一致，失败服务 0。串口 virtio_gpu、-virgl +edid，eglinfo Wayland 下 llvmpipe (LLVM 21.1.8, 128 bits)。仅软件图形。
+
+**V-06 应用与反控**　同一 Counter SHA-256 d5d22101…27ad9ea，全程清除 DISPLAY、WAYLAND_SOCKET，独立窗。nix-ld 2.0.6 已可装载原始 ELF。两次无补库退出 101，NoWaylandLib。仅进程 NIX_LD_LIBRARY_PATH 追加闭包 Wayland 1.25.0，已获取 wl_keyboard，随后 XKBNotFound，退出 101。再追加闭包 libxkbcommon 1.13.1，三次均成功。未替换二进制或全局加载器。原包直接运行仍受限，见 [债务](DEBTS.md#os103-arm64-loader--spark-开发包在-aunix-arm64-的动态库搜索适配后可验证)。
+
+| 真实窗口 | 应用 PID ↔ 合成器 PID | 两端 inode | Wayland 首次 get_registry → 首次带缓冲区 commit（ms） | 标签与回收 |
+|---|---|---|---|---|
+| 第一轮首次 | 5968 ↔ 3989 | 30613 ↔ 30614 | 255206.327 → 255298.729，92.402 | 0 → 点 + 得 1 → ↑ 得 2 → Reset 得 0，退出 0 |
+| 第一轮重开 | 6327 ↔ 3989 | 31362 ↔ 33059 | 296619.326 → 296677.132，57.806 | 同序，退出 0，无残留，旧 PID 被拒 |
+| 第二轮新写层 | 2929 ↔ 983 | 23061 ↔ 15208 | 473432.958 → 473510.017，77.059 | 同序，退出 0，无残留 |
+
+三次 os103-session 核对 ELF、两端 ESTAB、Wayland socket、进程映射与环境。协议见 get_toplevel、wl_buffer、damage_buffer 和 commit，逐帧读真实标签。libssl/libcrypto 3.6.5、glibc 2.42、libwayland-client、libxkbcommon 均在来宾映射。协议时间不包含进程启动或显示延迟。run 报告只负责引导，desktop_interaction 和 counter 保持 unverified，签收来自独立交互记录。
+
+**V-07/08 资源与恢复**　两轮新层初始标记均为空，用户态 13.161172 / 9.454138 s，按进程日志与首次捕获画面时间差，greeter 最迟约 19.58 / 16.05 s、登录后桌面最迟约 43.25 / 38.71 s（含 VT8 和人工观察）。峰值 RSS 4,197,884 / 3,544,536 KiB，写层占用 510,271,488 / 103,948,288 B。含交互的进程时长 364.93 / 121.35 s，整命令 385.88 / 135.42 s。来宾关机，均有 QMP guest-shutdown，PID 3648784、3692188 和 QMP 路径均无残留，原盘 d5dcadc1…ce2206 不变。两轮 result.json SHA-256 为 `d9196d89fc8e57ff9632552ecb78d0271ae826fb41b4b00b12b52b3cc297939e`、`7008a8fe044bbc89b12c91403f30caa4d43efa469b293a81f7d355bd45401449`。首败图 bad2、way-only 摘要前 16 位 bee0042bf38be644、104fc0f021892ae3。三次进程和协议现场 proof、proof2、第二轮 proof 对应 19810533eb3ac5db、cd1177a17eaa6d8e、cb885e2ab9c37e5d。脱敏数据已折入上文，原件按收尾规则删除。
+
+**AC-01～03 判定**　K、N、D 已验证。P 限于进程级适配的同源 Counter，原开发包直接运行不通过。可交 S5c/d 做独立诊断，首屏分辨率、软件渲染、单样本及运行库差异限制日常使用。仍由 x64 核 ISO、VMware、安装/更新/回退、OS-099、真实 ABI、H3/H4 和产品窗口。OS101-SOURCES 的组合健康门基线 exit 1，24 项未初始化，0.37 s，缺 python 时登记数报 0，Python3 独核 28，未改子模块。无正式协议或目标变更，不沉淀 SD。
+
+**最终 work 检查**　无并发构建，等待 0。Python 3.12.3 -B -Werror 入口同上，18/18，无跳过、无编译，发现 0.029129270 s，运行含回收 0.831839440 s，计时器总 0.860968711 s，进程 0.89 s。沿前表用例顺序，插入 Paths.test_root_from_initrd（桌面与无盘参数、旧 console 拒绝）在 test_stale_socket 前，逐项秒数为 0.001623983、0.000724904、0.000389620、0.002230518、0.000875305、0.000773800、0.000976330、0.108017527、0.166530217、0.199677416、0.040847198、0.000775240、0.305412055、0.000368901、0.000381156、0.000569958、0.000672359、0.000521461。均 ≤10。两份脚本与指南 9 段 Bash 语法共 0.016438 s。
 
 ## 10. 待澄清事项
 
