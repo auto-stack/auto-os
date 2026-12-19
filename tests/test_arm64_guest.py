@@ -55,6 +55,11 @@ class Paths(PrivateRound):
             self.assertEqual([s for s in line if s.startswith("root=")], ["root=fstab"])
             self.assertIn("console=ttyAMA0", line)
             self.assertEqual("virtio-gpu-pci" in args, desktop)
+            self.assertEqual(any("console.sock" in arg for arg in args), desktop)
+        probe.new_round(self.out)
+        (self.out / "console.sock").touch()
+        with self.assertRaisesRegex(ValueError, "private console"):
+            probe.boot_args(self.out, "os103-abcd", guest)
 
     def test_headless_isolation(self):
         args = probe.machine(self.out, "round", "none")

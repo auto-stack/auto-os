@@ -299,6 +299,12 @@ def boot_args(directory, name, guest):
             "-drive", f"file={guest['layer']},format=qcow2,if=none,id=os103",
             "-device", "virtio-blk-pci,drive=os103"]
     if guest["desktop"]:
+        # Use a separate, same-round control channel for guest keys and
+        # screendumps. Never race the lifecycle client's event stream.
+        console = directory / "console.sock"
+        require(len(os.fsencode(console)) < 108 and not os.path.lexists(console),
+                "unavailable private console socket")
+        args.extend(["-qmp", f"unix:{console},server=on,wait=off"])
         for device in DEVICES[1:]:
             args.extend(["-device", device])
     return args
