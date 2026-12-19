@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-103
-status: execution_done
+status: reviewed
 feature_name: M3.5 L2 · Spark 上 Aunix ARM64 与 COSMIC 来宾可行性验证
 author: [Codex]
 created_at: 2026-12-19
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [release, shell]
-current_step: 9
+current_step: 10
 total_steps: 11
 ---
 
@@ -140,7 +140,7 @@ python3 -B scripts/probe_arm64_guest.py run --profile cosmic --bundle "$cosmic" 
 - [✅] T-07 · work · 接 T-06 在已授权桌面验真实登录、两个窗口、重绘和输入，记录渲染器与恢复。V-05 / AC-02。
 - [✅] T-08 · work · 接 T-07，核真实 Counter 输入、装载与坏包，重复开机、换写层并核旧环境。V-06、07 / AC-03。
 - [✅] T-09 · work · 接 T-03～08，逐层填成功、受限或技术断点，补 §9 与指南，向 S5c/d 交成本、适用范围和 x64 必验集合。V-08 / AC-03。
-- [ ] T-10 · review · 独立抽验成功链或最小反例，检查否定路径、假阳性、原发行不变及未验项。AC-04。
+- [✅] T-10 · review · 独立抽验成功链或最小反例，检查否定路径、假阳性、原发行不变及未验项。AC-04。
 - [ ] T-11 · merge · 接通过复审，复核冻结后差额和指南，回填 L2，折叠证据，核守卫后清理本案磁盘、目录、进程与专树。AC-05。
 
 ## 9. 复审记录
@@ -245,6 +245,10 @@ K 受环境阻断，§5.1 所需补工具授权待答复。无盘、Nix 求值�
 **AC-01～03 判定**　K、N、D 已验证。P 限于进程级适配的同源 Counter，原开发包直接运行不通过。可交 S5c/d 做独立诊断，首屏分辨率、软件渲染、单样本及运行库差异限制日常使用。仍由 x64 核 ISO、VMware、安装/更新/回退、OS-099、真实 ABI、H3/H4 和产品窗口。OS101-SOURCES 的组合健康门基线 exit 1，24 项未初始化，0.37 s，缺 python 时登记数报 0，Python3 独核 28，未改子模块。无正式协议或目标变更，不沉淀 SD。
 
 **最终 work 检查**　无并发构建，等待 0。Python 3.12.3 -B -Werror 入口同上，18/18，无跳过、无编译，发现 0.029129270 s，运行含回收 0.831839440 s，计时器总 0.860968711 s，进程 0.89 s。沿前表用例顺序，插入 Paths.test_root_from_initrd（桌面与无盘参数、旧 console 拒绝）在 test_stale_socket 前，逐项秒数为 0.001623983、0.000724904、0.000389620、0.002230518、0.000875305、0.000773800、0.000976330、0.108017527、0.166530217、0.199677416、0.040847198、0.000775240、0.305412055、0.000368901、0.000381156、0.000569958、0.000672359、0.000521461。均 ≤10。两份脚本与指南 9 段 Bash 语法共 0.016438 s。
+
+### 2026-12-20 · stage: review · review_scope: final · outcome: pass · next: T-11
+
+独立复审 Codex / os103_review，r1，基线 4f76447，主计划 a2dbed6，reviewed_commit `c678307c0f71bf4ee8bee08ae310de74615dfe5d`。T-10、V-01～08 和 AC-01～04 通过。重算实际来源、双盘、五轮 KVM、串口、写层和应用实证，6/6 定向通过，命令 0.352557509 s，未重建或重开来宾。保留 OS103-ARM64-LOADER 与 OS101-SOURCES 的边界，无 SD。见[独立复审](../reviews/plan-103-review.md)，文档提交 e34abad。AC-05 和归档清理尚待验。
 
 ## 10. 待澄清事项
 
