@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-100
-status: execution_done
+status: reviewed
 feature_name: M3.5 S4e · Aunix 桌面候选的 Nix 包装、真实装载与版本回退
 author: [Codex]
 created_at: 2026-12-19
@@ -10,7 +10,7 @@ supersedes_spec_components: [docs/specs/release/linux-app-launch.md]
 new_spec_components: [docs/specs/release/m35-desktop-adoption.md]
 touched_goals: []
 affects: [auto-os, release, shell]
-current_step: 8
+current_step: 9
 total_steps: 10
 ---
 
@@ -145,7 +145,7 @@ T-03 拟加 `scripts/tests/test_m35_release_candidate.py` 核候选索引及变�
 - [x] T-06 · work · S 接 T-05，W 独立复算八个入口与变异，交 OS-102 预期和测试数据重建方法。V-04，AC-03。
 - [x] T-07 · work · S/V 接 T-05，在隔离副本实测非图形切换，W 核保旧和恢复。V-05，AC-04。
 - [x] T-08 · work · S/W 接 T-06、07，完成发行及 Linux 测试，固定 H3，交 OS-102 V-09 非图形证据与现场原始预期，Windows 消费范围交 W3a，在 D04 标明待 H4。V-06，AC-05。[S/V 冻结及交接](#h3-spark)。
-- [ ] T-09 · review · 独立复核 T-01～08、V-01～06、AC-01～05 和 SD，核 Nix 变换后身份、非图形恢复与 H4 交接。AC-06。
+- [x] T-09 · review · 独立复核 T-01～08、V-01～06、AC-01～05 和 SD，核 Nix 变换后身份、非图形恢复与 H4 交接。AC-06。
 - [ ] T-10 · merge · 接 T-09 通过，核依赖仓已采用提交，再冻结候选预检范围与 H3 交接。按仓维护规范、归档与清理回执，未交项保留在责任仓。AC-07。
 
 ## 9. 复审记录
@@ -375,6 +375,10 @@ python3 -B scripts/check_m35_h3_matrix.py \
 - **现场数据与恢复**。每格 Counter 点击加号再 ↑，A 为 0→1→2，B 为 0→2→3，恢复 A 为 0→1→2。两包 `services=[]`。Notes 的合并 Rust 后端用 SQLite，独立 `notes-service`、17819、`notes.fpack/1` 不参与。隔离 XDG，清 APPDATA，缺或空 `NOTES_DATA_DIR` 默认 `$XDG_DATA_HOME/autoos/notes/inbox.db`，另验非空覆盖目录。每格用“OS-100 备忘录回读”加唯一键，中文保存重开，写失败还原权限重试。保留同一测试库，在三类坏 B 后、升级 B 及退 A 后分别回读原文和摘要。预检与合成 SQLite 只覆盖非图形门。
 - **OS100.W3a · [UI-278](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) · Windows-native**。集中复核原生 p064/p075 引擎与旧包、工具、菜单/CLI、服务拒绝及隔离环境。Linux `--launch-installed` 下 Notes 子进程环境是本案产品改面。Windows 不跑 Linux/WSL，异常回退原 Windows 候选。本轮未签 Windows 产品、X11、Weston 或 COSMIC 真窗。
 - **待独立复审与落地**。SD-01 对应 `docs/specs/release/linux-app-launch.md` 的安装入口、独立 release、数据覆盖及拒绝，SD-02 对应 `docs/specs/release/m35-desktop-adoption.md` 的 H1～H3、双代恢复与 H4 待验。与 §5 增量相符，留 T-09 核、T-10 发布。D04、D06、J02 仅供预审，H4 阻塞现场采用与 W4。未代签 AC-06/07，未合并、归档或清理在途树。
+
+### 2026-12-20 · stage: review · r4 · T-09 · review_scope: final · outcome: pass
+
+独立复审人 Codex / os100_review 核主计划 `17e4d3d` 与专树 `53eeab6..a3c84ad7dd4c4780a45221eec927865929e52f95`，批准基线 §0 至 §8 标题未变。T-01～08、V-01～06、AC-01～06 和 SD-01/02 通过。独立复算 31 个 NAR、两份入口记录与两轮恢复，8 项负控及错 target 均拒绝。见[最终复审及分项时间](../reviews/plan-100-review.md)。AC-07 留 T-10 核冻结并集、依赖、落点和清理。无 H4 不签现场采用。
 
 ## 10. 待澄清事项
 
