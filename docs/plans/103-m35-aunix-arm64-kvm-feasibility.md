@@ -4,7 +4,7 @@ status: executing
 feature_name: M3.5 L2 · Spark 上 Aunix ARM64 与 COSMIC 来宾可行性验证
 author: [Codex]
 created_at: 2026-12-19
-updated_at: 2026-12-19
+updated_at: 2026-12-20
 plan_revision: 1
 supersedes_spec_components: []
 new_spec_components: []
@@ -157,6 +157,13 @@ python3 -B scripts/probe_arm64_guest.py run --profile cosmic --bundle "$cosmic" 
 - Spark DMI NVIDIA_DGX_Spark，Ubuntu 24.04.3 LTS，aarch64，6.11.0-1014-nvidia，页 4096，20 CPU，内存 121 GiB、可用 54 GiB，P 盘可用约 3.1 TiB。/dev/kvm 字符设备 10:232、0660 root:kvm，当前用户凭 ACL 读写，KVM_GET_API_VERSION=12。尚无实际 KVM 虚拟机证据。
 - `apt-get -s install --no-install-recommends`，qemu-system-arm + qemu-utils 为 12 新增、1 升级，新增及升级包总下载 32,439,816 B。再含 qemu-system-gui、qemu-efi-aarch64、nix-bin 为 23 新增、4 升级，总下载 43,127,094 B、候选包 Installed-Size 合计 606,437 KiB（非净增量）。候选 QEMU 8.2.2+ds-0ubuntu1.20、EFI 2024.02-2ubuntu0.10、Nix 2.18.1+dfsg-1ubuntu5。无现有 /nix、受管 Nix、QEMU 或 AAVMF，直启不要求 EFI。不做系统升级。已请求仅 P 内校验解包和本案私有运行许可（工具预算 <1 GiB，收尾删除，不设守护进程）。实际 Nix 下载和构建预算待 dry-run。
 - 实施提交 `98b91d41f72418c62ad30a5b1ecb54fef1fb30e9`。在专树运行 `python3 -B scripts/probe_arm64_guest.py check --out "$P/check-01"` 返回 1，首缺 qemu-system-aarch64、qemu-img、nix。Python 3.12.3 进程级合成 QMP 与隔离反控 9/9，发现 0.022178 s、运行含清理 0.665872 s，最长 0.302276 s。仅验证探针，不计 K 层通过。
+
+### 2026-12-20 · work · r1 · T-03～08 独立准备
+
+- 实施树 `2a0e43971054da187c63062cbce39a313301c37e` 已有受控导出和 Nix 实验入口，初始 34 份逐文件复核通过。第二套副本只向 desktop-cosmic.nix 加一行，`--verify` 以 `export differs from committed inputs` 退出 1，原副本复验 0。后续 `12a7decac79696a5c0fbde128fc5062dc33df599` 加入来宾会话工具，35 份复核一致，source.json SHA-256 `a2c5ae836791d468a2e6b47c27649e48c6aff6e7c11573618db93345e561129d`。变更 HEAD 后重新导出，每次仅在干净实施树运行。
+- `87162c6579aa058aff38b65bd6c089aa1b60c5b1` 新增 `docs/guides/aunix-arm64-kvm.md`。7 段 Bash 语法和两条本地引用核对 0.007631 s。原样保留 desktop-cosmic 的 PipeWire 32 位设置，按 sparkCosmic → sparkBranding → sparkCatalog → sparkInput 定位，catalog 默认 linux-x86_64，ARM 不引入 vmware-guest、SSH、安装器或 x86 引导。原 x64 另经 originalTarget 复核。仅静态，未取得 Nix 求值、预算或成品。
+- V-04/07 的 run 模式每次握手后才 cont，180 s 串口引导，核来宾当前系统、PID 1 架构、随机轮次及启动 ID。probe 在本进程内执行冷启、同写层重开和新写层复验。V-05/06 必须另验登录和交互。来宾 `os103-session` 在本机宿主运行被拒（退出 1）。同用户 Unix socket 实验见客户端两端名称均可能为星号，按反向 inode 对和两端 PID 核，1 正 3 反（错客户端、服务端、路径）符合预期，合计 0.065669 s。合成测试和宿主反控均不签真实来宾。
+- V-06 独立准备。专树组 `/home/zpm/.codex/worktrees/os-103` 下四个只读 detached 依赖已关联，auto-ui `d6eb4009c7b59672497abebba3d838d911bd91bd`，auto-lang `b37be3aee700c3504cc6db56917f8edcf0eb100d`，auto-down `48cd962fbd4ada8bdc9411ceaf1e5cdd125aace9`，auto-web `10db13179af1f1cf35ba9f5ca7d05bd9e37082f0`。rustc 1.100.1，UI Cargo.lock `af65e4d8f71a549c0afe112db88eb345ac0b3ea06702ff13a69a6b58ccec5f14`。实包显式制备与单测分离，错开 Lang-1391、1398 和 UI-277 已占用的构建时段，00:04:59 起末轮等待约 19 s，00:05:18 开始离线 -j5 构建 dev maker，用时 106.16 s，含 emit、metadata 与锁检查总 106.70 s。按 UI 指南选原始 002-counter、checked-a2r、spark-arm64-dev。生成锁只新增 a2r_biz 和 autonix-counter。未启动任何真窗。
 
 ## 10. 待澄清事项
 
