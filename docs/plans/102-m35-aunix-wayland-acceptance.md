@@ -61,7 +61,7 @@ Windows 交互会话及 VMware 控制台，Aunix AMD64、COSMIC/Wayland、Nix、
 
 | 来源 | x86-64 验证与拒绝条件 |
 |---|---|
-| [1390](../../../auto-lang/docs/plans/1390-m35-ac-aarch64-object-emission.md)、[1391](../../../auto-lang/docs/plans/1391-m35-ac-aarch64-startup-and-elf.md) | 接 V-06 旧 ELF 和 1040 适用样本。核冷暖缓存隔离、真实旧入口、启动、输出双流、返回与恢复，换 ARM 对象或错 ABI 必须拒绝 |
+| [1390](../../../auto-lang/docs/plans/archive/1390-m35-ac-aarch64-object-emission.md)、[1391](../../../auto-lang/docs/plans/1391-m35-ac-aarch64-startup-and-elf.md) | 接 V-06 旧 ELF 和 1040 适用样本。核冷暖缓存隔离、真实旧入口、启动、输出双流、返回与恢复，换 ARM 对象或错 ABI 必须拒绝 |
 | [1397](../../../auto-lang/docs/plans/archive/1397-m35-spark-aunix-language-bundle.md) | 同源双包实跑与逐键比较由原案提供。核 pilot、全批、标准库、首差和回退，缺全批不能用 pilot 代签。1397-H4 与桌面 H4 分别编号 |
 | [1398](../../../auto-lang/docs/plans/1398-m35-linux-ffi-scalar-provider.md) | 严格执行该案 §6 V-01～07 的 GNU SysV 部分。核 runner 和 .so 实际装载身份、非零发现和执行、C/Rust 双向、混合参数、GP 6/7 与 FP 8/9 边界、栈溢出参数、返回位、错误前零调用及释放重开。只做 readelf 不通过 |
 | OS-100、OS-101 与其余入口 | 复核 H3、独立摘要、非图形失败保旧和两代恢复。逐产品核命令与缺依赖拒绝，再接真实桌面。UI-279、OS-103 分别是宿主和 ARM64 来宾试验，绝不填入 x64 格 |
