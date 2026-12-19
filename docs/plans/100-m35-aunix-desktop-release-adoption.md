@@ -230,6 +230,39 @@ gate=(python3 -B scripts/m35_release_candidate.py --pair "$PAIR" --sha256 "$seal
 "${gate[@]}" current
 ```
 
+#### S 的验证记录 · V-01、03 及后续离线准备
+
+专树工作、输入与脚本见上，均在 P 记录 argv、退出和时间。每日 Rust 为 test/dev，正式交叉发行物单独制备。下表单位秒。未单列的发现、清理与子项准备在命令内，未独立计时，未跨平台折算。空闲检查覆盖全机 Cargo、nextest、rustc、Zig、链接器、GUI 与 Python 作业。前述等待约 55s，后续因 Lang-1403 的 prepare_1403/1398、aggregate、四包准备、fixed-tests 与 ace-native 再等约 75、10、32、6s。无占用时开批，执行期间其他会话有新作业，未干预。专树、P 和 W 发行树保留在途。
+
+| 实际范围 | 结果和排除 | 制备、发现、执行与墙钟 |
+|---|---|---|
+| UI build_aunix_batch.py，四件全部 required，无 --only | 初 A、final A/B 各 4/4，无失败。冷批清单 `47e980bf53e1f3380f552094cebef7e168c917e7c2106418d0abc6b1c556b076`。冷/温 A 应用全同，工具文件全同，工具清单差时间和 provider 路径 | 冷制备 814.048，温 A 75.980、B 64.199。final A 分项 Counter/Notes/normal/checked 为 14.726/55.198/2.661/2.223，B 为 12.271/48.147/1.203/1.933 |
+| 两份工具全表、UI 原 verify_batch_candidate / atomic_switch_current | 两代各 117+56 文件全核。注入 promote、index 各自保旧，切 B 再退 A 索引原样。X3 verify B Counter 1/1 | 1.326（注入 0.000849/0.001219），B 验包 1.824 |
+| SDK probe、五组 cargo tree --locked --offline --target x86_64-unknown-linux-gnu -e normal,features | 链接成功，模拟执行 compile_ver=runtime_ver=0x30600050、ctx=1。桌面、UI 普通/受检、两应用 5/5 无 x11-dl 或 linux-x11 | 链接 8.493，执行 0.130，树检查共 1.643 |
+| OS 构建、prepare_m35_release.py | x64 实包、主机 dev 均成功。制备时逐包经原 B05，签出 H2，解包复核两代 32 文件 | 交叉 116.301，dev 14.249，双代制备 11.797，打包回读 3.513 |
+| `cargo test --locked -p os-desktop --bin ui-desktop` 加 linux_pkg、ace_host，分别 --test-threads=1 | 4/4、9/9，过滤 38、33，重叠 4 项。真实 B03 强制启用。p064/075、p099 发行单条/数组/apps、重复包、服务缺失及有效绑定、自递归和两模式保留 | --no-run 8.593，Cargo 准备 0.61/0.28，测试 4.00/3.56，命令 4.669/3.902 |
+| Python unittest discover，test_m35_release_candidate.py、UI test_aunix_batch.py | 7/7、7/7，均零跳过。原 Notes 9.671266，拆为独立副本并发检查菜单和 ELF，保留全部断言 | 初次实包 13.725。最终 OS 发现 0.028、7 例 11.543、总 11.629。§6 原命令复验 11.543，UI 执行 0.008、总 0.080 |
+| `m35_release_candidate.py preflight` 原生 B05，传已核 --launcher | 两代各四组，显式参数覆盖错误环境、环境独立解析、菜单 Exec 复算。再加 --menus 对照 x64 实际生成件各 4/4 | A/B 4.785/4.814，菜单重验 4.777/4.783 |
+| 用户态 x64 实包，非 Nix | loader --list 16/16，B05 --render-desktop-entry 和 --verify-only 各 8/8，默认无 release 两次拒绝。解包副本逐项拒绝重复包、错产品、B 配 A、错模式、真 ARM64 ELF、越界、自递归菜单、重复字段、开发发行状态。真实示例 pac.at 替入独立来源表后拒绝；恢复副本递归比对一致 | 4.430（单次 B05 最高 0.423），9 项拒绝与旧例 1.786，恢复 diff 0.448 |
+| 隔离双代副本 select/current | B 换 A release、丢 provider、桌面空写、Notes 翻 1 字节、os.replace 注入失败，各次重读索引、复核 A 全件、实跑 A 轨迹。有效 B 再退 A 同验 | 共 5.638，五种控制 0.390/0.451/0.594/0.421/0.872。另用公开 CLI 重放 A/B/A 3.854 |
+
+新测按完整用例含 setup 和清理计。Rust `ace_host::tests::p100_linux_pkg_notes_uses_xdg_unless_overridden` 的 test profile 首次独立重放见上。Python 实包设 `AUTO_OS_H2_PAIR=$P/handoff`、`AUTO_OS_H2_SHA256=$seal`、`AUTO_OS_H2_LAUNCHER=$P/cache/dev/debug/ui-desktop` 和独立 TMPDIR/XDG。Python 3.12 的 `test_m35_release_candidate` 下 Candidate.test_external_digest_and_duplicate_fields（包外摘要/重复键）0.003503，test_matrix_and_distinct_versions（同数换格/同 ELF）0.005234，test_reject_partial_or_mixed_generations（逐件删项/外部凭据互换）0.019470，test_switch_preserves_a_on_damage_or_failed_replace（失败保旧）0.032295，Producer.test_required_components_and_independent_source（必需项/源/路径/工具）0.000743，InstalledInputs.test_real_counter_cross_generation_release_and_installed_menu（跨代/菜单）3.890305，test_real_notes_menu_release_and_elf（真包与变异、恢复）7.591304，均 ≤10s。
+
+B trace-script 0.079s。B 只有加号对应 a2r.call.10 增量改为 2，ArrowUp 仍经 a2r.call.2 加 1。X4 与隔离视图各自切换。隔离视图 A 的 current.json 恢复为 `5341fd3114d302c5c6baa5ffac9a17266d4d3ac43bc3e4e0f07453a7130381d0`，Notes 的空初始化库副本始终 `3a77a5944cbccdfd8884b08fd8009259177a8fe990c742056688e8e0c4878547` 且 integrity_check=ok。保留 V-05 安装态和真实数据读写待验。rustfmt --check 首轮 0.052s 报两文件既有差异和新增测试两处；已格式化新增块，以 53eeab6 为基逐行核 rustfmt 增删集无新增（0.217s），整文件旧差异仍在。OS test 的 ace_min.rs:297 unused parsed、dev 同文件等 5 条及依赖旧警告保留，未改其余模块。
+
+#### 里程碑双端交接 · M3.5 / auto-os / PLAN-100 r4
+
+以下均以本节 H2 为唯一版本依据。尚未合入。未收到或未验证安装代际时保持现有系统不变。任何新包装字节、服务或菜单变化均按影响重跑。
+
+| item / owner / target | 动作、独立预期与回退 | 时机和阻断 |
+|---|---|---|
+| OS100.H2 / W 发行专树 / Windows-native 只读 | 按本节核包和 commit，复算 A/B 16 件及 8 格键、核 015-notes → notes 与合并后端。验错误输入、同代工具和外部 release。保留上一件 | 待 W 复核回填 T-03。S 未跨机发送 |
+| OS100.H3 / W+V / Aunix-x64-CLI | 以 H1 的 1097f41c 为起点，W 给实际修订、flake.lock、测试包属性和允许变换，V 给真实 x64 builder、系统代际、独占时段。按 §6 交两代 drv、store、闭包、ELF 前后、服务、菜单、可重建清单和拒绝记录。真实隔离副本验证 A→各坏 B→A→有效 B→A，核旧索引及文件、数据库副本 | T-04～08、AC-02～05 待 H3 与目标非图形检查。无现成桌面属性，未联机、未构建 Nix、未执行系统 switch |
+| OS100.W3a / UI-278 / Windows-native | 旧引擎、候选、服务绑定、CLI 和 Windows 包入口不降级，旧 p064/p075 保留，回退上一版 Windows 候选。Linux 入口只在 launch-installed 下改 Notes 子进程环境 | 集中待验，Windows 不执行 Linux |
+| OS100.H4 / OS-102 V-05、06、09 / Aunix-x64-Wayland | 按 entries 中 product × entry × mode 的八格逐代复算。ROOT 取当代已核不可变安装视图，DESKTOP=ROOT/bin/ui-desktop，PKGS=ROOT/share/autoos/packages，RELEASE=ROOT/share/autoos/releases/APP_ID.release.json。rq 先用本代 checked-av/bin/auto-ui-tool rqhost --pipe 与 AUTO_RQHOST_WELLKNOWN 对应的独占短名称，缺宿主或 EOF 要关闭。按真实菜单和 CLI 比对 PID、ELF、动态库、Wayland、服务和包只读。加号再 ↑ 依次 A 0/1/2、B 0/2/3、恢复 A 0/1/2。Notes 隔离 XDG，清空外部 APPDATA、NOTES_DATA_DIR 后新建“OS-100 备忘录回读”加本轮唯一键，保存重开、写失败重试、坏 B 与升级恢复后核原文和摘要，独立覆盖另验 | H3 后现场接手。D04/D06/J02 仅可预审，无 H4 不签采用 |
+
+S 保留 `plan-100-dev` 及五个同组只读依赖、P 与未决交接。恢复条件为 W 独立复核和 W/V 实包输入及获准窗口。T-09、10、SD-01/02、独立复审、合入、归档和清理未执行。
+
 ## 10. 待澄清事项
 
 发行仓路径、可用 Nix builder、候选属性与恢复窗口由 W 在 T-01 查明。若缺失，H1 说明具体阻断，S 继续离线预检。实际系统代际变更、未授权写入、用户资料迁移和 ISO 发布另由发行仓与用户确认。本案不以直接运行未包装候选代签安装态。
