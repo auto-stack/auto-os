@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-100
-status: drafting
+status: executing
 feature_name: M3.5 S4e · Aunix 桌面候选的 Nix 包装、真实装载与版本回退
 author: [Codex]
 created_at: 2026-12-19
@@ -10,7 +10,7 @@ supersedes_spec_components: [docs/specs/release/linux-app-launch.md]
 new_spec_components: [docs/specs/release/m35-desktop-adoption.md]
 touched_goals: []
 affects: [auto-os, release, shell]
-current_step: 0
+current_step: 1
 total_steps: 10
 ---
 
@@ -137,7 +137,7 @@ T-03 拟加 `scripts/tests/test_m35_release_candidate.py` 核候选索引及变�
 
 ## 8. 执行步骤
 
-- [ ] T-01 · work · W 独立开始，核发行仓、D01/D02、B05、Nix 目标和 Aunix 可用窗口，交 H1。V-01、06，AC-01、05。
+- [x] T-01 · work · W 独立开始，核发行仓、D01/D02、B05、Nix 目标和 Aunix 可用窗口，交 H1。V-01、06，AC-01、05。
 - [ ] T-02 · work · S 与 T-01 并行，按 X4 的两份原计划复建 A/B、列工具和产品身份、实际服务及准备成本，交 H2 草案。V-01，AC-01。
 - [ ] T-03 · work · S 接 T-01、02，登记正式 H2，接入 B05 预检、实际输入变异和兼容控制，W 复核。V-01、03，AC-01、03。
 - [ ] T-04 · work · W 接 H1、H2，按 §5.2 写或复用发行包入口，V 构建和复核最终依赖，交 H3。V-02，AC-02。
@@ -157,6 +157,22 @@ T-03 拟加 `scripts/tests/test_m35_release_candidate.py` 核候选索引及变�
 2026-12-19 · stage: new · PLAN-100 r3 · 用户批准按操作环境拆分 W3。本案交 H1～H3 和可重建场景，H4 独立交 OS-102。 此处只调整交付与验收范围，未新增实测结论。
 
 2026-12-19 · stage: new · PLAN-100 r4 · outcome: pass · next: work / T-01。按用户批准的 M3.5 路线 r16 修订。保留首次发行集成与真实非图形恢复，将冻结件集中交 OS-102 验现场。 保留原状态、已验范围与历史记录。此处只评审计划，不计产品实测。
+
+### 2026-12-19 · stage: work · r4 · T-01 · Windows 发行输入 H1
+
+W 已把 H1 记录在本节，供 S 接 T-02 离线复建。依 §10 记录尚缺的构建机和窗口。**H1 待 S 复核，H2、H3 未交，T-04 未放行。** 本轮只核 Windows 侧输入，没有联系来宾、改动 OS 或发行源码、执行 Nix 或签收安装。专树 `D:/autostack/.wt/os-100/auto-os-distro`，分支 `codex/plan-100-windows-h1`，与 `E:/AutoOS/src/auto-os-distro` 的 main 同为 `1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee`，两树干净。已登记 `D:/autostack/plan-artifacts/plan-100/auto-os-distro/r01/`，本轮无原始文件。AutoOS 只在主检出记 W 的进度，S 独占实施。
+
+| H1 项 | 已核实的输入与边界 |
+|---|---|
+| 仓和锁 | 发行仓 tree `d4476ae0f4e170da45a0bb14ce4f9813a51b3911`。SHA-256 按 Git 原字节计算。`flake.nix` 为 `f3f05634382076d9ab8735a59f75f3207c0604e444a839d99a16740b8a064317`，`flake.lock` 为 `aef717f9cd42bf03f57c9479f27b21108fce2a5e9e2ef4e62d718695c8fcd7ba`。锁 v7，nixpkgs `26.05.12297.cd4ea8d57de1`，`narHash=sha256-OtQ9jaQ9aXZDm61TqykPLZdXJa2NMykYG3d0tbT683U=`。 |
+| D01、D02 | 发行仓 `docs/specs/software-baseline.md` 对应 D01 构建 `47481ad0`。从该版至本版 flake、modules、profiles、software 无差异。`software/catalog.nix` 和 `modules/software-baseline.nix` 的 SHA-256 分别为 `2af9f3a8bb177778d9e99d1149428e7a262aec2f6d7d17d471a2527129b0c082`、`8081c0356a773299f590ee8c4c89ef312bd876d66ed7aed223bad909b684b99c`。D02 以 `docs/plans/archive/002-m3-system-update-and-recovery.md`、复审 `docs/reviews/002-system-update-and-recovery.md` 和交付 `9e56e0468550de84e09c9e59f39e40b6d28a492d` 为准，ROADMAP 的“尚未执行”已过期。裸回退曾失败，显式指定 `--flake /etc/nixos#autoos` 才成功。运行代际、磁盘默认代际、配置源及应用数据须分别验证。本案不执行系统切换，不改 Man-006 的用户 profile。 |
+| 目标与缺件 | `x86_64-linux`、NixOS 26.05、COSMIC + greeter，target 禁自动登录，启用 nix-ld。`nixosConfigurations.{cosmic-live,target-probe}` 分别是 Live 和配置探针。`packages.x86_64-linux` 静态仅列 `cosmic-iso`、`installer-extensions`、`target-payload`、`autonix-software`。payload 只复制配置和锁，未接 D04 桌面包。待 S 交双代清单后，W 在发行专树补独立测试包入口，V 提供已核 x64 Nix builder、系统代际及独占时段。Windows 未发现可直接使用的 nix、nix-store 或已确认的 VMware 窗口，不能由旧 SSH 记录推定在线。 |
+| 桌面与候选 | OS `5b82222d965a369ebbf27f53a517cd2f1ded22dc` 较 099 归档 `0d30af3` 新增 `063396e`、`ec6e9eb` 的发行状态、包内菜单及重复字段拒绝，复建需带同版 UI。X4 取 [UI-276 §4](../../../auto-ui/docs/plans/archive/276-m35-spark-notes-a2r-package-and-os-launch.md) 的归档 `89b8491e`（本地合并 `dc165c73`，记录中的 `c1eb2d36` 本机不可达）。旧 `ui-276-notes-r01` 的 counter、notes、ui-desktop ELF 摘要前缀 `0fdeaaa04450`、`1ac42b8c9c9e`、`17c268671d4b` 仅作对照，首帧和 `inbox.db` 初始化不能证明编辑和安装态恢复。真实 Notes、Todo pin 及本轮各仓锁见 [OS-102 §9](102-m35-aunix-wayland-acceptance.md)。 |
+| 身份、目录、菜单 | 以 `host/desktop/src/main.rs` → `linux_pkg::dispatch_cli` → `resolve_and_verify` 为准。只在隔离视图核 `share/autoos/packages/<app_id>/`、`bin/autonix-<app_id>`、`package-manifest.json` 及包内菜单。外部 `share/autoos/releases/<app_id>.release.json` 独立绑定 `auto.app/1`、`auto.release/1`、`a2r`、`x86_64`、`x86_64-unknown-linux-gnu.2.42` 和 `digest-only-unsigned-m3-w2`。实际菜单以 `--render-desktop-entry` 对照，Exec 走与 §6 相同的 `ui-desktop --launch-installed`，两模式均显式指定。逐项比对显式参数、`AUTO_OS_PACKAGES_ROOT`、`AUTO_OS_RELEASE_MANIFEST` 与系统默认解析，禁止回落旧件。`--verify-only` 只证明预检。 |
+| 服务与会话 | Counter 无业务后端。OS 登记 `015-notes` 的 `notes-service`、端口 17819 与 `notes.fpack/1`，X4 包名 `notes`。S 必须在 H2 给出稳定 ID、实际包 ID、真实存储或服务及依赖的对应关系。B05 仅查询 `AUTO_SERVICE_ID`、`AUTO_SERVICE_URL` 的非空绑定，缺绑定在启动前拒绝，服务可用性另验。RQ 需要独立宿主，失联后关闭，不得切独立窗。每应用只写独立 XDG 测试目录，Notes 核 `autoos/notes` 与 `NOTES_DATA_DIR` 的真实落点。 |
+| 旧件与恢复 | 无已核安装代际，先由 S 用原工具、ui980、真实两应用与服务重建隔离 A，再制备只改 Counter 加号的 B。W/V 先比独立 release、ELF、解释器、RPATH 和 store 闭包，再在隔离副本验 A → 坏 B → A → 有效 B → A。错架构、缺服务、换清单、重复字段或中断时保旧索引，原 API 重新读取 A、核文件和测试数据摘要。H3 每代交清单、恢复命令和失败记录，H4 的菜单及真窗回读归 OS-102。 |
+
+**检查记录**　发行专树 `git rev-parse`、`git show HEAD:<path>` 与磁盘字节比较、锁和 flake 输出静态检查、`git diff --name-only 47481ad..HEAD -- flake.nix flake.lock modules profiles software`。首轮临时命令的正则转义丢失，输出名断言失败，修正命令后 exit 0，六份文件一致、四个输出，复核共 0.345s。OS 元数据校验首败见 [OS102-APP-LINKS](DEBTS.md#os102-app-links)，不能将输入核对登记为产品或 Nix 验证通过。待 S 核 H1 并复建 H2，W 与 V 再确认构建身份及错峰窗口。
 
 ## 10. 待澄清事项
 
