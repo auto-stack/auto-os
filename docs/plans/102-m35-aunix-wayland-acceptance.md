@@ -36,7 +36,7 @@ total_steps: 11
 | [UI-275](../../../auto-ui/docs/plans/archive/275-m35-spark-first-ui-components.md) | A、B、恢复 A 的源码、x86-64 包、独立摘要、命令、动作和期望 | 主题、焦点、按键和恢复的来宾记录。不得复用 Windows 截图 |
 | [UI-277](../../../auto-ui/docs/plans/277-m35-spark-counter-four-modes.md) | 共享协议、启动器、双实例和 RQ 影响清单 | 仅按实际交付的 x86 入口验证，保留 Spark 的十二项原始责任 |
 | [OS-100](100-m35-aunix-desktop-release-adoption.md) | H1 发行约束、H2 双代制备、H3 实际 Nix 输出、清单及 SSH 预检 | 由本案签 H4。W3b 实测通过前禁止把 H3 写成发行通过 |
-| [OS-101](101-m35-linux-product-inventory.md)、S2e、S5b | 产品、入口、服务、模式、输入和支持合同 | 逐行证据，记录不适用依据、未覆盖产品和接手人 |
+| [OS-101](archive/101-m35-linux-product-inventory.md)、S2e、S5b | 产品、入口、服务、模式、输入和支持合同 | 逐行证据，记录不适用依据、未覆盖产品和接手人 |
 | [UI-278](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) 与 [Lang-1401](../../../auto-lang/docs/plans/1401-m35-windows-milestone-signoff.md) | 同一冻结清单、共用业务预期和差额表 | 目标分别为 Windows 原生与 Aunix Wayland。不得相互计入通过 |
 
 ## 3. 技术栈
@@ -62,7 +62,7 @@ Windows 交互会话及 VMware 控制台，Aunix AMD64、COSMIC/Wayland、Nix、
 | 来源 | x86-64 验证与拒绝条件 |
 |---|---|
 | [1390](../../../auto-lang/docs/plans/1390-m35-ac-aarch64-object-emission.md)、[1391](../../../auto-lang/docs/plans/1391-m35-ac-aarch64-startup-and-elf.md) | 接 V-06 旧 ELF 和 1040 适用样本。核冷暖缓存隔离、真实旧入口、启动、输出双流、返回与恢复，换 ARM 对象或错 ABI 必须拒绝 |
-| [1397](../../../auto-lang/docs/plans/1397-m35-spark-aunix-language-bundle.md) | 同源双包实跑与逐键比较由原案提供。核 pilot、全批、标准库、首差和回退，缺全批不能用 pilot 代签。1397-H4 与桌面 H4 分别编号 |
+| [1397](../../../auto-lang/docs/plans/archive/1397-m35-spark-aunix-language-bundle.md) | 同源双包实跑与逐键比较由原案提供。核 pilot、全批、标准库、首差和回退，缺全批不能用 pilot 代签。1397-H4 与桌面 H4 分别编号 |
 | [1398](../../../auto-lang/docs/plans/1398-m35-linux-ffi-scalar-provider.md) | 严格执行该案 §6 V-01～07 的 GNU SysV 部分。核 runner 和 .so 实际装载身份、非零发现和执行、C/Rust 双向、混合参数、GP 6/7 与 FP 8/9 边界、栈溢出参数、返回位、错误前零调用及释放重开。只做 readelf 不通过 |
 | OS-100、OS-101 与其余入口 | 复核 H3、独立摘要、非图形失败保旧和两代恢复。逐产品核命令与缺依赖拒绝，再接真实桌面。UI-279、OS-103 分别是宿主和 ARM64 来宾试验，绝不填入 x64 格 |
 

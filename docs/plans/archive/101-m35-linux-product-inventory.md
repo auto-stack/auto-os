@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-101
-status: reviewed
+status: archived
 feature_name: M3.5 S5a · Linux 应用入口、产品去重与逐仓迁移清单
 author: [Codex]
 created_at: 2026-12-19
@@ -18,19 +18,19 @@ total_steps: 9
 
 ## 0. 变更摘要
 
-**r4 · 平台证据独立。** 本案在 Spark 核清单，不逐案 SSH。x64 非图形及真实现场交 OS-102。按[模板](../../../auto-lang/docs/guides/m35-spark-execution.md#w-handoff)交 [W3a](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) Windows 原生、[W3b](102-m35-aunix-wayland-acceptance.md) 来宾实窗。可先归档清单，不等待现场签收。
+**r4 · 平台证据独立。** 本案在 Spark 核清单，不逐案 SSH。x64 非图形及真实现场交 OS-102。按[模板](../../../../auto-lang/docs/guides/m35-spark-execution.md#w-handoff)交 [W3a](../../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) Windows 原生、[W3b](../102-m35-aunix-wayland-acceptance.md) 来宾实窗。可先归档清单，不等待现场签收。
 
 **Spark 主办清单生成和逐仓核查，Windows 在 W3 独立对账。** S 从 T-01 开始，T-02 先从 Git 与 C01 做独立复算。无需等 UI-277 的最终验收、OS-100 发行采用或全部应用移植。交付一份能回答“所有产品在哪里、各平台验证到哪一步、下一步由谁做”的可重建清单。
 
 ## 1. 目标
 
-1. 保持 [C01](../specs/release/m3-release-app-scope.md) 已冻结的 M3 发行口径，另行盘点所有 Linux 产品、各入口和未登记候选。每项有来源、归属、阶段、阻塞证据和下一步。不得靠丢掉空检出、同产品第二入口或缺服务项来缩小分母。
+1. 保持 [C01](../../specs/release/m3-release-app-scope.md) 已冻结的 M3 发行口径，另行盘点所有 Linux 产品、各入口和未登记候选。每项有来源、归属、阶段、阻塞证据和下一步。不得靠丢掉空检出、同产品第二入口或缺服务项来缩小分母。
 2. 把每项的 Windows、Spark ARM64、Aunix x86-64 情况分开。编译、真窗口、业务、发行安装、恢复分别记录。给 S5b 发首发五款及后续批次，供 S5c、S5d 对账。
 3. 首次交付时以冻结输入为准。后续从相同输入可重建同一结果，来源改变能定位所影响的行和待复验项。此处不批量改应用代码、不改发行范围、不安装软件、不自动为每款应用占用计划号。
 
 ## 2. 架构方案
 
-建立两层清单。入口层按清单中的稳定 `id` 保留每一条，物理副本作为来源记录。产品层明确列出产品与入口的一对多关系，按产品计覆盖率。另设平台样本、发现但未登记、已批准范围外、历史别名和发行版保留软件的对照区。以[应用清单](../../apps.manifest)为产品登记事实源，报告不能反向改登记。
+建立两层清单。入口层按清单中的稳定 `id` 保留每一条，物理副本作为来源记录。产品层明确列出产品与入口的一对多关系，按产品计覆盖率。另设平台样本、发现但未登记、已批准范围外、历史别名和发行版保留软件的对照区。以[应用清单](../../../apps.manifest)为产品登记事实源，报告不能反向改登记。
 
 | 角色 | 工作 | 交付与复核 |
 |---|---|---|
@@ -44,10 +44,10 @@ Python 标准库、Git 只读树查询、JSON、Markdown、现有 OS 注册表�
 
 ## 4. 需求分析与背景调查
 
-- [Design 83 §5](../../../auto-lang/docs/design/83-spark-native-linux-and-arm64.md#ui)、[S5a 分派](../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#s5a)、[OS-098](archive/098-m3-release-scope-freeze.md)、[独立仓约定](../specs/apps/independent-repositories.md)、[目录映射](../design/strategy/app-directory-names.md)、[桌面启动声明](../specs/shell/desktop-app-launch.md) 与 [AGENTS.md](../../AGENTS.md) §§2～4。
+- [Design 83 §5](../../../../auto-lang/docs/design/83-spark-native-linux-and-arm64.md#ui)、[S5a 分派](../../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#s5a)、[OS-098](../archive/098-m3-release-scope-freeze.md)、[独立仓约定](../../specs/apps/independent-repositories.md)、[目录映射](../../design/strategy/app-directory-names.md)、[桌面启动声明](../../specs/shell/desktop-app-launch.md) 与 [AGENTS.md](../../../AGENTS.md) §§2～4。
 - 立项核 AutoOS `0d30af3`，C01 冻结为 29 个入口、28 个产品。当前清单 27 条 repo/ace、1 条 repo/native、1 条 local/ace，`.gitmodules` 有 25 个子模块声明。数量仅用于核查，不能以子模块数量代替产品数。含 `../auto-musk/front/ace`、`../auto-down/jade-garden/front/ace`、`../jade-edit`、本地 `apps/auto-syslog` 及嵌套子目录。
-- [verify-app-links.py](../../scripts/verify-app-links.py) 使用 [既有导入记录](../reports/v0.6-app-import.json)、清单、Git 索引与模块映射。`--metadata-only` 只验元数据。另核 [check-app-submodules.sh](../../scripts/check-app-submodules.sh) 的组合检出健康。不要为了绿灯执行 reset、init、切分支、更新 gitlink 或清理他人目录。
-- [UI 注册表](../../../auto-ui/crates/auto-ui-compiler/src/app_registry.rs) 的 `scan_apps`、`scan_app_root`、`manifest_ids_for_container` 和[运行入口](../../../auto-ui/crates/auto-ui-runtime/src/ui/session.rs) 是消费方。核实际容器优先、manifest 补充和 id 去重，不能简单列目录。`examples/ui/002-counter` 为平台样本。核 [UI-277](../../../auto-ui/docs/plans/277-m35-spark-counter-four-modes.md) 的后端/窗口字段和 [OS-100](100-m35-aunix-desktop-release-adoption.md) 的安装态记录。
+- [verify-app-links.py](../../../scripts/verify-app-links.py) 使用 [既有导入记录](../../reports/v0.6-app-import.json)、清单、Git 索引与模块映射。`--metadata-only` 只验元数据。另核 [check-app-submodules.sh](../../../scripts/check-app-submodules.sh) 的组合检出健康。不要为了绿灯执行 reset、init、切分支、更新 gitlink 或清理他人目录。
+- [UI 注册表](../../../../auto-ui/crates/auto-ui-compiler/src/app_registry.rs) 的 `scan_apps`、`scan_app_root`、`manifest_ids_for_container` 和[运行入口](../../../../auto-ui/crates/auto-ui-runtime/src/ui/session.rs) 是消费方。核实际容器优先、manifest 补充和 id 去重，不能简单列目录。`examples/ui/002-counter` 为平台样本。核 [UI-277](../../../../auto-ui/docs/plans/277-m35-spark-counter-four-modes.md) 的后端/窗口字段和 [OS-100](../100-m35-aunix-desktop-release-adoption.md) 的安装态记录。
 
 ## 5. 详细设计
 
@@ -79,7 +79,7 @@ S 在 `~/autostack/.wt/os-101/auto-os` 创建 `plan-101-dev`，W 只读核同一
 - **依赖**　受检 AV、A2R、独立/RQ、后端特有功能、daemon、网络与端口来源、文件/输入/GPU/字体/媒体、provider、安装和恢复、依赖的计划号或已交接口。公开记录不含凭据、个人绝对路径或私有配置。
 - **三机证据**　每个平台分别记录主机架构与窗口协议、构建/启动/交互/安装/恢复、实际用例、版本、证据来源及缺口。区分未验、阻塞、失败、已验和经批准不适用。仅有 Windows 证据的 Linux 格保持未验。缺承诺模式须有依据，不能机械推广 Counter 四格。结果不混用旧 Windows 测试和新 ARM64 构建。
 - **逐入口四列**　`spark_native`、`aunix_ssh`、`windows_native`、`aunix_wayland` 各存操作、状态、来源修订、证据摘要和重验条件。一个入口保留一个产品映射。Aunix SSH 仅覆盖装载前检查、CLI 与无头测试。GUI 需要 W3b 的应用、进程、操作及恢复记录。H3 只能证明候选就绪，实际发行采用需 H4。
-- 在四列外为每条证据保存执行机、ISA、协议、实际进程和动作。spark_native 下的 X11 与 [UI-279](../../../auto-ui/docs/plans/279-m35-spark-nested-weston.md) 的嵌套 Weston 分行。[OS-103](103-m35-aunix-arm64-kvm-feasibility.md) 单列实验来宾证据，不增加产品分母，不得填任一 x64 格。旧数据缺环境时保留来源与待验。aunix_ssh 沿用旧字段名，指来宾非图形实跑，单有 SSH 可达不能通过。
+- 在四列外为每条证据保存执行机、ISA、协议、实际进程和动作。spark_native 下的 X11 与 [UI-279](../../../../auto-ui/docs/plans/279-m35-spark-nested-weston.md) 的嵌套 Weston 分行。[OS-103](../103-m35-aunix-arm64-kvm-feasibility.md) 单列实验来宾证据，不增加产品分母，不得填任一 x64 格。旧数据缺环境时保留来源与待验。aunix_ssh 沿用旧字段名，指来宾非图形实跑，单有 SSH 可达不能通过。
 - **后续执行**　每个待迁项提供一条可定位的下一步、先决条件、责任仓、验证路径、分批建议和重验触发。已有计划引用文件和提交，未立项写明待立和范围。先发五款，再按编辑阅读、媒体、工具与其他分批。应用变更只重核受影响条目，公共工具或 ABI 变化按实际消费者扩展。
 - **可重复性**　拟新增 `scripts/m35_linux_inventory.py`，纯标准库，支持显式 OS 根、输入快照、输出目录、对比上一份和校验模式。必要的版本化小表存放在同仓产品规范旁，字段写入 SD-01。按稳定键排序，机器路径、时间和日志放单独证据。两次同输入输出逐字节可比。正式发布采用 `docs/reports/m35-linux-product-inventory.md`，不入库每轮原始 JSON。
 
@@ -166,7 +166,7 @@ python3 -B scripts/m35_linux_inventory.py diff --before "$P/run1" --after "$P/ru
 
 2026-12-19 · stage: new · PLAN-101 r1 · outcome: pass · next: work（T-01 ∥ T-02）。用户批准 S5a。基线 OS `0d30af3`、C01、Design 83 §5。已静态核清单和现有工具，未执行生成器或产品验证。各步在此登记版本、输入摘要、真实数量、差异、失败重放和接收人。
 
-2026-12-19 · stage: new · PLAN-101 r2 · outcome: pass · next: work（按 §8 首个未完成项继续）。用户批准集中验收。S 以独立于生成器的读法校准清单，Windows 清单差异和实际入口由 W3 集中对账。 此修订取代旧记录中等待普通 Windows 回执的条件，原有实测、首败和回执请求保留，不代勾任何步骤。合入前在此记录来源提交、影响面、检查名、目标、独立预期、回退及接收计划 [W3 · UI-278](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md)。
+2026-12-19 · stage: new · PLAN-101 r2 · outcome: pass · next: work（按 §8 首个未完成项继续）。用户批准集中验收。S 以独立于生成器的读法校准清单，Windows 清单差异和实际入口由 W3 集中对账。 此修订取代旧记录中等待普通 Windows 回执的条件，原有实测、首败和回执请求保留，不代勾任何步骤。合入前在此记录来源提交、影响面、检查名、目标、独立预期、回退及接收计划 [W3 · UI-278](../../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md)。
 
 2026-12-19 · stage: new · PLAN-101 r3 · 用户批准按操作环境拆分 W3。清单区分四类证据和两项 W3 交接。 此处只调整交付与验收范围，未新增实测结论。
 
@@ -198,12 +198,12 @@ Spark Codex 依用户四案并行分工单写。主检出 `main`、专树 `~/.co
 | unapproved_paths_and_unknown_alias | 未批准外部根、近似目录和改名拒绝 | 0.113767 / 0.137394 / 0.130042 |
 | unreviewed_scope_and_missing_module | 示例替代产品或缺 gitlink 拒绝 | 0.172101 / 0.175092 / 0.177442 |
 
-- T-06 · V-05、06。首版探针 build/verify 0.094/0.093s，补校验后的 build 0.081/0.117s 均 exit 0。正式 `scripts/m35_linux_inventory.py` 用 §6 命令将 root 指向实际组合主检出，以 `--revision 5b82222d965a369ebbf27f53a517cd2f1ded22dc` 冻结，第二轮用 `--snapshot <首轮>/snapshot.json`。build/重建/verify/diff 各 0.090/0.110/0.103/0.027s，`diff -qr` 0.001s，均 exit 0。snapshot、inventory、报告 SHA-256 依次为 `099cd7814ded539761de876d7d151f3b102d90c05946bd7829378b775be77688`、`fdb09620657a49d3f18bf9238be1b9edf5f0f5dacbcdd901724d06822daefbaf`、`115f57338769b4bf372800203435718b240c988c7391f6578eee59fede424eaa`。与 T-02 独立投影逐字段相等，29 行各 6 组状态、来源文件摘要、正式视图唯一性和脱敏核查 0.019s exit 0。真实核到 Notes、Todo、内置 Syslog、AutoDown 的 Garden 四个 pac 和入口，另 25 行未检出。旧体检缺口见 [OS101-SOURCES](DEBTS.md)。
-- T-07 · V-06、AC-05。[正式分批报告](../reports/m35-linux-product-inventory.md)交首发五款、编辑阅读、媒体、工具和其他。演练按 id 回查 Notes 数据服务、保存与拒写恢复，Term 和设置先补嵌套源码，再验 PTY 及可逆配置。非首发抽取 Syslog 宿主注入、Jade 双入口、Reader 重开、Scape 原生进程。以上为接手检查，未运行应用。AutoEdit 与 AutoShell 交对应仓及 OS 负责人确认登记，当前不计入分母。S5c 按同批范围测量，S5d 复核未验和例外。无应用、pin 或发行范围改动。
+- T-06 · V-05、06。首版探针 build/verify 0.094/0.093s，补校验后的 build 0.081/0.117s 均 exit 0。正式 `scripts/m35_linux_inventory.py` 用 §6 命令将 root 指向实际组合主检出，以 `--revision 5b82222d965a369ebbf27f53a517cd2f1ded22dc` 冻结，第二轮用 `--snapshot <首轮>/snapshot.json`。build/重建/verify/diff 各 0.090/0.110/0.103/0.027s，`diff -qr` 0.001s，均 exit 0。snapshot、inventory、报告 SHA-256 依次为 `099cd7814ded539761de876d7d151f3b102d90c05946bd7829378b775be77688`、`fdb09620657a49d3f18bf9238be1b9edf5f0f5dacbcdd901724d06822daefbaf`、`115f57338769b4bf372800203435718b240c988c7391f6578eee59fede424eaa`。与 T-02 独立投影逐字段相等，29 行各 6 组状态、来源文件摘要、正式视图唯一性和脱敏核查 0.019s exit 0。真实核到 Notes、Todo、内置 Syslog、AutoDown 的 Garden 四个 pac 和入口，另 25 行未检出。旧体检缺口见 [OS101-SOURCES](../DEBTS.md)。
+- T-07 · V-06、AC-05。[正式分批报告](../../reports/m35-linux-product-inventory.md)交首发五款、编辑阅读、媒体、工具和其他。演练按 id 回查 Notes 数据服务、保存与拒写恢复，Term 和设置先补嵌套源码，再验 PTY 及可逆配置。非首发抽取 Syslog 宿主注入、Jade 双入口、Reader 重开、Scape 原生进程。以上为接手检查，未运行应用。AutoEdit 与 AutoShell 交对应仓及 OS 负责人确认登记，当前不计入分母。S5c 按同批范围测量，S5d 复核未验和例外。无应用、pin 或发行范围改动。
 
 #### 里程碑双端交接
 
-共同来源为本案 r4、T-06 冻结输入与上述代码，重建方法见 [SD-01](../specs/release/m35-linux-product-inventory.md)。按 §6 原始 Git 与清单先独立复算，核 29 个唯一 id、28 个产品、首发 5 个及实际版本差额。旧 Windows OS-095 及 Lang-1324、UI-276 的 X4 Notes 只保留对应旧版本与动作。UI-277 四格与 OS-100 H3 未交。无本期 x64 交付包。版本、入口、工具、协议、依赖变化时按影响复验，恢复原已核版本及旧登记。以下集中待验不阻塞清单归档。
+共同来源为本案 r4、T-06 冻结输入与上述代码，重建方法见 [SD-01](../../specs/release/m35-linux-product-inventory.md)。按 §6 原始 Git 与清单先独立复算，核 29 个唯一 id、28 个产品、首发 5 个及实际版本差额。旧 Windows OS-095 及 Lang-1324、UI-276 的 X4 Notes 只保留对应旧版本与动作。UI-277 四格与 OS-100 H3 未交。无本期 x64 交付包。版本、入口、工具、协议、依赖变化时按影响复验，恢复原已核版本及旧登记。以下集中待验不阻塞清单归档。
 
 | 检查 | 接收计划与目标 | 必验和反例 |
 |---|---|---|
@@ -213,7 +213,13 @@ Spark Codex 依用户四案并行分工单写。主检出 `main`、专树 `~/.co
 
 ### 2026-12-19 · stage: review · r4 · T-08 · outcome: pass
 
-[正式复审](../reviews/plan-101-review.md) 文档提交 `17c648bee9b4c8bced1560344378aa6f7509c26f`，reviewed_commit `ed42e3a43691dea1ab37987e4c907473eb121a06`，复审时冻结实施写入。AC-01～06 通过。独立 git show、jq、awk、cmp 逐行核来源、别名、首发、25 个 pin 和六组环境 0.032s，单独重跑证据伪造 1 项 1.089s、整命令 1.145s，均 exit 0。SD-01 新增，原文档未替代，未新增目标 ID。复审与实施同会话，未另派复审者。交 T-09 核 AC-07。
+[正式复审](../../reviews/plan-101-review.md) 文档提交 `17c648bee9b4c8bced1560344378aa6f7509c26f`，reviewed_commit `ed42e3a43691dea1ab37987e4c907473eb121a06`，复审时冻结实施写入。AC-01～06 通过。独立 git show、jq、awk、cmp 逐行核来源、别名、首发、25 个 pin 和六组环境 0.032s，单独重跑证据伪造 1 项 1.089s、整命令 1.145s，均 exit 0。SD-01 新增，原文档未替代，未新增目标 ID。复审与实施同会话，未另派复审者。交 T-09 核 AC-07。
+
+### 2026-12-19 · stage: merge · r4 · T-09 · 已合入并归档，待清理
+
+- `plan-101-dev` 复审后专树与主线干净，Linux 等价守卫通过。仅主检出计划簿记变化，rebase 至 `1dc2343` 后 `git range-diff` 四项均为等价映射 `b757a4e → 1cf14ab`、`d236d4c → 9ddd4a3`、`ed42e3a → e23a27e`、`17c648b → 8f5e1d6`。主检出 `git merge --ff-only plan-101-dev` 落地 `8f5e1d6fc43bd9f6af1a141ac149565301a7f39e`，复核报告、规范及测试源码哈希与复审相同。SD-01 SHA-256 `d661b1f6a4012f19413e662728d578b0ebd7ae282eb5078dddc3108dd7ade036`。本仓仅改清单、测试、规范、报告、复审、债务及簿记，跨仓路线由语言仓主办者更新。
+- AC-07 冻结版 Python 3.12.3 `-B -Werror` 重跑上表 9/9，0 失败、跳过或条件排除。无编译，进程核空，等待 0。发现 0.012543s、执行 2.844710s、总计 2.896s，含准备及清理的逐例秒数按上表顺序为 1.141132、0.141506、0.153564、0.211084、0.284691、0.489837、0.124976、0.126692、0.170841。build 两次各 0.087s、verify 0.088s、diff 加 jq 断言 0.028s，回读两次产出与工作轮、正式清单和独立预期 0.040s，均 exit 0，版本和摘要同 T-06。旧 metadata 0.109s 和真实组合健康 0.320s 各 exit 1，前者仍拒 auto-get SSH，后者 24 个未初始化项与首次逐字节相同。按本案 §4、§6 只读保留现况，见 OS101-SOURCES。产品执行及 W3 尚待责任案验证。
+- 合入范围限清单。应用仓、引脚、原 C01、主机配置及发布默认均无变化。W3b 的引用同步 OS-101、Lang-1397 归档位置。
 
 ## 10. 待澄清事项
 
