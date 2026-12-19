@@ -15,15 +15,13 @@
 
 ## 2. XDG 目录隔离与窗口模式消费
 
-- 启动子进程前为其配置独立可写数据根：
-  - `XDG_CONFIG_HOME` → `<user_root>/.config/autoos/<app_id>`
-  - `XDG_DATA_HOME` → `<user_root>/.local/share/autoos/<app_id>`
+- 启动器从非空 `XDG_CONFIG_HOME`、`XDG_DATA_HOME` 派生子目录，缺省分别使用用户主目录的 `.config`、`.local/share`。子进程的 `AUTO_OS_APP_CONFIG_DIR` 与 `AUTO_OS_APP_DATA_DIR` 分别指向对应根下的 `autoos/<应用目录名>`。XDG 根本身保持不变。
 - 软件包所在目录保持严格只读（Aunix 实测 `chmod -R a-w` 下包内 `autonix-counter` SHA-256 `b1bd69c77c1ea124f7785d6577ac2799aa2159f0e992c91a9a0b03607702583f` 全程零写入）。
 - **窗口模式**：
   - `--render-mode independent`：目标应用直接创建本地 COSMIC/Wayland 独立窗口（实测点击推进 `Counter: 0 -> Counter: 1`）。
   - `--render-mode rq`：经 `$XDG_RUNTIME_DIR/autoos-rq/autodesk-rqhost.sock` 接入活跃 `auto-rqhost`（实测日志 `render_mode=rq target=.../autonix-counter elf_sha256=b1bd69c77c...`，点击推进 `Counter: 0 -> Counter: 1`；`rqhost` 断开时触发 EOF 干净退出，不回退独立窗）。
 
-## 3. 验证门禁索引
+## 3. PLAN-099 原始验证记录
 
 - `cargo test -p os-desktop --bin ui-desktop ace_host`：7/7 通过（含 `p064_*` x3、`p075_*`、`p099_*` x3）。
 - `cargo test -p os-desktop --bin ui-desktop linux_pkg`：3/3 通过。
@@ -38,3 +36,11 @@
 `digest-only-unsigned-m3-w2`，仍须比对摘要。该声明不表示已签名，
 Spark ARM64 开发包继续使用独立的目标与发行状态。
 包清单和发行记录从原始 JSON 按字段解码，重复的身份字段在启动前拒绝。单条、数组和 `apps` 容器遵循同一判据。
+
+## M3.5 安装视图的接收与拒绝
+
+[OS-100 交接与恢复](m35-desktop-adoption.md)覆盖 Aunix x86-64 的非图形准入。上文 PLAN-099 的 Counter 现场观察只属于当时的版本。新候选的真实菜单、动态库映射和数据交互由 OS-102 验证。
+
+- `--packages-root` 与 `--release-manifest` 各自优先于 `AUTO_OS_PACKAGES_ROOT`、`AUTO_OS_RELEASE_MANIFEST`。没有显式值和非空环境值时才查默认根与系统发行记录。缺独立记录、重复身份、跨代或错应用、错误发行状态、路径越界、缺服务绑定、ELF 机型或摘要不符，均须在创建子进程前拒绝。不得用待验包的内容补写发行记录。
+- 包内菜单声明应用自身。安装菜单的 Exec 必须指向同代 `ui-desktop` 并携带完整应用 ID、模式、包根和发行记录。安装时核 `--render-desktop-entry` 生成的字段和解析后的参数序列。渲染只生成菜单，仍须以独立输入核 `--verify-only` 的目标、模式和 ELF 摘要。该预检不创建应用窗口，不证明服务在线。
+- 注册 ID `015-notes` 与包 ID `notes` 共用目录名 `notes`。启动合并后端时，若调用方没有设置 `NOTES_DATA_DIR` 或值为空，启动器为子进程设置派生的数据目录。非空覆盖保留，其他应用不注入这一变量。默认数据库为 `$XDG_DATA_HOME/autoos/notes/inbox.db`，覆盖时为 `$NOTES_DATA_DIR/inbox.db`。
