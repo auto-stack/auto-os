@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [release, shell]
-current_step: 10
+current_step: 11
 total_steps: 11
 ---
 
@@ -141,7 +141,7 @@ python3 -B scripts/probe_arm64_guest.py run --profile cosmic --bundle "$cosmic" 
 - [✅] T-08 · work · 接 T-07，核真实 Counter 输入、装载与坏包，重复开机、换写层并核旧环境。V-06、07 / AC-03。
 - [✅] T-09 · work · 接 T-03～08，逐层填成功、受限或技术断点，补 §9 与指南，向 S5c/d 交成本、适用范围和 x64 必验集合。V-08 / AC-03。
 - [✅] T-10 · review · 独立抽验成功链或最小反例，检查否定路径、假阳性、原发行不变及未验项。AC-04。
-- [ ] T-11 · merge · 接通过复审，复核冻结后差额和指南，回填 L2，折叠证据，核守卫后清理本案磁盘、目录、进程与专树。AC-05。
+- [✅] T-11 · merge · 接通过复审，复核冻结后差额和指南，回填 L2，折叠证据，核守卫后清理本案磁盘、目录、进程与专树。AC-05。
 
 ## 9. 复审记录
 
@@ -256,6 +256,13 @@ K 受环境阻断，§5.1 所需补工具授权待答复。无盘、Nix 求值�
 - 等待 Lang-1404 的 spark_elf_1391 等占用约 33 s，01:47:20 核空。冻结并集 Python 3.12.3 -B -Werror，0 编译，18/18，无跳过。发现 0.033997882 s，含回收 0.793480946 s，总计 0.827478828 s，命令 0.85 s。按最终 work 顺序用时 0.010360555、0.001064122、0.000472804、0.002303668、0.000942984、0.000776119、0.001033945、0.102333328、0.166550626、0.167526347、0.034873330、0.000718758、0.303152270、0.000169570、0.000154928、0.000220274、0.000231938、0.000187715 s。
 - 新提交重新导出/复核 36 份 0.38 / 0.28 s，仅 source.json 实验提交变化。无盘 KVM 重跑 0.14 s，启用为真。新导出重新求值 5.69 s，与实际运行的桌面系统 drv nzkh3vc15axdwgs47bnkliw2hqy3hls3 完全相同。无变更的实际来宾和窗口证据复用。详见[交付报告](../../reports/plan-103-delivery.md)。
 
+### 2026-12-20 · stage: merge · outcome: pass · T-11 / AC-05 完成
+
+- 计划和交付报告首次归档 `3bb8869943f1003e8b26080201b8ede7f03b0e8d`。随后并发的外部操作执行 pull --rebase，origin/main 的 reflog 显示 update by push，本会话未执行远端写入。重放区间 `da2cc51..3bb8869` 与 `5429abd..3896073` 经 git range-diff 10/10 等价，树差异只含 OS-102 与台账其他条目。本案指南、报告、复审、计划、脚本、测试和 Nix 输入未变。复核后的实施落点 `3e9b88dbe07126694fb9baf5ab16008add0e2b7c`，含复审 `01350dedda07a339faa6292444e6c10b31cea093`，归档 `389607384621b77ac6073f6b2ae1a8b4a15d528b`。清理前对齐已落地分支，首次重复重放触发 add/add 已安全撤销，复核无独有差额后只移动等价落点，祖先检查通过。
+- [L2 路线](../../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#l2) 已更新为受限可用，AutoLang 121e9d7a3、45eb58a0e。AutoUI [证据边界](../../../../auto-ui/docs/design/autoui/m3-linux-runtime-and-delivery.md#local-wayland) c2234fef。两仓仅在完成输入冻结后用同组树更新本案文档，未改实现或其他案进度。OS-101 反链、指南、报告、复审和本案归档引用均已调整。
+- 已按 Spark Linux 守卫逐树核 Git 注册、落点、真实父链、`scripts/check-junctions.sh`、全深度链接、挂载和活动进程。五树 clean，无链接和未合入提交。auto-ui、auto-web、auto-down、auto-lang、auto-os 依次用 git worktree remove 耗时 0.13 / 0.00 / 0.02 / 0.23 / 0.03 s。已删除两仓 codex/os-103-links、plan-103-dev 和空组目录。其他工作树保留。
+- 对账 P 下的 debs、tools、home、tmp、root-nix、auto-os-distro、各次受控导出、dev、native、gen、candidate、counter-controls、各轮 QMP、磁盘、截图、日志和临时脚本。只读发行副本干净，未建宿主 /nix，未外置其他构建或安装目录。清理前确认无本案挂载、可见活动进程或其他计划依赖。受保护的 systemd、sshd、ssh-agent 和 sd-pam 进程项不可遍历。两次清点一致，172,597 个普通文件、45,235,620,894 逻辑字节（含硬链接及稀疏盘，du 约 36 GiB），67,281 个目录。Nix 及解包工具自带 29,056 个链接，按目录描述符不跟随目标，清理全部 P 和 plan-103 空父目录耗时 10.241800 s。清理已登记，无持有。保留 OS103-ARM64-LOADER 的复现及关闭条件，不依赖临时材料。
+
 ## 10. 待澄清事项
 
-发行仓缺同版输入交发行责任人，管理员与软件源授权交环境负责人，桌面窗口与其他重负载错峰。正式移植、ISO、硬件透传、替换或删除原虚拟机均超出本次范围。x64 发行仍由 Mx-A 在 Windows VMware 内验收。
+同版发行输入和私有工具授权已落实。正式移植、ISO、硬件透传、替换或删除原虚拟机均超出本次范围。x64 发行仍由 Mx-A 在 Windows VMware 内验收。
