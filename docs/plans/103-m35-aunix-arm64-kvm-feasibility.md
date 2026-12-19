@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [release, shell]
-current_step: 0
+current_step: 1
 total_steps: 11
 ---
 
@@ -131,7 +131,7 @@ python3 -B scripts/probe_arm64_guest.py run --profile cosmic --bundle "$cosmic" 
 
 ## 8. 执行步骤
 
-- [ ] T-01 · work · 核主检出、专树、P、发行输入、同版桌面模块及授权，登记实验范围与预算。V-01 / AC-01。
+- [✅] T-01 · work · 核主检出、专树、P、发行输入、同版桌面模块及授权，登记实验范围与预算。V-01 / AC-01。
 - [ ] T-02 · work · 接 T-01，盘点 Nix、KVM、QEMU 和固件。模拟安装差额，获准后补缺，保留环境记录。V-01 / AC-01。
 - [ ] T-03 · work · 接 T-02 实现最小 QMP 探针、错误响应与超时测试，先无盘确认 K。V-02 / AC-01。
 - [ ] T-04 · work · 接 T-01、02，独立实验入口导入同锁 nixpkgs，核 ARM/x64 输出与模块差异，评估开销。V-03 / AC-02。
@@ -150,6 +150,13 @@ python3 -B scripts/probe_arm64_guest.py run --profile cosmic --bundle "$cosmic" 
 ### 2026-12-19 · work · r1 · T-01/02 在途
 
 用户已分派本会话负责 OS-103。主检出 auto-os/main，唯一实施树 `/home/zpm/.codex/worktrees/os-103/auto-os`，`plan-103-dev`，基线 `4f76447db205961a33b8bf424a4ef50d4ca39e4e`。主检出只改本计划。已在共享 .retention/policy.json 登记 `P=/home/zpm/autostack/plan-artifacts/plan-103/auto-os`（0700，OS-103 / Codex 持有并负责收尾）。只读发行输入，仅隔离 ARM64 试验。每轮拟 4 vCPU / 8 GiB，重构建与真窗先查占用并与 UI-277 错峰。禁改原虚拟机和发行目标，尚无系统安装、改组、服务或信任配置授权。无盘 QMP、来宾和应用尚未验证。
+
+### T-01 · V-01 输入已核，T-02/03 · V-01/02 部分实施
+
+- 发行仓只读来源为官方私有 `git@github.com:auto-stack/auto-os-distro.git` main，经 ls-remote、独立 clone、核无链接、detached 到 `1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee`（包含 OS-097 的 d9c4104），位置 `$P/auto-os-distro`，status 干净。flake.nix SHA-256 `f3f05634382076d9ab8735a59f75f3207c0604e444a839d99a16740b8a064317`，flake.lock `aef717f9cd42bf03f57c9479f27b21108fce2a5e9e2ef4e62d718695c8fcd7ba`，modules/desktop-cosmic.nix `72ffa04ee1f41c405c43a5f33814f69b41b0862e24b1ff1b7b7d1c1c5b353ef8`。锁为 NixOS 26.05.12297.cd4ea8d57de1 tarball，HEAD 200 / 40,077,252 字节，未凭 HTTP 推定 NAR 校验。根及安装目标仍写 x86_64-linux。
+- Spark DMI NVIDIA_DGX_Spark，Ubuntu 24.04.3 LTS，aarch64，6.11.0-1014-nvidia，页 4096，20 CPU，内存 121 GiB、可用 54 GiB，P 盘可用约 3.1 TiB。/dev/kvm 字符设备 10:232、0660 root:kvm，当前用户凭 ACL 读写，KVM_GET_API_VERSION=12。尚无实际 KVM 虚拟机证据。
+- `apt-get -s install --no-install-recommends`，qemu-system-arm + qemu-utils 为 12 新增、1 升级，新增及升级包总下载 32,439,816 B。再含 qemu-system-gui、qemu-efi-aarch64、nix-bin 为 23 新增、4 升级，总下载 43,127,094 B、候选包 Installed-Size 合计 606,437 KiB（非净增量）。候选 QEMU 8.2.2+ds-0ubuntu1.20、EFI 2024.02-2ubuntu0.10、Nix 2.18.1+dfsg-1ubuntu5。无现有 /nix、受管 Nix、QEMU 或 AAVMF，直启不要求 EFI。不做系统升级。已请求仅 P 内校验解包和本案私有运行许可（工具预算 <1 GiB，收尾删除，不设守护进程）。实际 Nix 下载和构建预算待 dry-run。
+- 实施提交 `98b91d41f72418c62ad30a5b1ecb54fef1fb30e9`。在专树运行 `python3 -B scripts/probe_arm64_guest.py check --out "$P/check-01"` 返回 1，首缺 qemu-system-aarch64、qemu-img、nix。Python 3.12.3 进程级合成 QMP 与隔离反控 9/9，发现 0.022178 s、运行含清理 0.665872 s，最长 0.302276 s。仅验证探针，不计 K 层通过。
 
 ## 10. 待澄清事项
 
