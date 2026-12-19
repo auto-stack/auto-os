@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [release, shell]
-current_step: 1
+current_step: 3
 total_steps: 11
 ---
 
@@ -132,8 +132,8 @@ python3 -B scripts/probe_arm64_guest.py run --profile cosmic --bundle "$cosmic" 
 ## 8. 执行步骤
 
 - [✅] T-01 · work · 核主检出、专树、P、发行输入、同版桌面模块及授权，登记实验范围与预算。V-01 / AC-01。
-- [ ] T-02 · work · 接 T-01，盘点 Nix、KVM、QEMU 和固件。模拟安装差额，获准后补缺，保留环境记录。V-01 / AC-01。
-- [ ] T-03 · work · 接 T-02 实现最小 QMP 探针、错误响应与超时测试，先无盘确认 K。V-02 / AC-01。
+- [✅] T-02 · work · 接 T-01，盘点 Nix、KVM、QEMU 和固件。模拟安装差额，获准后补缺，保留环境记录。V-01 / AC-01。
+- [✅] T-03 · work · 接 T-02 实现最小 QMP 探针、错误响应与超时测试，先无盘确认 K。V-02 / AC-01。
 - [ ] T-04 · work · 接 T-01、02，独立实验入口导入同锁 nixpkgs，核 ARM/x64 输出与模块差异，评估开销。V-03 / AC-02。
 - [ ] T-05 · work · 接 T-03、04，构建最小系统，串口实启动、正常关机再启动。V-04 / AC-02。
 - [ ] T-06 · work · 接 T-05 导入真实 Aunix 模块，比较失败与最小适配，提交逐模块表和可复现参数。V-03、05 / AC-02。
@@ -203,6 +203,14 @@ python3 -B scripts/probe_arm64_guest.py run --profile cosmic --bundle "$cosmic" 
 **下一步与 S5c/d 边界**
 
 K 受环境阻断，§5.1 所需补工具授权待答复。无盘、Nix 求值和实际构建、串口重启、独立写层持久性、COSMIC 登录/焦点/重绘/注销、实际 DRM 和 Counter 0→1→2→0、应用重开、来宾成本均未测。尚无可复现技术失败，不走否定路径。未更改系统包、权限、守护进程、Nix 配置、网络、原虚拟机或发行仓。环境负责人确认私有工具方案后，先复核 APT 索引与 hash、重跑 check 和 kvm，核 K 再按实施树指南对已导出输入 dry-run。未批准扩面不做系统级安装。ARM 目前不承接 x64 发行、安装/更新/回退、VMware、包 ABI 和真实桌面应用验收，不据静态结果改变路线。
+
+### 2026-12-20 · work 恢复 · T-02、03 已实测 · V-01/02 · AC-01
+
+- 本轮用户已批准本案私有目录内校验、解包、使用 QEMU、Nix 和必要依赖。仍禁止 sudo、改系统配置。复核主检出 c2ef274，后续 53eeab6 仅涉及 OS-100，实施树 87162c6 与 P 登记未变。对照 OS-100 Windows H1（origin/main 6874d50），发行提交、tree d4476ae0f4e170da45a0bb14ce4f9813a51b3911、锁和 flake 一致。
+- `gpgv --keyring /usr/share/keyrings/ubuntu-archive-keyring.gpg` 验证主源 noble、updates、security 的 InRelease 三份，`apt-get --print-uris download` 取签名索引长度和 SHA-512（初始按 SHA-256 预期拒绝，改用实际 SHA-512）。原模拟清单去掉 qemu-user-static、EFI、bash-static、libwww-curl-perl，23/23 从本机所配 Ubuntu 镜像下载核验后 `dpkg-deb -x` 到 P/tools，约 21 MiB 包、109 MiB 解包。不执行安装脚本。直启不使用 EFI。
+- `. "$P/env"` 仅在本案 Bash 子进程导出 PATH、LD_LIBRARY_PATH、QEMU_MODULE_DIR 等。初次改 HOME 触发输出目录拒绝 2，保留探针原 HOME，Nix 单独用私有 HOME。check-02 退出 0，QEMU 8.2.2 的 virt、KVM、GTK、virtio 块/显卡/键盘/平板设备均可列出。QEMU SHA-256 `819ec1020c52a5a951f22d3c9ef5bdddef7c0dd61c589dc0fc8edb2ba311bbb2`、qemu-img `a264dc2fcce08f2ac88bc62756c91421619eb5980c02efe30a32cc3a239752ea`，Nix 2.18.1 `65e2c7e929ed43db5398fd7eeb10075ab381c479aa63abee9410dbc62c30d981`。
+- `python3 -B scripts/probe_arm64_guest.py kvm --out "$P/k-01"` 退出 0，真实 QEMU PID 3481034，4 vCPU / 8 GiB，QMP 握手 0.033128 s，query-kvm present=true、enabled=true，prelaunch、running=false，名称与对端绑定。QMP quit，退出 0，整轮 0.063113 s，PID 已回收。无盘 K 通过。
+- Nix 用本机 bwrap 在私有挂载命名空间内映射 P/root-nix 到 /nix，宿主无 /nix。直接只读绑定 / 时无法建挂载点，改为只读绑定所需系统目录。首次自动选择私有 chroot store，进程结束后在同一 P 内将该 store 移到 root-nix 再核。未改信任或启动服务。按指南对 35 文件导出求值，originalTarget=x86_64-linux、sparkProbe=aarch64-linux。V-03 最小系统 dry-run 8.38 s，257 derivations 待建、429 paths 待取，下载 514.88 MiB、展开 1577.86 MiB，P 所在盘可用约 3.1 TiB。01:15:16 确认无竞争构建后启动 2 jobs、每项 3 cores。
 
 ## 10. 待澄清事项
 
