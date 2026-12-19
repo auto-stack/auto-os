@@ -1,10 +1,21 @@
 # Spark 上的 Aunix ARM64 隔离验证
 
-[OS-103](../plans/103-m35-aunix-arm64-kvm-feasibility.md) 的复现入口。当前为在途实验。实测结果以主检出计划 §9 为准。以下命令分段运行，任何一段失败都应保存首错并停止依赖它的步骤。
+[OS-103](../plans/103-m35-aunix-arm64-kvm-feasibility.md) 的复现入口。实测版本和逐轮记录见计划 §9。以下命令分段运行，任何一段失败都应保存首错并停止依赖它的步骤。
+
+## 2026-12-20 实测结论
+
+**可用于有限的 ARM64 应用验证。** Spark 可用 KVM 启动同锁 NixOS 和原版 Aunix 桌面模块。两次新写层均进入 COSMIC 原生 Wayland 会话。未经环境适配的 Counter 不能直接启动，给该进程补两个已有库目录后，首次、重开和第二次冷启均完成输入验证。没有改动 ELF 或系统加载器。实测为 llvmpipe 软件渲染，未验三维加速、长期稳定性或其他应用。建议 S5d 仅用于单应用排查，继续保留 x64 发行验收。
+
+| S5c 成本 | 本机观测 |
+|---|---|
+| 系统制备 | 最小系统首次缺 bash-static，补齐后 105.39 s。桌面新增下载预估 2169.11 MiB，构建 343.54 s，复用最小系统缓存 |
+| 启动与恢复 | 最小来宾三轮到用户态 6.23～7.17 s。桌面两轮到用户态 13.16 / 9.45 s，首次捕获登录界面距进程启动约 19.6 / 16.1 s |
+| 资源 | 4 vCPU、8 GiB，桌面 QEMU 峰值 RSS 约 4.00 / 3.38 GiB。基盘逻辑大小 11,040,358,400 B，写层分别分配约 487 / 99 MiB |
+| 应用 | 首次、重开、第二次冷启，从第一条 Wayland get_registry 到首个带缓冲区的 commit 分别为 92.402 / 57.806 / 77.059 ms。协议间隔不含进程启动，屏幕呈现另经观察 |
 
 ## 准备与边界
 
-从干净的 OS-103 实施树运行。P 必须已在本机登记，为当前用户持有的 0700 目录。每个输出名只用一次。发行方只读输入位于 `$P/auto-os-distro`，必须是官方 `auto-stack/auto-os-distro` 的干净检出，固定提交 `1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee`。只在 P 下导出白名单文件。不要向 Nix 传主检出、用户目录、凭据或临时日志。
+从本案干净的独立复测树运行。P 必须已在本机登记，为当前用户持有的 0700 目录。每个输出名只用一次。发行方只读输入位于 `$P/auto-os-distro`，必须是官方 `auto-stack/auto-os-distro` 的干净检出，固定提交 `1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee`。只在 P 下导出白名单文件。不要向 Nix 传主检出、用户目录、凭据或临时日志。
 
 ```bash
 set -euo pipefail
@@ -88,12 +99,12 @@ bundle=$("${nx[@]}" "${build[@]}" --print-out-paths "$attr")
 
 ## D · 桌面分层
 
-以下为固定发行输入的静态差异。各层均需独立核对求值和真实运行结果。
+下列配置已分别通过系统 derivation 求值。sparkProbe、sparkCosmic 已构建并启动，其余三项未构建或运行。
 
 | 配置 | 加入内容 | 核对点 |
 |---|---|---|
 | sparkProbe | 直启 NixOS，virtio 块设备，串口 | 不含桌面 |
-| sparkCosmic | 原样 desktop-cosmic.nix，虚拟显卡、键鼠和临时账户 | COSMIC、greeter、图形、GStreamer、Firefox、nix-ld、PipeWire 的 alsa.support32Bit 保留原值。遇到 ARM 不支持时保留首错 |
+| sparkCosmic | 原样 desktop-cosmic.nix，虚拟显卡、键鼠和临时账户 | COSMIC、greeter、图形、GStreamer、Firefox、nix-ld、PipeWire 的 alsa.support32Bit 保留原值。同锁 PipeWire 模块仅在 x86-64 引入 32 位插件 |
 | sparkBranding | 再加 branding.nix、shared 素材和 UPSTREAM.md | greeter 与 settings 补丁、字体、欢迎页及图片 |
 | sparkCatalog | 再加 software-baseline.nix、catalog.nix，imageRole 为 target | 依赖同版锁。目录默认平台为 linux-x86_64，VMware 和 SSH 检查不能移作 ARM 已支持的证据 |
 | sparkInput | 再加 input-method.nix | Fcitx5 Wayland 前端、拼音、GTK 和 Orca 覆盖 |
@@ -118,7 +129,7 @@ bundle=$("${nx[@]}" "${build[@]}" --print-out-paths "$attr")
 "${probe[@]}" run --profile cosmic --bundle "$bundle" --source-sha256 "$source_sha" --out "$P/desktop-01"
 ```
 
-在来宾的 VT8 交互设置 observer 临时口令，返回 greeter 登录。禁止在宿主切换控制台，使用 QEMU 的发送按键功能。口令不写命令行、日志或截图。也可由本轮私有 console.sock 向已核对 PID、随机名称和 KVM 的同一进程发送 QMP 虚拟按键或截图，避免宿主全局输入。不得记录口令或把按键存入会话日志。用户空间见证出现后有 1200 秒进行操作，最后从来宾正常关机。仅串口就绪时 `desktop_interaction` 仍是 `unverified`。
+在来宾的 VT8 交互设置 observer 临时口令，返回 VT1 的 greeter 登录。首次分辨率为 640×480 时可在来宾终端核对 `cosmic-randr list` 后运行 `cosmic-randr mode Virtual-1 1280 768`。禁止在宿主切换控制台，使用 QEMU 的发送按键功能。口令不写命令行、日志或截图。也可由本轮私有 console.sock 向已核对 PID、随机名称和 KVM 的同一进程发送 QMP 虚拟按键或截图，避免宿主全局输入。不得记录口令或把按键存入会话日志。用户空间见证出现后有 1200 秒进行操作，最后从来宾正常关机。仅串口就绪时 `desktop_interaction` 仍是 `unverified`。
 
 1. 在来宾终端运行 `os103-session`。核对本轮 nonce、boot ID、系统路径、失败服务、loginctl、cosmic-comp 与 Wayland socket。运行 `lspci -k`、`ls -l /dev/dri` 和 `env -u DISPLAY eglinfo -B`，区分设备可见、实际渲染器和软件回退。
 2. 输出本轮可识别的文本，打开第二个窗口。实际操作切焦点、输入、缩放、重绘、关闭、注销、重登。保存脱敏的轮次、窗口归属、登录和首帧时间。黑屏按串口、greeter、合成器、DRM 顺序调查。
@@ -135,6 +146,28 @@ env -u DISPLAY -u WAYLAND_SOCKET WAYLAND_DEBUG=client /etc/os103/counter --rende
 app=$!
 # 亲眼确认首帧后再执行
 os103-session "$app"
+```
+
+### 本版原包失败与进程级适配
+
+本机原始命令两次退出 101，均为 `NoWaylandLib`。只加 Wayland 后，创建键盘时出现 `XKBNotFound`，退出 101。两项均由运行时动态装载，普通 NEEDED 列表不足以判断。下列目录来自本次锁定桌面闭包。只在来宾终端执行。更换锁或版本时应从新闭包核实实际路径。
+
+```bash
+w=/nix/store/78mcrrlm8l6bazh1295722kf5hx9f220-wayland-1.25.0/lib
+x=/nix/store/mghmimvv6b3g5n2xfcywjyrzgfpk1scp-libxkbcommon-1.13.1/lib
+test -r "$w/libwayland-client.so.0" && test -r "$x/libxkbcommon.so.0"
+log=$(mktemp "$XDG_RUNTIME_DIR/os103.XXXXXX")
+env -u DISPLAY -u WAYLAND_SOCKET WAYLAND_DEBUG=client \
+  NIX_LD_LIBRARY_PATH="${NIX_LD_LIBRARY_PATH:?}:$w:$x" \
+  /etc/os103/counter --render-mode independent 2>"$log" &
+app=$!
+# 出现窗口后执行，保留应用与合成器 PID、两端 socket inode 和 ELF 摘要
+os103-session "$app"
+grep -m1 get_toplevel "$log"
+grep -m1 -A2 'attach(wl_buffer' "$log"
+# 完成交互并正常关窗后执行
+wait "$app"
+test ! -e "/proc/$app"
 ```
 
 逐项确认 xdg_toplevel、应用 PID 与映射库，标签初值 0，点击加号得到 1，按 ↑ 得到 2，Reset 后为 0。关窗核退出，换新日志重开。只保留脱敏协议摘要。记录构建、冷启、登录、首帧、内存、磁盘、恢复和失败重试。保持 x64 的 ISO、VMware、安装与更新回退、OS-099 包准入、真实 ABI、合成器和应用验收。

@@ -346,6 +346,12 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - 在同机并行构建时运行 N8 计算器 2+3=，原样本 inputgpup5b8 在等号后 654 ms 仍显示 2+3，缺少后续采样。三轮相同节奏复跑在原时点和延后采样均为 5。另有桌面收到关闭到进程结束约 10 秒的样本，r5a 显式原生窗口对照一次超过 15 秒。重试和普通窗口回收实测见[报告](../reports/plan-075-delivery.md)。
 - 关闭条件为记录高负载时每次输入、应用结果、呈现及退出各阶段时间，定位固定截图差异和长尾，验证无漏键、无残留进程，并在相同负载下完成重复验证。保留对应诊断直至复核完成。
 
+## OS103-ARM64-LOADER · Spark 开发包在 Aunix ARM64 的动态库搜索（适配后可验证）
+
+- **复现** 见 [OS-103 实验指南](../guides/aunix-arm64-kvm.md)。在同锁来宾的 COSMIC/Wayland 下清除 DISPLAY 和 WAYLAND_SOCKET，直接执行 spark-arm64-dev Counter 两次均退出 101，报 NoWaylandLib。仅补 Wayland 时退出 101，报 XKBNotFound。nix-ld 能装载 ELF 的直接依赖，但默认搜索范围未涵盖这两个运行时动态库。
+- **影响和责任** AutoUI 打包与 AutoOS 发行负责人。给单进程显式提供来宾已有的 Wayland、libxkbcommon 后，原 ELF 通过冷启和重开。仅限本案实验。原 x64 包和 OS-099 规则不变。
+- **关闭条件** 若后续批准 ARM64 接入，在受支持的产品闭包内声明并核验运行依赖，两个新写层都能直接启动，无手动路径注入，完成原生窗口、真实交互和重开。保留错架构与缺库反控。
+
 ## OS101-SOURCES · Spark 组合检出与历史校验口径（待环境与工具负责人核对）
 
 - 关联 [OS-101 清单](../reports/m35-linux-product-inventory.md)。基于 `5b82222d` 执行 `bash scripts/check-app-submodules.sh` 退出 1，顶层 23 个及 Notes 内层 auto-down 未初始化。Bash 版调用 python，只有 python3 时错误报告 0 个登记 repo，且直接数 pac.at 会漏嵌套入口。当前只读调查未改子模块。
