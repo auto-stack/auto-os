@@ -26,7 +26,8 @@ in {
     };
   };
   environment.systemPackages = lib.optionals desktop [
-    pkgs.wayland-utils pkgs.mesa-demos pkgs.binutils pkgs.pciutils
+    pkgs.wayland-utils pkgs.mesa-demos pkgs.binutils pkgs.pciutils pkgs.iproute2
+    (pkgs.writeShellScriptBin "os103-session" (builtins.readFile ./session.sh))
   ];
   environment.etc = lib.mkIf (desktop && builtins.pathExists ./counter) {
     "os103/counter" = { source = ./counter; mode = "0555"; };

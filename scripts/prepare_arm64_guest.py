@@ -10,9 +10,8 @@ import re
 import subprocess
 import sys
 
-from probe_arm64_guest import SCOPE, capture, digest, new_round, require, write_json
+from probe_arm64_guest import DISTRO, SCOPE, capture, digest, new_round, require, write_json
 
-DISTRO = "1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee"
 ROOT = Path(__file__).resolve().parents[1]
 EXPERIMENT = "experiments/aunix-arm64"
 INPUTS = (
@@ -78,7 +77,7 @@ def verified_counter(expected):
 def inputs(counter):
     dist = committed(SCOPE / "auto-os-distro", DISTRO, INPUTS)
     rev = capture("git", "-C", str(ROOT), "rev-parse", "HEAD").strip()
-    experiment = committed(ROOT, rev, [EXPERIMENT + "/" + f for f in ("flake.nix", "guest.nix")])
+    experiment = committed(ROOT, rev, [EXPERIMENT + "/" + f for f in ("flake.nix", "guest.nix", "session.sh")])
     files = {"upstream/" + path: value for path, value in dist.items()}
     files["flake.lock"] = dist["flake.lock"]
     files.update({Path(path).name: data for path, data in experiment.items()})
