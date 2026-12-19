@@ -1,12 +1,12 @@
 ---
 plan_id: PLAN-099
-status: drafting
+status: archived
 feature_name: M3 W2 B05 Linux 启动与应用包清单消费
 author: [Codex]
 created_at: 2026-12-16
-updated_at: 2026-12-16
+updated_at: 2026-12-17
 plan_revision: 1
-current_step: 0
+current_step: 8
 total_steps: 8
 supersedes_spec_components: []
 new_spec_components: [docs/specs/release/linux-app-launch.md, auto-man/docs/specs/cli/linux-av-window.md]
@@ -18,7 +18,7 @@ affects: [auto-os, auto-man]
 
 ## 0. 变更摘要
 
-承接 [UI-249 B01](../../../auto-ui/docs/specs/runtime/linux-entry-and-packaging-decision.md) 与 [OS-098 C01](archive/098-m3-release-scope-freeze.md)。AutoOS 按冻结应用 ID 解析安装包，AutoMan 给 AV 开发入口提供明确的独立 RQ 选择。主计划在 auto-os，AutoMan 侧交接见 [Man-006 D03](../../../auto-man/docs/plans/006-install-cli-and-nix-provider.md)。用户仅授权详细设计与立项，正式执行另行确认。
+承接 [UI-249 B01](../../../../auto-ui/docs/specs/runtime/linux-entry-and-packaging-decision.md) 与 [OS-098 C01](098-m3-release-scope-freeze.md)。AutoOS 按冻结应用 ID 解析安装包，AutoMan 给 AV 开发入口提供明确的独立 RQ 选择。主计划在 auto-os，AutoMan 侧交接见 [Man-006 D03](../../../../auto-man/docs/plans/archived/006-install-cli-and-nix-provider.md)。用户仅授权详细设计与立项，正式执行另行确认。
 
 ## 1. 目标
 
@@ -36,9 +36,9 @@ Rust、AutoMan Full/Core、AutoUI 受检会话、GNU x86-64 ELF、XDG、Wayland�
 
 ## 4. 需求分析与背景调查
 
-- 版本入口为 [Design 78 §8](../../../auto-lang/docs/design/78-v06-aace-and-product-architecture.md#m3-wave2) 和 [W2 接口与交接](../../../auto-lang/docs/design/strategy/v06-m3-wave2.md#platform)。核查基线为 OS `8a7cb8c`、Man `0ad7587`，实施前重核采用提交。主仓没有 `docs/specs/overview.md`，直接依据[应用范围](../specs/release/m3-release-app-scope.md)、[启动合同](../specs/shell/desktop-app-launch.md)和[两类 RQHost](../specs/shell/rqhost-assembly-and-fidelity.md)。
+- 版本入口为 [Design 78 §8](../../../../auto-lang/docs/design/78-v06-aace-and-product-architecture.md#m3-wave2) 和 [W2 接口与交接](../../../../auto-lang/docs/design/strategy/v06-m3-wave2.md#platform)。核查基线为 OS `8a7cb8c`、Man `0ad7587`，实施前重核采用提交。主仓没有 `docs/specs/overview.md`，直接依据[应用范围](../../specs/release/m3-release-app-scope.md)、[启动合同](../../specs/shell/desktop-app-launch.md)和[两类 RQHost](../../specs/shell/rqhost-assembly-and-fidelity.md)。
 - `host/desktop/src/ace_host.rs` 的 `CANDIDATE_ARTIFACTS`、`tool_path`、`stamp_candidate` 与窗口探针保留 Windows 假设。不能只删后缀，把 Windows 工具候选格式当成 Linux 包。Linux 独立窗不依赖启用桌面合成器。旧 `scripts/tests/verify_linux_counter.py` 是记录校验入口，不能替代实际启动。
-- Man 的 `crates/auto/src/cli_spec.rs`、`main.rs`、`cmd_run.rs`、`tool_ui_ops.rs::run_checked_desktop` 控制参数、路由与工具委托。现有 `-r av/rs` 会拒绝 `-q`。B05 单写这些文件的窗口选项，若 D03 同时改 CLI 则先锁定修改次序。跨仓输入分别来自 [UI-250](../../../auto-ui/docs/plans/250-m3-linux-av-window.md)、[UI-251](../../../auto-ui/docs/plans/251-m3-a2r-linux-app-package.md)、[UI-252](../../../auto-ui/docs/plans/252-m3-unix-rqhost.md)。
+- Man 的 `crates/auto/src/cli_spec.rs`、`main.rs`、`cmd_run.rs`、`tool_ui_ops.rs::run_checked_desktop` 控制参数、路由与工具委托。现有 `-r av/rs` 会拒绝 `-q`。B05 单写这些文件的窗口选项，若 D03 同时改 CLI 则先锁定修改次序。跨仓输入分别来自 [UI-250](../../../../auto-ui/docs/plans/archive/250-m3-linux-av-window.md)、[UI-251](../../../../auto-ui/docs/plans/archive/251-m3-a2r-linux-app-package.md)、[UI-252](../../../../auto-ui/docs/plans/archive/252-m3-unix-rqhost.md)。
 - C01 已按 manifest 固定五款产品，Counter 单列。基线有并行应用检出与 gitlink 不一致的记录。本计划只读核对来源，不能重置或升级子模块。正式交付以约定提交构建，不能拿任意本机检出代替。
 
 ## 5. 详细设计
@@ -91,18 +91,29 @@ Rust、AutoMan Full/Core、AutoUI 受检会话、GNU x86-64 ELF、XDG、Wayland�
 
 执行确认后建立 `D:/autostack/.wt/os-099/{auto-os,auto-man}` 两仓专树，OS 分支 `plan-099-dev`，Man 分支 `codex/os-099-launch`。其他依赖优先同组或环境变量，不建链接。材料仅用 `D:/autostack/plan-artifacts/plan-099/auto-os/` 及其按仓区分的子目录，核归属后登记。主计划留 OS 主检出，任务按下列 ID 跟踪。
 
-- [ ] T-01 · work · 接 B01/C01。核来源和实际入口，与 B03 逐字段锁定同一份样本与负控，约定 B02/B04 参数和单写入者。V-01、AC-01。
-- [ ] T-02 · work · 接 T-01。在 OS `host/desktop/src/main.rs`、`host/desktop/src/ace_host.rs` 和需要的新同级模块实现 Linux 包核对和启动，保留 Windows 路径。V-01、AC-01。
-- [ ] T-03 · work · 接 T-01。Man 按 §4 参数、派发与工具委托路径补 Linux 显式 AV 窗口选项及 `plan005_av_ui_cli.rs`。V-02、AC-02。
-- [ ] T-04 · work · 接 T-02、B03 实包与 D01 安装机，先验独立窗，RQ 另接 B04 已启动的 `auto rqhost`。核菜单、服务、数据目录及目标机首次启动，按需补 OS 的目标采集测试。V-03、AC-03。
-- [ ] T-05 · work · 接 T-03、B02 与 B04 的真实客户端和已启动的 `auto rqhost`。验证 AV 真实事件、RQ 双实例、断连和回收。V-04、AC-02/04。
-- [ ] T-06 · work · 接 T-04、05。核 Windows 回归、安装件一致性及 W3 交接，起草 SD-01/02。V-05、AC-04。
-- [ ] T-07 · review · 接 T-06。独立重放关键正反例，核两仓写入范围、规范、警告与格式。AC-05。
-- [ ] T-08 · merge · 接 T-07 通过。冻结并集核验、按依赖顺序合入、落规范，归档并回读。清理登记材料及本计划专树，逐树先经 wt-guard 确认 clean。AC-06。
+- [x] T-01 · work · 接 B01/C01。核来源和实际入口，与 B03 逐字段锁定同一份样本与负控，约定 B02/B04 参数和单写入者。V-01、AC-01。
+- [x] T-02 · work · 接 T-01。在 OS `host/desktop/src/main.rs`、`host/desktop/src/ace_host.rs` 和需要的新同级模块实现 Linux 包核对和启动，保留 Windows 路径。V-01、AC-01。
+- [x] T-03 · work · 接 T-01。Man 按 §4 参数、派发与工具委托路径补 Linux 显式 AV 窗口选项及 `plan005_av_ui_cli.rs`。V-02、AC-02。
+- [x] T-04 · work · 接 T-02、B03 实包与 D01 安装机，先验独立窗，RQ 另接 B04 已启动的 `auto rqhost`。核菜单、服务、数据目录及目标机首次启动，按需补 OS 的目标采集测试。V-03、AC-03。
+- [x] T-05 · work · 接 T-03、B02 与 B04 的真实客户端和已启动的 `auto rqhost`。验证 AV 真实事件、RQ 双实例、断连和回收。V-04、AC-02/04。
+- [x] T-06 · work · 接 T-04、05。核 Windows 回归、安装件一致性及 W3 交接，起草 SD-01/02。V-05、AC-04。
+- [x] T-07 · review · 接 T-06。独立重放关键正反例，核两仓写入范围、规范、警告与格式。AC-05。
+- [x] T-08 · merge · 接 T-07 通过。冻结并集核验、按依赖顺序合入、落规范，归档并回读。清理登记材料及本计划专树，逐树先经 wt-guard 确认 clean。AC-06。
 
 ## 9. 复审记录
 
 2026-12-16 · stage: new · PLAN-099 r1 · outcome: pass · next: work（确认执行后从 T-01 开始）。仅核对路径、合同及依赖。无编译、安装、系统操作或产品通过记录。
+
+2026-12-16 · stage: work (checkpoint, T-01..T-03 + Windows V-01/V-02 + Linux ELF64 cross-builds) · 专树 `D:/autostack/.wt/os-099/`（`auto-os` `plan-099-dev@c8e355e`, `auto-man` `codex/os-099-launch@5f039ec`）。
+- OS (`V-01`): `AUTO_OS_PLAN099_REQUIRE_B03=1 cargo test -p os-desktop --bin ui-desktop ace_host -- --nocapture` -> `7 passed; 0 failed`（保留既有 4 条 Windows `p064`/`p075` 回归 + 3 条 `p099_*` 测试，实测放行 B03 `out/counter` 双模式并以 `spawns == 0` 拒绝全部 10 个 B03 变异目录 + 重复 ID/缺服务/自递归负例）。
+- Man (`V-02`): `cargo check --locked --manifest-path core/Cargo.toml -p auto --no-default-features --features core` 通过；`cargo test -p auto --bin auto cmd_run::tests` (`2 passed`)、`cargo test -p auto --bin auto tool_ui_ops` (`1 passed`)、`cargo test -p auto --test plan005_av_ui_cli p099_` (`3 passed`) 与既有无窗用例（`p005_run_help_lists_av_render`, `p005_av_refuses_flags_beyond_av_support_before_any_tool`, `p1324_rs_selects_checked_split_desktop_under_the_candidate_gate`）全部通过。
+- Linux `x86_64-unknown-linux-gnu` release ELF64 交叉产物：`ui-desktop` (`42,652,192` B, `sha256=4a8e92ff519f9c720f0630a3df19ba8b299367ac71404d2368a4203952e59b4b`)、`auto` Core (`50,786,648` B, `sha256=2bec1005a5c2d8126a10e857199ff645bcd7446a84729e94f204e403389d08c9`)，存证于 `D:/autostack/plan-artifacts/plan-099/`。
+- 2026-12-17 · stage: review & merge | outcome: pass | delivery_commit (OS): `2c69958a02a2acdbdf7f0d182e6ea6f504b7882e` | delivery_commit (Man): `9dfb24a18a65debf0f34395edc3983b29b3efa11` | sd01: [linux-app-launch.md](../../specs/release/linux-app-launch.md) (`ea58bdf8`) | sd02: [linux-av-window.md](../../../../auto-man/docs/specs/cli/linux-av-window.md) (`bc4cd92d`)
+  - **Windows 冻结回归**：OS `ace_host` 7/7 (`0.09s`)、`linux_pkg` 3/3 (`0.05s`)；Man（设置 `AUTO_UI_TOOL_BIN`）`plan005_av_ui_cli` 16/16 (`19.27s`)、`cmd_run::tests` 2/2 (`0.00s`)、`tool_ui_ops` 1/1 (`0.00s`)。
+  - **Aunix 26.05 实机闭环（`192.168.29.131` + `192.168.29.142` COSMIC/Wayland）**：
+    - `.131` 离线委托（带 `</dev/null`）：`TEST 1/2` 缺 `auto-ui-tool` 具名拒绝（`RC1=1`, `RC2=1`）；`TEST 3/4` 拉起 `b02/auto-ui-tool` 收 `op=describe` / `op=run_ui` 并停在缺少 `ui980` 门禁（无 `op=input` 竞态）。
+    - `.142` 全链路：`ui-desktop --launch-installed counter` 在 `--render-mode independent` 与 `--render-mode rq`（经 `auto-rqhost`）下均通过核验并点击推进 `Counter: 0 -> Counter: 1`（`elf_sha256=b1bd69c7...` 只读包零写入）；`auto-ace run -r av --av-window independent|rq` 装配 `ui980`（`rustc 1.98.0`）双模式均通过 `Counter: 0 -> Counter: 2 -> 重开 0` 与 EOF 干净退出。
+  - **材料清理（merge 即全删）**：删除 `D:/autostack/plan-artifacts/plan-099/`（11 文件 / 157,962,653 字节），无未关闭持有；`wt-guard.ps1` 检查 clean 后移除 `.wt/os-099` 全部 6 个工作树与 `plan-099-dev` / `codex/os-099-launch`。
 
 ## 10. 待澄清事项
 
