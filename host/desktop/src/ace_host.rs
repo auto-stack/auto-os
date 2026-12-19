@@ -954,6 +954,57 @@ mod tests {
     }
 
     #[test]
+    fn p099_desktop_and_release_mutations_fail_before_spawn() {
+        let dir = scratch("p099-desktop-identity");
+        let cfg_home = dir.join("xdg-cfg");
+        let data_home = dir.join("xdg-data");
+        let _guard = EnvGuard::acquire(&[
+            ("XDG_CONFIG_HOME", Some(cfg_home.as_os_str())),
+            ("XDG_DATA_HOME", Some(data_home.as_os_str())),
+        ]);
+        let pkg = dir.join("counter");
+        let release = dir.join("counter.release.json");
+        let original = write_synthetic_pkg(&pkg, &release, "counter", &[]);
+        let cfg = crate::linux_pkg::LaunchConfig {
+            app_id: "counter".into(),
+            render_mode: "independent".into(),
+            package_roots: vec![pkg.clone()],
+            release_manifest: Some(release.clone()),
+            available_services: std::collections::BTreeMap::new(),
+            current_exe: None,
+            verify_only: false,
+            extra_args: Vec::new(),
+        };
+        let reject = |reason: &str| {
+            let err = crate::linux_pkg::verify_and_launch_with(&cfg, |_, _| {
+                panic!("invalid package reached spawn")
+            }).unwrap_err();
+            assert!(err.contains(reason), "{err}");
+        };
+        for status in ["spark-arm64-dev-unsigned", "signed", ""] {
+            let mut wrong = original.clone();
+            wrong.signature_status = status.into();
+            std::fs::write(&release, wrong.to_json_pretty_bytes()).unwrap();
+            reject("signature_status");
+        }
+        std::fs::write(&release, original.to_json_pretty_bytes()).unwrap();
+        let path = pkg.join("share/applications/autonix-counter.desktop");
+        let valid = std::fs::read_to_string(&path).unwrap();
+        for broken in [
+            valid.replace("X-AutoOS-Engine=a2r", ""),
+            valid.replace("Engine=a2r", "Engine=av"),
+            valid.replace("Exec=autonix-counter", "Exec=autonix-counter-old"),
+            format!("{valid}Exec=autonix-counter\n"),
+        ] {
+            std::fs::write(&path, broken).unwrap();
+            reject("linux_pkg.desktop");
+        }
+        std::fs::write(&path, valid).unwrap();
+        crate::linux_pkg::verify_and_launch_with(&cfg, |_, _| Ok(zero_exit_status())).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn p099_linux_pkg_valid_launch_menu_and_xdg_notes_mapping() {
         let dir = scratch("p099-valid");
         let root = dir.join("pkgs");

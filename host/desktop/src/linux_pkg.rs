@@ -440,41 +440,12 @@ fn verify_desktop_entry(pkg_dir: &Path, manifest: &LinuxPackageManifest) -> Resu
     }
     let content = fs::read_to_string(&expected_file)
         .map_err(|e| format!("read {}: {e}", expected_file.display()))?;
-    let mut seen_app = None;
-    let mut seen_engine = None;
-    let mut seen_exec = None;
-    for line in content.lines() {
-        if let Some(v) = line.strip_prefix("X-AutoOS-AppId=") {
-            seen_app = Some(v.trim().to_string());
-        } else if let Some(v) = line.strip_prefix("X-AutoOS-Engine=") {
-            seen_engine = Some(v.trim().to_string());
-        } else if let Some(v) = line.strip_prefix("Exec=") {
-            seen_exec = Some(v.trim().to_string());
-        }
-    }
-    if seen_app.as_deref() != Some(manifest.app_id.as_str()) {
-        return Err(format!(
-            "linux_pkg.desktop: X-AutoOS-AppId {:?} does not match `{}`",
-            seen_app, manifest.app_id
-        ));
-    }
-    if seen_engine.as_deref() != Some(REQUIRED_ENGINE) {
-        return Err(format!(
-            "linux_pkg.desktop: X-AutoOS-Engine {:?} does not match `{REQUIRED_ENGINE}`",
-            seen_engine
-        ));
-    }
-    let bin_name = bin_name_for_app(&manifest.app_id);
-    let launcher_flag = format!("--launch-installed {}", manifest.app_id);
-    if !seen_exec
-        .as_deref()
-        .is_some_and(|e| e.contains(&bin_name) || e.contains(&launcher_flag))
-    {
-        return Err(format!(
-            "linux_pkg.desktop: Exec {:?} does not reference `{bin_name}` or `{launcher_flag}`",
-            seen_exec
-        ));
-    }
+    auto_ui_runtime::linux_package::verify_desktop_entry(
+        &content,
+        &manifest.app_id,
+        &bin_name_for_app(&manifest.app_id),
+    )
+    .map_err(|e| format!("linux_pkg.desktop: {e}"))?;
     Ok(expected_file)
 }
 
@@ -644,6 +615,9 @@ pub fn verify_package_for_launch(
             "linux_pkg.release: unsupported schema `{}` (expected `{RELEASE_SCHEMA}`)",
             release.schema
         ));
+    }
+    if release.signature_status != auto_ui_runtime::linux_package::AUNIX_RELEASE_STATUS {
+        return Err("linux_pkg.release: signature_status mismatch for Aunix".into());
     }
     if release.app_id != requested_app_id {
         return Err(format!(

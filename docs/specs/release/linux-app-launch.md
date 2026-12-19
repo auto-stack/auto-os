@@ -28,3 +28,12 @@
 - `cargo test -p os-desktop --bin ui-desktop ace_host`：7/7 通过（含 `p064_*` x3、`p075_*`、`p099_*` x3）。
 - `cargo test -p os-desktop --bin ui-desktop linux_pkg`：3/3 通过。
 - 边界：`ui-desktop --help` 在 `PATH` 缺少 `auto` 时打印 `[desktop-health] ... auto_cli=missing` 诊断提示；桌面嵌载集成与四格产品总矩阵交后续 B07/C02。
+
+## Aunix 包与菜单的身份核对
+
+制包与启动共用 `auto_ui_runtime::linux_package`。包内桌面文件只有一个
+`[Desktop Entry]`，`Type=Application`、应用 ID、`X-AutoOS-Engine=a2r`
+与完整可执行文件名各出现一次且严格匹配。安装时另生成的菜单通过
+`--launch-installed` 启动，不可替换包内入口。Aunix x86-64 要求独立发行记录声明
+`digest-only-unsigned-m3-w2`，仍须比对摘要。该声明不表示已签名，
+Spark ARM64 开发包继续使用独立的目标与发行状态。
