@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-102
-status: drafting
+status: executing
 feature_name: M3.5 W3b · Aunix x64 命令、ABI、Wayland 真窗及安装恢复
 author: [Codex]
 created_at: 2026-12-19
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [release, shell]
-current_step: 0
+current_step: 1
 total_steps: 11
 ---
 
@@ -145,7 +145,7 @@ test -x "${DESKTOP:?}" || exit 1
 
 ## 8. 执行步骤
 
-- [ ] T-01 · work · 独立开始。从本期所有相关仓 Git 与来源 §9 建表，逐项定参考版本、负控与回退。V-01、09，AC-01、04。
+- [x] T-01 · work · 独立开始。从本期所有相关仓 Git 与来源 §9 建表，逐项定参考版本、负控与回退。V-01、09，AC-01、04。
 - [ ] T-02 · work · 接 T-01 按批核候选，按 §5.0 执行 V-09 已到项，登记缺件与责任人。预约来宾窗口并验证控制台、会话及测试目录。V-01、02、09，AC-01、04。
 - [ ] T-03 · work · 接 T-02 的 UI-275 输入。核 V-06、V-07 历史结果，按 §5.2 第 4 项补原生指针交互及候选差额。V-03，AC-02。
 - [ ] T-04 · work · 接 T-02 和 UI-277 的影响判断，按适用范围做双实例、RQ 和共享窗口。V-04，AC-02。
@@ -164,6 +164,46 @@ test -x "${DESKTOP:?}" || exit 1
 每个来源写入键、版本、动作、预期与实际值、窗口与进程、平台、通过/实跑/排除数、耗时、命令、摘要、首败、重放、恢复和下一个责任人。现场截图只留脱敏摘要，归档前折叠可复算记录，未决材料注明保留依据及释放条件。
 
 2026-12-19 · stage: new · PLAN-102 r2 · outcome: pass · next: work / T-01。按用户批准的 M3.5 路线 r16 修订。M3.5-A 收全 x64 CLI、ABI 及图形，保留原 V-01～08 与安装 H4。 保留原状态、已验范围与历史记录。此处只评审计划，不计产品实测。
+
+### 2026-12-19 · stage: work · r2 · T-01 · Windows 首批来源与差额
+
+已核各仓 Git、来源计划及历史实测，T-01 完成。`D:/autostack/.wt/os-102/auto-os` 的 `plan-102-dev` 与本轮 OS 参考提交相同，专树干净。Windows 材料区 `D:/autostack/plan-artifacts/plan-102/auto-os/r01/` 已登记，本轮未写原始件。W4 T-03 尚未定版。以下是复核基点和拒收规则，**本轮来宾 CLI、ABI、Wayland、安装回退全部未运行，未签 H4**。
+
+| 仓 | 参考提交 | Cargo.lock 的 Git 原字节 SHA-256 |
+|---|---|---|
+| auto-os | `5b82222d965a369ebbf27f53a517cd2f1ded22dc` | `ddd550a63681294704b8e9d7b469d6d389dc3afcd5c117a44105484ac73c7be6` |
+| auto-ui | `e5df9779214831673e3acb0bbc6b298e5e7b645f` | `af65e4d8f71a549c0afe112db88eb345ac0b3ea06702ff13a69a6b58ccec5f14` |
+| auto-lang | `9b8f5026f500e4327281b604b7217e746f0b25af` | `f5eecabe5c8764389f3123f00075d90bfb179ea9ad05818eb841aaf3ba2024c1` |
+| auto-man | `664b9adc64e0fd4661a1d76222cf9c3a53658d07` | `4bc373caa1cb443e25037e56f5954d307a4cfa6b227c32ccd8e0656747d36d16` |
+| auto-down | `48cd962fbd4ada8bdc9411ceaf1e5cdd125aace9` | 根无 Cargo.lock，按提交追踪 |
+| auto-web | `10db13179af1f1cf35ba9f5ca7d05bd9e37082f0` | UI-275 的依赖，同版，仅核提交 |
+| auto-os-distro | `1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee` | [OS-100 H1](100-m35-aunix-desktop-release-adoption.md) 的 flake.lock |
+
+**V-01 / V-09 来源表**　按 §5.1 从表中来源号解析对应仓的完整计划文件名。`CLI` 和 `Wayland` 分别指 `Aunix-x64-CLI`、`Aunix-x64-Wayland`，组合按产品、入口、模式和动作逐项展开，候选另列。在 W4 以 `产品.入口.模式.动作` 作为检查名。未到项按原责任人补交，不能用表中组合数充执行数。
+
+| 来源、目标与动作 | 参考和当前判定 | 负控、恢复和下一交接 |
+|---|---|---|
+| Lang-1390 r3 V-06 · CLI · AC / 1040 / x86 ELF 对象与缓存 | 1385 已采用 `81f8488cfb`。1390 执行中，缺原 x86 适用逐例输入及对象清单 | 拒错机器、错 ABI 和串用缓存。S 交隔离 A 的冷暖查找、错件拒绝及恢复 A 的目标预期 |
+| Lang-1391 r3 V-06 · CLI · AC / 1040 / 启动 | 未交启动与链接产物，需核实际入口、解释器、双流、早退和退出码 | ARM 件或缺依赖不得启动，旧 x86 入口重开并核输出。S 补原版基线和失败保旧样本 |
+| Lang-1397 §9 V-05、07～09 · CLI · 语言双包 / pilot、全批、标准库 | 仅引用原案，详见下文。交接已记录，冻结后重算复用范围 | 不接受单端、同数换键、错 seal 或以 pilot 填全批。保留 S → W → S 恢复，W4 接采用映射 |
+| Lang-1398 r3 V-01～07 · CLI · AV / C、Rust / SysV | 等 S 的 GNU runner、两种 provider、独立原型与逐位参考。核 GP 6/7、FP 8/9、16 字、七参位权 146.25、151.25、153.25 及返回位 | 错摘要、缺第二符号或第 17 字必须在调用前拒绝。核实际映射、释放再装与换代，退回同版 runner、库和配置 |
+| OS-100 r4 V-01～06 · CLI · B05 / 发行预检 / 双代 | Windows H1 已登记。等 S 交 H2、W/V 交 H3 两代独立清单、Nix 输出和非图形恢复 | 改机型、换 release、重复 ID、缺 provider 或切换中断时不得起错件。复核旧索引和 A 的文件摘要，保留首败 |
+| UI-275 r1 V-06、07 · Wayland · Counter / A2R / independent | 已有 wl04，未验真实指针。等同版三包、外部摘要与控制台 | 加号 A/B/恢复 A 各为 +1/+2/+1，上键始终 +1。核主题、焦点、减号、Reset、Home、退出重开 0。换目标、B 配 A 凭据拒收 |
+| UI-277 r4 V-02～05 · Wayland · Counter / AV、A2R / independent、rq | 等 S 指明 x64 实际交付组合。Spark 原 12 项独立保留 | 双实例各有计数和焦点，关一留一。缺宿主或失联不可静默切换，新宿主重开拒旧消息，恢复原包 |
+| UI-167 r5 V-02、04、05 · Wayland · 公开滚动入口 / 共享宿主 | 未交付，本期实际采用时接件 | 禁止滚轮代替程序定位，核可见行和回报，移除后复用 ID 不重放旧请求，恢复原宿主 |
+| OS-100 r4 V-04、05 · Wayland · 安装 H4 | `counter`、真实 `015-notes` 各自 × 菜单、CLI × independent、rq，共八格全部待验。UI-276 的包 ID `notes` 须在 H2 映射到产品 | 缺一格、冒用 SSH、XWayland 或旧包均拒绝。核真实进程和协议、服务、包只读。Notes 中文测试文本存盘重开，坏 B 后与有效 B 再退 A 后分别核摘要 |
+| OS-101 r4 V-01、03、06 及 S2e、S5b · CLI、Wayland 分列 · 逐应用 | 等 S 按入口交服务、支持模式及独立业务预期。首发五款见下。余 24 入口保留，Counter 单列 | 同数换键、AutoJade 漏一入口、示例替代或错服务均拒收。回退各产品最后有效包及配套服务，复验数据与重开 |
+
+**历史证据和失效条件**
+
+- 1397 的制备为 `619b02003a1c4a6ca47790bdbdf8ac9e92772d0f`，离线分析为 `b7d8700659eb821a22f305d0b926d65e4decc944`。原案每端 15 包，pilot 6 另计，12 批 821 例共 2174 声明，2059 PASS、115 既有 SKIP，标准库各 17/17。保留 S 的 umask 077 首败和 0022 重放、lang-12 Python 首次导入超时和同包重放。W 的 `final.json` SHA-256 为 `760bface91abb880228f4a60439bc48fc326f5d4d22d3fb76b87c69cda8a416e`。与本轮 Lang 的共同基面 `b724004c3c`，制备侧独有 AV provider、Native 和脚本修改，本轮主线另有传输脚本。未对换版作等价判定，未接管在途 1397，语言 H4 与桌面 H4 分开。
+- [UI-275 报告](../../../auto-ui/docs/reports/plan-275.md) 的制备 `eda3559a`、复审 `e080cbf4`、合入 `ea6b888b`、归档 `3a1eeb0d` 均可定位，归档至本轮 UI 仅变文档。历史 SDK SHA-256 为 `74e009a9c3706063eb2a8019dc790bff1d19ee3b550b00eff5aad092d81b832a`。x86 A 与恢复 A 的 ELF 为 `28c7de2bc25926610c65754221b30ab61dfacf16ba1a45324de5619c72633875`，B 为 `c1fd27a1cdf3aea23b1e2d3cde16b18efe16d6d3ea8f7b1cba2fab064fca225e`。wl04 的 COSMIC 150% 记录为 6 窗、24 次派发、30 帧，按钮经控件，方向键经 Wayland。Lang 从 `2a482ac0` 起变动 A2R、Native、AV，Man 从 `80527ac4` 起变动安装服务。锁相同仍需按 [重建步骤](../../../auto-ui/docs/guides/counter-iteration.md) 复核工具、输出及独立 release。UI-278 只验 Windows。UI-279、OS-103 仅供 Spark 验证。
+- OS 的 `apps.manifest` SHA-256 为 `9c4e0f8eb7805bc6c5863edca6b7ca0c786a873a06db06ef4b1c597ee07b8be8`。29 个唯一 active 入口，repo/ace 27、repo/native 1、local/ace 1。仅合并 jade-garden 和 jade-edit 为 AutoJade，计 28 产品。按 [C01](../specs/release/m3-release-app-scope.md) 先验 `015-notes` 中文存读与写失败保旧、`027-file-manager` 文件权限与打开、`auto-term` 的 app 子目录和 PTY 回收、`028-launcher` 发现启动与焦点、`os-config` 的 auto 子目录和可逆配置，拒绝拿样本补位。
+- `git ls-tree` 的真实 Notes 为 `78d2b4a77a9a604708bd6cd4eeda03ebf69538b2`，Todo 为 `6333ada05566ac695027a28d76051090da1025e6`。主检出 25 个子模块中 16 个偏离，Notes 实际 `938760ee` 且本地子模块缺目标对象。独立仓 HEAD `70cc0282`，从独立仓可按完整 pin 读取两份 `pac.at`。不得把任一 HEAD 当作候选，未改变子模块。OS 从 099 归档到当前的 B05 变更、Nix 目标和恢复条件见 OS-100 H1。
+
+**Windows 检查**　首次读取组合仓 Notes 目标失败，Python 子项非零，外层未传播。改用 `git cat-file -e` 分仓列可达性及 `git show` 原字节后，五仓身份、清单和 pin 对账 exit 0，2.496s。专树 `python -B scripts/verify-app-links.py --root "$PWD" --metadata-only` 仍为 exit 1，0.72s，`apps/auto-get` 的 SSH 地址未通过第 25 行 HTTPS 规则。另算 25 个 URL 及导入历史 24 项，0.479s，见 [OS102-APP-LINKS](DEBTS.md#os102-app-links)。该门仍未闭。所有用时均为命令墙钟，未做构建、用例运行、跨机收件或清理，无新增产品用例。
+
+**下一步 T-02**　等 W4 确认冻结映射、S 交首批独立 seal 及可重建输入。先按 §5.0 核 V-09 再验会话。来宾窗口未确认，不能引用 1397 的历史通道授权。目标错版或缺件不启动，缺图形会话只保留非图形已验范围。
 
 ## 10. 待澄清事项
 
