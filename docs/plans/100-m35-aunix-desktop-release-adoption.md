@@ -10,7 +10,7 @@ supersedes_spec_components: [docs/specs/release/linux-app-launch.md]
 new_spec_components: [docs/specs/release/m35-desktop-adoption.md]
 touched_goals: []
 affects: [auto-os, release, shell]
-current_step: 1
+current_step: 2
 total_steps: 10
 ---
 
@@ -138,8 +138,8 @@ T-03 拟加 `scripts/tests/test_m35_release_candidate.py` 核候选索引及变�
 ## 8. 执行步骤
 
 - [x] T-01 · work · W 独立开始，核发行仓、D01/D02、B05、Nix 目标和 Aunix 可用窗口，交 H1。V-01、06，AC-01、05。
-- [ ] T-02 · work · S 与 T-01 并行，按 X4 的两份原计划复建 A/B、列工具和产品身份、实际服务及准备成本，交 H2 草案。V-01，AC-01。
-- [ ] T-03 · work · S 接 T-01、02，登记正式 H2，接入 B05 预检、实际输入变异和兼容控制，W 复核。V-01、03，AC-01、03。
+- [x] T-02 · work · S 与 T-01 并行，按 X4 的两份原计划复建 A/B、列工具和产品身份、实际服务及准备成本，交 H2 草案。V-01，AC-01。
+- [ ] T-03 · work · S 接 T-01、02，登记正式 H2，接入 B05 预检、实际输入变异和兼容控制，W 复核。V-01、03，AC-01、03。S 已登记 [H2](#h2-spark)，待 W 独立复核。
 - [ ] T-04 · work · W 接 H1、H2，按 §5.2 写或复用发行包入口，V 构建和复核最终依赖，交 H3。V-02，AC-02。
 - [ ] T-05 · work · S/V 接 T-04，核 B05 安装态准入与非图形错误拒绝。V-02、03，AC-02、03。
 - [ ] T-06 · work · S 接 T-05，W 独立复算八个入口与变异，交 OS-102 预期和测试数据重建方法。V-04，AC-03。
@@ -186,6 +186,49 @@ W 已把 H1 记录在本节，供 S 接 T-02 离线复建。依 §10 记录尚�
 - X4 以 `3e1abea` 为 OS 输入，核对 A.json / B.json 的 SHA-256 分别为 `56899864179782b63bed201c5600931efa06485d1906e0d8f8891ec55af84244`、`1011b657a90c2e93a9558e39732c30bceba81f94eeb74c7cce6265c9e04d4d52`。预制 pins.json（尚未加入批次和目标输出）为 `79e22f7b1bec9111f49649bbd9b1cc0266d607ee42bf9c8a0304582eedbade0d`。emit-aunix-a2r-app 主机工具 `34993cdd7f51141a5220749de2336b98db73070614618734ae596433e1ab602c`。A 的 Counter、Notes 用 checked-a2r、rust-ui 发射，独立逐字节 cmp 两份 source-manifest.txt 均一致。生成的 Notes main.rs 内有 repository::repo_list_active 和 SQLite 路径，Linux RQ 跳过 ensure_rqhost_ready，不自孵。两包 services 均为空，workitemsfp 面板依赖随源锁定，未签外部 Todo 业务。X3 verify 各 1/1，3.176、3.202s。用原 UI emit_v04_mutations 和真实 A 生成 B03 输入，`AUTO_OS_PLAN099_B03_ROOT=$P/b03 AUTO_OS_PLAN099_REQUIRE_B03=1` 强制旧测试命中。单测 p099_linux_pkg_matches_real_b03_counter_and_all_10_mutations 1/1，41 过滤，体内 3.97、墙钟 4.001s。候选脚本初测 5 通过、2 待双代跳过，0.308s。
 - 追加用户态模拟核验，不计 Aunix。无系统安装。cache.nixos.org 两个 OpenSSL 输出和 lib_output 引用的 glibc `fsd4vbp9zjd9iaicq2fb9lpc1h5j973y-glibc-2.42-100` 均核官方缓存签名、压缩和解压后哈希。仅在 P/glibc 抽出 x64 装载器和必要库。机上 qemu-x86_64-static 8.2.2 首败 139（3.551s，-strace 重放 0.230s，QEMU internal SIGSEGV，停在 /proc/self/maps）。系统自动生成的同 PID 命令崩溃件 `/var/crash/_usr_bin_qemu-x86_64-static.1001.crash` 核属本案后移至 P/logs，同盘 1516578 B，SHA-256 `a122a0a6cb27aac8357cb9ede47b7b4be72ea32bc871c06c612274c3e5bbed8b`，其余探针关闭 core。用本机 Ubuntu 签名钥核 resolute InRelease → universe Packages → qemu-user 10.2.1 arm64 deb `92161a53740f6e18ad3aaee754ba06c80cc3c95ac09ccdcf2078ac547c8a61df`。仅解出 P/qemu/qemu-x86_64（`66a3c42b9275c8468c7b12305be1ded0264e332758bfb6c86e9a1cd476732a22`）。隔离 HOME/XDG，`-L "$P/glibc" -E LD_LIBRARY_PATH="$P/glibc/lib:$P/sdk/lib"`。A Counter `--trace-script button:+,key:ArrowUp` 重放 0.089s，值和文本 0→1→2，分派 a2r.call.10.v1、a2r.call.2.v1。普通 auto、auto-ui-tool 的 loader --list 各 0.047、0.040s。
 - A Notes 缺宿主首轮 rc 1，1.707s，先碰 socket path too long，不计通过。直跑无覆盖如实落到隔离 data/auto-notes/data。改短为 P/r 下独占 socket，并像 B05 一样指定隔离 NOTES_DATA_DIR。两款 x64 原件 `--render-mode rq` 各回 rc 1，Notes 6.636s、Counter 5.139s，均在 connect 缺 socket 处失败，无独立窗回落。Notes 落到隔离 data/autoos/notes/inbox.db，schema_v=3、40960 B、四表，SQLite integrity_check=ok。无用户数据、未验窗口编辑或 H3。
+
+<a id="h2-spark"></a>
+
+### 2026-12-20 · stage: work · r4 · S 正式 H2 · T-02 完成，T-03 待 W
+
+**outcome: blocked（W 复核及 H3）**。本地交接件已冻结，未推送或发送。生产提交 `41f4479bcbb3da1a16b09d648cbee2cce324d512`（含上文的 B05 修复，后续 `6b9ae7ec7f75c3effb0be213a524608b303a678d` 仅调整测试）。责任树不变。X4 冷建成功后为对齐同一修订重制 A 和 B，以下取 final 两批。上文初批只保留制备、问题追踪和已核同字节项。
+
+| H2 接收依据 | 值 |
+|---|---|
+| S 保管 | P 下 `os100-h2-r01.tar.zst`，319694224 B，SHA-256 `1af730990aa1ceeeabdd3047d78d3e2a2d7ae470eefa95b989fd57fda151ee5b`。先从本节核包，再解到空目录 |
+| 独立索引 | `handoff/h2.json` SHA-256 `174f022d6b224b26cd7eab46c62dff90346c3a1a39aff19a11abe48ecdd84701`。含每仓完整提交、锁、工具指纹、每件 SHA-256、两代 ELF 装载表和 2 × 8 个入口预期。无工作区绝对路径，不接受收件目录自报的预期 |
+| A | `os-100-r01-final-A`，X4 清单 `a490b0b304f79ba6f943f6012fa6f11b5fd9d87fee30938d539ea89587824617`。handoff/A 16 文件 483907967 B |
+| B | `os-100-r01-final-B`，X4 清单 `117b7c3b45601cba6373df72e5564138bcdba4b614244484704342cbaa7bda05`。handoff/B 16 文件 483908863 B。两代仅 Counter 的 ELF、package-manifest 和 release 三件不同 |
+| 依赖 | OS 如上，UI `e5df9779214831673e3acb0bbc6b298e5e7b645f`，Lang `9b8f5026f500e4327281b604b7217e746f0b25af`，Man `664b9adc64e0fd4661a1d76222cf9c3a53658d07`，Down `48cd962fbd4ada8bdc9411ceaf1e5cdd125aace9`，Web `10db13179af1f1cf35ba9f5ca7d05bd9e37082f0`。Notes `78d2b4a77a9a604708bd6cd4eeda03ebf69538b2`、Todo `6333ada05566ac695027a28d76051090da1025e6` |
+| 公共 ELF | ui-desktop `6aa42b62046e9811f51ef1c997d39e9075f998b6e63e6fe01dcf04bb7bfad7b5`。AutoMan core `19c40bf0b999c384ddcbc403f159b63c030f45dd379c2277614736c96020c5de`，UI normal `4aa3c5e31efb763e2aeef58ee8f0d6a5c44dd420856501880cc275b7051f3deb`，checked-av `d5a2dc0250438a44920fc59509088862b09661e4a9eebdf9684fba32d5036853`。ui980 的 .so、.a（337 x64 成员）与 stamp 摘要完整匹配 UI-266 §9 |
+| ABI | Linux x86_64 GNU 2.42，7 个可执行文件用 `/lib64/ld-linux-x86-64.so.2`，glibc 最高 2.39。ui980 .so 最高 2.34。均无 RPATH / RUNPATH、X11 NEEDED。桌面、两款 UI 工具和应用直接依赖 libssl.so.3、libcrypto.so.3、libm.so.6、libc.so.6、ld-linux-x86-64.so.2，AutoMan 无前两项，provider 仅末两项。会话动态库与实际 maps 仍须目标端另核 |
+
+| 应用 | source SHA-256 | ELF SHA-256 | 包外 auto.release/1 SHA-256 |
+|---|---|---|---|
+| Counter A | `c1f155e256dc26a52322994d558421a71bf7d73378aaad137aeaf8d7b1780470` | `407860966ca727a5e95a791f1c5136cb7ec8d110486e49469a03121bde2d9f0f` | `8feb40e226c770caa8751d8eee86f79928c483d7eeee4bd6afa29c3e99029ff7` |
+| Counter B | `d61bd849f4b9e3b4cdd640e4b0141e6664c47185b1d277b78fcacfd93cd0b425` | `e90025341f88b206eb2062e9ed59d5cf13b78b374dcf47776a945fda1407f9f1` | `54f8110d8aef6aa52e0207eb6054d938ef4258b603c9a7f4c67fa2fee8cefa2e` |
+| 015-notes → notes A/B | `4bbb821cc41c679f0c08d3d74c3555beb7e7e6084e30817f376b05844b17dead` | `d7c219d8f40a8b24ae2ba55b242eebb4f0c798599b6036a5c88c1319f95972bf` | `c89206be4f00aa7d3f78e92da270bfcda2243ce91cc2991987bd3cf09df2674b` |
+
+**制备重放。** 使用同组冻结仓，P 取新轮次。按上文 X1、X2 与 UI-275 的 stage_counter_iteration.py 制备 samples，真实两仓按 pin 同级展开到 sources/apps。每代从六仓 Git 和锁构造 `auto.aunix-batch-inputs/1`，四个 required 项依次为 counter、notes（kind 为 a2r-app，项目分别指 samples/代/examples/ui/002-counter 和 sources/apps/auto-notes，emitter=auto，services=[]），tools-normal、tools-checked-av（同名 kind）。UI 根执行 `python3 -B scripts/build_aunix_batch.py --inputs "$P/$g.json" --out "$P/$g-final" --work "$P/cache/x4" --zig "$ZIG" --toolchain "$TC" --sysroot "$P/sdk" --sdk-sha256 "$SDK_SHA256"`。两轮复用 target，X4 独立锁审计只新增 Counter 的 a2r_biz、autonix-counter 和 Notes 的 autonix-notes。按 UI prepare_autoui_linux.resolve_cross_env 的同一 X1/X2 环境，对 OS 运行 `cargo build --locked --release --target x86_64-unknown-linux-gnu -p os-desktop --bin ui-desktop --message-format=json`，显式使用同组 P/cache/x4/target-a2r-apps，按唯一 executable 收件。另以 dev 在 P/cache/dev 制备 Spark B05，摘要 `efdd208417d8833ba13707423fec9dbff13371fcbe750e9fc64ffeef4f248944`。
+
+按 `h2.json.pins` 的字段从独立来源记录、两份构建输出、桌面和 host 工具形成生产者 h2-pins.json（本轮 SHA-256 `6924bc859be4e853364acd6fb18000faf1b0d6a840a77fbfbd36c08207f57a1f`）。源身份按 UI collect_canonical_source_manifest 的排序、路径和 LF 规则从固定源重算。批清单含时长与本机路径，重建需另开批号、重新出具凭据。OS 专树执行：
+
+```bash
+python3 -B scripts/prepare_m35_release.py --pins "$P/h2-pins.json" \
+  --desktop "$P/ui-desktop" --launcher "$P/cache/dev/debug/ui-desktop" \
+  --a "$P/A-final" --b "$P/B-final" --out "$P/handoff"
+```
+
+**接收与恢复。** W 在 Windows 只离线验 SHA、文件和源码。V 在获准 x64 构建机与隔离副本核执行位、B05 和 Nix。下例 PAIR 指独立解包的 handoff，g 依次 A、B。check 无编译或执行候选。preflight 仅供 Linux 在身份已核后执行，实际菜单另加 `--menus "$MENUS"`，名称按索引四项 menu。原字节变化或新增包装层须交独立 H3 变换清单与重验，禁止改写 H2。select / current 只用于独占可写的隔离双代副本，不写 Nix store。
+
+```bash
+seal=174f022d6b224b26cd7eab46c62dff90346c3a1a39aff19a11abe48ecdd84701
+gate=(python3 -B scripts/m35_release_candidate.py --pair "$PAIR" --sha256 "$seal")
+"${gate[@]}" check --generation "$g"
+"${gate[@]}" preflight --generation "$g" --launcher "$PAIR/$g/bin/ui-desktop"
+"${gate[@]}" select --generation "$g"
+"${gate[@]}" current
+```
 
 ## 10. 待澄清事项
 
