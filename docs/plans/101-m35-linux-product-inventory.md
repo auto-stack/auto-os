@@ -1,0 +1,174 @@
+---
+plan_id: PLAN-101
+status: drafting
+feature_name: M3.5 S5a · Linux 应用入口、产品去重与逐仓迁移清单
+author: [Codex]
+created_at: 2026-12-19
+updated_at: 2026-12-19
+plan_revision: 3
+supersedes_spec_components: []
+new_spec_components: [docs/specs/release/m35-linux-product-inventory.md]
+touched_goals: []
+affects: [auto-os, apps, release]
+current_step: 0
+total_steps: 9
+---
+
+# [PLAN-101] M3.5 S5a · Linux 应用入口、产品去重与逐仓迁移清单
+
+## 0. 变更摘要
+
+**r3 · 平台证据独立。** Spark 只验证 X11、ARM64 及 Aunix SSH。按[模板](../../../auto-lang/docs/guides/m35-spark-execution.md#w-handoff)交 [W3a](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) Windows 原生、[W3b](102-m35-aunix-wayland-acceptance.md) 来宾实窗。可先归档清单，不等待现场签收。
+
+**Spark 主办清单生成和逐仓核查，Windows 在 W3 独立对账。** S 从 T-01 开始，T-02 先从 Git 与 C01 做独立复算。无需等 UI-277 的最终验收、OS-100 发行采用或全部应用移植。交付一份能回答“所有产品在哪里、各平台验证到哪一步、下一步由谁做”的可重建清单。
+
+## 1. 目标
+
+1. 保持 [C01](../specs/release/m3-release-app-scope.md) 已冻结的 M3 发行口径，另行盘点所有 Linux 产品、各入口和未登记候选。每项有来源、归属、阶段、阻塞证据和下一步。不得靠丢掉空检出、同产品第二入口或缺服务项来缩小分母。
+2. 把每项的 Windows、Spark ARM64、Aunix x86-64 情况分开。编译、真窗口、业务、发行安装、恢复分别记录。给 S5b 发首发五款及后续批次，供 S5c、S5d 对账。
+3. 首次交付时以冻结输入为准。后续从相同输入可重建同一结果，来源改变能定位所影响的行和待复验项。此处不批量改应用代码、不改发行范围、不安装软件、不自动为每款应用占用计划号。
+
+## 2. 架构方案
+
+建立两层清单。入口层按清单中的稳定 `id` 保留每一条，物理副本作为来源记录。产品层明确列出产品与入口的一对多关系，按产品计覆盖率。另设平台样本、发现但未登记、已批准范围外、历史别名和发行版保留软件的对照区。以[应用清单](../../apps.manifest)为产品登记事实源，报告不能反向改登记。
+
+| 角色 | 工作 | 交付与复核 |
+|---|---|---|
+| S · Spark | 维护唯一实施树，读 AutoOS main 的清单和 gitlink，核各应用实际入口，编写生成器、检查器和测试 | 登记 OS 提交、原始摘要、映射和差异，向各应用与 S5b 交逐行任务 |
+| W3 · Windows 集中验收 | 用同一提交独立解析原始清单和 C01，复核兄弟 clone、Windows 可用入口、路径大小写、现有产品验收与平台例外 | 回传逐行差异和证据，区分本机较新提交与 OS 已采用 pin。不得用本机能启动推断 Linux 可用 |
+| UI/OS/应用负责人 | 核对本仓包名、入口、服务和实际交付提交。Aunix 只复用已验 x86 目标证据 | 不能获得证据时登记未验、责任仓、待补输入及重验触发，不虚构计划号或签收人 |
+
+## 3. 技术栈
+
+Python 标准库、Git 只读树查询、JSON、Markdown、现有 OS 注册表与健康检查。主机专属绝对路径和临时目录不作为产品身份。生成可机器核对的清单和供人阅读的分组视图，两者由相同数据派生。禁止维护第二份产品注册表或修改遗留 specs.json。
+
+## 4. 需求分析与背景调查
+
+- [Design 83 §5](../../../auto-lang/docs/design/83-spark-native-linux-and-arm64.md#ui)、[S5a 分派](../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#s5a)、[OS-098](archive/098-m3-release-scope-freeze.md)、[独立仓约定](../specs/apps/independent-repositories.md)、[目录映射](../design/strategy/app-directory-names.md)、[桌面启动声明](../specs/shell/desktop-app-launch.md) 与 [AGENTS.md](../../AGENTS.md) §§2～4。
+- 立项核 AutoOS `0d30af3`，C01 冻结为 29 个入口、28 个产品。当前清单 27 条 repo/ace、1 条 repo/native、1 条 local/ace，`.gitmodules` 有 25 个子模块声明。数量仅用于核查，不能以子模块数量代替产品数。含 `../auto-musk/front/ace`、`../auto-down/jade-garden/front/ace`、`../jade-edit`、本地 `apps/auto-syslog` 及嵌套子目录。
+- [verify-app-links.py](../../scripts/verify-app-links.py) 使用 [既有导入记录](../reports/v0.6-app-import.json)、清单、Git 索引与模块映射。`--metadata-only` 只验元数据。另核 [check-app-submodules.sh](../../scripts/check-app-submodules.sh) 的组合检出健康。不要为了绿灯执行 reset、init、切分支、更新 gitlink 或清理他人目录。
+- [UI 注册表](../../../auto-ui/crates/auto-ui-compiler/src/app_registry.rs) 的 `scan_apps`、`scan_app_root`、`manifest_ids_for_container` 和[运行入口](../../../auto-ui/crates/auto-ui-runtime/src/ui/session.rs) 是消费方。核实际容器优先、manifest 补充和 id 去重，不能简单列目录。`examples/ui/002-counter` 为平台样本。核 [UI-277](../../../auto-ui/docs/plans/277-m35-spark-counter-four-modes.md) 的后端/窗口字段和 [OS-100](100-m35-aunix-desktop-release-adoption.md) 的安装态记录。
+
+## 5. 详细设计
+
+### 5.1 入口与产品
+
+S 在 `~/autostack/.wt/os-101/auto-os` 创建 `plan-101-dev`，W 只读核同一提交。正式应用代码只在独立 clone 开发，OS 组合检出只核 pin，不作修改。各平台原始调查结果、临时 JSON、对账和失败日志进各自已登记 plan-101 材料目录。仓库仅保留可维护的生成逻辑、必要规则、测试、规范和正式清单文档。不得递归扫描用户主目录。
+
+1. 冻结 `git rev-parse HEAD`、`apps.manifest`、`.gitmodules`、C01、应用导入记录和已批准的来源根。区分父仓树中的 gitlink SHA、组合检出的实际 SHA、独立 clone HEAD 和登记子目录。按路径组件找最近的 gitlink，不能用简单前缀命中相似应用名。组件路径、pac 文件需存在于对应版本才能签源码可用。
+2. 解析每条 id、repo、kind、status、launch、ports、daemon 和来源。拒绝重复 id。允许已登记的兄弟路径，校验归属和实际 repo 根。不得将任意 `../` 当作可信根，不能从未批准位置加载配置或运行脚本。对同一入口的容器与虚拟登记保留来源和实际优先级。来源同名但版本或 pac 不同标冲突，不能默选最新。
+3. 使用声明式小表表达已知别名及其证据。`jade-garden`、`jade-edit` 计作一个 AutoJade 产品，保留两个入口及各自状态。产品不可仅因其中一个入口正常就显示全部通过。未知近似名称、同端口、同标题和路径改名不得自动合并。`015-notes` 是产品稳定 ID，项目以真实 `apps/auto-notes` 为准，旧 UI 示例单列。
+4. 从获准的产品仓清单、OS 注册、app 目录和 C01 交叉找漏项。独立仓、本地宿主内置、嵌套、缺 checkout、无法构建、暂停、未登记和批准排除分类保留。首发之外也需逐产品说明。未登记候选单列，等产品负责人确认登记依据后才进入正式分母。发行版保留的 COSMIC 软件和平台样本分列。
+5. 冻结 C01 与现行产品清单并排输出。对真实新增、移除、重命名、分拆和合并给出旧键、新键、来源、负责人和对两种分母的影响。未知变动阻断清单签收。不能以旧数字硬编码覆盖当前清单。
+
+### 5.2 首发五款逐行核查
+
+| C01 ID | 真实入口根 | 首轮必须明确的依赖和最小验收动作 |
+|---|---|---|
+| `015-notes` | `apps/auto-notes` | 核服务或本地存储的实际配置、中文输入、保存、失败保旧、重启回读。复用 X4 真包，不能从看到首帧推断写入成功 |
+| `027-file-manager` | `apps/auto-explorer` | 核文件系统权限、目录、打开与失败恢复。将文件选择服务和应用浏览行为分开 |
+| `auto-term` | `apps/auto-term/app` | 核子目录、启动声明、PTY/进程、输入输出与退出回收。禁止把仓根当项目 |
+| `028-launcher` | `apps/auto-launcher` | 核桌面注册、发现、启动、焦点与失败提示，记录是否依赖真实 shell |
+| `os-config` | `apps/auto-os-config/auto` | 核嵌套工程、配置服务、读写与可逆恢复。使用隔离数据，不操作真实系统配置 |
+
+这些动作是 S5b 的验证入口，S5a 只要求核查真实能力、形成可执行记录，不能把拟议动作写成实测结果。
+
+### 5.3 每项应交什么
+
+- **身份**　product_id、入口 id 列表、repo、源码根、工程入口和版本、OS pin、构建方式、实际 launch、owner 仓与模块、C01 类别与批准依据。产品记录引用入口记录，不能复制后独立维护。
+- **依赖**　受检 AV、A2R、独立/RQ、后端特有功能、daemon、网络与端口来源、文件/输入/GPU/字体/媒体、provider、安装和恢复、依赖的计划号或已交接口。公开记录不含凭据、个人绝对路径或私有配置。
+- **三机证据**　每个平台分别记录主机架构与窗口协议、构建/启动/交互/安装/恢复、实际用例、版本、证据来源及缺口。区分未验、阻塞、失败、已验和经批准不适用。仅有 Windows 证据的 Linux 格保持未验。缺承诺模式须有依据，不能机械推广 Counter 四格。结果不混用旧 Windows 测试和新 ARM64 构建。
+- **逐入口四列**　`spark_native`、`aunix_ssh`、`windows_native`、`aunix_wayland` 各存操作、状态、来源修订、证据摘要和重验条件。一个入口保留一个产品映射。Aunix SSH 仅覆盖装载前检查、CLI 与无头测试。GUI 需要 W3b 的应用、进程、操作及恢复记录。H3 只能证明候选就绪，实际发行采用需 H4。
+- **后续执行**　每个待迁项提供一条可定位的下一步、先决条件、责任仓、验证路径、分批建议和重验触发。已有计划引用文件和提交，未立项写明待立和范围。先发五款，再按编辑阅读、媒体、工具与其他分批。应用变更只重核受影响条目，公共工具或 ABI 变化按实际消费者扩展。
+- **可重复性**　拟新增 `scripts/m35_linux_inventory.py`，纯标准库，支持显式 OS 根、输入快照、输出目录、对比上一份和校验模式。必要的版本化小表存放在同仓产品规范旁，字段写入 SD-01。按稳定键排序，机器路径、时间和日志放单独证据。两次同输入输出逐字节可比。正式发布采用 `docs/reports/m35-linux-product-inventory.md`，不入库每轮原始 JSON。
+
+### 5.4 跨机交接
+
+S 固定版本与输入 SHA，独立从 Git 和 C01 复算稳定 id、物理路径、别名和首发五行，不使用生成器结果作唯一预期。按 §9 登记给 W3，Windows 用独立命令重算同版公共投影并记录本机差异。S 接 UI-277、OS-100 已交的证据，未交写待验。T-07 交 S5b、S5c、S5d，不等待 Windows 回执。
+
+### 规范增量
+
+| delta_id | add/modify/retire | target | before/after | rationale | acceptance IDs |
+|---|---|---|---|---|---|
+| SD-01 | add | docs/specs/release/m35-linux-product-inventory.md | 补入口、产品、发现项、平台证据、去重与重验规则，保留 C01 原表 | 使扩面可复算且不改变发行分母 | AC-01～05 |
+
+M3.5 路线只回填正式报告、覆盖量和责任交接。不得将 M3 选配自动升格，不能将清单完成写成应用迁移完成。
+
+## 6. 测试设计
+
+以下均为待执行。先在各自干净树核元数据。健康检查对真实组合检出运行，独立工作树未初始化的子模块单列，不得只凭该状态删除产品。
+
+```bash
+set -euo pipefail
+git rev-parse HEAD
+git ls-tree -r HEAD -- apps
+git config -f .gitmodules --get-regexp '^submodule\..*\.path$'
+python3 -B scripts/verify-app-links.py --root "$PWD" --metadata-only
+```
+
+W3 执行时，Windows 在同版只读对照检出使用 PowerShell 7。以下输出仅用于独立初核，随后逐行对照实际 repo 和 pin。
+
+```powershell
+$rows = (Get-Content -LiteralPath apps.manifest -Raw | ConvertFrom-Json).apps
+$rows.Count
+$rows | Group-Object id -CaseSensitive | Where-Object Count -ne 1
+$rows | Select-Object id,kind,launch,repo,status
+Get-FileHash -Algorithm SHA256 -LiteralPath apps.manifest,.gitmodules
+git ls-tree -r HEAD -- apps
+```
+
+T-03～05 后执行以下拟新增入口。`P` 为已登记的新轮次绝对目录。真实组合仓上按需再运行 `bash scripts/check-app-submodules.sh` 或 `pwsh -File scripts/check-app-submodules.ps1`，核内部诊断和退出码。
+
+```bash
+set -euo pipefail
+python3 -B -m unittest discover -s scripts/tests -p 'test_m35_linux_inventory.py'
+python3 -B scripts/m35_linux_inventory.py build --root "$PWD" --out "$P/run1"
+python3 -B scripts/m35_linux_inventory.py build --root "$PWD" --out "$P/run2"
+python3 -B scripts/m35_linux_inventory.py verify --root "$PWD" --input "$P/run1"
+python3 -B scripts/m35_linux_inventory.py diff --before "$P/run1" --after "$P/run2"
+```
+
+| ID | 输入 | 预期结果与反控 |
+|---|---|---|
+| V-01 | 冻结 C01 与当前 manifest、Spark 独立两种读法，W3 复核 | 现基线 29 个唯一入口、28 产品和 5 首发。删除一项再重复另一项，数量相同仍拒绝 |
+| V-02 | 父仓 gitlink、兄弟、local、嵌套、未检出、错 pin、重名副本 | 来源清晰，错根与冲突不静默成功，空检出保留行，宿主内置不误作独立仓 |
+| V-03 | AutoJade 两入口、Counter、真实 Notes、示例、选配、系统保留软件 | 产品和入口各自守恒。未批准别名、样本计入首发或旧示例替代真实产品均拒绝 |
+| V-04 | 两次重建、变更一个 pin、修改共享工具、改变机器绝对路径 | 公共投影同输入可复算，单项变动定位到对应行，共享变更影响消费者，机器路径不造成产品变化 |
+| V-05 | 删证据、以编译代交互、Windows 代 Linux、SSH 填真窗或 H3 填 H4、缺责任人或重验条件 | 校验器拒绝虚假通过，合法待验保留，逐产品可追至实际后续工作 |
+| V-06 | Spark 独立对账、W3 交接、S5b 首批接手 | 首发、嵌套、别名、缺检出与非首发可复算。Windows 和来宾 GUI 差异分别给 W3a、W3b |
+
+## 7. 验收标准
+
+| ID | 阶段 | 关闭条件 |
+|---|---|---|
+| AC-01 | work | V-01、02 所有输入行、来源与产品反查完整，无静默遗漏 |
+| AC-02 | work | V-03 分母、别名、首发与平台样本定义正确，C01 和 apps.manifest 不变 |
+| AC-03 | work | V-04 结果可重建，真实增删与同数替换可检出 |
+| AC-04 | work | V-05 每个产品及入口有四列独立状态、依据、责任与下一步，待验不作通过 |
+| AC-05 | work | V-06 已独立核对清单、登记 W3a、W3b，形成首发和后续分批清单 |
+| AC-06 | review | 独立从原始输入复算分母，核误合并、漏仓、旧证据、SD 和遗漏 |
+| AC-07 | merge | 冻结版本重复构建一致，正式报告与规范对应，归档及清理可核 |
+
+## 8. 执行步骤
+
+- [ ] T-01 · work · S 冻结 §4 事实源、主检出和组合检出身份，准备 W3 交接。保留缺失仓及分母。V-01，AC-01。
+- [ ] T-02 · work · S 可与 T-01 并行准备。冻结后从原始 manifest、C01 和 gitlink 独立列入口、别名与五项来源，留 W3 可复算依据。V-01、02，AC-01。
+- [ ] T-03 · work · S 接 T-01，写生成器和 `scripts/tests/test_m35_linux_inventory.py`，核 gitlink、容器与兄弟来源、local 和未检出。V-01、02，AC-01。
+- [ ] T-04 · work · S 接 T-03，落实别名、排除、入口到产品映射及分母守恒，补发现项对账。V-03，AC-02。
+- [ ] T-05 · work · S 接 T-04，补验证和差异模式、重复构建及单变异测试。V-04、05，AC-03、04。
+- [ ] T-06 · work · S 接 T-02、05，逐行核独立投影与生成器输出，先五款再补所有产品的责任、证据和重验入口，构造 SSH 冒签反控，登记 W3a、W3b。V-05、06，AC-04、05。
+- [ ] T-07 · work · S 接 T-06，形成正式报告和 S5b 分派，S 用首发及非首发抽样演练接手。V-06，AC-05。
+- [ ] T-08 · review · 独立复核 T-01～07，从清单另算产品和首发，重放变异并检查未验项和 SD。V-01～06，AC-06。
+- [ ] T-09 · merge · 接 T-08，按冻结提交重建与对账，核仓库边界、文档及采用入口，归档并清理本案材料。AC-07。
+
+## 9. 复审记录
+
+2026-12-19 · stage: new · PLAN-101 r1 · outcome: pass · next: work（T-01 ∥ T-02）。用户批准 S5a。基线 OS `0d30af3`、C01、Design 83 §5。已静态核清单和现有工具，未执行生成器或产品验证。各步在此登记版本、输入摘要、真实数量、差异、失败重放和接收人。
+
+2026-12-19 · stage: new · PLAN-101 r2 · outcome: pass · next: work（按 §8 首个未完成项继续）。用户批准集中验收。S 以独立于生成器的读法校准清单，Windows 清单差异和实际入口由 W3 集中对账。 此修订取代旧记录中等待普通 Windows 回执的条件，原有实测、首败和回执请求保留，不代勾任何步骤。合入前在此记录来源提交、影响面、检查名、目标、独立预期、回退及接收计划 [W3 · UI-278](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md)。
+
+2026-12-19 · stage: new · PLAN-101 r3 · 用户批准按操作环境拆分 W3。清单区分四类证据和两项 W3 交接。 此处只调整交付与验收范围，未新增实测结论。
+
+## 10. 待澄清事项
+
+未登记新产品、疑似合并或 C01 范围变更由 OS 产品负责人核定。不同 clone 的提交冲突交应用仓确认，不能擅自改 pin。拿不到实机证据时保持未验并指明下次触发。清单可接收明确的未移植状态，不能接收失去归属或计数来源的记录。
