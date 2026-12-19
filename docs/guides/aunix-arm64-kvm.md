@@ -20,7 +20,34 @@ probe=(python3 -B scripts/probe_arm64_guest.py)
 "${probe[@]}" check --out "$P/tools-01"
 ```
 
-`check` 记录 QEMU、qemu-img、Nix 版本、程序哈希、虚拟设备和前端。缺包先用 `apt-get -s install --no-install-recommends qemu-system-arm qemu-utils qemu-system-gui qemu-efi-aarch64 nix-bin`。补工具先确认授权，禁止改组、系统服务和 Nix 信任。直启不需要写 UEFI 变量。无 Nix 时也可以单独验证已获准的 QEMU。
+`check` 记录 QEMU、qemu-img、Nix 版本、程序哈希、虚拟设备和前端。系统工具缺失时上段 check 将非零退出，可转下面的私有流程。缺包先用 `apt-get -s install --no-install-recommends qemu-system-arm qemu-utils qemu-system-gui qemu-efi-aarch64 nix-bin`。补工具先确认授权，禁止改组、系统服务和 Nix 信任。直启不需要写 UEFI 变量。无 Nix 时也可以单独验证已获准的 QEMU。
+
+### 在 Spark 使用本案私有工具
+
+本机无系统级 Nix。下面是已获本案授权的 Ubuntu 24.04 ARM64 路径。依赖系统已有的 bwrap、可用用户命名空间和本机已签名的软件包索引。只在新的、已登记的 P 内制备一次，保留原始索引日期、包版本和独立校验和。实际取包时核 Ubuntu InRelease 的 gpgv 签名和 APT 索引给出的每包 SHA-512，不从不明镜像补件。无需 sudo 或守护进程。
+
+```bash
+mkdir -m 700 "$P"/{tools,home,tmp,debs,root-nix}
+mkdir -p "$P/root-nix/var/nix"
+(
+  cd "$P/debs"
+  packages=(bash-static nix-bin qemu-system-arm qemu-utils qemu-system-common qemu-system-data
+    qemu-system-gui qemu-system-modules-opengl libboost-context1.83.0 libboost-iostreams1.83.0
+    libboost-locale1.83.0 libboost-thread1.83.0 libcacard0 libdaxctl1 libjack-jackd2-0
+    liblowdown1 libndctl6 libpmem1 libsdl2-2.0-0 libslirp0 liburing2 libusbredirparser1t64
+    libvirglrenderer1 libfdt1)
+  apt-get --print-uris download "${packages[@]}" > uris
+  apt-get download "${packages[@]}"
+  awk '$4 ~ /^SHA512:/ {print substr($4,8) "  " $2}' uris > SHA512SUMS
+  test "$(wc -l < SHA512SUMS)" -eq "${#packages[@]}"
+  sha512sum -c SHA512SUMS
+  while read -r hash file; do dpkg-deb -x "$file" "$P/tools"; done < SHA512SUMS
+)
+probe=(bash scripts/arm64_private.sh)
+"${probe[@]}" check --out "$P/private-tools-01"
+```
+
+仅在私有命名空间中把 root-nix 映射为 /nix，保持 Nix 构建沙箱，用解包的 bash-static 满足 Ubuntu 的 /bin/sh 映射。运行来宾时宿主侧只读挂载该 store。下面改用 `export F` 和 `nx=(bash scripts/arm64_private.sh nix)` 替代系统 nix 数组，F 必须是 P 的直接子目录。探针使用上述 private 的 probe 数组，桌面参数保持 `run --profile cosmic` 在前。桌面前端需要活动且已解锁的本机 X11 登录，GTK 连接仅供 QEMU 控制台。
 
 ## K · 无盘
 
@@ -57,7 +84,7 @@ bundle=$("${nx[@]}" "${build[@]}" --print-out-paths "$attr")
 "${stage[@]}" --verify
 ```
 
-只接收单个受管 `/nix/store` 输出，核来源、文件集合和摘要、内核标记、ext4 标签、驱动及根设备。每轮先重复 K，再启动。串口在 180 秒内应给出同一轮随机数、aarch64、对应系统路径、上轮标记、内核与 boot ID。来宾先查 PID 1 ELF 架构和根文件系统，再写标记。检查 `cold`、`reopen`、`fresh` 三个目录的 `serial.log` 和 `qemu.log`。首次和新写层的上轮标记必须为空，第二次必须读到首次的随机数。三次 boot ID 各异，均要求来宾正常关机、进程回收与原盘哈希不变。逐项核失败服务。
+只接收单个受管 `/nix/store` 输出，核来源、文件集合和摘要、内核标记、ext4 标签、驱动及根设备。每轮先重复 K，再启动。串口在 180 秒内应给出同一轮随机数、aarch64、对应系统路径、上轮标记、内核与 boot ID。来宾先查 PID 1 ELF 架构和根文件系统，再写标记。检查 `cold`、`reopen`、`fresh` 三个目录的 `serial.log` 和 `qemu.log`。首次和新写层的上轮标记必须为空，第二次必须读到首次的随机数。NixOS 26.05 的 initrd 自带 /dev/vda 挂载项，使用 root=fstab 可避免重复生成 sysroot.mount。三次 boot ID 各异，均要求来宾正常关机、进程回收与原盘哈希不变。逐项核失败服务。
 
 ## D · 桌面分层
 
@@ -91,7 +118,7 @@ bundle=$("${nx[@]}" "${build[@]}" --print-out-paths "$attr")
 "${probe[@]}" run --profile cosmic --bundle "$bundle" --source-sha256 "$source_sha" --out "$P/desktop-01"
 ```
 
-在来宾的 VT8 交互设置 observer 临时口令，返回 greeter 登录。禁止在宿主切换控制台，使用 QEMU 的发送按键功能。口令不写命令行、日志或截图。用户空间见证出现后有 1200 秒进行操作，最后从来宾正常关机。仅串口就绪时 `desktop_interaction` 仍是 `unverified`。
+在来宾的 VT8 交互设置 observer 临时口令，返回 greeter 登录。禁止在宿主切换控制台，使用 QEMU 的发送按键功能。口令不写命令行、日志或截图。也可由本轮私有 console.sock 向已核对 PID、随机名称和 KVM 的同一进程发送 QMP 虚拟按键或截图，避免宿主全局输入。不得记录口令或把按键存入会话日志。用户空间见证出现后有 1200 秒进行操作，最后从来宾正常关机。仅串口就绪时 `desktop_interaction` 仍是 `unverified`。
 
 1. 在来宾终端运行 `os103-session`。核对本轮 nonce、boot ID、系统路径、失败服务、loginctl、cosmic-comp 与 Wayland socket。运行 `lspci -k`、`ls -l /dev/dri` 和 `env -u DISPLAY eglinfo -B`，区分设备可见、实际渲染器和软件回退。
 2. 输出本轮可识别的文本，打开第二个窗口。实际操作切焦点、输入、缩放、重绘、关闭、注销、重登。保存脱敏的轮次、窗口归属、登录和首帧时间。黑屏按串口、greeter、合成器、DRM 顺序调查。
