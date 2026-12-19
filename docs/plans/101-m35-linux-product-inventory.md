@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-101
-status: drafting
+status: executing
 feature_name: M3.5 S5a · Linux 应用入口、产品去重与逐仓迁移清单
 author: [Codex]
 created_at: 2026-12-19
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: [docs/specs/release/m35-linux-product-inventory.md]
 touched_goals: []
 affects: [auto-os, apps, release]
-current_step: 0
+current_step: 2
 total_steps: 9
 ---
 
@@ -152,8 +152,8 @@ python3 -B scripts/m35_linux_inventory.py diff --before "$P/run1" --after "$P/ru
 
 ## 8. 执行步骤
 
-- [ ] T-01 · work · S 冻结 §4 事实源、主检出和组合检出身份，准备 W3 交接。保留缺失仓及分母。V-01，AC-01。
-- [ ] T-02 · work · S 可与 T-01 并行准备。冻结后从原始 manifest、C01 和 gitlink 独立列入口、别名与五项来源，留 W3 可复算依据。V-01、02，AC-01。
+- [x] T-01 · work · S 冻结 §4 事实源、主检出和组合检出身份，准备 W3 交接。保留缺失仓及分母。V-01，AC-01。
+- [x] T-02 · work · S 可与 T-01 并行准备。冻结后从原始 manifest、C01 和 gitlink 独立列入口、别名与五项来源，留 W3 可复算依据。V-01、02，AC-01。
 - [ ] T-03 · work · S 接 T-01，写生成器和 `scripts/tests/test_m35_linux_inventory.py`，核 gitlink、容器与兄弟来源、local 和未检出。V-01、02，AC-01。
 - [ ] T-04 · work · S 接 T-03，落实别名、排除、入口到产品映射及分母守恒，补发现项对账。V-03，AC-02。
 - [ ] T-05 · work · S 接 T-04，补验证和差异模式、重复构建及单变异测试。V-04、05，AC-03、04。
@@ -171,6 +171,14 @@ python3 -B scripts/m35_linux_inventory.py diff --before "$P/run1" --after "$P/ru
 2026-12-19 · stage: new · PLAN-101 r3 · 用户批准按操作环境拆分 W3。清单区分四类证据和两项 W3 交接。 此处只调整交付与验收范围，未新增实测结论。
 
 2026-12-19 · stage: new · PLAN-101 r4 · outcome: pass · next: work / T-01。按用户批准的 M3.5 路线 r16 修订。保留既有四列，增加本机协议、ARM 来宾身份和 x64 非图形归属，防止跨架构冒签。 保留原状态、已验范围与历史记录。此处只评审计划，不计产品实测。
+
+### 2026-12-19 · work · r4 · T-01、T-02
+
+Spark Codex 依用户四案并行分工单写。主检出 `main`、专树 `~/.codex/worktrees/os-101/auto-os`（依 Codex 工作树布局，已关联，`plan-101-dev`）基面 `5b82222d965a369ebbf27f53a517cd2f1ded22dc`，r4 原文 SHA-256 `780483e3c4a06ed2b023b3f382066761eac2762c16e5c02efd9ca0e998246e9e`。材料范围 `~/autostack/plan-artifacts/plan-101/auto-os` 已登记，仅保留本案临时核验。组合仓只读用主检出，专树未初始化应用，禁止更新 gitlink。
+
+- V-01、02 · 冻结 `apps.manifest`、`.gitmodules`、C01、导入报告 SHA-256 依次为 `9c4e0f8eb7805bc6c5863edca6b7ca0c786a873a06db06ef4b1c597ee07b8be8`、`5e8e1cb6ee754fb3dd56af07d3d8be5b3167d688dfcef19d85f7f7482e9a9a1a`、`d724133a4c97392eda27b3adac83b50ea629d2ea8dd38b7c8a7dfd93483f41ac`、`3aa08f0d164650a57b069d79103b8590ba63b4ca548f5b44625ad27782c27ac8`。C01 指向 `84604e5f` 的登记与当前同 blob `b5ee6907`。UI 注册表 `e5df9779214831673e3acb0bbc6b298e5e7b645f` 的 expand_apps_container 仅取直接子目录，manifest_repo_roots 取 active repo 的实际 pac 根，后补缺失 id。兄弟来源限登记路径及产品同名 clone。
+- T-02 · 独立读取 `git show <基面>:apps.manifest` 和 C01 §3.1 W3/W4 行第二列首个代码键，按路径前两段精确查 `git ls-tree <基面> apps/` 的 25 个 pin。逐 id 输出 [repo, kind, launch, pin 或 null, 产品（仅 jade-edit/garden → AutoJade）, 首发布尔]，JSON sorted keys、UTF-8、indent 2、尾 LF。独立输出摘要 `9b674cbc42a2d80f451a9207657460aa0b189cd561b251eedc7405df3c1a50f2`，29/28/5，exit 0、0.028s。初次按段内全文查首发混入依赖，断言 exit 1、0.094s，已修正读法。C01 §3.3 含 C08 的 jade-garden，正文旧统计不作互斥分母，保留原表。
+- `python3 -B scripts/verify-app-links.py --root "$PWD" --metadata-only` 在专树原样 exit 1、0.102s，旧校验不接受 auto-get 的 SSH URL，历史导入 pin 亦非当前身份。主检出 `APP_OS_ROOT=… bash scripts/check-app-submodules.sh` exit 1、0.391s。顶层仅 Notes、Todo 与 pin 相符，23 个未初始化，另 Notes/vendor/auto-down 未初始化。Bash 版缺 python 别名报告入口 0，直接 Python 3 复算 repo 28；缺件按行记，禁以 health 绿灯作为清单输出。全程不改应用、登记或组合。
 
 ## 10. 待澄清事项
 
