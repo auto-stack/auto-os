@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [release, shell]
-current_step: 3
+current_step: 5
 total_steps: 11
 ---
 
@@ -134,8 +134,8 @@ python3 -B scripts/probe_arm64_guest.py run --profile cosmic --bundle "$cosmic" 
 - [✅] T-01 · work · 核主检出、专树、P、发行输入、同版桌面模块及授权，登记实验范围与预算。V-01 / AC-01。
 - [✅] T-02 · work · 接 T-01，盘点 Nix、KVM、QEMU 和固件。模拟安装差额，获准后补缺，保留环境记录。V-01 / AC-01。
 - [✅] T-03 · work · 接 T-02 实现最小 QMP 探针、错误响应与超时测试，先无盘确认 K。V-02 / AC-01。
-- [ ] T-04 · work · 接 T-01、02，独立实验入口导入同锁 nixpkgs，核 ARM/x64 输出与模块差异，评估开销。V-03 / AC-02。
-- [ ] T-05 · work · 接 T-03、04，构建最小系统，串口实启动、正常关机再启动。V-04 / AC-02。
+- [✅] T-04 · work · 接 T-01、02，独立实验入口导入同锁 nixpkgs，核 ARM/x64 输出与模块差异，评估开销。V-03 / AC-02。
+- [✅] T-05 · work · 接 T-03、04，构建最小系统，串口实启动、正常关机再启动。V-04 / AC-02。
 - [ ] T-06 · work · 接 T-05 导入真实 Aunix 模块，比较失败与最小适配，提交逐模块表和可复现参数。V-03、05 / AC-02。
 - [ ] T-07 · work · 接 T-06 在已授权桌面验真实登录、两个窗口、重绘和输入，记录渲染器与恢复。V-05 / AC-02。
 - [ ] T-08 · work · 接 T-07，核真实 Counter 输入、装载与坏包，重复开机、换写层并核旧环境。V-06、07 / AC-03。
@@ -211,6 +211,13 @@ K 受环境阻断，§5.1 所需补工具授权待答复。无盘、Nix 求值�
 - `. "$P/env"` 仅在本案 Bash 子进程导出 PATH、LD_LIBRARY_PATH、QEMU_MODULE_DIR 等。初次改 HOME 触发输出目录拒绝 2，保留探针原 HOME，Nix 单独用私有 HOME。check-02 退出 0，QEMU 8.2.2 的 virt、KVM、GTK、virtio 块/显卡/键盘/平板设备均可列出。QEMU SHA-256 `819ec1020c52a5a951f22d3c9ef5bdddef7c0dd61c589dc0fc8edb2ba311bbb2`、qemu-img `a264dc2fcce08f2ac88bc62756c91421619eb5980c02efe30a32cc3a239752ea`，Nix 2.18.1 `65e2c7e929ed43db5398fd7eeb10075ab381c479aa63abee9410dbc62c30d981`。
 - `python3 -B scripts/probe_arm64_guest.py kvm --out "$P/k-01"` 退出 0，真实 QEMU PID 3481034，4 vCPU / 8 GiB，QMP 握手 0.033128 s，query-kvm present=true、enabled=true，prelaunch、running=false，名称与对端绑定。QMP quit，退出 0，整轮 0.063113 s，PID 已回收。无盘 K 通过。
 - Nix 用本机 bwrap 在私有挂载命名空间内映射 P/root-nix 到 /nix，宿主无 /nix。直接只读绑定 / 时无法建挂载点，改为只读绑定所需系统目录。首次自动选择私有 chroot store，进程结束后在同一 P 内将该 store 移到 root-nix 再核。未改信任或启动服务。按指南对 35 文件导出求值，originalTarget=x86_64-linux、sparkProbe=aarch64-linux。V-03 最小系统 dry-run 8.38 s，257 derivations 待建、429 paths 待取，下载 514.88 MiB、展开 1577.86 MiB，P 所在盘可用约 3.1 TiB。01:15:16 确认无竞争构建后启动 2 jobs、每项 3 cores。
+
+### 2026-12-20 · T-04/05 · V-03/04/07 通过，T-06 求值完成
+
+- 首轮 `nix build --no-link --print-out-paths --no-write-lock-file path:$P/nix-01#packages.aarch64-linux.probe` 21.91 s 退出 1，Ubuntu 的 Nix 沙箱需要 /usr/bin/bash-static。按 T-02 的同源 SHA-512 校验补解第 24 包 bash-static，仅给进程传 `--option sandbox-paths "/bin/sh=$P/tools/usr/bin/bash-static"`，沙箱仍开启。重试 105.39 s 退出 0。唯一输出 `/nix/store/lsc8dfxid57b7wqr067nkcrbgijhhi6p-os103-probe`。ARM64 4K Image SHA-256 `d59c8ebfccdcf07d7465c4dcaad9d1949d09a83f3c8cf71d58c389a96f852843`、Zstd initrd `43f7b092ce9098ffe3d1d19e393ecea16d453477feada7d04f191bc3bddbcec5`，ext4 基盘 `b9aabd4d36005d42d4a0c89ab968fba58502c8953286779fca4fdcf1504337a4`。
+- `$P/guest probe "$(cat "$P/logs/build-02.out")" cd253684a8a8e267eb6261dd47d5251179abd297f0aa44c43e840e0c6ad108cd boot-01` 在独立挂载命名空间内以只读 /nix 调用指南 run。三轮 28.59 s，虽均进入用户态并正常退出，但串口每轮有 sysroot.mount 重复、systemd-fstab-generator 退出 1。核 initrd fstab 已含 /dev/vda，生成的 kernel-params 为 root=fstab。实施 `be0a372` 按此去掉重复设备声明，同一包和原盘换 boot-02 重放 30.08 s。systemctl --failed 三轮 0，串口无 failed 或 duplicate，QMP 每次 present 和 enabled 真、guest-shutdown、exit 0，PID 均已回收。另起挂载命名空间只撤 initrd 并保留其余同源文件，0.04 s 退出 1 incomplete bundle，没有建写层或 VM。原件未动。
+- 三轮均 aarch64、Linux 6.18.57、系统 `/nix/store/y2gx0cb00i1gnl9wxaji5hvalwc7mvqg-nixos-system-spark-probe-26.05.19800101.dirty`，镜像为受控 path flake，版本尾缀来自锁的时间与 path 输入，非读入脏检出。boot ID 分别以 8b861eae、9a91aa87、eff06034 开头。串口用户态 6.230398/6.856837/7.166985 s，含正常关机 7.718260/8.383108/8.603731 s，观测峰值 RSS 818664/821100/813740 KiB。qcow2 分配 7081984/8458240/7081984 B，上轮标记为空、首轮随机串 f60205f6ae48ab233f29d934、空。父盘路径、格式、容量已查，前后摘要相同。N 层通过。
+- `$P/nix-counter-01` 的 sparkCosmic、sparkBranding、sparkCatalog、sparkInput 各 `config.system.build.toplevel.drvPath` 求值均为 0，用时 8.00/6.23/6.04/5.94 s。仅首项列为本轮桌面运行对象，后三项仅证求值。COSMIC、greeter、graphics、nix-ld、PipeWire support32Bit 真，SSH、autologin、VMware 假。同锁 pipewire.nix 第 48 行对实际 32 位插件另有 isx86_64 条件。无须修改。flake show 0.34 s、属性核验 0.94 s。cosmic dry-run 12.42 s，154 项待建、515 路径待取，2169.11 MiB 下载、5553.36 MiB 展开。与 OS-100 错峰。实施 `0104769` 为桌面另设本轮私有 console.sock，避免与生命周期客户端竞争。根挂载和 console 定向用例退出 0，0.001 s、整命令 0.15 s。
 
 ## 10. 待澄清事项
 
