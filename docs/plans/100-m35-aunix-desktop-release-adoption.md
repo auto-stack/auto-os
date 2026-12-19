@@ -4,7 +4,7 @@ status: executing
 feature_name: M3.5 S4e · Aunix 桌面候选的 Nix 包装、真实装载与版本回退
 author: [Codex]
 created_at: 2026-12-19
-updated_at: 2026-12-19
+updated_at: 2026-12-20
 plan_revision: 4
 supersedes_spec_components: [docs/specs/release/linux-app-launch.md]
 new_spec_components: [docs/specs/release/m35-desktop-adoption.md]
@@ -173,6 +173,13 @@ W 已把 H1 记录在本节，供 S 接 T-02 离线复建。依 §10 记录尚�
 | 旧件与恢复 | 无已核安装代际，先由 S 用原工具、ui980、真实两应用与服务重建隔离 A，再制备只改 Counter 加号的 B。W/V 先比独立 release、ELF、解释器、RPATH 和 store 闭包，再在隔离副本验 A → 坏 B → A → 有效 B → A。错架构、缺服务、换清单、重复字段或中断时保旧索引，原 API 重新读取 A、核文件和测试数据摘要。H3 每代交清单、恢复命令和失败记录，H4 的菜单及真窗回读归 OS-102。 |
 
 **检查记录**　发行专树 `git rev-parse`、`git show HEAD:<path>` 与磁盘字节比较、锁和 flake 输出静态检查、`git diff --name-only 47481ad..HEAD -- flake.nix flake.lock modules profiles software`。首轮临时命令的正则转义丢失，输出名断言失败，修正命令后 exit 0，六份文件一致、四个输出，复核共 0.345s。OS 元数据校验首败见 [OS102-APP-LINKS](DEBTS.md#os102-app-links)，不能将输入核对登记为产品或 Nix 验证通过。待 S 核 H1 并复建 H2，W 与 V 再确认构建身份及错峰窗口。
+
+### 2026-12-20 · stage: work · r4 · S 复核 H1，接 T-02、03
+
+- 用户指定 S 独占 AutoOS，W 仅持发行仓。主检出从 `c2ef274` 核 `6874d50` 及该版 OS-102 §9。本地四个提交只涉及 OS-103，按路径取 H1 单文件差异，`53eeab63578b18e55b3dcecff27c060543517034` 的本计划 blob 与 W 相同，未合并其他案。S 的 `/home/zpm/.codex/worktrees/os-100/auto-os`（`plan-100-dev`，已关联会话）以此为基。材料 `P=/home/zpm/autostack/plan-artifacts/plan-100/auto-os/spark/r01`，已登记在途，cache 可删。S 本轮不出机、不执行系统变更。
+- H1 可作为制备依据。按 W 回执接受发行基面 `1097f41c`、锁 `aef717f9…`、四项既有输出、隔离部署与恢复约束。S 无发行检出和 Nix，未独立重读发行字节。与 OS-102 的 OS `5b82222` 比，至专树基面的 host、apps.manifest、两 app pin 与 Cargo 输入无差异。同组 detached UI `e5df9779`（含真实 UI-276 归档 `89b8491e`）、Lang `9b8f5026`、Man `664b9adc`、Down `48cd962f`、Web `10db1317` 和 OS/UI/Lang/Man 锁逐一命中 W 表。主检出 Notes、Todo 命中完整 pin，专树子模块默认空。按 pin 从本机组合仓 git archive 真实 Notes 与同级 Todo，逐文件与 git show 比对。UI-275 的 stage_counter_iteration.py 仅改加号，保留 ArrowUp 对 .Inc。按 UI 的源清单规则独立复算 Counter 5 项、Notes 28 项（含 workitemsfp），见 P/pins.json。metadata-only 在 auto-get SSH 地址重现 OS102-APP-LINKS，exit 1，0.107s。主检出全子模块健康检查亦报未初始化，不改组合和 URL。
+- NVIDIA DGX Spark、Ubuntu 24.04.3、aarch64、rustc 1.100.1、Zig 0.17.1。X1 configure / verify 0.274 / 0.263s，语义指纹 `a605934d470ff7bd857a610c0b740f395f6de2e5f99a6e43b0cab7587f53c6c8`。UI-264 §9 的已批准 dev/lib 由 cache.nixos.org 同 store path 重取，核两份 FileHash/NarHash 和共同 Deriver `hd73dkpv6dx8qyq3yl4jv8iyi9955vr8-openssl-3.6.5.drv`。仅抽取 142 头、2 动态库，aunix_sdk.py import / verify 0.133 / 0.095s。X2 146 件、代际 rig5byqh… 与 UI-264、275 的独立清单 `74e009a9c3706063eb2a8019dc790bff1d19ee3b550b00eff5aad092d81b832a` 命中。此为 SDK 历史代际，锁 9ee8fa51… 与 H1 发行锁分列，H3 仍须核实际装载。
+- C01 的 Notes 使用合并 Rust 后端。注册 ID `015-notes` 的独立 FeaturePack `notes-service`（17819、notes.fpack/1）与应用内数据路径分开。真实 repository.at 不读取 AUTO_OS_APP_DATA_DIR，缺 NOTES_DATA_DIR 时走 APPDATA 或 XDG 下 auto-notes/data。新增 `ace_host::tests::p100_linux_pkg_notes_uses_xdg_unless_overridden` 先报 None，exit 101，修复 `3e1abea2a8530c692b5dedc7ce297251476d23a6` 后两 ID 默认注入 autoos/notes，非空覆盖保留，Counter 不注入。test profile 冷准备 67.457s，首败和重放命令 8.314/8.147s 含再链接，各 1 实跑、41 过滤，体内各 0.01s。等待 UI-277 和 Lang-1403 约 55s。未签业务数据、Nix 或窗口。
 
 ## 10. 待澄清事项
 
