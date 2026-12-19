@@ -981,6 +981,27 @@ mod tests {
             }).unwrap_err();
             assert!(err.contains(reason), "{err}");
         };
+        // The raw bytes matter. A JSON map would silently keep the last field.
+        let valid_json = String::from_utf8(original.to_json_pretty_bytes()).unwrap();
+        let duplicate = valid_json.replacen(
+            "\"signature_status\":",
+            "\"signature_status\":\"signed\", \"signature_status\":",
+            1,
+        );
+        assert_ne!(valid_json, duplicate);
+        for raw in [
+            duplicate.clone(),
+            format!("[{duplicate}]"),
+            format!("{{\"apps\":[{duplicate}]}}"),
+            format!("{{\"apps\":[],\"apps\":[{valid_json}]}}"),
+        ] {
+            std::fs::write(&release, raw).unwrap();
+            reject("linux_pkg.release");
+        }
+        for raw in [format!("[{valid_json}]"), format!("{{\"apps\":[{valid_json}]}}")] {
+            std::fs::write(&release, raw).unwrap();
+            assert_eq!(crate::linux_pkg::load_release_identity(&release, "counter").unwrap(), original);
+        }
         for status in ["spark-arm64-dev-unsigned", "signed", ""] {
             let mut wrong = original.clone();
             wrong.signature_status = status.into();

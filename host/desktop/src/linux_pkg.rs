@@ -21,7 +21,8 @@ pub const MANIFEST_FILE: &str = "package-manifest.json";
 pub const ENV_PACKAGES_ROOT: &str = "AUTO_OS_PACKAGES_ROOT";
 pub const ENV_RELEASE_MANIFEST: &str = "AUTO_OS_RELEASE_MANIFEST";
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct LinuxPackageManifest {
     pub schema: String,
     pub app_id: String,
@@ -35,7 +36,7 @@ pub struct LinuxPackageManifest {
     pub elf_sha256: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 pub struct ReleaseIdentity {
     pub schema: String,
     pub app_id: String,
@@ -50,67 +51,9 @@ pub struct ReleaseIdentity {
     pub signature_status: String,
 }
 
-fn json_req_str(obj: &serde_json::Map<String, serde_json::Value>, key: &str) -> Result<String, String> {
-    obj.get(key)
-        .and_then(|v| v.as_str())
-        .map(ToString::to_string)
-        .ok_or_else(|| format!("missing or non-string field `{key}`"))
-}
-
-fn json_req_str_vec(
-    obj: &serde_json::Map<String, serde_json::Value>,
-    key: &str,
-) -> Result<Vec<String>, String> {
-    let arr = obj
-        .get(key)
-        .and_then(|v| v.as_array())
-        .ok_or_else(|| format!("missing or non-array field `{key}`"))?;
-    let mut out = Vec::with_capacity(arr.len());
-    for item in arr {
-        let s = item
-            .as_str()
-            .ok_or_else(|| format!("non-string item in array field `{key}`"))?;
-        out.push(s.to_string());
-    }
-    Ok(out)
-}
-
 impl LinuxPackageManifest {
     pub fn from_json_bytes(bytes: &[u8]) -> Result<Self, String> {
-        let val: serde_json::Value =
-            serde_json::from_slice(bytes).map_err(|e| format!("invalid JSON: {e}"))?;
-        let obj = val
-            .as_object()
-            .ok_or_else(|| "package manifest root must be a JSON object".to_string())?;
-        const ALLOWED_KEYS: [&str; 10] = [
-            "schema",
-            "app_id",
-            "engine",
-            "entry",
-            "arch",
-            "abi",
-            "render_modes",
-            "services",
-            "source_sha256",
-            "elf_sha256",
-        ];
-        for k in obj.keys() {
-            if !ALLOWED_KEYS.contains(&k.as_str()) {
-                return Err(format!("unexpected field `{k}` in package manifest"));
-            }
-        }
-        Ok(Self {
-            schema: json_req_str(obj, "schema")?,
-            app_id: json_req_str(obj, "app_id")?,
-            engine: json_req_str(obj, "engine")?,
-            entry: json_req_str(obj, "entry")?,
-            arch: json_req_str(obj, "arch")?,
-            abi: json_req_str(obj, "abi")?,
-            render_modes: json_req_str_vec(obj, "render_modes")?,
-            services: json_req_str_vec(obj, "services")?,
-            source_sha256: json_req_str(obj, "source_sha256")?,
-            elf_sha256: json_req_str(obj, "elf_sha256")?,
-        })
+        serde_json::from_slice(bytes).map_err(|e| format!("invalid package manifest: {e}"))
     }
 
     #[cfg(test)]
@@ -132,25 +75,6 @@ impl LinuxPackageManifest {
 }
 
 impl ReleaseIdentity {
-    pub fn from_json_value(val: &serde_json::Value) -> Result<Self, String> {
-        let obj = val
-            .as_object()
-            .ok_or_else(|| "release entry must be a JSON object".to_string())?;
-        Ok(Self {
-            schema: json_req_str(obj, "schema")?,
-            app_id: json_req_str(obj, "app_id")?,
-            manifest_sha256: json_req_str(obj, "manifest_sha256")?,
-            source_sha256: json_req_str(obj, "source_sha256")?,
-            elf_sha256: json_req_str(obj, "elf_sha256")?,
-            entry: json_req_str(obj, "entry")?,
-            arch: json_req_str(obj, "arch")?,
-            abi: json_req_str(obj, "abi")?,
-            render_modes: json_req_str_vec(obj, "render_modes")?,
-            services: json_req_str_vec(obj, "services")?,
-            signature_status: json_req_str(obj, "signature_status")?,
-        })
-    }
-
     #[cfg(test)]
     pub fn to_json_pretty_bytes(&self) -> Vec<u8> {
         let val = serde_json::json!({
@@ -457,40 +381,22 @@ pub fn load_release_identity(path: &Path, app_id: &str) -> Result<ReleaseIdentit
             path.display()
         )
     })?;
-    let val: serde_json::Value = serde_json::from_str(&raw).map_err(|e| {
-        format!(
-            "linux_pkg.release: invalid JSON in {}: {e}",
-            path.display()
-        )
-    })?;
-    let candidates: Vec<serde_json::Value> = match val {
-        serde_json::Value::Object(ref map) if map.get("apps").is_some() => map
-            .get("apps")
-            .and_then(|v| v.as_array())
-            .cloned()
-            .ok_or_else(|| {
-                format!(
-                    "linux_pkg.release: `apps` field in {} must be an array",
-                    path.display()
-                )
-            })?,
-        serde_json::Value::Array(items) => items,
-        single @ serde_json::Value::Object(_) => vec![single],
-        _ => {
-            return Err(format!(
-                "linux_pkg.release: unexpected JSON root in {}",
-                path.display()
-            ));
+    #[derive(serde::Deserialize)]
+    struct Catalog {
+        apps: Vec<ReleaseIdentity>,
+    }
+    // Use Value only to select the legacy container shape. Decode the
+    // original bytes into typed records so duplicate fields cannot collapse.
+    let invalid = |e| format!("linux_pkg.release: invalid entry in {}: {e}", path.display());
+    let candidates: Vec<ReleaseIdentity> = match serde_json::from_str(&raw).map_err(invalid)? {
+        serde_json::Value::Object(map) if map.contains_key("apps") => {
+            serde_json::from_str::<Catalog>(&raw).map_err(invalid)?.apps
         }
+        serde_json::Value::Array(_) => serde_json::from_str(&raw).map_err(invalid)?,
+        _ => vec![serde_json::from_str(&raw).map_err(invalid)?],
     };
     let mut matches = Vec::new();
-    for item in candidates {
-        let rel = ReleaseIdentity::from_json_value(&item).map_err(|e| {
-            format!(
-                "linux_pkg.release: invalid entry in {}: {e}",
-                path.display()
-            )
-        })?;
+    for rel in candidates {
         if rel.schema != RELEASE_SCHEMA {
             return Err(format!(
                 "linux_pkg.release: unsupported schema `{}` (expected `{RELEASE_SCHEMA}`)",
