@@ -27,4 +27,4 @@ AutoOS main 已快进至 `1c17c41ffb26922396eef1da989f5e2288746166`。交付 B05
 
 ## 下游与清理
 
-[OS-102](../plans/102-m35-aunix-wayland-acceptance.md) V-09 从 H3 接收非图形结果，V-05/06 实测两代菜单和 CLI、进程与库、Notes 中文读写、宿主失联和业务数据回退。UI-278 核 Windows 原生兼容。D04、D06、J02 待现场证据，不能据此发布。收尾核对和受保护原件见计划 §9。
+[OS-102](../plans/102-m35-aunix-wayland-acceptance.md) V-09 从 H3 接收非图形结果，V-05/06 实测两代菜单和 CLI、进程与库、Notes 中文读写、宿主失联和业务数据回退。UI-278 核 Windows 原生兼容。D04、D06、J02 待现场证据，不能据此发布。归档提交 `91adb16`。Spark 已移除六棵专树和约 31.03 GB 临时文件，Aunix 已移除本轮约 1.10 GB 隔离副本。OS100-H4 持有 Spark 的 H2 原包、H3 与复核回执，以及来宾回执。Windows 负责其发行分支和 W/V 原件，未代签清理。详见计划 §9 的取件位置、复核摘要和释放条件。

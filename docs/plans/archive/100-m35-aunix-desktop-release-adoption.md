@@ -388,6 +388,13 @@ python3 -B scripts/check_m35_h3_matrix.py \
 - **健康检查**。主检出 `bash scripts/check-app-submodules.sh` 首次 rc1 0.428s，仅 Notes 与 Todo 已初始化。按原 gitlink 初始化缺少的 23 项及 Notes/vendor/auto-down（21.493/7.271s），26 项无偏移。为脚本显式提供 python3 后，浅层计数 24 对 28，rc1 0.570s。独立复核首轮误取 ls-tree 的对象类型列，改用对象哈希列后按 manifest 的嵌套路径核 25/25、嵌套依赖及干净性 0.120s。兄弟入口 jade-garden 在，auto-musk 和 jade-edit 缺。`verify-app-links.py --metadata-only` 仍因 auto-get URL rc1 0.151s。保留 OS101-SOURCES、OS102-APP-LINKS，未改任何 gitlink 或放宽检查。此两项全仓旧债不构成 H2 来源或 B05 对照通过依据。
 - **归档与具名持有 OS100-H4**。本次仅交 H3。OS-102 仍需独立验收同批次 H4，重制会改变自带时间和路径的批次及 Nix 固定输入。S 保留原 P 下 H2 压缩包、R 下 H3 小回执和 S/V r03 回执。W 持 Windows 发行专树与 W/V 的 auto-os-distro/r02 原件，负责其材料登记、发行侧合入及守卫清理。各端在 OS-102 取得同版完整取件并回签 H4，或正式替代件核准且无未决复现后，核对持有再释放。未声称 W 的文件已删除。下游采用以 H4 为准。
 
+#### 归档与清理回执 · 2026-12-20 · outcome: pass（OS100-H4 具名持有）
+
+- 归档与报告 `91adb16639cb434ab92812f5ce6065551cb517c1`，远端 main 核准。归档时核 60 处链接、命令语法、10/10 状态，0.046s。auto-lang 本机 master `41fa1c80650571496bc0659e3c04bc1863921007` 已回填 S4e 与 D04 待 H4，路径与计数检查 0.025s。语言仓当时另有 118 个本地和 17 个远端提交、1410 在途工作，该仓只单独提交路线簿记，未变基或推送。
+- Spark Linux 逐树核父链、`check-junctions.sh`、全深度链接、挂载、干净性、Git 注册及主线包含关系。可见进程未占用本案路径，受系统权限保护的登录、会话和语音进程未能读取全部句柄。按 auto-ui、man、down、web、lang、os 顺序 `git worktree remove` 各 0.123407/0.018552/0.032578/0.009058/0.240255/0.032902s。删除本地已合入分支和空组目录，远端 `plan-100-dev@a3c84ad` 保留生产凭据的历史可达性。
+- 按 102 个命令路径匹配核查同组和登记根，外部 Zig 为既有工具。核两轮源码、SDK、X4、dev、Zig 缓存、样本、模拟器、菜单、切换副本、日志、裸发行镜像与回执，无另设输出根。Spark 删除 69332 文件、31031006982 逻辑字节，用时 2.311962s（含余件复核）。`plan-artifacts/.retention/policy.json` 登记 OS100-H4。仅存 P 的 `os100-h2-r01.tar.zst` 和 R 的 `os100-h3-r02.tar.zst`、`os100-spark-r03.tar.zst`，合计 319758192 B，清理前后摘要与上表相同。后续务必从封存件解到全新登记目录，旧解包路径已释放。
+- Aunix 重验主机、代际、r03 属主及 W/V 回执，互斥核查无可见占用。仅清理 S/V 的 `auto-os/r03`，框架缓存、实包副本和测试日志等 245 文件、1096011903 逻辑字节，0.079726s。留下 31682 B 的 `os100-spark-r03.tar.zst` 和更新后的 owner，合计 32101 B。未处置 Windows 主机与其持有的 Aunix `auto-os-distro/r02`。核实 H4 关闭条件后各机负责人再核原件并释放。
+
 ## 10. 待澄清事项
 
 发行仓路径、可用 Nix builder、候选属性与恢复窗口由 W 在 T-01 查明。若缺失，H1 说明具体阻断，S 继续离线预检。实际系统代际变更、未授权写入、用户资料迁移和 ISO 发布另由发行仓与用户确认。本案不以直接运行未包装候选代签安装态。
