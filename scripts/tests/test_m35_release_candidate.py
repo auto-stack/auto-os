@@ -1,5 +1,6 @@
 """OS-100 H2 controls. No builds, GUI, system installation or fixture downloads."""
 
+from concurrent.futures import ThreadPoolExecutor
 import copy
 import json
 import os
@@ -177,12 +178,12 @@ class InstalledInputs(unittest.TestCase):
 
         positive("rq")
 
-        def reject(file, data, stage):
+        def reject(file, data, stage, root=self.root):
             original = file.read_bytes()
             self.assertNotEqual(original, data)
             file.write_bytes(data)
             try:
-                result = subprocess.run([self.launcher, *h2.launch_args(self.root, name, "rq"),
+                result = subprocess.run([self.launcher, *h2.launch_args(root, name, "rq"),
                                          "--verify-only"], timeout=5, text=True, capture_output=True)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(stage, result.stderr)
@@ -190,15 +191,25 @@ class InstalledInputs(unittest.TestCase):
             finally:
                 file.write_bytes(original)
 
-        menu = package / "share/applications/autonix-notes.desktop"
-        reject(menu, menu.read_bytes().replace(b"Exec=autonix-notes", b"Exec=ui-desktop"),
-               "linux_pkg.desktop")
-        reject(release, (self.pair / "A" / h2.release("counter")).read_bytes(), "no release identity")
-        reject(release, b'{"app_id":"notes",' + release.read_bytes()[1:], "duplicate field")
-        binary = package / "bin/autonix-notes"
+        # Both menu and ELF faults must traverse the real, full ELF hash.
+        # Keep separate package roots so the independent controls cannot mask one another.
+        other = self.root / "elf-case"
+        other_pkg = other / h2.package(name)
+        shutil.copytree(package, other_pkg)
+        write(other / h2.release(name), release.read_bytes())
+        binary = other_pkg / "bin/autonix-notes"
         elf = binary.read_bytes()
-        reject(binary, elf[:18] + b"\xb7\x00" + elf[20:], "machine=0x00b7")
-        reject(binary, elf[:-1] + bytes([elf[-1] ^ 1]), "elf_sha256 mismatch")
+        reject(binary, elf[:18] + b"\xb7\x00" + elf[20:], "machine=0x00b7", other)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            changed = elf[:-1] + bytes([elf[-1] ^ 1])
+            check_elf = pool.submit(reject, binary, changed, "elf_sha256 mismatch", other)
+            menu = package / "share/applications/autonix-notes.desktop"
+            reject(menu, menu.read_bytes().replace(b"Exec=autonix-notes", b"Exec=ui-desktop"),
+                   "linux_pkg.desktop")
+            reject(release, (self.pair / "A" / h2.release("counter")).read_bytes(), "no release identity")
+            reject(release, b'{"app_id":"notes",' + release.read_bytes()[1:], "duplicate field")
+            check_elf.result()
+        self.assertEqual(h2.digest(binary), h2.digest(package / "bin/autonix-notes"))
         positive("independent")
 
     def test_real_counter_cross_generation_release_and_installed_menu(self):
