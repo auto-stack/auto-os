@@ -35,7 +35,7 @@ total_steps: 11
 |---|---|---|
 | [UI-275](../../../auto-ui/docs/plans/archive/275-m35-spark-first-ui-components.md) | A、B、恢复 A 的源码、x86-64 包、独立摘要、命令、动作和期望 | 主题、焦点、按键和恢复的来宾记录。不得复用 Windows 截图 |
 | [UI-277](../../../auto-ui/docs/plans/277-m35-spark-counter-four-modes.md) | 共享协议、启动器、双实例和 RQ 影响清单 | 仅按实际交付的 x86 入口验证，保留 Spark 的十二项原始责任 |
-| [OS-100](100-m35-aunix-desktop-release-adoption.md) | H1 发行约束、H2 双代制备、H3 实际 Nix 输出、清单及 SSH 预检 | 由本案签 H4。W3b 实测通过前禁止把 H3 写成发行通过 |
+| [OS-100](archive/100-m35-aunix-desktop-release-adoption.md) | H1 发行约束、H2 双代制备、H3 实际 Nix 输出、清单及 SSH 预检 | 由本案签 H4。W3b 实测通过前禁止把 H3 写成发行通过 |
 | [OS-101](archive/101-m35-linux-product-inventory.md)、S2e、S5b | 产品、入口、服务、模式、输入和支持合同 | 逐行证据，记录不适用依据、未覆盖产品和接手人 |
 | [UI-278](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) 与 [Lang-1401](../../../auto-lang/docs/plans/1401-m35-windows-milestone-signoff.md) | 同一冻结清单、共用业务预期和差额表 | 目标分别为 Windows 原生与 Aunix Wayland。不得相互计入通过 |
 
@@ -177,7 +177,7 @@ test -x "${DESKTOP:?}" || exit 1
 | auto-man | `664b9adc64e0fd4661a1d76222cf9c3a53658d07` | `4bc373caa1cb443e25037e56f5954d307a4cfa6b227c32ccd8e0656747d36d16` |
 | auto-down | `48cd962fbd4ada8bdc9411ceaf1e5cdd125aace9` | 根无 Cargo.lock，按提交追踪 |
 | auto-web | `10db13179af1f1cf35ba9f5ca7d05bd9e37082f0` | UI-275 的依赖，同版，仅核提交 |
-| auto-os-distro | `1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee` | [OS-100 H1](100-m35-aunix-desktop-release-adoption.md) 的 flake.lock |
+| auto-os-distro | `1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee` | [OS-100 H1](archive/100-m35-aunix-desktop-release-adoption.md) 的 flake.lock |
 
 **V-01 / V-09 来源表**　按 §5.1 从表中来源号解析对应仓的完整计划文件名。`CLI` 和 `Wayland` 分别指 `Aunix-x64-CLI`、`Aunix-x64-Wayland`，组合按产品、入口、模式和动作逐项展开，候选另列。在 W4 以 `产品.入口.模式.动作` 作为检查名。未到项按原责任人补交，不能用表中组合数充执行数。
 

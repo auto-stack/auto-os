@@ -364,12 +364,13 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 - 关联 [OS-101 清单](../reports/m35-linux-product-inventory.md)。基于 `5b82222d` 执行 `bash scripts/check-app-submodules.sh` 退出 1，顶层 23 个及 Notes 内层 auto-down 未初始化。Bash 版调用 python，只有 python3 时错误报告 0 个登记 repo，且直接数 pac.at 会漏嵌套入口。当前只读调查未改子模块。
 - `python3 -B scripts/verify-app-links.py --metadata-only` 退出 1。旧校验拒绝 auto-get 的官方 SSH URL，历史导入报告的 23 个现役仓版本均已与当前 pin 不同，另含已退役 auto-kanban。新清单按当前登记和 Git 树核定，保留旧结果。
+- 2026-12-20 [OS-100 合入复核](archive/100-m35-aunix-desktop-release-adoption.md#h3-spark)已按原 pin 补齐 Spark 主检出，25 个仓内入口及 Notes 嵌套依赖均在且匹配。显式提供 Python 3 后浅层脚本仍为 24/28，漏计 auto-term/app 与 auto-os-config/auto，混入本地 syslog，未覆盖三个兄弟入口。jade-garden 在，auto-musk、jade-edit 未检出。覆盖计数和历史校验仍待工具负责人处理。
 - 关闭条件为组合负责人在授权环境核清所需来源并复核子模块健康，工具负责人独立校准 Bash 的 Python 检测、嵌套与兄弟入口计数、历史版本核验和仓库归属判据，保留错误来源、错误 pin、空检出的拒绝测试。未经验证不得宣称真实产品可构建或已完成迁移。
 
 <a id="os102-app-links"></a>
 
 ## OS102-APP-LINKS · 应用元数据校验与现有登记不一致（open，2026-12-19）
 
-- **归属**　AutoOS 应用装配和子模块维护者，关联 [OS-100](100-m35-aunix-desktop-release-adoption.md)、[OS-101](archive/101-m35-linux-product-inventory.md) 与 [OS-102](102-m35-aunix-wayland-acceptance.md)。UI-278 发现，OS-102 在干净专树独立复现。
+- **归属**　AutoOS 应用装配和子模块维护者，关联 [OS-100](archive/100-m35-aunix-desktop-release-adoption.md)、[OS-101](archive/101-m35-linux-product-inventory.md) 与 [OS-102](102-m35-aunix-wayland-acceptance.md)。UI-278 发现，OS-102 在干净专树独立复现。
 - **复现**　`5b82222d965a369ebbf27f53a517cd2f1ded22dc` 上运行 `python -B scripts/verify-app-links.py --root "$PWD" --metadata-only`，exit 1。`.gitmodules` 的 25 项中 `apps/auto-get` 使用 `git@github.com:auto-stack/auto-get.git`，脚本第 25 行只收 HTTPS。另按 `git ls-tree -r HEAD` 比较 `docs/reports/v0.6-app-import.json` 的 24 项，23 项 gitlink 已更新，原 auto-kanban 不在当前集合，现有 auto-scape、auto-get 未在旧清单。首个断言之后的检查未运行，这些静态差异不能计作已执行失败，也不能将历史导入凭据直接覆盖为现状。
 - **关闭条件**　维护者核定可移植 URL 与版本依据，区分历史导入和当前组合 pin。用同一候选重验原命令，核清每个新增、移除和更新的产品，保留错仓、错路径、重复 ID 与非预期 pin 的拒绝。OS-101 及 W3 两端按实际采用版本复核，入口总数相同不能替代来源一致性。
