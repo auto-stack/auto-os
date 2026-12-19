@@ -214,6 +214,40 @@ TXT 段锚路径服务端**逐字复核 quote 在章正文**（夹具违例被�
   sha256。
 - manifest：`015-notes` daemon 对象（§3 表；083 schema）。
 
+### 6.1.1 Reader PDF 独立开发服务（OS-104）
+
+Reader 012 使用 NOTES-008 已交付的同版扩展。健康响应不能证明具有导入和删除能力。OS-067 的旧发布件及默认五项策略继续适用于既有基础操作。开发包须使用独立目录，不能覆盖 manifest 指向的程序或增授已有条目。
+
+在 Windows x64 上先从固定提交导出全新源码，在独立目录生成 `rust-workspace`，按开发配置构建后端。下表记录本轮输入，换代时须重新核对工具、生成回执和新服务的摘要。
+
+| 输入 | 固定值 |
+|---|---|
+| Notes | `70cc02828ca74af1d766de7926e2365cb973ef29` 的 `pac.at src vendor LICENSE`。与组合中 `78d2b4a` 的 `src/back` 树相同 |
+| 同级依赖 | `auto-todo@35104d4eb2d87c05b4ac19f91f3c7e4eaaf43c2e` 的 `src/front/components`，Notes 的 `vendor/auto-down` 按 `c39ac7f9` 导出 `autodown/packages/engine` |
+| 生成 | AutoUI `67f80edea` 工具 SHA-256 `443431c972e0cb292cf3d4873afe5a198c6a5aace77ba40e1414dc4852e56c5f`。设置 `AUTO_LANG_ROOT`、`AUTO_WEB_ROOT` 指向 `6de0a9ac6a`、`10db13179a`，`AUTO_UI_ACE_VUE=1`，以 Notes 隔离源码根为工作目录运行 `gen-vue <该目录绝对路径>` |
+| 开发构建 | Rust/Cargo 1.98.0。清空进程级 `RUSTC_WRAPPER`，运行 `cargo build --manifest-path rust-workspace/Cargo.toml -p <该次生成的后端成员> --offline -j 2 --target-dir <独立缓存>`。开发服务在缓存的 debug 目录 |
+
+在 AutoOS 根目录使用 [开发包工具](../../../scripts/reader_notes_dev.py)。下例的 `$notes` 是有该提交的 Git 检出，`$source` 是上一步的隔离源码根，`$tool`、`$binary` 指向本次构建输入与产物。传入经构建方核实的 SHA-256。输出路径须尚未存在、父目录可信且仅供当前用户使用。
+
+```powershell
+$inputs = @('--notes-root',$notes,'--commit',$commit,'--generated',$source,
+            '--generator',$tool,'--generator-sha256',$toolHash,
+            '--service',$binary,'--sha256',$binaryHash)
+python -B scripts/reader_notes_dev.py --out $package stage @inputs
+python -B scripts/reader_notes_dev.py --out $session grant --book-id $bookId
+```
+
+- `stage` 比对 Git 对象、生成清单、服务中嵌入的消费方指纹和七条路由，按传入摘要复核工具与服务。结果为 `notes-service.exe`、`receipt.json`。调用方须另存生成命令和工具来源，回执只说明实际核对的内容。二进制身份不能仅从提交号推出。
+- `grant` 接受 Reader 返回的小写 UUID，自动添加 `book:` 前缀。每一目录使用新凭据，`fp-reader` 只获这一本书的 capture、read、list_by_book、update、receipt、import、delete。换书新建独立目录。现有任意多书策略保持原样。
+- 启动独立的服务子进程时设置 `NOTES_DATA_DIR=<session>/data`、`NOTES_FP_POLICY=<session>/fp-policy.json`、`AUTO_HTTP_PORT=<独立端口>`，清除继承的 `AUTO_HTTP_SERVICE_JSON`。确认环回健康响应后，启动方只读该策略唯一条目的 cred，仅向 Reader 后端子进程传入 `NOTES_FP_CRED` 及 `015_NOTES_DAEMON=http://127.0.0.1:<端口>`。凭据不得打印、加入命令行或归档。保留需要重启复验的会话目录，结束后由创建方安全回收。
+- [服务验证](../../../scripts/tests/verify_reader_notes_dev.py)在开发构建完成后运行。V-01 使用上述输入与保留的 OS-067 旧件作反例，V-02 接收包目录及服务摘要，独立验证单书策略、旧策略、跨书拒绝和重启。此处只验证 Notes 的不透明来源往返，PDF 原文、交互和双端验收归 Reader。
+
+```powershell
+python -B scripts/tests/verify_reader_notes_dev.py V-01 @inputs
+python -B scripts/tests/verify_reader_notes_dev.py V-02 --package $package --sha256 $binaryHash
+```
+
+
 ### 6.2 Notes 主应用（NOTES-006/007）
 
 - `pac.at daemon: "015-notes"`（6a7b0e7）；列表/导航自有 Store；编辑组件
