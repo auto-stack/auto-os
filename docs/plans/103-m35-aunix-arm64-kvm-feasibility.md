@@ -165,6 +165,45 @@ python3 -B scripts/probe_arm64_guest.py run --profile cosmic --bundle "$cosmic" 
 - V-04/07 的 run 模式每次握手后才 cont，180 s 串口引导，核来宾当前系统、PID 1 架构、随机轮次及启动 ID。probe 在本进程内执行冷启、同写层重开和新写层复验。V-05/06 必须另验登录和交互。来宾 `os103-session` 在本机宿主运行被拒（退出 1）。同用户 Unix socket 实验见客户端两端名称均可能为星号，按反向 inode 对和两端 PID 核，1 正 3 反（错客户端、服务端、路径）符合预期，合计 0.065669 s。合成测试和宿主反控均不签真实来宾。
 - V-06 独立准备。专树组 `/home/zpm/.codex/worktrees/os-103` 下四个只读 detached 依赖已关联，auto-ui `d6eb4009c7b59672497abebba3d838d911bd91bd`，auto-lang `b37be3aee700c3504cc6db56917f8edcf0eb100d`，auto-down `48cd962fbd4ada8bdc9411ceaf1e5cdd125aace9`，auto-web `10db13179af1f1cf35ba9f5ca7d05bd9e37082f0`。rustc 1.100.1，UI Cargo.lock `af65e4d8f71a549c0afe112db88eb345ac0b3ea06702ff13a69a6b58ccec5f14`。实包显式制备与单测分离，错开 Lang-1391、1398 和 UI-277 已占用的构建时段，00:04:59 起末轮等待约 19 s，00:05:18 开始离线 -j5 构建 dev maker，用时 106.16 s，含 emit、metadata 与锁检查总 106.70 s。按 UI 指南选原始 002-counter、checked-a2r、spark-arm64-dev。生成锁只新增 a2r_biz 和 autonix-counter。未启动任何真窗。
 
+### 2026-12-20 · stage: work · PLAN-103 r1 · outcome: blocked · next: T-02
+
+实施 `plan-103-dev` @ `87162c6579aa058aff38b65bd6c089aa1b60c5b1`，T-01 已核，T-02～09 有下列分项证据，尚未完成 AC-01～03。T-10/11 保留。实施树、四个依赖和只读发行检出复核干净。主检出仅改本计划。所有材料仍在登记的 P，约 8.3 GiB，其中可删除的 dev/native 构建缓存约 5.9/2.2 GiB，合并收尾由 OS-103 一并清理。
+
+**V-06 真实样本的制备与反控**
+
+- 在同组 auto-ui 根用 `cargo build --offline --locked -j5 -p auto-ui-tools --features linux-x11 --bin emit-aunix-a2r-app`，CARGO_TARGET_DIR 为 `$P/dev`。maker SHA-256 `0013dc8c1d975786e334ce00c15e3baaa7be994c093075b53f9d744a0bcb0357`。按 [Counter 指南](../../../auto-ui/docs/guides/counter-iteration.md) §3，直接读干净原版 examples/ui/002-counter，额外指定 `--emitter checked-a2r`。source `c1f155e256dc26a52322994d558421a71bf7d73378aaad137aeaf8d7b1780470`、a2r_lib_rs `3d8dd2bca09dedd1e45eb642a33d738a945d25c989d2959a8dc4c6fe8e01b678`、gen/Cargo.lock `5e3f6c5bd587117d7fcab876cbd8e0923a91b504264a5053420b157cf1347ee1`。
+- 00:07:09 查到 UI-277 建测，首轮等待约 54 s 后仍忙，00:08:13 复核空档启动。仅实包采用 `cargo build --offline --locked --release -j5 --manifest-path "$P/gen/Cargo.toml" --target aarch64-unknown-linux-gnu --target-dir "$P/native" --bin autonix-counter --message-format=json`，219.99 s，含核唯一 executable、readelf、finalize、verify 总 228.50 s，退出 0。构建启动后曾见其他案开始小组测试，未干预。maker 依赖 22 个 Cargo 汇总项共报 1120 条警告，release JSON 有 496 条 warning，含生成 a2r_biz 101（含 21 条 static_mut_refs）、autonix-counter 10（9 命名、1 function_casts_as_integer），其余为依赖。未修改或抑制生成器和依赖告警，归语言/UI 上游，未作运行安全结论。
+- `$P/candidate` 为只读交件，counter.release.json SHA-256 `b350dcad0957e2fb2a08cd3cda77c5b81c2a0688dcaa2530e3a74095b0746d12`。ELF 63,447,880 B，`d5d22101e8285b92a9debf34d87a7cf8622986a59a45915df2445e70227ad9ea`，manifest `31755182baff4484ff2eec46c6d2bde06497b36485f769e8917fef5d2522a8bb`。AArch64，PT_INTERP=/lib/ld-linux-aarch64.so.1，NEEDED 为 libssl.so.3、libcrypto.so.3、libgcc_s.so.1、libm.so.6、libc.so.6、ld-linux-aarch64.so.1。指定 aunix-x86_64 的 maker verify 以 unsupported arch aarch64 退出 1。隔离副本对照共 0.802986 s，原件接收，外部错摘要拒绝，分别改 e_machine、解释器和 libc 名且重算内部摘要后三次拒绝，原件复验通过。仅静态验证，未验证 NixOS 库解析、装载或窗口。
+- 运行 `python3 -B scripts/prepare_arm64_guest.py --out "$P/nix-01"` 再加 `--verify`。35 个文件，source.json SHA-256 `cd253684a8a8e267eb6261dd47d5251179abd297f0aa44c43e840e0c6ad108cd`。换 `--out "$P/nix-counter-01" --counter-release-sha256 "$RELEASE_SHA"`（上一条交件摘要），36 个文件，`b2f594131aeb0b193bb3f6a40a260e287a2bbbfa56a4c4415903baf24c84fda7`，导出/复验 0.29/0.28 s，ELF 摘要不变。
+
+**V-01/02/04/06/07 定向反控**
+
+占用复核无竞争任务，等待 0 s。Python 3.12.3，`python3 -B -m unittest discover -s tests -p 'test_arm64_guest.py' -v` 17/17，排除和跳过 0，测试 0.779 s，整命令 0.85 s。按同一 discover 计时重放，0 编译，发现 0.024385483 s、测试含 setup/子进程/回收 0.748136459 s，清理不单列，合计 0.772521942 s，进程墙钟 0.80 s。各项均通过且 ≤10 s。未启动 QEMU，模拟子进程不计 K/N/D/P 实测。
+
+| 用例 | 断言 | 秒 |
+|---|---|---:|
+| `test_arm64_guest.Bundle.test_corrupt_or_removed` | 镜像篡改与缺 initrd | 0.001768892 |
+| `test_arm64_guest.Bundle.test_foreign_overlay` | 错误父盘、格式或大小 | 0.000912261 |
+| `test_arm64_guest.Bundle.test_old_serial_or_host` | 重复串口、旧轮、错架构或宿主 | 0.000392355 |
+| `test_arm64_guest.Bundle.test_pinned_output` | 来源、配置、架构和驱动绑定 | 0.003223716 |
+| `test_arm64_guest.Bundle.test_reopen_then_replace` | 仅第二轮复用、第三轮换层 | 0.000818102 |
+| `test_arm64_guest.Export.test_changed_or_unexpected_inputs` | 导出内容篡改与多余文件 | 0.000904165 |
+| `test_arm64_guest.Export.test_counter_binding` | 架构、摘要、解释器和 NEEDED | 0.000936326 |
+| `test_arm64_guest.Handshake.test_guest_shutdown_and_kvm` | 来宾主动关机与禁用 KVM | 0.099821661 |
+| `test_arm64_guest.Handshake.test_misleading_ready` | 伪握手、错 ID、错轮、退出 | 0.164748873 |
+| `test_arm64_guest.Handshake.test_no_fallback` | present/enabled 严格布尔判断 | 0.135347902 |
+| `test_arm64_guest.Handshake.test_order_and_quit` | QMP 顺序、事件与退出 | 0.033184915 |
+| `test_arm64_guest.Handshake.test_other_process` | 拒绝别的 PID | 0.000249458 |
+| `test_arm64_guest.Handshake.test_stalled_peer` | 截止与回收 | 0.304788372 |
+| `test_arm64_guest.Paths.test_headless_isolation` | 仅 KVM、无盘断网 | 0.000216722 |
+| `test_arm64_guest.Paths.test_open_scope` | 非私有目录 | 0.000162673 |
+| `test_arm64_guest.Paths.test_reuse_and_escape` | 复用和越界路径 | 0.000201536 |
+| `test_arm64_guest.Paths.test_stale_socket` | 既有 socket | 0.000184593 |
+
+**下一步与 S5c/d 边界**
+
+K 受环境阻断，§5.1 所需补工具授权待答复。无盘、Nix 求值和实际构建、串口重启、独立写层持久性、COSMIC 登录/焦点/重绘/注销、实际 DRM 和 Counter 0→1→2→0、应用重开、来宾成本均未测。尚无可复现技术失败，不走否定路径。未更改系统包、权限、守护进程、Nix 配置、网络、原虚拟机或发行仓。环境负责人确认私有工具方案后，先复核 APT 索引与 hash、重跑 check 和 kvm，核 K 再按实施树指南对已导出输入 dry-run。未批准扩面不做系统级安装。ARM 目前不承接 x64 发行、安装/更新/回退、VMware、包 ABI 和真实桌面应用验收，不据静态结果改变路线。
+
 ## 10. 待澄清事项
 
 发行仓缺同版输入交发行责任人，管理员与软件源授权交环境负责人，桌面窗口与其他重负载错峰。正式移植、ISO、硬件透传、替换或删除原虚拟机均超出本次范围。x64 发行仍由 Mx-A 在 Windows VMware 内验收。
