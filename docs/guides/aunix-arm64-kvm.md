@@ -1,0 +1,117 @@
+# Spark 上的 Aunix ARM64 隔离验证
+
+[OS-103](../plans/103-m35-aunix-arm64-kvm-feasibility.md) 的复现入口。当前为在途实验。实测结果以主检出计划 §9 为准。以下命令分段运行，任何一段失败都应保存首错并停止依赖它的步骤。
+
+## 准备与边界
+
+从干净的 OS-103 实施树运行。P 必须已在本机登记，为当前用户持有的 0700 目录。每个输出名只用一次。发行方只读输入位于 `$P/auto-os-distro`，必须是官方 `auto-stack/auto-os-distro` 的干净检出，固定提交 `1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee`。只在 P 下导出白名单文件。不要向 Nix 传主检出、用户目录、凭据或临时日志。
+
+```bash
+set -euo pipefail
+umask 077
+P="$HOME/autostack/plan-artifacts/plan-103/auto-os"
+export TMPDIR="$P"
+D="$P/auto-os-distro"
+test "$(git -C "$D" rev-parse HEAD)" = 1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee
+test -z "$(git -C "$D" status --porcelain)"
+sha256sum "$D"/{flake.nix,flake.lock,profiles/target.nix,installer/target-flake.nix,modules/*.nix}
+python3 -B -m unittest discover -s tests -p test_arm64_guest.py -v
+probe=(python3 -B scripts/probe_arm64_guest.py)
+"${probe[@]}" check --out "$P/tools-01"
+```
+
+`check` 记录 QEMU、qemu-img、Nix 版本、程序哈希、虚拟设备和前端。缺包先用 `apt-get -s install --no-install-recommends qemu-system-arm qemu-utils qemu-system-gui qemu-efi-aarch64 nix-bin`。补工具先确认授权，禁止改组、系统服务和 Nix 信任。直启不需要写 UEFI 变量。无 Nix 时也可以单独验证已获准的 QEMU。
+
+## K · 无盘
+
+```bash
+"${probe[@]}" kvm --out "$P/k-01"
+```
+
+核对 `result.json` 内 argv、QEMU 程序、PID、QMP 全序列和退出码。仅 `virt`、`-accel kvm`、`-cpu host`，4 vCPU、8 GiB，禁止网络、宿主目录和设备透传。客户端通过 Unix 对端凭据绑定本轮子进程，核对随机名称、响应 ID、`present=true`、`enabled=true` 和暂停启动状态。握手 10 秒，退出等待 5 秒。无盘探针只证明创建了受 KVM 加速的实例。不能从设备权限、进程存活或合成测试推断真实加速。
+
+## N · 同锁构建与三次启动
+
+先查其他会话的构建和测试占用。仅在已授权的本机 Nix 环境运行。用 `prepare_arm64_guest.py` 的首次输出保存来源摘要，复核后才在 P 下调用 Nix。再次运行 `--verify` 时要求仍在同一干净提交。锁定 [nixpkgs 的 ext4 构建器](https://github.com/NixOS/nixpkgs/blob/cd4ea8d57de16f4810bc5f14207bac45fbf19f67/nixos/lib/make-ext4-fs.nix)，根盘闭包包含系统 toplevel，镜像内扩容 2 GiB 并执行只读 fsck。默认无宿主 store 映射。
+
+```bash
+F="$P/nix-01"
+stage=(python3 -B scripts/prepare_arm64_guest.py --out "$F")
+"${stage[@]}" >"$P/nix-01.json"
+"${stage[@]}" --verify
+source_sha=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["source_sha256"])' "$P/nix-01.json")
+nx=(nix --extra-experimental-features 'nix-command flakes')
+eval_raw() { "${nx[@]}" eval --no-write-lock-file --raw "path:$F#$1"; }
+test "$(eval_raw originalTarget)" = x86_64-linux
+test "$(eval_raw nixosConfigurations.sparkProbe.pkgs.stdenv.hostPlatform.system)" = aarch64-linux
+build=(build --no-link --no-write-lock-file)
+attr="path:$F#packages.aarch64-linux.probe"
+"${nx[@]}" "${build[@]}" --dry-run "$attr" 2>&1 | tee "$P/probe-dry-01.log"
+```
+
+核下载量、构建量、store 和 P 的空间、时间窗口，再执行下一段。为让 N 层独立于桌面求值，完整 flake 展示放在桌面阶段。
+
+```bash
+bundle=$("${nx[@]}" "${build[@]}" --print-out-paths "$attr")
+"${probe[@]}" run --profile probe --bundle "$bundle" --source-sha256 "$source_sha" --out "$P/boot-01"
+"${stage[@]}" --verify
+```
+
+只接收单个受管 `/nix/store` 输出，核来源、文件集合和摘要、内核标记、ext4 标签、驱动及根设备。每轮先重复 K，再启动。串口在 180 秒内应给出同一轮随机数、aarch64、对应系统路径、上轮标记、内核与 boot ID。来宾先查 PID 1 ELF 架构和根文件系统，再写标记。检查 `cold`、`reopen`、`fresh` 三个目录的 `serial.log` 和 `qemu.log`。首次和新写层的上轮标记必须为空，第二次必须读到首次的随机数。三次 boot ID 各异，均要求来宾正常关机、进程回收与原盘哈希不变。逐项核失败服务。
+
+## D · 桌面分层
+
+以下为固定发行输入的静态差异。各层均需独立核对求值和真实运行结果。
+
+| 配置 | 加入内容 | 核对点 |
+|---|---|---|
+| sparkProbe | 直启 NixOS，virtio 块设备，串口 | 不含桌面 |
+| sparkCosmic | 原样 desktop-cosmic.nix，虚拟显卡、键鼠和临时账户 | COSMIC、greeter、图形、GStreamer、Firefox、nix-ld、PipeWire 的 alsa.support32Bit 保留原值。遇到 ARM 不支持时保留首错 |
+| sparkBranding | 再加 branding.nix、shared 素材和 UPSTREAM.md | greeter 与 settings 补丁、字体、欢迎页及图片 |
+| sparkCatalog | 再加 software-baseline.nix、catalog.nix，imageRole 为 target | 依赖同版锁。目录默认平台为 linux-x86_64，VMware 和 SSH 检查不能移作 ARM 已支持的证据 |
+| sparkInput | 再加 input-method.nix | Fcitx5 Wayland 前端、拼音、GTK 和 Orca 覆盖 |
+
+只有 probe、cosmic 输出可启动包。后三项用于定位增量求值断点。ARM 不导入 target 整体、vmware-guest、Calamares、x86 引导和 SSH 策略，不复制完整软件清单作为 ARM 发布配置。实际技术断点需要同源正控、单变量复测和独立复核。
+
+```bash
+test "$(eval_raw nixosConfigurations.sparkCosmic.pkgs.stdenv.hostPlatform.system)" = aarch64-linux
+for cfg in sparkCosmic sparkBranding sparkCatalog sparkInput; do
+  eval_raw "nixosConfigurations.$cfg.config.system.build.toplevel.drvPath"
+  printf '\n'
+done
+"${nx[@]}" flake show --no-write-lock-file "path:$F"
+attr="path:$F#packages.aarch64-linux.cosmic"
+"${nx[@]}" "${build[@]}" --dry-run "$attr" 2>&1 | tee "$P/cosmic-dry-01.log"
+```
+
+重新核预算和现场授权，与 UI-277 错峰。有后续可选模块失败时单独记录，只对已经通过自身求值与 dry-run 的配置构建。先在本地 GTK 前端使用基本 virtio 图形，不启用主机 3D 或共享剪贴板。
+
+```bash
+bundle=$("${nx[@]}" "${build[@]}" --print-out-paths "$attr")
+"${probe[@]}" run --profile cosmic --bundle "$bundle" --source-sha256 "$source_sha" --out "$P/desktop-01"
+```
+
+在来宾的 VT8 交互设置 observer 临时口令，返回 greeter 登录。禁止在宿主切换控制台，使用 QEMU 的发送按键功能。口令不写命令行、日志或截图。用户空间见证出现后有 1200 秒进行操作，最后从来宾正常关机。仅串口就绪时 `desktop_interaction` 仍是 `unverified`。
+
+1. 在来宾终端运行 `os103-session`。核对本轮 nonce、boot ID、系统路径、失败服务、loginctl、cosmic-comp 与 Wayland socket。运行 `lspci -k`、`ls -l /dev/dri` 和 `env -u DISPLAY eglinfo -B`，区分设备可见、实际渲染器和软件回退。
+2. 输出本轮可识别的文本，打开第二个窗口。实际操作切焦点、输入、缩放、重绘、关闭、注销、重登。保存脱敏的轮次、窗口归属、登录和首帧时间。黑屏按串口、greeter、合成器、DRM 顺序调查。
+3. 必须从真实窗口和操作复核交互。宿主 X11、Weston、仅有 socket 或 CLI 回显都不能签收。
+
+## P · Counter
+
+按 [Counter 制备](../../../auto-ui/docs/guides/counter-iteration.md) 在同组干净依赖上用 checked-a2r 和 spark-arm64-dev 构建。先以该版 maker 执行 `verify`。使用在交件时独立记录的 counter.release.json SHA-256。将原始只读候选保留在 `$P/candidate/{counter,counter.release.json}`。另开全新导出轮次，给上文的 stage 数组追加 `--counter-release-sha256 "$RELEASE_SHA"`，同步更换记录文件名、来源摘要和输出目录。仅复制核验后的原始 ELF。重做对应桌面求值、预算核对和构建。
+
+在来宾终端先验 `sha256sum /etc/os103/counter`、`readelf -hW -lW -dW /etc/os103/counter` 和实际加载器、依赖。缺件先保留原始装载失败。允许仅在实验闭包内对副本做显式适配，记录两份哈希、调整和依赖。禁止改全局加载器。
+
+```bash
+env -u DISPLAY -u WAYLAND_SOCKET WAYLAND_DEBUG=client /etc/os103/counter --render-mode independent 2>"$XDG_RUNTIME_DIR/counter-01.log" &
+app=$!
+# 亲眼确认首帧后再执行
+os103-session "$app"
+```
+
+逐项确认 xdg_toplevel、应用 PID 与映射库，标签初值 0，点击加号得到 1，按 ↑ 得到 2，Reset 后为 0。关窗核退出，换新日志重开。只保留脱敏协议摘要。记录构建、冷启、登录、首帧、内存、磁盘、恢复和失败重试。保持 x64 的 ISO、VMware、安装与更新回退、OS-099 包准入、真实 ABI、合成器和应用验收。
+
+## 停止与清理
+
+来宾正常关机优先。异常时中断本轮前台脚本，限时请求关机并仅回收本轮子进程。按 `result.json` 复核 PID、挂载、写层、基盘摘要、发行仓 status 和输入哈希。不复用残留目录，不处理其他虚拟机、共享缓存或 Nix 全局垃圾。收尾证据折入计划后，按仓规核验登记和守卫，再清理本案。
