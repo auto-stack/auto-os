@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-101
-status: executing
+status: execution_done
 feature_name: M3.5 S5a · Linux 应用入口、产品去重与逐仓迁移清单
 author: [Codex]
 created_at: 2026-12-19
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: [docs/specs/release/m35-linux-product-inventory.md]
 touched_goals: []
 affects: [auto-os, apps, release]
-current_step: 2
+current_step: 7
 total_steps: 9
 ---
 
@@ -154,11 +154,11 @@ python3 -B scripts/m35_linux_inventory.py diff --before "$P/run1" --after "$P/ru
 
 - [x] T-01 · work · S 冻结 §4 事实源、主检出和组合检出身份，准备 W3 交接。保留缺失仓及分母。V-01，AC-01。
 - [x] T-02 · work · S 可与 T-01 并行准备。冻结后从原始 manifest、C01 和 gitlink 独立列入口、别名与五项来源，留 W3 可复算依据。V-01、02，AC-01。
-- [ ] T-03 · work · S 接 T-01，写生成器和 `scripts/tests/test_m35_linux_inventory.py`，核 gitlink、容器与兄弟来源、local 和未检出。V-01、02，AC-01。
-- [ ] T-04 · work · S 接 T-03，落实别名、排除、入口到产品映射及分母守恒，补发现项对账。V-03，AC-02。
-- [ ] T-05 · work · S 接 T-04，补验证和差异模式、重复构建及单变异测试。V-04、05，AC-03、04。
-- [ ] T-06 · work · S 接 T-02、05，逐行核独立投影与生成器输出，先五款再补所有产品的责任、证据和重验入口，构造 SSH、Weston 与 ARM64 来宾冒签反控，登记 W3a、W3b。V-05、06，AC-04、05。
-- [ ] T-07 · work · S 接 T-06，形成正式报告和 S5b 分派，S 用首发及非首发抽样演练接手。V-06，AC-05。
+- [x] T-03 · work · S 接 T-01，写生成器和 `scripts/tests/test_m35_linux_inventory.py`，核 gitlink、容器与兄弟来源、local 和未检出。V-01、02，AC-01。
+- [x] T-04 · work · S 接 T-03，落实别名、排除、入口到产品映射及分母守恒，补发现项对账。V-03，AC-02。
+- [x] T-05 · work · S 接 T-04，补验证和差异模式、重复构建及单变异测试。V-04、05，AC-03、04。
+- [x] T-06 · work · S 接 T-02、05，逐行核独立投影与生成器输出，先五款再补所有产品的责任、证据和重验入口，构造 SSH、Weston 与 ARM64 来宾冒签反控，登记 W3a、W3b。V-05、06，AC-04、05。
+- [x] T-07 · work · S 接 T-06，形成正式报告和 S5b 分派，S 用首发及非首发抽样演练接手。V-06，AC-05。
 - [ ] T-08 · review · 独立复核 T-01～07，从清单另算产品和首发，重放变异并检查未验项和 SD。V-01～06，AC-06。
 - [ ] T-09 · merge · 接 T-08，按冻结提交重建与对账，核仓库边界、文档及采用入口，归档并清理本案材料。AC-07。
 
@@ -179,6 +179,37 @@ Spark Codex 依用户四案并行分工单写。主检出 `main`、专树 `~/.co
 - V-01、02 · 冻结 `apps.manifest`、`.gitmodules`、C01、导入报告 SHA-256 依次为 `9c4e0f8eb7805bc6c5863edca6b7ca0c786a873a06db06ef4b1c597ee07b8be8`、`5e8e1cb6ee754fb3dd56af07d3d8be5b3167d688dfcef19d85f7f7482e9a9a1a`、`d724133a4c97392eda27b3adac83b50ea629d2ea8dd38b7c8a7dfd93483f41ac`、`3aa08f0d164650a57b069d79103b8590ba63b4ca548f5b44625ad27782c27ac8`。C01 指向 `84604e5f` 的登记与当前同 blob `b5ee6907`。UI 注册表 `e5df9779214831673e3acb0bbc6b298e5e7b645f` 的 expand_apps_container 仅取直接子目录，manifest_repo_roots 取 active repo 的实际 pac 根，后补缺失 id。兄弟来源限登记路径及产品同名 clone。
 - T-02 · 独立读取 `git show <基面>:apps.manifest` 和 C01 §3.1 W3/W4 行第二列首个代码键，按路径前两段精确查 `git ls-tree <基面> apps/` 的 25 个 pin。逐 id 输出 [repo, kind, launch, pin 或 null, 产品（仅 jade-edit/garden → AutoJade）, 首发布尔]，JSON sorted keys、UTF-8、indent 2、尾 LF。独立输出摘要 `9b674cbc42a2d80f451a9207657460aa0b189cd561b251eedc7405df3c1a50f2`，29/28/5，exit 0、0.028s。初次按段内全文查首发混入依赖，断言 exit 1、0.094s，已修正读法。C01 §3.3 含 C08 的 jade-garden，正文旧统计不作互斥分母，保留原表。
 - `python3 -B scripts/verify-app-links.py --root "$PWD" --metadata-only` 在专树原样 exit 1、0.102s，旧校验不接受 auto-get 的 SSH URL，历史导入 pin 亦非当前身份。主检出 `APP_OS_ROOT=… bash scripts/check-app-submodules.sh` exit 1、0.391s。顶层仅 Notes、Todo 与 pin 相符，23 个未初始化，另 Notes/vendor/auto-down 未初始化。Bash 版缺 python 别名报告入口 0，直接 Python 3 复算 repo 28；缺件按行记，禁以 health 绿灯作为清单输出。全程不改应用、登记或组合。
+
+### 2026-12-19 · stage: work · r4 · T-03～07 · outcome: pass
+
+专树 `plan-101-dev`，生成器和测试 `b757a4e`、`d236d4ca37cee51c2c7a6b43eda2c08b8dfc4fcb`，正式报告、SD-01 和债务 `ed42e3a43691dea1ab37987e4c907473eb121a06`。以下为 Spark Linux ARM64、Python 3.12.3、Git 2.43.0，纯标准库，无编译或网络。材料见首轮登记。各次清理含在用例时长，未另计。
+
+- T-03～05 · V-01～05、AC-01～04。按 §6 unittest discover 加 TestResult.startTest/stopTest 计时。初版 8/8 exit 0、2.660s。补识别开发仓清单及 OS-095 历史后 9/9、2.945s。最终版进程核空，等待 0，发现 0.012408s、执行 2.949019s、整命令 2.987s，9/9 无跳过，exit 0。用例身份均为 `test_m35_linux_inventory.Inventory.test_` 加下表名称。耗时含临时 Git 仓创建、子进程与清理。
+
+| 用例 | 判据 | 初版 / 扩展 / 最终秒 |
+|---|---|---|
+| evidence_forgery_and_missing_fields | 10 种伪造及报告损坏全拒，恢复后通过 | 1.129357 / 1.127002 / 1.143645 |
+| external_partial_alias_and_discovery | 仅 Garden 在场，双入口均保留，新增目录另列 | 0.136772 / 0.140986 / 0.159396 |
+| frozen_sources_and_same_count_substitutions | 工作区改动、删一重一、同数替换均拒 | 0.161946 / 0.191090 / 0.156708 |
+| missing_version_paused_and_untrusted_history | 非仓入口、暂停行、历史前缀冲突 | 未新增 / 0.219348 / 0.222726 |
+| nested_and_conflicting_physical_sources | 错 pin、嵌套工程、冲突与错仓拒绝 | 0.313430 / 0.313292 / 0.330321 |
+| rebuild_relocate_and_diff | 换根同字节，单 pin 影响 1，公共改动影响 29 | 0.463763 / 0.464690 / 0.493161 |
+| scope_products_launch_and_history | 产品守恒、首发、历史、内置、候选与样本 | 0.115093 / 0.137028 / 0.135170 |
+| unapproved_paths_and_unknown_alias | 未批准外部根、近似目录和改名拒绝 | 0.113767 / 0.137394 / 0.130042 |
+| unreviewed_scope_and_missing_module | 示例替代产品或缺 gitlink 拒绝 | 0.172101 / 0.175092 / 0.177442 |
+
+- T-06 · V-05、06。首版探针 build/verify 0.094/0.093s，补校验后的 build 0.081/0.117s 均 exit 0。正式 `scripts/m35_linux_inventory.py` 用 §6 命令将 root 指向实际组合主检出，以 `--revision 5b82222d965a369ebbf27f53a517cd2f1ded22dc` 冻结，第二轮用 `--snapshot <首轮>/snapshot.json`。build/重建/verify/diff 各 0.090/0.110/0.103/0.027s，`diff -qr` 0.001s，均 exit 0。snapshot、inventory、报告 SHA-256 依次为 `099cd7814ded539761de876d7d151f3b102d90c05946bd7829378b775be77688`、`fdb09620657a49d3f18bf9238be1b9edf5f0f5dacbcdd901724d06822daefbaf`、`115f57338769b4bf372800203435718b240c988c7391f6578eee59fede424eaa`。与 T-02 独立投影逐字段相等，29 行各 6 组状态、来源文件摘要、正式视图唯一性和脱敏核查 0.019s exit 0。真实核到 Notes、Todo、内置 Syslog、AutoDown 的 Garden 四个 pac 和入口，另 25 行未检出。旧体检缺口见 [OS101-SOURCES](DEBTS.md)。
+- T-07 · V-06、AC-05。[正式分批报告](../reports/m35-linux-product-inventory.md)交首发五款、编辑阅读、媒体、工具和其他。演练按 id 回查 Notes 数据服务、保存与拒写恢复，Term 和设置先补嵌套源码，再验 PTY 及可逆配置。非首发抽取 Syslog 宿主注入、Jade 双入口、Reader 重开、Scape 原生进程。以上为接手检查，未运行应用。AutoEdit 与 AutoShell 交对应仓及 OS 负责人确认登记，当前不计入分母。S5c 按同批范围测量，S5d 复核未验和例外。无应用、pin 或发行范围改动。
+
+#### 里程碑双端交接
+
+共同来源为本案 r4、T-06 冻结输入与上述代码，重建方法见 [SD-01](../specs/release/m35-linux-product-inventory.md)。按 §6 原始 Git 与清单先独立复算，核 29 个唯一 id、28 个产品、首发 5 个及实际版本差额。旧 Windows OS-095 及 Lang-1324、UI-276 的 X4 Notes 只保留对应旧版本与动作。UI-277 四格与 OS-100 H3 未交。无本期 x64 交付包。版本、入口、工具、协议、依赖变化时按影响复验，恢复原已核版本及旧登记。以下集中待验不阻塞清单归档。
+
+| 检查 | 接收计划与目标 | 必验和反例 |
+|---|---|---|
+| OS101-win-r01 | UI-278 · Windows 原生 | 同版 Git 对照、目录大小写、登记与实际入口、独立仓和组合差额。拒绝把历史超集填成本期通过 |
+| OS101-cli-r01 | OS-102 V-09 · Aunix x64 非图形 | 逐项核来源、包、ELF、CLI 和依赖拒绝。SSH 可达、ARM 或错件不计实跑 |
+| OS101-gui-r01 | OS-102 V-07 · Aunix x64 Wayland | 接 S5b 真实应用交互、进程、安装与恢复，首发按报告业务预期。拒绝 Counter 代产品、Weston 代来宾、H3 代 H4 |
 
 ## 10. 待澄清事项
 
