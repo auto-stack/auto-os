@@ -5,7 +5,7 @@ feature_name: M3.5 S4e · Aunix 桌面候选的 Nix 包装、真实装载与版�
 author: [Codex]
 created_at: 2026-12-19
 updated_at: 2026-12-19
-plan_revision: 3
+plan_revision: 4
 supersedes_spec_components: [docs/specs/release/linux-app-launch.md]
 new_spec_components: [docs/specs/release/m35-desktop-adoption.md]
 touched_goals: []
@@ -18,7 +18,9 @@ total_steps: 10
 
 ## 0. 变更摘要
 
-**r3 · 交付候选与实际采用分开。** 本案交 H1～H3、真实 Nix 包装与 Aunix 非图形检查。由 [W3b · OS-102](102-m35-aunix-wayland-acceptance.md) 在来宾交 H4。按[模板](../../../auto-lang/docs/guides/m35-spark-execution.md#w-handoff)登记后可独立复审归档。无 H4 不得宣称发行已采用。Windows 本机另交 [W3a](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md)。
+**r4 · 交付候选与实际采用分开。** 本案交 H1～H3、真实 Nix 包装与 Aunix 非图形检查。由 [W3b · OS-102](102-m35-aunix-wayland-acceptance.md) 在来宾交 H4。按[模板](../../../auto-lang/docs/guides/m35-spark-execution.md#w-handoff)登记后可独立复审归档。无 H4 不得宣称发行已采用。Windows 本机另交 [W3a](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md)。
+
+**首次发行集成例外。** Spark 先完成制备和本地候选检查。H1/H2 通过后预约 x64 窗口，执行 H3、非图形负控与两代恢复，尽量衔接 OS-102 的 H4。验收窗口外不要求 Aunix 在线。Nix 包由已验证构建机生成。OS-103 只读相同来源、独立评估 ARM64 来宾，禁止用其产物签 H3/H4 或写回发行配置。
 
 **Spark 主办制备与 OS 接入，Windows 负责发行仓输入与包装协作，Aunix 经 SSH 做 Nix 和非图形检查。** T-01 和 T-02 分端并行。目标是把 X4 已验证的交叉候选变成可装载、可审计、可退回的桌面包。与语言包 1397、ARM64 Counter UI-277、应用盘点 OS-101 独立。OS-100 不制作整张 ISO，不直接替换正在使用的默认系统或用户应用。
 
@@ -59,7 +61,7 @@ S 在 `~/autostack/.wt/os-100/auto-os` 建 `plan-100-dev`，W 只核同版 OS。
 |---|---|---|---|
 | H1 | W → S | 发行仓提交、目标系统、锁摘要、允许目录/菜单、旧候选、回退方式、实际服务和会话约束 | 若尚无可用基准，先约定隔离 A，不把当前系统当试验品 |
 | H2 | S → W/V | OS、UI、Man、应用 gitlink、SDK 和工具指纹。A/B 每项 app_id、arch、ABI、入口、渲染模式、服务、source/ELF/外部 release 摘要、候选索引 | 任何必需项未给出、校验失败或来自另一个批次均拒绝整批。不得用诊断模式的部分结果签收 |
-| H3 | W/V → S | Nix 修订、锁、输入摘要、derivation、输出 store 路径与闭包、包装后清单和菜单、实际装载差异 | 原字节变化必须解释生产者与变换，重走独立发布检查。未经批准的变化阻止采用 |
+| H3 | W/V → S | Nix 修订、锁、输入摘要、derivation、输出 store 路径与闭包、包装后清单和菜单、实际装载差异、可独立重建的两代清单、接收方复核方法及失败恢复记录 | 原字节变化必须解释生产者与变换，重走独立发布检查。未经批准的变化阻止采用 |
 | H4 | OS-102 → W4、D04 | 真实菜单与 CLI、进程树、库映射、服务、数据隔离、两模式和失败恢复 | H3 交齐即可独立开测。H4 阻塞现场采用与 W4，本案不等回签。已证实的交付缺陷先处理 |
 
 ### 5.2 包装和版本选择
@@ -142,7 +144,7 @@ T-03 拟加 `scripts/tests/test_m35_release_candidate.py` 核候选索引及变�
 - [ ] T-05 · work · S/V 接 T-04，核 B05 安装态准入与非图形错误拒绝。V-02、03，AC-02、03。
 - [ ] T-06 · work · S 接 T-05，W 独立复算八个入口与变异，交 OS-102 预期和测试数据重建方法。V-04，AC-03。
 - [ ] T-07 · work · S/V 接 T-05，在隔离副本实测非图形切换，W 核保旧和恢复。V-05，AC-04。
-- [ ] T-08 · work · S/W 接 T-06、07，完成发行及 Linux 测试，固定 H3 并交 W3a/b，在 D04 标明待 H4。V-06，AC-05。
+- [ ] T-08 · work · S/W 接 T-06、07，完成发行及 Linux 测试，固定 H3，交 OS-102 V-09 非图形证据与现场原始预期，Windows 消费范围交 W3a，在 D04 标明待 H4。V-06，AC-05。
 - [ ] T-09 · review · 独立复核 T-01～08、V-01～06、AC-01～05 和 SD，核 Nix 变换后身份、非图形恢复与 H4 交接。AC-06。
 - [ ] T-10 · merge · 接 T-09 通过，核依赖仓已采用提交，再冻结候选预检范围与 H3 交接。按仓维护规范、归档与清理回执，未交项保留在责任仓。AC-07。
 
@@ -153,6 +155,8 @@ T-03 拟加 `scripts/tests/test_m35_release_candidate.py` 核候选索引及变�
 2026-12-19 · stage: new · PLAN-100 r2 · outcome: pass · next: work（按 §8 首个未完成项继续）。用户批准集中验收。Windows 负责人持有的发行仓配置、H1～H4、真实包装和 Aunix 回退仍是本案交付。普通 Windows 桌面与旧入口兼容性改由 W3 承接。 此修订取代旧记录中等待普通 Windows 回执的条件，原有实测、首败和回执请求保留，不代勾任何步骤。合入前在此记录来源提交、影响面、检查名、目标、独立预期、回退及接收计划 [W3 · UI-278](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md)。
 
 2026-12-19 · stage: new · PLAN-100 r3 · 用户批准按操作环境拆分 W3。本案交 H1～H3 和可重建场景，H4 独立交 OS-102。 此处只调整交付与验收范围，未新增实测结论。
+
+2026-12-19 · stage: new · PLAN-100 r4 · outcome: pass · next: work / T-01。按用户批准的 M3.5 路线 r16 修订。保留首次发行集成与真实非图形恢复，将冻结件集中交 OS-102 验现场。 保留原状态、已验范围与历史记录。此处只评审计划，不计产品实测。
 
 ## 10. 待澄清事项
 

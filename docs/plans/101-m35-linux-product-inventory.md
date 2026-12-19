@@ -5,7 +5,7 @@ feature_name: M3.5 S5a · Linux 应用入口、产品去重与逐仓迁移清单
 author: [Codex]
 created_at: 2026-12-19
 updated_at: 2026-12-19
-plan_revision: 3
+plan_revision: 4
 supersedes_spec_components: []
 new_spec_components: [docs/specs/release/m35-linux-product-inventory.md]
 touched_goals: []
@@ -18,7 +18,7 @@ total_steps: 9
 
 ## 0. 变更摘要
 
-**r3 · 平台证据独立。** Spark 只验证 X11、ARM64 及 Aunix SSH。按[模板](../../../auto-lang/docs/guides/m35-spark-execution.md#w-handoff)交 [W3a](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) Windows 原生、[W3b](102-m35-aunix-wayland-acceptance.md) 来宾实窗。可先归档清单，不等待现场签收。
+**r4 · 平台证据独立。** 本案在 Spark 核清单，不逐案 SSH。x64 非图形及真实现场交 OS-102。按[模板](../../../auto-lang/docs/guides/m35-spark-execution.md#w-handoff)交 [W3a](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) Windows 原生、[W3b](102-m35-aunix-wayland-acceptance.md) 来宾实窗。可先归档清单，不等待现场签收。
 
 **Spark 主办清单生成和逐仓核查，Windows 在 W3 独立对账。** S 从 T-01 开始，T-02 先从 Git 与 C01 做独立复算。无需等 UI-277 的最终验收、OS-100 发行采用或全部应用移植。交付一份能回答“所有产品在哪里、各平台验证到哪一步、下一步由谁做”的可重建清单。
 
@@ -79,6 +79,7 @@ S 在 `~/autostack/.wt/os-101/auto-os` 创建 `plan-101-dev`，W 只读核同一
 - **依赖**　受检 AV、A2R、独立/RQ、后端特有功能、daemon、网络与端口来源、文件/输入/GPU/字体/媒体、provider、安装和恢复、依赖的计划号或已交接口。公开记录不含凭据、个人绝对路径或私有配置。
 - **三机证据**　每个平台分别记录主机架构与窗口协议、构建/启动/交互/安装/恢复、实际用例、版本、证据来源及缺口。区分未验、阻塞、失败、已验和经批准不适用。仅有 Windows 证据的 Linux 格保持未验。缺承诺模式须有依据，不能机械推广 Counter 四格。结果不混用旧 Windows 测试和新 ARM64 构建。
 - **逐入口四列**　`spark_native`、`aunix_ssh`、`windows_native`、`aunix_wayland` 各存操作、状态、来源修订、证据摘要和重验条件。一个入口保留一个产品映射。Aunix SSH 仅覆盖装载前检查、CLI 与无头测试。GUI 需要 W3b 的应用、进程、操作及恢复记录。H3 只能证明候选就绪，实际发行采用需 H4。
+- 在四列外为每条证据保存执行机、ISA、协议、实际进程和动作。spark_native 下的 X11 与 [UI-279](../../../auto-ui/docs/plans/279-m35-spark-nested-weston.md) 的嵌套 Weston 分行。[OS-103](103-m35-aunix-arm64-kvm-feasibility.md) 单列实验来宾证据，不增加产品分母，不得填任一 x64 格。旧数据缺环境时保留来源与待验。aunix_ssh 沿用旧字段名，指来宾非图形实跑，单有 SSH 可达不能通过。
 - **后续执行**　每个待迁项提供一条可定位的下一步、先决条件、责任仓、验证路径、分批建议和重验触发。已有计划引用文件和提交，未立项写明待立和范围。先发五款，再按编辑阅读、媒体、工具与其他分批。应用变更只重核受影响条目，公共工具或 ABI 变化按实际消费者扩展。
 - **可重复性**　拟新增 `scripts/m35_linux_inventory.py`，纯标准库，支持显式 OS 根、输入快照、输出目录、对比上一份和校验模式。必要的版本化小表存放在同仓产品规范旁，字段写入 SD-01。按稳定键排序，机器路径、时间和日志放单独证据。两次同输入输出逐字节可比。正式发布采用 `docs/reports/m35-linux-product-inventory.md`，不入库每轮原始 JSON。
 
@@ -134,7 +135,7 @@ python3 -B scripts/m35_linux_inventory.py diff --before "$P/run1" --after "$P/ru
 | V-02 | 父仓 gitlink、兄弟、local、嵌套、未检出、错 pin、重名副本 | 来源清晰，错根与冲突不静默成功，空检出保留行，宿主内置不误作独立仓 |
 | V-03 | AutoJade 两入口、Counter、真实 Notes、示例、选配、系统保留软件 | 产品和入口各自守恒。未批准别名、样本计入首发或旧示例替代真实产品均拒绝 |
 | V-04 | 两次重建、变更一个 pin、修改共享工具、改变机器绝对路径 | 公共投影同输入可复算，单项变动定位到对应行，共享变更影响消费者，机器路径不造成产品变化 |
-| V-05 | 删证据、以编译代交互、Windows 代 Linux、SSH 填真窗或 H3 填 H4、缺责任人或重验条件 | 校验器拒绝虚假通过，合法待验保留，逐产品可追至实际后续工作 |
+| V-05 | 删证据、以编译代交互、Windows 代 Linux、Weston 或 ARM 来宾填 x64、SSH 填真窗或 H3 填 H4、缺责任人或重验条件 | 校验器拒绝虚假通过，合法待验保留，逐产品可追至实际后续工作 |
 | V-06 | Spark 独立对账、W3 交接、S5b 首批接手 | 首发、嵌套、别名、缺检出与非首发可复算。Windows 和来宾 GUI 差异分别给 W3a、W3b |
 
 ## 7. 验收标准
@@ -144,7 +145,7 @@ python3 -B scripts/m35_linux_inventory.py diff --before "$P/run1" --after "$P/ru
 | AC-01 | work | V-01、02 所有输入行、来源与产品反查完整，无静默遗漏 |
 | AC-02 | work | V-03 分母、别名、首发与平台样本定义正确，C01 和 apps.manifest 不变 |
 | AC-03 | work | V-04 结果可重建，真实增删与同数替换可检出 |
-| AC-04 | work | V-05 每个产品及入口有四列独立状态、依据、责任与下一步，待验不作通过 |
+| AC-04 | work | V-05 每个产品及入口有四列独立状态、环境明细与错架构拒绝证据、依据、责任与下一步，待验不作通过 |
 | AC-05 | work | V-06 已独立核对清单、登记 W3a、W3b，形成首发和后续分批清单 |
 | AC-06 | review | 独立从原始输入复算分母，核误合并、漏仓、旧证据、SD 和遗漏 |
 | AC-07 | merge | 冻结版本重复构建一致，正式报告与规范对应，归档及清理可核 |
@@ -156,7 +157,7 @@ python3 -B scripts/m35_linux_inventory.py diff --before "$P/run1" --after "$P/ru
 - [ ] T-03 · work · S 接 T-01，写生成器和 `scripts/tests/test_m35_linux_inventory.py`，核 gitlink、容器与兄弟来源、local 和未检出。V-01、02，AC-01。
 - [ ] T-04 · work · S 接 T-03，落实别名、排除、入口到产品映射及分母守恒，补发现项对账。V-03，AC-02。
 - [ ] T-05 · work · S 接 T-04，补验证和差异模式、重复构建及单变异测试。V-04、05，AC-03、04。
-- [ ] T-06 · work · S 接 T-02、05，逐行核独立投影与生成器输出，先五款再补所有产品的责任、证据和重验入口，构造 SSH 冒签反控，登记 W3a、W3b。V-05、06，AC-04、05。
+- [ ] T-06 · work · S 接 T-02、05，逐行核独立投影与生成器输出，先五款再补所有产品的责任、证据和重验入口，构造 SSH、Weston 与 ARM64 来宾冒签反控，登记 W3a、W3b。V-05、06，AC-04、05。
 - [ ] T-07 · work · S 接 T-06，形成正式报告和 S5b 分派，S 用首发及非首发抽样演练接手。V-06，AC-05。
 - [ ] T-08 · review · 独立复核 T-01～07，从清单另算产品和首发，重放变异并检查未验项和 SD。V-01～06，AC-06。
 - [ ] T-09 · merge · 接 T-08，按冻结提交重建与对账，核仓库边界、文档及采用入口，归档并清理本案材料。AC-07。
@@ -168,6 +169,8 @@ python3 -B scripts/m35_linux_inventory.py diff --before "$P/run1" --after "$P/ru
 2026-12-19 · stage: new · PLAN-101 r2 · outcome: pass · next: work（按 §8 首个未完成项继续）。用户批准集中验收。S 以独立于生成器的读法校准清单，Windows 清单差异和实际入口由 W3 集中对账。 此修订取代旧记录中等待普通 Windows 回执的条件，原有实测、首败和回执请求保留，不代勾任何步骤。合入前在此记录来源提交、影响面、检查名、目标、独立预期、回退及接收计划 [W3 · UI-278](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md)。
 
 2026-12-19 · stage: new · PLAN-101 r3 · 用户批准按操作环境拆分 W3。清单区分四类证据和两项 W3 交接。 此处只调整交付与验收范围，未新增实测结论。
+
+2026-12-19 · stage: new · PLAN-101 r4 · outcome: pass · next: work / T-01。按用户批准的 M3.5 路线 r16 修订。保留既有四列，增加本机协议、ARM 来宾身份和 x64 非图形归属，防止跨架构冒签。 保留原状态、已验范围与历史记录。此处只评审计划，不计产品实测。
 
 ## 10. 待澄清事项
 

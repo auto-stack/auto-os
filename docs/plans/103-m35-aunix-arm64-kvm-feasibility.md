@@ -1,0 +1,152 @@
+---
+plan_id: PLAN-103
+status: drafting
+feature_name: M3.5 L2 · Spark 上 Aunix ARM64 与 COSMIC 来宾可行性验证
+author: [Codex]
+created_at: 2026-12-19
+updated_at: 2026-12-19
+plan_revision: 1
+supersedes_spec_components: []
+new_spec_components: []
+touched_goals: []
+affects: [release, shell]
+current_step: 0
+total_steps: 11
+---
+
+# [PLAN-103] M3.5 L2 · Spark 上 Aunix ARM64 与 COSMIC 来宾可行性验证
+
+## 0. 变更摘要
+
+**Spark 独立调查，优先级 P1。** 用户批准在 M3.5 做可行性验证，尚未实施。要回答在本机能否独立、重复地启动使用当前 Aunix 桌面模块的 ARM64 来宾，运行真实 Auto 应用，哪些检查还必须留给 x86-64。交付可复核的分层结论和最小复现入口。即使原型可用，也不切换发行目标。
+
+## 1. 目标
+
+- 依次证明 KVM 实际启用、NixOS ARM64 可构建与启动、Aunix 组件可组合、COSMIC 原生会话可交互、真实 ARM64 应用可启动与恢复。
+- 分开判断能启动、能用桌面、能做应用验证和是否适合日常使用。用失败对照确认没有软件 CPU 仿真、宿主窗口或旧来宾冒签。
+- 不移植 Calamares、正式安装 ISO、全量商店或发布链。不改 Windows VMware、现有 Aunix、X0 隧道、宿主登录或默认系统。无需等 L1、1397、OS-100 或 Windows 在线。
+
+## 2. 架构方案
+
+| 层 | 本机实施内容 | 层间条件 |
+|---|---|---|
+| K | Spark Linux aarch64 → QEMU virt、host CPU、仅 KVM，私有 QMP | 已创建虚拟机且 QMP 确认加速开启，才计入真实启动 |
+| N | 同一锁下的最小 NixOS ARM64 串口来宾 | 记录内核、根系统、启动日志和可执行架构 |
+| D | 独立来宾配置导入发行仓桌面模块，virtio GPU、键鼠、本地控制台 | 先验模块来源与实际桌面服务，再验来宾自己的 COSMIC/Wayland |
+| P | 同源 ARM64 Counter，来宾闭包内执行 | 区分原始开发包、Nix 适配后的程序与真实依赖，分别核结果和恢复 |
+
+宿主 Weston 与本方案独立。QEMU 显示窗口只承载来宾画面。来宾运行自己的合成器，不桥接宿主 Wayland/X11 socket、共享剪贴板、home、凭据或物理设备。KVM 只加速同架构 CPU，显卡与三维性能需要另测。
+
+## 3. 技术栈
+
+Nix flakes、NixOS、aarch64-linux、QEMU system aarch64、KVM、QMP、virtio-blk、控制台与输入设备、COSMIC、原生 Wayland、A2R。参考 [QEMU Arm virt](https://www.qemu.org/docs/master/system/arm/virt.html)、[虚拟显卡](https://www.qemu.org/docs/master/system/devices/virtio/virtio-gpu.html)、[Nix build](https://nix.dev/manual/nix/latest/command-ref/new-cli/nix3-build)。执行时核对本机版本和支持参数，网络设备默认关闭。
+
+## 4. 需求分析与背景调查
+
+- 主依据为 [L2 路线](../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#l2)、[设计 83](../../../auto-lang/docs/design/83-spark-native-linux-and-arm64.md#local-linux)、[发行范围](../specs/release/m3-release-app-scope.md)、[现有启动规则](../specs/release/linux-app-launch.md)。保留 OS-099 的 x86 拒绝边界，禁止把 ARM 产物做成 x64 假包。
+- 2026-12-19 主机只读快照为 aarch64、内核 6.11.0-1014-nvidia、当前账户可读写 /dev/kvm，PATH 未见 nix 或 qemu-system-aarch64，常用兄弟目录未见发行仓。此观察未证明任何来宾能启动。Windows 的发行仓参考位置为 `E:/AutoOS/src/auto-os-distro`，不得把该路径写死为 Spark 输入。
+- 仓内 `flake.nix` 与 `installer/target-flake.nix` 固定 x86_64-linux。`profiles/target.nix` 引入 desktop-cosmic、branding、vmware-guest、software-baseline、input-method，含服务、用户与启动策略。`modules/desktop-cosmic.nix` 启用 cosmic-greeter、COSMIC、硬件图形及 PipeWire 32 位兼容。逐项验证 ARM 支持，禁止机械替换架构字符串或照搬 VMware、x86 软件清单与安装器。
+- 在 Spark 的 auto-os main 核已取得 OS-103 r1。唯一实施树 `~/autostack/.wt/os-103/auto-os`、`plan-103-dev`。发行仓只读使用获准的同版检出，记录取得方式、完整提交、锁及模块摘要。无来源先交发行负责人，不从别处下载相似映像冒签。与 OS-100 分开，禁止同改发行 flake。按[执行指南](../../../auto-lang/docs/guides/m35-spark-execution.md)登记仓外本案专用绝对目录 P、许可范围和清理人。禁止在树内放链接、磁盘、构建结果、截图或日志。
+
+## 5. 详细设计
+
+### 5.1 开工与隔离
+
+在 Spark 本地 Bash 运行。P 为已登记的私有新目录，DISTRO 为本机干净的发行检出。优先复用现有工具，检查实际组权限、版本和可用磁盘。管理员授权之前只做环境调查、安装模拟及不依赖工具的工作。
+
+```bash
+uname -m
+uname -r
+stat -Lc '%F %a %G' /dev/kvm
+test -r /dev/kvm && test -w /dev/kvm
+df -h "$P"
+free -h
+command -v qemu-system-aarch64 qemu-img nix
+apt-cache policy qemu-system-arm qemu-system-gui qemu-utils qemu-efi-aarch64
+git -C "$DISTRO" status -sb
+git -C "$DISTRO" rev-parse HEAD
+sha256sum "$DISTRO/flake.nix" "$DISTRO/flake.lock" "$DISTRO/modules/desktop-cosmic.nix"
+```
+
+优先用已授权本地 Nix 环境。缺 QEMU 先用 apt-get -s 检查发行源包与依赖差额。缺 Nix 先查是否已有受管环境未进 PATH。需新装系统工具、守护进程、修改组或改变 Nix 信任设置时列明动作、回退、磁盘与负责人，按授权执行。禁止自行放宽 KVM 权限或执行未核验远程脚本。Nix 下载、构建量先 dry-run，记录实际预算和其他 Agent 的重负载时段。不得全局清理共享缓存。
+
+### 5.2 先证实加速，再构建桌面
+
+1. 拟增 `scripts/probe_arm64_guest.py`、`tests/test_arm64_guest.py` 和 `docs/guides/aunix-arm64-kvm.md`。支持独立检查、可审计的参数清单、启动、带截止的 QMP 取证、停止与汇总。只启动本案进程，限制私有路径，核同属主和随机轮次，遇既有 socket、磁盘或越界输入拒绝。任何清理只针对本轮登记对象。
+2. 检查 `qemu-system-aarch64 -accel help`、`-machine help`、`-device help`、`-display help`。使用 `-machine virt -accel kvm -cpu host -S -display none -nodefaults -nic none -qmp unix:$P/qmp.sock,server=on,wait=off` 作无盘受控探针，启动前检查 Unix socket 路径长度。读取 greeting，按顺序发 qmp_capabilities、query-kvm、query-status，关联响应 ID，核 present 与 enabled 都为真，退出并核进程回收。实际来宾每轮重复查询。用 synthetic 禁用结果验证判据，禁止自动回退 TCG。
+3. 拟增 `experiments/aunix-arm64/` 下的最小 NixOS 模块和参数化构建入口。只读复用被锁定的 nixpkgs，先查根输出和 import 关系。可将所需受控文件按 Git 提交导出到 P 下独立目录，加入本案实验入口，复制前后逐文件核摘要。由独立实验输出提供 `nixosConfigurations.sparkProbe`、`nixosConfigurations.sparkCosmic` 及各自可启动产物。禁止把工作树脏文件、外部链接和整个用户目录送进 Nix store。
+4. 最小来宾先选直启 Linux 内核、匹配 initrd、独立根盘和串口，记录 root 设备、console=ttyAMA0、init 与内核命令行。若需 UEFI，核实 ARM 固件，代码只读，变量用每轮独立副本。不使用宿主物理磁盘、不写默认引导项。启动前检查 virtio 驱动、根文件系统、Nix 闭包和磁盘格式，屏蔽自动共享目录、宿主 store 及网络。拒绝依赖宿主共享才能成功却称独立启动的配置。
+5. 初始可用 4 vCPU、8 GiB 内存，在资源预约内调整。显式设置启动和停止截止，记录实际值。只对只读基盘建立独立写层，核真实 backing 路径与格式。先确认来宾串口到达用户态，再启桌面。关机优先来宾正常关闭，超时保存首错后仅终止本案实例。重开后验证旧基盘摘要未变。
+
+### 5.3 从 NixOS 到 Aunix
+
+- 最小 NixOS 正控通过后，使用同一锁和 KVM 参数逐层组合。引用真实 `modules/desktop-cosmic.nix`，依次识别 branding、软件基线和输入法的依赖。逐模块记录原样、实验覆盖、缺包、禁用和理由。另列 vmware-guest、安装器、32 位依赖、x86 固件的排除影响。先保存真实错误，再做仅限实验配置的最小调整。若只跑通通用 NixOS，不能宣称 Aunix 已支持。
+- 保持隔离测试账户，凭据仅在临时环境安全注入，不能写到仓库、参数或公共 Nix store。使用本地虚拟显卡 `virtio-gpu-pci`、虚拟键鼠与可用显示前端。先验证基本显示，再按能力单独测试加速。记录 DRM、Mesa、实际渲染器和软件回退。不能只凭能显示画面判定 GPU 加速。黑屏时区分串口服务、greeter、合成器、设备和驱动。
+- 在来宾核 `uname -m`、`readlink -f /run/current-system`、`systemctl --failed`、`loginctl show-session "$XDG_SESSION_ID" -p Type -p Desktop -p Active`。核 cosmic-comp、真实 Wayland socket、窗口所属 PID 和渲染进程。使用来宾终端执行带已知字符串的命令，打开第二个窗口并切焦点，调整大小、关窗、注销再登录。只有控制台画面或 SSH 不足以证明互动。
+- 使用 [UI-271](../../../auto-ui/docs/plans/archive/271-m35-spark-a2r-native-package.md) 与 [Counter 生成法](../../../auto-ui/docs/guides/counter-iteration.md) 的 `spark-arm64-dev`。先验外部摘要、ELF、PT_INTERP 与 NEEDED。Ubuntu 动态 ELF 在 NixOS 若缺加载器，保留原始失败，在实验闭包内重建或对副本显式适配，记录新旧哈希、依赖和工具。通过只读镜像或构建时输入交件，不改系统加载器。确认客户端清除 DISPLAY 后真实建窗，初值 0、点击 + 后 1、↑ 后 2、重置 0，重开再验。不能用 x64 工件、换标签或仅在宿主运行计数。
+
+### 规范增量
+
+本案只做隔离可行性调查，不改变启动协议、支持目标和发行规范，故无 SD 项。正式接入需另行批准。交付时更新 L2 路线、实验指南与 §9 的结论、实测成本、限制和责任人。
+
+## 6. 测试设计
+
+以下是待实现入口的验收命令。先登记工具版本和受控实验 flake 的绝对路径 F。按实际输出名在 §9 给出可复制命令，不能把示意属性当已存在。Nix 不创建 result 链接。只读成品留在受管 store，导出的磁盘副本、写层、QMP 和运行记录放 P。若使用 nix-command/flakes，按本机已批准的临时参数启用，禁止改全局配置。
+
+```bash
+python3 -B -m unittest discover -s tests -p 'test_arm64_guest.py' -v
+python3 -B scripts/probe_arm64_guest.py check --out "$P/check"
+nix flake show --no-write-lock-file "path:$F"
+nix eval --raw --no-write-lock-file "path:$F#nixosConfigurations.sparkProbe.pkgs.stdenv.hostPlatform.system"
+nix build --no-link --no-write-lock-file --dry-run "path:$F#packages.aarch64-linux.probe"
+probe="$(nix build --no-link --no-write-lock-file --print-out-paths "path:$F#packages.aarch64-linux.probe")"
+python3 -B scripts/probe_arm64_guest.py run --profile probe --bundle "$probe" --out "$P/boot-01"
+nix build --no-link --no-write-lock-file --dry-run "path:$F#packages.aarch64-linux.cosmic"
+cosmic="$(nix build --no-link --no-write-lock-file --print-out-paths "path:$F#packages.aarch64-linux.cosmic")"
+python3 -B scripts/probe_arm64_guest.py run --profile cosmic --bundle "$cosmic" --out "$P/desktop-01"
+```
+
+每条命令成功后才继续。两个包各输出一个闭包入口，内含内核、initrd、根盘、命令行和来源清单或对应的固件启动资料。run 验证唯一输出、清单、机器类型和所有真实路径。只读输入允许来自该轮引用的受管闭包，所有写入限定本轮私有目录。重复开机按 §5.2 保留或更换写层，逐轮记录父盘。不要解析或执行包内任意脚本。
+
+| 检查 | 实测与失败对照 |
+|---|---|
+| V-01 | 固定源、锁、主机、权限和容量。篡改副本摘要、错架构、越界路径和重复 socket 应在使用前拒绝 |
+| V-02 | 核无盘和来宾的 QMP。缺 enabled、返回 false、假就绪、进程退出或超时不算 KVM。不能以 /dev/kvm 存在代签 |
+| V-03 | 同锁最小系统与桌面分别 eval、build，核 aarch64-linux、闭包、模块清单及输出，重新核原发行仓 x64 输出和锁未变 |
+| V-04 | 最小系统真实启动、进入用户空间、正常关机与重启。撤掉必要输入的隔离副本要能定位失败，原基盘仍可用 |
+| V-05 | 实测 COSMIC 登录、两个可识别窗口、焦点、输入、重绘和重登。仅串口、X11 客户端或 Weston 记录必须拒绝为 COSMIC 证据 |
+| V-06 | Counter 独立窗口与输入。错包和缺依赖样本先拒绝，核实际 PID、架构、库和协议。冷启与重开各留记录 |
+| V-07 | 独立写层写入无敏感标记，正常重启应保留，换全新写层后应消失。核基盘哈希、残留进程、挂载和 PID。无有效 KVM 记录的成功样例不得签收 |
+| V-08 | 汇总准备、构建、启动至登录、首帧、重开、内存、磁盘、设备与失败重试。逐项给出原始工作量和观察，不能将模拟或未执行记为真机通过 |
+
+## 7. 验收标准
+
+- AC-01 · work · V-01、02 核验输入、工具和真实 KVM。K 层出现可复现技术失败时也可按下述否定路径调查。环境未获授权、临时不可用、缺资料属于受阻，不能判定技术不可行。
+- AC-02 · work · V-03～05 分层提供构建、引导、桌面证据。遇确定性技术断点，按下述否定路径独立复现后可交受限结论。
+- AC-03 · work · V-06～08 独立核应用、恢复、成本和判定。完整可用必须通过 K、N、D、P 与重复启动。仅桌面通过则限定桌面，应用路径未通过不得推荐替代应用验证。
+- AC-04 · review · 核第一处断点或完整成功链、真实目标、反控与原 x64 不变。对照模块和依赖，独立复算结论。
+- AC-05 · merge · 冻结试验入口和版本，交限制与复现步骤、真实运行记录及回退说明，归档并核清理。
+
+**否定路径**　有可重现的技术失败时，保留同源最小命令、首错、相邻正控、单变量复测和独立复核。按实际可达层给受限或不可行结论。受阻下游逐项标明“不可达”及原因，任务记录该判定，不能算测试通过。无授权、暂缺软件源、时间不足、无人开桌面均保留待验。真实失败仅限制本条路径，原发行计划照常推进。
+
+## 8. 执行步骤
+
+- [ ] T-01 · work · 核主检出、专树、P、发行输入、同版桌面模块及授权，登记实验范围与预算。V-01 / AC-01。
+- [ ] T-02 · work · 接 T-01，盘点 Nix、KVM、QEMU 和固件。模拟安装差额，获准后补缺，保留环境记录。V-01 / AC-01。
+- [ ] T-03 · work · 接 T-02 实现最小 QMP 探针、错误响应与超时测试，先无盘确认 K。V-02 / AC-01。
+- [ ] T-04 · work · 接 T-01、02，独立实验入口导入同锁 nixpkgs，核 ARM/x64 输出与模块差异，评估开销。V-03 / AC-02。
+- [ ] T-05 · work · 接 T-03、04，构建最小系统，串口实启动、正常关机再启动。V-04 / AC-02。
+- [ ] T-06 · work · 接 T-05 导入真实 Aunix 模块，比较失败与最小适配，提交逐模块表和可复现参数。V-03、05 / AC-02。
+- [ ] T-07 · work · 接 T-06 在已授权桌面验真实登录、两个窗口、重绘和输入，记录渲染器与恢复。V-05 / AC-02。
+- [ ] T-08 · work · 接 T-07，核真实 Counter 输入、装载与坏包，重复开机、换写层并核旧环境。V-06、07 / AC-03。
+- [ ] T-09 · work · 接 T-03～08，逐层填成功、受限或技术断点，补 §9 与指南，向 S5c/d 交成本、适用范围和 x64 必验集合。V-08 / AC-03。
+- [ ] T-10 · review · 独立抽验成功链或最小反例，检查否定路径、假阳性、原发行不变及未验项。AC-04。
+- [ ] T-11 · merge · 接通过复审，复核冻结后差额和指南，回填 L2，折叠证据，核守卫后清理本案磁盘、目录、进程与专树。AC-05。
+
+## 9. 复审记录
+
+2026-12-19 · stage: new · PLAN-103 r1 · outcome: pass · next: work / T-01。用户批准设计 83 §5、联合路线 r16 L2 的规划。当前 K/N/D/P 都未实跑。按每轮记录来源、命令、哈希、实际值、首败、复测、排除、资源和恢复。只保留脱敏摘要。
+
+## 10. 待澄清事项
+
+发行仓缺同版输入交发行责任人，管理员与软件源授权交环境负责人，桌面窗口与其他重负载错峰。正式移植、ISO、硬件透传、替换或删除原虚拟机均超出本次范围。x64 发行仍由 Mx-A 在 Windows VMware 内验收。
