@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-104
-status: execution_done
+status: reviewed
 feature_name: Reader PDF 按书授权与 Notes 开发服务交付
 author: [Codex]
 created_at: 2026-12-20
@@ -10,7 +10,7 @@ supersedes_spec_components: [docs/specs/communication/featurepack-v0.md]
 new_spec_components: []
 touched_goals: []
 affects: [auto-os, scripts]
-current_step: 2
+current_step: 3
 total_steps: 4
 ---
 
@@ -61,7 +61,7 @@ Windows 上预备独立的 70cc028 开发服务与生成输入。用 python -B s
 
 - [x] T-01 work 在 scripts/reader_notes_dev.py 实施包准备，补 scripts/tests/verify_reader_notes_dev.py 的 V-01，核 AC-01。
 - [x] T-02 work 依赖 T-01，完成同入口按书授权、V-02 与 SD-01，核 AC-02。
-- [ ] T-03 review 依赖 T-02，冻结实施树后独立复验 V-01、V-02，核 AC-03。
+- [x] T-03 review 依赖 T-02，冻结实施树后独立复验 V-01、V-02，核 AC-03。
 - [ ] T-04 merge 依赖 T-03 通过，精确交付、归档和保留可供 Reader 复验的隔离包，核 AC-04。
 
 ## 9. 复审记录
@@ -88,6 +88,8 @@ python -B scripts/tests/verify_reader_notes_dev.py V-02 --package "$h/package" -
 | V-02 | 初测 2.364578 失败，列表与捕获的响应字段集不同。按实际协议核 ID、正文、修订及来源后 2.821365 通过。补另一本书删除、替换已有行及最终正文不变对照后，七项操作、旧策略拒绝、额外操作拒绝、跨书隔离与重启回执均成立 | 0.021877 / 4.139631 / 0.001449 / 4.162977 通过 |
 
 上述两项均单独执行，无跳过。Notes 接受不透明定位，V-02 的来源仅供服务协议校验。PDF 真实性与双端全链仍由 Reader 验证。
+
+2026-12-20 · stage: review · review_scope: final · PLAN-104 r1 · outcome: pass。独立复审者 independent216 核 c957aaa66c942a5d0b18a4deb01bd865852dcc64，V-01 2.5062963 s、V-02 4.8512898 s，额外源码与清单陈旧拒绝 1.3272068 s，详见[独立复审](../reviews/plan-104-review.md)。T-03 完成，AC-01 至 AC-03 通过。next: merge。
 
 ## 10. 待澄清事项
 
