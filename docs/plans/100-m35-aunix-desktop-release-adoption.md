@@ -10,7 +10,7 @@ supersedes_spec_components: [docs/specs/release/linux-app-launch.md]
 new_spec_components: [docs/specs/release/m35-desktop-adoption.md]
 touched_goals: []
 affects: [auto-os, release, shell]
-current_step: 2
+current_step: 3
 total_steps: 10
 ---
 
@@ -139,7 +139,7 @@ T-03 拟加 `scripts/tests/test_m35_release_candidate.py` 核候选索引及变�
 
 - [x] T-01 · work · W 独立开始，核发行仓、D01/D02、B05、Nix 目标和 Aunix 可用窗口，交 H1。V-01、06，AC-01、05。
 - [x] T-02 · work · S 与 T-01 并行，按 X4 的两份原计划复建 A/B、列工具和产品身份、实际服务及准备成本，交 H2 草案。V-01，AC-01。
-- [ ] T-03 · work · S 接 T-01、02，登记正式 H2，接入 B05 预检、实际输入变异和兼容控制，W 复核。V-01、03，AC-01、03。S 已登记 [H2](#h2-spark)，待 W 独立复核。
+- [x] T-03 · work · S 接 T-01、02，登记正式 H2，接入 B05 预检、实际输入变异和兼容控制，W 复核。V-01、03，AC-01、03。S 已登记 [H2](#h2-spark)，[W 独立复核通过](#h2-windows)。
 - [ ] T-04 · work · W 接 H1、H2，按 §5.2 写或复用发行包入口，V 构建和复核最终依赖，交 H3。V-02，AC-02。
 - [ ] T-05 · work · S/V 接 T-04，核 B05 安装态准入与非图形错误拒绝。V-02、03，AC-02、03。
 - [ ] T-06 · work · S 接 T-05，W 独立复算八个入口与变异，交 OS-102 预期和测试数据重建方法。V-04，AC-03。
@@ -262,6 +262,23 @@ B trace-script 0.079s。B 只有加号对应 a2r.call.10 增量改为 2，ArrowU
 | OS100.H4 / OS-102 V-05、06、09 / Aunix-x64-Wayland | 按 entries 中 product × entry × mode 的八格逐代复算。ROOT 取当代已核不可变安装视图，DESKTOP=ROOT/bin/ui-desktop，PKGS=ROOT/share/autoos/packages，RELEASE=ROOT/share/autoos/releases/APP_ID.release.json。rq 先用本代 checked-av/bin/auto-ui-tool rqhost --pipe 与 AUTO_RQHOST_WELLKNOWN 对应的独占短名称，缺宿主或 EOF 要关闭。按真实菜单和 CLI 比对 PID、ELF、动态库、Wayland、服务和包只读。加号再 ↑ 依次 A 0/1/2、B 0/2/3、恢复 A 0/1/2。Notes 隔离 XDG，清空外部 APPDATA、NOTES_DATA_DIR 后新建“OS-100 备忘录回读”加本轮唯一键，保存重开、写失败重试、坏 B 与升级恢复后核原文和摘要，独立覆盖另验 | H3 后现场接手。D04/D06/J02 仅可预审，无 H4 不签采用 |
 
 S 保留 `plan-100-dev` 及五个同组只读依赖、P 与未决交接。恢复条件为 W 独立复核和 W/V 实包输入及获准窗口。T-09、10、SD-01/02、独立复审、合入、归档和清理未执行。
+
+<a id="h2-windows"></a>
+
+### 2026-12-20 · stage: work · r4 · W 独立接收 H2 · T-03 完成
+
+**V-01 通过，V-03 的候选接收范围通过，放行 T-04。** 主检出核 AGENTS、OS-100 全文和 OS-102 §9。首次 Git 代理 shell 报 exec 不可用，改用本进程的 Git Bash SHELL 和严格 SSH。fetch 后 pull --rebase --autostash --no-recurse-submodules 快进 23 项至 `389607384621b77ac6073f6b2ae1a8b4a15d528b`。未提交差异（去 index 行）和未跟踪文件摘要前后一致，未改子模块。只从 origin/plan-100-dev 的 `6b9ae7ec7f75c3effb0be213a524608b303a678d` 读取脚本，和 H2 生产提交 `41f4479bcbb3da1a16b09d648cbee2cce324d512` 仅测试文件不同。三份 Git 原字节 SHA-256 按 m35_release_candidate.py、prepare_m35_release.py、tests/test_m35_release_candidate.py 顺序为 `33130cafaf8b18bdb58946fa269cddb81137373c19b55a78a798f13b91b699a9`、`c2bd90015be367ea8d8e8ed7b57dab86b9dc4c66c176188603fd6e127ccfd077`、`2d183655f2d55be58311567f107c6ec84d2599ce42ac3f141964ea7c378f737d`。实施树仍归 S。
+
+已登记 W 的 `R=D:/autostack/plan-artifacts/plan-100/auto-os-distro/r02`。按 Lang-1389 §9 ED25519 严格校验，实际 SSH Host 为本机已登记 IPv4 项，zpm、spark-805f、Linux aarch64 一致。只读 SCP 取 S 的 P/os100-h2-r01.tar.zst，33.732s。长度 319694224，Get-FileHash SHA256 命中 [S 的两个包外值](#h2-spark)，先核包再向全新 R/extract 以 tar data 过滤器解出 78 项，合计 37.019s。Pair=R/extract/handoff。保留原件，未用开发隧道。
+
+| Windows 原生 Python 3.14.2，只读收件及副本 | 结果与计时（秒） |
+|---|---|
+| R/os 内 `python -B scripts/m35_release_candidate.py check --pair "$Pair" --sha256 "$Seal" --generation $g`，Seal 取上文 H2 包外索引摘要 | A/B 退出 0，0.407401/0.350380，各 16 件。未执行 ELF 或 Linux 测试 |
+| R 内 `python -B receipt.py`，独立标准库解析 ELF 头、动态段、版本需求和 ar，重构产品、参数、菜单名、RQHost 及业务预期 | 退出 0，墙钟 1.101049。A 483907967 B、B 483908863 B。32/32 文件，16/16 ELF，16/16 格，SHA 和 ABI 全同 S 表。两代仅 Counter ELF、包清单、外部 release 有别。独立表 independent.json SHA-256 `3891d9e03d9639b4767874048fcfb65cca9ee1bd1555e24c8e0f59fb705259e8` |
+| `python -B source_verify.py`，按冻结 Git 对象的相对路径排序，逐行 path、空格、文件 SHA、LF，含 deps | 退出 0，1.083920。六仓提交、五根锁（含 Web，Down 无）、两 gitlink、Counter 5 件、真实 Notes 28 件含 Todo 4 件与 S 表一致。只改加号增量一字节，上键仍 .Inc，源预期 A 0/1/2、B 0/2/3。旧示例 17 件摘要 `4d9021aab5743bcf2b5e829410089fa4313b3406ff745423d3eed7c393de39d7`，仅换 pac.at 得 `e0f38fb4deb7d805eff21d8da07b401201fe99d1f92d18fae77a9e9ecf4104dd`，均拒绝 |
+| `python -B faults.py`，独立 B 副本，逐次复原 | 退出 0，准备 0.187157，总 2.987982。前后阳性 rc0 0.388332/0.356039。删 provider、换 A release、Notes ELF machine=183、旧示例源摘要、重复 app_id、包内菜单指向桌面均由 check 在文件集或摘要处拒绝 rc1，0.079123/0.363722/0.385565/0.343144/0.380202/0.346635。B05 细分语义另在 V 验 |
+
+独立核 `015-notes` 对应包 `notes`，两应用 services=[]。Notes 源和 ELF 有 Rust 合并后端、SQLite、inbox.db，未依赖注册的 notes-service:17819 / notes.fpack/1。B05 保留非空 NOTES_DATA_DIR，缺或空则两种 ID 均注入 XDG_DATA_HOME/autoos/notes，避免直接运行时的 APPDATA 或 auto-notes/data 回落。normal/checked-av、AutoMan core、ui-desktop 对照 S 表。ui980 的 so、a、stamp 各代与 UI-266 同，a 各 337 个 x64 ET_REL。X1、X2 按 UI-264/275 核历史来源与摘要，主机工具、SDK 和生成锁本体未随 H2，未重新构建。以上静态操作无合批等待，发现和清理未单计，无新增产品测试。保留 OS102-APP-LINKS、H3 安装态及 H4 待验。
 
 ## 10. 待澄清事项
 
