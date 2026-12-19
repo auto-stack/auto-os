@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-103
-status: reviewed
+status: archived
 feature_name: M3.5 L2 · Spark 上 Aunix ARM64 与 COSMIC 来宾可行性验证
 author: [Codex]
 created_at: 2026-12-19
@@ -18,7 +18,7 @@ total_steps: 11
 
 ## 0. 变更摘要
 
-**Spark 独立调查，优先级 P1。** 用户批准在 M3.5 做可行性验证，已从 T-01 开始实施。要回答在本机能否独立、重复地启动使用当前 Aunix 桌面模块的 ARM64 来宾，运行真实 Auto 应用，哪些检查还必须留给 x86-64。交付可复核的分层结论和最小复现入口。即使原型可用，也不切换发行目标。
+**Spark 独立调查，优先级 P1。** 用户批准在 M3.5 做可行性验证，已交付[实测报告](../../reports/plan-103-delivery.md)和[复现入口](../../guides/aunix-arm64-kvm.md)。KVM、NixOS 和原生 COSMIC 可重复启动。原 Counter 需进程级补库，单应用可用，图形为软件渲染。保留 x64 发行与验收。§5～6 为原设计与示意命令，实际运行须用指南的来源摘要参数，最终证据见 §9。
 
 ## 1. 目标
 
@@ -43,10 +43,10 @@ Nix flakes、NixOS、aarch64-linux、QEMU system aarch64、KVM、QMP、virtio-bl
 
 ## 4. 需求分析与背景调查
 
-- 主依据为 [L2 路线](../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#l2)、[设计 83](../../../auto-lang/docs/design/83-spark-native-linux-and-arm64.md#local-linux)、[发行范围](../specs/release/m3-release-app-scope.md)、[现有启动规则](../specs/release/linux-app-launch.md)。保留 OS-099 的 x86 拒绝边界，禁止把 ARM 产物做成 x64 假包。
+- 主依据为 [L2 路线](../../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#l2)、[设计 83](../../../../auto-lang/docs/design/83-spark-native-linux-and-arm64.md#local-linux)、[发行范围](../../specs/release/m3-release-app-scope.md)、[现有启动规则](../../specs/release/linux-app-launch.md)。保留 OS-099 的 x86 拒绝边界，禁止把 ARM 产物做成 x64 假包。
 - 2026-12-19 主机只读快照为 aarch64、内核 6.11.0-1014-nvidia、当前账户可读写 /dev/kvm，PATH 未见 nix 或 qemu-system-aarch64，常用兄弟目录未见发行仓。此观察未证明任何来宾能启动。Windows 的发行仓参考位置为 `E:/AutoOS/src/auto-os-distro`，不得把该路径写死为 Spark 输入。
 - 仓内 `flake.nix` 与 `installer/target-flake.nix` 固定 x86_64-linux。`profiles/target.nix` 引入 desktop-cosmic、branding、vmware-guest、software-baseline、input-method，含服务、用户与启动策略。`modules/desktop-cosmic.nix` 启用 cosmic-greeter、COSMIC、硬件图形及 PipeWire 32 位兼容。逐项验证 ARM 支持，禁止机械替换架构字符串或照搬 VMware、x86 软件清单与安装器。
-- 在 Spark 的 auto-os main 核已取得 OS-103 r1。唯一实施树 `/home/zpm/.codex/worktrees/os-103/auto-os`、`plan-103-dev`。发行仓只读使用获准的同版检出，记录取得方式、完整提交、锁及模块摘要。无来源先交发行负责人，不从别处下载相似映像冒签。与 OS-100 分开，禁止同改发行 flake。按[执行指南](../../../auto-lang/docs/guides/m35-spark-execution.md)登记仓外本案专用绝对目录 P、许可范围和清理人。禁止在树内放链接、磁盘、构建结果、截图或日志。
+- 在 Spark 的 auto-os main 核已取得 OS-103 r1。唯一实施树 `/home/zpm/.codex/worktrees/os-103/auto-os`、`plan-103-dev`。发行仓只读使用获准的同版检出，记录取得方式、完整提交、锁及模块摘要。无来源先交发行负责人，不从别处下载相似映像冒签。与 OS-100 分开，禁止同改发行 flake。按[执行指南](../../../../auto-lang/docs/guides/m35-spark-execution.md)登记仓外本案专用绝对目录 P、许可范围和清理人。禁止在树内放链接、磁盘、构建结果、截图或日志。
 
 ## 5. 详细设计
 
@@ -83,7 +83,7 @@ sha256sum "$DISTRO/flake.nix" "$DISTRO/flake.lock" "$DISTRO/modules/desktop-cosm
 - 最小 NixOS 正控通过后，使用同一锁和 KVM 参数逐层组合。引用真实 `modules/desktop-cosmic.nix`，依次识别 branding、软件基线和输入法的依赖。逐模块记录原样、实验覆盖、缺包、禁用和理由。另列 vmware-guest、安装器、32 位依赖、x86 固件的排除影响。先保存真实错误，再做仅限实验配置的最小调整。若只跑通通用 NixOS，不能宣称 Aunix 已支持。
 - 保持隔离测试账户，凭据仅在临时环境安全注入，不能写到仓库、参数或公共 Nix store。使用本地虚拟显卡 `virtio-gpu-pci`、虚拟键鼠与可用显示前端。先验证基本显示，再按能力单独测试加速。记录 DRM、Mesa、实际渲染器和软件回退。不能只凭能显示画面判定 GPU 加速。黑屏时区分串口服务、greeter、合成器、设备和驱动。
 - 在来宾核 `uname -m`、`readlink -f /run/current-system`、`systemctl --failed`、`loginctl show-session "$XDG_SESSION_ID" -p Type -p Desktop -p Active`。核 cosmic-comp、真实 Wayland socket、窗口所属 PID 和渲染进程。使用来宾终端执行带已知字符串的命令，打开第二个窗口并切焦点，调整大小、关窗、注销再登录。只有控制台画面或 SSH 不足以证明互动。
-- 使用 [UI-271](../../../auto-ui/docs/plans/archive/271-m35-spark-a2r-native-package.md) 与 [Counter 生成法](../../../auto-ui/docs/guides/counter-iteration.md) 的 `spark-arm64-dev`。先验外部摘要、ELF、PT_INTERP 与 NEEDED。Ubuntu 动态 ELF 在 NixOS 若缺加载器，保留原始失败，在实验闭包内重建或对副本显式适配，记录新旧哈希、依赖和工具。通过只读镜像或构建时输入交件，不改系统加载器。确认客户端清除 DISPLAY 后真实建窗，初值 0、点击 + 后 1、↑ 后 2、重置 0，重开再验。不能用 x64 工件、换标签或仅在宿主运行计数。
+- 使用 [UI-271](../../../../auto-ui/docs/plans/archive/271-m35-spark-a2r-native-package.md) 与 [Counter 生成法](../../../../auto-ui/docs/guides/counter-iteration.md) 的 `spark-arm64-dev`。先验外部摘要、ELF、PT_INTERP 与 NEEDED。Ubuntu 动态 ELF 在 NixOS 若缺加载器，保留原始失败，在实验闭包内重建或对副本显式适配，记录新旧哈希、依赖和工具。通过只读镜像或构建时输入交件，不改系统加载器。确认客户端清除 DISPLAY 后真实建窗，初值 0、点击 + 后 1、↑ 后 2、重置 0，重开再验。不能用 x64 工件、换标签或仅在宿主运行计数。
 
 ### 规范增量
 
@@ -171,7 +171,7 @@ python3 -B scripts/probe_arm64_guest.py run --profile cosmic --bundle "$cosmic" 
 
 **V-06 真实样本的制备与反控**
 
-- 在同组 auto-ui 根用 `cargo build --offline --locked -j5 -p auto-ui-tools --features linux-x11 --bin emit-aunix-a2r-app`，CARGO_TARGET_DIR 为 `$P/dev`。maker SHA-256 `0013dc8c1d975786e334ce00c15e3baaa7be994c093075b53f9d744a0bcb0357`。按 [Counter 指南](../../../auto-ui/docs/guides/counter-iteration.md) §3，直接读干净原版 examples/ui/002-counter，额外指定 `--emitter checked-a2r`。source `c1f155e256dc26a52322994d558421a71bf7d73378aaad137aeaf8d7b1780470`、a2r_lib_rs `3d8dd2bca09dedd1e45eb642a33d738a945d25c989d2959a8dc4c6fe8e01b678`、gen/Cargo.lock `5e3f6c5bd587117d7fcab876cbd8e0923a91b504264a5053420b157cf1347ee1`。
+- 在同组 auto-ui 根用 `cargo build --offline --locked -j5 -p auto-ui-tools --features linux-x11 --bin emit-aunix-a2r-app`，CARGO_TARGET_DIR 为 `$P/dev`。maker SHA-256 `0013dc8c1d975786e334ce00c15e3baaa7be994c093075b53f9d744a0bcb0357`。按 [Counter 指南](../../../../auto-ui/docs/guides/counter-iteration.md) §3，直接读干净原版 examples/ui/002-counter，额外指定 `--emitter checked-a2r`。source `c1f155e256dc26a52322994d558421a71bf7d73378aaad137aeaf8d7b1780470`、a2r_lib_rs `3d8dd2bca09dedd1e45eb642a33d738a945d25c989d2959a8dc4c6fe8e01b678`、gen/Cargo.lock `5e3f6c5bd587117d7fcab876cbd8e0923a91b504264a5053420b157cf1347ee1`。
 - 00:07:09 查到 UI-277 建测，首轮等待约 54 s 后仍忙，00:08:13 复核空档启动。仅实包采用 `cargo build --offline --locked --release -j5 --manifest-path "$P/gen/Cargo.toml" --target aarch64-unknown-linux-gnu --target-dir "$P/native" --bin autonix-counter --message-format=json`，219.99 s，含核唯一 executable、readelf、finalize、verify 总 228.50 s，退出 0。构建启动后曾见其他案开始小组测试，未干预。maker 依赖 22 个 Cargo 汇总项共报 1120 条警告，release JSON 有 496 条 warning，含生成 a2r_biz 101（含 21 条 static_mut_refs）、autonix-counter 10（9 命名、1 function_casts_as_integer），其余为依赖。未修改或抑制生成器和依赖告警，归语言/UI 上游，未作运行安全结论。
 - `$P/candidate` 为只读交件，counter.release.json SHA-256 `b350dcad0957e2fb2a08cd3cda77c5b81c2a0688dcaa2530e3a74095b0746d12`。ELF 63,447,880 B，`d5d22101e8285b92a9debf34d87a7cf8622986a59a45915df2445e70227ad9ea`，manifest `31755182baff4484ff2eec46c6d2bde06497b36485f769e8917fef5d2522a8bb`。AArch64，PT_INTERP=/lib/ld-linux-aarch64.so.1，NEEDED 为 libssl.so.3、libcrypto.so.3、libgcc_s.so.1、libm.so.6、libc.so.6、ld-linux-aarch64.so.1。指定 aunix-x86_64 的 maker verify 以 unsupported arch aarch64 退出 1。隔离副本对照共 0.802986 s，原件接收，外部错摘要拒绝，分别改 e_machine、解释器和 libc 名且重算内部摘要后三次拒绝，原件复验通过。仅静态验证，未验证 NixOS 库解析、装载或窗口。
 - 运行 `python3 -B scripts/prepare_arm64_guest.py --out "$P/nix-01"` 再加 `--verify`。35 个文件，source.json SHA-256 `cd253684a8a8e267eb6261dd47d5251179abd297f0aa44c43e840e0c6ad108cd`。换 `--out "$P/nix-counter-01" --counter-release-sha256 "$RELEASE_SHA"`（上一条交件摘要），36 个文件，`b2f594131aeb0b193bb3f6a40a260e287a2bbbfa56a4c4415903baf24c84fda7`，导出/复验 0.29/0.28 s，ELF 摘要不变。
@@ -226,11 +226,11 @@ K 受环境阻断，§5.1 所需补工具授权待答复。无盘、Nix 求值�
 
 ### 2026-12-20 · stage: work · PLAN-103 r1 · T-06～09 · outcome: pass · next: T-10
 
-**采用基线**　唯一实施树与依赖沿上。冻结 `c678307c0f71bf4ee8bee08ae310de74615dfe5d`，最终实验 Nix 输入见 87162c6，宿主入口 8165e4a，之后仅补指南与 OS103-ARM64-LOADER。按 [复现指南](../guides/aunix-arm64-kvm.md) 在本机解锁、UI-277 已冻结窗口记录且无竞争真窗后执行。01:28:12 起错开 OS-100 的构建峰值约 207 s，01:31:39 启第一轮。仅本案 GTK 本地前端，QMP 第二通道先核属主、PID、程序、随机名称、KVM 和运行态再送虚拟按键、鼠标及取屏。已清除各轮临时口令。两轮实际入口为 `bash scripts/arm64_private.sh run --profile cosmic --bundle /nix/store/1930j5szwzw2zsbza4z8iwa5pril1qhw-os103-cosmic --source-sha256 b2f594131aeb0b193bb3f6a40a260e287a2bbbfa56a4c4415903baf24c84fda7 --out "$P/desktop-01"`，第二轮换 desktop-02。退出均为 0。
+**采用基线**　唯一实施树与依赖沿上。冻结 `c678307c0f71bf4ee8bee08ae310de74615dfe5d`，最终实验 Nix 输入见 87162c6，宿主入口 8165e4a，之后仅补指南与 OS103-ARM64-LOADER。按 [复现指南](../../guides/aunix-arm64-kvm.md) 在本机解锁、UI-277 已冻结窗口记录且无竞争真窗后执行。01:28:12 起错开 OS-100 的构建峰值约 207 s，01:31:39 启第一轮。仅本案 GTK 本地前端，QMP 第二通道先核属主、PID、程序、随机名称、KVM 和运行态再送虚拟按键、鼠标及取屏。已清除各轮临时口令。两轮实际入口为 `bash scripts/arm64_private.sh run --profile cosmic --bundle /nix/store/1930j5szwzw2zsbza4z8iwa5pril1qhw-os103-cosmic --source-sha256 b2f594131aeb0b193bb3f6a40a260e287a2bbbfa56a4c4415903baf24c84fda7 --out "$P/desktop-01"`，第二轮换 desktop-02。退出均为 0。
 
 **V-05 桌面**　原模块未改。两轮来宾系统 ybqwz7h8k32p2fxn4yv54k0lvlfnxhwc、aarch64 6.18.57，boot ID 分别 b27c34f5-8a2a-467f-b402-6034a03099d6、306dc749-b037-4694-88f9-34b93ca935f5。登录前在来宾 VT8 匿名输入临时口令，回 VT1 正常登录。首开 640×480 会裁切向导，在来宾用 `cosmic-randr mode Virtual-1 1280 768`。会话 3 的 cosmic-comp PID 978，终端 PID 1984、3049，分别打印 OS103-ONE、OS103-TWO，拖动后窗口约 856×494 → 709×409，回第一窗输入 OS103-RETURN，切回并关第二窗后只剩 1984。点击 Log Out、Confirm，回 greeter 重登会话 7，合成器 3989。第二次冷启的合成器 983。均为 Active=yes、Remote=no、Desktop=COSMIC、Type=wayland，wayland-1 监听 PID 与实际二进制一致，失败服务 0。串口 virtio_gpu、-virgl +edid，eglinfo Wayland 下 llvmpipe (LLVM 21.1.8, 128 bits)。仅软件图形。
 
-**V-06 应用与反控**　同一 Counter SHA-256 d5d22101…27ad9ea，全程清除 DISPLAY、WAYLAND_SOCKET，独立窗。nix-ld 2.0.6 已可装载原始 ELF。两次无补库退出 101，NoWaylandLib。仅进程 NIX_LD_LIBRARY_PATH 追加闭包 Wayland 1.25.0，已获取 wl_keyboard，随后 XKBNotFound，退出 101。再追加闭包 libxkbcommon 1.13.1，三次均成功。未替换二进制或全局加载器。原包直接运行仍受限，见 [债务](DEBTS.md#os103-arm64-loader--spark-开发包在-aunix-arm64-的动态库搜索适配后可验证)。
+**V-06 应用与反控**　同一 Counter SHA-256 d5d22101…27ad9ea，全程清除 DISPLAY、WAYLAND_SOCKET，独立窗。nix-ld 2.0.6 已可装载原始 ELF。两次无补库退出 101，NoWaylandLib。仅进程 NIX_LD_LIBRARY_PATH 追加闭包 Wayland 1.25.0，已获取 wl_keyboard，随后 XKBNotFound，退出 101。再追加闭包 libxkbcommon 1.13.1，三次均成功。未替换二进制或全局加载器。原包直接运行仍受限，见 [债务](../DEBTS.md#os103-arm64-loader--spark-开发包在-aunix-arm64-的动态库搜索适配后可验证)。
 
 | 真实窗口 | 应用 PID ↔ 合成器 PID | 两端 inode | Wayland 首次 get_registry → 首次带缓冲区 commit（ms） | 标签与回收 |
 |---|---|---|---|---|
@@ -248,7 +248,13 @@ K 受环境阻断，§5.1 所需补工具授权待答复。无盘、Nix 求值�
 
 ### 2026-12-20 · stage: review · review_scope: final · outcome: pass · next: T-11
 
-独立复审 Codex / os103_review，r1，基线 4f76447，主计划 a2dbed6，reviewed_commit `c678307c0f71bf4ee8bee08ae310de74615dfe5d`。T-10、V-01～08 和 AC-01～04 通过。重算实际来源、双盘、五轮 KVM、串口、写层和应用实证，6/6 定向通过，命令 0.352557509 s，未重建或重开来宾。保留 OS103-ARM64-LOADER 与 OS101-SOURCES 的边界，无 SD。见[独立复审](../reviews/plan-103-review.md)，文档提交 e34abad。AC-05 和归档清理尚待验。
+独立复审 Codex / os103_review，r1，基线 4f76447，主计划 a2dbed6，reviewed_commit `c678307c0f71bf4ee8bee08ae310de74615dfe5d`。T-10、V-01～08 和 AC-01～04 通过。重算实际来源、双盘、五轮 KVM、串口、写层和应用实证，6/6 定向通过，命令 0.352557509 s，未重建或重开来宾。保留 OS103-ARM64-LOADER 与 OS101-SOURCES 的边界，无 SD。见[独立复审](../../reviews/plan-103-review.md)，文档提交 e34abad。AC-05 和归档清理尚待验。
+
+### 2026-12-20 · stage: merge · r1 · T-11 已合入，待守卫清理
+
+- Linux 守卫核对父链、全深度链接和挂载。变基前后实施树干净。基面到 da2cc51 仅 OS-100、103 计划簿记。range-diff 9/9 等价，98b91d4 → dfd5a3b，2a0e439 → ca20a30，12a7dec → f648b4c，87162c6 → 4d8501a，be0a372 → 42948b8，0104769 → b47060f，8165e4a → 96f4b43，c678307 → 432b44d，e34abad → 0256754。git merge --ff-only plan-103-dev 落到 `025675474f399bee63c40dba686ccb98a4313862`。实施、指南、债务与复审字节一致。无 SD。
+- 等待 Lang-1404 的 spark_elf_1391 等占用约 33 s，01:47:20 核空。冻结并集 Python 3.12.3 -B -Werror，0 编译，18/18，无跳过。发现 0.033997882 s，含回收 0.793480946 s，总计 0.827478828 s，命令 0.85 s。按最终 work 顺序用时 0.010360555、0.001064122、0.000472804、0.002303668、0.000942984、0.000776119、0.001033945、0.102333328、0.166550626、0.167526347、0.034873330、0.000718758、0.303152270、0.000169570、0.000154928、0.000220274、0.000231938、0.000187715 s。
+- 新提交重新导出/复核 36 份 0.38 / 0.28 s，仅 source.json 实验提交变化。无盘 KVM 重跑 0.14 s，启用为真。新导出重新求值 5.69 s，与实际运行的桌面系统 drv nzkh3vc15axdwgs47bnkliw2hqy3hls3 完全相同。无变更的实际来宾和窗口证据复用。详见[交付报告](../../reports/plan-103-delivery.md)。
 
 ## 10. 待澄清事项
 

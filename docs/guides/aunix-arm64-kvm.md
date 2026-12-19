@@ -1,6 +1,6 @@
 # Spark 上的 Aunix ARM64 隔离验证
 
-[OS-103](../plans/103-m35-aunix-arm64-kvm-feasibility.md) 的复现入口。实测版本和逐轮记录见计划 §9。以下命令分段运行，任何一段失败都应保存首错并停止依赖它的步骤。
+[OS-103](../plans/archive/103-m35-aunix-arm64-kvm-feasibility.md) 的复现入口。实测版本和逐轮记录见计划 §9。以下命令分段运行，任何一段失败都应保存首错并停止依赖它的步骤。
 
 ## 2026-12-20 实测结论
 

@@ -79,7 +79,7 @@ S 在 `~/autostack/.wt/os-101/auto-os` 创建 `plan-101-dev`，W 只读核同一
 - **依赖**　受检 AV、A2R、独立/RQ、后端特有功能、daemon、网络与端口来源、文件/输入/GPU/字体/媒体、provider、安装和恢复、依赖的计划号或已交接口。公开记录不含凭据、个人绝对路径或私有配置。
 - **三机证据**　每个平台分别记录主机架构与窗口协议、构建/启动/交互/安装/恢复、实际用例、版本、证据来源及缺口。区分未验、阻塞、失败、已验和经批准不适用。仅有 Windows 证据的 Linux 格保持未验。缺承诺模式须有依据，不能机械推广 Counter 四格。结果不混用旧 Windows 测试和新 ARM64 构建。
 - **逐入口四列**　`spark_native`、`aunix_ssh`、`windows_native`、`aunix_wayland` 各存操作、状态、来源修订、证据摘要和重验条件。一个入口保留一个产品映射。Aunix SSH 仅覆盖装载前检查、CLI 与无头测试。GUI 需要 W3b 的应用、进程、操作及恢复记录。H3 只能证明候选就绪，实际发行采用需 H4。
-- 在四列外为每条证据保存执行机、ISA、协议、实际进程和动作。spark_native 下的 X11 与 [UI-279](../../../../auto-ui/docs/plans/archive/279-m35-spark-nested-weston.md) 的嵌套 Weston 分行。[OS-103](../103-m35-aunix-arm64-kvm-feasibility.md) 单列实验来宾证据，不增加产品分母，不得填任一 x64 格。旧数据缺环境时保留来源与待验。aunix_ssh 沿用旧字段名，指来宾非图形实跑，单有 SSH 可达不能通过。
+- 在四列外为每条证据保存执行机、ISA、协议、实际进程和动作。spark_native 下的 X11 与 [UI-279](../../../../auto-ui/docs/plans/archive/279-m35-spark-nested-weston.md) 的嵌套 Weston 分行。[OS-103](103-m35-aunix-arm64-kvm-feasibility.md) 单列实验来宾证据，不增加产品分母，不得填任一 x64 格。旧数据缺环境时保留来源与待验。aunix_ssh 沿用旧字段名，指来宾非图形实跑，单有 SSH 可达不能通过。
 - **后续执行**　每个待迁项提供一条可定位的下一步、先决条件、责任仓、验证路径、分批建议和重验触发。已有计划引用文件和提交，未立项写明待立和范围。先发五款，再按编辑阅读、媒体、工具与其他分批。应用变更只重核受影响条目，公共工具或 ABI 变化按实际消费者扩展。
 - **可重复性**　拟新增 `scripts/m35_linux_inventory.py`，纯标准库，支持显式 OS 根、输入快照、输出目录、对比上一份和校验模式。必要的版本化小表存放在同仓产品规范旁，字段写入 SD-01。按稳定键排序，机器路径、时间和日志放单独证据。两次同输入输出逐字节可比。正式发布采用 `docs/reports/m35-linux-product-inventory.md`，不入库每轮原始 JSON。
 
