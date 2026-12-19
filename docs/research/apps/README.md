@@ -31,6 +31,8 @@
 | [阅读器](reader.md) | Readest / Foliate / KOReader / calibre：阅读、标注、书库如何组合？ |
 | [知识与工作管理](knowledge-productivity.md) | Notes、Todo、Calendar、Kanban、Blog、Chat 的市场、设计与实现候选 |
 | [媒体与创作](media-creative.md) | Music、Video、Photos、Paint 的日用边界及引擎路线 |
+| [Paint 竞品与 AI 研究](paint-competitive-research-20261114.md) | Aseprite / Paint / 天生会画 / Procreate；双工作区、共享核心和可撤销 AI 协作设计输入 |
+| [Aseprite 本地源码分析](aseprite-source-analysis-20261114.md) | 固定提交与 36 文件指纹；Cel、笔画回退、区域事务和渲染对 Auto Paint v0.2 的修订 |
 | [系统与开发工具](system-developer.md) | Shell、Term、编辑器、Musk、设置、系统工具和轻量应用 |
 | [实现路线与验证](implementation.md) | 共同能力、双端接缝、实现选项、依赖、可行性探针与发布门 |
 | [研究方法与后续任务](methodology.md) | 如何持续补充、评价竞品，把研究转为可执行 Plan？ |

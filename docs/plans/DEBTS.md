@@ -1,5 +1,13 @@
 # Known debt and verification limits
 
+<a id="acs-downloads-contract"></a>
+
+## ACS-DOWNLOADS-CONTRACT · 浏览器默认下载路径与托管规格不一致（open）
+
+- **归属** AutoOS 托管合同，关联 [OS-082](archive/082-auto-get-explorer-desktop-integration.md)、[OS-083](archived/083-autoscape-autosget-handoff-consumer.md)、[AutoScape-017](../../../auto-scape/docs/plans/archived/017-download-product-integration.md) 与 [ACS-01](../roadmaps/autoos-capability-system.md#acs-01)。
+- **复现** 在 AutoOS `84d43ee` 对照[下载托管规格](../specs/communication/downloads-featurepack-hosting.md)的 AutoScape 权限行与[签发脚本](../../scripts/fp_provision_downloads_policy.ps1)的 `$ownerOps` 和浏览器条目。规格仍写仅交接，脚本自 `8cef867` 已签发提交与本主体任务管理权限。组合 pin `auto-scape c53af8d` 的[现行规格](../../../auto-scape/docs/specs/browser-downloads.md)也已改为直接提交。此差异不证明已有机器策略已更新，也不证明服务已移除旧协议。
+- **关闭条件** 用固定发布件和隔离策略复验浏览器提交、中心同 ID、跨主体拒绝、旧策略和服务不可用时的行为，核对现有用户的升级路径。更新 OS 规格并区分兼容协议与默认调用，附组合证据。另测提交结果未知时是否发生重复落盘，若复现则按实测单列产品缺陷。
+
 ## OS-062 r3 范围更新（2026-12-13）
 
 以下十四条保留原始失败和关闭条件。Windows 采用 AutoUI 181–185、AutoLang 1325 / 1332、AutoOS 096、AutoLang 1324 及本计划 §6 的实际复验，覆盖生成、编译、文件收发、合并后端、Vue 以及写失败恢复。原 Linux 专项与其他平台尚未证明的差异由 M3 按新计划判定。详见 [范围与证据](archive/062-linux-native-rqhost-admission.md)。

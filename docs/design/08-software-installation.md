@@ -2,7 +2,7 @@
 
 **发行设计 · 2026-12-05**
 
-AutoMan 维护 `auto install`、图形 App、Install FeaturePack 和各宿主适配的产品设计。AutoOS 负责桌面调用方身份与 Launcher、设置入口装配，发行仓负责 Live 和安装目标的软件组合。 [AutoMan 产品设计](../../../auto-man/docs/design/auto-install-product.md) · [AutoMan 交付路线](../../../auto-man/docs/roadmaps/auto-install-roadmap.md)
+AutoMan 维护 `auto install`、图形 App、Install Brick 和各宿主适配的产品设计。AutoOS 负责桌面调用方身份与 Launcher、设置入口装配，发行仓负责 Live 和安装目标的软件组合。 [AutoMan 产品设计](../../../auto-man/docs/design/auto-install-product.md) · [AutoMan 交付路线](../../../auto-man/docs/roadmaps/auto-install-roadmap.md)
 
 ## 2.1 ISO 默认软件组合
 

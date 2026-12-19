@@ -1,0 +1,312 @@
+{
+  "schema_version": 1,
+  "title": "AutoOS 竞品界面与实现研究入口",
+  "updated_on": "2026-10-29",
+  "scope": "官方图片/手册/演示入口及既有源码研究的索引。未完成逐状态截图、像素分析或竞品实机试用；不能将页面文字/图片链接当作实测。商业客户端与开源核心/插件分开记，未核实事项保留未知。",
+  "records": [
+    {
+      "checked_on": "2026-10-29",
+      "evidence": "A-official-entry-or-existing-source-record",
+      "pixels_captured": false,
+      "live_app_tested": false,
+      "id": "UI-001",
+      "product": "Readest",
+      "source_class": "open_source_product",
+      "repo": "readest/readest",
+      "source_urls": [
+        "https://github.com/readest/readest",
+        "https://readest.com/"
+      ],
+      "interface_entries": [
+        {
+          "url": "https://github.com/readest/readest#screenshots",
+          "kind": "official_screenshot_section",
+          "status": "section_found_no_individual_pixels_captured"
+        },
+        {
+          "url": "https://web.readest.com/",
+          "kind": "web_app_linked_by_official_readme",
+          "status": "not_exercised"
+        }
+      ],
+      "study": [
+        "library_to_reading_flow",
+        "reading_preferences",
+        "selection_annotation_and_reopen"
+      ],
+      "metadata": {
+        "full_name": "readest/readest",
+        "default_branch": "main",
+        "license": "AGPL-3.0",
+        "stars": 25707,
+        "url": "https://github.com/readest/readest",
+        "pushed_at": "2026-10-28T16:48:19Z"
+      },
+      "not_inferred": [
+        "AutoUI_engine_compatibility",
+        "performance",
+        "all_features_working"
+      ]
+    },
+    {
+      "checked_on": "2026-10-29",
+      "evidence": "A-official-entry-or-existing-source-record",
+      "pixels_captured": false,
+      "live_app_tested": false,
+      "id": "UI-002",
+      "product": "Raycast",
+      "source_class": "commercial_client_reference",
+      "source_scope_note": "完整客户端源码本轮未核实为开源；官方扩展开放源码与核心客户端区分记录。",
+      "source_urls": [
+        "https://www.raycast.com/",
+        "https://manual.raycast.com/",
+        "https://manual.raycast.com/ai/raycast-ai-privacy-security"
+      ],
+      "interface_entries": [
+        {
+          "url": "https://manual.raycast.com/action-panel",
+          "kind": "official_interaction_manual",
+          "status": "text_reviewed"
+        },
+        {
+          "url": "https://manual.raycast.com/file-search",
+          "kind": "official_feature_manual",
+          "status": "page_opened"
+        },
+        {
+          "url": "https://www.raycast.com/_next/image?q=90&url=%2F_next%2Fstatic%2Fimmutable%2Fmedia%2Ffile-search.1h2o4dmp-4j8e.png&w=3840",
+          "kind": "official_product_image",
+          "status": "image_endpoint_resolved_pixels_not_captured"
+        }
+      ],
+      "study": [
+        "search_result_to_primary_action",
+        "contextual_action_panel",
+        "keyboard_discoverability"
+      ],
+      "not_inferred": [
+        "core_implementation",
+        "extension_compatibility_in_AutoOS"
+      ]
+    },
+    {
+      "checked_on": "2026-10-29",
+      "evidence": "A-official-entry-or-existing-source-record",
+      "pixels_captured": false,
+      "live_app_tested": false,
+      "id": "UI-003",
+      "product": "Vicinae",
+      "source_class": "open_source_product",
+      "repo": "vicinaehq/vicinae",
+      "source_urls": [
+        "https://www.vicinae.com/",
+        "https://github.com/vicinaehq/vicinae"
+      ],
+      "interface_entries": [
+        {
+          "url": "https://www.vicinae.com/",
+          "kind": "official_linux_macos_windows_product_images",
+          "status": "image_links_found"
+        }
+      ],
+      "study": [
+        "launcher_surface",
+        "extension_result_and_actions",
+        "linux_integration_candidate"
+      ],
+      "not_inferred": [
+        "all_Raycast_extensions_supported",
+        "actual_Linux_functionality_in_AutoOS"
+      ]
+    },
+    {
+      "checked_on": "2026-10-29",
+      "evidence": "A-official-entry-or-existing-source-record",
+      "pixels_captured": false,
+      "live_app_tested": false,
+      "id": "UI-004",
+      "product": "Dolphin",
+      "source_class": "open_source_product",
+      "repo": "KDE/dolphin",
+      "source_urls": [
+        "https://apps.kde.org/dolphin/",
+        "https://github.com/KDE/dolphin"
+      ],
+      "interface_entries": [
+        {
+          "url": "https://cdn.kde.org/screenshots/dolphin/dolphin.png",
+          "kind": "official_product_screenshot",
+          "status": "image_endpoint_resolved_pixels_not_captured"
+        },
+        {
+          "url": "https://apps.kde.org/dolphin/",
+          "kind": "official_gallery",
+          "status": "gallery_links_found"
+        }
+      ],
+      "study": [
+        "file_navigation_and_selection",
+        "split_view_and_preview",
+        "task_and_failure_flow_to_test"
+      ],
+      "not_inferred": [
+        "reliability_from_screenshot",
+        "measured_performance"
+      ]
+    },
+    {
+      "checked_on": "2026-10-29",
+      "evidence": "A-official-entry-or-existing-source-record",
+      "pixels_captured": false,
+      "live_app_tested": false,
+      "id": "UI-005",
+      "product": "Notion",
+      "source_class": "commercial_service_and_client_reference",
+      "source_scope_note": "按商业产品界面候选收录；未把公开 SDK、API 或演示当作完整产品源码。",
+      "source_urls": [
+        "https://www.notion.com/product"
+      ],
+      "interface_entries": [
+        {
+          "url": "https://www.notion.com/product/demos",
+          "kind": "official_demo_catalog",
+          "status": "catalog_reviewed_individual_tours_not_exercised"
+        }
+      ],
+      "study": [
+        "editor_information_architecture",
+        "research_and_capture_flow",
+        "progressive_disclosure"
+      ],
+      "not_inferred": [
+        "internal_data_model",
+        "offline_durability",
+        "implementation_stack"
+      ]
+    },
+    {
+      "checked_on": "2026-10-29",
+      "evidence": "A-official-entry-or-existing-source-record",
+      "pixels_captured": false,
+      "live_app_tested": false,
+      "id": "UI-006",
+      "product": "Obsidian",
+      "source_class": "commercial_client_reference",
+      "source_scope_note": "本轮核对公开产品与帮助入口，核心源码/许可未在本轮重审；社区插件/API 的公开性单列。",
+      "source_urls": [
+        "https://obsidian.md/",
+        "https://obsidian.md/about"
+      ],
+      "interface_entries": [
+        {
+          "url": "https://obsidian.md/",
+          "kind": "official_rendered_product_examples",
+          "status": "page_reviewed_no_live_app_trial"
+        }
+      ],
+      "study": [
+        "local_file_knowledge_flow",
+        "link_navigation",
+        "sidebars_and_editor_context"
+      ],
+      "not_inferred": [
+        "core_source_openness_from_plugins",
+        "performance",
+        "full_data_roundtrip"
+      ]
+    },
+    {
+      "checked_on": "2026-10-29",
+      "evidence": "A-official-entry-or-existing-source-record",
+      "pixels_captured": false,
+      "live_app_tested": false,
+      "id": "UI-007",
+      "product": "Apple Books",
+      "source_class": "proprietary_product_reference",
+      "source_urls": [
+        "https://www.apple.com/apple-books/"
+      ],
+      "interface_entries": [
+        {
+          "url": "https://www.apple.com/apple-books/",
+          "kind": "official_product_page",
+          "status": "page_reviewed_individual_screen_capture_pending"
+        }
+      ],
+      "study": [
+        "reading_focus",
+        "library_entry_and_progress",
+        "reading_preferences_to_verify"
+      ],
+      "not_inferred": [
+        "ebook_store_or_DRM_access",
+        "underlying_reader_implementation"
+      ]
+    },
+    {
+      "checked_on": "2026-10-22",
+      "evidence": "A-official-entry-or-existing-source-record",
+      "pixels_captured": false,
+      "live_app_tested": false,
+      "id": "UI-008",
+      "product": "Strata",
+      "source_class": "open_source_product",
+      "repo": "lgse/strata",
+      "source_urls": [
+        "https://github.com/lgse/strata"
+      ],
+      "interface_entries": [
+        {
+          "url": "https://github.com/lgse/strata",
+          "kind": "existing_research_repo_entry",
+          "status": "reuse_2026_10_22_source_sample_no_new_trial"
+        }
+      ],
+      "study": [
+        "preview_and_search_services",
+        "job_state_and_feedback"
+      ],
+      "not_inferred": [
+        "current_HEAD_matches_prior_sample",
+        "best_file_manager_ranking"
+      ]
+    },
+    {
+      "checked_on": "2026-10-22",
+      "evidence": "A-official-entry-or-existing-source-record",
+      "pixels_captured": false,
+      "live_app_tested": false,
+      "id": "UI-009",
+      "product": "Flow Launcher",
+      "source_class": "open_source_product",
+      "repo": "Flow-Launcher/Flow.Launcher",
+      "source_urls": [
+        "https://github.com/Flow-Launcher/Flow.Launcher"
+      ],
+      "interface_entries": [
+        {
+          "url": "https://github.com/Flow-Launcher/Flow.Launcher",
+          "kind": "existing_research_repo_entry",
+          "status": "reuse_2026_10_22_readme_no_new_trial"
+        }
+      ],
+      "study": [
+        "provider_structure",
+        "query_and_result_flow"
+      ],
+      "not_inferred": [
+        "Windows_host_model_works_on_Linux"
+      ]
+    }
+  ],
+  "related": {
+    "strategy": "productization-sequence.md",
+    "historical_sources": "sources.json",
+    "method": "methodology.md"
+  },
+  "capture_attempt": {
+    "surface": "in_app_browser",
+    "result": "navigation_timeout_no_capture",
+    "effect": "No screenshot or runtime conclusions recorded"
+  }
+}

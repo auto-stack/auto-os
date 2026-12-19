@@ -1,5 +1,7 @@
 # AutoOS 应用通信与 AutoAI 调用协议（v0.6 RFC）
 
+> 2026-10-16：F0/F1的首个Windows本地profile已细化为[Design02](../02-local-app-communication-f01.md)与[AutoOS PLAN-049 r1](../../plans/archived/049-local-communication-f01.md)。Rust、独立broker/provider/caller、capture收件箱及持久回执为本次拟议范围；本轮只起草，未实现。下文完整平台范围不自动加入该计划。
+
 状态：Draft RFC；日期：2026-10-04。用户已确认系统级应用通信/AI互调是v0.6重点。本文推荐技术分层，尚未冻结名称、wire格式、语言语法或具体后端；不宣称实现，不占用未同步的全局计划号。
 
 ## 1. 用户目标与现状证据

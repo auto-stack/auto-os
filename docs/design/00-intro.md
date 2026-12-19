@@ -9,8 +9,15 @@
 
 | 编号 | 文档 | 主题 | 状态 |
 |---|---|---|---|
+| 11 | [ACS · AutoOS 系统能力体系](11-autoos-capability-system.md) | OS Service、Brick 与 APE 分工，[v0.6 能力清单与建设路线](../roadmaps/autoos-capability-system.md#v06-acs)，[官网与本机目录](11-autoos-capability-system.md#capability-directory) | r5 · v0.6 范围提案，2026-12-13 |
+| 10 | [AGE × AutoUI 生产融合、桌面共享合成与 WebGPU 跨仓路线](10-v0.6-age-autoui-desktop-web-roadmap.md) | Track A（生产 UI+2D/3D 视口融合）、Track B（PLAN-075 桌面共享合成 + AGE 接入）、Track C（WebGPU-first + WASM 闭环 + A2Vue）及四项冻结裁定 D-01～D-04 | target-state r1，2026-12-10，L2 定案，未取新 Plan 号 |
 | 08 | [Autonix 默认软件与 Install 接入](08-software-installation.md) | [Autonix 发行路线](../roadmaps/autonix-software-install.md) · [AutoMan 安装产品](../../../auto-man/docs/design/auto-install-product.md) | 发行基线由 AutoOS PLAN-088 跟踪 |
+| 06 | [AutoOS 低功耗设备与内核路线](06-low-power-devices-and-kernel-roadmap.md) | Aunix 设备发行、Wayland／RQHost 图层直出、嵌入式图形和自研内核演进 | 目标设计 r1，2026-11-24，长期规划 |
+| 05 | [AutoIME Windows 版详细设计](05-autoime-windows.md) | 独立仓迁移指针（正本已迁至 `auto-input`，本仓保留历史归档入口） | 已按 [PLAN-079](../plans/archived/079-auto-input-repository-migration.md) 迁出 |
+| 04 | [RQHost三形态与Linux compositor](04-rqhost-platform-and-compositor.md) | 共享精确重放、双Host装配；Linux客户端与系统合成器分层、ACE/AGE未来接缝 | target-state r2；OS063草案r3，含多App性能合同，未实施 |
 | 01 | [stage-b-desktop-migration.md](01-stage-b-desktop-migration.md) | Stage B 桌面域搬迁（auto-lang → auto-os）定案：资产/留架/委托/清障/裁定/验证/拆解 | 定案 2026-09-07（Plan 584）；同日二次裁定修订：shell 四件随迁（新增 §4-P7 路径化批次） |
+| 02 | [local-app-communication-f01](02-local-app-communication-f01.md) | 本地broker/独立文本捕获服务；F0/F1架构、wire、身份、持久回执、资源与拆分边界 | Draft 2026-10-16；[AutoOS PLAN-049 r1](../plans/archived/049-local-communication-f01.md)，未实施 |
+| 03 | [全产品主题推广](03-product-theme-rollout.md) | apps.manifest 28实际入口盘点、056–061六完整产品批次、036/055/054与教学线边界 | target-state r1，2026-11-03；仅规划，暂不实施 |
 
 ## v0.6 新方向 RFC（尚未冻结）
 
@@ -22,6 +29,12 @@
 | 桌面组织演进 | [DeskBox 参考分析](strategy/desktop-organization-deskbox-reference.md) | 参考分析+用户裁定 2026-10-15：桌面=app 入口组织面+资料盒子（背书实际目录）；功能细化暂缓，待桌面整理窗口按文启动 plan |
 
 本轮没有分配不可见主力机的全局Plan编号；本文注册提案，不修改既有current-state Specs。
+
+## 待立项功能
+
+| 功能 | 设计 | 顺序 |
+|---|---|---|
+| 系统级表情包 | [表情包 Brick](09-sticker-featurepack.md) | AutoInput 先交付基础 Emoji，之后再立项实现共享动图库、聊天框联想和富内容交接。 |
 
 ## 操作约定
 

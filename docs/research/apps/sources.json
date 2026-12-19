@@ -4,6 +4,13 @@
   "checked_on": "2026-10-22",
   "base_auto_os_head": "2b210066ef6855a5f584b118a020015b4146a3d7",
   "scope": "公开元数据、README、少量源码/许可抽样；未运行竞品、未测性能，不等于采用或发布合规结论。基线含已有未提交设计/Plan 文档，已保留；不是 clean HEAD 内容快照。",
+  "follow_up_indexes": [
+    {
+      "checked_on": "2026-10-29",
+      "path": "interface-evidence.json",
+      "scope": "官方界面/手册/演示入口补充，原62仓记录未全部重审；无新增竞品实测C"
+    }
+  ],
   "records": [
     {
       "id": "GH-001",
