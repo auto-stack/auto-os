@@ -219,6 +219,11 @@ K 受环境阻断，§5.1 所需补工具授权待答复。无盘、Nix 求值�
 - 三轮均 aarch64、Linux 6.18.57、系统 `/nix/store/y2gx0cb00i1gnl9wxaji5hvalwc7mvqg-nixos-system-spark-probe-26.05.19800101.dirty`，镜像为受控 path flake，版本尾缀来自锁的时间与 path 输入，非读入脏检出。boot ID 分别以 8b861eae、9a91aa87、eff06034 开头。串口用户态 6.230398/6.856837/7.166985 s，含正常关机 7.718260/8.383108/8.603731 s，观测峰值 RSS 818664/821100/813740 KiB。qcow2 分配 7081984/8458240/7081984 B，上轮标记为空、首轮随机串 f60205f6ae48ab233f29d934、空。父盘路径、格式、容量已查，前后摘要相同。N 层通过。
 - `$P/nix-counter-01` 的 sparkCosmic、sparkBranding、sparkCatalog、sparkInput 各 `config.system.build.toplevel.drvPath` 求值均为 0，用时 8.00/6.23/6.04/5.94 s。仅首项列为本轮桌面运行对象，后三项仅证求值。COSMIC、greeter、graphics、nix-ld、PipeWire support32Bit 真，SSH、autologin、VMware 假。同锁 pipewire.nix 第 48 行对实际 32 位插件另有 isx86_64 条件。无须修改。flake show 0.34 s、属性核验 0.94 s。cosmic dry-run 12.42 s，154 项待建、515 路径待取，2169.11 MiB 下载、5553.36 MiB 展开。与 OS-100 错峰。实施 `0104769` 为桌面另设本轮私有 console.sock，避免与生命周期客户端竞争。根挂载和 console 定向用例退出 0，0.001 s、整命令 0.15 s。
 
+### 2026-12-20 · work · T-06 桌面成品已构建，待启动
+
+- 等待 OS-100、语言仓任务约 139 s 后，01:22:09 在无并发构建的空档启动 `nix build --no-link --print-out-paths --no-write-lock-file path:$P/nix-counter-01#packages.aarch64-linux.cosmic`，343.54 s、退出 0，唯一输出 `/nix/store/1930j5szwzw2zsbza4z8iwa5pril1qhw-os103-cosmic`。NixOS 闭包较最小系统从 593 路径、1,549,441,768 NAR B 到 1191 路径、7,493,626,848 NAR B（nix path-info -r --json，0.100457/0.093264 s）。COSMIC comp/greeter/session 1.2.0、Mesa 26.1.8、nix-ld 2.0.6 和 Counter 均在闭包。Counter 与交件逐字节相同。Image 与最小包相同，initrd SHA-256 `4924d3f64fd474a2be52aba8578c67f18499d1c67ee4dea20b5995f887b74f6f`，root.raw 11,040,358,400 B，SHA-256 `d5dcadc12e3833b8a220b239644765df39ab2099707a2632dc1fe3bfedce2206`。
+- `8165e4ae26165f8ba0323f51803f9fe186fb6953` 新增 `scripts/arm64_private.sh` 和指南。私有工具 check、无盘 kvm、originalTarget 求值 0.21/0.13/0.71 s，均退出 0，第二次实际 KVM 证实加速。越界 F 和复用 check 目录分别退出 1/2。24 个 APT 包复验 SHA-512 0.05 s，指南 8 段 Bash 语法 0.011603 s。已构建的两个 path flake 使用原始提交 87162c6。新提交只变更运行侧和文档，`git diff --exit-code 87162c6..HEAD -- experiments/aunix-arm64 scripts/prepare_arm64_guest.py` 通过，另从发行和实验提交逐项重算 35/36 个文件及实际 ELF，0.172459/0.414051 s，无差异。更换实施提交重新导出时 source.json 记录会变化，按新摘要重新绑定。
+
 ## 10. 待澄清事项
 
 发行仓缺同版输入交发行责任人，管理员与软件源授权交环境负责人，桌面窗口与其他重负载错峰。正式移植、ISO、硬件透传、替换或删除原虚拟机均超出本次范围。x64 发行仍由 Mx-A 在 Windows VMware 内验收。
