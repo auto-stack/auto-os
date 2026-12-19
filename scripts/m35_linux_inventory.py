@@ -14,6 +14,8 @@ MANIFEST = "apps.manifest"
 MODULES = ".gitmodules"
 C01 = "docs/specs/release/m3-release-app-scope.md"
 IMPORTS = "docs/reports/v0.6-app-import.json"
+CLONES = "docs/design/strategy/app-development-clones.md"
+WIN_AUDIT = "docs/reports/plan-095-a2r-audit.md"
 SHARED = ("host/desktop/src/ace_host.rs", "host/desktop/src/linux_pkg.rs",
           "host/desktop/src/main.rs", "Cargo.lock")
 EXTERNAL = {"../auto-musk/front/ace", "../auto-down/jade-garden/front/ace", "../jade-edit"}
@@ -113,7 +115,7 @@ def read_inputs(root, rev):
     require(git(root, "ls-tree", rev, "apps") == git(root, "ls-tree", "HEAD", "apps"),
             "frozen app tree differs from HEAD")
     files = {}
-    for name in (MANIFEST, MODULES, C01, IMPORTS, *SHARED):
+    for name in (MANIFEST, MODULES, C01, IMPORTS, CLONES, WIN_AUDIT, *SHARED):
         raw = git(root, "show", f"{rev}:{name}")
         require(plain(root, name).read_bytes().replace(b"\r\n", b"\n") == raw.replace(b"\r\n", b"\n"),
                 f"unfrozen input {name}")
@@ -169,7 +171,8 @@ def parse_manifest(raw):
                 f"port collision for {key}")
         used_ports.update(ports)
         if "daemon" in item:
-            require(item["daemon"]["port"] in ports, f"undeclared daemon port for {key}")
+            port = item["daemon"]["port"]
+            require(type(port) is int and port in ports, f"undeclared daemon port for {key}")
     return apps
 
 
@@ -207,6 +210,8 @@ def project(base, subdir, revision, owner=None):
     """Identify only the committed pac and registry entry, never claim buildability."""
     if owner:
         if not plain(base, ".git").exists():
+            if plain(base, subdir + "/pac.at" if subdir else "pac.at").is_file():
+                return {"state": "未核仓根"}
             return {"state": "未检出"}
         require(Path(git(base, "rev-parse", "--show-toplevel").decode().strip()) == base,
                 f"wrong Git root for {owner}")
@@ -255,28 +260,51 @@ def sources(root, rev, item, pins):
     state = container["state"]
     if container.get("version", pin) != pin:
         state = "错 pin"
-    if sibling["state"] != "未检出" and (sibling.get("version") != pin or
-            (container["state"] != "未检出" and sibling != container)):
+    conflict = container["state"] != "未检出" and sibling != container
+    if sibling["state"] != "未检出" and (sibling.get("version") != pin or conflict):
         state = "来源冲突"
     return {"owner": owner, "state": state, "pin": pin, "gitlink": str(module),
             "container": container, "sibling": sibling, "route": "登记" if tail else "容器优先"}
 
 
-def discover(root, apps, pins, imports):
+def windows_history(text):
+    """Index OS-095 by source identity. A historical frame is never a current PASS."""
+    pins = decode(text.split("```json", 1)[1].split("```", 1)[0])
+    rows = unique((k, (sha, outcome)) for k, sha, outcome in re.findall(
+        r"^\| ([a-z0-9-]+) \| `([a-f0-9]{12})` \| ([^|]+) \|", text, re.M))
+    records = {}
+    for pin in pins:
+        key = pin["id"]
+        prefix, outcome = rows[key]
+        require(key not in records and SHA.fullmatch(pin["commit"]) and pin["commit"].startswith(prefix),
+                "inconsistent OS-095 revision")
+        records[key] = {"reference": WIN_AUDIT, "source": pin["commit"], "action": "A2R 首帧",
+                        "process": "ui-desktop.exe", "result": outcome}
+    require(records.keys() == rows.keys(), "missing OS-095 result")
+    return records
+
+
+def discover(root, apps, pins, imports, clones):
     known = {a["repo"].split("/")[1] for a in apps.values()}
     found = {p.split("/")[1] for p in pins}
     for folder in plain(root, "apps").iterdir():
         if folder.name not in known and folder.name not in ("common", "autostack"):
-            if plain(root, f"apps/{folder.name}/pac.at").is_file():
+            if any(plain(root, f"apps/{folder.name}/{name}").is_file()
+                   for name in ("pac.at", "app/pac.at", "auto/pac.at")):
                 found.add(folder.name)
     imported = {a["name"] for a in imports["apps"] + imports["existingSubmodules"]}
+    require(all(KEY.fullmatch(name) for name in imported), "invalid historical repository name")
+    # Read the names only. Historical paths never authorize opening a checkout.
+    owners = set(re.findall(r"^\| [^|]+ \| `D:/autostack/([a-z0-9-]+)(?:/|`)", clones, re.M))
+    require({"auto-edit", "auto-shell", "auto-kanban"} <= owners, "unknown clone list format")
     return {
+        "ecosystem_candidates": sorted(owners - known - {"auto-kanban", "auto-os"}),
         "unregistered": sorted(found - known),
         "import_only": sorted(imported - known),
         "retired": {"auto-kanban": "OS-092 → 013-todo"},
         "samples": ["auto-ui/examples/ui/002-counter", "ace-node-counter"],
         "historical_example": "auto-ui/examples/ui/015-notes",
-        "system": "C01 §1.5 · OS-088 保留 COSMIC 等系统软件",
+        "system": "C01 §1 第 5 项 · OS-088 保留 COSMIC 等系统软件",
     }
 
 
@@ -307,12 +335,16 @@ def entry(item, src, category):
     result = {k: item[k] for k in ("id", "repo", "kind", "launch", "status", "ports")}
     daemon = item.get("daemon")
     # Never copy credentials, environment contents, private paths or command lines.
+    build_method = "按应用复核可用后端和窗口"
+    if item["launch"] == "native":
+        build_method = "原生进程专项"
+    elif batch == "首发":
+        build_method = "AV 开发、A2R 安装及独立窗/RQ"
     result.update(
         product_id=ALIASES.get(key, key), source=src, c01=category,
         manifest_sha256=digest(encode(item)), daemon_port=daemon["port"] if daemon else None,
         batch=batch, dependencies=dependencies, check=action,
-        build="原生进程专项" if item["launch"] == "native" else
-              "AV 开发、A2R 安装及独立窗/RQ" if batch == "首发" else "按应用复核可用后端和窗口",
+        build=build_method,
         owner=src["owner"], next_plan="S5b 待立",
         next_step=("核暂停原因" if item["status"] != "active" else
                    "核服务和构建条件" if src["state"] == "已核入口" else "补齐并核对登记源码"),
@@ -334,7 +366,8 @@ def build(root, rev):
             f"unreviewed C01 change: removed={missing} added={added} moved={moved}")
     require(set(CHECKS) == apps.keys(), "incomplete S5b consumer mapping")
     report = decode(files[IMPORTS])
-    discovery = discover(root, apps, pins, report)
+    discovery = discover(root, apps, pins, report, files[CLONES].decode())
+    old_frames = windows_history(files[WIN_AUDIT].decode())
     historical = unique((a["name"], a) for a in report["apps"] + report["existingSubmodules"])
     docs = {}
     products = defaultdict(list)
@@ -345,6 +378,8 @@ def build(root, rev):
             require(previous.get("id", key) == key, f"historical id mismatch {key}")
             require(SHA.fullmatch(previous["commit"]), "bad import version")
             row["import_revision"] = previous["commit"]
+        if key in old_frames:
+            row["evidence"]["windows_native"]["history"] = old_frames[key]
         docs[key] = row
         products[row["product_id"]].append(key)
     counts = {
@@ -418,10 +453,19 @@ def render(doc):
         for r in rows:
             lines.append(f"- **{r['id']}**　{r['dependencies']}。{r['check']}。")
     notes = doc["history"]["015-notes"]
+    frames = [r["evidence"]["windows_native"]["history"] for r in doc["entries"].values()
+              if "history" in r["evidence"]["windows_native"]]
+    passed = sum(f["result"] == "通过" for f in frames)
     exclusions = doc["discovery"]
     lines.extend([
         "", "## 历史证据与范围", "",
-        f"- {notes['record']}，`{notes['source'][:10]}`，{notes['target']}。{notes['observed']}。"
+        f"- [OS-095](plan-095-a2r-audit.md) 旧 Windows A2R 冷启动共 {len(frames)} 项，"
+        f"{passed} 项见首帧，{len(frames) - passed} 项未见首帧。"
+        "[OS-096](plan-096-delivery.md) 后续有安装与业务补验。"
+        "[Lang-1324](../../../auto-lang/docs/reports/plan-1324-delivery.md) 的 Windows v12 已复核"
+        " 29 个登记入口的启动和退出，版本、动作与本期分别记账。",
+        "- [UI-276](../../../auto-ui/docs/plans/archive/276-m35-spark-notes-a2r-package-and-os-launch.md)"
+        f" · {notes['record']}，`{notes['source'][:10]}`，{notes['target']}。{notes['observed']}。"
         f"{notes['pending']}。C01 记录的 Windows 用例按原版本保留。",
         "- 首发核 AV 开发、A2R 安装和独立窗/RQ。其余逐项确认后端与窗口，auto-scape 单验原生进程。"
         "变更应用版本、服务、工具链、ABI 或安装候选时重验受影响入口。",
@@ -429,8 +473,10 @@ def render(doc):
         + " 单列。" + exclusions["system"] + "。",
         "- 仅历史导入可见的仓为 " + ("、".join(exclusions["import_only"]) or "无")
         + "。auto-kanban 已由 OS-092 退役，013-todo 承接。",
-        "- 应用目录或 gitlink 中的未登记候选为 " + ("、".join(exclusions["unregistered"]) or "无")
-        + "。候选交 OS 负责人确认后再改登记。",
+        "- [开发仓清单](../design/strategy/app-development-clones.md) 另列 "
+        + "、".join(exclusions["ecosystem_candidates"]) + "。AutoEdit 与 Jade Edit 分开，"
+        "由产品仓和 OS 负责人确认 Linux 入口与是否登记。应用目录与 gitlink 另发现的未登记候选为"
+        + ("、".join(exclusions["unregistered"]) or "零") + "。",
         "", "## 可复算输入", "",
         f"对应 C01 原登记 `{baseline['revision']}`。本次输入摘要按 Git 原始字节计算。", "",
     ])
@@ -443,20 +489,29 @@ def outputs(doc):
             "m35-linux-product-inventory.md": render(doc)}
 
 
+def identity(row):
+    if row is None:
+        return None
+    return {"product_id": row["product_id"], "repo": row["repo"], "pin": row["source"].get("pin"),
+            "status": row["status"], "owner": row["owner"]}
+
+
 def compare(before, after):
     old, new = before["entries"], after["entries"]
     changes = {}
     for key in sorted(old.keys() | new.keys()):
         if old.get(key) != new.get(key):
-            changes[key] = {"old": old.get(key, {}).get("product_id"),
-                            "new": new.get(key, {}).get("product_id"),
-                            "owner": (new.get(key) or old[key])["owner"]}
+            old_row, new_row = old.get(key, {}), new.get(key, {})
+            changes[key] = {"old": identity(old.get(key)), "new": identity(new.get(key)),
+                            "fields": sorted(k for k in old_row.keys() | new_row.keys()
+                                             if old_row.get(k) != new_row.get(k))}
     tools = [name for name in SHARED
              if before["inputs"]["sha256"][name] != after["inputs"]["sha256"][name]]
     return {
         "changed_entries": changes, "shared_changes": tools,
         "recheck": sorted(old.keys() | new.keys()) if tools else sorted(changes),
         "discovery_changed": before["discovery"] != after["discovery"],
+        "c01_changed": before["baseline"] != after["baseline"],
         "counts": [before["counts"], after["counts"]],
     }
 

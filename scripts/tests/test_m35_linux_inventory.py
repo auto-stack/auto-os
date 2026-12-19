@@ -52,7 +52,8 @@ class Inventory(unittest.TestCase):
         self.root = self.work / "auto-os"
         self.root.mkdir()
         git(self.root, "init", "-q")
-        for name in (inventory.MANIFEST, inventory.MODULES, inventory.IMPORTS, *inventory.SHARED,
+        for name in (inventory.MANIFEST, inventory.MODULES, inventory.IMPORTS,
+                     inventory.CLONES, inventory.WIN_AUDIT, *inventory.SHARED,
                      "apps/auto-syslog/pac.at", "apps/auto-syslog/src/front/app.at"):
             write(self.root / name, (SOURCE / name).read_bytes())
         self.manifest = self.root / inventory.MANIFEST
@@ -93,7 +94,12 @@ class Inventory(unittest.TestCase):
         self.assertEqual(rows["jade-edit"]["c01"], "C08")
         self.assertEqual(rows["020-music-player"]["c01"], "C10")
         self.assertEqual(data["discovery"]["import_only"], ["auto-kanban"])
+        self.assertEqual(data["discovery"]["ecosystem_candidates"], ["auto-edit", "auto-shell"])
         self.assertNotIn("counter", rows)
+        windows = rows["011-calculator"]["evidence"]["windows_native"]
+        self.assertEqual(windows["history"]["result"], "通过")
+        self.assertEqual(windows["stages"]["launch"], "未验")
+        self.assertEqual(rows["011-calculator"]["evidence"]["spark_native"]["stages"]["launch"], "未验")
         self.assertNotIn("credential", inventory.encode(data).decode())
         self.assertEqual({i for items in data["products"].values() for i in items}, set(rows))
 
@@ -153,6 +159,20 @@ class Inventory(unittest.TestCase):
                             for row in data["entries"][key]["evidence"].values()
                             for state in row["stages"].values()))
 
+    def test_missing_version_paused_and_untrusted_history(self):
+        write(self.root / "apps/auto-calc/pac.at", "name: ghost")
+        self.assertEqual(self.build()["entries"]["011-calculator"]["source"]["state"], "未核仓根")
+        self.apps[0]["status"] = "paused"
+        write(self.manifest, inventory.encode({"apps": self.apps}))
+        commit(self.root, inventory.MANIFEST)
+        paused = self.build()["entries"]["auto-musk"]
+        self.assertEqual(paused["next_step"], "核暂停原因")
+        history = self.root / inventory.WIN_AUDIT
+        write(history, history.read_text().replace("`685888623f67`", "`000000000000`"))
+        commit(self.root, inventory.WIN_AUDIT)
+        with self.assertRaisesRegex(ValueError, "inconsistent OS-095 revision"):
+            self.build()
+
     def test_rebuild_relocate_and_diff(self):
         one, two = self.work / "first", self.work / "second"
         self.cli("build", "--root", self.root, "--out", one)
@@ -168,6 +188,9 @@ class Inventory(unittest.TestCase):
         self.cli("build", "--root", self.root, "--out", three)
         diff = json.loads(self.cli("diff", "--before", one, "--after", three))
         self.assertEqual(diff["recheck"], ["011-calculator"])
+        change = diff["changed_entries"]["011-calculator"]
+        self.assertEqual(change["new"]["pin"], "1" * 40)
+        self.assertIn("source", change["fields"])
         write(self.root / inventory.SHARED[0], "changed")
         commit(self.root, inventory.SHARED[0])
         diff = inventory.compare(json.loads((three / "inventory.json").read_bytes()), self.build())
