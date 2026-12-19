@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-101
-status: execution_done
+status: reviewed
 feature_name: M3.5 S5a · Linux 应用入口、产品去重与逐仓迁移清单
 author: [Codex]
 created_at: 2026-12-19
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: [docs/specs/release/m35-linux-product-inventory.md]
 touched_goals: []
 affects: [auto-os, apps, release]
-current_step: 7
+current_step: 8
 total_steps: 9
 ---
 
@@ -159,7 +159,7 @@ python3 -B scripts/m35_linux_inventory.py diff --before "$P/run1" --after "$P/ru
 - [x] T-05 · work · S 接 T-04，补验证和差异模式、重复构建及单变异测试。V-04、05，AC-03、04。
 - [x] T-06 · work · S 接 T-02、05，逐行核独立投影与生成器输出，先五款再补所有产品的责任、证据和重验入口，构造 SSH、Weston 与 ARM64 来宾冒签反控，登记 W3a、W3b。V-05、06，AC-04、05。
 - [x] T-07 · work · S 接 T-06，形成正式报告和 S5b 分派，S 用首发及非首发抽样演练接手。V-06，AC-05。
-- [ ] T-08 · review · 独立复核 T-01～07，从清单另算产品和首发，重放变异并检查未验项和 SD。V-01～06，AC-06。
+- [x] T-08 · review · 独立复核 T-01～07，从清单另算产品和首发，重放变异并检查未验项和 SD。V-01～06，AC-06。
 - [ ] T-09 · merge · 接 T-08，按冻结提交重建与对账，核仓库边界、文档及采用入口，归档并清理本案材料。AC-07。
 
 ## 9. 复审记录
@@ -210,6 +210,10 @@ Spark Codex 依用户四案并行分工单写。主检出 `main`、专树 `~/.co
 | OS101-win-r01 | UI-278 · Windows 原生 | 同版 Git 对照、目录大小写、登记与实际入口、独立仓和组合差额。拒绝把历史超集填成本期通过 |
 | OS101-cli-r01 | OS-102 V-09 · Aunix x64 非图形 | 逐项核来源、包、ELF、CLI 和依赖拒绝。SSH 可达、ARM 或错件不计实跑 |
 | OS101-gui-r01 | OS-102 V-07 · Aunix x64 Wayland | 接 S5b 真实应用交互、进程、安装与恢复，首发按报告业务预期。拒绝 Counter 代产品、Weston 代来宾、H3 代 H4 |
+
+### 2026-12-19 · stage: review · r4 · T-08 · outcome: pass
+
+[正式复审](../reviews/plan-101-review.md) 文档提交 `17c648bee9b4c8bced1560344378aa6f7509c26f`，reviewed_commit `ed42e3a43691dea1ab37987e4c907473eb121a06`，复审时冻结实施写入。AC-01～06 通过。独立 git show、jq、awk、cmp 逐行核来源、别名、首发、25 个 pin 和六组环境 0.032s，单独重跑证据伪造 1 项 1.089s、整命令 1.145s，均 exit 0。SD-01 新增，原文档未替代，未新增目标 ID。复审与实施同会话，未另派复审者。交 T-09 核 AC-07。
 
 ## 10. 待澄清事项
 
