@@ -849,6 +849,13 @@ pub fn prepare_launch_command(
     cmd.env("AUTO_OS_ELF_SHA256", &plan.manifest.elf_sha256);
     cmd.env("AUTO_OS_APP_CONFIG_DIR", &plan.config_dir);
     cmd.env("AUTO_OS_APP_DATA_DIR", &plan.data_dir);
+    // The merged Notes backend reads NOTES_DATA_DIR before APPDATA/XDG.
+    // Both the registry id and the X4 package id use the same C01 leaf.
+    if matches!(plan.app_id.as_str(), "notes" | "015-notes")
+        && std::env::var_os("NOTES_DATA_DIR").is_none_or(|dir| dir.is_empty())
+    {
+        cmd.env("NOTES_DATA_DIR", &plan.data_dir);
+    }
     cmd.stdin(Stdio::inherit());
     cmd.stdout(Stdio::inherit());
     cmd.stderr(Stdio::inherit());

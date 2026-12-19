@@ -1210,8 +1210,46 @@ mod tests {
     }
 
     #[test]
+    fn p100_linux_pkg_notes_uses_xdg_unless_overridden() {
+        let dir = scratch("p100-notes");
+        let data = dir.join("data");
+        let config = dir.join("config");
+        let custom = dir.join("override");
+        for (app, supplied, expected) in [
+            ("notes", None, Some(data.join("autoos/notes"))),
+            ("015-notes", Some("".as_ref()), Some(data.join("autoos/notes"))),
+            ("notes", Some(custom.as_os_str()), None),
+            ("counter", None, None),
+        ] {
+            let _guard = EnvGuard::acquire(&[
+                ("XDG_DATA_HOME", Some(data.as_os_str())),
+                ("XDG_CONFIG_HOME", Some(config.as_os_str())),
+                ("NOTES_DATA_DIR", supplied),
+            ]);
+            let pkg = dir.join(app);
+            let release = dir.join(format!("{app}.release.json"));
+            write_synthetic_pkg(&pkg, &release, app, &[]);
+            let cfg = crate::linux_pkg::parse_launch_cli(&[
+                "ui-desktop".into(),
+                format!("--launch-installed={app}"),
+                format!("--packages-root={}", pkg.display()),
+                format!("--release-manifest={}", release.display()),
+            ])
+            .unwrap();
+            let plan = crate::linux_pkg::resolve_and_verify(&cfg).unwrap();
+            let cmd = crate::linux_pkg::prepare_launch_command(&plan, &[]).unwrap();
+            // A non-empty caller override must be inherited without replacement.
+            let setting = cmd.get_envs().find(|(key, _)| *key == "NOTES_DATA_DIR");
+            assert_eq!(setting.map(|(_, val)| PathBuf::from(val.unwrap())), expected);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn p099_linux_pkg_matches_real_b03_counter_and_all_10_mutations() {
-        let b03_root = PathBuf::from("D:/autostack/plan-artifacts/plan-251/auto-ui");
+        let b03_root = std::env::var_os("AUTO_OS_PLAN099_B03_ROOT")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("D:/autostack/plan-artifacts/plan-251/auto-ui"));
         if !b03_root.join("out/counter").is_dir() {
             if std::env::var_os("AUTO_OS_PLAN099_REQUIRE_B03").is_some() {
                 panic!("missing B03 real artifacts under {}", b03_root.display());
