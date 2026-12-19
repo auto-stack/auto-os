@@ -10,7 +10,7 @@ supersedes_spec_components: [docs/specs/release/linux-app-launch.md]
 new_spec_components: [docs/specs/release/m35-desktop-adoption.md]
 touched_goals: []
 affects: [auto-os, release, shell]
-current_step: 3
+current_step: 4
 total_steps: 10
 ---
 
@@ -140,7 +140,7 @@ T-03 拟加 `scripts/tests/test_m35_release_candidate.py` 核候选索引及变�
 - [x] T-01 · work · W 独立开始，核发行仓、D01/D02、B05、Nix 目标和 Aunix 可用窗口，交 H1。V-01、06，AC-01、05。
 - [x] T-02 · work · S 与 T-01 并行，按 X4 的两份原计划复建 A/B、列工具和产品身份、实际服务及准备成本，交 H2 草案。V-01，AC-01。
 - [x] T-03 · work · S 接 T-01、02，登记正式 H2，接入 B05 预检、实际输入变异和兼容控制，W 复核。V-01、03，AC-01、03。S 已登记 [H2](#h2-spark)，[W 独立复核通过](#h2-windows)。
-- [ ] T-04 · work · W 接 H1、H2，按 §5.2 写或复用发行包入口，V 构建和复核最终依赖，交 H3。V-02，AC-02。
+- [x] T-04 · work · W 接 H1、H2，按 §5.2 写或复用发行包入口，V 构建和复核最终依赖，交 [W/V H3](#h3-windows)。V-02，AC-02。
 - [ ] T-05 · work · S/V 接 T-04，核 B05 安装态准入与非图形错误拒绝。V-02、03，AC-02、03。
 - [ ] T-06 · work · S 接 T-05，W 独立复算八个入口与变异，交 OS-102 预期和测试数据重建方法。V-04，AC-03。
 - [ ] T-07 · work · S/V 接 T-05，在隔离副本实测非图形切换，W 核保旧和恢复。V-05，AC-04。
@@ -279,6 +279,57 @@ S 保留 `plan-100-dev` 及五个同组只读依赖、P 与未决交接。恢复
 | `python -B faults.py`，独立 B 副本，逐次复原 | 退出 0，准备 0.187157，总 2.987982。前后阳性 rc0 0.388332/0.356039。删 provider、换 A release、Notes ELF machine=183、旧示例源摘要、重复 app_id、包内菜单指向桌面均由 check 在文件集或摘要处拒绝 rc1，0.079123/0.363722/0.385565/0.343144/0.380202/0.346635。B05 细分语义另在 V 验 |
 
 独立核 `015-notes` 对应包 `notes`，两应用 services=[]。Notes 源和 ELF 有 Rust 合并后端、SQLite、inbox.db，未依赖注册的 notes-service:17819 / notes.fpack/1。B05 保留非空 NOTES_DATA_DIR，缺或空则两种 ID 均注入 XDG_DATA_HOME/autoos/notes，避免直接运行时的 APPDATA 或 auto-notes/data 回落。normal/checked-av、AutoMan core、ui-desktop 对照 S 表。ui980 的 so、a、stamp 各代与 UI-266 同，a 各 337 个 x64 ET_REL。X1、X2 按 UI-264/275 核历史来源与摘要，主机工具、SDK 和生成锁本体未随 H2，未重新构建。以上静态操作无合批等待，发现和清理未单计，无新增产品测试。保留 OS102-APP-LINKS、H3 安装态及 H4 待验。
+
+<a id="h3-windows"></a>
+
+### 2026-12-20 · stage: work · r4 · W/V H3 · T-04 完成
+
+**V-02 通过，W/V 已交非图形候选，下一步 S 接 T-05～08。** S 仍独占 AutoOS 实施。V-03～05 的来宾实测可按下文复核，T-08 冻结和 OS-102 的 H4 未签。OS-100 保持 executing 4/10。无安装态采用、真实菜单交互或业务数据通过声明。W3a、D04、D06、J02、SD-01/02 和最终 review/merge 不在本次签收内。
+
+#### 源、来宾与取件
+
+- 发行专树及主检出见 H1。fetch 后 main 仍为 `1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee`。实际交付 [codex/plan-100-windows-h1 · 6151fbd](https://github.com/auto-stack/auto-os-distro/blob/6151fbd72a5c5162f44d02f5760a7b2a1819c9f6/docs/plans/OS-100.md)，完整提交 `6151fbd72a5c5162f44d02f5760a7b2a1819c9f6`，tree `a5eccb463a86ec76e45889395e1550a8f1ee7c50`。Windows `git archive --format=tar` 此提交得 SHA-256 `823e79c8db251c841314041a55431e26b0ff0d5c871c41a39fe521ca69951990`，向来宾独立轮次送件复核。flake.nix `98952ba3c5336ccaa7716865a8486a890130dae3509c918713381483febe5e5a`，flake.lock `aef717f9cd42bf03f57c9479f27b21108fce2a5e9e2ef4e62d718695c8fcd7ba`。原四属性保留，modules、profiles、catalog、安装器、系统及用户 profile 零改动。两仓仅推指定分支，未合入发行或 OS 实施树。
+- 直达原生 Windows SSH/SCP，核 Lang-1389 §9 登记的 Aunix ED25519。B 临时访问已撤，W 已按独立 H2 接收后经 Windows 直送本案输入，未借用 C、未装新密钥、未声称重跑 1389 工具。来宾 `visus@nixos`，VMware20,1，Linux x86_64、NixOS 26.05，Nix 2.34.9 daemon，sandbox=true，builders 为空，同机本地离线构建和消费。受控非图形时段 01:57:11–02:15:02 +08，独立轮次和 flock，分批前查 ps，无其他构建/桌面测试，等待 0。开始和结束均为 `system-8-link`，磁盘与运行代际 `/nix/store/rig5byqhf47sgywip89qxqxb13adjyc5-nixos-system-nixos-26.05.19800101.dirty`。来宾 /etc/nixos/flake.lock `9ee8fa51e5e8ccbee56177339e9c2934f9383dd2cb848e108f3d930d1b3af675` 含额外 autoinput，nixpkgs URL、narHash 与 H1 相同且缓存命中。全程未运行 WSL、未制 ISO、未 switch、未碰用户应用。
+- S 取件根为来宾 `/home/visus/plan-artifacts/plan-100/auto-os-distro/r02/`，W 根为 `D:/autostack/plan-artifacts/plan-100/auto-os-distro/r02/`。两端在途保留至本案合入。H2 为 [S 表](#h2-spark)的 319694224 B 原包和索引，Windows 转送 9.191s，V SHA 核 0.317s，`nix-store --add-fixed sha256 os100-h2-r01.tar.zst` 2.044s → `/nix/store/ig416j8ibadvf0ycrw5kpy0pr20qvs98-os100-h2-r01.tar.zst`。只取固定输入，不从待验目录补签。
+
+| 两端取件（均在根下，索引在 W 的 h3/ 内） | 字节 | SHA-256 |
+|---|---:|---|
+| `os100-h3-r02.tar.zst`，解至新空目录得 h3/，内含重放 README、逐件表、闭包、菜单参数、原始拒绝及恢复回执和探针 | 32286 | `5d4aabb55d5613387fce5885cc7b6dfafe2d7a5bd2cc1ffcc634d53ddb7d44d6` |
+| `h3/h3.json`，V 另有根下同字节 h3.json，先核本表再核 receipt_files 26 项 | 6772 | `f72ab585354ab61681f19af8dfe85e9fc4a9ae2942359769db8c728ffe153eac` |
+| `os100-h3-store-r02.export.zst`，两代完整闭包导出，内容核验用，未导入或变更信任策略 | 339701651 | `7cae3806630da83bbeae83d598812e90527a2198792ee41d508bc68ce36b2642` |
+
+#### 最终构建与字节对照
+
+| 代、实际 packages.x86_64-linux 属性 | drv 与 OUT（均前缀 /nix/store/） | OUT NAR、完整闭包、逐件表 |
+|---|---|---|
+| A · `m35-desktop-a` | `jbcb0n82cahxvgwrcv47b3zka64806lr-aunix-m35-desktop-A.drv` → `b487nqvr7j6yw93rq5iwxky8ahwlp3lx-aunix-m35-desktop-A` | `sha256-C4wEfI0a0hq6BSRioJQiMxHh0zuqtVw78oxl54UUlAE=`，30 路径 560973360 NAR B，A.closure SHA `cf6f5cfba02d551064bc681700353927fdff048790a6308ab47237e89477f38d`，A.audit.json `26f1209ec1fc7b2ac02251ab4e25a0bc25cdba2d8aa50f7d80ab4deed7534ce7` |
+| B · `m35-desktop-b` | `kb0r1bambq69zad6315srsyjwdmrp80m-aunix-m35-desktop-B.drv` → `k5hl418nf8qcgm5nigfv7rykhvii48v1-aunix-m35-desktop-B` | `sha256-J9iRfY+d931LSzkU5ZSHN0LK/KGNI/qYIFCtmy/x/Gc=`，30 路径 560974256 NAR B，B.closure SHA `fe5db09680c8e3568168dae75be43edff5b83847692275064b4459ec806c414e`，B.audit.json `631dafa5075edd76661a727eee1ac1bdbb7b89f597d59910df19b92b394e17f9` |
+
+每代 ROOT=`$OUT/payload` 原 16 件全等 H2。固定原包加包外索引双校验，A 或 B 任一输入不符均失败。runCommand 无 fixup、strip、RPATH 注入或 patchelf。Nix 只规范时间和权限。另加原 h2.json、bin/m35-session 和四份 share/applications 菜单。每代 22 件 SHA、权限、大小及八件 ELF 的前后对照见 *.audit.json，*.nar.json 给全闭包的 NAR、大小和引用。PT_INTERP、直接 NEEDED、GLIBC 上限与 H2 表相同，RPATH/RUNPATH 均空，ui980 .so 无解释器。
+
+`m35-session` 先确认 /lib64/ld-linux-x86-64.so.2 与 `hdbkdfbfblpp8xsgmy05mzfmanvry8cw-nix-ld-2.0.6` 同文件，再对子进程设 NIX_LD、NIX_LD_LIBRARY_PATH 和 XDG_DATA_DIRS，去 DISPLAY 和旧加载覆盖。GNU readelf 2.46 `-WhldV` 与固定 loader `--library-path "$NIX_LD_LIBRARY_PATH" --list` 实测 16/16。解析到 `fsd4vbp9zjd9iaicq2fb9lpc1h5j973y-glibc-2.42-100`、`kysvfcf8d8v26rr32xfqji8ri2lczlqk-openssl-3.6.5`。同代闭包含 Wayland、XKB、EGL、Vulkan 和字体库。GL 传递引用含 X11 库，H2 无直接 X11 依赖，loader 列表无 X11/xcb。实际 dlopen、进程 maps 及纯 Wayland 连接须由 H4 实测。
+
+#### V-03～05 交 S 的非图形实测
+
+- 每代两应用 × cli/menu × independent/rq 的 argv、真实菜单名、服务和 RQHost 预期见 *.audit.json 的 entries。以 W 独立表复算，实际 Exec 与 CLI 同指 `$ROOT/bin/ui-desktop --launch-installed $app --render-mode $mode --packages-root $ROOT/share/autoos/packages --release-manifest $ROOT/share/autoos/releases/$app.release.json`。B05 渲染 8 份菜单逐字节相同。显式参数覆盖错误环境和纯环境解析各 8 个阳性。另逐格取菜单实际 Exec 或独立 CLI 参数再加 --verify-only，核实 16 个 target 与 ELF 摘要、无 spawned。无默认 release 时两代 Notes 都拒绝。单独的 os100-fixture 仅验证服务缺绑定拒绝、提供非空绑定可预检，未联网、未改 H2。实际包仍 services=[]。
+- 现场菜单消费者和 CLI 均从 `"$OUT/bin/m35-session" <命令> ...` 进入单代隔离会话，不能直接把菜单注册到现有用户。rq 预期 `$ROOT/libexec/autoos/tools-checked-av/bin/auto-ui-tool rqhost --pipe "$AUTO_RQHOST_WELLKNOWN"`，客户端同一短名称。依 S 的 H4 行核 A/B/退 A 轨迹、Notes 中文唯一键存读、失败重试、XDG 与独立覆盖，宿主缺失、失联和恢复。真实图形、服务可用性、业务数据及旧 Windows 兼容均未在此代签。
+- 隔离 pair 由两个真实 store 的 payload 各复制一份。每步重新解析 current、重算选中 16 件、执行 Counter independent 与 Notes rq 的 B05 预检、核 SQLite 哨兵行及 integrity_check。A → 坏 B release 翻位 → A → B 的 Notes manifest 半写 → A → B 索引写完但 os.replace 注入 EIO → A → 有效 B → A。三次失败均无错代或残余索引。A/B 的排序文件表摘要分别为 `ba1cb1c55885d0f780a7c516fae16cc3a15b25a894b23c58dff2062a2cc9278a` / `9a9a8854dd0a5c75cfccfd5ff0702f60d9f2e5b3d6315edabf79b1d926a47de8`。索引分别为 `5341fd3114d302c5c6baa5ffac9a17266d4d3ac43bc3e4e0f07453a7130381d0` / `8f822efa910794bee6675b9796c915e44478454e65fbad22505f53b6255b5d11`。最终 A，合成测试库始终 `04c94f8ae528eb41305cfc7854ea41d8dbc8a1dfa59e012ec8cc8dd13b4cb019`，未启动 Notes。故障时保留原副本，重新从已核 OUT 复制两代到新目录，用 H2 外部 seal 执行 select A 和 current，重比上述值。不得修改 store。
+
+#### 命令、首败及重放
+
+完整命令见发行提交的 docs/plans/OS-100.md 和 H3 README。来宾 PY=`/nix/store/5kch0g07ii0z2f51153pz793f3bk6acd-python3-3.14.7/bin/python3`，RE=`/nix/store/g2i5zxslx9msaqjy14hdp2af064i9pbv-binutils-2.46/bin/readelf`。以下均为秒，成功退出 0，预期负控和首败另列。未单计的发现、清理在各命令内，在途材料未做归档清理。Windows 只收件和静态复算，构建与 Linux 测试都在 V。
+
+| 范围 | 观察、时间与恢复 |
+|---|---|
+| 源、锁与输出 | 34a34bf 首次 `nix eval --offline --no-write-lock-file --json .#lib.configSummary` 90.912，check-config 0.124，6 属性 0.153。无固定输入 build A 3.494，rc1，requireFile 明确要求 H2。补件后初构 12.968/11.094。会话探针 rc1，readlink -f 实值 bin/nix-ld 而期望写成 libexec/nix-ld，后者本身又是链接。两份初产物作废。2a2c5e9 改用 -ef 比同一文件，增加会话实测。6151fbd 固定直接加载已验脚本字节，附发行说明。 |
+| 正式制备与闭包 | `nix build --offline --no-write-lock-file --no-link --print-out-paths .#$attr` 修复后 9.216/9.165，--rebuild 13.292/11.399。最终提交再次 --rebuild 32.384/7.929，均同 drv/OUT。每代 `nix-store -qR` 0.027/0.047、`nix path-info --offline --json --json-format 1 -r` 0.030/0.047，最终 `nix store verify --offline -r --no-trust` 内容核验 30/30 各 2.227/0.483。audit.py 0.619/0.523。未导入不受信路径。 |
+| 发行门 | 最终 configSummary 83.449，与前两次逐字节相同，SHA `a6ea89c9f3de4c31b33b98828fd4c1b4770d450c7a8cf0cc4413d56f341715ab`。test-config.py 首轮 1.164，外层 rc1，子 shell 找不到 python3 rc127。仅为本命令把 PY 所在目录加入 PATH，重放 23/23 1.012，最终 23/23 0.796（体内 0.743171）。`nix flake check --offline --no-build --no-write-lock-file` 59.958，通过。Live 评估提示 boot.zfs.forceImportRoot 仍为默认 true，未改系统设置。说明中 Bash 语法检查 0.026。 |
+| 新增测试 | `python3 -B scripts/test-m35.py` 2/2，无跳过，总 0.333。Packaging.test_file_set_and_bytes 文件集与翻位 0.011558，test_untrusted_index 拒自报索引 0.004008。`scripts/check-m35.py G OUT CHECKER` 以真实 B05 核会话、菜单及显式/环境解析，A 1.898、B 1.773，均 ≤10。 |
+| OS 实包 | 从 6b9ae7e 三份脚本，AUTO_OS_H2_PAIR=隔离 pair、AUTO_OS_H2_SHA256=H2 seal、AUTO_OS_H2_LAUNCHER=A 的 ROOT/bin/ui-desktop，经 m35-session 执行 `"$PY" -B -m unittest discover -s . -p test_m35_release_candidate.py -v` 7/7、0 跳过，执行 4.860、墙钟 5.218。current A 0.433、check B 0.449。matrix.py 16 格 + 两默认拒绝 + 两服务夹具 0.904。 |
+| 负控 | reject.py 1.081，外层 rc1，ARM 变异首次 B05 rc0。独立句柄证实仍为 3e00，探针缓冲未刷出。reject2.py 加 flush 和跨句柄重读，1.324，12/12 rc1，含默认缺件、错模式、重复包、换代、错应用、重复键和身份、错发行状态、自递归、越界、ARM64 machine=0x00b7 和 ELF 单字节。另错代安装菜单拒绝，复原前后阳性通过。详见 reject2.log，旧失败保留。 |
+| 回退和交付 | 制备隔离副本 1.670，recover.py 6.647（准备 0.547980，六步 2.048398/0.626497/0.505995/0.848845/0.858419/0.973883）。`nix-store --export $(nix-store -qR "$A" "$B") \| zstd -T2 -3` 4.363，zstd -t 3.668，W 收件与 SHA 25.878。Windows Python 3.14 `python -B h3/check_export.py h3 os100-h3-store-r02.export.zst` 7.144520，无解包执行，独立解析 31 份 NAR、1855 文件和 168 链接记录，核引用、大小、摘要及两输出 44 件。W 封装与回读 0.029538，V 回核索引及 26 件成功。 |
+
+W 不推进 S 的 T-05～08。先由 S 核 H3 独立摘要、复算路径与拒绝记录，再按 §8 交叉检查、冻结、交 OS-102 V-09 和 UI-278。保留 W/V、S 的专树及各自轮次，禁止把首次失败产物作为回退基准。
 
 ## 10. 待澄清事项
 
