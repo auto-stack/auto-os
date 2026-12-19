@@ -1217,7 +1217,11 @@ mod tests {
         let custom = dir.join("override");
         for (app, supplied, expected) in [
             ("notes", None, Some(data.join("autoos/notes"))),
-            ("015-notes", Some("".as_ref()), Some(data.join("autoos/notes"))),
+            (
+                "015-notes",
+                Some("".as_ref()),
+                Some(data.join("autoos/notes")),
+            ),
             ("notes", Some(custom.as_os_str()), None),
             ("counter", None, None),
         ] {
@@ -1240,7 +1244,10 @@ mod tests {
             let cmd = crate::linux_pkg::prepare_launch_command(&plan, &[]).unwrap();
             // A non-empty caller override must be inherited without replacement.
             let setting = cmd.get_envs().find(|(key, _)| *key == "NOTES_DATA_DIR");
-            assert_eq!(setting.map(|(_, val)| PathBuf::from(val.unwrap())), expected);
+            assert_eq!(
+                setting.map(|(_, val)| PathBuf::from(val.unwrap())),
+                expected
+            );
         }
         std::fs::remove_dir_all(dir).unwrap();
     }
