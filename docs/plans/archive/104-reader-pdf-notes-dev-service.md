@@ -96,6 +96,8 @@ python -B scripts/tests/verify_reader_notes_dev.py V-02 --package "$h/package" -
 
 合入前 pwsh -NoProfile -File scripts/check-app-submodules.ps1 退出 0，28 项、缺失 0，16.8299937 秒。复用已冻结的 2/2 环回结果，未触发其他应用回归。交付三文件与独立复审一致。SD-01 的 SHA-256 317fd5c6e61beafb8ea56078bd3234f8233e811ba10864c069ff935b9af37790，制备脚本 eab467ee120aa89b0840903339e3cf13b56dd1ae7426debbe6b6a8953ab199f4，验证脚本 69dc438fc05fade9d86a2705486038ba8b7749c826734185dbf10d87e12a7e84。归档后仅清理本计划受检工作树。Reader 012 负责持有输入、开发服务及日志，复验结束再判定清理。
 
+2026-12-20 · stage: merge · cleaned。归档提交 396dd1b，4/4 与 11 个本地链接已核。实施树在 33336eb，无工作区变更，已核合入。Bash 与 PowerShell 两套 wt-guard 均为 clean。已移除受检树、已合入分支和空组目录。保留登记 os-104 仅覆盖 plan-104/reader-notes 的复验日志，Reader 012 复审和沉淀后释放。开发服务与生成输入由 Reader 012 继续持有。主检出无本计划外的提交内容。
+
 ## 10. 待澄清事项
 
 无。替换用户桌面服务或扩展全局权限不在本次范围。
