@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-103
-status: drafting
+status: executing
 feature_name: M3.5 L2 · Spark 上 Aunix ARM64 与 COSMIC 来宾可行性验证
 author: [Codex]
 created_at: 2026-12-19
@@ -18,7 +18,7 @@ total_steps: 11
 
 ## 0. 变更摘要
 
-**Spark 独立调查，优先级 P1。** 用户批准在 M3.5 做可行性验证，尚未实施。要回答在本机能否独立、重复地启动使用当前 Aunix 桌面模块的 ARM64 来宾，运行真实 Auto 应用，哪些检查还必须留给 x86-64。交付可复核的分层结论和最小复现入口。即使原型可用，也不切换发行目标。
+**Spark 独立调查，优先级 P1。** 用户批准在 M3.5 做可行性验证，已从 T-01 开始实施。要回答在本机能否独立、重复地启动使用当前 Aunix 桌面模块的 ARM64 来宾，运行真实 Auto 应用，哪些检查还必须留给 x86-64。交付可复核的分层结论和最小复现入口。即使原型可用，也不切换发行目标。
 
 ## 1. 目标
 
@@ -46,7 +46,7 @@ Nix flakes、NixOS、aarch64-linux、QEMU system aarch64、KVM、QMP、virtio-bl
 - 主依据为 [L2 路线](../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#l2)、[设计 83](../../../auto-lang/docs/design/83-spark-native-linux-and-arm64.md#local-linux)、[发行范围](../specs/release/m3-release-app-scope.md)、[现有启动规则](../specs/release/linux-app-launch.md)。保留 OS-099 的 x86 拒绝边界，禁止把 ARM 产物做成 x64 假包。
 - 2026-12-19 主机只读快照为 aarch64、内核 6.11.0-1014-nvidia、当前账户可读写 /dev/kvm，PATH 未见 nix 或 qemu-system-aarch64，常用兄弟目录未见发行仓。此观察未证明任何来宾能启动。Windows 的发行仓参考位置为 `E:/AutoOS/src/auto-os-distro`，不得把该路径写死为 Spark 输入。
 - 仓内 `flake.nix` 与 `installer/target-flake.nix` 固定 x86_64-linux。`profiles/target.nix` 引入 desktop-cosmic、branding、vmware-guest、software-baseline、input-method，含服务、用户与启动策略。`modules/desktop-cosmic.nix` 启用 cosmic-greeter、COSMIC、硬件图形及 PipeWire 32 位兼容。逐项验证 ARM 支持，禁止机械替换架构字符串或照搬 VMware、x86 软件清单与安装器。
-- 在 Spark 的 auto-os main 核已取得 OS-103 r1。唯一实施树 `~/autostack/.wt/os-103/auto-os`、`plan-103-dev`。发行仓只读使用获准的同版检出，记录取得方式、完整提交、锁及模块摘要。无来源先交发行负责人，不从别处下载相似映像冒签。与 OS-100 分开，禁止同改发行 flake。按[执行指南](../../../auto-lang/docs/guides/m35-spark-execution.md)登记仓外本案专用绝对目录 P、许可范围和清理人。禁止在树内放链接、磁盘、构建结果、截图或日志。
+- 在 Spark 的 auto-os main 核已取得 OS-103 r1。唯一实施树 `/home/zpm/.codex/worktrees/os-103/auto-os`、`plan-103-dev`。发行仓只读使用获准的同版检出，记录取得方式、完整提交、锁及模块摘要。无来源先交发行负责人，不从别处下载相似映像冒签。与 OS-100 分开，禁止同改发行 flake。按[执行指南](../../../auto-lang/docs/guides/m35-spark-execution.md)登记仓外本案专用绝对目录 P、许可范围和清理人。禁止在树内放链接、磁盘、构建结果、截图或日志。
 
 ## 5. 详细设计
 
@@ -146,6 +146,10 @@ python3 -B scripts/probe_arm64_guest.py run --profile cosmic --bundle "$cosmic" 
 ## 9. 复审记录
 
 2026-12-19 · stage: new · PLAN-103 r1 · outcome: pass · next: work / T-01。用户批准设计 83 §5、联合路线 r16 L2 的规划。当前 K/N/D/P 都未实跑。按每轮记录来源、命令、哈希、实际值、首败、复测、排除、资源和恢复。只保留脱敏摘要。
+
+### 2026-12-19 · work · r1 · T-01/02 在途
+
+用户已分派本会话负责 OS-103。主检出 auto-os/main，唯一实施树 `/home/zpm/.codex/worktrees/os-103/auto-os`，`plan-103-dev`，基线 `4f76447db205961a33b8bf424a4ef50d4ca39e4e`。主检出只改本计划。已在共享 .retention/policy.json 登记 `P=/home/zpm/autostack/plan-artifacts/plan-103/auto-os`（0700，OS-103 / Codex 持有并负责收尾）。只读发行输入，仅隔离 ARM64 试验。每轮拟 4 vCPU / 8 GiB，重构建与真窗先查占用并与 UI-277 错峰。禁改原虚拟机和发行目标，尚无系统安装、改组、服务或信任配置授权。无盘 QMP、来宾和应用尚未验证。
 
 ## 10. 待澄清事项
 
