@@ -291,8 +291,10 @@ def verify_overlay(layer, base):
 def boot_args(directory, name, guest):
     nonce = name.removeprefix("os103-")
     bundle = guest["bundle"]
+    # The systemd initrd already declares /dev/vda. A second device root=
+    # creates sysroot.mount twice, even when activation appears to succeed.
     args = ["-kernel", str(bundle / "Image"), "-initrd", str(bundle / "initrd"),
-            "-append", f"console=ttyAMA0 root=/dev/vda rw init={guest['init']} os103.round={nonce}",
+            "-append", f"console=ttyAMA0 root=fstab init={guest['init']} os103.round={nonce}",
             "-serial", "file:" + str(directory / "serial.log"),
             "-drive", f"file={guest['layer']},format=qcow2,if=none,id=os103",
             "-device", "virtio-blk-pci,drive=os103"]

@@ -46,6 +46,16 @@ class Paths(PrivateRound):
                 probe.launch(self.out, {})
             self.assertTrue((self.out / "qmp.sock").is_socket())
 
+    def test_root_from_initrd(self):
+        for desktop in (False, True):
+            guest = dict(bundle=self.root, layer=self.root / "test.qcow2",
+                         desktop=desktop, init="/nix/store/system/init")
+            args = probe.boot_args(self.out, "os103-abcd", guest)
+            line = args[args.index("-append") + 1].split()
+            self.assertEqual([s for s in line if s.startswith("root=")], ["root=fstab"])
+            self.assertIn("console=ttyAMA0", line)
+            self.assertEqual("virtio-gpu-pci" in args, desktop)
+
     def test_headless_isolation(self):
         args = probe.machine(self.out, "round", "none")
         for flag, value in {"-accel": "kvm", "-machine": "virt", "-cpu": "host",
