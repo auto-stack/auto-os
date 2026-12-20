@@ -246,6 +246,21 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
 
 采用版本、工具或场景变化时，原证据仅供对照，补验受影响项。本次修订不扩大执行、发布或环境操作授权。
 
+### 2026-12-21 · work · r02 · T-02 Aunix/x86-64 实机与 OS-100 H3 核对及缺件登记
+
+材料区 `D:/autostack/plan-artifacts/plan-102/auto-os/r02/`。
+
+- **实机环境与缩放（`h3-and-env-audit.log` SHA-256 `f48058472c33087cbe1342401c3b85ca55be13091631f227f5d9d73415235ac3`）**：`visus@192.168.29.131`（`Linux x86_64`，`WAYLAND_DISPLAY=wayland-1`、`XDG_CURRENT_DESKTOP=COSMIC`、`Virtual-1 2560x1600@59.987Hz Scale 150%`、`VMware SVGA II [15ad:0405]`、`Ensoniq ES1371/ES1373`）。`/run/user/1000/cosmic-greeter-483.lock` 存在（锁屏状态，未绕过）。
+- **OS-100 H3 双代产物与 ELF 核对（`h3-elf-hashes.log` SHA-256 `f706b520ab4e85d3720308497cf831bf81e2daf764f75ecabd4552bec56cbcd5`）**：`A.out`（`/nix/store/b487nqvr7j6yw93rq5iwxky8ahwlp3lx-aunix-m35-desktop-A`）与 `B.out`（`/nix/store/k5hl418nf8qcgm5nigfv7rykhvii48v1-aunix-m35-desktop-B`）各有 30 条 Nix 闭包路径；`ui-desktop`、`autonix-counter`（A/B）、`autonix-notes` 均为 `ELF64 x86_64 type=3`，与 `A.audit.json` / `B.audit.json` SHA-256 逐字节一致（`ui-desktop` `6aa42b62...`、A `counter` `40786096...`、B `counter` `e9002534...`、`notes` `d7c219d8...`、`h2.json` `174f022d...`）。
+- **4 项非破坏性 `ui-desktop` 负控（隔离临时目录、`WAYLAND_DISPLAY=wayland-1`，`h3-elf-and-neg.log` SHA-256 `05ce2b385069e6738fd88678fd3b86a930780b7895254aab6691ef6c10191f47`）**：缺应用名、非法 `render_mode`、`notes` 错配 `counter.release.json`、B/A 跨代 `source_sha256` 错配 —— **`4/4` 拒绝（均 `rc=1`）**。
+- **缺件与阻断单独登记**：
+  - `V-09`（1390/1391/1397/1398 x86-64 CLI/ABI）：来宾无任何 `plan-139*/140*/030/286/102` 目录或产物（`v09-artifact-audit.log` SHA-256 `5b2696d12850528164de10d02c1fecf8fb075a73a82d8a93daedd963693780b2`）。
+  - `B08-A`：来宾缺 `libautoterm_core.so`（x86-64）且无 `rustc`/`cargo`。
+  - `B09-A`：来宾 `/nix/store` 与 `/run/current-system/sw` 均无 `libmpv`/`mpv` 软件包（0 匹配），阻断 libmpv 播放实测。
+  - `B07-A` / `S5b-A`：H3 仅含 Counter/Notes 最小包；`Man-009`（3/6）、`OS-105`（仅 `origin/codex/os-105` 未合入）、`Explorer-009`/`Launcher-005`/`Term-031`/`Config-018` 均未齐备。
+  - Windows 主机端缺 `D:/autostack/auto-os-distro` 检出，`auto-os` `Cargo.lock`（`W3a-278-F04` rc 101）与 `OS102-APP-LINKS`（`verify-app-links.py` rc 1）仍未闭。
+- **进度**：`V-03`/`V-04` 与 H4（`T-05`/`T-06`）待解锁交互式 COSMIC 控制台与缺失交付件。**`T-02` 保持开放（`1/11`）。**
+
 ## 10. 待澄清事项
 
 来宾会话不可用交环境负责人安排，真实包或恢复条件缺失交来源负责人补齐。继续其他独立检查。阻塞项保留待验，不以超时、SSH 正常或其他平台通过替代。
