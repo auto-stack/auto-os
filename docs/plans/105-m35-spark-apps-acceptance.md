@@ -77,7 +77,7 @@ SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验�
 获准后使用独立专树 `~/.codex/worktrees/os-105/auto-os`，分支 `codex/os-105`。主检出仅做计划簿记。材料登记到 `~/autostack/plan-artifacts/plan-105/auto-os/`，按机器和轮次隔离，原始日志不入库。禁止在树内建链接，清理前按仓规做归属与守卫检查。
 
 - [x] T-01 · work · 核 §4 前置，重建清单和采用差异，分配产品责任。 V-01，AC-01。
-- [ ] T-02 · work（部分：20 格身份已对账，三款 A2R 六格待产品分案交真窗回执） · 接 T-01，核五款首发并收集三款 A2R 真窗。 V-02，AC-02。
+- [ ] T-02 · work（部分：20 格均有真窗证据；Launcher 回车聚焦与三款 RQ、A2R 窗口内承诺场景待产品分案） · 接 T-01，核五款首发并收集三款 A2R 真窗。 V-02，AC-02。
 - [ ] T-03 · work（部分：21 入口探针 20 通过、1 失败；各批次行为未验） · 接 T-02，逐批冻结剩余入口并验行为与负控。 V-02、03，AC-02、03。
 - [ ] T-04 · work（草稿已写入 `docs/reports/plan-105.md`，对端回执未到） · 接 T-03 和 §4 现场条件，提交分平台差异及未闭项给 W4 和 S5d。 V-04，AC-03。
 - [ ] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-105.md`。AC-04。
