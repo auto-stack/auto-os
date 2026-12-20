@@ -163,11 +163,11 @@ T-02 建独立版本行，T-05/06 在 OS-100 H3 最小预装环境核入口和�
 ## 8. 执行步骤
 
 - [x] T-01 · work · 独立开始。从本期所有相关仓 Git 与来源 §9 建表，逐项定参考版本、负控与回退。V-01、09，AC-01、04。
-- [ ] T-02 · work · 接 T-01 按批核候选，按 §5.0 执行 V-09 已到项，登记缺件与责任人。预约来宾窗口并验证控制台、会话及测试目录。V-01、02、09，AC-01、04。同步核本案集中验收交接项。
+- [ ] T-02 · work（部分：H3 复算、16 入口实启动与行为抽验见 §9 r02/r03；V-09 缺件、UI-275 物理指针与 H4 未闭） · 接 T-01 按批核候选，按 §5.0 执行 V-09 已到项，登记缺件与责任人。预约来宾窗口并验证控制台、会话及测试目录。V-01、02、09，AC-01、04。同步核本案集中验收交接项。
 - [ ] T-03 · work · 接 T-02 的 UI-275 输入。核 V-06、V-07 历史结果，按 §5.2 第 4 项补原生指针交互及候选差额。V-03，AC-02。
 - [ ] T-04 · work · 接 T-02 和 UI-277 的影响判断，按适用范围做双实例、RQ 和共享窗口。V-04，AC-02。
-- [ ] T-05 · work · 接 T-02 及 OS-100 H3，独立比对包装后真实加载和八个入口观察。V-05，AC-03。
-- [ ] T-06 · work · 接 T-05，验证坏件、切换中断、成功与恢复，核旧数据，形成 H4 草案。V-06，AC-03。
+- [ ] T-05 · work（部分：A/B × counter/notes × independent/rq × menu/CLI 16 入口已实启动，Notes 中文存盘重开已验；V-03 物理指针与 H4 草案未闭） · 接 T-02 及 OS-100 H3，独立比对包装后真实加载和八个入口观察。V-05，AC-03。
+- [ ] T-06 · work（部分：selector 级 A→坏 B→A→有效 B→A 已验，见 §9 r03） · 接 T-05，验证坏件、切换中断、成功与恢复，核旧数据，形成 H4 草案。V-06，AC-03。
 - [ ] T-07 · work · 接 T-02 与分批产品输入，按 OS-101、S5b 清单复核，不必等 T-06。V-07，AC-04。
 - [ ] T-08 · work · 接 T-03～07 及 W4 冻结版本，补齐 V-09 各来源并重验变化项，列首次失败、修复、实际数与排除。V-08、09，AC-04。
 - [ ] T-09 · work · 接 T-08，复算 H4、x64 非图形清单、W4 对照表与回退，抽换键和冷启动检查。V-05～09，AC-03、04。
@@ -260,6 +260,19 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
   - `B07-A` / `S5b-A`：H3 仅含 Counter/Notes 最小包；`Man-009`（3/6）、`OS-105`（仅 `origin/codex/os-105` 未合入）、`Explorer-009`/`Launcher-005`/`Term-031`/`Config-018` 均未齐备。
   - Windows 主机端缺 `D:/autostack/auto-os-distro` 检出，`auto-os` `Cargo.lock`（`W3a-278-F04` rc 101）与 `OS102-APP-LINKS`（`verify-app-links.py` rc 1）仍未闭。
 - **进度**：`V-03`/`V-04` 与 H4（`T-05`/`T-06`）待解锁交互式 COSMIC 控制台与缺失交付件。**`T-02` 保持开放（`1/11`）。**
+
+### 2026-12-21 · work · r03 · T-02 续：来宾解锁后 H3 独立复算、16 入口实启动与行为抽验
+
+材料区 Windows `D:/autostack/plan-artifacts/plan-102/auto-os/r03/` 与来宾 `$HOME/plan-artifacts/plan-102/auto-os/r03/`（`summary.md` SHA-256 `a450c190a04772e7181a8bd5fdd4855d0471c1868bff84ebbd550acbe55698a1`）。
+
+- **会话状态**：`loginctl show-session 483` 为 `Type=wayland Active=yes State=active LockedHint=no`（r02 记录的锁屏已解除；残存 `cosmic-greeter-483.lock` 文件不再作为锁屏判据）。`/lib64/ld-linux-x86-64.so.2` → nix-ld。
+- **H3 独立复算（主机侧）**：以 `scripts/check_m35_h3_matrix.py --h3 ../plan-artifacts/plan-100/auto-os-distro/r02/h3 --h3-sha256 f72ab585... --h2 .../h3/pair --h2-sha256 174f022d... --replay-log .../matrix.log --controls` 复核，`verified 16 B05 entries and replay`，8 个变异反控（A/B 各 omit/duplicate/replace-key/wrong-generation）全部拒绝，rc=0。
+- **guest readelf/ELF/闭包（`readelf-wx-audit.log` SHA-256 `3727e8c5b056ce4c2c405b014672be2c866e01c296d8314a11ea1d51327a2dc4`）**：`ui-desktop`、`autonix-counter`（A/B）、`autonix-notes` 均 ELF64 x86-64 DYN，interp `/lib64/ld-linux-x86-64.so.2`，NEEDED `libssl.so.3 libcrypto.so.3 libm.so.6 libc.so.6 ld-linux-x86-64.so.2`，无 RPATH/RUNPATH，闭包各 30 路径，SHA-256 与 H3 一致。
+- **B05 `--verify-only` 16/16**：A/B × counter/notes × independent/rq 全部 `verified` rc=0 且不 spawn。
+- **安装态真实启动 16/16（`matrix-AB-launch.log` SHA-256 `b5463bcd...`，在 `m35-session` 下）**：A/B × counter/notes × independent/rq × menu（安装 `.desktop` Exec）/CLI 全部生出 `autonix-*` 子进程并存活；independent 映射 `libwayland-client.so.0.25.0` 且有 Wayland socket，rq 无 libwayland 而有 3 个 socket；每次清理后 leftover=0。rq 另以同代 `auto-ui-tool rqhost --pipe`（`rq-matrix.log` SHA-256 `f8a541d8...`、`rq-real-A-counter-rq.log` SHA-256 `af26de68...`）确认 `adopt`、`window opened`、`first frame`。
+- **行为（应用内 MCP 控件路径，非物理指针）**：Counter A `0→1→2`、Reset→0、`-`→-1；B `0→2→4`、Reset→0；主题 Auto→Solarized→dark_mode true→Auto 且 count 不变。Notes 新建后输入中文标题/正文，按 Save 转 Saved，SQLite `notes` 行 `('n-1',2,'OS-102 中文笔记','这是 OS-102 的真实中文保存与重开测试。\n第二行。')`，关进程重开 UI 回读一致。
+- **候选恢复（`m35_release_candidate.py` 隔离副本）**：A → B 清单截断（select 拒，current 仍 A）→ 有效 B（选 B）→ A → B ELF 末字节翻转（select 拒，current A）。
+- **仍缺/受阻**：V-09 x86-64 产物（1390/1391/1397/1398/1403/1405）来宾仍无；B08-A 缺 `libautoterm_core.so` 与 rustc/cargo；B07-A/S5b-A 仅最小包；`~/.nix-profile` 现有 `mpv 0.41.0`/`libmpv.so.2.5.0`（sha256 `6566e17e...`）仅用户 profile，未验产品联动播放。**物理指针点击与方向键注入在 SSH 下不可达**（无 uinput/ydotool/evdev 权限，仅 `zwp_virtual_keyboard_manager_v1` 文本），UI-275 真实指针项 V-03 仍待 VMware 控制台现场。**T-02 保持开放。**
 
 ## 10. 待澄清事项
 
