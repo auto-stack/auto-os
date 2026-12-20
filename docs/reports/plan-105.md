@@ -48,7 +48,7 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 
 **三款 A2R 六格无法由本案补出。** Explorer 与 Config 的验证器在 `a2r-*` 模式固定返回 `blocked`，不编译、不开窗；Launcher 的验证器要求预构建的 `spark-arm64-dev` 包目录，该目录已随各计划材料清理。[UI-285](../../../auto-ui/docs/reports/plan-285.md) 明确只关闭离线发射、检查、链接与离窗 API 探针，独立窗与 RQ 真窗“仍由各产品仓单独验收”。EXPLORER-009、LAUNCHER-005、CONFIG-018 均为 `drafting 0/6`，尚无可接收的阶段结果。
 
-**本案重验（工具 `ddc7d19fedd4`，X11 会话 `9776` 解锁）。** Config `backend-only` 在采用提交 `ffb8f9b` 上重跑通过（双根隔离、并发合并、4×HTTP 400、同 UID `0o555` 拒写、损坏恢复、`.bak` 失败与提交分离、端口释放）；后端按 `ffb8f9b` 导出并以语言仓 `0942221597` 镜像离线构建 22.32 秒。三款的 AV 独立窗随工具漂移重跑：Explorer 窗口 `0x8800004`、退出 0、`av_tick_status=ok`；Launcher 窗口 `0x6000004`；Config 窗口 `0x7200004`、daemon `-15`、端口释放。三款均只覆盖窗口生命周期，承诺场景仍未在真窗内执行。AV-RQ 需要 `auto` CLI，本机主检出没有该二进制，未重跑。
+**本案重验（工具 `ddc7d19fedd4`，X11 会话 `9776` 解锁）。** Config `backend-only` 在采用提交 `ffb8f9b` 上重跑通过（双根隔离、并发合并、4×HTTP 400、同 UID `0o555` 拒写、损坏恢复、`.bak` 失败与提交分离、端口释放）；后端按 `ffb8f9b` 导出并以语言仓 `0942221597` 镜像离线构建 22.32 秒。三款的 AV 独立窗随工具漂移重跑：Explorer 窗口 `0x8800004`、退出 0、`av_tick_status=ok`；Launcher 窗口 `0x6000004`；Config 窗口 `0x7200004`、daemon `-15`、端口释放。Explorer 的真窗业务脚本 v01～v05 也随工具漂移重跑：v02～v05 通过（冲突拒绝与恢复、`0o555` 拒写恢复与符号链接删除守卫、205 项复制对账与重开、缺下载服务降级）；v01（中文路径、大小写、搜索、增删改移与重开）三跑两过，首跑在重命名移动后的文件对账处失败，复跑通过，属脚本时序偶发，交 auto-explorer 复核。Launcher 与 Config 两款只覆盖窗口生命周期，承诺场景仍未在真窗内执行。AV-RQ 需要 `auto` CLI，本机主检出没有该二进制，未重跑。
 
 ## 3. 后续 23 款分批（V-03）
 
@@ -102,6 +102,7 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 | 三款 A2R 六格真窗 | EXPLORER-009、LAUNCHER-005、CONFIG-018 | 各产品交 `a2r-independent`、`a2r-rq` 真窗回执 |
 | 三款 AV 窗口内承诺场景 | 同上 | 独立窗与 RQ 窗口内执行清单登记的承诺场景 |
 | Explorer ACE 轨“打开” | auto-explorer | 决定是否在 ACE 轨接线；接线后复验 |
+| Explorer `v01` 真窗脚本时序偶发 | auto-explorer | 稳定复现后修正脚本或应用时序 |
 | AutoTerm PTY 源码差额 | TERM-031 | 复验退出 37、前台中断与进程回收 |
 | `016-calendar` 缺工作项模块 | auto-calendar | 接入 `workitemsfp` 后重跑探针并验日历场景 |
 | 后续 23 款的承诺场景、故障与恢复，以及 RQ、A2R 窗口 | 各产品仓 | 各仓按批次交行为回执；AV-RQ 需 `auto` CLI，A2R 需开发包 |
@@ -125,6 +126,7 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 | 清单篡改负控 | 4/4 拒绝，对照 1/1 通过 | 无 | — | 各不足 0.5 秒 | 无 | — |
 | Config `backend-only` | 通过 | 22.32 秒 | — | 0.77 秒 | 含在内 | 23 秒 |
 
+| Explorer `v01`～`v05` 真窗业务脚本 | 5/5 通过；`v01` 三跑两过 | Rust 后端在启动时构建 | — | 17、12、15、16、6 秒；`v01` 复跑 92、44 秒 | 含在内 | — |
 | Explorer `av-independent` | 通过 | 冷缓存预热含在内 | — | 3.9 秒 | 含在内 | 31.0 秒 |
 | Launcher `av-independent` | 通过（窗口已开，由夹具回收） | 无 | — | 5.3 秒 | 含在内 | 5.7 秒 |
 | Config `av-independent` | 通过 | 复用上文构建 | — | 14.8 秒 | 含在内 | 14.9 秒 |

@@ -86,7 +86,7 @@ SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验�
 执行勾稽（2026-12-20，阶段 r2，计划保持 `executing`）：
 
 - [x] T-01 ✅ V-01。专测 9/9（3.587 秒）；HEAD `050f4388f3` 轮 build、快照重放、verify、diff 均退出 0，29 入口、28 产品、5 首发，来源 已核入口 21、未检出 2、来源冲突 6；冻结 `5b82222d965a` 在独立检出中复算，Markdown 与入库正式报告逐字节一致；伪造通过、删行、双计、别名代签四个受控副本被拒。六个来源冲突为开发 clone 领先 OS pin，五个采用提交均为 clone HEAD 祖先，AutoTerm 另有 PTY 源码差额。新增台账校验器 `scripts/m35_spark_ledger.py` 与专测 7/7。
-- [ ] T-02 部分。Notes、AutoTerm 八格按 NOTES-009、TERM-029 在采用提交计入。Launcher、Explorer、Config 的 AV 六格只有窗口生命周期证据，承诺场景未在真窗内执行；本案用工具 `ddc7d19f` 重跑了三款 AV 独立窗（均开窗并回收）与 Config `backend-only`（通过），AV-RQ 因缺 `auto` CLI 未重跑。三款 A2R 六格 `阻塞`：验证器不开真窗，UI-285 把真窗留给产品仓，EXPLORER-009、LAUNCHER-005、CONFIG-018 均 `drafting 0/6`。
+- [ ] T-02 部分。Notes、AutoTerm 八格按 NOTES-009、TERM-029 在采用提交计入。Launcher、Explorer、Config 的 AV 六格只有窗口生命周期证据，承诺场景未在真窗内执行；本案用工具 `ddc7d19f` 重跑了三款 AV 独立窗（均开窗并回收）、Explorer 真窗业务脚本 v01～v05（通过，v01 三跑两过）与 Config `backend-only`（通过），AV-RQ 因缺 `auto` CLI 未重跑。三款 A2R 六格 `阻塞`：验证器不开真窗，UI-285 把真窗留给产品仓，EXPLORER-009、LAUNCHER-005、CONFIG-018 均 `drafting 0/6`。
 - [ ] T-03 部分。统一探针覆盖 21 个入口：20 个启动与退出通过，`016-calendar` 失败（`source.module-missing: unknown module workitemsfp.fp_schedule_tasks_panel`，责任仓 auto-calendar）；`auto-musk`、`jade-edit` 缺源码，`auto-scape` 为原生进程专项，均未执行。各批次的承诺场景、故障与恢复无 Spark 结果。
 - [ ] T-04 草稿。报告与台账 `docs/reports/plan-105-spark-ledger.json` 已落盘（139 行、113 格位：已验 34、失败 1、阻塞 6、未验 98）；对端回执未到，交接未完成。
 
