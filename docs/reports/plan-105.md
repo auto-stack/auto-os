@@ -1,6 +1,6 @@
 # PLAN-105 · M3.5 S5b · Spark 首发验证与后续应用分批对账
 
-[计划](../plans/105-m35-spark-apps-acceptance.md) · 阶段结果 r3（2026-12-20，计划仍为 `executing`）。
+[计划](../plans/105-m35-spark-apps-acceptance.md) · 阶段结果 r4（2026-12-20，计划仍为 `executing`）。
 
 本案只记录 **Spark 开发机（ARM64、X11）** 的结果。x64 命令行、Windows 原生和 x64 Wayland 四列不由本案签收，分别由 [OS-102](../plans/102-m35-aunix-wayland-acceptance.md) 和 [UI-278](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) 在各自采用版本上复验。机器可读台账为 [plan-105-spark-ledger.json](plan-105-spark-ledger.json)，由 `scripts/m35_spark_ledger.py check` 对照重建清单校验；台账绑定清单的登记、pin 与场景，不绑定本机来源状态。
 
@@ -55,6 +55,8 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 | `027-file-manager` | `9324b65a046` | `fc1a162248` | `0x6000004`，6726 毫秒 | `0x6000004`，6890 毫秒 | `e5139a89ac2b8c1d…` |
 
 构建条件：三款都按采用提交 `git archive` 导出，依赖当刻的主检出 `auto-ui` `a084f29692`、`auto-lang` `0942221597`。发射出的 `Cargo.lock` 是 `auto-ui` 的整份工作区锁，独立 crate 的依赖图是它的子集，`--locked` 直接被拒；离线重解析只裁掉未用到的包（Explorer 1102 → 808，另加生成的 crate 自身），版本与来源不变，随后以 `--offline --locked` 构建。Explorer 的 `pac.at` 依赖兄弟仓 `../auto-get/src/front/components`，需按 `0b49579e97f` 导出；Launcher 与 Config 的源码摘要与 UI-285 记录一致（`4ecf2e7b…`、`c1f39e59…`）。
+
+**绑定修订的工具重跑。** 从 `auto-ui a084f29692`（含 UI-285）带 `linux-x11` 特性构建 `auto-ui-tool`（`d3d7c5d51848`）与 `emit-aunix-a2r-app`（`8702d11ea6b1`），92 秒。用它重跑：Explorer v01～v05 5/5（17～46 秒各格）、Config `ace_acceptance` 4/4（15.986 秒，真窗 `0x2600004`）、Launcher `ace_acceptance` 7/7（42.968 秒，真窗 `0x2600004`）。三款的 AV 独立窗生命周期重跑被验证器的登录检查拒绝：`/usr/lib/xorg/Xorg (deleted)`，系统在会话运行期间升级了 Xorg，运行中进程的可执行文件已被替换；这两格的生命周期证据仍来自未绑定修订的 `ddc7d19fedd4`。
 
 **新增跨仓回归（auto-ui）。** 同一份 Explorer 源码，用 `auto-ui` 主线 `a084f29692` 构建的工具发射后编译失败（11 个错误，全部是 `__at_idx` 参数 `(ix) as i64` 里 `ix` 被推成 `serde_json::Value`），用 `fc1a162248` 的工具则生成代码与 UI-285 记录逐字节一致（`6c265a88…`、`7ae08c78…`）并 0 错误通过。两者之间只有 TERM-030 的两个编译器提交 `bc918b21`、`2533efae`（改 `__at_num` 包装）。Explorer 的 A2R 包因此用 `fc1a162248` 的工具构建；责任方 auto-ui（TERM-030），复验条件是主线工具重新发射 Explorer 得到 0 错误。
 
@@ -112,12 +114,12 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 | Launcher 回车聚焦，以及三款 RQ、A2R 窗口内的承诺场景 | LAUNCHER-005、EXPLORER-009、CONFIG-018 | 在真窗内执行清单登记的承诺场景 |
 | 主线工具发射 Explorer 编译失败 | auto-ui（TERM-030） | `bc918b21`、`2533efae` 之后主线工具重新发射 Explorer 为 0 错误 |
 | Explorer ACE 轨“打开” | auto-explorer | 决定是否在 ACE 轨接线；接线后复验 |
-| Explorer `v01` 真窗脚本时序偶发 | auto-explorer | 稳定复现后修正脚本或应用时序 |
+| Explorer `v01` 真窗脚本时序偶发 | auto-explorer | 旧工具下三跑两过、新工具下一跑通过；稳定复现后修正脚本或应用时序 |
 | AutoTerm PTY 源码差额 | TERM-031 | 复验退出 37、前台中断与进程回收 |
 | `016-calendar` 缺工作项模块 | auto-calendar | 接入 `workitemsfp` 后重跑探针并验日历场景 |
 | 后续 23 款的承诺场景、故障与恢复，以及 RQ、A2R 窗口 | 各产品仓 | 各仓按批次交行为回执；AV-RQ 需 `auto` CLI，A2R 需开发包 |
 | `auto-scape` 原生进程 | auto-scape | 另立原生进程专项 |
-| AV 证据的工具未绑定源码修订 | auto-ui | 用绑定修订的工具重跑三款 AV 两格与 Explorer v01～v05 |
+| Launcher、Config 的 AV 独立窗生命周期未用绑定工具重跑 | auto-ui | Xorg 会话进程的可执行文件被系统升级替换，验证器登录检查报 `/usr/lib/xorg/Xorg (deleted)`；重启 X 会话后重跑 |
 | AV-RQ 重跑 | auto-lang、auto-man | 提供绑定修订的 `auto` CLI；本机主检出无此二进制 |
 | `auto-musk`、`jade-edit` 缺检出 | 各产品仓 | 建立 auto-stack 同名仓检出 |
 
@@ -141,6 +143,9 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 | Launcher `av-independent` | 通过（窗口已开，由夹具回收） | 无 | — | 5.3 秒 | 含在内 | 5.7 秒 |
 | Config `av-independent` | 通过 | 复用上文构建 | — | 14.8 秒 | 含在内 | 14.9 秒 |
 | A2R 发射、构建、封装与真窗（三款 × 两窗） | 6/6 开窗并回收；构建 Explorer 在主线工具下失败 1 次、Launcher 与 Config 各 1 次通过 | 工具 92 秒、88 秒；应用 90、98、90 秒 | — | 各约 10.3 秒 | 含在内 | — |
+| 绑定工具重跑：Explorer v01～v05 | 5 通过 / 0 失败 | 工具 92 秒 | — | 46、41、42、34、34 秒 | 含在内 | — |
+| 绑定工具重跑：Config、Launcher `ace_acceptance` | 4/4、7/7 通过 | 复用 | — | 15.986、42.968 秒 | 含在内 | — |
+| 绑定工具重跑：三款 AV 独立窗生命周期 | 未执行 | — | — | — | — | 验证器登录检查拒绝（`Xorg (deleted)`） |
 | Config `ace_acceptance`（真窗） | 4 通过 / 0 失败 | 复用上文构建 | 含在内 | 15.509 秒 | 含在内 | 首跑 24.894 秒、25 秒；采样跑 16 秒 |
 | Launcher `ace_acceptance`（真窗） | 7 通过 / 0 失败 | 无 | 含在内 | 59.883 秒 | 含在内 | — |
 | 统一探针 21 入口 | 20 通过 / 1 失败 / 0 排除 | Rust 后端在启动时构建，计入耗时 | — | 见 §3 | 含在内 | 约 18 分钟，含首批 5 款因 rustup 无默认工具链的失败重跑 |
