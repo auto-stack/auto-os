@@ -226,6 +226,18 @@ T-02 建独立版本行，T-05/06 在 OS-100 H3 最小预装环境核入口和�
 
 **2026-12-20 · 排期核对**　[顺序 1 · Windows 统筹，Aunix 现场](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#aunix)。W3b 先做 T-02 与 V-09。T-05/06 接 H3 核真实菜单、换代和恢复，T-07 分批收应用。T-08～11 完成后交 H4。 1401 增量 08 分派 120 键，OS-105 分批交来源，H4 交 OS-106 和 1401。 本次仅更新分工，未新增实测或签收。
 
+### W4 待交清单 · 2026-12-20
+
+W4 总账（auto-lang [PLAN-1401](../../../auto-lang/docs/plans/1401-m35-windows-milestone-signoff.md) 增量 09）为本案保留 120 个键（Aunix-x64 CLI 65、Wayland 54、Spark 两项），当前全部待验。里程碑签收前请交回：
+
+- 每键的 `key,status,evidence`，状态只用 `待验 / 受阻 / 失败 / 通过 / 已批准不适用`，通过须带可定位的原始结果与摘要。
+- V-09 逐来源结果，含旧 ELF/1040 与 GNU SysV 的 GP6/7、FP8/9、零调用拒绝。
+- 现场 H4：候选、八个入口观察、坏件/中断/恢复与旧数据核对。H3 只表示候选就绪，不能代替 H4。
+- 本案冻结候选：auto-os 完整提交。T-01 记录的 `5b82222d` 之后主线已有 17 个非文档文件变更，含 `host/desktop/src/ace_host.rs`、`linux_pkg.rs` 与发布制备脚本。请给出采用的提交、锁与 25 个挂载版本。
+- 回退入口与上一可用版本。L1、L2 只核适用性，不抵扣 x64。
+
+W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
+
 ### 2026-12-21 · stage: new · PLAN-102 · revision: 3 · outcome: pass（仅分工修订） · next: work（T-02）
 
 用户确认两台主机、四种系统与架构组合。原计划 r2 文本 SHA-256 为 `2759dc1eba0f237a92ae9e3d61bf90866d095fbf967a6cbd911531293ab83889`。本次仅修订计划，未新增验证通过项。此前排期和等待条件保留作历史，当前按 §§4、6～8 及 [分平台交接表](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 执行。
