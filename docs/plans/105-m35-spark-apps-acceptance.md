@@ -90,7 +90,7 @@ SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验�
 - [ ] T-03 部分。统一探针覆盖 21 个入口：20 个启动与退出通过，`016-calendar` 失败（`source.module-missing: unknown module workitemsfp.fp_schedule_tasks_panel`，责任仓 auto-calendar）；`auto-musk`、`jade-edit` 缺源码，`auto-scape` 为原生进程专项，均未执行。各批次的承诺场景、故障与恢复无 Spark 结果。
 - [ ] T-04 草稿。报告与台账 `docs/reports/plan-105-spark-ledger.json` 已落盘（140 行、113 格位：已验 36、失败 1、阻塞 6、未验 97）；对端回执未到，交接未完成。
 
-阻塞条件：三款 A2R 六格真窗与三款窗口内承诺场景由产品分案交付，或由产品负责人与 OS-101 清单负责人给出正式范围裁定。
+裁定（2026-12-20，用户）：三款 A2R 六格真窗**授权本案代做**，不再等待产品分案；运行态缺陷记回产品仓，本案不改产品代码。后续 23 款行为与本地提交是否推送待用户另行决定。
 
 ## 9. 复审记录
 
