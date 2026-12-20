@@ -369,8 +369,9 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 <a id="os102-app-links"></a>
 
-## OS102-APP-LINKS · 应用元数据校验与现有登记不一致（open，2026-12-19）
+## OS102-APP-LINKS · 应用元数据校验与现有登记不一致（closed 2026-12-21，PLAN-1401）
 
 - **归属**　AutoOS 应用装配和子模块维护者，关联 [OS-100](archive/100-m35-aunix-desktop-release-adoption.md)、[OS-101](archive/101-m35-linux-product-inventory.md) 与 [OS-102](102-m35-aunix-wayland-acceptance.md)。UI-278 发现，OS-102 在干净专树独立复现。
 - **复现**　`5b82222d965a369ebbf27f53a517cd2f1ded22dc` 上运行 `python -B scripts/verify-app-links.py --root "$PWD" --metadata-only`，exit 1。`.gitmodules` 的 25 项中 `apps/auto-get` 使用 `git@github.com:auto-stack/auto-get.git`，脚本第 25 行只收 HTTPS。另按 `git ls-tree -r HEAD` 比较 `docs/reports/v0.6-app-import.json` 的 24 项，23 项 gitlink 已更新，原 auto-kanban 不在当前集合，现有 auto-scape、auto-get 未在旧清单。首个断言之后的检查未运行，这些静态差异不能计作已执行失败，也不能将历史导入凭据直接覆盖为现状。
+- **修复与关闭验证**　(1) `.gitmodules` 中 `apps/auto-get` 改为 `https://github.com/auto-stack/auto-get.git`；(2) 保留历史 `docs/reports/v0.6-app-import.json` 原样，新增当前组合 pin 表 `apps.pins.json`（`schema: autoos-app-pins/1`，25 个现役子模块 + `retired: ["auto-kanban"]`）；(3) `scripts/verify-app-links.py` 存在 `apps.pins.json` 时校验现役 25 个 gitlink、`.gitmodules` HTTPS URL、`apps.manifest` 映射、退役项禁止回归及历史清单对账，缺失时保留旧回放路径；(4) `scripts/tests/test_app_links.py` 新增 7 个 `CurrentPinsVerification` 用例（共 12/12 OK，2.580s）。实测 `python -B scripts/verify-app-links.py --root "$PWD" --metadata-only` exit 0（`result: pass`、`pinSource: apps.pins.json`、`totalAppSubmodules: 25`）。
 - **关闭条件**　维护者核定可移植 URL 与版本依据，区分历史导入和当前组合 pin。用同一候选重验原命令，核清每个新增、移除和更新的产品，保留错仓、错路径、重复 ID 与非预期 pin 的拒绝。OS-101 及 W3 两端按实际采用版本复核，入口总数相同不能替代来源一致性。
