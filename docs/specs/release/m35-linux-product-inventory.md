@@ -20,6 +20,16 @@ python3 -B "$tool" diff --before "$P/one" --after "$P/two"
 
 每轮产生 `snapshot.json`（OS 提交、gitlink、输入与来源摘要）、`inventory.json`（完整数据）及 `m35-linux-product-inventory.md`（分组视图）。只发布正式 Markdown。verify 从 Git 和实际路径重新构造并逐字节比对三件，修改、缺件或来源漂移均非零退出。外部使用时另核批准提交及摘要。snapshot 只约束重建，不能替代源检出。diff 比较两份已分别校验的数据，给出入口新旧身份、差别字段、共享输入变化及重验范围，成功打印差异时仍返回 0。是否相同要核 `changed_entries`、`shared_changes`、发现项及 C01 差别。
 
+Spark 结果另记[台账](../../reports/plan-105-spark-ledger.json)，每个入口、后端、窗口、采用提交和场景一行，格位须含清单登记的承诺场景。台账绑定清单的登记、pin 与场景，不绑定本机来源状态，可在另一台机器对照重建结果校验。
+
+```bash
+python3 -B -m unittest discover -s scripts/tests -p test_m35_spark_ledger.py
+python3 -B scripts/m35_spark_ledger.py check --ledger docs/reports/plan-105-spark-ledger.json --inventory "$P/one/inventory.json"
+python3 -B scripts/m35_spark_ledger.py render --ledger docs/reports/plan-105-spark-ledger.json --inventory "$P/one/inventory.json"
+```
+
+校验拒绝缺格、缺承诺场景、双计、外来主机、无证据的已验、零执行却声明交付的批次、未登记的克隆差额和含源码差额却声明交付的批次。它只拒绝不合规的台账，不证明结果；通过与否以所引证据为准。
+
 ## 两种计数
 
 - 登记取 [apps.manifest](../../../apps.manifest)。每个稳定 id 保留一行，产品通过 `products` 引用入口。C01 的登记提交、§3 表格和现行 id 及路径交叉核对。C03～07 首发，C08～10 选配。C01 §3.3 重列的 jade-garden 依 C08 连同 jade-edit 归 AutoJade。按产品互斥计算，首发 5、选配候选 5、其余 18。原文的历史延后计数单独保留。缺检出、暂停、旧失败均不减少分母。单入口成功不能签整个多入口产品。
