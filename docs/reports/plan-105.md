@@ -46,7 +46,7 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 
 **身份核对。** Notes 与 AutoTerm 的八格分别由 NOTES-009（`d58f3bc`，测试 `46658d9`）和 TERM-029（`0c649c0`，物理 X11 的 E3 对应版本）在采用提交上交出，逐格含中文保存或真实 PTY 交互、故障与恢复、退出和清场。另三款的 AV 六格由各产品报告交出，证据只覆盖窗口生命周期：Launcher 独立窗内仅脚本 `Open` 与 `SetQ`，Config 两格只核窗口、daemon 启停与端口释放，Explorer 独立窗的 v01～v05 覆盖复制、冲突、拒写恢复与重开。三款的承诺场景经 host-integration、backend-only 或 ace_acceptance 验证，未在真窗内执行，台账如实记为未验。
 
-**三款 A2R 六格真窗（用户授权本案代做）。** 以 `emit-aunix-a2r-app` 发射、`cargo build --offline --locked` 构建、`strip --strip-debug`、`finalize`、`verify` 封装出 `spark-arm64-dev` 开发包，再以 `launch-dev` 在解锁的 X11 上实跑独立窗与 RQ。六格都开了真窗、RQ 宿主报首帧并被采纳、监听回收、无残留进程。各格只覆盖构建、安装（开发包封装与校验）、启动与退出；承诺场景没有在 A2R 窗口内执行。
+**三款 A2R 六格真窗（用户授权本案代做）。** 以 `emit-aunix-a2r-app` 发射、`cargo build --offline --locked` 构建、`strip --strip-debug`、`finalize`、`verify` 封装出 `spark-arm64-dev` 开发包，再以 `launch-dev` 在解锁的 X11 上实跑独立窗与 RQ。六格都开了真窗、RQ 宿主报首帧并被采纳、监听回收、无残留进程。各格只覆盖构建、安装（开发包封装与校验）、启动与退出；承诺场景没有在 A2R 窗口内执行。脚本驱动通道 `AUTO_UI_SCRIPT` 只在 AV 轨的运行通道里，A2R 生成的二进制不支持，在 A2R 窗口内执行承诺场景需要产品侧或 UI 侧新增测试通道。
 
 | 入口 | 采用提交 | 工具（`auto-ui`） | 独立窗 | RQ | ELF SHA-256 |
 |---|---|---|---|---|---|
