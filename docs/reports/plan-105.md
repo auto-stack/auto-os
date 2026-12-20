@@ -1,6 +1,6 @@
 # PLAN-105 · M3.5 S5b · Spark 首发验证与后续应用分批对账
 
-[计划](../plans/105-m35-spark-apps-acceptance.md) · 阶段结果 r2（2026-12-20，计划仍为 `executing`）。
+[计划](../plans/105-m35-spark-apps-acceptance.md) · 阶段结果 r3（2026-12-20，计划仍为 `executing`）。
 
 本案只记录 **Spark 开发机（ARM64、X11）** 的结果。x64 命令行、Windows 原生和 x64 Wayland 四列不由本案签收，分别由 [OS-102](../plans/102-m35-aunix-wayland-acceptance.md) 和 [UI-278](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) 在各自采用版本上复验。机器可读台账为 [plan-105-spark-ledger.json](plan-105-spark-ledger.json)，由 `scripts/m35_spark_ledger.py check` 对照重建清单校验；台账绑定清单的登记、pin 与场景，不绑定本机来源状态。
 
@@ -40,13 +40,23 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 |---|---|---|---|---|---|
 | `015-notes` | 已验 | 已验 | 已验 | 已验 | 无。下游边界（候选窗、剪贴板、拖放、窄 checked-a2r 入口）由 NOTES-010 复验 |
 | `auto-term` | 已验 | 已验 | 已验 | 已验 | clone HEAD 含 PTY 源码差额，TERM-031 复验退出、前台中断与进程回收 |
-| `027-file-manager` | 启动与退出已验；承诺未闭 | 启动与退出已验；承诺未闭 | 阻塞 | 阻塞 | EXPLORER-009：A2R 两窗真窗；RQ 窗口内文件操作；ACE 轨“打开”仅在 VM 轨分支实现 |
-| `028-launcher` | 启动、搜索与坏入口拒绝已验；回车聚焦未闭 | 启动与退出已验；承诺未闭 | 阻塞 | 阻塞 | LAUNCHER-005：A2R 两窗真窗；独立窗内搜索启动、回车聚焦、坏入口拒绝 |
-| `os-config` | 已验 | 启动与退出已验；承诺未闭 | 阻塞 | 阻塞 | CONFIG-018：A2R 两窗真窗；窗口内保存、回读与坏输入恢复 |
+| `027-file-manager` | 启动与退出已验；承诺未闭 | 启动与退出已验；承诺未闭 | 启动与退出已验；承诺未闭 | 启动与退出已验；承诺未闭 | EXPLORER-009：RQ 与 A2R 窗口内文件操作；ACE 轨“打开”仅在 VM 轨分支实现 |
+| `028-launcher` | 启动、搜索与坏入口拒绝已验；回车聚焦未闭 | 启动与退出已验；承诺未闭 | 启动与退出已验；承诺未闭 | 启动与退出已验；承诺未闭 | LAUNCHER-005：回车聚焦；RQ 与 A2R 窗口内的承诺场景 |
+| `os-config` | 已验 | 启动与退出已验；承诺未闭 | 启动与退出已验；承诺未闭 | 启动与退出已验；承诺未闭 | CONFIG-018：RQ 与 A2R 窗口内的保存、回读与坏输入恢复 |
 
 **身份核对。** Notes 与 AutoTerm 的八格分别由 NOTES-009（`d58f3bc`，测试 `46658d9`）和 TERM-029（`0c649c0`，物理 X11 的 E3 对应版本）在采用提交上交出，逐格含中文保存或真实 PTY 交互、故障与恢复、退出和清场。另三款的 AV 六格由各产品报告交出，证据只覆盖窗口生命周期：Launcher 独立窗内仅脚本 `Open` 与 `SetQ`，Config 两格只核窗口、daemon 启停与端口释放，Explorer 独立窗的 v01～v05 覆盖复制、冲突、拒写恢复与重开。三款的承诺场景经 host-integration、backend-only 或 ace_acceptance 验证，未在真窗内执行，台账如实记为未验。
 
-**三款 A2R 六格无法由本案补出。** Explorer 与 Config 的验证器在 `a2r-*` 模式固定返回 `blocked`，不编译、不开窗；Launcher 的验证器要求预构建的 `spark-arm64-dev` 包目录，该目录已随各计划材料清理。[UI-285](../../../auto-ui/docs/reports/plan-285.md) 明确只关闭离线发射、检查、链接与离窗 API 探针，独立窗与 RQ 真窗“仍由各产品仓单独验收”。EXPLORER-009、LAUNCHER-005、CONFIG-018 均为 `drafting 0/6`，尚无可接收的阶段结果。
+**三款 A2R 六格真窗（用户授权本案代做）。** 以 `emit-aunix-a2r-app` 发射、`cargo build --offline --locked` 构建、`strip --strip-debug`、`finalize`、`verify` 封装出 `spark-arm64-dev` 开发包，再以 `launch-dev` 在解锁的 X11 上实跑独立窗与 RQ。六格都开了真窗、RQ 宿主报首帧并被采纳、监听回收、无残留进程。各格只覆盖构建、安装（开发包封装与校验）、启动与退出；承诺场景没有在 A2R 窗口内执行。
+
+| 入口 | 采用提交 | 工具（`auto-ui`） | 独立窗 | RQ | ELF SHA-256 |
+|---|---|---|---|---|---|
+| `028-launcher` | `326fd8b3b6a` | `a084f29692` | `0x6000004`，7049 毫秒 | `0x6000004`，6666 毫秒 | `549427711214f438…` |
+| `os-config` | `ffb8f9ba9e1` | `a084f29692` | `0x6000004`，6694 毫秒 | `0x6200004`，6730 毫秒 | `de8c47cc19efcbca…` |
+| `027-file-manager` | `9324b65a046` | `fc1a162248` | `0x6000004`，6726 毫秒 | `0x6000004`，6890 毫秒 | `e5139a89ac2b8c1d…` |
+
+构建条件：三款都按采用提交 `git archive` 导出，依赖当刻的主检出 `auto-ui` `a084f29692`、`auto-lang` `0942221597`。发射出的 `Cargo.lock` 是 `auto-ui` 的整份工作区锁，独立 crate 的依赖图是它的子集，`--locked` 直接被拒；离线重解析只裁掉未用到的包（Explorer 1102 → 808，另加生成的 crate 自身），版本与来源不变，随后以 `--offline --locked` 构建。Explorer 的 `pac.at` 依赖兄弟仓 `../auto-get/src/front/components`，需按 `0b49579e97f` 导出；Launcher 与 Config 的源码摘要与 UI-285 记录一致（`4ecf2e7b…`、`c1f39e59…`）。
+
+**新增跨仓回归（auto-ui）。** 同一份 Explorer 源码，用 `auto-ui` 主线 `a084f29692` 构建的工具发射后编译失败（11 个错误，全部是 `__at_idx` 参数 `(ix) as i64` 里 `ix` 被推成 `serde_json::Value`），用 `fc1a162248` 的工具则生成代码与 UI-285 记录逐字节一致（`6c265a88…`、`7ae08c78…`）并 0 错误通过。两者之间只有 TERM-030 的两个编译器提交 `bc918b21`、`2533efae`（改 `__at_num` 包装）。Explorer 的 A2R 包因此用 `fc1a162248` 的工具构建；责任方 auto-ui（TERM-030），复验条件是主线工具重新发射 Explorer 得到 0 错误。
 
 **本案重验（工具 `ddc7d19fedd4`，X11 会话 `9776` 解锁）。** Config `backend-only` 在采用提交 `ffb8f9b` 上重跑通过（双根隔离、并发合并、4×HTTP 400、同 UID `0o555` 拒写、损坏恢复、`.bak` 失败与提交分离、端口释放）；后端按 `ffb8f9b` 导出并以语言仓 `0942221597` 镜像离线构建 22.32 秒。三款的 AV 独立窗随工具漂移重跑：Explorer 窗口 `0x8800004`、退出 0、`av_tick_status=ok`；Launcher 窗口 `0x6000004`；Config 窗口 `0x7200004`、daemon `-15`、端口释放。Explorer 的真窗业务脚本 v01～v05 也随工具漂移重跑：v02～v05 通过（冲突拒绝与恢复、`0o555` 拒写恢复与符号链接删除守卫、205 项复制对账与重开、缺下载服务降级）；v01（中文路径、大小写、搜索、增删改移与重开）三跑两过，首跑在重命名移动后的文件对账处失败，复跑通过，属脚本时序偶发，交 auto-explorer 复核。Config 的 `ace_acceptance` 4/4 在真窗（采样到 `0x3400004`）重跑通过，覆盖修改保存、重启回读、坏输入拒绝并保持原设置，其 AV 独立窗的承诺场景据此记为已验。Launcher 的 `ace_acceptance` 7/7 在真窗（`0x3400004`、`0x4400004`）重跑通过，覆盖搜索启动、坏入口拒绝与不重复启动；“回车聚焦”只经宿主通道验证，承诺仍未闭。两款 RQ 窗口仍只覆盖生命周期。AV-RQ 需要 `auto` CLI，本机主检出没有该二进制，未重跑。
 
@@ -99,21 +109,21 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 
 | 事项 | 责任 | 复验条件 |
 |---|---|---|
-| 三款 A2R 六格真窗 | EXPLORER-009、LAUNCHER-005、CONFIG-018 | 各产品交 `a2r-independent`、`a2r-rq` 真窗回执 |
-| Launcher 回车聚焦，以及三款 RQ 窗口内的承诺场景 | LAUNCHER-005、EXPLORER-009、CONFIG-018 | 在真窗内执行清单登记的承诺场景 |
+| Launcher 回车聚焦，以及三款 RQ、A2R 窗口内的承诺场景 | LAUNCHER-005、EXPLORER-009、CONFIG-018 | 在真窗内执行清单登记的承诺场景 |
+| 主线工具发射 Explorer 编译失败 | auto-ui（TERM-030） | `bc918b21`、`2533efae` 之后主线工具重新发射 Explorer 为 0 错误 |
 | Explorer ACE 轨“打开” | auto-explorer | 决定是否在 ACE 轨接线；接线后复验 |
 | Explorer `v01` 真窗脚本时序偶发 | auto-explorer | 稳定复现后修正脚本或应用时序 |
 | AutoTerm PTY 源码差额 | TERM-031 | 复验退出 37、前台中断与进程回收 |
 | `016-calendar` 缺工作项模块 | auto-calendar | 接入 `workitemsfp` 后重跑探针并验日历场景 |
 | 后续 23 款的承诺场景、故障与恢复，以及 RQ、A2R 窗口 | 各产品仓 | 各仓按批次交行为回执；AV-RQ 需 `auto` CLI，A2R 需开发包 |
 | `auto-scape` 原生进程 | auto-scape | 另立原生进程专项 |
-| 工具身份漂移 | auto-ui | 交绑定源码修订的 `auto-ui-tool`、`emit-aunix-a2r-app`，并重跑 Launcher、Config 的 AV 两格 |
+| AV 证据的工具未绑定源码修订 | auto-ui | 用绑定修订的工具重跑三款 AV 两格与 Explorer v01～v05 |
 | AV-RQ 重跑 | auto-lang、auto-man | 提供绑定修订的 `auto` CLI；本机主检出无此二进制 |
 | `auto-musk`、`jade-edit` 缺检出 | 各产品仓 | 建立 auto-stack 同名仓检出 |
 
 ## 5. 台账与负控
 
-台账 140 行覆盖 113 个格位：已验 36、失败 1、阻塞 6、未验 97。首发批次 `partial`；后续四个批次因 20 个入口的启动与退出通过而记 `partial`，不代表行为交付。校验器 `scripts/m35_spark_ledger.py` 专测 7/7，覆盖缺格、缺承诺场景、双计、外来主机、伪造通过、无依据的不适用、零执行声明交付、克隆差额未登记、源码差额阻断交付、pin、OS 修订与清单逻辑绑定。同一份台账对照两种来源状态的清单重建结果均通过。它只拒绝不合规的台账，不证明任何结果。
+台账 146 行覆盖 113 个格位：已验 42、失败 1、阻塞 0、未验 103。首发批次 `partial`；后续四个批次因 20 个入口的启动与退出通过而记 `partial`，不代表行为交付。校验器 `scripts/m35_spark_ledger.py` 专测 7/7，覆盖缺格、缺承诺场景、双计、外来主机、伪造通过、无依据的不适用、零执行声明交付、克隆差额未登记、源码差额阻断交付、pin、OS 修订与清单逻辑绑定。同一份台账对照两种来源状态的清单重建结果均通过。它只拒绝不合规的台账，不证明任何结果。
 
 ## 6. 本次测试汇总
 
@@ -130,6 +140,7 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 | Explorer `av-independent` | 通过 | 冷缓存预热含在内 | — | 3.9 秒 | 含在内 | 31.0 秒 |
 | Launcher `av-independent` | 通过（窗口已开，由夹具回收） | 无 | — | 5.3 秒 | 含在内 | 5.7 秒 |
 | Config `av-independent` | 通过 | 复用上文构建 | — | 14.8 秒 | 含在内 | 14.9 秒 |
+| A2R 发射、构建、封装与真窗（三款 × 两窗） | 6/6 开窗并回收；构建 Explorer 在主线工具下失败 1 次、Launcher 与 Config 各 1 次通过 | 工具 92 秒、88 秒；应用 90、98、90 秒 | — | 各约 10.3 秒 | 含在内 | — |
 | Config `ace_acceptance`（真窗） | 4 通过 / 0 失败 | 复用上文构建 | 含在内 | 15.509 秒 | 含在内 | 首跑 24.894 秒、25 秒；采样跑 16 秒 |
 | Launcher `ace_acceptance`（真窗） | 7 通过 / 0 失败 | 无 | 含在内 | 59.883 秒 | 含在内 | — |
 | 统一探针 21 入口 | 20 通过 / 1 失败 / 0 排除 | Rust 后端在启动时构建，计入耗时 | — | 见 §3 | 含在内 | 约 18 分钟，含首批 5 款因 rustup 无默认工具链的失败重跑 |
