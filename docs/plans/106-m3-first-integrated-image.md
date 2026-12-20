@@ -1,0 +1,91 @@
+---
+plan_id: PLAN-106
+status: drafting
+feature_name: "M3 D04 · 首份 Counter 与 Notes 集成镜像"
+author: [Codex]
+created_at: 2026-12-20
+updated_at: 2026-12-20
+plan_revision: 1
+supersedes_spec_components: []
+new_spec_components: []
+touched_goals: []
+affects: [auto-os/release]
+current_step: 0
+total_steps: 6
+---
+
+# PLAN-106 · M3 D04 · 首份 Counter 与 Notes 集成镜像
+
+## 0. 变更摘要
+
+**Windows 主办。** 将 Counter 和真实 Notes、公开桌面入口、宿主与所需服务装入首份集成镜像，向 C02、C03 交干净安装机。
+
+## 1. 目标
+
+在专用 UEFI 空白测试盘安装后，移除介质并用普通用户启动两款预编译包。保留开发配置与无编译工具的用户配置。
+
+## 2. 架构方案
+
+本文件为 AutoOS 持有的跨仓联合计划。Windows 发行负责人主写 auto-os-distro，AutoOS 负责应用清单与验收交接，不在 Spark 修改发行配置。开工先核发行仓主线、锁和 OS-100 所用 `6151fbd` 的祖先关系及实质差异，未核实前不复用旧包。
+
+## 3. 技术栈
+
+NixOS、flake、VMware UEFI、COSMIC、Wayland、ELF。Windows 侧组织候选，现场为专用 Aunix x86-64 虚拟机和普通用户会话。Spark 交同源输入与复建方法。
+
+## 4. 需求分析与背景调查
+
+[联合排期](../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-3) · [状态与执行顺序](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md) · [当前合同](../specs/release/m35-desktop-adoption.md)。规划时 auto-os 为 `cddc39e38b`，语言仓为 `00145dec1b`，UI 为 `8d42e2d4df`，AutoOS 为 `cddc39e38b`。开工时重新核对实际采用提交、依赖锁与活动写入者。
+
+[OS-100](archive/100-m35-aunix-desktop-release-adoption.md) 已交 H1～H3 非图形包装与回退，[OS-102](102-m35-aunix-wayland-acceptance.md) 负责 H4。D01、B05 已验基础，H3 无法替代安装与真实菜单。
+
+**前置和交接。** 先检查发行原料与 [MAN-009 · B07](../../../auto-man/docs/plans/009-m3-public-av-a2r-rq.md) 的公开入口。[NOTES-010 · C03](../../../auto-notes/docs/plans/010-m3-notes-installed-recovery.md) 先交 Notes 候选与服务要求，Counter 来自 UI-277。采用 Spark 桌面包前核 OS-102 H4，交 [OS-107 · C02](../../../auto-os/docs/plans/107-m3-counter-installed-matrix.md) 与 C03 实测，不等待两者最终通过。
+
+## 5. 详细设计
+
+1. 按独立清单核 `flake.nix`、`flake.lock`、`modules/software-baseline.nix`、`software/catalog.nix`、运行库、字体、输入法、RQHost、应用、服务和桌面项。保留 Windows 制备回退。
+2. 生成离线包装与真实 ISO，核包装前后 ELF 和外部索引。包目录只读，普通用户数据目录可写，服务按实际配置装配，禁止首次启动现编或访问开发树。
+3. 只在登记的专用测试虚拟机和确认空白的测试盘执行安装。保留原机、旧镜像、断介质启动与恢复入口，普通用户核菜单和错误路径。
+
+### 规范增量
+
+SD-01 · 沿用 `docs/specs/release/m35-desktop-adoption.md`，本案验证既有合同，无新增公共行为。AC-02、03 的结果记入报告。若需要改变接口或扩大支持范围，先交责任仓复核并修订计划。
+
+路线状态跟随实际证据更新，开发机、安装机及未执行项分列。历史归档保持原验收范围。
+
+## 6. 测试设计
+
+均待执行。按原配置记录主机、命令、退出码、实际分母、耗时、原始失败、重放、排除、产物摘要与回收。无样本、缺件或未触达业务保持待验。
+
+在 OS 专树执行 `python3 -B -m unittest discover -s scripts/tests -p test_m35_release_candidate.py` 并复用 `scripts/check_m35_h3_matrix.py` 的已验参数。在目标发行检出按锁执行 `nix flake show --offline`，从本次输出确认 ISO 与安装属性后按发行仓 D01 手册构建。用 `sha256sum`、`readelf -h` 和 `findmnt /` 核身份。
+
+- **V-01**　验包清单与实际 ELF、服务一致，旧件、空壳及错架构拒绝。
+- **V-02**　ISO 启动、空盘安装、断开 ISO 后启动、普通账户登录，菜单及命令行均选中本机只读包。
+- **V-03**　缺服务或坏包用隔离副本验证拒绝和恢复，确认没有回退源码启动或修改有效版本。
+- **V-04**　把 ISO、安装代、启动项、工具链、应用及配置的实际身份与 H4 交 C02/C03。验证双方可在同一代重开。
+
+## 7. 验收标准
+
+- AC-01 · work · V-01 核清来源、实际入口、依赖与原失败，具备可复建输入。
+- AC-02 · work · V-02 两款应用和必要服务可从正式入口启动。
+- AC-03 · work · V-03、04 错误不破坏旧代，安装机可供后续独立复验。
+- AC-04 · review · 独立复核实际生产与消费路径、差异、负控和 SD-01。未解决的必验缺口保持开放。
+- AC-05 · merge · 复核冻结版本与受影响验证集。合入后核对报告、规范影响、交接、归档及本案材料和专树清理。
+
+## 8. 执行步骤
+
+获准后使用独立专树 `D:/autostack/.wt/os-106/auto-os`，分支 `codex/os-106`。主检出仅做计划簿记。材料登记到 `D:/autostack/plan-artifacts/plan-106/auto-os/`，按机器和轮次隔离，原始日志不入库。禁止在树内建链接，清理前按仓规做归属与守卫检查。
+
+- [ ] T-01 · work · 核 §4 前置，对齐 H3、H4 与两款输入。 V-01，AC-01。
+- [ ] T-02 · work · 接 T-01，组装并核对发行配置与镜像。 V-02，AC-02。
+- [ ] T-03 · work · 接 T-02，执行测试盘安装、坏件拒绝与恢复。 V-02、03，AC-02、03。
+- [ ] T-04 · work · 接 T-03 和 §4 现场条件，交安装标识、两种配置及菜单回执。 V-04，AC-03。
+- [ ] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-106.md`。AC-04。
+- [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-106.md`，更新排期引用，归档和守卫清理。AC-05。
+
+## 9. 复审记录
+
+2026-12-20 · stage: new · r1 · outcome: pass · 仅完成规划。next: work，待执行授权。§1～8 以获准时本文件的 Git 版本为准。未开工，V-01～04 未执行。
+
+## 10. 待澄清事项
+
+由发行负责人确认目标盘、现行构建属性和 H4。无可识别的专用空盘或可恢复基线时只做只读核对。

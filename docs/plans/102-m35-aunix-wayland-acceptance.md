@@ -4,7 +4,7 @@ status: executing
 feature_name: M3.5 W3b · Aunix x64 命令、ABI、Wayland 真窗及安装恢复
 author: [Codex]
 created_at: 2026-12-19
-updated_at: 2026-12-19
+updated_at: 2026-12-20
 plan_revision: 2
 supersedes_spec_components: []
 new_spec_components: []
@@ -204,6 +204,8 @@ test -x "${DESKTOP:?}" || exit 1
 **Windows 检查**　首次读取组合仓 Notes 目标失败，Python 子项非零，外层未传播。改用 `git cat-file -e` 分仓列可达性及 `git show` 原字节后，五仓身份、清单和 pin 对账 exit 0，2.496s。专树 `python -B scripts/verify-app-links.py --root "$PWD" --metadata-only` 仍为 exit 1，0.72s，`apps/auto-get` 的 SSH 地址未通过第 25 行 HTTPS 规则。另算 25 个 URL 及导入历史 24 项，0.479s，见 [OS102-APP-LINKS](DEBTS.md#os102-app-links)。该门仍未闭。所有用时均为命令墙钟，未做构建、用例运行、跨机收件或清理，无新增产品用例。
 
 **下一步 T-02**　等 W4 确认冻结映射、S 交首批独立 seal 及可重建输入。先按 §5.0 核 V-09 再验会话。来宾窗口未确认，不能引用 1397 的历史通道授权。目标错版或缺件不启动，缺图形会话只保留非图形已验范围。
+
+**2026-12-20 · 排期核对**　[顺序 1 · Windows 统筹，Aunix 现场](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#aunix)。W3b 先做 T-02 与 V-09。T-05/06 接 H3 核真实菜单、换代和恢复，T-07 分批收应用。T-08～11 完成后交 H4。 1401 增量 08 分派 120 键，OS-105 分批交来源，H4 交 OS-106 和 1401。 本次仅更新分工，未新增实测或签收。
 
 ## 10. 待澄清事项
 

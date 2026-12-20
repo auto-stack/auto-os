@@ -1,0 +1,92 @@
+---
+plan_id: PLAN-105
+status: drafting
+feature_name: "M3.5 S5b · Spark 首发验证与后续应用分批对账"
+author: [Codex]
+created_at: 2026-12-20
+updated_at: 2026-12-20
+plan_revision: 1
+supersedes_spec_components: []
+new_spec_components: []
+touched_goals: []
+affects: [auto-os/release]
+current_step: 0
+total_steps: 6
+---
+
+# PLAN-105 · M3.5 S5b · Spark 首发验证与后续应用分批对账
+
+## 0. 变更摘要
+
+**Spark 主办。** 接 OS-101 的清单，核五款首发的实际版本和窗口，再按四个批次对账其余 23 款产品。结果交 UI-278、OS-102、1401 和 1420。
+
+## 1. 目标
+
+29 个入口、28 个产品都有责任人、承诺、版本、真实结果和未完成原因。先交能独立采用的 Spark 结果，按范围保留其他机器实测要求。
+
+## 2. 架构方案
+
+AutoOS 负责分母、gitlink、版本差异和汇总。产品仓负责原样工程、真实业务与修复。UI-278 和 OS-102 分别核 Windows 与 Aunix，交 W4 去重。Spark 本地交接不等待 W4 终签。
+
+## 3. 技术栈
+
+Git、Python 3、AV、A2R、X11 与独立 RQHost。Spark 使用 Linux ARM64 原生工具。涉及目标系统时，由 Windows 侧在 Aunix x86-64 上单独回验，记录两端的来源差额。
+
+## 4. 需求分析与背景调查
+
+[联合排期](../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#s5b) · [状态与执行顺序](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md) · [当前合同](../specs/release/m35-linux-product-inventory.md)。规划时 auto-os 为 `cddc39e38b`，语言仓为 `00145dec1b`，UI 为 `8d42e2d4df`，AutoOS 为 `cddc39e38b`。开工时重新核对实际采用提交、依赖锁与活动写入者。
+
+[OS-101 历史清单](../reports/m35-linux-product-inventory.md) 仅核过部分来源。[首发范围](../specs/release/m3-release-app-scope.md) 的 C03～07 与 M3.5 后续应用分开。UI-285 已交离线链接，不能代替产品窗口。Notes、AutoTerm 有四格记录，Launcher、Explorer、Config 分别缺两格 A2R。
+
+**前置和交接。** 无前置即可核源。分别接 [NOTES-010 · C03](../../../auto-notes/docs/plans/010-m3-notes-installed-recovery.md)、[EXPLORER-009 · C04](../../../auto-explorer/docs/plans/009-m3-explorer-a2r-file-flows.md)、[TERM-031 · C05](../../../auto-term/docs/plans/031-m3-terminal-installed-shell.md)、[LAUNCHER-005 · C06](../../../auto-launcher/docs/plans/005-m3-launcher-activation-and-refresh.md)、[Config-018 · C07](../../../auto-os-config/docs/plans/018-m3-settings-persistence-and-pty.md) 的 Spark 阶段结果，不等待这些计划的安装态归档。与 OS-102 共享版本表，不在本案变更发行选品、子模块指针或用户系统。
+
+## 5. 详细设计
+
+1. 比对 OS gitlink → 产品采用提交 → 本次候选。初始 Notes 78d2b4a→d58f3bc、Explorer 47d26b4→9324b65、AutoTerm a6a554b→0c649c0、Launcher 7d20c1e→326fd8b、Config 1afc719→ffb8f9b。按实际影响重验。记录服务、配置和依赖；仅比较 HEAD 名称不足以复用。
+2. 五款首发逐项登记 AV 与 A2R 的独立窗和 RQ，共 20 个开发场景。先核 Notes、AutoTerm 已交八格和另三款 AV 六格的身份，再补三款 A2R 六格。窗口启动、交互、故障、恢复和退出单列，不据此预填通过数。
+3. 按清单第 27、45、59、81 行分为编辑阅读 6 入口/5 产品、媒体 4、工具 8、其他 6。两条 Jade 入口分别留证，产品去重。首批可用独立样本做编辑保存和重开；媒体核帧、暂停和关闭；工具核真实数据与刷新；其余按清单逐项验进程、状态和退出，auto-scape 单列原生进程。每批由所属仓核完整承诺，新增缺陷列修复负责人、输入和重验条件。
+4. 按入口、后端、窗口、主机、采用提交和场景建立唯一行。非适用须有范围依据。缺仓、设备、服务及未迁移保持未验，不能因首发通过而签其余产品。M3 选配资格由 C01 另定。
+
+### 规范增量
+
+SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验证既有合同，无新增公共行为。AC-02、03 的结果记入报告。若需要改变接口或扩大支持范围，先交责任仓复核并修订计划。
+
+路线状态跟随实际证据更新，开发机、安装机及未执行项分列。历史归档保持原验收范围。
+
+## 6. 测试设计
+
+均待执行。按原配置记录主机、命令、退出码、实际分母、耗时、原始失败、重放、排除、产物摘要与回收。无样本、缺件或未触达业务保持待验。
+
+在专树按[清单规范](../specs/release/m35-linux-product-inventory.md)跑 `python3 -B -m unittest discover -s scripts/tests -p test_m35_linux_inventory.py`，再以 `python3 -B scripts/m35_linux_inventory.py build --root "$OS_ROOT" --out "$P/one"` 和 `verify --root "$OS_ROOT" --input "$P/one"` 核来源。按规范用 snapshot 重建第二份并执行 diff。OS_ROOT 必须指向真实组合检出。
+
+- **V-01**　对照 `git ls-tree HEAD apps/`、apps.manifest 与实际源码。错 pin、缺入口和重复 ID 的受控副本须被识别。
+- **V-02**　首发核中文保存、文件复制、真 shell、启动聚焦、配置重开及各自失败路径。每格关联调用方、程序和真实结果。
+- **V-03**　后续 23 款逐项核原定能力、错误与恢复。输入、输出或包身份变化只重验影响范围。对缺行、双计和零执行做反控。
+- **V-04**　独立复算 29/28、5+23 及两条 Jade。逐批交付可复验输入；对端确认接收范围后方可声明交接完成，现场结果单独记。
+
+## 7. 验收标准
+
+- AC-01 · work · V-01 核清来源、实际入口、依赖与原失败，具备可复建输入。
+- AC-02 · work · V-02 首发 20 格逐项可追溯，补测通过或有正式范围裁定。
+- AC-03 · work · V-03、04 后续各批无遗漏、无重复计数，未决必测项不能关闭。
+- AC-04 · review · 独立复核实际生产与消费路径、差异、负控和 SD-01。未解决的必验缺口保持开放。
+- AC-05 · merge · 复核冻结版本与受影响验证集。合入后核对报告、规范影响、交接、归档及本案材料和专树清理。
+
+## 8. 执行步骤
+
+获准后使用独立专树 `~/.codex/worktrees/os-105/auto-os`，分支 `codex/os-105`。主检出仅做计划簿记。材料登记到 `~/autostack/plan-artifacts/plan-105/auto-os/`，按机器和轮次隔离，原始日志不入库。禁止在树内建链接，清理前按仓规做归属与守卫检查。
+
+- [ ] T-01 · work · 核 §4 前置，重建清单和采用差异，分配产品责任。 V-01，AC-01。
+- [ ] T-02 · work · 接 T-01，核五款首发并收集三款 A2R 真窗。 V-02，AC-02。
+- [ ] T-03 · work · 接 T-02，逐批冻结剩余入口并验行为与负控。 V-02、03，AC-02、03。
+- [ ] T-04 · work · 接 T-03 和 §4 现场条件，提交分平台差异及未闭项给 W4 和 S5d。 V-04，AC-03。
+- [ ] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-105.md`。AC-04。
+- [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-105.md`，更新排期引用，归档和守卫清理。AC-05。
+
+## 9. 复审记录
+
+2026-12-20 · stage: new · r1 · outcome: pass · 仅完成规划。next: work，待执行授权。§1～8 以获准时本文件的 Git 版本为准。未开工，V-01～04 未执行。
+
+## 10. 待澄清事项
+
+未能确定支持范围的产品由产品负责人和 OS-101 清单负责人提出裁定。先交可用结果，不自动把未迁移项排除。
