@@ -1,6 +1,6 @@
 # PLAN-105 · M3.5 S5b · Spark 首发验证与后续应用分批对账
 
-[计划](../plans/105-m35-spark-apps-acceptance.md) · 阶段结果 r1（2026-12-20，计划仍为 `executing`）。
+[计划](../plans/105-m35-spark-apps-acceptance.md) · 阶段结果 r2（2026-12-20，计划仍为 `executing`）。
 
 本案只记录 **Spark 开发机（ARM64、X11）** 的结果。x64 命令行、Windows 原生和 x64 Wayland 四列不由本案签收，分别由 [OS-102](../plans/102-m35-aunix-wayland-acceptance.md) 和 [UI-278](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) 在各自采用版本上复验。机器可读台账为 [plan-105-spark-ledger.json](plan-105-spark-ledger.json)，由 `scripts/m35_spark_ledger.py check` 对照重建清单校验；台账绑定清单的登记、pin 与场景，不绑定本机来源状态。
 
@@ -48,18 +48,42 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 
 **三款 A2R 六格无法由本案补出。** Explorer 与 Config 的验证器在 `a2r-*` 模式固定返回 `blocked`，不编译、不开窗；Launcher 的验证器要求预构建的 `spark-arm64-dev` 包目录，该目录已随各计划材料清理。[UI-285](../../../auto-ui/docs/reports/plan-285.md) 明确只关闭离线发射、检查、链接与离窗 API 探针，独立窗与 RQ 真窗“仍由各产品仓单独验收”。EXPLORER-009、LAUNCHER-005、CONFIG-018 均为 `drafting 0/6`，尚无可接收的阶段结果。
 
-**本案重验。** Config `backend-only` 在采用提交 `ffb8f9b` 上重跑通过（双根隔离、并发合并、4×HTTP 400、同 UID `0o555` 拒写、损坏恢复、`.bak` 失败与提交分离、端口释放），后端按 `ffb8f9b` 导出并以语言仓 `0942221597` 镜像离线构建 22.32 秒。三款的 AV 独立窗重跑被验证器拒绝：`requires an active, unlocked local X11 session`，当时 X11 会话 `9776` 处于锁定。
+**本案重验（工具 `ddc7d19fedd4`，X11 会话 `9776` 解锁）。** Config `backend-only` 在采用提交 `ffb8f9b` 上重跑通过（双根隔离、并发合并、4×HTTP 400、同 UID `0o555` 拒写、损坏恢复、`.bak` 失败与提交分离、端口释放）；后端按 `ffb8f9b` 导出并以语言仓 `0942221597` 镜像离线构建 22.32 秒。三款的 AV 独立窗随工具漂移重跑：Explorer 窗口 `0x8800004`、退出 0、`av_tick_status=ok`；Launcher 窗口 `0x6000004`；Config 窗口 `0x7200004`、daemon `-15`、端口释放。三款均只覆盖窗口生命周期，承诺场景仍未在真窗内执行。AV-RQ 需要 `auto` CLI，本机主检出没有该二进制，未重跑。
 
 ## 3. 后续 23 款分批（V-03）
 
-统一探针按 pin 用 `git archive` 导出源码，在隔离的 HOME、XDG 与 TMPDIR 下以 `auto-ui-tool --internal-vm-exec-ace` 启动，查找属于客户端进程树的 X11 窗口，再核进程树回收。它只覆盖构建、启动与退出，不触及业务。
+统一探针按 pin 用 `git archive` 导出源码，在隔离的 HOME、XDG、TMPDIR 与 `CARGO_TARGET_DIR` 下以 `auto-ui-tool --internal-vm-exec-ace` 启动，查找属于客户端进程树的 X11 窗口，再核进程树回收。`api: rust` 的应用由工具在启动时构建合并后端，探针为此保留本机的 rustup 与 cargo 目录。探针只覆盖构建、启动与退出，不触及业务。执行时 `auto-ui` 为 `a084f29692`、`auto-lang` 为 `0942221597`，各入口的入口文件 SHA-256 与清单一致。
 
-| 入口 | 结果 | 说明 |
-|---|---|---|
-| `011-calculator` | 通过 | 窗口 `0x3400004` 在 2696 毫秒出现，自行退出 0，无残留进程；入口 SHA-256 与清单一致 |
-| 其余 22 入口 | 未执行 | 屏幕锁定后停止开窗；`auto-musk`、`jade-edit` 缺源码；`auto-scape` 为原生进程专项 |
+| 入口 | 结果 | 首窗（毫秒） | 耗时（秒） | 批次 |
+|---|---|---|---|---|
+| `011-calculator` | 通过 | 2696 | 3.7 | 工具 |
+| `012-clock` | 通过 | 2441 | 3.4 | 工具 |
+| `013-todo` | 通过 | 106849 | 107.8 | 编辑阅读 |
+| `014-weather` | 通过 | 10036 | 11.0 | 工具 |
+| `016-calendar` | **失败** | 无窗口 | 63.8 | 编辑阅读 |
+| `017-chat` | 通过 | 48674 | 49.7 | 其他 |
+| `018-book-reader` | 通过 | 133866 | 134.9 | 编辑阅读 |
+| `020-music-player` | 通过 | 6630 | 7.6 | 媒体 |
+| `023-realworld` | 通过 | 61373 | 62.4 | 编辑阅读 |
+| `024-charts` | 通过 | 9386 | 10.4 | 工具 |
+| `025-sys-monitor` | 通过 | 6212 | 7.4 | 工具 |
+| `026-database` | 通过 | 51193 | 52.2 | 工具 |
+| `029-photo-gallery` | 通过 | 47547 | 48.5 | 媒体 |
+| `030-video-player` | 通过 | 3508 | 4.5 | 媒体 |
+| `031-paint` | 通过 | 2085 | 3.1 | 媒体 |
+| `036-tetris` | 通过 | 47894 | 49.1 | 其他 |
+| `037-klondike` | 通过 | 4186 | 5.2 | 其他 |
+| `038-minesweeper` | 通过 | 1890 | 2.9 | 其他 |
+| `039-syslog` | 通过 | 2162 | 3.2 | 工具 |
+| `auto-get` | 通过 | 4049 | 5.2 | 工具 |
+| `jade-garden` | 通过 | 1921 | 2.9 | 编辑阅读 |
+| `auto-musk`、`jade-edit` | 未执行 | — | — | 其他、编辑阅读 |
+| `auto-scape` | 未执行 | — | — | 其他 |
 
-编辑阅读、媒体、工具、其他四个批次均无已交的 Spark 行为结果，各批保持 `open`。
+- **新增缺陷**　`016-calendar`：后端构建成功后 `source.module-missing: unknown module workitemsfp.fp_schedule_tasks_panel`。责任仓 auto-calendar；复验条件是接入工作项 FeaturePack 模块后重跑探针，并执行“新增事件、切换月份、重开核事件”。
+- **慢启动**　首窗超过 45 秒的 8 款都带 Rust 后端，时间主要是启动时的后端构建；首跑 90 秒超时内未见窗口的 `013-todo`、`018-book-reader`、`026-database` 在 200 秒超时下通过。启动耗时是否可接受由各产品仓裁定。
+- **范围**　上述通过只表示进程、窗口与退出。各批次的承诺场景、故障与恢复均无 Spark 结果，RQ 与 A2R 窗口未执行，五个批次保持 `partial`（仅启动与退出）。
+- `039-syslog` 独立成窗只说明入口可启动；它依赖桌面宿主注入日志，业务需在桌面宿主内验证。
 
 ## 4. 分平台差异与未闭项（V-04）
 
@@ -79,14 +103,16 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 | 三款 AV 窗口内承诺场景 | 同上 | 独立窗与 RQ 窗口内执行清单登记的承诺场景 |
 | Explorer ACE 轨“打开” | auto-explorer | 决定是否在 ACE 轨接线；接线后复验 |
 | AutoTerm PTY 源码差额 | TERM-031 | 复验退出 37、前台中断与进程回收 |
-| 后续 22 入口的启动与退出，以及全部批次的行为 | 各产品仓 | 解锁 X11 后补跑探针；各仓按批次交行为回执 |
+| `016-calendar` 缺工作项模块 | auto-calendar | 接入 `workitemsfp` 后重跑探针并验日历场景 |
+| 后续 23 款的承诺场景、故障与恢复，以及 RQ、A2R 窗口 | 各产品仓 | 各仓按批次交行为回执；AV-RQ 需 `auto` CLI，A2R 需开发包 |
+| `auto-scape` 原生进程 | auto-scape | 另立原生进程专项 |
 | 工具身份漂移 | auto-ui | 交绑定源码修订的 `auto-ui-tool`、`emit-aunix-a2r-app`，并重跑 Launcher、Config 的 AV 两格 |
 | AV-RQ 重跑 | auto-lang、auto-man | 提供绑定修订的 `auto` CLI；本机主检出无此二进制 |
 | `auto-musk`、`jade-edit` 缺检出 | 各产品仓 | 建立 auto-stack 同名仓检出 |
 
 ## 5. 台账与负控
 
-台账 119 行覆盖 113 个格位：已验 14、阻塞 6、未验 99。批次状态：首发 `partial`，其余 `open`。校验器 `scripts/m35_spark_ledger.py` 专测 7/7，覆盖缺格、缺承诺场景、双计、外来主机、伪造通过、无依据的不适用、零执行声明交付、克隆差额未登记、源码差额阻断交付、pin、OS 修订与清单逻辑绑定。同一份台账对照两种来源状态的清单重建结果（已核 21、未检出 2、冲突 6 与已核 4、未检出 25）均通过。它只拒绝不合规的台账，不证明任何结果。
+台账 139 行覆盖 113 个格位：已验 34、失败 1、阻塞 6、未验 98。首发批次 `partial`；后续四个批次因 20 个入口的启动与退出通过而记 `partial`，不代表行为交付。校验器 `scripts/m35_spark_ledger.py` 专测 7/7，覆盖缺格、缺承诺场景、双计、外来主机、伪造通过、无依据的不适用、零执行声明交付、克隆差额未登记、源码差额阻断交付、pin、OS 修订与清单逻辑绑定。同一份台账对照两种来源状态的清单重建结果均通过。它只拒绝不合规的台账，不证明任何结果。
 
 ## 6. 本次测试汇总
 
@@ -98,8 +124,11 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 | 清单工具冻结轮 build、verify、重放、diff | 4 步退出 0 | 无 | — | 各不足 0.2 秒 | 无 | — |
 | 清单篡改负控 | 4/4 拒绝，对照 1/1 通过 | 无 | — | 各不足 0.5 秒 | 无 | — |
 | Config `backend-only` | 通过 | 22.32 秒 | — | 0.77 秒 | 含在内 | 23 秒 |
-| 探针 `011-calculator` | 通过 | 无 | — | 3.696 秒 | 含在内 | 4.477 秒 |
-| Explorer、Launcher `av-independent` | 未执行 | — | — | — | — | 屏幕锁定，验证器退出 2 与 1 |
+
+| Explorer `av-independent` | 通过 | 冷缓存预热含在内 | — | 3.9 秒 | 含在内 | 31.0 秒 |
+| Launcher `av-independent` | 通过（窗口已开，由夹具回收） | 无 | — | 5.3 秒 | 含在内 | 5.7 秒 |
+| Config `av-independent` | 通过 | 复用上文构建 | — | 14.8 秒 | 含在内 | 14.9 秒 |
+| 统一探针 21 入口 | 20 通过 / 1 失败 / 0 排除 | Rust 后端在启动时构建，计入耗时 | — | 见 §3 | 含在内 | 约 18 分钟，含首批 5 款因 rustup 无默认工具链的失败重跑 |
 
 新增用例（纯 Python，不触发编译；耗时为三次运行的最大值）：
 
@@ -117,4 +146,4 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 
 ## 7. 约束
 
-未改动任何子模块指针、发行选品或用户系统；产品 clone 只读使用，运行后工作区仍然干净。真窗实测按错峰要求等待其他 agent 释放显示，并以解锁的 X11 会话为前提。
+未改动任何子模块指针、发行选品或用户系统；产品 clone 只读使用，运行后工作区仍然干净。真窗实测按错峰要求等待其他 agent 释放显示，并以解锁的 X11 会话为前提。Config 窗口重跑时把两件后端产物临时放进 clone 被忽略的 `target/debug`，跑后删除；三个产品 clone 运行后工作区仍然干净。
