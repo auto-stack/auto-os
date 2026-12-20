@@ -1,16 +1,16 @@
 ---
 plan_id: PLAN-105
-status: drafting
+status: executing
 feature_name: "M3.5 S5b · Spark 首发验证与后续应用分批对账"
 author: [Codex]
 created_at: 2026-12-20
-updated_at: 2026-12-20
-plan_revision: 1
+updated_at: 2026-12-21
+plan_revision: 2
 supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 0
+current_step: 1
 total_steps: 6
 ---
 
@@ -26,11 +26,11 @@ total_steps: 6
 
 ## 2. 架构方案
 
-AutoOS 负责分母、gitlink、版本差异和汇总。产品仓负责原样工程、真实业务与修复。UI-278 和 OS-102 分别核 Windows 与 Aunix，交 W4 去重。Spark 本地交接不等待 W4 终签。
+AutoOS 负责分母、gitlink、版本差异和汇总。产品仓负责原样工程、真实业务与修复。UI-278 和 OS-102 分别核 Windows/x86-64 与 Aunix/x86-64，交 W4 去重。Spark 本地交接不等待 W4 终签。
 
 ## 3. 技术栈
 
-Git、Python 3、AV、A2R、X11 与独立 RQHost。Spark 使用 Linux ARM64 原生工具。涉及目标系统时，由 Windows 侧在 Aunix x86-64 上单独回验，记录两端的来源差额。
+Git、Python 3、AV、A2R、X11 与独立 RQHost。Spark 使用 Linux ARM64 原生工具。开发包按实际架构、宿主及进程身份取证。
 
 ## 4. 需求分析与背景调查
 
@@ -38,7 +38,15 @@ Git、Python 3、AV、A2R、X11 与独立 RQHost。Spark 使用 Linux ARM64 原�
 
 [OS-101 历史清单](../reports/m35-linux-product-inventory.md) 仅核过部分来源。[首发范围](../specs/release/m3-release-app-scope.md) 的 C03～07 与 M3.5 后续应用分开。UI-285 已交离线链接，不能代替产品窗口。Notes、AutoTerm 有四格记录，Launcher、Explorer、Config 分别缺两格 A2R。
 
-**前置和交接。** 无前置即可核源。分别接 [NOTES-010 · C03](../../../auto-notes/docs/plans/010-m3-notes-installed-recovery.md)、[EXPLORER-009 · C04](../../../auto-explorer/docs/plans/009-m3-explorer-a2r-file-flows.md)、[TERM-031 · C05](../../../auto-term/docs/plans/031-m3-terminal-installed-shell.md)、[LAUNCHER-005 · C06](../../../auto-launcher/docs/plans/005-m3-launcher-activation-and-refresh.md)、[Config-018 · C07](../../../auto-os-config/docs/plans/018-m3-settings-persistence-and-pty.md) 的 Spark 阶段结果，不等待这些计划的安装态归档。与 OS-102 共享版本表，不在本案变更发行选品、子模块指针或用户系统。
+**前置和交接。** 无前置即可核源。分别接 [NOTES-010 · C03](../../../auto-notes/docs/plans/010-m3-notes-installed-recovery.md)、[EXPLORER-009 · C04](../../../auto-explorer/docs/plans/009-m3-explorer-a2r-file-flows.md)、[TERM-031 · C05](../../../auto-term/docs/plans/031-m3-terminal-installed-shell.md)、[LAUNCHER-005 · C06](../../../auto-launcher/docs/plans/005-m3-launcher-activation-and-refresh.md)、[Config-018 · C07](../../../auto-os-config/docs/plans/018-m3-settings-persistence-and-pty.md) 的 Spark 阶段结果，不等待这些计划归档或对端回执。与 OS-102 共享版本表，不在本案变更发行选品、子模块指针或用户系统。
+
+**本案归档边界**　按用户 2026-12-21 的分工，Spark 在 Linux/ARM64 完成本案实现与实际验证。另由本案集中核 Aunix/ARM64 来宾的适用项。沿用 OS-103 的准入与安全边界，不要求发布 ARM64 正式镜像。Windows/x86-64 和 Aunix/x86-64 分别由 Win 端验收。四种结果按系统与架构分列。
+
+本案在 §9 或正式报告中给出提交、工具与依赖锁、可复建输入、命令、逐项预期和实测、首败与剩余项。核 [分平台交接表](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 中的接收计划和键后，可独立复审、合入及归档，无需下游运行或回签。缺少本机必验证据、真实失败未处置或未通过复审仍阻断本案。下游失败阻断对应验收和签收，具名回交修复并按同版重测。
+
+- **S5b-W** → [UI-278 · W3a](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md)。按 OS-105 的 29 入口、28 产品及采用差异，逐批核 Windows 适用入口、交互、错误与恢复。两条 Jade 分列。
+- **S5b-A** → [OS-102 · W3b](102-m35-aunix-wayland-acceptance.md)。按同一清单验证 Aunix x86-64 应用、包、菜单、服务、交互、失败与恢复。首发五款与后续 23 款分批，逐项说明平台适用性。
+- **S5b-K** → 本案集中验收。Spark 统一在 KVM/QEMU 的 Aunix ARM64 来宾对照 OS-103，核镜像、内核、包架构、Wayland、真实窗口与服务、退出和恢复。按实际支持范围分批复用同版证据，列出 x86-64 专属入口及依据。
 
 ## 5. 详细设计
 
@@ -55,37 +63,62 @@ SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验�
 
 ## 6. 测试设计
 
-均待执行。按原配置记录主机、命令、退出码、实际分母、耗时、原始失败、重放、排除、产物摘要与回收。无样本、缺件或未触达业务保持待验。
+沿用 2026-12-20 授权范围。三款 A2R 六格真窗已代测，后续 23 款行为执行和原分支推送仍待单独决定。优先复算实施分支 scripts/m35_spark_ledger.py 的原始分母，来宾结果以独立环境列登记，不能改写已有 20 格。OS-103 的 Counter 仅可作同版环境基准。
+
+执行记录见 §9。按原配置记录主机、命令、退出码、实际分母、耗时、原始失败、重放、排除、产物摘要与回收。无样本、缺件或未触达业务保持待验。
 
 在专树按[清单规范](../specs/release/m35-linux-product-inventory.md)跑 `python3 -B -m unittest discover -s scripts/tests -p test_m35_linux_inventory.py`，再以 `python3 -B scripts/m35_linux_inventory.py build --root "$OS_ROOT" --out "$P/one"` 和 `verify --root "$OS_ROOT" --input "$P/one"` 核来源。按规范用 snapshot 重建第二份并执行 diff。OS_ROOT 必须指向真实组合检出。
 
 - **V-01**　对照 `git ls-tree HEAD apps/`、apps.manifest 与实际源码。错 pin、缺入口和重复 ID 的受控副本须被识别。
 - **V-02**　首发核中文保存、文件复制、真 shell、启动聚焦、配置重开及各自失败路径。每格关联调用方、程序和真实结果。
 - **V-03**　后续 23 款逐项核原定能力、错误与恢复。输入、输出或包身份变化只重验影响范围。对缺行、双计和零执行做反控。
-- **V-04**　独立复算 29/28、5+23 及两条 Jade。逐批交付可复验输入；对端确认接收范围后方可声明交接完成，现场结果单独记。
+- **V-04**　按 29/28、5+23、两条 Jade 复算。在 Spark 上按 S5b-K 用 Aunix/ARM64 来宾复核适用项，记录镜像、加速方式、客体架构、包和原生窗口结果。按批发布四平台差异和复现方法。
 
 ## 7. 验收标准
 
 - AC-01 · work · V-01 核清来源、实际入口、依赖与原失败，具备可复建输入。
 - AC-02 · work · V-02 首发 20 格逐项可追溯，补测通过或有正式范围裁定。
-- AC-03 · work · V-03、04 后续各批无遗漏、无重复计数，未决必测项不能关闭。
-- AC-04 · review · 独立复核实际生产与消费路径、差异、负控和 SD-01。未解决的必验缺口保持开放。
-- AC-05 · merge · 复核冻结版本与受影响验证集。合入后核对报告、规范影响、交接、归档及本案材料和专树清理。
+- AC-03 · work · V-03、04 Spark 两个环境的适用项逐行可追溯，无漏计、重计和未决必验项。对端按 S5b-W/A 独立收验。
+- AC-04 · review · 独立复核 Spark 实际生产与消费路径、差异、负控、SD-01 与移交的完整性。
+- AC-05 · merge · 核本机冻结版本和影响集，合入后核报告、规范、交接清单、归档、材料与专树清理。
 
 ## 8. 执行步骤
 
 获准后使用独立专树 `~/.codex/worktrees/os-105/auto-os`，分支 `codex/os-105`。主检出仅做计划簿记。材料登记到 `~/autostack/plan-artifacts/plan-105/auto-os/`，按机器和轮次隔离，原始日志不入库。禁止在树内建链接，清理前按仓规做归属与守卫检查。
 
-- [ ] T-01 · work · 核 §4 前置，重建清单和采用差异，分配产品责任。 V-01，AC-01。
-- [ ] T-02 · work · 接 T-01，核五款首发并收集三款 A2R 真窗。 V-02，AC-02。
-- [ ] T-03 · work · 接 T-02，逐批冻结剩余入口并验行为与负控。 V-02、03，AC-02、03。
-- [ ] T-04 · work · 接 T-03 和 §4 现场条件，提交分平台差异及未闭项给 W4 和 S5d。 V-04，AC-03。
+- [x] T-01 · work · 核 §4 前置，重建清单和采用差异，分配产品责任。 V-01，AC-01。
+- [ ] T-02 · work（部分：20 格均有真窗证据；Launcher 回车聚焦与三款 RQ、A2R 窗口内承诺场景待产品分案） · 接 T-01，核五款首发并收集三款 A2R 真窗。 V-02，AC-02。
+- [ ] T-03 · work（部分：21 入口探针 20 通过、1 失败；各批次行为未验） · 接 T-02，逐批冻结剩余入口并验行为与负控。 V-02、03，AC-02、03。
+- [ ] T-04 · work · 接 T-03，以本机和 ARM64 来宾台账复算，提交分批差额给 W3a、W3b、W4、S5d。V-04，AC-03。
 - [ ] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-105.md`。AC-04。
 - [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-105.md`，更新排期引用，归档和守卫清理。AC-05。
 
 ## 9. 复审记录
 
+### 修订前记录（以下旧排期按本节末尾的修订执行）
+
+### 原执行勾稽（2026-12-20，阶段 r2，计划保持 `executing`）：
+
+- T-01 ✅ V-01。专测 9/9（3.587 秒）；HEAD `050f4388f3` 轮 build、快照重放、verify、diff 均退出 0，29 入口、28 产品、5 首发，来源 已核入口 21、未检出 2、来源冲突 6；冻结 `5b82222d965a` 在独立检出中复算，Markdown 与入库正式报告逐字节一致；伪造通过、删行、双计、别名代签四个受控副本被拒。六个来源冲突为开发 clone 领先 OS pin，五个采用提交均为 clone HEAD 祖先，AutoTerm 另有 PTY 源码差额。新增台账校验器 `scripts/m35_spark_ledger.py` 与专测 7/7。
+- T-02 部分（A2R 六格真窗已由本案补齐）。Notes、AutoTerm 八格按 NOTES-009、TERM-029 在采用提交计入。Config 的 AV 独立窗承诺场景经 `ace_acceptance` 4/4 真窗重跑记为已验；Launcher 7/7 真窗重跑覆盖搜索启动与坏入口拒绝，只差回车聚焦；Explorer 独立窗的 v01～v05 覆盖文件操作，只差 ACE 轨“打开”；两款 RQ 窗口仍只有生命周期证据；本案用工具 `ddc7d19f` 重跑了三款 AV 独立窗（均开窗并回收）、Explorer 真窗业务脚本 v01～v05（旧工具下通过、v01 三跑两过；绑定 `a084f29692` 的新工具下 5/5）与 Config `backend-only`（通过），AV-RQ 因缺 `auto` CLI 未重跑。三款 A2R 六格经用户授权由本案代做：各按采用提交构建 `spark-arm64-dev` 开发包并在解锁 X11 实跑独立窗与 RQ，六格均开窗、RQ 采纳、监听回收、无残留；承诺场景未在 A2R 窗口内执行。发现 auto-ui 回归：主线 `a084f29692` 的工具发射 Explorer 编译失败（11 错误），`fc1a162248` 的工具 0 错误，差额为 TERM-030 的 `bc918b21`、`2533efae`。绑定修订的新工具下 Config `ace_acceptance` 4/4、Launcher 7/7 通过；三款 AV 独立窗生命周期重跑因验证器登录检查报 `/usr/lib/xorg/Xorg (deleted)` 未执行。
+- T-03 部分。统一探针覆盖 21 个入口：20 个启动与退出通过，`016-calendar` 失败（`source.module-missing: unknown module workitemsfp.fp_schedule_tasks_panel`，责任仓 auto-calendar）；`auto-musk`、`jade-edit` 缺源码，`auto-scape` 为原生进程专项，均未执行。各批次的承诺场景、故障与恢复无 Spark 结果。
+- T-04 草稿。报告与台账 `docs/reports/plan-105-spark-ledger.json` 已落盘（146 行、113 格位：已验 42、失败 1、阻塞 0、未验 103）；对端回执未到，交接未完成。
+
+裁定（2026-12-20，用户）：三款 A2R 六格真窗**授权本案代做**，不再等待产品分案；运行态缺陷记回产品仓，本案不改产品代码。后续 23 款行为与本地提交是否推送待用户另行决定。
+
+
+
+- 2026-12-20 work 进度（/auto-plan:work）：`stage: work` | `plan_id: PLAN-105` | `plan_revision: 1` | `outcome: blocked（部分交付）` | 专树 `~/.codex/worktrees/os-105/auto-os`，分支 `codex/os-105`，基线 `050f4388f30` | 依赖：`auto-lang`、`auto-ui` HEAD 在执行期间持续移动，`auto-ui-tool ddc7d19fedd4` 与 `emit-aunix-a2r-app e458dfb070c6` 的源码修订未绑定 | 完成任务与验收：T-01（AC-01） | 待办门禁：T-02～T-04 的窗口实测、AC-04 复审、AC-05 合入 | `next: work`。
+
 2026-12-20 · stage: new · r1 · outcome: pass · 仅完成规划。next: work，待执行授权。§1～8 以获准时本文件的 Git 版本为准。未开工，V-01～04 未执行。
+
+### 2026-12-21 · stage: new · PLAN-105 · revision: 2 · outcome: pass（仅分工修订） · next: work（T-02）
+
+用户确认两台主机、四种系统与架构组合。原实施分支计划 r1 文本 SHA-256 为 `6d7b35d5f15acb777bdad91bb145b5a32867150817c487248f3b7f5a9603e948`。本次仅修订计划，未新增验证通过项。此前排期和等待条件保留作历史，当前按 §§4、6～8 及 [分平台交接表](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 执行。
+
+从 codex/os-105 的 9b120c0 同步计划进度，脚本与报告仍以实施分支为准。按 §8 含复审与归档共六步校正总数。T-01 已完成，T-02～04 部分完成。20 格真窗与窗口内业务分列。016-calendar 缺模块、auto-musk 与 jade-edit 缺源码、auto-scape 专项及后续 23 款行为均需按原授权边界处置。未收到对端回执不再阻断。
+
+采用版本、工具或场景变化时，原证据仅供对照，补验受影响项。本次修订不扩大执行、发布或环境操作授权。
 
 ## 10. 待澄清事项
 

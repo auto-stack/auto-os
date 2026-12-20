@@ -4,8 +4,8 @@ status: executing
 feature_name: M3.5 W3b · Aunix x64 命令、ABI、Wayland 真窗及安装恢复
 author: [Codex]
 created_at: 2026-12-19
-updated_at: 2026-12-20
-plan_revision: 2
+updated_at: 2026-12-21
+plan_revision: 3
 supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
@@ -18,7 +18,7 @@ total_steps: 11
 
 ## 0. 变更摘要
 
-**r2 · M3.5-A。** Windows 侧 Agent 在 VMware 中的 x86-64 Aunix 主持本期目标验收。Spark 集中交叉制备，来宾按候选身份收件，先核 V-09 非图形项，再用真实 COSMIC 桌面验 V-01～08。默认合并为一个窗口，必要时分批补差。与 Windows 本机 W1/W2/W3a 并行准备，真窗错峰。无需等待 W4 最终签收，宿主不跑 Linux/WSL。
+**r3 · M3.5-A。** Windows 侧 Agent 在 VMware 中的 x86-64 Aunix 主持本期目标验收。Spark 集中交叉制备，来宾按候选身份收件，先核 V-09 非图形项，再用真实 COSMIC 桌面验 V-01～08。默认合并为一个窗口，必要时分批补差。与 Windows 本机 W1/W2/W3a 并行准备，真窗错峰。无需等待 W4 最终签收，宿主不跑 Linux/WSL。
 
 本案接收 UI-275 V-06 和 V-07 现场部分、UI-277 受影响的目标界面、OS-100 安装现场 H4、OS-101 与 S5b 逐项指定的来宾义务。W3a 只验 Windows 原生。两项分别向 W4 交结果，S5d 才做本期联合签收。
 
@@ -34,7 +34,7 @@ total_steps: 11
 | 交接 | 最少输入 | 本案产出与边界 |
 |---|---|---|
 | [UI-275](../../../auto-ui/docs/plans/archive/275-m35-spark-first-ui-components.md) | A、B、恢复 A 的源码、x86-64 包、独立摘要、命令、动作和期望 | 主题、焦点、按键和恢复的来宾记录。不得复用 Windows 截图 |
-| [UI-277](../../../auto-ui/docs/plans/277-m35-spark-counter-four-modes.md) | 共享协议、启动器、双实例和 RQ 影响清单 | 仅按实际交付的 x86 入口验证，保留 Spark 的十二项原始责任 |
+| [UI-277](../../../auto-ui/docs/plans/archive/277-m35-spark-counter-four-modes.md) | 共享协议、启动器、双实例和 RQ 影响清单 | 仅按实际交付的 x86 入口验证，保留 Spark 的十二项原始责任 |
 | [OS-100](archive/100-m35-aunix-desktop-release-adoption.md) | H1 发行约束、H2 双代制备、H3 实际 Nix 输出、清单及 SSH 预检 | 由本案签 H4。W3b 实测通过前禁止把 H3 写成发行通过 |
 | [OS-101](archive/101-m35-linux-product-inventory.md)、S2e、S5b | 产品、入口、服务、模式、输入和支持合同 | 逐行证据，记录不适用依据、未覆盖产品和接手人 |
 | [UI-278](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) 与 [Lang-1401](../../../auto-lang/docs/plans/1401-m35-windows-milestone-signoff.md) | 同一冻结清单、共用业务预期和差额表 | 目标分别为 Windows 原生与 Aunix Wayland。不得相互计入通过 |
@@ -61,9 +61,9 @@ Windows 交互会话及 VMware 控制台，Aunix AMD64、COSMIC/Wayland、Nix、
 
 | 来源 | x86-64 验证与拒绝条件 |
 |---|---|
-| [1390](../../../auto-lang/docs/plans/archive/1390-m35-ac-aarch64-object-emission.md)、[1391](../../../auto-lang/docs/plans/1391-m35-ac-aarch64-startup-and-elf.md) | 接 V-06 旧 ELF 和 1040 适用样本。核冷暖缓存隔离、真实旧入口、启动、输出双流、返回与恢复，换 ARM 对象或错 ABI 必须拒绝 |
+| [1390](../../../auto-lang/docs/plans/archive/1390-m35-ac-aarch64-object-emission.md)、[1391](../../../auto-lang/docs/plans/archive/1391-m35-ac-aarch64-startup-and-elf.md) | 接 V-06 旧 ELF 和 1040 适用样本。核冷暖缓存隔离、真实旧入口、启动、输出双流、返回与恢复，换 ARM 对象或错 ABI 必须拒绝 |
 | [1397](../../../auto-lang/docs/plans/archive/1397-m35-spark-aunix-language-bundle.md) | 同源双包实跑与逐键比较由原案提供。核 pilot、全批、标准库、首差和回退，缺全批不能用 pilot 代签。1397-H4 与桌面 H4 分别编号 |
-| [1398](../../../auto-lang/docs/plans/1398-m35-linux-ffi-scalar-provider.md) | 严格执行该案 §6 V-01～07 的 GNU SysV 部分。核 runner 和 .so 实际装载身份、非零发现和执行、C/Rust 双向、混合参数、GP 6/7 与 FP 8/9 边界、栈溢出参数、返回位、错误前零调用及释放重开。只做 readelf 不通过 |
+| [1398](../../../auto-lang/docs/plans/archive/1398-m35-linux-ffi-scalar-provider.md) | 严格执行该案 §6 V-01～07 的 GNU SysV 部分。核 runner 和 .so 实际装载身份、非零发现和执行、C/Rust 双向、混合参数、GP 6/7 与 FP 8/9 边界、栈溢出参数、返回位、错误前零调用及释放重开。只做 readelf 不通过 |
 | OS-100、OS-101 与其余入口 | 复核 H3、独立摘要、非图形失败保旧和两代恢复。逐产品核命令与缺依赖拒绝，再接真实桌面。UI-279、OS-103 分别是宿主和 ARM64 来宾试验，绝不填入 x64 格 |
 
 ### 5.1 开工与版本
@@ -132,6 +132,21 @@ test -x "${DESKTOP:?}" || exit 1
 | V-08 | 向 W4 交差额表 | 删一行、换目标、旧版本、缺 H4 或以 SSH 结果填 GUI 格均阻止签收 |
 | V-09 | §5.0 四类来源、实跑和旧证据 | 删来源、用 ARM64 结果、错 ELF 或只交制备、用 pilot 代替全批均必须拒绝。接收新候选要复算失效范围 |
 
+### 集中验收交接
+
+T-02 建独立版本行，T-05/06 在 OS-100 H3 最小预装环境核入口和恢复，T-07 接分批产品及 PTY、设备，T-08/09 复核候选与 H4。保留 V-09。只验本期最小包与适用应用，不等 M3 的 OS-106/107/108，亦不等 OS-105 归档。
+
+在 Aunix/x86-64 普通账户按适用场景分别记录 AV 工程、A2R 只读包的独立窗与 RQ。用菜单及 `ui-desktop --launch-installed <id> --render-mode <independent 或 rq>` 核安装入口，查包摘要、事件、进程和端点。AV 仅在开发配置运行，禁止安装包静默回退。
+
+| 移交键 | 来源 | 验证范围（按上文分工执行） |
+|---|---|---|
+| B07-A | [Man-009 · B07](../../../auto-man/docs/plans/009-m3-public-av-a2r-rq.md) | P-02/P-03 的 x86-64 正路径。OS-102 先按 H3 最小包核 AV 工程与 A2R 安装包各两窗。OS-106 核包、菜单与发行记录，OS-107 在安装机复测 Counter 计数、双实例、断连和重开。 |
+| B08-A | [Term-030 · B08](../../../auto-term/docs/plans/archived/030-m3-shared-linux-pty.md) | 同版 x86-64 libautoterm_core.so 核加载路径、哈希与 22 个导出，跑 linux_pty、pty_lifecycle、autoterm-engine-ffi-tests，AutoTerm 与 Config 实开 PTY、交互、断连、缺库拒绝、回收，父进程核 exit 37。 |
+| B09-A | [UI-286 · B09](../../../auto-ui/docs/plans/archive/286-m3-graphics-media-devices.md) | UI-261 核 COSMIC 两档缩放下的真实指针命中与焦点，OS-102 核 Wayland 独立窗及 RQ 的设备与软件回退标识、缩放输入、视频和音频设备、libmpv 实际装载、暂停恢复与退出。缺设备须列明。 |
+| S5b-A | [OS-105 · S5b](105-m35-spark-apps-acceptance.md) | 按同一清单验证 Aunix x86-64 应用、包、菜单、服务、交互、失败与恢复。首发五款与后续 23 款分批，逐项说明平台适用性。 |
+
+记录来源提交、工具和包、系统/架构、预期、实际、失败重放及负责人。移交时状态为待核，已有同版证据核实后可复用。原始分母、排除依据和未执行项单列。缺件、零执行、其他架构通过均不能抵扣。
+
 ## 7. 验收标准
 
 | ID | 阶段 | 可复核条件 |
@@ -139,14 +154,16 @@ test -x "${DESKTOP:?}" || exit 1
 | AC-01 | work | V-01、02 的输入、可重建来源和真实会话身份齐全 |
 | AC-02 | work | V-03、04 按交付范围实测，变体、独立操作、异常和恢复有记录 |
 | AC-03 | work | V-05、06 全部必验入口及连续回退有据，H4 完整 |
-| AC-04 | work | V-07～09 与 W4 候选一致，无未闭必验项，不适用有依据 |
+| AC-04 | work | V-07～09 与 W4 候选一致，无未闭必验项，不适用有依据。核 §6 集中验收交接项及其适用范围。 |
 | AC-05 | review | 独立复核来源、真实进程、负控、数据、差额、遗漏、规范影响及清理范围 |
 | AC-06 | merge | 重验冻结后差额，交 W4 及 D04，折叠记录、归档和清理完成 |
+
+**集中验收通过条件**　上述本案适用项逐项有可复算的同版通过证据或明确范围裁定。首败需具名修复和重验。独立复审确认无漏项后方可归档或签收。
 
 ## 8. 执行步骤
 
 - [x] T-01 · work · 独立开始。从本期所有相关仓 Git 与来源 §9 建表，逐项定参考版本、负控与回退。V-01、09，AC-01、04。
-- [ ] T-02 · work · 接 T-01 按批核候选，按 §5.0 执行 V-09 已到项，登记缺件与责任人。预约来宾窗口并验证控制台、会话及测试目录。V-01、02、09，AC-01、04。
+- [ ] T-02 · work · 接 T-01 按批核候选，按 §5.0 执行 V-09 已到项，登记缺件与责任人。预约来宾窗口并验证控制台、会话及测试目录。V-01、02、09，AC-01、04。同步核本案集中验收交接项。
 - [ ] T-03 · work · 接 T-02 的 UI-275 输入。核 V-06、V-07 历史结果，按 §5.2 第 4 项补原生指针交互及候选差额。V-03，AC-02。
 - [ ] T-04 · work · 接 T-02 和 UI-277 的影响判断，按适用范围做双实例、RQ 和共享窗口。V-04，AC-02。
 - [ ] T-05 · work · 接 T-02 及 OS-100 H3，独立比对包装后真实加载和八个入口观察。V-05，AC-03。
@@ -158,6 +175,8 @@ test -x "${DESKTOP:?}" || exit 1
 - [ ] T-11 · merge · 接复审通过，核最终差额和必要重验，交 H4 和非图形分项至 W4，更新路线及链接。三端按本案范围核清理与守卫，归档。AC-06。
 
 ## 9. 复审记录
+
+### 修订前记录（以下旧排期按本节末尾的修订执行）
 
 2026-12-19 · stage: new · PLAN-102 r1 · 用户批准 W3b，当前仅立项。T-01 起执行，未运行产品和桌面测试。
 
@@ -206,6 +225,14 @@ test -x "${DESKTOP:?}" || exit 1
 **下一步 T-02**　等 W4 确认冻结映射、S 交首批独立 seal 及可重建输入。先按 §5.0 核 V-09 再验会话。来宾窗口未确认，不能引用 1397 的历史通道授权。目标错版或缺件不启动，缺图形会话只保留非图形已验范围。
 
 **2026-12-20 · 排期核对**　[顺序 1 · Windows 统筹，Aunix 现场](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#aunix)。W3b 先做 T-02 与 V-09。T-05/06 接 H3 核真实菜单、换代和恢复，T-07 分批收应用。T-08～11 完成后交 H4。 1401 增量 08 分派 120 键，OS-105 分批交来源，H4 交 OS-106 和 1401。 本次仅更新分工，未新增实测或签收。
+
+### 2026-12-21 · stage: new · PLAN-102 · revision: 3 · outcome: pass（仅分工修订） · next: work（T-02）
+
+用户确认两台主机、四种系统与架构组合。原计划 r2 文本 SHA-256 为 `2759dc1eba0f237a92ae9e3d61bf90866d095fbf967a6cbd911531293ab83889`。本次仅修订计划，未新增验证通过项。此前排期和等待条件保留作历史，当前按 §§4、6～8 及 [分平台交接表](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 执行。
+
+接收 B07-A、B08-A、B09-A、S5b-A。保留原有验证和未决项，按本版分工完成目标环境的实测或签收核对。
+
+采用版本、工具或场景变化时，原证据仅供对照，补验受影响项。本次修订不扩大执行、发布或环境操作授权。
 
 ## 10. 待澄清事项
 
