@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-105
-status: drafting
+status: executing
 feature_name: "M3.5 S5b · Spark 首发验证与后续应用分批对账"
 author: [Codex]
 created_at: 2026-12-20
@@ -10,8 +10,8 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 0
-total_steps: 6
+current_step: 1
+total_steps: 4
 ---
 
 # PLAN-105 · M3.5 S5b · Spark 首发验证与后续应用分批对账
@@ -76,14 +76,25 @@ SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验�
 
 获准后使用独立专树 `~/.codex/worktrees/os-105/auto-os`，分支 `codex/os-105`。主检出仅做计划簿记。材料登记到 `~/autostack/plan-artifacts/plan-105/auto-os/`，按机器和轮次隔离，原始日志不入库。禁止在树内建链接，清理前按仓规做归属与守卫检查。
 
-- [ ] T-01 · work · 核 §4 前置，重建清单和采用差异，分配产品责任。 V-01，AC-01。
-- [ ] T-02 · work · 接 T-01，核五款首发并收集三款 A2R 真窗。 V-02，AC-02。
-- [ ] T-03 · work · 接 T-02，逐批冻结剩余入口并验行为与负控。 V-02、03，AC-02、03。
-- [ ] T-04 · work · 接 T-03 和 §4 现场条件，提交分平台差异及未闭项给 W4 和 S5d。 V-04，AC-03。
+- [x] T-01 · work · 核 §4 前置，重建清单和采用差异，分配产品责任。 V-01，AC-01。
+- [ ] T-02 · work（部分：20 格身份已对账，三款 A2R 六格待产品分案交真窗回执） · 接 T-01，核五款首发并收集三款 A2R 真窗。 V-02，AC-02。
+- [ ] T-03 · work（部分：探针就绪，`011-calculator` 启动与退出通过，其余 22 入口待解锁 X11） · 接 T-02，逐批冻结剩余入口并验行为与负控。 V-02、03，AC-02、03。
+- [ ] T-04 · work（草稿已写入 `docs/reports/plan-105.md`，对端回执未到） · 接 T-03 和 §4 现场条件，提交分平台差异及未闭项给 W4 和 S5d。 V-04，AC-03。
 - [ ] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-105.md`。AC-04。
 - [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-105.md`，更新排期引用，归档和守卫清理。AC-05。
 
+执行勾稽（2026-12-20，阶段 r1，计划保持 `executing`）：
+
+- [x] T-01 ✅ V-01。专测 9/9（3.587 秒）；HEAD `050f4388f3` 轮 build、快照重放、verify、diff 均退出 0，29 入口、28 产品、5 首发，来源 已核入口 21、未检出 2、来源冲突 6；冻结 `5b82222d965a` 在独立检出中复算，Markdown 与入库正式报告逐字节一致；伪造通过、删行、双计、别名代签四个受控副本被拒。六个来源冲突为开发 clone 领先 OS pin，五个采用提交均为 clone HEAD 祖先，AutoTerm 另有 PTY 源码差额。新增台账校验器 `scripts/m35_spark_ledger.py` 与专测 7/7。
+- [ ] T-02 部分。Notes、AutoTerm 八格按 NOTES-009、TERM-029 在采用提交计入；Launcher、Explorer、Config 的 AV 六格只有窗口生命周期证据，承诺场景未在真窗内执行；三款 A2R 六格 `阻塞`：验证器不开真窗，UI-285 把真窗留给产品仓，EXPLORER-009、LAUNCHER-005、CONFIG-018 均 `drafting 0/6`。本案重验 Config `backend-only` 通过（`ffb8f9b`，构建 22.32 秒）；三款 AV 独立窗重跑被验证器拒绝（X11 会话 `9776` 锁定）。
+- [ ] T-03 部分。统一探针 `011-calculator` 通过（窗口 2696 毫秒出现、退出 0、无残留）；其余 22 入口待解锁。
+- [ ] T-04 草稿。报告与台账 `docs/reports/plan-105-spark-ledger.json` 已落盘（119 行、113 格位：已验 14、阻塞 6、未验 99）；对端回执未到，交接未完成。
+
+阻塞条件：① X11 会话解锁且无其他 agent 占用显示；② 三款 A2R 真窗由产品分案交付，或由产品负责人与 OS-101 清单负责人给出正式范围裁定。
+
 ## 9. 复审记录
+
+- 2026-12-20 work 进度（/auto-plan:work）：`stage: work` | `plan_id: PLAN-105` | `plan_revision: 1` | `outcome: blocked（部分交付）` | 专树 `~/.codex/worktrees/os-105/auto-os`，分支 `codex/os-105`，基线 `050f4388f30` | 依赖：`auto-lang`、`auto-ui` HEAD 在执行期间持续移动，`auto-ui-tool ddc7d19fedd4` 与 `emit-aunix-a2r-app e458dfb070c6` 的源码修订未绑定 | 完成任务与验收：T-01（AC-01） | 待办门禁：T-02～T-04 的窗口实测、AC-04 复审、AC-05 合入 | `next: work`。
 
 2026-12-20 · stage: new · r1 · outcome: pass · 仅完成规划。next: work，待执行授权。§1～8 以获准时本文件的 Git 版本为准。未开工，V-01～04 未执行。
 
