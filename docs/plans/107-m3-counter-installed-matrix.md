@@ -1,16 +1,16 @@
 ---
 plan_id: PLAN-107
-status: archived
+status: execution_done
 feature_name: "M3 C02 · Counter 与 Notes 安装机八格"
 author: [Codex, ZCode]
 created_at: 2026-12-20
 updated_at: 2026-12-22
-plan_revision: 4
+plan_revision: 5
 supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/desktop]
-current_step: 6
+current_step: 3
 total_steps: 6
 ---
 
@@ -26,7 +26,7 @@ total_steps: 6
 
 ## 2. 架构方案
 
-从 [UI-277](../../../../auto-ui/docs/guides/spark-counter-matrix.md) 迁移用例和预期。用 OS 的 `host/desktop/src/ace_host.rs` 与 `private_rqhost.rs` 追踪实际窗口所有者。
+从 [UI-277](../../../auto-ui/docs/guides/spark-counter-matrix.md) 迁移用例和预期。用 OS 的 `host/desktop/src/ace_host.rs` 与 `private_rqhost.rs` 追踪实际窗口所有者。
 
 ## 3. 技术栈
 
@@ -34,9 +34,9 @@ COSMIC、Wayland、ui-desktop、RQHost、AV、ELF。Windows 侧组织候选，�
 
 ## 4. 需求分析与背景调查
 
-[联合排期](../../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-3) · [状态与执行顺序](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md) · [当前合同](../../specs/release/linux-app-launch.md)。规划时 auto-os 为 `cddc39e38b`，语言仓为 `00145dec1b`，UI 为 `8d42e2d4df`，AutoOS 为 `cddc39e38b`。开工时重新核对实际采用提交、依赖锁与活动写入者。
+[联合排期](../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-3) · [状态与执行顺序](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md) · [当前合同](../specs/release/linux-app-launch.md)。规划时 auto-os 为 `cddc39e38b`，语言仓为 `00145dec1b`，UI 为 `8d42e2d4df`，AutoOS 为 `cddc39e38b`。开工时重新核对实际采用提交、依赖锁与活动写入者。
 
-[OS-099](099-m3-linux-launch-and-package-consumption.md) 已验证基础包消费，OS-100 交 H3，UI-277 交 X11。以上均未覆盖本次安装机八格。
+[OS-099](archive/099-m3-linux-launch-and-package-consumption.md) 已验证基础包消费，OS-100 交 H3，UI-277 交 X11。以上均未覆盖本次安装机八格。
 
 **前置和交接。** 接 Man-009 的入口与 Notes-010 的数据和服务合同。OS-106 提供安装机后实跑，中文和文件服务采用 UI-261 的现场基线。交 OS-108 后续联验。
 
@@ -54,7 +54,7 @@ SD-01 · 沿用 `docs/specs/release/linux-app-launch.md`，本案验证既有合
 
 ## 6. 测试设计
 
-按[W3 八格及判据](../../../../auto-lang/docs/design/strategy/v06-m3-wave3.md#acceptance)执行。Notes 使用 015-notes，核显式覆盖与 XDG 默认目录、真实存储进程和资源服务。中文预编辑取消或切窗不串字，拒写及过期 revision 不覆盖旧值，重试后核搜索、草稿、附件哈希与端口清退。
+按[W3 八格及判据](../../../auto-lang/docs/design/strategy/v06-m3-wave3.md#acceptance)执行。Notes 使用 015-notes，核显式覆盖与 XDG 默认目录、真实存储进程和资源服务。中文预编辑取消或切窗不串字，拒写及过期 revision 不覆盖旧值，重试后核搜索、草稿、附件哈希与端口清退。
 
 均待执行。按原配置记录主机、命令、退出码、实际分母、耗时、原始失败、重放、排除、产物摘要与回收。无样本、缺件或未触达业务保持待验。
 
@@ -73,8 +73,8 @@ T-02 核 Counter 与 Notes 的入口和键鼠，T-03 核隔离、故障、拒写
 
 | 移交键 | 来源 | 验证范围（按上文分工执行） |
 |---|---|---|
-| B07-A | [Man-009 · B07](../../../../auto-man/docs/plans/009-m3-public-av-a2r-rq.md) | P-02/P-03 的 x86-64 正路径。OS-102 先按 H3 最小包核 AV 工程与 A2R 安装包各两窗。OS-106 核包、菜单与发行记录，OS-107 在安装机复测 Counter 计数、双实例、断连和重开。 |
-| C03-A | [Notes-010 · C03](../../../../auto-notes/docs/plans/010-m3-notes-installed-recovery.md) | UI-261 核输入与文件服务，OS-106 装 Notes 并核服务、数据根和库。OS-107 核四格中文预编辑、取消、保存、搜索、附件、冲突拒写与重启恢复，连同 Counter 交八格。OS-109 核同版回归。 |
+| B07-A | [Man-009 · B07](../../../auto-man/docs/plans/009-m3-public-av-a2r-rq.md) | P-02/P-03 的 x86-64 正路径。OS-102 先按 H3 最小包核 AV 工程与 A2R 安装包各两窗。OS-106 核包、菜单与发行记录，OS-107 在安装机复测 Counter 计数、双实例、断连和重开。 |
+| C03-A | [Notes-010 · C03](../../../auto-notes/docs/plans/010-m3-notes-installed-recovery.md) | UI-261 核输入与文件服务，OS-106 装 Notes 并核服务、数据根和库。OS-107 核四格中文预编辑、取消、保存、搜索、附件、冲突拒写与重启恢复，连同 Counter 交八格。OS-109 核同版回归。 |
 
 记录来源提交、工具和包、系统/架构、预期、实际、失败重放及负责人。移交时状态为待核，已有同版证据核实后可复用。原始分母、排除依据和未执行项单列。缺件、零执行、其他架构通过均不能抵扣。
 
@@ -94,10 +94,10 @@ T-02 核 Counter 与 Notes 的入口和键鼠，T-03 核隔离、故障、拒写
 
 - [x] T-01 · work · 核 §4 前置，建立已安装清单和样本对应表。 V-01，AC-01。
 - [x] T-02 · work · 接 T-01，校准公开入口和键鼠路径。 V-02，AC-02。同步核本案集中验收交接项。
-- [x] T-03 · work · 接 T-02，逐格复核双实例与故障恢复。 V-02、03，AC-02、03。
+- [ ] T-03 · work · 接 T-02，逐格复核双实例与故障恢复。 V-02、03，AC-02、03。
 - [x] T-04 · work · 接 T-03，完成两款重启回读、交接八格与全部负控。V-04，AC-03。
 - [x] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-107.md`。AC-04。
-- [x] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-107.md`，更新排期引用，归档和守卫清理。AC-05。
+- [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-107.md`，更新排期引用，归档和守卫清理。AC-05。
 
 ## 9. 复审记录
 
@@ -107,7 +107,7 @@ T-02 核 Counter 与 Notes 的入口和键鼠，T-03 核隔离、故障、拒写
 
 ### 2026-12-21 · stage: new · PLAN-107 · revision: 2 · outcome: pass（仅分工修订） · next: work（T-01）
 
-用户确认两台主机、四种系统与架构组合。原计划 r1 文本 SHA-256 为 `24945895be68705a91a820100fe8095fe021e17c8c7fce1e2fc5f153e9f30d8b`。本次仅修订计划，未新增验证通过项。此前排期和等待条件保留作历史，当前按 §§4、6～8 及 [分平台交接表](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 执行。
+用户确认两台主机、四种系统与架构组合。原计划 r1 文本 SHA-256 为 `24945895be68705a91a820100fe8095fe021e17c8c7fce1e2fc5f153e9f30d8b`。本次仅修订计划，未新增验证通过项。此前排期和等待条件保留作历史，当前按 §§4、6～8 及 [分平台交接表](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 执行。
 
 接收 B07-A、C03-A。保留原有验证和未决项，按本版分工完成目标环境的实测或签收核对。
 
@@ -147,19 +147,28 @@ T-02 核 Counter 与 Notes 的入口和键鼠，T-03 核隔离、故障、拒写
 
 ### 2026-12-22 · stage: review · PLAN-107 r4 · outcome: conditional-pass → 处置后 pass · next: merge（T-06）
 
-**T-05 · AC-04。** 未参与实施的独立上下文复审（[docs/reviews/plan-107.md](../../reviews/plan-107.md)，提交 `77d6b95`）：全文核读 27/47 份收据、33/204 张截图、12 份库转储并复算 8 份库副本 SHA-256 与修订链 2→3→4→5→6→8、重启前后 `c6369a82…`；首帧 97.3/210.8 ms、HostLost +1.95/+2.71/+0.93 ms、切换 13/19 秒、内存峰值五项与 §9 吻合；9 条 `OS107-*` 债务与证据相符。结论有条件通过：§9 首版有 4 组断言无收据文件（`exit=Closed`、专属宿主末窗退出、boot id、首次编译时长）及一处叙述与收据不符（`--rollback`），一处债务窗口写错。
+**T-05 · AC-04。** 未参与实施的独立上下文复审（[docs/reviews/plan-107.md](../reviews/plan-107.md)，提交 `77d6b95`）：全文核读 27/47 份收据、33/204 张截图、12 份库转储并复算 8 份库副本 SHA-256 与修订链 2→3→4→5→6→8、重启前后 `c6369a82…`；首帧 97.3/210.8 ms、HostLost +1.95/+2.71/+0.93 ms、切换 13/19 秒、内存峰值五项与 §9 吻合；9 条 `OS107-*` 债务与证据相符。结论有条件通过：§9 首版有 4 组断言无收据文件（`exit=Closed`、专属宿主末窗退出、boot id、首次编译时长）及一处叙述与收据不符（`--rollback`），一处债务窗口写错。
 
 **处置（`fea9ab6`）。** 前两项经安装机持久日志补证为 `retake-review-{exits,boots}.txt`：`exit=Closed revision=3`（23:54:43，`os107-c02-a`）、`os107-c02-host` 两次末窗退出（23:48:48、23:57:26；单元退出码未取，已改口径）、两枚 boot id 与重启时刻 00:28:54–00:29:06。编译时长降为无收据的现场所见；ELF 绑定与 `NOTES_DATA_DIR` 注入注明沿用 OS-106 同 OUT 入口；`auto` 源更正为 `auto-lang@664b9adc`。`--rollback` 句删除，改为收据所示切换时刻与代次；缩放腿注明只覆盖 Counter RQ 两窗；`OS107-NOTES-AV-SAVED-LABEL` 更正为 AV RQ 窗。未重跑场景，产品代码零改动。
 
-### 2026-12-22 · stage: merge · PLAN-107 r4 · outcome: archived（附件待验保持开放）
+### 2026-12-22 · stage: merge · PLAN-107 r4 · outcome: 归档撤回（AC-02 附件未验，r5 更正）
 
-**T-06 · AC-05。** 冻结提交：债务 `db88f86`、复审 `77d6b95`、处置与报告 `fea9ab6`，`--no-ff` 合入 auto-os `main` 为 `9129c5e`。受影响验证集：仅文档，无产品源码与配置改动，无构建与测试需跑。SD-01：无规范增量、无公共行为变化，`supersedes/new_spec_components` 为空。交付报告 [docs/reports/plan-107.md](../../reports/plan-107.md)。
+**T-06 · AC-05。** 冻结提交：债务 `db88f86`、复审 `77d6b95`、处置与报告 `fea9ab6`，`--no-ff` 合入 auto-os `main` 为 `9129c5e`。受影响验证集：仅文档，无产品源码与配置改动，无构建与测试需跑。SD-01：无规范增量、无公共行为变化，`supersedes/new_spec_components` 为空。交付报告 [docs/reports/plan-107.md](../reports/plan-107.md)。
 
 **范围裁定。** AC-02 的附件读回在安装态与 AV 格无可达入口，未验，不计入通过，由 `OS107-NOTES-ATTACHMENT-UNVERIFIED` 持有。首败 1、2（AV 入口缺 `auto` 执行器与索引）以交入件绕过，首败 3、4 为产品缺陷，均具名登记未修复；本案无产品源修改授权，修复归各产品负责人。
 
 **现场处置。** 安装机 `Aunix-D04` 删除本案材料（`~/os107` 3.1G、`~/.auto`、`~/.cargo` 362M、`~/.cache/{auto-lang,zig}`、`~/.local/share/auto-notes`、`/tmp` 隔离副本、`autoos-rq` 残留 socket、根单元 `os107-keep-awake` 与唤醒件），`configuration.nix` 改回 `target.nix` 重建 8 秒到 `bcg1ijhz…`（Generation 5），四工具与 `auto` MISSING，四菜单、autostart、`auto-ui-tool` wrapper 摘要不变，安装态库 `c6369a8275b0…` 未变，无应用进程与监听，随后 `systemctl poweroff` 软关机（`receipts/restore*.txt`）。VM 留 `E:/AutoOS/vms/PLAN-106/`。
 
 **材料对账与清理。** 主机侧输出目录仅 `D:/autostack/plan-artifacts/plan-107/`（`auto-os/` 下 `xbuild/` 2.0G target、`av/` 交付包、`db/`、`screenshots/` 约 90 张与拼接表、`receipts/` 约 55 份、`tools/`）；证据已按本节与 r3 记录折叠为摘要，原始件随目录删除。`.wt/os-107/` 组内 `auto-os`（分支 `codex/os-107`）与 detached 构建Sibling `auto-man`、`auto-lang`、`auto-web`、`auto-down` 经 `wt-guard.ps1` 检查 clean 后移除。
+
+### 2026-12-22 · stage: work · PLAN-107 r5 · 归档撤回，回到 execution_done（T-03 附件部分未完成）
+
+r4 的归档与排期「已归档 6/6」口径不成立，更正如下：
+
+- **AC-02 未满足。** AC-02 明文要求 Notes「附件读回正确」。附件上传与哈希读回在安装态与 AV 格均无可达入口，未验、未执行，不能计入通过；债务登记不等于验证，也不等于范围裁定。T-03 的附件部分保持未勾，等待范围裁定或产品提供入口后补验。
+- **首败 3、4 未修复。** Notes 写失败后 Retry 仍失败、RQHost 末窗退出后入口失效，是本案实跑中出现的首败，只具名登记，未修复、未重验。集中验收通过条件要求「首败需具名修复和重验」，该条同样未满足。
+- **不受影响的部分。** T-01、T-02、T-04 与八格的正文/搜索/计数/隔离/断连/重启回读证据、V-01～V-04、T-05 复审及其处置、合并 `9129c5e`、现场清理均成立，不重做。
+- **待裁定。** (a) 附件与首败 3、4 是否由本案继续（需 auto-notes / auto-ui 产品源修改授权与新的工作树、安装机重开），还是 (b) 明确裁定移出 OS-107 范围并交具名计划承接。裁定前本计划不归档。
 
 ## 10. 待澄清事项
 

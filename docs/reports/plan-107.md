@@ -1,8 +1,10 @@
 # OS-107 交付报告 · Counter 与 Notes 安装机八格
 
-2026-12-22 · PLAN-107 r3 · 工作树 `codex/os-107`（基面 `4b118d8`）
+2026-12-22 · PLAN-107 r5 · 工作树 `codex/os-107`（基面 `4b118d8`，已合入 `main` `9129c5e`）
 
-[计划](../plans/archive/107-m3-counter-installed-matrix.md) · [独立复审](../reviews/plan-107.md) · 债务 `docs/plans/DEBTS.md` 中 `OS107-*`
+**状态：未完成。** AC-02 的附件读回未验，首败 3、4 未修复重验，计划未归档；本报告为阶段报告。
+
+[计划](../plans/107-m3-counter-installed-matrix.md) · [独立复审](../reviews/plan-107.md) · 债务 `docs/plans/DEBTS.md` 中 `OS107-*`
 
 在 OS-106 交付的安装机（`E:/AutoOS/vms/PLAN-106/Aunix-D04.vmx`，Aunix 26.05 x86-64，COSMIC/Wayland，1280×800）上，以真实菜单、安装入口 CLI 与 VNC 键鼠事件完成 Counter 与 Notes 各四格（A2R / AV × 独立窗 / RQ），并完成重启后菜单启动与 150% 缩放回读。本案无产品代码改动，交付为验证记录与债务登记。SD-01：无新增公共行为。
 
