@@ -20,6 +20,7 @@
 - **窗口模式**：
   - `--render-mode independent`：目标应用直接创建本地 COSMIC/Wayland 独立窗口（实测点击推进 `Counter: 0 -> Counter: 1`）。
   - `--render-mode rq`：经 `$XDG_RUNTIME_DIR/autoos-rq/autodesk-rqhost.sock` 接入活跃 `auto-rqhost`（实测日志 `render_mode=rq target=.../autonix-counter elf_sha256=b1bd69c77c...`，点击推进 `Counter: 0 -> Counter: 1`；`rqhost` 断开时触发 EOF 干净退出，不回退独立窗）。
+- **会话宿主自动拉回（[OS-107](../../plans/archive/107-m3-counter-installed-matrix.md) 首败 4）**：`--render-mode rq` 在发行前校验通过之后、创建应用子进程之前，启动器探测会话 wellknown 宿主管道（`$XDG_RUNTIME_DIR/autoos-rq/autodesk-rqhost.sock`）。宿主在位则直接放行；缺席时启动器拉起一次 `auto-ui-tool rqhost`（独立进程组，stdin/out/err 置空，移除 `NEXTEST_*` 环境），以 50 ms 起倍增、上限 400 ms 的退避等待管道就绪，预算 5000 ms。启动器解析顺序为 `AUTO_OS_RQHOST_LAUNCHER` → 当前可执行文件同级的 `auto-ui-tool` → `rqhost::resolve_auto_cli()`。解析不到启动器或超时只记日志并放行，由应用自身的宿主连接报错；`--verify-only` 与独立窗模式不触发。调用方以 `AUTO_RQHOST_WELLKNOWN` 指向专属宿主时不触发。宿主仍按末窗关闭退出，`HostLost` 与零残留语义不变。安装机实测：宿主缺席时 60/50 ms 后监听并出窗，宿主在位不拉起。
 
 ## 3. PLAN-099 原始验证记录
 

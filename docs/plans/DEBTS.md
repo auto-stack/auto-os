@@ -427,17 +427,18 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 <a id="os107-rqhost-not-restarted"></a>
 
-## OS107-RQHOST-NOT-RESTARTED · RQHost 末窗退出后 RQ 菜单入口在同一登录会话内失效（open）
+## OS107-RQHOST-NOT-RESTARTED · RQHost 末窗退出后 RQ 菜单入口在同一登录会话内失效（open，已修复待镜像点选）
 
-- **归属** `auto-ui-tool rqhost` 生命周期与桌面 autostart 单元，关联 [OS-107](107-m3-counter-installed-matrix.md) 首败 4。
-- **复现** 安装机 `Aunix-D04`（用户配置 `bcg1ijhz…`）登录后 autostart RQHost 就位；打开任一 RQ 窗再关闭，宿主按「末窗关闭——daemon 退出」rc=0。此后同一会话内自启动器点选 `autonix-*-rq.desktop` 无窗、无进程，安装入口 CLI 报 `connect autodesk-rqhost: Connection refused`。重启前后各复现一次。
-- **关闭条件** 末窗关闭后下一次 RQ 菜单启动能自动拉起宿主并出窗（或宿主改为会话常驻），在 stock Aunix 同版经启动器点选验证，保留 HostLost 零残留语义。
+- **归属** `auto-ui-tool rqhost` 生命周期与桌面 autostart 单元，关联 [OS-107](archive/107-m3-counter-installed-matrix.md) 首败 4。
+- **复现** 安装机 `Aunix-D04`（用户配置 `bcg1ijhz…`）登录后 autostart RQHost 就位；打开任一 RQ 窗再关闭，宿主按「末窗关闭——daemon 退出」退出（单元退出码未单独取）。此后同一会话内自启动器点选 `autonix-*-rq.desktop` 无窗、无进程，安装入口 CLI 报 `connect autodesk-rqhost: Connection refused`。重启前后各复现一次。
+- **修复（2026-12-22，用户授权改产品源）** auto-os `43486da`：`ui-desktop` 启动器在 rq 派发前探测会话宿主管道，缺席则以独立进程组拉起同 OUT 的 `auto-ui-tool rqhost` 并等待就绪（预算 5000 ms，失败只记日志不拦截）。安装机原生构建重验：宿主缺席→拉起并在 60/50 ms 后监听、Counter/Notes RQ 开窗；宿主在位与 `--verify-only` 不拉起。
+- **关闭条件** 安装镜像以含 `43486da` 的 auto-os 重建后，末窗关闭后下一次 RQ 菜单**启动器点选**能自动拉起宿主并出窗（或宿主改为会话常驻），保留 HostLost 零残留语义。当前重验用的是同一 CLI 入口加原生开发构建，安装 OUT 未重建。
 
 <a id="os107-rq-socket-residue"></a>
 
 ## OS107-RQ-SOCKET-RESIDUE · RQHost 退出后 socket 与 lock 文件留在 autoos-rq（open）
 
-- **归属** `auto-ui-tool rqhost` 管道清理，关联 [OS-107](107-m3-counter-installed-matrix.md) 观察 ①。
+- **归属** `auto-ui-tool rqhost` 管道清理，关联 [OS-107](archive/107-m3-counter-installed-matrix.md) 观察 ①。
 - **复现** 宿主正常退出或 SIGTERM 后，`$XDG_RUNTIME_DIR/autoos-rq/` 下对应 `*.sock` 与 lock 文件保留，监听数为 0；新宿主同名启动可覆盖。
 - **关闭条件** 宿主退出路径清理自身管道文件，重启后目录无遗留；HostLost 收据不变。
 
@@ -445,31 +446,32 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 ## OS107-NOTES-DEFAULT-LAYOUT · Notes 默认窗下列表、编辑区与正文不可见（open）
 
-- **归属** `auto-notes` 布局，关联 [OS-107](107-m3-counter-installed-matrix.md) 观察 ②。
-- **复现** Aunix-D04 1280×800：独立窗默认 848×520 与 RQ 初窗 480×320 下 FeaturePack 区占满，列表、编辑区、正文均不可见，须最大化才能编辑；150% 缩放下最大化后列表与正文仍不可见。A2R 固定版与 AV（`auto-notes@380ee25`）相同。
+- **归属** `auto-notes` 布局，关联 [OS-107](archive/107-m3-counter-installed-matrix.md) 观察 ②。
+- **复现** Aunix-D04 1280×800：独立窗默认 848×520 与 RQ 初窗 480×320 下 FeaturePack 区占满，列表、编辑区、正文均不可见，须最大化才能编辑；150% 缩放下最大化后列表与正文仍不可见。A2R 固定版与 AV（`auto-notes@380ee25`）相同。AV 两格在默认窗口尺寸下 Quick card 也不显示附件行（最大化后显示），2026-12-22 复现。
 - **关闭条件** 默认尺寸下三区可见可操作，150% 缩放可用；A2R 与 AV 各留一例截图。
 
 <a id="os107-ime-composition-follows-focus"></a>
 
 ## OS107-IME-COMPOSITION-FOLLOWS-FOCUS · 未完成的输入法组合跟随焦点落入下一输入框（open）
 
-- **归属** `auto-ui` 文本输入与 IME 焦点处理，关联 [OS-107](107-m3-counter-installed-matrix.md) 观察 ③。
+- **归属** `auto-ui` 文本输入与 IME 焦点处理，关联 [OS-107](archive/107-m3-counter-installed-matrix.md) 观察 ③。
 - **复现** Aunix-D04 fcitx5 拼音：在正文起预编辑（如 `jiao'dian`）后点搜索框，后续组合提交落在搜索框（A2R 独立窗得「焦点测试」，AV RQ 得 `jiaodian`），正文未收到。仅见于同窗不同输入框之间，未观察到跨实例。
 - **关闭条件** 焦点离开原输入框时预编辑提交或取消到原框，新焦点框不接收；A2R 与 AV 各一例。
 
 <a id="os107-notes-retry-after-write-failure"></a>
 
-## OS107-NOTES-RETRY-AFTER-WRITE-FAILURE · Notes 写失败后权限恢复仍无法 Retry 保存（open）
+## OS107-NOTES-RETRY-AFTER-WRITE-FAILURE · Notes 写失败后权限恢复仍无法 Retry 保存（closed，测试误点）
 
-- **归属** `auto-notes` 保存路径的失败态，关联 [OS-107](107-m3-counter-installed-matrix.md) 首败 3。
+- **归属** `auto-notes` 保存路径的失败态，关联 [OS-107](archive/107-m3-counter-installed-matrix.md) 首败 3。
 - **复现** 数据目录改 `0555` 后保存得「Save failed. Retry or discard.」，草稿保留；目录恢复 `755` 后原样 Retry 连续三次仍失败，追加编辑再存亦失败；Discard 后重编辑可存。正文、修订与草稿均未损坏。
-- **关闭条件** 写失败原因消除后 Retry 能保存成功且修订连续；保留过期修订拒写与草稿保留语义。
+- **复核（2026-12-22）** r3 的 Retry 点在失败横幅文字上：横幅出现后 Save 按钮自 (1032,180) 左移到 (970,180)，该时段后端零写入。点真正的 Save 按钮后权限恢复即可保存（两变体：原样重试 05:27:13、追加正文再存 05:27:40，库 `783561ae…`），修订连续，草稿保留与过期修订拒写语义不变。非产品缺陷，关闭。
+- **遗留观察** 只读期间后端日志有 `storage_error op=next_req_seq phase=begin err=second_writer`，未定位，不影响保存结果。
 
 <a id="os107-cosmic-settings-abort-on-scale"></a>
 
 ## OS107-COSMIC-SETTINGS-ABORT-ON-SCALE · 改缩放后关闭 COSMIC Settings SIGABRT（open，环境）
 
-- **归属** 上游 `cosmic-settings`（Aunix 26.05 镜像），关联 [OS-107](107-m3-counter-installed-matrix.md) 观察 ④。
+- **归属** 上游 `cosmic-settings`（Aunix 26.05 镜像），关联 [OS-107](archive/107-m3-counter-installed-matrix.md) 观察 ④。
 - **复现** Aunix-D04 在 COSMIC Settings 改显示缩放 100%→150%→100% 后关闭 Settings 进程，进程 SIGABRT 并转储 core；缩放本身生效。
 - **关闭条件** 镜像升级后同操作不再崩溃，或上游问题号登记并注明不影响缩放生效。
 
@@ -477,22 +479,56 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 ## OS107-DEV-PROFILE-AV-TOOLCHAIN · 开发配置不足以直接跑 AV（open）
 
-- **归属** auto-os `profiles/dev.nix` 与 AV 交付，关联 [OS-107](107-m3-counter-installed-matrix.md) 观察 ⑤、首败 1/2。
+- **归属** auto-os `profiles/dev.nix` 与 AV 交付，关联 [OS-107](archive/107-m3-counter-installed-matrix.md) 观察 ⑤、首败 1/2。
 - **复现** 开发配置 `79fjrjax…` 只有 `rustc/cargo/zig/git`：合并后端首次编译依次报 `linker cc not found`、`ar not found`、`openssl-sys` 构建失败、缺 `grammars/auto-source.at`；镜像自带与 H2/H3 交付的 `auto` 无 ACE 执行器（`ace.host/executor-unregistered`）；`auto run` 需要包索引检出。OS-107 以用户级 `cc`/`ar` 垫片、交入 OpenSSL、源包、交叉构建 `auto c493429a…` 与索引检出绕过，未改系统配置。
+- **r6 补充（2026-12-22）** 以当前源交叉构建 `auto`（`auto-man@f990b4c`，默认特性含 `ace-candidate`）与 `auto-ui-tool`（`auto-ui@9263a5d1f`）后执行器就位，首次编译 2 分 12 秒跑通；仍需绕过三处：`auto-man/crates/auto/build.rs` 按宿主 cfg 输出 MSVC 专用 `/STACK`、交叉构建的 `auto-ui-tool` 内嵌构建机绝对路径（须 `AUTO_WEB_ROOT`/`AUTO_LANG_ROOT`）、索引需 `devices.at`；另外 AV 交付仍需用户级 `cc`/`ar` 垫片与 OpenSSL 头。
 - **关闭条件** 开发配置（或 AV 交付包）自带含 ACE 执行器的 `auto`、链接器/ar、OpenSSL 开发件与完整源 SDK，`auto run -r av` 在干净开发配置一次跑通。
 
 <a id="os107-notes-av-saved-label"></a>
 
 ## OS107-NOTES-AV-SAVED-LABEL · AV Notes RQ 窗未保存草稿显示「Saved」标签（open，观察）
 
-- **归属** `auto-notes@380ee25` AV 状态标签，关联 [OS-107](107-m3-counter-installed-matrix.md)。
+- **归属** `auto-notes@380ee25` AV 状态标签，关联 [OS-107](archive/107-m3-counter-installed-matrix.md)。
 - **复现** AV RQ 窗正文有未保存改动时，标签仍读 `Saved`（截图 `avnrq-06`）；AV 独立窗与 A2R 固定版正确显示未保存状态（`avn-08`）。
 - **关闭条件** AV 版标签随脏态变化，与 A2R 一致。
 
 <a id="os107-notes-attachment-unverified"></a>
 
-## OS107-NOTES-ATTACHMENT-UNVERIFIED · Notes 附件在安装态与 AV 格未验（open）
+## OS107-NOTES-ATTACHMENT-UNVERIFIED · Notes 附件在安装态与 AV 格未验（closed，四格各一例）
 
-- **归属** OS-107 验收范围，关联 [OS-107](107-m3-counter-installed-matrix.md)。
+- **归属** OS-107 验收范围，关联 [OS-107](archive/107-m3-counter-installed-matrix.md)。
 - **现状** 安装态 `services=[]`，后端编入 ELF，无 HTTP 资源端点（`/api/assets/*` 404），Quick card 只有 Refresh；AV 格未做。附件上传与哈希读回无入口可测，未计入通过。
-- **关闭条件** 产品提供安装态可达的附件入口后，在八格的 Notes 格各补上传与哈希读回一例。
+- **补验（2026-12-22）** 四格各一例：A2R 独立窗、A2R RQ（安装态数据根）、AV 独立窗、AV RQ（开发默认数据根）。上传统一经同源独立 Notes HTTP 后端针对该格数据根执行（201，`raw` 200，SHA-256 `8e7c1dab…` 服务重启前后一致，笔记修订不变，停止后端口清退），再在该格窗口 Quick card 读到附件行。关闭。
+- **口径** 界面内上传入口缺失由 `OS107-NOTES-ATTACHMENT-NO-UI-ENTRY` 持有；本条关闭只表示「上传后读回正确」在四格有证据。
+
+<a id="os107-notes-attachment-no-ui-entry"></a>
+
+## OS107-NOTES-ATTACHMENT-NO-UI-ENTRY · Notes 界面无附件上传入口（open，观察）
+
+- **归属** `auto-notes` 前端，关联 [OS-107](archive/107-m3-counter-installed-matrix.md) 观察 ⑧。
+- **复现** A2R 与 AV 四格的 Quick card 只有 Refresh，附件行只有下载链接；AV 合并拓扑为 in-process、零 TCP，没有任何上传通道。本案的上传只能停会话后经独立 HTTP 后端写入数据根。
+- **关闭条件** 产品定义附件来源（界面选择或系统入口）并在四格可达；若产品裁定 Notes 不提供上传，则改写 §6 的附件验收到只含读回。
+
+<a id="os107-notes-asset-orphan-on-conflict"></a>
+
+## OS107-NOTES-ASSET-ORPHAN-ON-CONFLICT · 附件上传幂等冲突后留下孤儿对象（open，观察）
+
+- **归属** `auto-notes` 资源服务，关联 [OS-107](archive/107-m3-counter-installed-matrix.md) 观察 ⑩。
+- **复现** 安装态数据根：同 `operation_id` 同内容重放不产生重复行；同 `operation_id` 不同内容得 409 `request_conflict`，但 `assets/objects` 留下一个 18 B 对象（`63b17ae0…`）与暂存文件。
+- **关闭条件** 冲突拒绝路径回滚已落盘对象与暂存文件，或证明由既定清扫回收；补一条负控用例。
+
+<a id="os107-auto-man-stack-flag-host-cfg"></a>
+
+## OS107-AUTO-MAN-STACK-FLAG-HOST-CFG · auto-man 的 build.rs 按宿主 cfg 输出 MSVC 专用 /STACK（open）
+
+- **归属** `auto-man/crates/auto/build.rs`，关联 [OS-107](archive/107-m3-counter-installed-matrix.md)。
+- **复现** 从 Windows 主机交叉构建 Linux `auto`：`#[cfg(all(target_os = "windows", target_env = "msvc"))]` 在构建脚本里取的是宿主 cfg，向 Linux 链接行输出 `/STACK:67108864`，zig 链接报 `unrecognized file extension`。OS-107 以链接包装器丢弃该参数绕过，未改 auto-man 源。
+- **关闭条件** 构建脚本改读 `CARGO_CFG_TARGET_OS`/`CARGO_CFG_TARGET_ENV`，Windows 主机交叉构建 Linux `auto` 无需包装。
+
+<a id="os107-ui-desktop-preexisting-failing-test"></a>
+
+## OS107-UI-DESKTOP-PREEXISTING-FAILING-TEST · ui-desktop 测试二进制既有 1 项失败（open）
+
+- **归属** auto-os `host/desktop`，关联 [OS-107](archive/107-m3-counter-installed-matrix.md)。
+- **复现** Windows 主机 `cargo test -p os-desktop --bin ui-desktop`：45 过 1 败，败项 `entry_migration::tests::v04_registry_discovery_excludes_kanban_even_with_sibling_repo`；在未含本案改动的 `5503433` 上同样失败，疑与本机 sibling 仓布局有关。
+- **关闭条件** 用例对 sibling 仓布局免疫或改为显式夹具，同命令全绿。

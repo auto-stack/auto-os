@@ -77,3 +77,71 @@
 另更正一处记法：C02-3 序列写作 `0,1,2,1,0,1,0,−1,2`（原「0121010」漏末两位）。处置未重跑任何场景，产品代码无改动。条件已满足，复审结论按 **pass（处置后）** 生效。
 
 **范围提醒（r5）。** 本复审的 pass 指证据与记录相符，不含 AC-02 附件读回（未验）与首败 3、4 的修复重验；这两项未满足前计划不得按「6/6」归档。
+
+## 2026-12-22 · r6 独立复审（T-05 重审）
+
+复审由未参与 r6 实施的独立 agent 上下文执行（verify, don't trust）。对象：计划 r6 §9「补完 T-03 剩余项」一节的全部断言、产品修复 `43486da`、债务台账 14 条 `OS107-*`、规范影响。手段：`D:/autostack/plan-artifacts/plan-107/` 下 receipts 50 份中全文开读 30 份（ff3 全部 15、ff4 全部 12、att 全部 6、av 6、restore-00..04/10..12、vm-build 关键 4）、screenshots 49 张中开读 8 张（att-03、attrq-03、avn-07-max、avnrq-01、ff3-03/04/14）、logs 审读（xbuild-06/14、xcc-calls、vm-build-00..23）、tools 源码审读（xcc.py、av-env.sh、att-verify.sh、notes-back-Cargo.toml）、专树 `git show 43486da` 逐行读 diff、`git diff 5503433..43486da` 复核改动面、两枚交叉构建二进制现场重算 sha256/字节数、worktree 主机实跑 `cargo test` 两轮。**未连接虚拟机（192.168.29.144）、未修改产品源、未提交、未动分支**；本复审唯一写入为本文件追加本节。
+
+### 逐项核验（对照 §9 r6 各断言）
+
+| 断言 | 证据（文件 → 关键读数） | verdict |
+|---|---|---|
+| 首败 3 = 测试误点；Save 自 (1032,180) 左移 (970,180)；r3 Retry 零写入 | `ff3-06` 把仅有的 3 条 `storage_error` 钉在 05:20:34.999–35.000（早于 05:20:44 恢复 755，`ff3-04`）；恢复后 05:20:48 点旧坐标（`ff3-05`）、05:22:42/48 再点（`ff3-07`×2）、05:23:58（`ff3-08`）后端日志零新增、库 sha 恒 `c6369a82…` 不变；截图 `ff3-03-dirty`（无横幅 Save≈(1032,180)）→ `ff3-04-save-ro`（横幅插入后 Save≈(970,180)，Pin note/Delete 下移，光标停在旧位）→ 坐标断言目视成立；`ff3-14-retry-on-button` 显示点真按钮后 Saved | pass |
+| 变体 1（原样重试 05:27:13 写入）与变体 2（追加「w」05:27:40 写入，库 `783561ae…`） | 变体 1：`ff3-11`（05:26:58 RO storage_error → 05:27:01 恢复）+ `ff3-12`（mtime 05:27:13.463，sha `c0093bfc…`）✓；变体 2：`ff3-13`（05:27:37 RO）+ `ff3-14`（mtime 05:27:40.109，sha `783561ae…`，journal 05:27:35 storage_error）✓。**引用瑕疵**：计划把变体 2 标注为「（`ff3-12`、`ff3-08`）」——ff3-12 是变体 1 的写入收据、ff3-08 是误点期探针；变体 2 应引 `ff3-13`/`ff3-14` | pass（引注更正项） |
+| 只读期间日志签名 `next_req_seq/begin ×2`、`write/schema ×1` | `ff3-03`、`ff3-06`、`ff3-11`、`ff3-14` 四处一致 | pass |
+| 首败 4 修复机制（rq-only / verify_only 后 / 放行 / 5000 ms / 50→400 ms / env / 进程组 / NEXTEST_*） | `git show 43486da`（203 行纯增，仅 `linux_pkg.rs`）：`ensure_session_rqhost` 仅 `render_mode=="rq"` 且默认 wellknown；调用点在 verify_only 早退之后、`prepare_launch_command` 之前；`resolve_rqhost_launcher` 三级查找（`AUTO_OS_RQHOST_LAUNCHER` → 同级 `auto-ui-tool` → `resolve_auto_cli()`），解析失败 `let…else return Ok(())` 放行；`process_group(0)`（unix）、`NEXTEST_*` env 移除、`RQHOST_READY_BUDGET_MS=5_000`、`wait_ms` 50 起倍增 min 400；超时/拉起失败仅 `eprintln!` 放行——全部与计划句一一对应 | pass |
+| 修复前复现 | `ff4-01`：`Error: "rqhost 采纳失败: Io(\"connect autodesk-rqhost: Connection refused (os error 111)\")"` | pass |
+| 修复后：缺席拉起 60/50 ms；真实末窗 HostLost 后再拉起；在位不拉起；verify-only 不拉起 | `ff4-22`（`spawned … listening after 60ms`，A 窗开）；`ff4-23`（05:42:35 `exit=HostLost revision=1` 后 B 拉起 `listening after 50ms`；单元 C 在宿主服务中无 spawned 行）；`ff4-25`/`ff4-26`（Notes RQ 宿主在位，无 spawned）；`ff4-27`（Notes RQ 缺席，`listening after 50ms`）；verify-only 负控在 **`ff4-20`**（`verify_only_rc=0`、spawn 0）。**引用瑕疵**：计划写「`--verify-only` 不拉起（`ff4-21`～`ff4-27`）」——该范围不含 ff4-20（真正收据），且 ff4-21 实为一次失败迭代（见发现 R6-1） | pass（引注更正项） |
+| 原生构建 4.9 秒、镜像构建零警告 | `logs/vm-build-23-launcher-rebuild.txt`：`Finished dev profile … in 4.89s`；`ff4-20` 中 `build-launcher.log:0`/`build-notes.log:0`（grep warning 计 0） | pass |
+| 附件四格（201 / raw 200 / `8e7c1dab…` 三处一致 / revision 不变 / 停后监听 0 / 重放不重 / 409） | `att-01`：upload HTTP=201、`list`/`raw`（重启前后各一次）sha 均 `8e7c1dab6ea1…`、revision 11→11、`port_after_stop listeners=0`、`service_procs 0`、verdict HASH_EQUAL/REVISION_UNCHANGED、db_after `69984a6f…`；`att-04`：同 operation_id 同内容重放 201 且列表仍单行、异内容 409 `request_conflict`；`att-av-00`：AV 数据根 `~/.local/share/auto-notes/data`、同链全过、revision 1→1；端口 17819 见 `tools/att-verify.sh:7`；孤儿对象 18 B `63b17ae0…` 见 `restore-02-materials.txt:37` | pass |
+| 四格 Quick card 可见附件行 | 截图逐一目验：`att-03`（A2R 独立，附件行 + Recent「中文」）、`attrq-03`（A2R RQ，同）、`avn-07-max`（AV 独立最大化，「附件-OS107-AV.txt /api/assets/v1/a-1/download」，Recent 空＝观察⑨）、`avnrq-01`（AV RQ，同） | pass |
+| AV 入口复建：`auto` `6507c112…` 168,719,304 B、`auto-ui-tool` `56c814ba…`、xbuild-14 EXIT=0、三处绕过 | 本复审对 `xbuild/x86_64-unknown-linux-gnu/debug/` 两枚二进制**现场重算**：`auto` 168,719,304 B sha `6507c112087b…`、`auto-ui-tool` sha `56c814baffb2…`——与计划逐字相符；`xbuild-14.log` 末行 `EXIT=0`（auto，增量 7.60s）；绕过①：`xbuild-06.log` 有 `unrecognized file extension` + 2 处 STACK（原始失败），`xbuild-14.log` 0 处 STACK（包装器生效），`tools/xcc.py` 有 `/STACK:` 丢弃分支并注明 build.rs 宿主 cfg 根因；绕过②：`av-02` 收据打印内嵌主机路径 `D:\autostack\.wt\os-107\auto-web\crates\auto-web`，`tools/av-env.sh:10-11` 设 `AUTO_WEB_ROOT`/`AUTO_LANG_ROOT`；绕过③：`av-01` 收据 `devices.at not found` 失败在案 | pass |
+| 安装机恢复（restore-10..12） | `restore-11`：重建回 `bcg1ijhz…`；`restore-12`：`rustc/cargo/zig/auto/cc=MISSING`、五哈希（01730ff6/ffa20fbc/bd26248d/a6e973e1/a16b7f24）+ `7b275a86` 不变、安装态库 `69984a6f…`（修订 11、正文逐字同 `att-01`、含 `assets/`、`assets-staging/`）、`/tmp` 的 `t.c`/`t.o`/`tmp*` 在列（未核未动口径属实）；`restore-10`：删除量 4.0G/362M/142M 在案；`restore-04`（前一阶段 05:49 关机）与 `att-01` 备份链证明 r3 基线 `c6369a82…`/修订 8 确不可恢复 | pass |
+| auto-notes 零改动、sibling 提交 | `git -C .wt/os-107/auto-notes status --short` 空、HEAD=`380ee25`、`diff 380ee25 HEAD` 空；`auto-ui@9263a5d1f`、`auto-lang@aaafd66a`、`auto-web@41f490c`、`auto-down@48cd962`、`auto-todo@6333ada0`、`auto-man@f990b4c` 六个 detached sibling HEAD 与计划逐一相符 | pass |
+
+### 测试实跑（本复审主机，专树 `D:/autostack/.wt/os-107/auto-os`，工作树 clean = `43486da`）
+
+- `cargo test -p os-desktop --bin ui-desktop linux_pkg`：**8 passed; 0 failed**（38 filtered；含 4 项 `rqhost_ensure_tests` + 4 项 ace_host p099/p100）——与计划一致。
+- `cargo test -p os-desktop --bin ui-desktop` 全量：首轮冷并行 **44 passed; 2 failed**（额外败项 `private_rqhost::tests::p054_private_owner_exit_without_drop_does_not_cascade`，spawn 型用例）；复跑与单跑均绿，第二轮全量 **45 passed; 1 failed**，唯一败项 `entry_migration::tests::v04_registry_discovery_excludes_kanban_even_with_sibling_repo`——与计划的「45 过 1 败」一致（p054 为本机冷并行一次偶发，不计入）。
+- 既有失败归因：`git diff 5503433..43486da` 仅 `linux_pkg.rs`；`entry_migration.rs`/`private_rqhost.rs` 在两提交间 0 行差异——败项与本案改动无接触，「5503433 上同样失败、环境相关」的论证成立（败因 `013-todo must be registered` 与 app-registry 在专树布局下的 skip 输出相符）。
+
+### 发现
+
+1. **R6-1（中）· ff4-21 是未披露的中间迭代，且被引为修复验证证据**　`ff4-21`（05:41:16，debug 构建）显示解析不到 `auto-ui-tool` 时启动器以 `Error: Custom { kind: Other, error: "linux_pkg.rqhost: no auto-ui-tool found …" }` **退出 rc=1**——与计划「解析不到启动器只记日志并放行」相反。最终提交代码确为放行（let-else，本复审读码证实），且 ff4-22 起的行为全部与提交一致；即 05:40 首次原生构建是硬失败语义的**中间版**，05:41 重构（vm-build-23）后经 `~/os107/out/bin`（带同级 auto-ui-tool 包装）重验。后果：(a) 「解析不到启动器放行」这条路径在虚拟机上**无运行时收据**（out/bin 布局总能解析到同级工具，单测只覆盖 `ensure_rqhost_with` 不覆盖 let-else 臂）；(b) 计划把 ff4-21 包含在「`--verify-only` 不拉起（`ff4-21`～`ff4-27`）」引用内，审读者开读 ff4-21 会读到与叙述相反的硬失败。须在 §9 补一句迭代披露并把 verify-only 引用改指 ff4-20。
+2. **R6-2（低-中）· 规范增量缺口（T-06 前置）**　修复改变了启动器公共行为：rq 菜单/CLI 入口在默认宿主缺席时自动拉回会话宿主（新增 `AUTO_OS_RQHOST_LAUNCHER` 环境变量、有界等待与放行语义）。`docs/specs/release/linux-app-launch.md` §2 现行文本是「接入**活跃** rqhost……不回退独立窗」，未载此行为；SD-01「本案验证既有合同，无新增公共行为」写于未授权改源时（r1），对 r6 的产品改动已不成立。frontmatter `supersedes_spec_components`/`new_spec_components`/`touched_goals` 全空，须在 T-06 填写并增补 §2（ rq 入口自动拉回、env 覆盖、放行不拦截、专属 wellknown 与 HostLost 语义不变）。§1 的「创建子进程前 spawns==0 拒绝」门不受影响（宿主拉起在核验之后、子进程之前；p099 变异负测 8 项仍全绿）。
+3. **R6-3（低）· 变体 2 收据引注错位**　见上表：应引 `ff3-13`/`ff3-14`，现写 `ff3-12`、`ff3-08`（后者实为误点期探针、前者是变体 1）。数值本身两处收据俱全，属引注笔误。
+4. **R6-4（低）· 现场段把两次开机并作一次叙述**　§9 r6 现场写「重开安装机（boot `9d01a751…`，登录 05:54）」，但 ff3/ff4/att 全部收据时戳为 05:16–05:49，且 `restore-00..04`（05:46–05:49）显示该阶段收尾并在 05:49 关机；AV 阶段（av-00 05:56 切开发配置、xbuild 05:53–06:04、att-av 06:24、restore-10..12 06:30）才属 05:54 的 boot（boot id 经 restore-12 的 `systemd-private-9d01a751…` 单元路径证实）。现场段应拆分两句，避免归档后读成单次会话。
+5. **R6-5（低）· Windows 主机新增 2 项 dead_code 警告**　调用点 `#[cfg(target_os = "linux")]` 在 Windows 编译期剔除，而 `ensure_session_rqhost`/`resolve_rqhost_launcher` 本体未 cfg 门控，Windows `cargo test/build -p os-desktop` 新增 2 项 `never used` 警告（本复审实测；其余警告均为存量）。目标平台 Linux 的镜像构建 grep warning=0 不受影响。建议 `#[cfg_attr(not(target_os = "linux"), allow(dead_code))]` 或随下次改动处理，并在计划注明。
+6. **R6-6（信息）· 两处数字无逐字收据**　(a) 「rustc 1.98」在全部 logs 中 grep 无命中（zig 0.15.1 见 xcc.py docstring）；(b) 「合并后端首次编译 2 分 12 秒」无逐字 `Finished` 行——av-03 下载止于 06:09:25、av-04 topology 行 06:11:53（≈2 分 28 秒），2 分 12 秒的起算点不在收据内。两处建议标注「现场所见/时间戳推算」，沿用 r4 对同类数字的降级口径。另：两枚交叉构建产物的 sha/字节数在任何收据文件中均不存在，本复审以现场重算证实（值全对）；且修复收据（05:41–05:44）早于提交时戳（05:50:48）约 9 分钟——行为逐一吻合使同源判定高度可信，属链路说明而非缺陷。
+7. **R6-7（信息）· 独立后端部署性改动已由在案工具覆盖**　`tools/notes-back-Cargo.toml` 将生成后端 workspace 的相对路径改写为安装机绝对路径（与 `src/notes-back/Cargo.toml` 的 diff 仅路径行）——属验证工装部署，非产品改动，且 DEV-PROFILE-AV-TOOLCHAIN（open）的关闭条件已覆盖「干净开发配置一次跑通」的偿付，无需新债。误删 `D:\d\autostack\plan-artifacts\plan-019\ag-examples` 已在 §9 误删记录具名披露并向用户报告（产品债务台账不收纯证据损失，处置可接受）。
+
+### 债务核对（14 条 OS107-* ↔ 证据）
+
+| 条目 | 核对 |
+|---|---|
+| RQHOST-NOT-RESTARTED（open，已修复待镜像点选） | ✓ 修复收据齐（上表）；关闭条件明确要求**含 43486da 的镜像重建后的启动器点选**，「安装 OUT 未重建」边界在计划与台账双处如实写明 |
+| RQ-SOCKET-RESIDUE（open） | ✓ ff4-24 sock/lock 残留在案 |
+| NOTES-DEFAULT-LAYOUT（open） | ✓ 含 2026-12-22 AV 默认尺寸 Quick card 不显附件行的补充（avn 系列） |
+| IME-COMPOSITION-FOLLOWS-FOCUS（open） | ✓ r3 证据未变 |
+| NOTES-RETRY-AFTER-WRITE-FAILURE（closed，测试误点） | ✓ 关闭与 ff3-* 链一致；遗留 storage_error 观察如实保留 |
+| COSMIC-SETTINGS-ABORT（open） | ✓ 未变 |
+| DEV-PROFILE-AV-TOOLCHAIN（open） | ✓ r6 补充（f990b4c 交叉构建 + 三绕过）与 xbuild-06/14、av-01/02、av-env.sh 相符 |
+| NOTES-AV-SAVED-LABEL（open） | ✓ 窗口归属为 r4 更正后的 RQ |
+| NOTES-ATTACHMENT-UNVERIFIED（closed，四格各一例） | ✓ 四格读回证据齐；口径句明确「界面无入口由 NO-UI-ENTRY 持有，本条只表上传读回正确」——关闭得当 |
+| ATTACHMENT-NO-UI-ENTRY（open） | ✓ 新条目在案（观察⑧） |
+| ASSET-ORPHAN-ON-CONFLICT（open） | ✓ 新条目在案，63b17ae0/18 B 有收据（restore-02:37） |
+| AUTO-MAN-STACK-FLAG-HOST-CFG（open） | ✓ 新条目在案，根因与绕过与 xbuild-06/14、xcc.py 相符 |
+| UI-DESKTOP-PREEXISTING-FAILING-TEST（open） | ✓ 新条目在案，本复审实测同一败项 |
+| （台账措辞残留）RQHOST-NOT-RESTARTED 复现句「『末窗关闭——daemon 退出』rc=0」 | 末窗关闭路径的单元退出码 r4 已改口「未单独取」，台账此句仍带 rc=0——建议随文本处置回改 |
+
+### 合并前必须处置项（T-06 前置，均不需重跑虚拟机）
+
+1. §9 ff4 段补一句中间迭代披露（05:40 debug 构建硬失败、05:41 改放行后重建重验），verify-only 负控引用由「ff4-21～ff4-27」改指 ff4-20（R6-1）。
+2. 变体 2 引用更正为 ff3-13/ff3-14（R6-3）。
+3. 现场段拆分两次开机（R6-4）；「rustc 1.98」「2 分 12 秒」补口径（R6-6）。
+4. **规范增量**：增补 `docs/specs/release/linux-app-launch.md` §2 并填写 frontmatter `supersedes_spec_components`/`new_spec_components`/`touched_goals`，SD-01「无新增公共行为」改口（R6-2）。
+5. 建议：Windows dead_code 警告以 `cfg_attr` 处理或注明；DEBTS RQHOST 条目 rc=0 口径回改（R6-5、债务表末行）。
+
+### 结论
+
+**结论：有条件通过（列出必须处置项）。** r6 的三组实质工作全部成立：首败 3 的「测试误点」判定有坐标级截图与零写入日志链支撑，撤回缺陷登记得当；首败 4 的修复与 `43486da` 逐机制吻合，虚拟机重验矩阵（缺席拉起/HostLost 后拉起/在位不拉起/verify-only 不拉起）收据齐全，主机单测 8 项与全量 45 过 1 败（既有、与改动无接触）经本复审实跑证实；附件四格以独立后端写入 + 窗口读回的替代路径完成，幂等/409/孤儿/端口清退负控在案，交叉构建产物哈希经现场重算逐字相符，安装机恢复到 `bcg1ijhz…` 与删除清单一致。不予直接 pass 的原因仅两类：§9 存在三处引注/叙述与收据不符或越出收据（R6-1/3/4，含一处未披露的中间迭代），以及规范影响元数据与规格文本未随公共行为变化增补（R6-2）。以上均为文本与元数据处置，T-06 前完成即可；本复审未修改产品代码、计划文件与证据，未连接虚拟机。
