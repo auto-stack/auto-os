@@ -87,9 +87,9 @@ SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验�
 获准后使用独立专树 `~/.codex/worktrees/os-105/auto-os`，分支 `codex/os-105`。主检出仅做计划簿记。材料登记到 `~/autostack/plan-artifacts/plan-105/auto-os/`，按机器和轮次隔离，原始日志不入库。禁止在树内建链接，清理前按仓规做归属与守卫检查。
 
 - [x] T-01 · work · 核 §4 前置，重建清单和采用差异，分配产品责任。 V-01，AC-01。
-- [ ] T-02 · work（部分：20 格均有真窗证据；Launcher 回车聚焦与三款 RQ、A2R 窗口内承诺场景待产品分案） · 接 T-01，核五款首发并收集三款 A2R 真窗。 V-02，AC-02。
+- [ ] T-02 · work（部分：五款首发产品计划均已归档；台账 `已验` 升至 44，剩余 `auto-term` `485e7fa` 差额及 RQ/A2R 窗内承诺场景待验） · 接 T-01，核五款首发并收集三款 A2R 真窗。 V-02，AC-02。
 - [ ] T-03 · work（部分：21 入口探针 20 通过、1 失败；各批次行为未验） · 接 T-02，逐批冻结剩余入口并验行为与负控。 V-02、03，AC-02、03。
-- [ ] T-04 · work · 接 T-03，以本机和 ARM64 来宾台账复算，提交分批差额给 W3a、W3b、W4、S5d。V-04，AC-03。
+- [ ] T-04 · work（部分：r5 台账已对照 `09a90ca` 复算并过校验；`S5b-K` 多应用来宾验证待授权与打包） · 接 T-03，以本机和 ARM64 来宾台账复算，提交分批差额给 W3a、W3b、W4、S5d。V-04，AC-03。
 - [ ] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-105.md`。AC-04。
 - [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-105.md`，更新排期引用，归档和守卫清理。AC-05。
 
@@ -119,6 +119,13 @@ SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验�
 从 codex/os-105 的 9b120c0 同步计划进度，脚本与报告仍以实施分支为准。按 §8 含复审与归档共六步校正总数。T-01 已完成，T-02～04 部分完成。20 格真窗与窗口内业务分列。016-calendar 缺模块、auto-musk 与 jade-edit 缺源码、auto-scape 专项及后续 23 款行为均需按原授权边界处置。未收到对端回执不再阻断。
 
 采用版本、工具或场景变化时，原证据仅供对照，补验受影响项。本次修订不扩大执行、发布或环境操作授权。
+
+### 2026-12-21 · stage: work · PLAN-105 r5 · outcome: **executing（1/6，五款首发已归档入账，留 3 项显式待办）**
+
+- **基线同步**：专树 `codex/os-105` 快进至 `auto-os@09a90ca8188110ce11389f715ca0488a2a4f85bb`；`test_m35_linux_inventory.py` **9/9 OK（`3.334s`）**、`test_m35_spark_ledger.py` **7/7 OK（`0.105s`）**；`inv-r5` build/verify/replay/diff 全退出 0（`c01_changed: false`、`changed_entries: {}`，29 入口 / 28 产品 / 5 首发）。
+- **台账刷新（[plan-105-spark-ledger.json](../reports/plan-105-spark-ledger.json) · [plan-105.md](../reports/plan-105.md) r5）**：收编全部 5 份已归档 Spark 首发计划（`NOTES-010`、`EXPLORER-009`、`TERM-031`、`LAUNCHER-005`、`CONFIG-018`）；复算 146 行 / 113 格：**已验 44**（+2）、**失败 1**（`016-calendar`）、**未验 101**、`source_deltas: ['auto-term']`（`6d964c2..485e7fa`）；五批次均诚实保持 `partial`。`m35_spark_ledger.py check` 与 `render`（148 行）退出 0。
+- **`S5b-K` 基线与适用性**：已于报告 §4.1 登记 `OS-103`（`3896073` / `auto-os-distro@1097f41c`、`KVM_RW=YES`、`llvmpipe`、`OS103-ARM64-LOADER`）与 x86-64 专属项；多应用 `S5b-K` 保持 `未验 / blocked`。
+- **仅余 3 项显式阻断/授权边界**（计划诚实保持 `executing`）：① `016-calendar` 缺 `workitemsfp.fp_schedule_tasks_panel`（责任仓 `auto-calendar`）；② 后续 23 款行为执行待单独授权（含 `auto-musk`/`jade-edit` 缺检出与 `auto-scape` 专项）；③ `S5b-K` 多应用来宾打包（`experiments/aunix-arm64/guest.nix`）及交互式 VT8/greeter 登录授权。
 
 ## 10. 待澄清事项
 

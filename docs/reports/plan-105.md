@@ -1,6 +1,6 @@
 # PLAN-105 · M3.5 S5b · Spark 首发验证与后续应用分批对账
 
-[计划](../plans/105-m35-spark-apps-acceptance.md) · 阶段结果 r4（2026-12-20，计划仍为 `executing`）。
+[计划](../plans/105-m35-spark-apps-acceptance.md) · 阶段结果 r5（2026-12-21，计划仍为 `executing`；五款首发产品计划均已归档，台账已升至 `auto-os@09a90ca`）。
 
 本案只记录 **Spark 开发机（ARM64、X11）** 的结果。x64 命令行、Windows 原生和 x64 Wayland 四列不由本案签收，分别由 [OS-102](../plans/102-m35-aunix-wayland-acceptance.md) 和 [UI-278](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) 在各自采用版本上复验。机器可读台账为 [plan-105-spark-ledger.json](plan-105-spark-ledger.json)，由 `scripts/m35_spark_ledger.py check` 对照重建清单校验；台账绑定清单的登记、pin 与场景，不绑定本机来源状态。
 
@@ -19,14 +19,14 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 
 **来源冲突 6 项**均为开发 clone 的 HEAD 领先 OS pin，容器检出与 pin 一致。计划登记的五个采用提交都是当前 clone HEAD 的祖先。
 
-| 入口 | OS pin | 采用提交 | clone HEAD | pin → 采用 | 采用 → HEAD | 处置 |
-|---|---|---|---|---|---|---|
-| `015-notes` | `78d2b4a77a` | `d58f3bcb68e` | `71c4b2633e` | 12 提交，含修复 `d3085c8`、`d58f3bc` | 仅文档 | 采用 `d58f3bc` |
-| `027-file-manager` | `47d26b49eb` | `9324b65a046` | `c540341d88` | 7 提交，含修复 `89c66b0` | 仅文档 | 采用 `9324b65` |
-| `auto-term` | `a6a554bbc1` | `0c649c08adb` | `603a5f8c3e5` | 18 提交 | **源码**：`pty.rs`、`term.rs` 及两份测试（TERM-030 `d75a00b`） | 采用 `0c649c0`；差额交 TERM-031 复验 |
-| `028-launcher` | `7d20c1e886` | `326fd8b3b6a` | `24efebc495a` | 6 提交，含修复 `b8428cb` | 仅文档 | 采用 `326fd8b` |
-| `os-config` | `1afc7198ae` | `ffb8f9ba9e1` | `c2cc4e41456` | 6 提交，含修复 `454a125` | 仅文档 | 采用 `ffb8f9b` |
-| `auto-get` | `d601ef964c` | `d601ef964c` | `0b49579e97f` | — | 仅测试（`0b49579`） | 维持 pin |
+| 入口 | OS pin | 采用提交 | clone HEAD | 归档计划与处置 |
+|---|---|---|---|---|
+| `015-notes` | `78d2b4a77a` | `d58f3bcb68e` | `380ee2567b` | [NOTES-010](../../../auto-notes/docs/plans/archived/010-m3-notes-installed-recovery.md)（已归档 6/6）；`d58f3bc..380ee25` 仅测试/文档 |
+| `027-file-manager` | `47d26b49eb` | `b88dcdd1e4c` | `b88dcdd1e4` | [EXPLORER-009](../../../auto-explorer/docs/plans/archive/009-m3-explorer-a2r-file-flows.md)（已归档 6/6）；零差额 |
+| `auto-term` | `a6a554bbc1` | `6d964c2dff3` | `485e7fa364` | [TERM-031](../../../auto-term/docs/plans/archived/031-m3-terminal-installed-shell.md)（已归档 6/6）；**`source` 差额** `6d964c2..485e7fa`（Win `053feba` + Linux 默认 shell 回落，待 Spark 复验；Aunix B08-A r2 已过） |
+| `028-launcher` | `7d20c1e886` | `a75bb87ead8` | `a75bb87ead` | [LAUNCHER-005](../../../auto-launcher/docs/plans/archive/005-m3-launcher-activation-and-refresh.md)（已归档 6/6，基于已合入 `auto-ui@d613af87`）；零差额 |
+| `os-config` | `1afc7198ae` | `d5523a69ab9` | `d5523a69ab` | [CONFIG-018](../../../auto-os-config/docs/plans/archive/018-m3-settings-persistence-and-pty.md)（已归档 6/6）；零差额 |
+| `auto-get` | `d601ef964c` | `d601ef964c` | `0b49579e97f` | 仅测试（`0b49579`）；维持 pin |
 
 其余 17 个容器入口的检出等于 pin，`jade-garden` 的兄弟仓等于 `48cd962fbd`，`039-syslog` 为 OS 内置树 `9030a88dee`。`auto-musk`、`jade-edit` 两处开发 clone 缺失，保持未验。未登记候选为零，生态候选为 auto-edit、auto-shell。
 
@@ -38,11 +38,11 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 
 | 入口 | AV 独立窗 | AV RQ | A2R 独立窗 | A2R RQ | 未闭事项与责任 |
 |---|---|---|---|---|---|
-| `015-notes` | 已验 | 已验 | 已验 | 已验 | 无。下游边界（候选窗、剪贴板、拖放、窄 checked-a2r 入口）由 NOTES-010 复验 |
-| `auto-term` | 已验 | 已验 | 已验 | 已验 | clone HEAD 含 PTY 源码差额，TERM-031 复验退出、前台中断与进程回收 |
-| `027-file-manager` | 启动与退出已验；承诺未闭 | 启动与退出已验；承诺未闭 | 启动与退出已验；承诺未闭 | 启动与退出已验；承诺未闭 | EXPLORER-009：RQ 与 A2R 窗口内文件操作；ACE 轨“打开”仅在 VM 轨分支实现 |
-| `028-launcher` | 启动、搜索与坏入口拒绝已验；回车聚焦未闭 | 启动与退出已验；承诺未闭 | 启动与退出已验；承诺未闭 | 启动与退出已验；承诺未闭 | LAUNCHER-005：回车聚焦；RQ 与 A2R 窗口内的承诺场景 |
-| `os-config` | 已验 | 启动与退出已验；承诺未闭 | 启动与退出已验；承诺未闭 | 启动与退出已验；承诺未闭 | CONFIG-018：RQ 与 A2R 窗口内的保存、回读与坏输入恢复 |
+| `015-notes` | 已验 | 已验 | 已验 | 已验 | [NOTES-010](../../../auto-notes/docs/reports/plan-010.md) 已归档 6/6（四格真窗 + 无头 10/10）；Aunix 安装态交 `C03-A`/`OS-107` |
+| `auto-term` | 已验 | 已验 | 已验 | 已验 | [TERM-031](../../../auto-term/docs/reports/plan-031.md) 已归档 6/6；`6d964c2..485e7fa` `source` 差额待 Spark 复验默认 shell 回落 |
+| `027-file-manager` | 生命周期已验；ACE “打开”未接线 | 生命周期已验；缺 `auto` CLI 未跑 RQ 业务 | **已验**（14 项 + 205 + 下载） | 生命周期已验；仅 `rq-probe` 新建文件夹 | [EXPLORER-009](../../../auto-explorer/docs/reports/plan-009.md) 已归档 6/6（ELF `d0bbd61b`）；Linux 开发包 `a2r-open` 仅提示，其余 RQ/安装态交 `C04-A` |
+| `028-launcher` | **已验**（真实 `ui-desktop` `ok`→`focus` + XDG） | 生命周期已验；`host_receipt_wired=false` | 生命周期已验；`host_receipt_wired=false` | 生命周期已验；`host_receipt_wired=false` | [LAUNCHER-005](../../../auto-launcher/docs/reports/plan-005.md) 已归档 6/6（基于已合入 `auto-ui@d613af87`，ELF `8e8120a7`）；在线卸载刷新与目录传参交 `C06-A`/`OS-108` |
+| `os-config` | **已验** | 生命周期已验；未在 RQ 窗内驱动 | 生命周期已验；未在 A2R 窗内驱动 | 生命周期已验；未在 A2R 窗内驱动 | [CONFIG-018](../../../auto-os-config/docs/reports/plan-018.md) 已归档 6/6（`Xvfb :23` 五模式 + V-04 PTY，ELF `9ce3b1a0`）；安装态交 `C07-A`/`OS-108` |
 
 **身份核对。** Notes 与 AutoTerm 的八格分别由 NOTES-009（`d58f3bc`，测试 `46658d9`）和 TERM-029（`0c649c0`，物理 X11 的 E3 对应版本）在采用提交上交出，逐格含中文保存或真实 PTY 交互、故障与恢复、退出和清场。另三款的 AV 六格由各产品报告交出，证据只覆盖窗口生命周期：Launcher 独立窗内仅脚本 `Open` 与 `SetQ`，Config 两格只核窗口、daemon 启停与端口释放，Explorer 独立窗的 v01～v05 覆盖复制、冲突、拒写恢复与重开。三款的承诺场景经 host-integration、backend-only 或 ace_acceptance 验证，未在真窗内执行，台账如实记为未验。
 
@@ -104,8 +104,15 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 | 平台 | 候选版本 | 与 Spark 的来源差额 | 状态 |
 |---|---|---|---|
 | Spark ARM64 X11 | 上表采用提交 | — | 首发部分交付，见 §2 |
-| Aunix x64 命令行 / Wayland | H2、H3 只含 Counter 与 Notes `78d2b4a77a`（UI `e5df9779`、Lang `9b8f5026`） | 不含 `78d2b4a..d58f3bc` 的 Notes 修复；其余四款首发与 23 款后续产品无 x64 候选 | OS-102 现场，未验 |
-| Windows 原生 | 1401 冻结范围 | 同上；Windows v12 的 29 入口启动与退出按原版本保留 | UI-278 执行中 1/9 |
+| Aunix x64 命令行 / Wayland | [OS-102](../plans/102-m35-aunix-wayland-acceptance.md) 执行中 1/11 | `B08-A` r2 已通（`auto-term@485e7fa` + `auto-ui@dacbe4d7d`），V-09 1040/1041/1398/1403/1405 通过，H4 A-badB-A-validB-A 演练通过；W3b 键草案 **30 通过 / 90 受阻** | 现场推进中 |
+| Windows 原生 | [1401](../../../auto-lang/docs/plans/1401-m35-windows-milestone-signoff.md) / [UI-278](../../../auto-ui/docs/plans/archive/278-m35-windows-ui-desktop-acceptance.md) | `1399`（W1）、`1400`（W2）、`UI-278`（W3a，含 T-11 桌面外壳修复）**均已归档**；`1401`（W4）**12/12 外部阻断清零**（94 通过 / 1 已批准不适用 / 0 失败 / 179 待验） | 分线收口中 |
+| Spark ARM64 来宾（`S5b-K`） | [OS-103](../plans/archive/103-m35-aunix-arm64-kvm-feasibility.md) 环境基准 | 见下 §4.1 | **未验 / blocked**（多应用打包与 VT8 登录未授） |
+
+### 4.1 `S5b-K`（Spark KVM/QEMU Aunix/ARM64 来宾）基线与适用性
+
+- **环境基准**：[OS-103 交付报告](plan-103-delivery.md)（`auto-os@3896073`、`auto-os-distro@1097f41c`）已验证 K/N/D/P 四层（Spark `/dev/kvm` 可读写，私有 Ubuntu 工具集 + `bwrap`，COSMIC 1.2.0 + `llvmpipe` 软件渲染，`Counter` 进程级补 `wayland`/`libxkbcommon` 搜索路径冷启通过；债务见 `OS103-ARM64-LOADER`）。
+- **x86-64 专属 / 不适用条目与缺件**：`software/catalog.nix` 默认 `linux-x86_64`、`vmware-guest`、`Calamares` 属 x86-64 发行链路；`auto-scape` 为原生进程专项；`auto-musk`、`jade-edit` 缺开发仓检出；`016-calendar` 缺 `workitemsfp.fp_schedule_tasks_panel`。
+- **当前状态**：`S5b-K` 多应用来宾验证（除 `OS-103` Counter 环境基准外）保持 **`未验 / blocked`**，待 `experiments/aunix-arm64/guest.nix` 扩展多应用打包与交互式 VT8/greeter 登录授权后执行；不以 Spark 宿主 X11 或 `OS-103` Counter 替代。
 
 **交 W4 与 S5d 的未闭项。** 对端回执未到，交接不视为完成。
 
@@ -123,9 +130,9 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 | AV-RQ 重跑 | auto-lang、auto-man | 提供绑定修订的 `auto` CLI；本机主检出无此二进制 |
 | `auto-musk`、`jade-edit` 缺检出 | 各产品仓 | 建立 auto-stack 同名仓检出 |
 
-## 5. 台账与负控
+## 5. 台账与负控（r5）
 
-台账 146 行覆盖 113 个格位：已验 42、失败 1、阻塞 0、未验 103。首发批次 `partial`；后续四个批次因 20 个入口的启动与退出通过而记 `partial`，不代表行为交付。校验器 `scripts/m35_spark_ledger.py` 专测 7/7，覆盖缺格、缺承诺场景、双计、外来主机、伪造通过、无依据的不适用、零执行声明交付、克隆差额未登记、源码差额阻断交付、pin、OS 修订与清单逻辑绑定。同一份台账对照两种来源状态的清单重建结果均通过。它只拒绝不合规的台账，不证明任何结果。
+台账（`os_revision: 09a90ca8188110ce11389f715ca0488a2a4f85bb`）146 行覆盖 113 个格位：**已验 44**（较 r4 +2：`027-file-manager` `a2r/independent`、`028-launcher` `av/independent`）、**失败 1**（`016-calendar`）、阻塞 0、**未验 101**、`source_deltas: ['auto-term']`（`6d964c2..485e7fa`）。五个批次均诚实保持 `partial`。校验器 `scripts/m35_spark_ledger.py` 专测 **7/7 OK（`0.105s`）**，`test_m35_linux_inventory.py` **9/9 OK（`3.334s`）**；`inv-r5` build/verify/replay/diff 全部退出 0（`c01_changed: false`、`changed_entries: {}`）；`m35_spark_ledger.py check` 与 `render`（148 行）退出 0。它只拒绝不合规的台账，不证明任何结果。
 
 ## 6. 本次测试汇总
 

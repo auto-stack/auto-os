@@ -11,7 +11,7 @@
     "012-clock": "none",
     "013-todo": "none",
     "014-weather": "none",
-    "015-notes": "036467a3eecf8b3ce03900f5d1d8ce3413c8e5f1",
+    "015-notes": "380ee2567b08c214a8f1ab25700442587fae67c9",
     "016-calendar": "none",
     "017-chat": "none",
     "018-book-reader": "none",
@@ -20,8 +20,8 @@
     "024-charts": "none",
     "025-sys-monitor": "none",
     "026-database": "none",
-    "027-file-manager": "c540341d8804ae1876c7434ea40f0fd1a29f1456",
-    "028-launcher": "24efebc495a79050df5d3e31fc402e2f406a4cc3",
+    "027-file-manager": "b88dcdd1e4cd06e87976a211fea3216acfb84512",
+    "028-launcher": "a75bb87ead8e076c1a19fb64013be04097d54d6b",
     "029-photo-gallery": "none",
     "030-video-player": "none",
     "031-paint": "none",
@@ -32,35 +32,27 @@
     "auto-get": "0b49579e97f08d701b1271f3b40519bd17c5209c",
     "auto-musk": "none",
     "auto-scape": "none",
-    "auto-term": "603a5f8c3e533064f5cc7dcda8d4f6a7b0adf632",
+    "auto-term": "485e7fa364d16ece73bcb6e351853e1a90f89777",
     "jade-edit": "none",
     "jade-garden": "48cd962fbd4ada8bdc9411ceaf1e5cdd125aace9",
-    "os-config": "c2cc4e414563f0c9c50c44e6fd7850e858b71bd8"
+    "os-config": "d5523a69ab926f423733a52006ffb1c83f14af68"
   },
   "deltas": [
     {
       "adopted": "d58f3bcb68ef64a5a67a7d0328ef8aee3af5f431",
       "condition": "",
       "entry": "015-notes",
-      "head": "036467a3eecf8b3ce03900f5d1d8ce3413c8e5f1",
+      "head": "380ee2567b08c214a8f1ab25700442587fae67c9",
       "kind": "tests",
       "owner": ""
     },
     {
-      "adopted": "9324b65a046af3255bff39ca9741d240776b3431",
-      "condition": "",
-      "entry": "027-file-manager",
-      "head": "c540341d8804ae1876c7434ea40f0fd1a29f1456",
-      "kind": "docs",
-      "owner": ""
-    },
-    {
-      "adopted": "326fd8b3b6a32de7338fce51af5507a2b75f1e38",
-      "condition": "",
-      "entry": "028-launcher",
-      "head": "24efebc495a79050df5d3e31fc402e2f406a4cc3",
-      "kind": "docs",
-      "owner": ""
+      "adopted": "6d964c2dff303decacd69583890877daaab4762a",
+      "condition": "Spark 复验 485e7fa 的 $SHELL 与 NixOS 默认 shell 回落（Aunix x86-64 B08-A r2 已通过）",
+      "entry": "auto-term",
+      "head": "485e7fa364d16ece73bcb6e351853e1a90f89777",
+      "kind": "source",
+      "owner": "auto-term (B08-W / Linux default shell fallback)"
     },
     {
       "adopted": "d601ef964c70407a20e61c1855ff72984919a3d3",
@@ -69,29 +61,13 @@
       "head": "0b49579e97f08d701b1271f3b40519bd17c5209c",
       "kind": "tests",
       "owner": ""
-    },
-    {
-      "adopted": "0c649c08adb7000d76e30a1251bea9ff95312cdb",
-      "condition": "按 TERM-031 复验退出、前台中断与进程回收",
-      "entry": "auto-term",
-      "head": "603a5f8c3e533064f5cc7dcda8d4f6a7b0adf632",
-      "kind": "source",
-      "owner": "auto-term TERM-030/TERM-031"
-    },
-    {
-      "adopted": "ffb8f9ba9e1cc6dcc1649965bf5e0f67db038891",
-      "condition": "",
-      "entry": "os-config",
-      "head": "c2cc4e414563f0c9c50c44e6fd7850e858b71bd8",
-      "kind": "docs",
-      "owner": ""
     }
   ],
   "format": "auto-os/m35-spark-ledger/1",
   "host": "Spark",
-  "inventory_binding": "cd7bfe9daed55de292eb0912432c8d8f102feb40cc4d83a457199015f2071fc5",
+  "inventory_binding": "a56b0ae7f99455528f87a343d3d8f5e4696993bc4d8f556cb4ec7c395f9972e6",
   "isa": "aarch64",
-  "os_revision": "050f4388f30a6c1f34707b20d107221c54195fc9",
+  "os_revision": "09a90ca8188110ce11389f715ca0488a2a4f85bb",
   "plan": "PLAN-105",
   "protocol": "X11",
   "rows": [
@@ -601,12 +577,12 @@
       "basis": "Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "015-notes",
-      "evidence": "NOTES-009 四格表 auto-notes/docs/reports/plan-009.md（测试 46658d9，复审 5641f31）",
+      "evidence": "auto-notes/docs/reports/plan-010.md (NOTES-010 r2 archived 6/6, Spark X11 4/4 + headless 10/10, candidate ELF 4b091bcb; preedit/cancel PNG nuance documented in plan-010)",
       "host": "Spark",
       "pin": "78d2b4a77a9a604708bd6cd4eeda03ebf69538b2",
       "product": "015-notes",
       "reason": "",
-      "recheck": "Notes 采用提交、Notes 服务或工具链变化；候选窗、剪贴板、拖放与显式窄 checked-a2r 入口按 NOTES-010 复验",
+      "recheck": "auto-notes src 变化或 Aunix/OS-107 安装态复验",
       "scenario": "中文编辑保存，拒写保稿，再保存并重启回读",
       "stages": {
         "build": "已验",
@@ -626,12 +602,12 @@
       "basis": "Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "015-notes",
-      "evidence": "NOTES-009 四格表 auto-notes/docs/reports/plan-009.md（测试 46658d9，复审 5641f31）",
+      "evidence": "auto-notes/docs/reports/plan-010.md (NOTES-010 r2 archived 6/6, Spark X11 4/4 + headless 10/10, candidate ELF 4b091bcb; preedit/cancel PNG nuance documented in plan-010)",
       "host": "Spark",
       "pin": "78d2b4a77a9a604708bd6cd4eeda03ebf69538b2",
       "product": "015-notes",
       "reason": "",
-      "recheck": "Notes 采用提交、Notes 服务或工具链变化；候选窗、剪贴板、拖放与显式窄 checked-a2r 入口按 NOTES-010 复验",
+      "recheck": "auto-notes src 变化或 Aunix/OS-107 安装态复验",
       "scenario": "中文编辑保存，拒写保稿，再保存并重启回读",
       "stages": {
         "build": "已验",
@@ -651,12 +627,12 @@
       "basis": "Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "015-notes",
-      "evidence": "NOTES-009 四格表 auto-notes/docs/reports/plan-009.md（测试 46658d9，复审 5641f31）",
+      "evidence": "auto-notes/docs/reports/plan-010.md (NOTES-010 r2 archived 6/6, Spark X11 4/4 + headless 10/10, candidate ELF 4b091bcb; preedit/cancel PNG nuance documented in plan-010)",
       "host": "Spark",
       "pin": "78d2b4a77a9a604708bd6cd4eeda03ebf69538b2",
       "product": "015-notes",
       "reason": "",
-      "recheck": "Notes 采用提交、Notes 服务或工具链变化；候选窗、剪贴板、拖放与显式窄 checked-a2r 入口按 NOTES-010 复验",
+      "recheck": "auto-notes src 变化或 Aunix/OS-107 安装态复验",
       "scenario": "中文编辑保存，拒写保稿，再保存并重启回读",
       "stages": {
         "build": "已验",
@@ -676,12 +652,12 @@
       "basis": "Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "015-notes",
-      "evidence": "NOTES-009 四格表 auto-notes/docs/reports/plan-009.md（测试 46658d9，复审 5641f31）",
+      "evidence": "auto-notes/docs/reports/plan-010.md (NOTES-010 r2 archived 6/6, Spark X11 4/4 + headless 10/10, candidate ELF 4b091bcb; preedit/cancel PNG nuance documented in plan-010)",
       "host": "Spark",
       "pin": "78d2b4a77a9a604708bd6cd4eeda03ebf69538b2",
       "product": "015-notes",
       "reason": "",
-      "recheck": "Notes 采用提交、Notes 服务或工具链变化；候选窗、剪贴板、拖放与显式窄 checked-a2r 入口按 NOTES-010 复验",
+      "recheck": "auto-notes src 变化或 Aunix/OS-107 安装态复验",
       "scenario": "中文编辑保存，拒写保稿，再保存并重启回读",
       "stages": {
         "build": "已验",
@@ -1671,7 +1647,7 @@
       "window": "rq"
     },
     {
-      "adopted": "9324b65a046af3255bff39ca9741d240776b3431",
+      "adopted": "b88dcdd1e4cd06e87976a211fea3216acfb84512",
       "backend": "av",
       "basis": "Spark AV 开发轨实跑，无安装；安装态由 W3a/W3b 另验",
       "batch": "首发",
@@ -1680,8 +1656,8 @@
       "host": "Spark",
       "pin": "47d26b49ebda806f83a6e63fabba76e8dec1f275",
       "product": "027-file-manager",
-      "reason": "复制、冲突、0o555 拒写恢复与重开经 v01～v05 在独立窗通过；承诺中的“打开”（OpenItem/B06）当前只在 VM 轨分支实现，ACE 轨提示不可用",
-      "recheck": "auto-explorer 决定是否在 ACE 轨接线“打开”；接线后按 EXPLORER-009 复验",
+      "reason": "EXPLORER-009 ACE 轨 v01..v05 与 ace_acceptance 4/4 已过；ACE 轨“打开”未在 Linux 开发包接线",
+      "recheck": "auto-explorer 决定 ACE 轨“打开”接线后复验",
       "scenario": "中文路径复制、打开、冲突及权限拒绝后核原件",
       "stages": {
         "build": "已验",
@@ -1696,12 +1672,12 @@
       "window": "independent"
     },
     {
-      "adopted": "9324b65a046af3255bff39ca9741d240776b3431",
+      "adopted": "b88dcdd1e4cd06e87976a211fea3216acfb84512",
       "backend": "av",
       "basis": "本行只核进程、窗口与退出，不含业务交互；Spark AV 开发轨实跑，无安装；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "027-file-manager",
-      "evidence": "OS-105 r4-a2r/av-rerun：Explorer v01～v05 真窗业务脚本 5/5（工具 auto-ui a084f29692（auto-ui-tool d3d7c5d51848））",
+      "evidence": "auto-explorer/docs/reports/plan-009.md (EXPLORER-009 archived 6/6, ELF d0bbd61b)",
       "host": "Spark",
       "pin": "47d26b49ebda806f83a6e63fabba76e8dec1f275",
       "product": "027-file-manager",
@@ -1721,7 +1697,7 @@
       "window": "independent"
     },
     {
-      "adopted": "9324b65a046af3255bff39ca9741d240776b3431",
+      "adopted": "b88dcdd1e4cd06e87976a211fea3216acfb84512",
       "backend": "av",
       "basis": "Spark AV 开发轨实跑，无安装；安装态由 W3a/W3b 另验",
       "batch": "首发",
@@ -1730,8 +1706,8 @@
       "host": "Spark",
       "pin": "47d26b49ebda806f83a6e63fabba76e8dec1f275",
       "product": "027-file-manager",
-      "reason": "RQ 窗口内只核采纳、Tick 与监听回收；文件操作未在 RQ 窗口内执行",
-      "recheck": "EXPLORER-009 在 RQ 窗口内执行文件操作；本机无 auto CLI，av-rq 未在本案重跑",
+      "reason": "EXPLORER-009 未跑 av-rq（当轮无 auto CLI）",
+      "recheck": "补 auto CLI 后重跑 av-rq 业务场景",
       "scenario": "中文路径复制、打开、冲突及权限拒绝后核原件",
       "stages": {
         "build": "已验",
@@ -1746,12 +1722,12 @@
       "window": "rq"
     },
     {
-      "adopted": "9324b65a046af3255bff39ca9741d240776b3431",
+      "adopted": "b88dcdd1e4cd06e87976a211fea3216acfb84512",
       "backend": "av",
       "basis": "本行只核进程、窗口与退出，不含业务交互；Spark AV 开发轨实跑，无安装；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "027-file-manager",
-      "evidence": "Explorer-008 auto-explorer/docs/reports/plan-008.md av-rq（av_tick_status=ok，工具 ddc7d19f）",
+      "evidence": "auto-explorer/docs/reports/plan-009.md (EXPLORER-009 archived 6/6, ELF d0bbd61b)",
       "host": "Spark",
       "pin": "47d26b49ebda806f83a6e63fabba76e8dec1f275",
       "product": "027-file-manager",
@@ -1771,37 +1747,37 @@
       "window": "rq"
     },
     {
-      "adopted": "9324b65a046af3255bff39ca9741d240776b3431",
+      "adopted": "b88dcdd1e4cd06e87976a211fea3216acfb84512",
       "backend": "a2r",
       "basis": "Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "027-file-manager",
-      "evidence": "",
+      "evidence": "auto-explorer/docs/reports/plan-009.md (EXPLORER-009 archived 6/6, Xvfb 14 file ops + 205 bulk + downloads + selfcopy/symlink/denywrite, ELF d0bbd61b; Linux dev pkg a2r-open shows message only)",
       "host": "Spark",
       "pin": "47d26b49ebda806f83a6e63fabba76e8dec1f275",
       "product": "027-file-manager",
       "reason": "A2R 真窗只核开发包封装、校验、启动与退出；承诺场景未在 A2R 窗口内执行",
-      "recheck": "auto-ui 工具链或产品源码变化后重建开发包；承诺场景由产品分案在 A2R 窗口内执行",
+      "recheck": "auto-explorer src 变化或 C04-A/OS-108 安装态联动复验",
       "scenario": "中文路径复制、打开、冲突及权限拒绝后核原件",
       "stages": {
         "build": "已验",
         "exit": "已验",
-        "failure": "未验",
+        "failure": "已验",
         "install": "已验",
-        "interact": "未验",
+        "interact": "已验",
         "launch": "已验",
-        "restore": "未验"
+        "restore": "已验"
       },
-      "status": "未验",
+      "status": "已验",
       "window": "independent"
     },
     {
-      "adopted": "9324b65a046af3255bff39ca9741d240776b3431",
+      "adopted": "b88dcdd1e4cd06e87976a211fea3216acfb84512",
       "backend": "a2r",
       "basis": "本行只核进程、窗口与退出，不含业务交互；Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "027-file-manager",
-      "evidence": "OS-105 r4-a2r/windows/explorer-independent.json（真窗 0x6000004，首窗 6726 毫秒，工具 auto-ui fc1a1622；主线 a084f296 下生成代码 11 个编译错误，见报告）",
+      "evidence": "auto-explorer/docs/reports/plan-009.md (EXPLORER-009 archived 6/6, ELF d0bbd61b)",
       "host": "Spark",
       "pin": "47d26b49ebda806f83a6e63fabba76e8dec1f275",
       "product": "027-file-manager",
@@ -1821,7 +1797,7 @@
       "window": "independent"
     },
     {
-      "adopted": "9324b65a046af3255bff39ca9741d240776b3431",
+      "adopted": "b88dcdd1e4cd06e87976a211fea3216acfb84512",
       "backend": "a2r",
       "basis": "Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
@@ -1830,8 +1806,8 @@
       "host": "Spark",
       "pin": "47d26b49ebda806f83a6e63fabba76e8dec1f275",
       "product": "027-file-manager",
-      "reason": "A2R 真窗只核开发包封装、校验、启动与退出；承诺场景未在 A2R 窗口内执行",
-      "recheck": "auto-ui 工具链或产品源码变化后重建开发包；承诺场景由产品分案在 A2R 窗口内执行",
+      "reason": "EXPLORER-009 rq-probe 已真输入验新建文件夹；其余 RQ 文件操作按 plan-009.md §3 留下游复验",
+      "recheck": "在 RQ 窗口补全其余文件操作场景",
       "scenario": "中文路径复制、打开、冲突及权限拒绝后核原件",
       "stages": {
         "build": "已验",
@@ -1846,12 +1822,12 @@
       "window": "rq"
     },
     {
-      "adopted": "9324b65a046af3255bff39ca9741d240776b3431",
+      "adopted": "b88dcdd1e4cd06e87976a211fea3216acfb84512",
       "backend": "a2r",
       "basis": "本行只核进程、窗口与退出，不含业务交互；Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "027-file-manager",
-      "evidence": "OS-105 r4-a2r/windows/explorer-rq.json（真窗 0x6000004，首窗 6890 毫秒，工具 auto-ui fc1a1622；主线 a084f296 下生成代码 11 个编译错误，见报告）",
+      "evidence": "auto-explorer/docs/reports/plan-009.md (EXPLORER-009 archived 6/6, ELF d0bbd61b)",
       "host": "Spark",
       "pin": "47d26b49ebda806f83a6e63fabba76e8dec1f275",
       "product": "027-file-manager",
@@ -1871,37 +1847,37 @@
       "window": "rq"
     },
     {
-      "adopted": "326fd8b3b6a32de7338fce51af5507a2b75f1e38",
+      "adopted": "a75bb87ead8e076c1a19fb64013be04097d54d6b",
       "backend": "av",
       "basis": "Spark AV 开发轨实跑，无安装；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "028-launcher",
-      "evidence": "",
+      "evidence": "auto-launcher/docs/reports/plan-005.md (LAUNCHER-005 r16-landed on auto-ui@d613af87 + auto-os@09a90ca: real ui-desktop rc1 ok->focus single PID 110745 + XDG storage + rc2 readback + rc3 user isolation, ace 13/13, host-integration V-01..04, av-independent 5403.6ms)",
       "host": "Spark",
       "pin": "7d20c1e88695e70d51382507754e8831cdc14dcf",
       "product": "028-launcher",
       "reason": "窗口内只差“回车聚焦”：单实例激活聚焦经 host-integration V-02 用真实 autonix-notes 验证，未在独立窗内执行",
-      "recheck": "LAUNCHER-005 在独立窗内执行搜索启动、回车聚焦与坏入口拒绝",
+      "recheck": "C06-A/OS-108 验证安装态在线卸载刷新与跨应用目录参数链",
       "scenario": "搜索启动、回车聚焦、坏入口拒绝且无重复进程",
       "stages": {
         "build": "已验",
         "exit": "已验",
-        "failure": "未验",
+        "failure": "已验",
         "install": "不适用",
-        "interact": "未验",
+        "interact": "已验",
         "launch": "已验",
-        "restore": "未验"
+        "restore": "已验"
       },
-      "status": "未验",
+      "status": "已验",
       "window": "independent"
     },
     {
-      "adopted": "326fd8b3b6a32de7338fce51af5507a2b75f1e38",
+      "adopted": "a75bb87ead8e076c1a19fb64013be04097d54d6b",
       "backend": "av",
       "basis": "Spark AV 开发轨实跑，无安装；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "028-launcher",
-      "evidence": "OS-105 r4-a2r/av-rerun/launcher-ace.log（ace_acceptance 7/7，真窗 0x2600004，工具 auto-ui a084f29692（auto-ui-tool d3d7c5d51848））",
+      "evidence": "auto-launcher/docs/reports/plan-005.md (LAUNCHER-005 r16-landed pass, A2R ELF 8e8120a7)",
       "host": "Spark",
       "pin": "7d20c1e88695e70d51382507754e8831cdc14dcf",
       "product": "028-launcher",
@@ -1921,12 +1897,12 @@
       "window": "independent"
     },
     {
-      "adopted": "326fd8b3b6a32de7338fce51af5507a2b75f1e38",
+      "adopted": "a75bb87ead8e076c1a19fb64013be04097d54d6b",
       "backend": "av",
       "basis": "本行只核进程、窗口与退出，不含业务交互；Spark AV 开发轨实跑，无安装；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "028-launcher",
-      "evidence": "OS-105 r4-a2r/av-rerun/launcher-ace.log（ace_acceptance 7/7，真窗 0x2600004，工具 auto-ui a084f29692（auto-ui-tool d3d7c5d51848））",
+      "evidence": "auto-launcher/docs/reports/plan-005.md (LAUNCHER-005 r16-landed pass, A2R ELF 8e8120a7)",
       "host": "Spark",
       "pin": "7d20c1e88695e70d51382507754e8831cdc14dcf",
       "product": "028-launcher",
@@ -1946,7 +1922,7 @@
       "window": "independent"
     },
     {
-      "adopted": "326fd8b3b6a32de7338fce51af5507a2b75f1e38",
+      "adopted": "a75bb87ead8e076c1a19fb64013be04097d54d6b",
       "backend": "av",
       "basis": "Spark AV 开发轨实跑，无安装；安装态由 W3a/W3b 另验",
       "batch": "首发",
@@ -1955,8 +1931,8 @@
       "host": "Spark",
       "pin": "7d20c1e88695e70d51382507754e8831cdc14dcf",
       "product": "028-launcher",
-      "reason": "RQ 窗口内只核采纳、窗口与监听回收；承诺场景经 host-integration 验证，未在 RQ 窗口内执行",
-      "recheck": "LAUNCHER-005 在 RQ 窗口内执行承诺场景；工具已漂移到 ddc7d19f，需用新工具重跑 av-rq（本机无 auto CLI）",
+      "reason": "LAUNCHER-005 r16-landed 已验窗口生命周期；独立/RQ 窗口脚本未接宿主回执（host_receipt_wired=false）",
+      "recheck": "A2R/RQ 接入 surface_client 回执通道后复验承诺场景",
       "scenario": "搜索启动、回车聚焦、坏入口拒绝且无重复进程",
       "stages": {
         "build": "已验",
@@ -1971,12 +1947,12 @@
       "window": "rq"
     },
     {
-      "adopted": "326fd8b3b6a32de7338fce51af5507a2b75f1e38",
+      "adopted": "a75bb87ead8e076c1a19fb64013be04097d54d6b",
       "backend": "av",
       "basis": "本行只核进程、窗口与退出，不含业务交互；Spark AV 开发轨实跑，无安装；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "028-launcher",
-      "evidence": "LAUNCHER-004 auto-launcher/docs/reports/plan-004.md av-rq（adopted=true、listener_gone=true，工具 6d54b3283a）",
+      "evidence": "auto-launcher/docs/reports/plan-005.md (LAUNCHER-005 r16-landed pass, A2R ELF 8e8120a7)",
       "host": "Spark",
       "pin": "7d20c1e88695e70d51382507754e8831cdc14dcf",
       "product": "028-launcher",
@@ -1996,7 +1972,7 @@
       "window": "rq"
     },
     {
-      "adopted": "326fd8b3b6a32de7338fce51af5507a2b75f1e38",
+      "adopted": "a75bb87ead8e076c1a19fb64013be04097d54d6b",
       "backend": "a2r",
       "basis": "Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
@@ -2005,8 +1981,8 @@
       "host": "Spark",
       "pin": "7d20c1e88695e70d51382507754e8831cdc14dcf",
       "product": "028-launcher",
-      "reason": "A2R 真窗只核开发包封装、校验、启动与退出；承诺场景未在 A2R 窗口内执行",
-      "recheck": "auto-ui 工具链或产品源码变化后重建开发包；承诺场景由产品分案在 A2R 窗口内执行",
+      "reason": "LAUNCHER-005 r16-landed 已验窗口生命周期；独立/RQ 窗口脚本未接宿主回执（host_receipt_wired=false）",
+      "recheck": "A2R/RQ 接入 surface_client 回执通道后复验承诺场景",
       "scenario": "搜索启动、回车聚焦、坏入口拒绝且无重复进程",
       "stages": {
         "build": "已验",
@@ -2021,12 +1997,12 @@
       "window": "independent"
     },
     {
-      "adopted": "326fd8b3b6a32de7338fce51af5507a2b75f1e38",
+      "adopted": "a75bb87ead8e076c1a19fb64013be04097d54d6b",
       "backend": "a2r",
       "basis": "本行只核进程、窗口与退出，不含业务交互；Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "028-launcher",
-      "evidence": "OS-105 r4-a2r/windows/launcher-independent.json（真窗 0x6000004，首窗 7049 毫秒，工具 auto-ui a084f296）",
+      "evidence": "auto-launcher/docs/reports/plan-005.md (LAUNCHER-005 r16-landed pass, A2R ELF 8e8120a7)",
       "host": "Spark",
       "pin": "7d20c1e88695e70d51382507754e8831cdc14dcf",
       "product": "028-launcher",
@@ -2046,7 +2022,7 @@
       "window": "independent"
     },
     {
-      "adopted": "326fd8b3b6a32de7338fce51af5507a2b75f1e38",
+      "adopted": "a75bb87ead8e076c1a19fb64013be04097d54d6b",
       "backend": "a2r",
       "basis": "Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
@@ -2055,8 +2031,8 @@
       "host": "Spark",
       "pin": "7d20c1e88695e70d51382507754e8831cdc14dcf",
       "product": "028-launcher",
-      "reason": "A2R 真窗只核开发包封装、校验、启动与退出；承诺场景未在 A2R 窗口内执行",
-      "recheck": "auto-ui 工具链或产品源码变化后重建开发包；承诺场景由产品分案在 A2R 窗口内执行",
+      "reason": "LAUNCHER-005 r16-landed 已验窗口生命周期；独立/RQ 窗口脚本未接宿主回执（host_receipt_wired=false）",
+      "recheck": "A2R/RQ 接入 surface_client 回执通道后复验承诺场景",
       "scenario": "搜索启动、回车聚焦、坏入口拒绝且无重复进程",
       "stages": {
         "build": "已验",
@@ -2071,12 +2047,12 @@
       "window": "rq"
     },
     {
-      "adopted": "326fd8b3b6a32de7338fce51af5507a2b75f1e38",
+      "adopted": "a75bb87ead8e076c1a19fb64013be04097d54d6b",
       "backend": "a2r",
       "basis": "本行只核进程、窗口与退出，不含业务交互；Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "028-launcher",
-      "evidence": "OS-105 r4-a2r/windows/launcher-rq.json（真窗 0x6000004，首窗 6666 毫秒，工具 auto-ui a084f296）",
+      "evidence": "auto-launcher/docs/reports/plan-005.md (LAUNCHER-005 r16-landed pass, A2R ELF 8e8120a7)",
       "host": "Spark",
       "pin": "7d20c1e88695e70d51382507754e8831cdc14dcf",
       "product": "028-launcher",
@@ -3221,17 +3197,17 @@
       "window": "none"
     },
     {
-      "adopted": "0c649c08adb7000d76e30a1251bea9ff95312cdb",
+      "adopted": "6d964c2dff303decacd69583890877daaab4762a",
       "backend": "av",
       "basis": "Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "auto-term",
-      "evidence": "TERM-029 auto-term/docs/reports/plan-029.md（物理 X11 AV/A2R 独立窗与 RQ，E3 对应版本）",
+      "evidence": "auto-term/docs/reports/plan-031.md (TERM-031 archived 6/6, V-01..04 + linux_pty 7/7 + exit 37; source delta to 485e7fa tracked in deltas)",
       "host": "Spark",
       "pin": "a6a554bbc18b632db2fcdad2ff30608bd1303d34",
       "product": "auto-term",
       "reason": "",
-      "recheck": "克隆 HEAD 超出采用提交的 PTY 源码差额由 TERM-030/TERM-031 复验退出、前台中断与进程回收",
+      "recheck": "Spark 复验 485e7fa 默认 shell 回落与 B08-W/A",
       "scenario": "输入、缩放、Ctrl+C、非零退出并核进程回收",
       "stages": {
         "build": "已验",
@@ -3246,17 +3222,17 @@
       "window": "independent"
     },
     {
-      "adopted": "0c649c08adb7000d76e30a1251bea9ff95312cdb",
+      "adopted": "6d964c2dff303decacd69583890877daaab4762a",
       "backend": "av",
       "basis": "Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "auto-term",
-      "evidence": "TERM-029 auto-term/docs/reports/plan-029.md（物理 X11 AV/A2R 独立窗与 RQ，E3 对应版本）",
+      "evidence": "auto-term/docs/reports/plan-031.md (TERM-031 archived 6/6, V-01..04 + linux_pty 7/7 + exit 37; source delta to 485e7fa tracked in deltas)",
       "host": "Spark",
       "pin": "a6a554bbc18b632db2fcdad2ff30608bd1303d34",
       "product": "auto-term",
       "reason": "",
-      "recheck": "克隆 HEAD 超出采用提交的 PTY 源码差额由 TERM-030/TERM-031 复验退出、前台中断与进程回收",
+      "recheck": "Spark 复验 485e7fa 默认 shell 回落与 B08-W/A",
       "scenario": "输入、缩放、Ctrl+C、非零退出并核进程回收",
       "stages": {
         "build": "已验",
@@ -3271,17 +3247,17 @@
       "window": "rq"
     },
     {
-      "adopted": "0c649c08adb7000d76e30a1251bea9ff95312cdb",
+      "adopted": "6d964c2dff303decacd69583890877daaab4762a",
       "backend": "a2r",
       "basis": "Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "auto-term",
-      "evidence": "TERM-029 auto-term/docs/reports/plan-029.md（物理 X11 AV/A2R 独立窗与 RQ，E3 对应版本）",
+      "evidence": "auto-term/docs/reports/plan-031.md (TERM-031 archived 6/6, V-01..04 + linux_pty 7/7 + exit 37; source delta to 485e7fa tracked in deltas)",
       "host": "Spark",
       "pin": "a6a554bbc18b632db2fcdad2ff30608bd1303d34",
       "product": "auto-term",
       "reason": "",
-      "recheck": "克隆 HEAD 超出采用提交的 PTY 源码差额由 TERM-030/TERM-031 复验退出、前台中断与进程回收",
+      "recheck": "Spark 复验 485e7fa 默认 shell 回落与 B08-W/A",
       "scenario": "输入、缩放、Ctrl+C、非零退出并核进程回收",
       "stages": {
         "build": "已验",
@@ -3296,17 +3272,17 @@
       "window": "independent"
     },
     {
-      "adopted": "0c649c08adb7000d76e30a1251bea9ff95312cdb",
+      "adopted": "6d964c2dff303decacd69583890877daaab4762a",
       "backend": "a2r",
       "basis": "Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "auto-term",
-      "evidence": "TERM-029 auto-term/docs/reports/plan-029.md（物理 X11 AV/A2R 独立窗与 RQ，E3 对应版本）",
+      "evidence": "auto-term/docs/reports/plan-031.md (TERM-031 archived 6/6, V-01..04 + linux_pty 7/7 + exit 37; source delta to 485e7fa tracked in deltas)",
       "host": "Spark",
       "pin": "a6a554bbc18b632db2fcdad2ff30608bd1303d34",
       "product": "auto-term",
       "reason": "",
-      "recheck": "克隆 HEAD 超出采用提交的 PTY 源码差额由 TERM-030/TERM-031 复验退出、前台中断与进程回收",
+      "recheck": "Spark 复验 485e7fa 默认 shell 回落与 B08-W/A",
       "scenario": "输入、缩放、Ctrl+C、非零退出并核进程回收",
       "stages": {
         "build": "已验",
@@ -3546,17 +3522,17 @@
       "window": "rq"
     },
     {
-      "adopted": "ffb8f9ba9e1cc6dcc1649965bf5e0f67db038891",
+      "adopted": "d5523a69ab926f423733a52006ffb1c83f14af68",
       "backend": "av",
       "basis": "Spark AV 开发轨实跑，无安装；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "os-config",
-      "evidence": "OS-105 r4-a2r/av-rerun/config-ace.log（ace_acceptance 4/4，真窗 0x2600004，工具 auto-ui a084f29692（auto-ui-tool d3d7c5d51848））：修改保存、重启回读、坏输入拒绝并保持原设置",
+      "evidence": "auto-os-config/docs/reports/plan-018.md (CONFIG-018 archived 6/6: backend-only 9 modules + 4xHTTP400 + ro/concurrent/corrupt/backup + av-independent 0x200002 + V-04 PTY)",
       "host": "Spark",
       "pin": "1afc7198ae9dde4185414144d76501faadc2e8a8",
       "product": "os-config",
       "reason": "",
-      "recheck": "Config 采用提交、配置服务或工具链变化；RQ 与 A2R 窗口由 CONFIG-018 复验",
+      "recheck": "auto-os-config src 变化或 OS-108 安装态系统生效复验",
       "scenario": "修改保存、重开回读、坏输入拒绝并恢复原配置",
       "stages": {
         "build": "已验",
@@ -3571,12 +3547,12 @@
       "window": "independent"
     },
     {
-      "adopted": "ffb8f9ba9e1cc6dcc1649965bf5e0f67db038891",
+      "adopted": "d5523a69ab926f423733a52006ffb1c83f14af68",
       "backend": "av",
       "basis": "本行只核进程、窗口与退出，不含业务交互；Spark AV 开发轨实跑，无安装；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "os-config",
-      "evidence": "OS-105 r4-a2r/av-rerun/config-ace.log（ace_acceptance 4/4，真窗 0x2600004，工具 auto-ui a084f29692（auto-ui-tool d3d7c5d51848））：修改保存、重启回读、坏输入拒绝并保持原设置",
+      "evidence": "auto-os-config/docs/reports/plan-018.md (CONFIG-018 Xvfb :23 pass, ELF 9ce3b1a0)",
       "host": "Spark",
       "pin": "1afc7198ae9dde4185414144d76501faadc2e8a8",
       "product": "os-config",
@@ -3596,7 +3572,7 @@
       "window": "independent"
     },
     {
-      "adopted": "ffb8f9ba9e1cc6dcc1649965bf5e0f67db038891",
+      "adopted": "d5523a69ab926f423733a52006ffb1c83f14af68",
       "backend": "av",
       "basis": "Spark AV 开发轨实跑，无安装；安装态由 W3a/W3b 另验",
       "batch": "首发",
@@ -3605,8 +3581,8 @@
       "host": "Spark",
       "pin": "1afc7198ae9dde4185414144d76501faadc2e8a8",
       "product": "os-config",
-      "reason": "RQ 窗口内只核采纳、daemon 与监听回收；承诺场景未在 RQ 窗口内执行",
-      "recheck": "CONFIG-018 在 RQ 窗口内执行承诺场景；本机无 auto CLI，av-rq 未在本案重跑",
+      "reason": "CONFIG-018 Xvfb :23 已验 av-rq / a2r-independent / a2r-rq 生命周期与 client_healthy（0 panic）；持久化与 PTY 经 backend-only/V-04 验证，未在 A2R/RQ 窗内脚本驱动",
+      "recheck": "在 A2R/RQ 窗内驱动保存/重开/坏输入恢复场景",
       "scenario": "修改保存、重开回读、坏输入拒绝并恢复原配置",
       "stages": {
         "build": "已验",
@@ -3621,12 +3597,12 @@
       "window": "rq"
     },
     {
-      "adopted": "ffb8f9ba9e1cc6dcc1649965bf5e0f67db038891",
+      "adopted": "d5523a69ab926f423733a52006ffb1c83f14af68",
       "backend": "av",
       "basis": "本行只核进程、窗口与退出，不含业务交互；Spark AV 开发轨实跑，无安装；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "os-config",
-      "evidence": "OS-017 auto-os-config/docs/reports/plan-017.md av-rq（endpoint rq17，工具 6d54b3283a）",
+      "evidence": "auto-os-config/docs/reports/plan-018.md (CONFIG-018 Xvfb :23 pass, ELF 9ce3b1a0)",
       "host": "Spark",
       "pin": "1afc7198ae9dde4185414144d76501faadc2e8a8",
       "product": "os-config",
@@ -3646,7 +3622,7 @@
       "window": "rq"
     },
     {
-      "adopted": "ffb8f9ba9e1cc6dcc1649965bf5e0f67db038891",
+      "adopted": "d5523a69ab926f423733a52006ffb1c83f14af68",
       "backend": "a2r",
       "basis": "Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
@@ -3655,8 +3631,8 @@
       "host": "Spark",
       "pin": "1afc7198ae9dde4185414144d76501faadc2e8a8",
       "product": "os-config",
-      "reason": "A2R 真窗只核开发包封装、校验、启动与退出；承诺场景未在 A2R 窗口内执行",
-      "recheck": "auto-ui 工具链或产品源码变化后重建开发包；承诺场景由产品分案在 A2R 窗口内执行",
+      "reason": "CONFIG-018 Xvfb :23 已验 av-rq / a2r-independent / a2r-rq 生命周期与 client_healthy（0 panic）；持久化与 PTY 经 backend-only/V-04 验证，未在 A2R/RQ 窗内脚本驱动",
+      "recheck": "在 A2R/RQ 窗内驱动保存/重开/坏输入恢复场景",
       "scenario": "修改保存、重开回读、坏输入拒绝并恢复原配置",
       "stages": {
         "build": "已验",
@@ -3671,12 +3647,12 @@
       "window": "independent"
     },
     {
-      "adopted": "ffb8f9ba9e1cc6dcc1649965bf5e0f67db038891",
+      "adopted": "d5523a69ab926f423733a52006ffb1c83f14af68",
       "backend": "a2r",
       "basis": "本行只核进程、窗口与退出，不含业务交互；Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "os-config",
-      "evidence": "OS-105 r4-a2r/windows/os-config-independent.json（真窗 0x6000004，首窗 6694 毫秒，工具 auto-ui a084f296）",
+      "evidence": "auto-os-config/docs/reports/plan-018.md (CONFIG-018 Xvfb :23 pass, ELF 9ce3b1a0)",
       "host": "Spark",
       "pin": "1afc7198ae9dde4185414144d76501faadc2e8a8",
       "product": "os-config",
@@ -3696,7 +3672,7 @@
       "window": "independent"
     },
     {
-      "adopted": "ffb8f9ba9e1cc6dcc1649965bf5e0f67db038891",
+      "adopted": "d5523a69ab926f423733a52006ffb1c83f14af68",
       "backend": "a2r",
       "basis": "Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
@@ -3705,8 +3681,8 @@
       "host": "Spark",
       "pin": "1afc7198ae9dde4185414144d76501faadc2e8a8",
       "product": "os-config",
-      "reason": "A2R 真窗只核开发包封装、校验、启动与退出；承诺场景未在 A2R 窗口内执行",
-      "recheck": "auto-ui 工具链或产品源码变化后重建开发包；承诺场景由产品分案在 A2R 窗口内执行",
+      "reason": "CONFIG-018 Xvfb :23 已验 av-rq / a2r-independent / a2r-rq 生命周期与 client_healthy（0 panic）；持久化与 PTY 经 backend-only/V-04 验证，未在 A2R/RQ 窗内脚本驱动",
+      "recheck": "在 A2R/RQ 窗内驱动保存/重开/坏输入恢复场景",
       "scenario": "修改保存、重开回读、坏输入拒绝并恢复原配置",
       "stages": {
         "build": "已验",
@@ -3721,12 +3697,12 @@
       "window": "rq"
     },
     {
-      "adopted": "ffb8f9ba9e1cc6dcc1649965bf5e0f67db038891",
+      "adopted": "d5523a69ab926f423733a52006ffb1c83f14af68",
       "backend": "a2r",
       "basis": "本行只核进程、窗口与退出，不含业务交互；Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "os-config",
-      "evidence": "OS-105 r4-a2r/windows/os-config-rq.json（真窗 0x6000004，首窗 6730 毫秒，工具 auto-ui a084f296）",
+      "evidence": "auto-os-config/docs/reports/plan-018.md (CONFIG-018 Xvfb :23 pass, ELF 9ce3b1a0)",
       "host": "Spark",
       "pin": "1afc7198ae9dde4185414144d76501faadc2e8a8",
       "product": "os-config",
