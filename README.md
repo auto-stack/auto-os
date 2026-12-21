@@ -96,7 +96,7 @@ Rust 的原生编译路径。应用可按接入方式以子树嵌入或通过 Re
 | AutoMusk（`auto-musk`） | Coding Agent、开发与计划工作台 | [auto-musk](https://github.com/auto-stack/auto-musk) |
 | Jade Garden（`jade-garden`） | 知识库、笔记与知识工作 | [auto-down](https://github.com/auto-stack/auto-down)，`jade-garden/front/auto/` |
 | AutoTerm（`auto-term`） | 桌面终端，接入进程内终端引擎 | [auto-term](https://github.com/auto-stack/auto-term)，`app/` |
-| JadeEdit（`jade-edit`） | AutoDown 文档编辑器 | [jade-edit](https://github.com/auto-stack/jade-edit) |
+| AutoJade（`jade-edit`） | AutoDown 文档编辑器 | [auto-jade](https://github.com/auto-stack/auto-jade) |
 | System Log（`039-syslog`） | 查看桌面宿主的系统日志 | [apps/auto-syslog](apps/auto-syslog) |
 
 ### 独立产品仓

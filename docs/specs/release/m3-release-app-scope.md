@@ -14,7 +14,7 @@
    - **Wave 3 首款业务应用（1 个）**：`015-notes`（`apps/auto-notes`）。
    - **Wave 4 系统应用（4 个）**：`027-file-manager`（`apps/auto-explorer`）、`auto-term`（`apps/auto-term/app`）、`028-launcher`（`apps/auto-launcher`）、`os-config`（`apps/auto-os-config/auto`）。
 4. **M3 选配候选（C08～C10，不计入必做分母，须单独裁定后方可阻塞 D06）**：
-   - `C08`：`jade-edit`（`../jade-edit`）— AutoJade 文档/工程编辑器（`auto-edit` 家族）。
+   - `C08`：`jade-edit`（`../auto-jade`）— AutoJade 文档/工程编辑器（`auto-edit` 家族）。
    - `C09`：`018-book-reader`（`apps/auto-reader`）— TXT/Markdown/EPUB 图书阅读器。
    - `C10`：媒体或系统工具三选一代表风险项 — `020-music-player`（`apps/auto-music`）、`029-photo-gallery`（`apps/auto-photos`）或 `025-sys-monitor`（`apps/auto-monitor`）。
 5. **留用 COSMIC / 发行版系统软件（由 D01 `PLAN-088` 交付，不列入 Auto 应用改写）**：
@@ -51,7 +51,7 @@
 
 | 选配代号 | `app_id` & 仓库路径 | `auto-os` HEAD pin | 现状与能力边界 | 建议 M3 定位 | 责任仓 |
 |---|---|---|---|---|---|
-| **C08** | `jade-edit` (`../jade-edit`) + `jade-garden` (`../auto-down/jade-garden/front/ace`, 去重为 AutoJade) | 外仓（`apps.manifest` 2 条入口去重为 1 个产品） | A 类文档编辑能力；`jade-edit` `pac.at` 为 `render: ["vm","vue"]`，`jade-garden` 依赖 port `17301` daemon | **选配 C08**：若不入选则由 D01 的 `COSMIC Edit` + `Neovim` 承接基础文本编辑；入选须验大工程中文编辑、保存恢复与只读包兼容 | `jade-edit` / `auto-down` |
+| **C08** | `jade-edit` (`../auto-jade`) + `jade-garden` (`../auto-down/jade-garden/front/ace`, 去重为 AutoJade) | 外仓（`apps.manifest` 2 条入口去重为 1 个产品） | A 类文档编辑能力；`jade-edit` `pac.at` 为 `render: ["vm","vue"]`，`jade-garden` 依赖 port `17301` daemon | **选配 C08**：若不入选则由 D01 的 `COSMIC Edit` + `Neovim` 承接基础文本编辑；入选须验大工程中文编辑、保存恢复与只读包兼容 | `jade-edit` / `auto-down` |
 | **C09** | `018-book-reader` (`apps/auto-reader`) | `970d04edc2a0a5d2a693f5365220899ef5e5b00d` | `READER-001` 已于 2026-10-29 归档（`001-real-library.md`），TXT/Markdown 导入与位置恢复已通过；`012-pdf` 进行中；`pac.at` 依赖 `daemon: "015-notes"` 与 `notesfp` | **选配 C09**：若不入选则由 `COSMIC Reader` 承接基础阅读；入选须验 TXT/Markdown 或明确单一格式导入、搜索、翻页、位置恢复与损坏文件恢复 | `auto-reader` |
 | **C10** | `020-music-player` (`apps/auto-music`) / `029-photo-gallery` (`apps/auto-photos`) / `025-sys-monitor` (`apps/auto-monitor`) | `auto-music` `34a1666c` / `auto-photos` `c1523856` / `auto-monitor` `8472ea24` | 均为 A 类基础实现；`auto-music` 含 `media_root`、`auto-photos` 含 `photo_root`、`auto-monitor` 调 `sysinfo` | **选配 C10**（三选一代表平台风险，如媒体播放设备或系统监视）：未入选前由 `COSMIC Player` + `Loupe` 承接基础音视频/看图 | 对应 app 仓 + `auto-ui`（B09） |
 

@@ -18,7 +18,7 @@ CLONES = "docs/design/strategy/app-development-clones.md"
 WIN_AUDIT = "docs/reports/plan-095-a2r-audit.md"
 SHARED = ("host/desktop/src/ace_host.rs", "host/desktop/src/linux_pkg.rs",
           "host/desktop/src/main.rs", "Cargo.lock")
-EXTERNAL = {"../auto-musk/front/ace", "../auto-down/jade-garden/front/ace", "../jade-edit"}
+EXTERNAL = {"../auto-musk/front/ace", "../auto-down/jade-garden/front/ace", "../auto-jade"}
 ALIASES = {"jade-edit": "AutoJade", "jade-garden": "AutoJade"}  # C01 §1, §3.2 C08
 SHA = re.compile(r"[a-f0-9]{40}")
 KEY = re.compile(r"[a-z0-9][a-z0-9-]*")

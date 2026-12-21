@@ -38,7 +38,7 @@
 | 应用 | 已有开发位置 | 处理 |
 |---|---|---|
 | AutoMusk | `D:/autostack/auto-musk` | 已有独立仓，保留 |
-| AutoJade | `D:/autostack/jade-edit` | 已有独立仓，沿现有仓名保留；Jade Garden是旧称，不重复建应用仓 |
+| AutoJade | `D:/autostack/auto-jade` | 已有独立仓，沿现有仓名保留；Jade Garden是旧称，不重复建应用仓 |
 | Jade Garden历史源码 | `D:/autostack/auto-down/jade-garden`，属于 `D:/autostack/auto-down` 仓 | 旧manifest接入留存，不改历史源码或另建重复应用仓 |
 | AutoShell | `D:/autostack/auto-shell` | 生态补表，已有独立仓，保留 |
 | AutoEdit | `D:/autostack/auto-edit` | 生态补表，已有独立仓，保留 |
