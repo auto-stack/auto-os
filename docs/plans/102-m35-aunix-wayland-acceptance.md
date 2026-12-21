@@ -316,6 +316,7 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
 - **H3 菜单正确消费者的现场验证（r04 现场）**：按契约在 `"$OUT/bin/m35-session"` 内执行菜单的 Exec（counter independent），窗口正常打开，用户确认窗口出现（Counter 0）。结论：菜单 Exec 内容正确、无缺陷；临时复制到用户目录的菜单已删除，系统未改、无残留（`manual-summary.md` SHA-256 `c164fa82...`）。
 - **B08-A 消费者端分工（2026-12-21，用户）**：AutoTerm 与 Config 的 x86-64 包构建/打包由另一会话负责；本案已完成的交叉编译 `libautoterm_core.so`（`27d971c9...`）与 `linux_pty` 7/7、`pty_lifecycle` 1/1、`engine_ffi_integration` 5/5、`verify_term_031` V-01～V-03 预检留在 §9 r03。待对方交付 x86-64 安装包后，再回来做 Aunix 来宾消费端验证（AutoTerm/Config 实开 PTY、交互、断连、缺库拒绝、回收、父进程 exit 37）。在此前 B08-A 不计通过。
 - **其余三格菜单入口现场（r04 续）**：按契约 `m35-session <menu Exec>` 启动，rq 格先起同代 `rqhost --pipe`。Counter-rq-menu 用户确认窗口正常、关后 rqhost `末窗关闭——daemon 退出`；Notes-independent-menu 用户确认窗口出现、关后无残留（全新隔离 HOME 无旧笔记，属数据隔离预期）；Notes-rq-menu 用户确认 Notes RQ 窗口出现、关后 rqhost `末窗关闭——daemon 退出`。至此 H4 八格 menu/CLI 均有现场确认（`manual-summary.md` SHA-256 `c164fa82...`）。
+- **B 代 RQ 双实例与四格 menu 现场（r04 续）**：B 同代 `rqhost --pipe os102-r04-B-dual` 两客户端 `adopt counter -> app-1/-app-2`，用户确认 B 加号 +2、乙 `-` -1、甲 Reset 0、乙保持 -1、关甲留乙、关乙后 rqhost `末窗关闭——daemon 退出`；B Counter-rq-menu（`m35-session <autonix-counter-rq.desktop Exec>`）用户确认窗口 `+`→2；B Notes-independent-menu 用户确认 Notes 窗口；B Notes-rq-menu 用户确认 Notes RQ 窗口、关后 `末窗关闭——daemon 退出`（`manual-summary.md` SHA-256 `4fc0f22a...`）。
 ## 10. 待澄清事项
 
 来宾会话不可用交环境负责人安排，真实包或恢复条件缺失交来源负责人补齐。继续其他独立检查。阻塞项保留待验，不以超时、SSH 正常或其他平台通过替代。
