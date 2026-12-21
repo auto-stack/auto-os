@@ -424,3 +424,75 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **进展（r07–r10，2026-12-21）** 已在 Aunix x86-64 来宾实测 `mpv_engine` 11/11、`mpv_contract` 15/15（libmpv 2.5.0 `6566e17e...`：播放推进、seek 3.20→3.20s、暂停、音量/倍速、EOF、坏源 -13、`audio_output_is_delegated_to_mpv` → pipewire opus 48kHz mono，ES1371/CT2518）、`plan286_scale_media_lifecycle` 5/5（两档缩放/中文栅格化/无库降级）；Wayland 真窗探针两档后端均为软件（`tiny-skia Cpu`、`wgpu llvmpipe/lavapipe Vulkan Cpu`，GPU `vmwgfx 15AD:0405`，无硬件 Vulkan）。r08 补齐 `rqhost` 隔离探针（`r08-b09-rq/r08-b09-rq.log` SHA-256 `cf52b451…`：`rqhost` 映射 `libwayland-client.so.0.25.0`，`autonix-counter` rq 客户端零 Wayland/EGL/Vulkan/DRI/mpv 映射，`adopt`/`first frame`/`末窗关闭——daemon 退出`/零残留）。**r10 已闭合原残余 (1) 与 (5)**：已解锁 COSMIC 下 `150%` `wgpu/llvmpipe`（`scale-150-wgpu.json` `8fc77b29…`，`clicks=3`、`redraws=2034`）与 `100%` `tiny-skia`（`scale-100-tiny.json` `0264c90e…`，`clicks=3`、`redraws=731`）均通过真实指针命中。
 - **仍缺** (2) RQ 窗口内媒体播放/缩放输入现场核验（r08 仅 Counter 隔离探针）；(3) `libmpv` 在 `~/.nix-profile` 而非 H3 闭包/系统路径，安装态闭包供应未定；(4) 产品 A2R 窗口（AutoTerm/Video）解码端到端未验。
 - **关闭条件** 在解锁的 COSMIC/VMware 现场按 UI-261/UI-286 完成真实指针命中与 RQ 媒体窗，列出设备/驱动/软件回退标识；明确 `libmpv` 随闭包交付路径；产品 A2R 窗视频加载/暂停/恢复/退出与计数口径一致。
+
+<a id="os107-rqhost-not-restarted"></a>
+
+## OS107-RQHOST-NOT-RESTARTED · RQHost 末窗退出后 RQ 菜单入口在同一登录会话内失效（open）
+
+- **归属** `auto-ui-tool rqhost` 生命周期与桌面 autostart 单元，关联 [OS-107](107-m3-counter-installed-matrix.md) 首败 4。
+- **复现** 安装机 `Aunix-D04`（用户配置 `bcg1ijhz…`）登录后 autostart RQHost 就位；打开任一 RQ 窗再关闭，宿主按「末窗关闭——daemon 退出」rc=0。此后同一会话内自启动器点选 `autonix-*-rq.desktop` 无窗、无进程，安装入口 CLI 报 `connect autodesk-rqhost: Connection refused`。重启前后各复现一次。
+- **关闭条件** 末窗关闭后下一次 RQ 菜单启动能自动拉起宿主并出窗（或宿主改为会话常驻），在 stock Aunix 同版经启动器点选验证，保留 HostLost 零残留语义。
+
+<a id="os107-rq-socket-residue"></a>
+
+## OS107-RQ-SOCKET-RESIDUE · RQHost 退出后 socket 与 lock 文件留在 autoos-rq（open）
+
+- **归属** `auto-ui-tool rqhost` 管道清理，关联 [OS-107](107-m3-counter-installed-matrix.md) 观察 ①。
+- **复现** 宿主正常退出或 SIGTERM 后，`$XDG_RUNTIME_DIR/autoos-rq/` 下对应 `*.sock` 与 lock 文件保留，监听数为 0；新宿主同名启动可覆盖。
+- **关闭条件** 宿主退出路径清理自身管道文件，重启后目录无遗留；HostLost 收据不变。
+
+<a id="os107-notes-default-layout"></a>
+
+## OS107-NOTES-DEFAULT-LAYOUT · Notes 默认窗下列表、编辑区与正文不可见（open）
+
+- **归属** `auto-notes` 布局，关联 [OS-107](107-m3-counter-installed-matrix.md) 观察 ②。
+- **复现** Aunix-D04 1280×800：独立窗默认 848×520 与 RQ 初窗 480×320 下 FeaturePack 区占满，列表、编辑区、正文均不可见，须最大化才能编辑；150% 缩放下最大化后列表与正文仍不可见。A2R 固定版与 AV（`auto-notes@380ee25`）相同。
+- **关闭条件** 默认尺寸下三区可见可操作，150% 缩放可用；A2R 与 AV 各留一例截图。
+
+<a id="os107-ime-composition-follows-focus"></a>
+
+## OS107-IME-COMPOSITION-FOLLOWS-FOCUS · 未完成的输入法组合跟随焦点落入下一输入框（open）
+
+- **归属** `auto-ui` 文本输入与 IME 焦点处理，关联 [OS-107](107-m3-counter-installed-matrix.md) 观察 ③。
+- **复现** Aunix-D04 fcitx5 拼音：在正文起预编辑（如 `jiao'dian`）后点搜索框，后续组合提交落在搜索框（A2R 独立窗得「焦点测试」，AV RQ 得 `jiaodian`），正文未收到。仅见于同窗不同输入框之间，未观察到跨实例。
+- **关闭条件** 焦点离开原输入框时预编辑提交或取消到原框，新焦点框不接收；A2R 与 AV 各一例。
+
+<a id="os107-notes-retry-after-write-failure"></a>
+
+## OS107-NOTES-RETRY-AFTER-WRITE-FAILURE · Notes 写失败后权限恢复仍无法 Retry 保存（open）
+
+- **归属** `auto-notes` 保存路径的失败态，关联 [OS-107](107-m3-counter-installed-matrix.md) 首败 3。
+- **复现** 数据目录改 `0555` 后保存得「Save failed. Retry or discard.」，草稿保留；目录恢复 `755` 后原样 Retry 连续三次仍失败，追加编辑再存亦失败；Discard 后重编辑可存。正文、修订与草稿均未损坏。
+- **关闭条件** 写失败原因消除后 Retry 能保存成功且修订连续；保留过期修订拒写与草稿保留语义。
+
+<a id="os107-cosmic-settings-abort-on-scale"></a>
+
+## OS107-COSMIC-SETTINGS-ABORT-ON-SCALE · 改缩放后关闭 COSMIC Settings SIGABRT（open，环境）
+
+- **归属** 上游 `cosmic-settings`（Aunix 26.05 镜像），关联 [OS-107](107-m3-counter-installed-matrix.md) 观察 ④。
+- **复现** Aunix-D04 在 COSMIC Settings 改显示缩放 100%→150%→100% 后关闭 Settings 进程，进程 SIGABRT 并转储 core；缩放本身生效。
+- **关闭条件** 镜像升级后同操作不再崩溃，或上游问题号登记并注明不影响缩放生效。
+
+<a id="os107-dev-profile-av-toolchain"></a>
+
+## OS107-DEV-PROFILE-AV-TOOLCHAIN · 开发配置不足以直接跑 AV（open）
+
+- **归属** auto-os `profiles/dev.nix` 与 AV 交付，关联 [OS-107](107-m3-counter-installed-matrix.md) 观察 ⑤、首败 1/2。
+- **复现** 开发配置 `79fjrjax…` 只有 `rustc/cargo/zig/git`：合并后端首次编译依次报 `linker cc not found`、`ar not found`、`openssl-sys` 构建失败、缺 `grammars/auto-source.at`；镜像自带与 H2/H3 交付的 `auto` 无 ACE 执行器（`ace.host/executor-unregistered`）；`auto run` 需要包索引检出。OS-107 以用户级 `cc`/`ar` 垫片、交入 OpenSSL、源包、交叉构建 `auto c493429a…` 与索引检出绕过，未改系统配置。
+- **关闭条件** 开发配置（或 AV 交付包）自带含 ACE 执行器的 `auto`、链接器/ar、OpenSSL 开发件与完整源 SDK，`auto run -r av` 在干净开发配置一次跑通。
+
+<a id="os107-notes-av-saved-label"></a>
+
+## OS107-NOTES-AV-SAVED-LABEL · AV Notes RQ 窗未保存草稿显示「Saved」标签（open，观察）
+
+- **归属** `auto-notes@380ee25` AV 状态标签，关联 [OS-107](107-m3-counter-installed-matrix.md)。
+- **复现** AV RQ 窗正文有未保存改动时，标签仍读 `Saved`（截图 `avnrq-06`）；AV 独立窗与 A2R 固定版正确显示未保存状态（`avn-08`）。
+- **关闭条件** AV 版标签随脏态变化，与 A2R 一致。
+
+<a id="os107-notes-attachment-unverified"></a>
+
+## OS107-NOTES-ATTACHMENT-UNVERIFIED · Notes 附件在安装态与 AV 格未验（open）
+
+- **归属** OS-107 验收范围，关联 [OS-107](107-m3-counter-installed-matrix.md)。
+- **现状** 安装态 `services=[]`，后端编入 ELF，无 HTTP 资源端点（`/api/assets/*` 404），Quick card 只有 Refresh；AV 格未做。附件上传与哈希读回无入口可测，未计入通过。
+- **关闭条件** 产品提供安装态可达的附件入口后，在八格的 Notes 格各补上传与哈希读回一例。
