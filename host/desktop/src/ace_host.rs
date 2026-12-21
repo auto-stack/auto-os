@@ -36,7 +36,19 @@ use std::sync::{mpsc, Arc};
 pub const CANDIDATE_MANIFEST: &str = "ace-candidate.json";
 const CANDIDATE_FORMAT: u64 = 1;
 /// 候选组成：工具 + 宿主 + `auto` CLI（后者由既有 daemon/rqhost 链消费）。
-const CANDIDATE_ARTIFACTS: [&str; 3] = ["auto-ui-tool.exe", "ui-desktop.exe", "auto.exe"];
+#[cfg(windows)]
+const TOOL_BIN_NAME: &str = "auto-ui-tool.exe";
+#[cfg(not(windows))]
+const TOOL_BIN_NAME: &str = "auto-ui-tool";
+#[cfg(windows)]
+const HOST_BIN_NAME: &str = "ui-desktop.exe";
+#[cfg(not(windows))]
+const HOST_BIN_NAME: &str = "ui-desktop";
+#[cfg(windows)]
+const CLI_BIN_NAME: &str = "auto.exe";
+#[cfg(not(windows))]
+const CLI_BIN_NAME: &str = "auto";
+const CANDIDATE_ARTIFACTS: [&str; 3] = [TOOL_BIN_NAME, HOST_BIN_NAME, CLI_BIN_NAME];
 /// ACE 引擎车道名（auto-ui `ace_desktop_selected` 的值域）。
 const ACE_ENGINES: [&str; 3] = ["ace", "a2r", "ac"];
 const DEFAULT_ENGINE: &str = "ace";
@@ -86,7 +98,7 @@ fn tool_path() -> Result<PathBuf, String> {
     if let Some(p) = std::env::var_os(TOOL_ENV) {
         return Ok(PathBuf::from(p));
     }
-    Ok(exe_dir()?.join("auto-ui-tool.exe"))
+    Ok(exe_dir()?.join(TOOL_BIN_NAME))
 }
 
 fn candidate_digests(path: &Path) -> std::io::Result<(String, String)> {
@@ -120,7 +132,7 @@ pub fn stamp_candidate(dir: Option<&Path>) -> Result<PathBuf, String> {
     for name in CANDIDATE_ARTIFACTS {
         let path = dir.join(name);
         if !path.is_file() {
-            if name == "auto.exe" {
+            if name == CLI_BIN_NAME {
                 continue;
             }
             return Err(format!(
@@ -188,11 +200,12 @@ impl AceHost {
                 manifest.display()
             ));
         }
-        let tool_digest = value["artifacts"]["auto-ui-tool.exe"]
+        let tool_digest = value["artifacts"][TOOL_BIN_NAME]
             .as_str()
+            .or_else(|| value["artifacts"]["auto-ui-tool.exe"].as_str())
             .ok_or_else(|| {
                 format!(
-                    "候选身份清单未登记 auto-ui-tool.exe：{}",
+                    "候选身份清单未登记 {TOOL_BIN_NAME}：{}",
                     manifest.display()
                 )
             })?
