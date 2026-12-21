@@ -314,6 +314,7 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
 - **H4 安装态 A→坏B→A→有效B→A（r04 现场人工）**：来宾 r04/h4/pair 副本（A/B 全量 payload）；基线 A `ui-desktop` `6aa42b62...`/counter `40786096...`；截断 B `counter/package-manifest.json` 后 `select B` 被拒 `digest mismatch`（rc=1）、current 仍 A 且 A 文件未变；恢复有效 B 后 `select B` rc=0 启动 B counter（ELF `e9002534...`，用户确认 `+`→2）；切回 A 后启动 A counter（ELF `40786096...`，用户确认 `+`→1）；全程无残留。
 - **r04 现场误报撤回（OS102-H3-MENU-WRAPPER 不成立）**：此前把 H3 外层 4 个 `.desktop` 复制到 `~/.local/share/applications` 后从 COSMIC 菜单点击无窗口（`WaylandError(Connection(NoWaylandLib))`），曾登记为 H3 包装缺陷。核对 OS-100 §9/§10 契约：`现场菜单消费者和 CLI 均从 "$OUT/bin/m35-session" <命令> ... 进入单代隔离会话，不能直接把菜单注册到现有用户`，且 `B05 渲染 8 份菜单逐字节相同`（菜单 Exec 必须等于 `--render-desktop-entry` 输出）。故绕过 `m35-session` 注册菜单属测试方法错误，`NoWaylandLib` 为预期结果，**不是 H3 缺陷**；不应修改 `auto-os-distro` 的菜单（否则破坏 B05 逐字节校验）。正确做法是 `"$OUT/bin/m35-session" <菜单 Exec 的命令与参数>`，见 r03 matrix 与 r04 现场。
 - **H3 菜单正确消费者的现场验证（r04 现场）**：按契约在 `"$OUT/bin/m35-session"` 内执行菜单的 Exec（counter independent），窗口正常打开，用户确认窗口出现（Counter 0）。结论：菜单 Exec 内容正确、无缺陷；临时复制到用户目录的菜单已删除，系统未改、无残留（`manual-summary.md` SHA-256 `dfa400be...`）。
+- **B08-A 消费者端分工（2026-12-21，用户）**：AutoTerm 与 Config 的 x86-64 包构建/打包由另一会话负责；本案已完成的交叉编译 `libautoterm_core.so`（`27d971c9...`）与 `linux_pty` 7/7、`pty_lifecycle` 1/1、`engine_ffi_integration` 5/5、`verify_term_031` V-01～V-03 预检留在 §9 r03。待对方交付 x86-64 安装包后，再回来做 Aunix 来宾消费端验证（AutoTerm/Config 实开 PTY、交互、断连、缺库拒绝、回收、父进程 exit 37）。在此前 B08-A 不计通过。
 ## 10. 待澄清事项
 
 来宾会话不可用交环境负责人安排，真实包或恢复条件缺失交来源负责人补齐。继续其他独立检查。阻塞项保留待验，不以超时、SSH 正常或其他平台通过替代。
