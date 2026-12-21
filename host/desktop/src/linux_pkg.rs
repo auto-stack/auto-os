@@ -969,6 +969,127 @@ pub fn parse_launch_cli(args: &[String]) -> Result<LaunchConfig, String> {
     })
 }
 
+/// Environment override naming the `auto-ui-tool` executable used to bring the
+/// default session RQHost back (tests and non-standard layouts).
+pub const ENV_RQHOST_LAUNCHER: &str = "AUTO_OS_RQHOST_LAUNCHER";
+const RQHOST_READY_BUDGET_MS: u64 = 5_000;
+
+/// Core of the on-demand host bring-up, with the probe and the spawner injected.
+///
+/// A listening host means nothing to do (`spawns == 0`). Otherwise the host is
+/// spawned exactly once and probed with doubling backoff until it listens or
+/// the budget runs out (`Err` names the launcher and the pid it started).
+pub fn ensure_rqhost_with(
+    probe: &impl Fn() -> bool,
+    spawn: impl FnOnce() -> Result<u32, String>,
+    budget_ms: u64,
+) -> Result<Option<(u32, u64)>, String> {
+    if probe() {
+        return Ok(None);
+    }
+    let pid = spawn()?;
+    let started = std::time::Instant::now();
+    let mut wait_ms = 50u64;
+    loop {
+        std::thread::sleep(std::time::Duration::from_millis(wait_ms));
+        if probe() {
+            return Ok(Some((pid, started.elapsed().as_millis() as u64)));
+        }
+        if started.elapsed() >= std::time::Duration::from_millis(budget_ms) {
+            return Err(format!(
+                "linux_pkg.rqhost: spawned auto-ui-tool rqhost pid={pid} but it did not listen within {budget_ms}ms"
+            ));
+        }
+        wait_ms = (wait_ms * 2).min(400);
+    }
+}
+
+/// PLAN-107 first-fail 4: the session RQHost exits after its last window (the
+/// runtime contract) and the XDG autostart runs once per login, so the next rq
+/// menu launch found no listener. Clients never self-spawn on Linux, so the
+/// launcher — the single entry for menu and CLI — brings the *default* host
+/// back before spawning the child. A dedicated well-known name
+/// (`AUTO_RQHOST_WELLKNOWN`) stays the caller's responsibility.
+pub fn ensure_session_rqhost(render_mode: &str) -> Result<(), String> {
+    use auto_ui_runtime::ui::desktop_protocol::{rqhost, transport};
+    if render_mode != "rq" {
+        return Ok(());
+    }
+    let wellknown = rqhost::wellknown_pipe();
+    if wellknown != rqhost::RQHOST_PIPE {
+        return Ok(());
+    }
+    // No launcher in this layout: nothing to bring up. The client's own adopt
+    // keeps reporting the unreachable host by name (unchanged failure surface).
+    let Ok(tool) = resolve_rqhost_launcher() else {
+        return Ok(());
+    };
+    let outcome = ensure_rqhost_with(
+        &|| transport::connect(&wellknown, 300).is_ok(),
+        || {
+            let mut cmd = Command::new(&tool);
+            cmd.arg("rqhost")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+            // The host outlives this launcher: its own process group, no test-runner context.
+            #[cfg(unix)]
+            {
+                use std::os::unix::process::CommandExt;
+                cmd.process_group(0);
+            }
+            for (key, _) in std::env::vars_os() {
+                if key.to_string_lossy().starts_with("NEXTEST_") {
+                    cmd.env_remove(key);
+                }
+            }
+            cmd.spawn()
+                .map(|child| child.id())
+                .map_err(|e| format!("linux_pkg.rqhost: failed to spawn {}: {e}", tool.display()))
+        },
+        RQHOST_READY_BUDGET_MS,
+    );
+    match outcome {
+        Ok(None) => {}
+        Ok(Some((pid, ready_ms))) => eprintln!(
+            "[auto-os-launch] rqhost session host absent; spawned {} pid={pid} listening after {ready_ms}ms",
+            tool.display()
+        ),
+        Err(e) => {
+            // Same let-through rule as the desktop daemon spawn: the client's adopt
+            // reports the unreachable host by name; never fall back to a window.
+            eprintln!("[auto-os-launch] {e} (proceeding: the client reports the unreachable host)");
+        }
+    }
+    Ok(())
+}
+
+/// `auto-ui-tool` lookup for the host bring-up: explicit override → the wrapper
+/// shipped next to this launcher (`<out>/bin/auto-ui-tool`) → the runtime's own
+/// `auto` CLI resolution.
+fn resolve_rqhost_launcher() -> Result<PathBuf, String> {
+    if let Some(p) = std::env::var_os(ENV_RQHOST_LAUNCHER) {
+        let p = PathBuf::from(p);
+        if p.is_file() {
+            return Ok(p);
+        }
+    }
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
+    {
+        let sibling = dir.join("auto-ui-tool");
+        if sibling.is_file() {
+            return Ok(sibling);
+        }
+    }
+    auto_ui_runtime::ui::desktop_protocol::rqhost::resolve_auto_cli().ok_or_else(|| {
+        format!(
+            "linux_pkg.rqhost: no auto-ui-tool found (lookup: {ENV_RQHOST_LAUNCHER} → launcher sibling → auto CLI)"
+        )
+    })
+}
+
 pub fn dispatch_cli(args: &[String]) -> Result<i32, String> {
     let mut render_desktop_entry = false;
     let mut filtered = Vec::with_capacity(args.len());
@@ -1013,6 +1134,10 @@ pub fn dispatch_cli(args: &[String]) -> Result<i32, String> {
         );
         return Ok(0);
     }
+    // Unix only: the probe is the well-known UDS; on other hosts there is
+    // nothing to bring up and the rq entry keeps its named failure.
+    #[cfg(target_os = "linux")]
+    ensure_session_rqhost(&plan.render_mode)?;
     let mut cmd = prepare_launch_command(&plan, &cfg.extra_args)?;
     let mut child = cmd
         .spawn()
@@ -1031,4 +1156,82 @@ pub fn dispatch_cli(args: &[String]) -> Result<i32, String> {
         .wait()
         .map_err(|e| format!("linux_pkg.wait: failed waiting for child: {e}"))?;
     Ok(status.code().unwrap_or(1))
+}
+
+#[cfg(test)]
+mod rqhost_ensure_tests {
+    use super::ensure_rqhost_with;
+    use std::cell::Cell;
+
+    #[test]
+    fn listening_host_is_not_respawned() {
+        let spawns = Cell::new(0);
+        let out = ensure_rqhost_with(
+            &|| true,
+            || {
+                spawns.set(spawns.get() + 1);
+                Ok(1)
+            },
+            1_000,
+        )
+        .unwrap();
+        assert_eq!(out, None);
+        assert_eq!(spawns.get(), 0);
+    }
+
+    #[test]
+    fn absent_host_is_spawned_exactly_once_until_it_listens() {
+        let probes = Cell::new(0);
+        let spawns = Cell::new(0);
+        let out = ensure_rqhost_with(
+            &|| {
+                probes.set(probes.get() + 1);
+                probes.get() >= 3
+            },
+            || {
+                spawns.set(spawns.get() + 1);
+                Ok(4242)
+            },
+            5_000,
+        )
+        .unwrap();
+        let (pid, _) = out.expect("spawned");
+        assert_eq!(pid, 4242);
+        assert_eq!(spawns.get(), 1);
+    }
+
+    #[test]
+    fn host_that_never_listens_is_a_named_failure_after_one_spawn() {
+        let spawns = Cell::new(0);
+        let err = ensure_rqhost_with(
+            &|| false,
+            || {
+                spawns.set(spawns.get() + 1);
+                Ok(7)
+            },
+            200,
+        )
+        .unwrap_err();
+        assert_eq!(spawns.get(), 1);
+        assert!(
+            err.contains("pid=7") && err.contains("did not listen"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn spawn_failure_is_reported_without_retry() {
+        let spawns = Cell::new(0);
+        let err = ensure_rqhost_with(
+            &|| false,
+            || {
+                spawns.set(spawns.get() + 1);
+                Err("no exec".to_string())
+            },
+            200,
+        )
+        .unwrap_err();
+        assert_eq!(spawns.get(), 1);
+        assert_eq!(err, "no exec");
+    }
 }
