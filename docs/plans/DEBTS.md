@@ -481,10 +481,10 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 <a id="os107-notes-av-saved-label"></a>
 
-## OS107-NOTES-AV-SAVED-LABEL · AV Notes 未保存草稿显示「Saved」标签（open，观察）
+## OS107-NOTES-AV-SAVED-LABEL · AV Notes RQ 窗未保存草稿显示「Saved」标签（open，观察）
 
 - **归属** `auto-notes@380ee25` AV 状态标签，关联 [OS-107](107-m3-counter-installed-matrix.md)。
-- **复现** AV 独立窗正文有未保存改动时，标签仍读 `Saved`；A2R 固定版显示未保存状态。
+- **复现** AV RQ 窗正文有未保存改动时，标签仍读 `Saved`（截图 `avnrq-06`）；AV 独立窗与 A2R 固定版正确显示未保存状态（`avn-08`）。
 - **关闭条件** AV 版标签随脏态变化，与 A2R 一致。
 
 <a id="os107-notes-attachment-unverified"></a>
