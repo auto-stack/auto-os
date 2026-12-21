@@ -2,11 +2,11 @@
 
 [计划](../plans/105-m35-spark-apps-acceptance.md) · 阶段结果 r7（2026-12-21，`execution_done` 4/6；已按用户 A1 裁定完成 21 入口四批次 `tests/ace_acceptance.py` Spark 实跑与具名回交，台账绑定 `auto-os@09a90ca`）。
 
-本案只记录 **Spark 开发机（ARM64、X11）** 的结果。x64 命令行、Windows 原生和 x64 Wayland 四列不由本案签收，分别由 [OS-102](../plans/102-m35-aunix-wayland-acceptance.md) 和 [UI-278](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) 在各自采用版本上复验。机器可读台账为 [plan-105-spark-ledger.json](plan-105-spark-ledger.json)，由 `scripts/m35_spark_ledger.py check` 对照重建清单校验；台账绑定清单的登记、pin 与场景，不绑定本机来源状态。
+本案只记录 **Spark 开发机（ARM64、X11）** 的结果。x64 命令行、Windows 原生和 x64 Wayland 四列不由本案签收，分别由 [OS-102](../plans/102-m35-aunix-wayland-acceptance.md) 和 [UI-278](../../../auto-ui/docs/plans/archive/278-m35-windows-ui-desktop-acceptance.md) 在各自采用版本上复验。机器可读台账为 [plan-105-spark-ledger.json](plan-105-spark-ledger.json)，由 `scripts/m35_spark_ledger.py check` 对照重建清单校验；台账绑定清单的登记、pin 与场景，不绑定本机来源状态。
 
 ## 1. 来源、入口与依赖（V-01）
 
-AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/os-105/auto-os`，分支 `codex/os-105`。材料登记在 `~/autostack/plan-artifacts/plan-105/auto-os/`，原始日志不入库。
+r2 V-01 初次核对基于 AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`；r5/r6/r7 台账与 `inv-r5` 绑定 `09a90ca8188110ce11389f715ca0488a2a4f85bb`（`changed_entries: {}`）。专树 `~/.codex/worktrees/os-105/auto-os`，分支 `codex/os-105`。材料登记在 `~/autostack/plan-artifacts/plan-105/auto-os/`，原始日志不入库。
 
 | 检查 | 结果 | 耗时 |
 |---|---|---|
@@ -94,7 +94,7 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 
 - **新增缺陷（r6 更正）**　`016-calendar`：r2/r5 旧探针因未同时导出兄弟依赖 `apps/auto-todo/src/front/components`（`workitemsfp 0.2.0`，`@6333ada0`）而误报 `source.module-missing: unknown module workitemsfp.fp_schedule_tasks_panel`。r6 补齐该兄弟目录后（私有 `Xvfb :27`，`AUTO_UI_ENGINE=ace`），模块解析与合并后端构建均成功（`auto-calendar-d7eb0148-back`，`42.36s`，59 warnings / 0 errors），随后暴露真实运行期失败：`VM_SESSION_FATAL: ace node desktop app lane: widget entry d___age_p_hidden_session_entry_58 did not succeed: Trap { kind: ListIndex, span: Some(SpanInfo { func: 2, start: 163, end: 196 }) }`（`rc=1`，`63.98s`，无窗口）。责任仓 `auto-calendar` / `auto-ui`（ACE）；复验条件是修复 `ListIndex` 陷阱后连同 `workitemsfp` 兄弟目录重跑探针，并执行“新增事件、切换月份、重开核事件”。
 - **慢启动**　首窗超过 45 秒的 8 款都带 Rust 后端，时间主要是启动时的后端构建；首跑 90 秒超时内未见窗口的 `013-todo`、`018-book-reader`、`026-database` 在 200 秒超时下通过。启动耗时是否可接受由各产品仓裁定。
-- **范围**　上述通过只表示进程、窗口与退出。各批次的承诺场景、故障与恢复均无 Spark 结果，RQ 与 A2R 窗口未执行，五个批次保持 `partial`（仅启动与退出）。
+- **范围**　上述统一探针通过只表示进程、窗口与退出；r7 已在 §3.1 对全部 21 个已检出后续入口补跑永久 `tests/ace_acceptance.py` 行为套件（完整承诺通过 4、子集通过保持 `未验` 10、失败 6、离线阻塞 1），五个批次诚实保持 `partial`。RQ 与 A2R 窗口在后续 23 款中尚未执行。
 - `039-syslog` 独立成窗只说明入口可启动；它依赖桌面宿主注入日志，业务需在桌面宿主内验证。
 
 ### 3.1 四批次 21 入口 `tests/ace_acceptance.py` 行为验证（r7）
@@ -111,18 +111,18 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 | 媒体 | `020-music-player` | **1/4 PASS / 3 FAIL** | 24.3s | **失败** | 已传 `AUTO_MPV_LIB=/lib/aarch64-linux-gnu/libmpv.so.2` 与 `XDG_RUNTIME_DIR`；真实播放/切歌/坏文件均 0 `libmpv` 引擎创建，仅 vm 拒绝通过 |
 | 媒体 | `029-photo-gallery` | **5/5 PASS** | 62.5s | **已验** | 坏 PNG 恢复、浏览切图、收藏/相册/子目录、空/缺目录、重开缩放、隔离、vm 拒绝全过 |
 | 媒体 | `030-video-player` | **4/9 PASS / 5 FAIL** | 40.2s | **失败** | 空目录、双实例存储、关窗重开、vm 拒绝通过；5 项真实 `mpv` 解码/EOF/坏流/双进程隔离未建引擎或 `st_duration=0.0` |
-| 媒体 | `031-paint` | **5/5 PASS** | 28.0s | **已验** | 画笔/撤销重做/清空、读写与坏快照恢复、空路径守卫与异步 SVG 导出、耐久像素、隔离、vm 拒绝全过 |
+| 媒体 | `031-paint` | **5/5 PASS** | 28.0s | 未验 | 画笔/撤销重做/清空、读写与坏快照恢复、空路径守卫与异步 SVG 导出、隔离、vm 拒绝通过；尚未显式测 OS 只读目录写入失败保留画布 |
 | 工具 | `011-calculator` | **15/15 PASS** | 20.9s | **已验** | T1–T10（含除零错误与清空恢复）、科学/进制、双实例隔离、关窗重开、vm 拒绝全过 |
 | 工具 | `012-clock` | **1/4 PASS / 3 FAIL** | 7.4s | **失败** | 陈旧断言 `expected engine=='av', got 'package'`；只读 `package` 探针仍 1/4（`empty states in session #0`，仍读旧 `states`） |
-| 工具 | `014-weather` | **5/5 PASS** | 19.9s | **已验** | 离线启动/控件、城市持久化重启、并发搜索最新结果优先、隔离、vm 拒绝全过 |
+| 工具 | `014-weather` | **4/5 PASS / 1 SKIP** | 19.9s | 未验 | `test_01..04` 通过；`test_05_concurrent_search_keeps_newest_results` `skipped ('requires live geocoding')`（`OK (skipped=1)`）；联网查询与断网恢复重试未执行 |
 | 工具 | `024-charts` | **3/4 PASS / 1 FAIL** | 46.4s | **失败** | `test_01_boot_sample_and_chart_type_switching` 报 2 条 `ace.desktop.widget-event-stale: child instance is no longer mounted`；CSV/隔离/vm 拒绝通过 |
 | 工具 | `025-sys-monitor` | **4/4 PASS** | 23.0s | 未验 | 快照/启停、标签/速率持久化、隔离、vm 拒绝通过；缺显式拒绝态与关闭后停采断言 |
 | 工具 | `026-database` | **4/4 PASS** | 44.7s | 未验 | SQLite 结构/只读查询、缺库与写 SQL 守卫、隔离、vm 拒绝通过；缺真实读写与事务回滚 |
 | 工具 | `039-syslog` | **5/5 PASS** | 8.7s | 未验 | 初始化/演示行、筛选搜索启停、宿主快照恢复与尾部保留、隔离、vm 拒绝通过；宿主注入与关窗停采待宿主内验 |
 | 工具 | `auto-get` | **3/4 PASS / 1 FAIL** | 93.5s | **失败** | 独立仓 `downloads-service`（与 pin 仅差 `tests/test_hosting.py`）+ `AUTO_BIN` + `python` 垫片；`test_01/02/04` 通过，`test_03` `c01..c03` 通过、`c04` 缺 `gen/front/vue/src/lib/api.ts`；子模块 `Cargo.toml` 引用 `../auto-lang` |
 | 其他 | `017-chat` | **3/3 PASS** | 20.5s | 未验 | 启动/注册校验、进入聊天、vm 拒绝通过；缺消息收发、离线提示与重连去重 |
-| 其他 | `036-tetris` | **4/4 PASS** | 26.1s | **已验** | 启动/移动/旋转/下落/暂停、最高分持久化、隔离、vm 拒绝全过 |
-| 其他 | `037-klondike` | **4/4 PASS** | 9.6s | **已验** | 冷启/换肤、抽牌/撤销/新局、隔离、vm 拒绝全过 |
+| 其他 | `036-tetris` | **4/4 PASS** | 26.1s | 未验 | 启动/移动/旋转/下落/失焦自动暂停、预置最高分读取、隔离、vm 拒绝通过；未覆盖 `TogglePause` 恢复与重新开局 |
+| 其他 | `037-klondike` | **4/4 PASS** | 9.6s | 未验 | 冷启/换肤、抽牌/撤销/新局、隔离、vm 拒绝通过；未覆盖牌堆间移牌与非法移动拒绝 |
 | 其他 | `038-minesweeper` | **9/9 PASS** | 10.2s | **已验** | 洪泛、标记与非法操作、触雷重开、确定性胜利、难度、双实例隔离、关窗重开、vm 拒绝全过 |
 
 未纳入本轮：`auto-musk`、`jade-edit`（本机无开发仓检出），`auto-scape`（原生进程专项）。
@@ -133,7 +133,7 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 
 | 平台 | 候选版本 | 与 Spark 的来源差额 | 状态 |
 |---|---|---|---|
-| Spark ARM64 X11 | 上表采用提交 | — | 首发部分交付，见 §2 |
+| Spark ARM64 X11 | 上表采用提交 | — | 首发已收编（§2）；21 入口四批次行为实跑见 §3.1（r7） |
 | Aunix x64 命令行 / Wayland | [OS-102](../plans/102-m35-aunix-wayland-acceptance.md) 执行中 1/11 | `B08-A` r2 已通（`auto-term@485e7fa` + `auto-ui@dacbe4d7d`），V-09 1040/1041/1398/1403/1405 通过，H4 A-badB-A-validB-A 演练通过；W3b 键草案 **30 通过 / 90 受阻** | 现场推进中 |
 | Windows 原生 | [1401](../../../auto-lang/docs/plans/1401-m35-windows-milestone-signoff.md) / [UI-278](../../../auto-ui/docs/plans/archive/278-m35-windows-ui-desktop-acceptance.md) | `1399`（W1）、`1400`（W2）、`UI-278`（W3a，含 T-11 桌面外壳修复）**均已归档**；`1401`（W4）**12/12 外部阻断清零**（94 通过 / 1 已批准不适用 / 0 失败 / 179 待验） | 分线收口中 |
 | Spark ARM64 来宾（`S5b-K`） | [OS-103](../plans/archive/103-m35-aunix-arm64-kvm-feasibility.md) 环境基准 | 见下 §4.1 | **未验 / blocked**（多应用打包与 VT8 登录未授） |
@@ -144,7 +144,7 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 - **x86-64 专属 / 不适用条目与缺件**：`software/catalog.nix` 默认 `linux-x86_64`、`vmware-guest`、`Calamares` 属 x86-64 发行链路；`auto-scape` 为原生进程专项；`auto-musk`、`jade-edit` 缺开发仓检出；`016-calendar` 运行期 `Trap { kind: ListIndex }`（r6 补齐 `workitemsfp` 后复现）。
 - **当前状态**：`S5b-K` 多应用来宾验证（除 `OS-103` Counter 环境基准外）保持 **`未验 / blocked`**，待 `experiments/aunix-arm64/guest.nix` 扩展多应用打包与交互式 VT8/greeter 登录授权后执行；不以 Spark 宿主 X11 或 `OS-103` Counter 替代。
 
-**交 W4 与 S5d 的未闭项。** 对端回执未到，交接不视为完成。
+**交 W4 与 S5d 的未闭项。** 按计划 r2 分工，未收到对端回执不阻断 Spark 本机复审与归档；以下各项保留作下游/责任仓跟踪。
 
 | 事项 | 责任 | 复验条件 |
 |---|---|---|
@@ -159,15 +159,15 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 | `024-charts` 切换图表 `widget-event-stale` | auto-charts / auto-ui（ACE） | 修复 2 条 `child instance is no longer mounted` 后重跑 |
 | `auto-get` `c04` 预生成与子模块相对路径 | auto-get | 补齐 `gen/front/vue/src/lib/api.ts` 前提与子模块 `Cargo.toml` `../auto-lang` 依赖处理后重跑 |
 | `jade-garden` 离线构建缺 `serde_yaml` | auto-down / 离线缓存 | 补齐 `serde_yaml` 离线缓存或获准联网构建 `jade-garden-back` 后重跑 |
-| 6 款子集通过应用未覆盖项（`018`/`023`/`025`/`026`/`039`/`017`）及 RQ/A2R 窗口 | 各产品仓 | 各仓补齐完整承诺场景用例与 RQ/A2R 回执 |
+| 10 款子集/跳过项应用未覆盖断言（`014`/`018`/`023`/`025`/`026`/`031`/`036`/`037`/`039`/`017`）及 RQ/A2R 窗口 | 各产品仓 | 各仓补齐完整承诺场景用例（`014` 需联网 `AUTO_WEATHER_TEST_ONLINE=1`）与 RQ/A2R 回执 |
 | `auto-scape` 原生进程 | auto-scape | 另立原生进程专项 |
 | Launcher、Config 的 AV 独立窗生命周期未用绑定工具重跑 | auto-ui | Xorg 会话进程的可执行文件被系统升级替换，验证器登录检查报 `/usr/lib/xorg/Xorg (deleted)`；重启 X 会话后重跑 |
 | AV-RQ 重跑 | auto-lang、auto-man | 提供绑定修订的 `auto` CLI；本机主检出无此二进制 |
 | `auto-musk`、`jade-edit` 缺检出 | 各产品仓 | 建立 auto-stack 同名仓检出 |
 
-## 5. 台账与负控（r7）
+## 5. 台账与负控（r7 复审整改）
 
-台账（`os_revision: 09a90ca8188110ce11389f715ca0488a2a4f85bb`）146 行覆盖 113 个格位：**已验 52**（较 r6 +8：`013-todo`、`029-photo-gallery`、`031-paint`、`011-calculator`、`014-weather`、`036-tetris`、`037-klondike`、`038-minesweeper`）、**失败 6**（`016-calendar`、`020-music-player`、`030-video-player`、`012-clock`、`024-charts`、`auto-get`）、**阻塞 1**（`jade-garden`）、**未验 87**、`source_deltas: ['auto-term']`（r6 已复验 `485e7fa` core/PTY/`$SHELL`/AV，仅剩 A2R 开发包未重封）。五个批次均诚实保持 `partial`。校验器 `scripts/m35_spark_ledger.py` 专测 **7/7 OK（`0.107s`）**，`m35_spark_ledger.py check` 与 `render`（148 行）退出 0。它只拒绝不合规的台账，不证明任何结果。
+台账（`os_revision: 09a90ca8188110ce11389f715ca0488a2a4f85bb`）146 行覆盖 113 个格位：**已验 48**（较 r6 +4：`013-todo`、`029-photo-gallery`、`011-calculator`、`038-minesweeper`）、**失败 6**（`016-calendar`、`020-music-player`、`030-video-player`、`012-clock`、`024-charts`、`auto-get`）、**阻塞 1**（`jade-garden`）、**未验 91**（含 r7 `ace_acceptance` 存在未覆盖子断言或 `skipped` 的 10 款：`014`/`017`/`018`/`023`/`025`/`026`/`031`/`036`/`037`/`039`）、`source_deltas: ['auto-term']`（r6 已复验 `485e7fa` core/PTY/`$SHELL`/AV，仅剩 A2R 开发包未重封）。五个批次均诚实保持 `partial`。校验器 `scripts/m35_spark_ledger.py` 专测 **7/7 OK**，`m35_spark_ledger.py check` 与 `render`（148 行）退出 0。它只拒绝不合规的台账，不证明任何结果。
 
 ## 6. 本次测试汇总
 
@@ -204,7 +204,11 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 | `test_pin_revision_and_binding` | pin、OS 修订、清单逻辑绑定与采用提交格式；换来源状态仍可校验 | 0.001 秒 | 通过 |
 | `test_zero_execution_cannot_be_delivered` | 零执行批次不得声明交付或部分交付 | 0.002 秒 | 通过 |
 
-产品仓的 Rust、Vue 测试未在本案运行。
+| r6 `auto-term@485e7fa` | `autoterm-core` 单测 9/9 + `ash_integration` 8/8 + `linux_pty` 7/7 + `pty_lifecycle` 1/1 + `linux_engine.py` 6/6 + 5 项 live PTY `$SHELL` 回落 + `verify_term_031.py` V-01..04（`rq` attempt 2 复现已知 `os error 111`） | 1.98s | — | 0.50s / 0.02s / 0.333s / 67.036s | 含在内 | 日志落盘 `r6-term/`（注：`linux-tests.log` 为未设 env 的 superseded 运行） |
+| r6 `016-calendar` 补齐 `workitemsfp` 探针 | 合并后端构建成功；运行期 `Trap { kind: ListIndex }` | 42.36s | — | 63.98s | 含在内 | `r6-cal/probe-ace2.log` |
+| r7 四批次 21 入口 `tests/ace_acceptance.py` | 4 项完整 `已验` / 10 项子集或 `skipped` 保持 `未验` / 6 项 `失败` / 1 项 `阻塞` | 共享 `cargo-target`；`downloads-service` 11.78s | — | 逐项见 §3.1 | 含在内 | 21 检出零脏改动；日志落盘 `r7-batches/` |
+
+r6 已在本案运行 `auto-term` 的 Rust `autoterm-core` 测试（见上表）；其余产品仓的 Rust/Vue 全量测试未在本案运行。
 
 ## 7. 约束
 
