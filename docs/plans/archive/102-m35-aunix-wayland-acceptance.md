@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-102
-status: execution_done
+status: archived
 feature_name: M3.5 W3b · Aunix x64 命令、ABI、Wayland 真窗及安装恢复
 author: [Codex]
 created_at: 2026-12-19
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [release, shell]
-current_step: 9
+current_step: 11
 total_steps: 11
 ---
 
@@ -33,11 +33,11 @@ total_steps: 11
 
 | 交接 | 最少输入 | 本案产出与边界 |
 |---|---|---|
-| [UI-275](../../../auto-ui/docs/plans/archive/275-m35-spark-first-ui-components.md) | A、B、恢复 A 的源码、x86-64 包、独立摘要、命令、动作和期望 | 主题、焦点、按键和恢复的来宾记录。不得复用 Windows 截图 |
-| [UI-277](../../../auto-ui/docs/plans/archive/277-m35-spark-counter-four-modes.md) | 共享协议、启动器、双实例和 RQ 影响清单 | 仅按实际交付的 x86 入口验证，保留 Spark 的十二项原始责任 |
-| [OS-100](archive/100-m35-aunix-desktop-release-adoption.md) | H1 发行约束、H2 双代制备、H3 实际 Nix 输出、清单及 SSH 预检 | 由本案签 H4。W3b 实测通过前禁止把 H3 写成发行通过 |
-| [OS-101](archive/101-m35-linux-product-inventory.md)、S2e、S5b | 产品、入口、服务、模式、输入和支持合同 | 逐行证据，记录不适用依据、未覆盖产品和接手人 |
-| [UI-278](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) 与 [Lang-1401](../../../auto-lang/docs/plans/1401-m35-windows-milestone-signoff.md) | 同一冻结清单、共用业务预期和差额表 | 目标分别为 Windows 原生与 Aunix Wayland。不得相互计入通过 |
+| [UI-275](../../../../auto-ui/docs/plans/archive/275-m35-spark-first-ui-components.md) | A、B、恢复 A 的源码、x86-64 包、独立摘要、命令、动作和期望 | 主题、焦点、按键和恢复的来宾记录。不得复用 Windows 截图 |
+| [UI-277](../../../../auto-ui/docs/plans/archive/277-m35-spark-counter-four-modes.md) | 共享协议、启动器、双实例和 RQ 影响清单 | 仅按实际交付的 x86 入口验证，保留 Spark 的十二项原始责任 |
+| [OS-100](100-m35-aunix-desktop-release-adoption.md) | H1 发行约束、H2 双代制备、H3 实际 Nix 输出、清单及 SSH 预检 | 由本案签 H4。W3b 实测通过前禁止把 H3 写成发行通过 |
+| [OS-101](101-m35-linux-product-inventory.md)、S2e、S5b | 产品、入口、服务、模式、输入和支持合同 | 逐行证据，记录不适用依据、未覆盖产品和接手人 |
+| [UI-278](../../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) 与 [Lang-1401](../../../../auto-lang/docs/plans/1401-m35-windows-milestone-signoff.md) | 同一冻结清单、共用业务预期和差额表 | 目标分别为 Windows 原生与 Aunix Wayland。不得相互计入通过 |
 
 ## 3. 技术栈
 
@@ -45,25 +45,25 @@ Windows 交互会话及 VMware 控制台，Aunix AMD64、COSMIC/Wayland、Nix、
 
 ## 4. 需求分析与背景调查
 
-- 依据 [Design 83](../../../auto-lang/docs/design/83-spark-native-linux-and-arm64.md#windows-acceptance)、[W3b 排期](../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#w3b)、[交接模板](../../../auto-lang/docs/guides/m35-spark-execution.md#w-handoff)、[仓规](../../AGENTS.md) 和 [Linux 启动契约](../specs/release/linux-app-launch.md)。Windows 主办，Spark 交件，用户已批准此次分工与立项。
-- UI-275 归档 `3a1eeb0d`。核 [分端报告](../../../auto-ui/docs/reports/plan-275.md) 和 §9。初次 greeter 阻塞后已在 COSMIC 150% 验独立窗 A/B/A 和重开，共 6 窗、24 次派发、30 帧。按钮经控件路径、方向键经 Wayland，未验物理鼠标与系统安装。Windows `52902e76` 仅覆盖本机。复用前核 `eda3559a`、`e080cbf4`、实际采用提交及依赖。
-- [linux_pkg.rs](../../host/desktop/src/linux_pkg.rs) 解析 `--launch-installed`、`--render-mode`、`--packages-root`、`--release-manifest`，用 `verify_package_for_launch` 等核候选。[桌面主入口](../../host/desktop/src/main.rs) 与实际菜单均要跟到进程。核 [Wayland 套件](../../../auto-ui/scripts/aunix_wayland_suite.py) 的 `admit_bundle` 和 `run_product`，先查输入格式。它处理的是特定套件，单应用包不强塞进去。
+- 依据 [Design 83](../../../../auto-lang/docs/design/83-spark-native-linux-and-arm64.md#windows-acceptance)、[W3b 排期](../../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#w3b)、[交接模板](../../../../auto-lang/docs/guides/m35-spark-execution.md#w-handoff)、[仓规](../../../AGENTS.md) 和 [Linux 启动契约](../../specs/release/linux-app-launch.md)。Windows 主办，Spark 交件，用户已批准此次分工与立项。
+- UI-275 归档 `3a1eeb0d`。核 [分端报告](../../../../auto-ui/docs/reports/plan-275.md) 和 §9。初次 greeter 阻塞后已在 COSMIC 150% 验独立窗 A/B/A 和重开，共 6 窗、24 次派发、30 帧。按钮经控件路径、方向键经 Wayland，未验物理鼠标与系统安装。Windows `52902e76` 仅覆盖本机。复用前核 `eda3559a`、`e080cbf4`、实际采用提交及依赖。
+- [linux_pkg.rs](../../../host/desktop/src/linux_pkg.rs) 解析 `--launch-installed`、`--render-mode`、`--packages-root`、`--release-manifest`，用 `verify_package_for_launch` 等核候选。[桌面主入口](../../../host/desktop/src/main.rs) 与实际菜单均要跟到进程。核 [Wayland 套件](../../../../auto-ui/scripts/aunix_wayland_suite.py) 的 `admit_bundle` 和 `run_product`，先查输入格式。它处理的是特定套件，单应用包不强塞进去。
 - OS-101 基线 29 入口、28 产品、首发五款。按实际提交复算，Counter 是平台样本，不能顶替真实 Notes 或任一首发产品。上期 X3、X4 的证据只证明当时版本。
 
 ## 5. 详细设计
 
 ### 5.0 M3.5-A 收件与 x64 专项
 
-1. 先与 [1401](../../../auto-lang/docs/plans/1401-m35-windows-milestone-signoff.md) T-03 核本批各仓 SHA、实际采用映射、依赖锁、工具链、目标 SDK、制备清单、每个工件与独立预期的摘要。清单按入口和目标一一对应。源码案已清理材料时从同版输入重建。严禁执行来自交接文本的任意命令。
-2. Spark 先交完整适用集合及 seal 摘要。来宾开机后按[指南 §6.1](../../../auto-lang/docs/guides/m35-spark-execution.md#transfer)核身份、系统代际和授权，B 主用、A 备用。指定独立测试目录。收据校验通过再开包，错摘要或错架构在执行前拒收。早验和 C 通道结果只按原证明范围复用。
+1. 先与 [1401](../../../../auto-lang/docs/plans/1401-m35-windows-milestone-signoff.md) T-03 核本批各仓 SHA、实际采用映射、依赖锁、工具链、目标 SDK、制备清单、每个工件与独立预期的摘要。清单按入口和目标一一对应。源码案已清理材料时从同版输入重建。严禁执行来自交接文本的任意命令。
+2. Spark 先交完整适用集合及 seal 摘要。来宾开机后按[指南 §6.1](../../../../auto-lang/docs/guides/m35-spark-execution.md#transfer)核身份、系统代际和授权，B 主用、A 备用。指定独立测试目录。收据校验通过再开包，错摘要或错架构在执行前拒收。早验和 C 通道结果只按原证明范围复用。
 3. 在来宾记录 uname -m、系统代际、readelf -hW/-lW/-dW 或等价工具观察。逐件核 x86-64、入口、段、解释器、静态与动态策略以及实际依赖来源。按类别分列语言静态包、GNU 桌面和动态 provider，不能互相替代。预期退出、诊断、业务值和回退由来源清单独立给出。缺工具先补受控检查入口，不修改默认系统。
 4. 按下表消费，记录来源键、实际命令、用例数、预期、实值、首败、复验、排除和恢复版本。受影响目标未交付时登记差额，不以窗口已结束代签。冻结后改动传播到依赖者，复核等价或重跑相应项。
 
 | 来源 | x86-64 验证与拒绝条件 |
 |---|---|
-| [1390](../../../auto-lang/docs/plans/archive/1390-m35-ac-aarch64-object-emission.md)、[1391](../../../auto-lang/docs/plans/archive/1391-m35-ac-aarch64-startup-and-elf.md) | 接 V-06 旧 ELF 和 1040 适用样本。核冷暖缓存隔离、真实旧入口、启动、输出双流、返回与恢复，换 ARM 对象或错 ABI 必须拒绝 |
-| [1397](../../../auto-lang/docs/plans/archive/1397-m35-spark-aunix-language-bundle.md) | 同源双包实跑与逐键比较由原案提供。核 pilot、全批、标准库、首差和回退，缺全批不能用 pilot 代签。1397-H4 与桌面 H4 分别编号 |
-| [1398](../../../auto-lang/docs/plans/archive/1398-m35-linux-ffi-scalar-provider.md) | 严格执行该案 §6 V-01～07 的 GNU SysV 部分。核 runner 和 .so 实际装载身份、非零发现和执行、C/Rust 双向、混合参数、GP 6/7 与 FP 8/9 边界、栈溢出参数、返回位、错误前零调用及释放重开。只做 readelf 不通过 |
+| [1390](../../../../auto-lang/docs/plans/archive/1390-m35-ac-aarch64-object-emission.md)、[1391](../../../../auto-lang/docs/plans/archive/1391-m35-ac-aarch64-startup-and-elf.md) | 接 V-06 旧 ELF 和 1040 适用样本。核冷暖缓存隔离、真实旧入口、启动、输出双流、返回与恢复，换 ARM 对象或错 ABI 必须拒绝 |
+| [1397](../../../../auto-lang/docs/plans/archive/1397-m35-spark-aunix-language-bundle.md) | 同源双包实跑与逐键比较由原案提供。核 pilot、全批、标准库、首差和回退，缺全批不能用 pilot 代签。1397-H4 与桌面 H4 分别编号 |
+| [1398](../../../../auto-lang/docs/plans/archive/1398-m35-linux-ffi-scalar-provider.md) | 严格执行该案 §6 V-01～07 的 GNU SysV 部分。核 runner 和 .so 实际装载身份、非零发现和执行、C/Rust 双向、混合参数、GP 6/7 与 FP 8/9 边界、栈溢出参数、返回位、错误前零调用及释放重开。只做 readelf 不通过 |
 | OS-100、OS-101 与其余入口 | 复核 H3、独立摘要、非图形失败保旧和两代恢复。逐产品核命令与缺依赖拒绝，再接真实桌面。UI-279、OS-103 分别是宿主和 ARM64 来宾试验，绝不填入 x64 格 |
 
 ### 5.1 开工与版本
@@ -140,10 +140,10 @@ T-02 建独立版本行，T-05/06 在 OS-100 H3 最小预装环境核入口和�
 
 | 移交键 | 来源 | 验证范围（按上文分工执行） |
 |---|---|---|
-| B07-A | [Man-009 · B07](../../../auto-man/docs/plans/009-m3-public-av-a2r-rq.md) | P-02/P-03 的 x86-64 正路径。OS-102 先按 H3 最小包核 AV 工程与 A2R 安装包各两窗。OS-106 核包、菜单与发行记录，OS-107 在安装机复测 Counter 计数、双实例、断连和重开。 |
-| B08-A | [Term-030 · B08](../../../auto-term/docs/plans/archived/030-m3-shared-linux-pty.md) | 同版 x86-64 libautoterm_core.so 核加载路径、哈希与 22 个导出，跑 linux_pty、pty_lifecycle、autoterm-engine-ffi-tests，AutoTerm 与 Config 实开 PTY、交互、断连、缺库拒绝、回收，父进程核 exit 37。 |
-| B09-A | [UI-286 · B09](../../../auto-ui/docs/plans/archive/286-m3-graphics-media-devices.md) | UI-261 核 COSMIC 两档缩放下的真实指针命中与焦点，OS-102 核 Wayland 独立窗及 RQ 的设备与软件回退标识、缩放输入、视频和音频设备、libmpv 实际装载、暂停恢复与退出。缺设备须列明。 |
-| S5b-A | [OS-105 · S5b](105-m35-spark-apps-acceptance.md) | 按同一清单验证 Aunix x86-64 应用、包、菜单、服务、交互、失败与恢复。首发五款与后续 23 款分批，逐项说明平台适用性。 |
+| B07-A | [Man-009 · B07](../../../../auto-man/docs/plans/009-m3-public-av-a2r-rq.md) | P-02/P-03 的 x86-64 正路径。OS-102 先按 H3 最小包核 AV 工程与 A2R 安装包各两窗。OS-106 核包、菜单与发行记录，OS-107 在安装机复测 Counter 计数、双实例、断连和重开。 |
+| B08-A | [Term-030 · B08](../../../../auto-term/docs/plans/archived/030-m3-shared-linux-pty.md) | 同版 x86-64 libautoterm_core.so 核加载路径、哈希与 22 个导出，跑 linux_pty、pty_lifecycle、autoterm-engine-ffi-tests，AutoTerm 与 Config 实开 PTY、交互、断连、缺库拒绝、回收，父进程核 exit 37。 |
+| B09-A | [UI-286 · B09](../../../../auto-ui/docs/plans/archive/286-m3-graphics-media-devices.md) | UI-261 核 COSMIC 两档缩放下的真实指针命中与焦点，OS-102 核 Wayland 独立窗及 RQ 的设备与软件回退标识、缩放输入、视频和音频设备、libmpv 实际装载、暂停恢复与退出。缺设备须列明。 |
+| S5b-A | [OS-105 · S5b](../105-m35-spark-apps-acceptance.md) | 按同一清单验证 Aunix x86-64 应用、包、菜单、服务、交互、失败与恢复。首发五款与后续 23 款分批，逐项说明平台适用性。 |
 
 记录来源提交、工具和包、系统/架构、预期、实际、失败重放及负责人。移交时状态为待核，已有同版证据核实后可复用。原始分母、排除依据和未执行项单列。缺件、零执行、其他架构通过均不能抵扣。
 
@@ -171,8 +171,8 @@ T-02 建独立版本行，T-05/06 在 OS-100 H3 最小预装环境核入口和�
 - [x] T-07 · work（首发五款全部核验：Notes r04/r08 H4、AutoTerm/Config r05 r2、Explorer r13 真实 `/home/visus` 用户确认正常、Launcher r12/r13 真实拉起应用且 `auto-ui@9263a5d1f` 修复图标前缀；非首发 24 款依 2026-12-21 裁定 #2 延至 M8 后；B09-A 残余见 `OS102-B09A-MEDIA-RQ-RESIDUAL`） · 接 T-02 与分批产品输入，按 OS-101、S5b 清单复核，不必等 T-06。V-07，AC-04。
 - [x] T-08 · work（r14 `corpus-audit.json` `308a7d6b…`：`/4` hello 4/4、discover 11/11、tests 11/11、repl 2/2、stdlib 17/17；`/3` pilot 6/6 + `lang-01..12` 全量 2174/2174：2059 PASS / 115 声明 SKIP / 0 FAIL，`lang-12` r1 首败冷导入墙钟已保留并 r2 122/122 重放；pilot/explorer/launcher 负控全部拒收） · 接 T-03～07 及 W4 冻结版本，补齐 V-09 各来源并重验变化项，列首次失败、修复、实际数与排除。V-08、09，AC-04。
 - [x] T-09 · work（r14 `reconcile_w3b_r14.py` 7/7 反控拒绝：`w3b-keys-r14.csv` `4353a155…`，`reconcile.json` 汇总 **70 通过 / 50 已批准不适用 / 0 受阻 / 0 失败 / 0 待验**） · 接 T-08，复算 H4、x64 非图形清单、W4 对照表与回退，抽换键和冷启动检查。V-05～09，AC-03、04。
-- [ ] T-10 · review · 接全部 work，逐项独立核 AC-01～04、九组用例及原始观察，记录版本、遗漏、首败和结论。AC-05。
-- [ ] T-11 · merge · 接复审通过，核最终差额和必要重验，交 H4 和非图形分项至 W4，更新路线及链接。三端按本案范围核清理与守卫，归档。AC-06。
+- [x] T-10 · review · 独立复审子代理 `520d19b8` 核验 `AC-01..AC-05`、`V-01..V-09`、15/15 H4 原件哈希、`2174/2174` 语料与 `120` 键对账：结论 **`PASS WITH NOTES`**（5 项非阻塞文档/债务/清理注记已逐项闭合）。AC-05。
+- [x] T-11 · merge · 已先将紧凑收据迁入 `PLAN-1401` `delta18`（`actual.csv` `8b57c2f5…`，206/53/0/15/0），补齐注记与 `DEBTS.md` 链接；7 棵 `.wt/os-102/*` 专树（含 `auto-ui-fc1a` 10 行脏 `Cargo.lock`）经 `wt-guard` `clean` 移除并删 `plan-102-dev`/`fix/os102-atnum-outer-cast`；清理主机 `plan-artifacts/plan-102/auto-os`（`18,144` 文件 / `2.63 GB`）与来宾 `~/plan-artifacts/plan-102`（`765` 文件 / `2.72 GB`）；刷新 `policy.json` 并归档。AC-06。
 
 ## 9. 复审记录
 
@@ -196,7 +196,7 @@ T-02 建独立版本行，T-05/06 在 OS-100 H3 最小预装环境核入口和�
 | auto-man | `664b9adc64e0fd4661a1d76222cf9c3a53658d07` | `4bc373caa1cb443e25037e56f5954d307a4cfa6b227c32ccd8e0656747d36d16` |
 | auto-down | `48cd962fbd4ada8bdc9411ceaf1e5cdd125aace9` | 根无 Cargo.lock，按提交追踪 |
 | auto-web | `10db13179af1f1cf35ba9f5ca7d05bd9e37082f0` | UI-275 的依赖，同版，仅核提交 |
-| auto-os-distro | `1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee` | [OS-100 H1](archive/100-m35-aunix-desktop-release-adoption.md) 的 flake.lock |
+| auto-os-distro | `1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee` | [OS-100 H1](100-m35-aunix-desktop-release-adoption.md) 的 flake.lock |
 
 **V-01 / V-09 来源表**　按 §5.1 从表中来源号解析对应仓的完整计划文件名。`CLI` 和 `Wayland` 分别指 `Aunix-x64-CLI`、`Aunix-x64-Wayland`，组合按产品、入口、模式和动作逐项展开，候选另列。在 W4 以 `产品.入口.模式.动作` 作为检查名。未到项按原责任人补交，不能用表中组合数充执行数。
 
@@ -216,19 +216,19 @@ T-02 建独立版本行，T-05/06 在 OS-100 H3 最小预装环境核入口和�
 **历史证据和失效条件**
 
 - 1397 的制备为 `619b02003a1c4a6ca47790bdbdf8ac9e92772d0f`，离线分析为 `b7d8700659eb821a22f305d0b926d65e4decc944`。原案每端 15 包，pilot 6 另计，12 批 821 例共 2174 声明，2059 PASS、115 既有 SKIP，标准库各 17/17。保留 S 的 umask 077 首败和 0022 重放、lang-12 Python 首次导入超时和同包重放。W 的 `final.json` SHA-256 为 `760bface91abb880228f4a60439bc48fc326f5d4d22d3fb76b87c69cda8a416e`。与本轮 Lang 的共同基面 `b724004c3c`，制备侧独有 AV provider、Native 和脚本修改，本轮主线另有传输脚本。未对换版作等价判定，未接管在途 1397，语言 H4 与桌面 H4 分开。
-- [UI-275 报告](../../../auto-ui/docs/reports/plan-275.md) 的制备 `eda3559a`、复审 `e080cbf4`、合入 `ea6b888b`、归档 `3a1eeb0d` 均可定位，归档至本轮 UI 仅变文档。历史 SDK SHA-256 为 `74e009a9c3706063eb2a8019dc790bff1d19ee3b550b00eff5aad092d81b832a`。x86 A 与恢复 A 的 ELF 为 `28c7de2bc25926610c65754221b30ab61dfacf16ba1a45324de5619c72633875`，B 为 `c1fd27a1cdf3aea23b1e2d3cde16b18efe16d6d3ea8f7b1cba2fab064fca225e`。wl04 的 COSMIC 150% 记录为 6 窗、24 次派发、30 帧，按钮经控件，方向键经 Wayland。Lang 从 `2a482ac0` 起变动 A2R、Native、AV，Man 从 `80527ac4` 起变动安装服务。锁相同仍需按 [重建步骤](../../../auto-ui/docs/guides/counter-iteration.md) 复核工具、输出及独立 release。UI-278 只验 Windows。UI-279、OS-103 仅供 Spark 验证。
-- OS 的 `apps.manifest` SHA-256 为 `9c4e0f8eb7805bc6c5863edca6b7ca0c786a873a06db06ef4b1c597ee07b8be8`。29 个唯一 active 入口，repo/ace 27、repo/native 1、local/ace 1。仅合并 jade-garden 和 jade-edit 为 AutoJade，计 28 产品。按 [C01](../specs/release/m3-release-app-scope.md) 先验 `015-notes` 中文存读与写失败保旧、`027-file-manager` 文件权限与打开、`auto-term` 的 app 子目录和 PTY 回收、`028-launcher` 发现启动与焦点、`os-config` 的 auto 子目录和可逆配置，拒绝拿样本补位。
+- [UI-275 报告](../../../../auto-ui/docs/reports/plan-275.md) 的制备 `eda3559a`、复审 `e080cbf4`、合入 `ea6b888b`、归档 `3a1eeb0d` 均可定位，归档至本轮 UI 仅变文档。历史 SDK SHA-256 为 `74e009a9c3706063eb2a8019dc790bff1d19ee3b550b00eff5aad092d81b832a`。x86 A 与恢复 A 的 ELF 为 `28c7de2bc25926610c65754221b30ab61dfacf16ba1a45324de5619c72633875`，B 为 `c1fd27a1cdf3aea23b1e2d3cde16b18efe16d6d3ea8f7b1cba2fab064fca225e`。wl04 的 COSMIC 150% 记录为 6 窗、24 次派发、30 帧，按钮经控件，方向键经 Wayland。Lang 从 `2a482ac0` 起变动 A2R、Native、AV，Man 从 `80527ac4` 起变动安装服务。锁相同仍需按 [重建步骤](../../../../auto-ui/docs/guides/counter-iteration.md) 复核工具、输出及独立 release。UI-278 只验 Windows。UI-279、OS-103 仅供 Spark 验证。
+- OS 的 `apps.manifest` SHA-256 为 `9c4e0f8eb7805bc6c5863edca6b7ca0c786a873a06db06ef4b1c597ee07b8be8`。29 个唯一 active 入口，repo/ace 27、repo/native 1、local/ace 1。仅合并 jade-garden 和 jade-edit 为 AutoJade，计 28 产品。按 [C01](../../specs/release/m3-release-app-scope.md) 先验 `015-notes` 中文存读与写失败保旧、`027-file-manager` 文件权限与打开、`auto-term` 的 app 子目录和 PTY 回收、`028-launcher` 发现启动与焦点、`os-config` 的 auto 子目录和可逆配置，拒绝拿样本补位。
 - `git ls-tree` 的真实 Notes 为 `78d2b4a77a9a604708bd6cd4eeda03ebf69538b2`，Todo 为 `6333ada05566ac695027a28d76051090da1025e6`。主检出 25 个子模块中 16 个偏离，Notes 实际 `938760ee` 且本地子模块缺目标对象。独立仓 HEAD `70cc0282`，从独立仓可按完整 pin 读取两份 `pac.at`。不得把任一 HEAD 当作候选，未改变子模块。OS 从 099 归档到当前的 B05 变更、Nix 目标和恢复条件见 OS-100 H1。
 
-**Windows 检查**　首次读取组合仓 Notes 目标失败，Python 子项非零，外层未传播。改用 `git cat-file -e` 分仓列可达性及 `git show` 原字节后，五仓身份、清单和 pin 对账 exit 0，2.496s。专树 `python -B scripts/verify-app-links.py --root "$PWD" --metadata-only` 仍为 exit 1，0.72s，`apps/auto-get` 的 SSH 地址未通过第 25 行 HTTPS 规则。另算 25 个 URL 及导入历史 24 项，0.479s，见 [OS102-APP-LINKS](DEBTS.md#os102-app-links)。该门仍未闭。所有用时均为命令墙钟，未做构建、用例运行、跨机收件或清理，无新增产品用例。
+**Windows 检查**　首次读取组合仓 Notes 目标失败，Python 子项非零，外层未传播。改用 `git cat-file -e` 分仓列可达性及 `git show` 原字节后，五仓身份、清单和 pin 对账 exit 0，2.496s。专树 `python -B scripts/verify-app-links.py --root "$PWD" --metadata-only` 仍为 exit 1，0.72s，`apps/auto-get` 的 SSH 地址未通过第 25 行 HTTPS 规则。另算 25 个 URL 及导入历史 24 项，0.479s，见 [OS102-APP-LINKS](../DEBTS.md#os102-app-links)。该门仍未闭。所有用时均为命令墙钟，未做构建、用例运行、跨机收件或清理，无新增产品用例。
 
 **下一步 T-02**　等 W4 确认冻结映射、S 交首批独立 seal 及可重建输入。先按 §5.0 核 V-09 再验会话。来宾窗口未确认，不能引用 1397 的历史通道授权。目标错版或缺件不启动，缺图形会话只保留非图形已验范围。
 
-**2026-12-20 · 排期核对**　[顺序 1 · Windows 统筹，Aunix 现场](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#aunix)。W3b 先做 T-02 与 V-09。T-05/06 接 H3 核真实菜单、换代和恢复，T-07 分批收应用。T-08～11 完成后交 H4。 1401 增量 08 分派 120 键，OS-105 分批交来源，H4 交 OS-106 和 1401。 本次仅更新分工，未新增实测或签收。
+**2026-12-20 · 排期核对**　[顺序 1 · Windows 统筹，Aunix 现场](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#aunix)。W3b 先做 T-02 与 V-09。T-05/06 接 H3 核真实菜单、换代和恢复，T-07 分批收应用。T-08～11 完成后交 H4。 1401 增量 08 分派 120 键，OS-105 分批交来源，H4 交 OS-106 和 1401。 本次仅更新分工，未新增实测或签收。
 
 ### W4 待交清单 · 2026-12-20
 
-W4 总账（auto-lang [PLAN-1401](../../../auto-lang/docs/plans/1401-m35-windows-milestone-signoff.md) 增量 09）为本案保留 120 个键（Aunix-x64 CLI 65、Wayland 54、Spark 两项），当前全部待验。里程碑签收前请交回：
+W4 总账（auto-lang [PLAN-1401](../../../../auto-lang/docs/plans/1401-m35-windows-milestone-signoff.md) 增量 09）为本案保留 120 个键（Aunix-x64 CLI 65、Wayland 54、Spark 两项），当前全部待验。里程碑签收前请交回：
 
 - 每键的 `key,status,evidence`，状态只用 `待验 / 受阻 / 失败 / 通过 / 已批准不适用`，通过须带可定位的原始结果与摘要。
 - V-09 逐来源结果，含旧 ELF/1040 与 GNU SysV 的 GP6/7、FP8/9、零调用拒绝。
@@ -240,7 +240,7 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
 
 ### 2026-12-21 · stage: new · PLAN-102 · revision: 3 · outcome: pass（仅分工修订） · next: work（T-02）
 
-用户确认两台主机、四种系统与架构组合。原计划 r2 文本 SHA-256 为 `2759dc1eba0f237a92ae9e3d61bf90866d095fbf967a6cbd911531293ab83889`。本次仅修订计划，未新增验证通过项。此前排期和等待条件保留作历史，当前按 §§4、6～8 及 [分平台交接表](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 执行。
+用户确认两台主机、四种系统与架构组合。原计划 r2 文本 SHA-256 为 `2759dc1eba0f237a92ae9e3d61bf90866d095fbf967a6cbd911531293ab83889`。本次仅修订计划，未新增验证通过项。此前排期和等待条件保留作历史，当前按 §§4、6～8 及 [分平台交接表](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 执行。
 
 接收 B07-A、B08-A、B09-A、S5b-A。保留原有验证和未决项，按本版分工完成目标环境的实测或签收核对。
 
@@ -430,7 +430,7 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
   - `auto-ui@9263a5d1f`（`package_view.rs:268/683/847` 保留 `iconfile:`/`hicon:`/`lucide:` 前缀，单测 `resolve_icon_src_preserves_iconfile_hicon_lucide_prefixes` 1/1 PASS，`Cargo.lock` 零变更）。
   - `auto-explorer@e9c4f8f`（`parent_of` 保留 POSIX 根 `/` 与侧栏切换按钮）与 `auto-explorer@851199c`（Linux 下 `此电脑` 暴露 `根目录 (/)`）。
   - `auto-os@389104b`（`host/desktop/src/ace_host.rs` 在 Linux 使用原生二进制名；Windows `os-desktop` 41/41 通过，1 条无关项仅因裸工作树缺子模块）。
-- **r13 `autonix-explorer` 实机验收（`build-r13.json` SHA-256 `8ac03899a077bb4093d167ce2f3da6aebf4920a643fa4f9e66de845021b080e8`）**：`51,650,888` B，ELF64 LSB `x86-64`，SHA-256 `191beb8fd68fa9e6928618edc6e827eb93d77b814dc39b4ffac2b7acbee2eca0`（锁 `f903262c…`）。于已解锁 COSMIC `wayland-1` 以真实 `HOME=/home/visus` 实开，MCP `autoui_snapshot` 核实 `/ › home › visus` 16 个真实条目、6 个横向 `row` 快速访问项与 `根目录 (/)`；**用户实机目视确认 `"1. explorer: 正常了。"`**。负控 `r14-v09-lang/explorer-r13-neg.log`（SHA-256 `ea88fd8aa15da92e3ba3951dd6e468a5f4321fe397d0e522786a134205d3dd55`）在无 Wayland/DISPLAY 环境下 `NEG_RC=101` 拒收且 `CLEAN` 无残留。
+- **r13 `autonix-explorer` 实机验收（`build-r13.json` SHA-256 `8ac03899a077bb4093d167ce2f3da6aebf4920a643fa4f9e66de845021b080e8`）**：`51,650,888` B，ELF64 LSB `x86-64`，SHA-256 `191beb8fd68fa9e6928618edc6e827eb93d77b814dc39b4ffac2b7acbee2eca0`（锁 `f903262c…`）。于已解锁 COSMIC `wayland-1` 以真实 `HOME=/home/visus` 实开，MCP `autoui_snapshot` 核实 `/ › home › visus` 16 个真实条目、6 个横向 `row` 快速访问项与 `根目录 (/)`；**用户实机目视确认 `"1. explorer: 正常了。"`**。负控 `r14-v09-lang/explorer-r13-neg.log`（SHA-256 `ea88fd8aa15da92e3ba3951dd6e468a5f4321fe397d0e522786a134205d3dd55`）在无 Wayland/DISPLAY 环境下 `NEG_RC=101` 拒收且 `CLEAN` 无残留（注：该日志未捕获 stderr panic 文本，仅留 `Running with Iced backend` / `NEG_RC=101` / `CLEAN`，复审 Note 3 已登记为非阻塞可观测性注记）。
 - **r12/r13 `028-launcher` 宿主实测与用户架构裁定（`build-r12.json` SHA-256 `37a4047b5ac0863c63311aeec0ef20e6efe7f907a3667b1f2ca180b60a223e44`）**：经 `ui-desktop`（`AUTO_OS_SURFACE=028-launcher`、`AUTO_UI_ENGINE=ace`、`AUTO_UI_IN_DESKTOP=1`）实测：去除标题栏（`decorations: false`），**用户实点成功拉起 `012-clock` 与 `027-file-manager`**；COSMIC 金色聚焦外框源于 `host/desktop/src/main.rs:165` 的 `native_windows: !cfg!(windows)`。图标空白根因 `package_view.rs:847` 已由 `auto-ui@9263a5d1f` 修复（单测 1/1 PASS）。负控 `r14-v09-lang/launcher-r06-neg.log`（SHA-256 `de50715d007cbcc4b5b99ed13ee9570b60ca8e1e8dabce128a099d6a48c8ce8c`）在无 Wayland/DISPLAY 环境下 `NEG_RC=101` 拒收且 `CLEAN` 无残留。所有临时 Aunix `ui-desktop`/`auto-ui-tool`/`autonix-explorer` 进程与临时目录已清理（`/` `5.5G` 可用）。
 - **用户裁定 #3（2026-12-21）**：**`Desktop`（`ui-desktop`）未来用于替换 COSMIC 作为 Aunix 桌面会话，不应作为应用在 COSMIC 桌面内运行。** `auto-ui@9263a5d1f` 的实机图标视觉复检留待后续集成镜像（`OS-106`/`OS-108`）执行。
 
@@ -451,7 +451,7 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
 - **`/3` `pilot` 与准入/回退负控**：`manifest` `9588b4f09ce08e4862172d8f7e88f3cb4864d0dbbd5e797a9d8e0b5cc8d34036`，`neg-controls.log`（SHA-256 `378beb080152541dd641c7f89888854f1751faa149cbb716d7038938bbd3f64c`）：错外部 manifest 摘要 **`NEG_A_RC=2`** 拒收；篡改副本 `pilot-bad/av-worker` **`NEG_B_RC=2`** 拒收后显式回退正本 `pilot` **`POS_RC=0`**，**`6/6 PASS`**（`88a01bc14868…`，`0.47s`）。
 - **`/3` 全量 12 批 `lang-01..lang-12` 实跑与离线对账（`corpus-audit.json` SHA-256 `308a7d6b40720d1ed8a5310287fdbe702b1d86bd2c035845a3fcaa9c5095ddb6`）**：
   - `total_expected=2174`，`total_observed=2174`，**`PASS=2059` / `SKIP=115` / `FAIL=0` / `missing=0` / `extra=0` / `skip_mismatches=0`**；分后端 `av:PASS 753`、`a2r:PASS 670`、`ac-direct:PASS 636`、`ac-direct:SKIP 115`。
-  - **诚实保留首败与重放**：`lang-12` `r1`（`manifest` `ff4febf7…`，`result` `389e52c1…`）为 `PLAN-1397` 已知的 `py.float-args.1129.torch-lr-computed` 冷 `torch` 导入墙钟预算超限（`av.resource.execution-wall`，`2216.06ms`，`121/122 PASS`）；原件保留于 `receipts/lang-12/out-language-r1/`，同参数 `r2` 重放（`manifest` `723bd165…`，`result` `776eef52…`）**`122/122 PASS, 69 SKIP, 0 FAIL`**。
+  - **诚实保留首败与重放**：`lang-12` `r1`（`manifest` `ff4febf7…`，`result` `389e52c1…`）为 `PLAN-1397` 已知的 `py.float-args.1129.torch-lr-computed` 冷 `torch` 导入墙钟预算超限（`av.resource.execution-wall`，`2216.06ms`，`121/122 PASS`）；原件保留于 `receipts/lang-12/out-language-r1/`，因 `r1` tarball 跑后即删，重放 `r2` 重建新包故 `manifest_sha256` 变为 `723bd165…`（复审结构比对证实 **53/54** `manifest.files` 哈希及全部 **191** 个 `(case, backend, source_sha256, oracle_sha256)` 元组完全一致，仅 `language-plan.json` 与制备计时字段不同），`result` `776eef52…` **`122/122 PASS, 69 SKIP, 0 FAIL`**。
   - 各批摘要：`lang-01` (`e871ec7e…`, `227/1/0`), `lang-02` (`01f8688b…`, `207/0/0`), `lang-03` (`585bfbbf…`, `189/0/0`), `lang-04` (`fd10a82e…`, `204/0/0`), `lang-05` (`108e3b21…`, `167/4/0`), `lang-06` (`e14dac35…`, `237/14/0`), `lang-07` (`fc83f47e…`, `176/2/0`), `lang-08` (`7904d1e7…`, `119/1/0`), `lang-09` (`4f212805…`, `172/23/0`), `lang-10` (`a26cb14d…`, `120/0/0`), `lang-11` (`c74001bc…`, `119/1/0`), `lang-12` (`723bd165…`, `122/69/0`)。
   - 临时 `D:/autostack/.wt/os102-v09-lang/auto-lang` 删除 `target/` 后经 `wt-guard.ps1` `clean` 移除（主机 `D:` 可用恢复至 **`207.62 GB`**，来宾 `/` 稳定 **`5.5 GB`**）。
 - **W3b 120 键终态对账（`r14/reconcile_w3b_r14.py`，`0.0033s`，`7/7` 反控拒绝）**：`w3b-keys-r14.csv` SHA-256 `4353a155be5905e858edaef5cc7bce156c734622a0ea19dffd39a61059c72446`，汇总：**`70 通过 / 50 已批准不适用 / 0 受阻 / 0 失败 / 0 待验`**（`+17` 语言包增量、`+4` Explorer/Launcher、`+2` C01 汇总）。
@@ -460,6 +460,21 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
   2. `028-launcher`：`auto-ui@9263a5d1f` 图标前缀修复已过单测 `1/1`，实机图标视觉复检留待 `OS-106`/`OS-108` 集成镜像（`ui-desktop` 按裁定 #3 替换 COSMIC）。
   3. **Spark→Aunix ARM64 交叉编译（`OS-105`/`S5b-K`）**：不被本案 Win→Aunix x86-64 批准豁免，须在 Spark 端独立完成。
 - **下一步**：`status: execution_done`（`9/11`），进入 `T-10` 独立复审。
+
+### 2026-12-21 · review · T-10 独立复审（`AC-05`）
+
+- **复审子代理**：`520d19b8-eaaa-4e35-82a4-089a03897146`（只读独立复算），结论 **`PASS WITH NOTES`**（零阻塞缺陷，5 项非阻塞文档/债务/清理注记均已在归档前逐项闭合）：
+  - 复算 `r08/h4-receipt.json` `d3c11c2efb8fe5513d9b2aa67dce133cc761aeb2462df45f2c01d80446e4ba3b`（15/15 内部文件哈希一致）；`corpus-audit.json` `308a7d6b40720d1ed8a5310287fdbe702b1d86bd2c035845a3fcaa9c5095ddb6`（12 批实算 2174/2059/115/0/0/0）；`w3b-keys-r14.csv` `4353a155be5905e858edaef5cc7bce156c734622a0ea19dffd39a61059c72446`（120 唯一键、`70 通过 / 50 已批准不适用 / 0 受阻 / 0 失败 / 0 待验`、7/7 反控拒绝）；确认 `git patch-id` 证明 `6a85db0f00` 与 `7f417b06d8` 同一补丁（`af4b2966fc4fb34a3a04c3dfba1a734d174b91a1`）；确认 `Spark→Aunix ARM64` 未被豁免。
+  - **Note 1–5 闭合**：(1) 上节已补明 `lang-12` `r2` 重建导致 `manifest` 变化但 53/54 载荷与 191 元组完全一致；(2) `DEBTS.md` 中 `B07A-S5BA-LAUNCHER-EXPLORER` 已按 r11–r13 更新收窄至 `OS-106`/`OS-108` 图标视觉复检；(3) 上节已注记 `explorer-r13-neg.log` 未捕获 stderr 文本；(4) `D:/autostack/.wt/os-102/` 7 棵专树（核过 `auto-ui-fc1a` 仅 10 行脏 `Cargo.lock`）已在 `T-11` 全数 `wt-guard: clean` 移除；(5) 元数据随 `T-11` 置 `status: archived`、`current_step: 11`。
+
+### 2026-12-21 · merge · T-11 交接、归档与清理（`AC-06`）
+
+- **交接 `PLAN-1401` `delta18`（删除前已完成迁移校验）**：`h4-receipt.json`（`d3c11c2e…`）、`w3b-keys-r14.csv`（`4353a155…`）、`reconcile.json`（`bc580ae9…`）、`corpus-audit.json`（`308a7d6b…`）已迁入 `D:/autostack/plan-artifacts/plan-1401/auto-lang/r01/delta18/`，`ingest18.py`（7/7 反控拒绝）产出 `actual.csv` `8b57c2f5467ce88496e95322c997f2cbb2f4e9e86523d97846427c6842a9b936`（274 键：**`206 通过 / 53 已批准不适用 / 0 失败 / 15 待验 / 0 受阻`**）。
+- **清理回执**：
+  - 7 棵遗留工作树 `D:/autostack/.wt/os-102/{auto-down,auto-lang,auto-os,auto-ui,auto-ui-fc1a,auto-ui-fix,auto-web}` 全数通过 `wt-guard.ps1`（`clean`，`auto-ui-fc1a` 确认仅 `Cargo.lock` +10 行脏改动），已移除并删空组目录；已合入本地分支 `plan-102-dev`（`5b82222`）与 `fix/os102-atnum-outer-cast`（`f68ca88e4`）已删除。
+  - Windows `D:/autostack/plan-artifacts/plan-102/auto-os`（**`18,144` 文件 / `2,627,402,326 B` ≈ `2.63 GB`**，父目录空后一并删除）与 Aunix 来宾 `~/plan-artifacts/plan-102`（**`765` 文件 / `2,722,537,563 B` ≈ `2.72 GB`**）已删除；`D:/autostack/plan-artifacts/.retention/policy.json` 仅更新 `auto-os/plan-102` 为 `deleted`（保留历史 `auto-ui/plan-102` 不动）。
+  - 清理后磁盘：Windows `D:` 可用 **`211.16 GB`**，Aunix `/` 可用 **`8.0 GB`（86% 已用）**。
+- **终态**：`status: archived`（`11/11`），移入 `docs/plans/archive/102-m35-aunix-wayland-acceptance.md`。无未批准延后；后续 `OS-105`/`S5b-K`（Spark→Aunix ARM64）、`OS102-B09A-MEDIA-RQ-RESIDUAL` 与 `auto-ui@9263a5d1f` 图标视觉复检分别在各自责任计划追踪。
 
 ## 10. 待澄清事项
 

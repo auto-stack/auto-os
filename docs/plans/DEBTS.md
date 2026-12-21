@@ -371,7 +371,7 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 ## OS102-APP-LINKS · 应用元数据校验与现有登记不一致（closed 2026-12-21，PLAN-1401）
 
-- **归属**　AutoOS 应用装配和子模块维护者，关联 [OS-100](archive/100-m35-aunix-desktop-release-adoption.md)、[OS-101](archive/101-m35-linux-product-inventory.md) 与 [OS-102](102-m35-aunix-wayland-acceptance.md)。UI-278 发现，OS-102 在干净专树独立复现。
+- **归属**　AutoOS 应用装配和子模块维护者，关联 [OS-100](archive/100-m35-aunix-desktop-release-adoption.md)、[OS-101](archive/101-m35-linux-product-inventory.md) 与 [OS-102](archive/102-m35-aunix-wayland-acceptance.md)。UI-278 发现，OS-102 在干净专树独立复现。
 - **复现**　`5b82222d965a369ebbf27f53a517cd2f1ded22dc` 上运行 `python -B scripts/verify-app-links.py --root "$PWD" --metadata-only`，exit 1。`.gitmodules` 的 25 项中 `apps/auto-get` 使用 `git@github.com:auto-stack/auto-get.git`，脚本第 25 行只收 HTTPS。另按 `git ls-tree -r HEAD` 比较 `docs/reports/v0.6-app-import.json` 的 24 项，23 项 gitlink 已更新，原 auto-kanban 不在当前集合，现有 auto-scape、auto-get 未在旧清单。首个断言之后的检查未运行，这些静态差异不能计作已执行失败，也不能将历史导入凭据直接覆盖为现状。
 - **修复与关闭验证**　(1) `.gitmodules` 中 `apps/auto-get` 改为 `https://github.com/auto-stack/auto-get.git`；(2) 保留历史 `docs/reports/v0.6-app-import.json` 原样，新增当前组合 pin 表 `apps.pins.json`（`schema: autoos-app-pins/1`，25 个现役子模块 + `retired: ["auto-kanban"]`）；(3) `scripts/verify-app-links.py` 存在 `apps.pins.json` 时校验现役 25 个 gitlink、`.gitmodules` HTTPS URL、`apps.manifest` 映射、退役项禁止回归及历史清单对账，缺失时保留旧回放路径；(4) `scripts/tests/test_app_links.py` 新增 7 个 `CurrentPinsVerification` 用例（共 12/12 OK，2.580s）。实测 `python -B scripts/verify-app-links.py --root "$PWD" --metadata-only` exit 0（`result: pass`、`pinSource: apps.pins.json`、`totalAppSubmodules: 25`）。
 - **关闭条件**　维护者核定可移植 URL 与版本依据，区分历史导入和当前组合 pin。用同一候选重验原命令，核清每个新增、移除和更新的产品，保留错仓、错路径、重复 ID 与非预期 pin 的拒绝。OS-101 及 W3 两端按实际采用版本复核，入口总数相同不能替代来源一致性。
@@ -380,7 +380,7 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 ## OS102-B08A-TERM-SHELL · AutoTerm 缺省 shell 回落 `/bin/bash` 在 Aunix NixOS 失败（closed 2026-12-21，auto-term 485e7fa）
 
-- **归属** AutoTerm 引擎默认 shell 解析（`auto-term/crates/autoterm-core/src/ffi.rs` `spawn_session`），关联 [OS-102](102-m35-aunix-wayland-acceptance.md) 与 [Term-030](archive/030-m3-shared-linux-pty.md)。OS-102 r05 审计发现。
+- **归属** AutoTerm 引擎默认 shell 解析（`auto-term/crates/autoterm-core/src/ffi.rs` `spawn_session`），关联 [OS-102](archive/102-m35-aunix-wayland-acceptance.md) 与 [Term-030](archive/030-m3-shared-linux-pty.md)。OS-102 r05 审计发现。
 - **复现** 来宾 stock Aunix 无 `/bin/bash`（仅 `/bin/sh` → nix store bash，`SHELL=/run/current-system/sw/bin/bash`）。`autonix-auto-term` 未设 `AUTOTERM_CONFIG` profile 时 `autoterm_engine_spawn_ex("", [], "", 100, 30)` 回落 `/bin/bash`，日志 `[term-engine] spawn "/bin/bash" 失败 ... ENOENT`，`pty_children_count=0`（`r05-b08a/b08a-verify-receipt.json` `check_b_autoterm_positive`）。设 `AUTOTERM_CONFIG` profile 指向 `/run/current-system/sw/bin/bash` 后同包同引擎实开 PTY 通过（`r05-b08a/audit/audit-autoterm-profile-receipt.json`）。
 - **关闭条件** AutoTerm 在未配置 profile 时按受支持平台序解析默认 shell（`$SHELL` 可执行 / `/run/current-system/sw/bin/bash` / PATH 查找，而非硬编码 `/bin/bash`），在同版 stock Aunix 无环境覆盖下实开 PTY 并通过交互、Ctrl+C 与退出 37 验证；保留坏 cwd/缺库拒绝。
 
@@ -392,7 +392,7 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 ## OS102-B08A-CONFIG-TERM-PAGE · Config 的 AutoTerm 终端页在 Aunix A2R 未验证可达（closed 2026-12-21，auto-ui dacbe4d7d）
 
-- **归属** `auto-os-config` A2R 前端/AutoUI MCP 动作投递，关联 [OS-102](102-m35-aunix-wayland-acceptance.md) 与 [Config-018](archive/018-m3-settings-persistence-and-pty.md)。OS-102 r05 审计发现。
+- **归属** `auto-os-config` A2R 前端/AutoUI MCP 动作投递，关联 [OS-102](archive/102-m35-aunix-wayland-acceptance.md) 与 [Config-018](archive/018-m3-settings-persistence-and-pty.md)。OS-102 r05 审计发现。
 - **复现** 来宾 stock Aunix 启动 `r05-b08a/pkgs/os-config/bin/autonix-os-config` + `auto-os-config-back-server`（9 模块含 autoterm，`registry.rs` 声明 `view: autoterm_page`）。快照含 AutoTerm 侧栏文本，但经 MCP `autoui_action press` 侧栏节点（`vnode_5206199591269546002` / `vnode_4646730659010561686`）返回 `status: ok, delivery: sent=1 delivered=0`，`sidebar.store.active_id` 仍 `desktop`（同样按 `浅色` 按钮 `delivered=0`、`dark_mode` 未变）。未能进入 `autoterm_page`，`mapped_libautoterm_core=false`，未产生 PTY（`r05-b08a/audit/audit-config-pty-receipt.json`）。`auto-os-config-back-server` 无 `/api/term*` 端点（仅 `auto/src/back/api.at` 有 `termSpawn..termIsExited` 走 `Term.engine_*`）。
 - **关闭条件** 在 stock Aunix（现场或可靠交互注入）从 Config 真实点击 AutoTerm 模块进入终端页并 New Session，确认实际库映射 `libautoterm_core.so`、PTY 子进程及 fd0、交互输入、Ctrl+C、退出 37 与释放回收；若 `autoui_action press` 在 A2R 构建仍 `delivered=0`，由 AutoUI 维护者单独定位该注入面并保留复现。
 - **关闭证据（2026-12-21）**：`auto-ui dacbe4d7d` 修 `json!` 动态值字段保持（`id` 不再被启发式转 i32）。r2 `autonix-os-config 59c1845d...` 经 MCP press 侧栏 `vnode_4646730659010561686` → `active_id=autoterm`/`active_view_name=autoterm_page` → New Session → `term_handle=1`、PTY bash、`B08A_CFG=42`、`24 80`、`30 100`、Ctrl+C、`exit 37`、Close/重开/回收全过（`r05-b08a/r2-latest/b08a-stock-e2e-receipt.json 2ca363ac...` check_5）；缺库例 check_6 亦过。
@@ -401,24 +401,26 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 ## OS102-A2R-DYNAMIC-LIST-ARITH · A2R 发射对 `__at_idx` 参数内强转误判致 Explorer 编译失败（closed 2026-12-21，auto-ui f68ca88e4）
 
-- **归属** auto-ui 编译器 `crates/auto-ui-compiler/src/ui_gen/rust.rs`，关联 [OS-102](102-m35-aunix-wayland-acceptance.md)。
+- **归属** auto-ui 编译器 `crates/auto-ui-compiler/src/ui_gen/rust.rs`，关联 [OS-102](archive/102-m35-aunix-wayland-acceptance.md)。
 - **复现** auto-ui `d613af878`（含 Plan 030 `bc918b217`/`2533efae5`）发射 `auto-explorer b88dcdd` 后 `cargo build --release --target x86_64-unknown-linux-gnu` 报 11 错：3 处 `bytes + __at_idx(&(self.d_size), (i) as i64)` 的 `serde_json::Value + int`（E0277），8 处 `(__at_idx(&(self.d_isdir), (ix) as i64))` 的 `Value as i64`（E0605）。根因是 `ends_with(" as i64)")` 守卫把索引参数内强转当成表达式外层强转，跳过 `__at_num` 包裹。基线 `fc1a1622` 发射同一源码可正常生成 `__at_num(&(__at_idx(...)))`。
 - **修复与验证** 新增 `is_outer_int_cast` 剥离平衡外层括号后再判断是否外层强转，替换三处守卫；新增回归测试 `dynamic_list_index_arith_wraps_in_at_num_despite_arg_cast`。`plan039_a2r_gap_codegen_tests` 28/28 通过；用修复后 emitter 重新发射并交叉构建 Explorer（ELF `5138ecf4...`）成功，来宾 stock Aunix 实开首帧（`r06-b07/r06-stock-audit.json de3ebeafa...`）。修复提交 `f68ca88e4` 已合入 auto-ui master 并推送 origin。
 
 <a id="b07a-s5ba-launcher-explorer"></a>
 
-## B07A-S5BA-LAUNCHER-EXPLORER · Launcher/Explorer 仅设施包与首帧、业务动作与安装入口未验（open）
+## B07A-S5BA-LAUNCHER-EXPLORER · Launcher 图标视觉复检留待集成镜像（narrowed，open）
 
-- **归属** `auto-launcher`、`auto-explorer` 产品与 OS-102 验收，关联 [OS-102](102-m35-aunix-wayland-acceptance.md) B07-A / S5b-A。
-- **现状** r06 已产出 `autonix-launcher 50366944 B deb560c6...`、`autonix-explorer 51567432 B 5138ecf4...` 的 x86-64 `auto.app/1` 包（ELFX86-64、无 X11 NEEDED），stock Aunix 隔离 HOME 首帧通过；Launcher 为 `standalone mock registry` 入口，Explorer 为无 auto-get 服务的空/演示文件态。尚未进入 H3 `pair/` 与 H4 菜单/安装入口，也未跑业务动作（Launcher 搜索/键盘启动/焦点；Explorer 中文目录、读写、权限拒绝、删除/恢复、auto-get 托管下载）。
-- **r10 现场实测缺陷（2026-12-21）**：(1) `autonix-launcher`（`launcher.log` `8285c9b3…`）表现为独立大窗而非透明悬浮系统级 launcher，打不开对应软件、无 OS 图标；(2) `autonix-explorer`（`explorer.log` `3ef82b2f…`，截图 `explorer-2b.jpg` `d51d1f8e…`）真实列出 `中文测试目录`，但工具栏所有 icon 空白未显示、未见侧栏切换按钮、地址栏缺前导 `/`。
-- **关闭条件** 按 B07-A/OS-101 C04/C06 与 S5b 分批清单，在 H3 正式安装包/入口上实开真窗完成上述业务动作并留现场证据；保留当前首帧收据的版本与摘要。
+- **归属** `auto-launcher`、`auto-explorer` 产品与 OS-106/108 集成镜像，关联 [OS-102](archive/102-m35-aunix-wayland-acceptance.md) B07-A / S5b-A。
+- **进展（r11–r14，2026-12-21）**：
+  - `027-file-manager`（`autonix-explorer` `191beb8f…`，`auto-ui@2543cb151` + `auto-explorer@851199c`）：工具栏图标、横向 `row` 快速访问、`根目录 (/)`、真实 `/home/visus` 16 条目均已验证，**用户实机目视确认 `"1. explorer: 正常了。"`**；缺省环境负控 `NEG_RC=101`（`CLEAN`）。
+  - `028-launcher`：CLI 负控基于 `r06` `deb560c6…`（`NEG_RC=101`，`CLEAN`）；`r12/r13` 经 `ui-desktop` 宿主实测已去标题栏（`decorations: false`），**用户实点成功拉起 `012-clock` 与 `027-file-manager`**；图标空白根因 `package_view.rs:847` 已由 `auto-ui@9263a5d1f` 修复（单测 `1/1 PASS`）。
+  - 按 2026-12-21 用户裁定 #3，`ui-desktop` 未来用于替换 COSMIC 而非在 COSMIC 内运行，故 `auto-ui@9263a5d1f` 图标视觉复检收窄留待 `OS-106`/`OS-108` 集成镜像执行。
+- **关闭条件** 在 `OS-106`/`OS-108` 集成镜像或替换 COSMIC 的桌面会话中目视复核 `028-launcher` 应用图标正常渲染且启动/聚焦无回归。
 
 <a id="os102-b09a-media-rq-residual"></a>
 
 ## OS102-B09A-MEDIA-RQ-RESIDUAL · B09-A 媒体/缩放实测后的残余未验（open）
 
-- **归属** OS-102 / auto-ui B09 验收与 UI-261 B06，关联 [OS-102](102-m35-aunix-wayland-acceptance.md) 与 [UI-286](../..//auto-ui/docs/plans/archive/286-m3-graphics-media-devices.md)。
+- **归属** OS-102 / auto-ui B09 验收与 UI-261 B06，关联 [OS-102](archive/102-m35-aunix-wayland-acceptance.md) 与 [UI-286](../..//auto-ui/docs/plans/archive/286-m3-graphics-media-devices.md)。
 - **进展（r07–r10，2026-12-21）** 已在 Aunix x86-64 来宾实测 `mpv_engine` 11/11、`mpv_contract` 15/15（libmpv 2.5.0 `6566e17e...`：播放推进、seek 3.20→3.20s、暂停、音量/倍速、EOF、坏源 -13、`audio_output_is_delegated_to_mpv` → pipewire opus 48kHz mono，ES1371/CT2518）、`plan286_scale_media_lifecycle` 5/5（两档缩放/中文栅格化/无库降级）；Wayland 真窗探针两档后端均为软件（`tiny-skia Cpu`、`wgpu llvmpipe/lavapipe Vulkan Cpu`，GPU `vmwgfx 15AD:0405`，无硬件 Vulkan）。r08 补齐 `rqhost` 隔离探针（`r08-b09-rq/r08-b09-rq.log` SHA-256 `cf52b451…`：`rqhost` 映射 `libwayland-client.so.0.25.0`，`autonix-counter` rq 客户端零 Wayland/EGL/Vulkan/DRI/mpv 映射，`adopt`/`first frame`/`末窗关闭——daemon 退出`/零残留）。**r10 已闭合原残余 (1) 与 (5)**：已解锁 COSMIC 下 `150%` `wgpu/llvmpipe`（`scale-150-wgpu.json` `8fc77b29…`，`clicks=3`、`redraws=2034`）与 `100%` `tiny-skia`（`scale-100-tiny.json` `0264c90e…`，`clicks=3`、`redraws=731`）均通过真实指针命中。
 - **仍缺** (2) RQ 窗口内媒体播放/缩放输入现场核验（r08 仅 Counter 隔离探针）；(3) `libmpv` 在 `~/.nix-profile` 而非 H3 闭包/系统路径，安装态闭包供应未定；(4) 产品 A2R 窗口（AutoTerm/Video）解码端到端未验。
 - **关闭条件** 在解锁的 COSMIC/VMware 现场按 UI-261/UI-286 完成真实指针命中与 RQ 媒体窗，列出设备/驱动/软件回退标识；明确 `libmpv` 随闭包交付路径；产品 A2R 窗视频加载/暂停/恢复/退出与计数口径一致。
