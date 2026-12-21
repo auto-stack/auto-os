@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 1
+current_step: 5
 total_steps: 6
 ---
 
@@ -91,9 +91,9 @@ T-02 采用阶段件并核 Counter 包、releases/counter.release.json、Notes �
 获准后使用独立专树 `D:/autostack/.wt/os-106/auto-os`，分支 `codex/os-106`。主检出仅做计划簿记。材料登记到 `D:/autostack/plan-artifacts/plan-106/auto-os/`，按机器和轮次隔离，原始日志不入库。禁止在树内建链接，清理前按仓规做归属与守卫检查。
 
 - [x] T-01 · work · 核 §4 前置，对齐 H3、H4 与两款输入。 V-01，AC-01。
-- [ ] T-02 · work · 接 T-01，组装并核对发行配置与镜像。 V-02，AC-02。同步核本案集中验收交接项。
-- [ ] T-03 · work · 接 T-02，执行测试盘安装、坏件拒绝与恢复。 V-02、03，AC-02、03。
-- [ ] T-04 · work · 接 T-03 和 §4 现场条件，交安装标识、两种配置及菜单回执。 V-04，AC-03。
+- [x] T-02 · work · 接 T-01，组装并核对发行配置与镜像。 V-02，AC-02。同步核本案集中验收交接项。
+- [x] T-03 · work · 接 T-02，执行测试盘安装、坏件拒绝与恢复。 V-02、03，AC-02、03。
+- [x] T-04 · work · 接 T-03 和 §4 现场条件，交安装标识、两种配置及菜单回执。 V-04，AC-03。
 - [ ] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-106.md`。AC-04。
 - [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-106.md`，更新排期引用，归档和守卫清理。AC-05。
 
@@ -119,6 +119,20 @@ T-02 采用阶段件并核 Counter 包、releases/counter.release.json、Notes �
 - **Counter 输入**　[UI-277](../../../auto-ui/docs/plans/archive/277-m35-spark-counter-four-modes.md) 阶段件与 B07 输入即 H2/H3 代 A：source `c1f155e256dc26a52322994d558421a71bf7d73378aaad137aeaf8d7b1780470`、ELF `407860966ca727a5e95a791f1c5136cb7ec8d110486e49469a03121bde2d9f0f`、release `8feb40e226c770caa8751d8eee86f79928c483d7eeee4bd6afa29c3e99029ff7`、manifest `f7fcf899ea90826b71a95adc0e2ba76bb185c5743a03763dfe6f0d07c5d2a184`；`ui-desktop` `6aa42b62046e9811f51ef1c997d39e9075f998b6e63e6fe01dcf04bb7bfad7b5`。H2/H3 同一 `ui-desktop` 已验证 `--launch-installed` 对 `notes|015-notes` 注入 `NOTES_DATA_DIR=$XDG_DATA_HOME/autoos/notes`，数据根/库与 [Notes-010](../../../auto-notes/docs/plans/archived/010-m3-notes-installed-recovery.md) 合同一致。
 - **Notes 输入**　采用 Notes-010 已归档候选：`auto-notes` `380ee2567b08c214a8f1ab25700442587fae67c9`（`src` 树 `afcf38d5ba12cb66ff76d4efc0b9b97ce2eac6e2`，比 H2 旧 Notes source `4bbb821…` 含 sidebar/fp_editor 两项修复）；`workitemsfp` 同级 `auto-todo` `6333ada05566ac695027a28d76051090da1025e6`。Windows 交叉制备 `autonix-notes` x86-64：`auto-ui` 固定 `ac3c05360866e6d8ab20044afc0f137890d9c9e5`，宿主机具 `emit-aunix-a2r-app.exe` 由本提交构建，产物落 `D:/autostack/plan-artifacts/plan-106/auto-ui/r01/`，与 H2 A 的 Counter、宿主和工具共同封入 D04 离线包；采用前核 source/ELF/manifest/release 与动态库。
 - **产物**　D04 离线包与 ISO 身份、坏件/恢复与安装态结果在 T-02～T-04 追加。本轮未改动系统默认配置或依赖锁，未建链接。
+
+### 2026-12-21 · stage: work · PLAN-106 r2 · T-02～T-04 · 集成镜像、空盘安装、坏件拒绝与两种配置
+
+**T-01 更正**　上文"Notes 输入"所记宿主 `auto-ui` `ac3c05360` 的 rust-ui 发射器有 `&String == String`（E0277/E0599）回归，制备失败。实际制备固定为 Notes-010 已验工具链：`auto-ui` `7dafbb88ad4677e88e9c7a5f58bf9b7eb0b3df40`、`auto-lang` `6fa63e219dfdfcbc88a9a9011cb82c95f01eddeb`、`auto-web` `10db13179af1f1cf35ba9f5ca7d05bd9e37082f0`、`auto-down` `48cd962f`、`auto-todo` `6333ada0`；Zig `x86_64-linux-gnu.2.42` 交叉，sysroot `plan-artifacts/plan-153/sysroot-openssl`。
+
+- **D04 离线包（T-02）**　`os106-d04-r01.tar.zst` 94,589,853 B、SHA-256 `c0ae7ebd8b0f5c4d8456c1af072d994de27c00678599598126847b81790e0a03`；外部索引 `d04.json`（`auto.os-d04/1`）SHA-256 `1a1e703964d22d3aa3dfb6ec2bce8046e17858caebb61478ed2f349f51a9f569`。Notes x86-64：source `330c26a2c74ba0dfcaf7cb915911293ad7bd78e154cd35f95bc2887ca4c0fb1d`、ELF `af43b87ef220367fe4d44e158140001cd79c1e302e1982b2fa5a49d75105fbbe`、manifest `e73f8d20596af636e276c1a47ca71d8643986612ad54ce0136a8798c55b209a5`、release `61f299f2b4dc98ea9671079da686516e02551105fdd95efa4ded3c8f7ae18331`；宿主 `ui-desktop` `6aa42b62046e9811f51ef1c997d39e9075f998b6e63e6fe01dcf04bb7bfad7b5`、`auto-ui-tool` `d5a2dc0250438a44920fc59509088862b09661e4a9eebdf9684fba32d5036853`。Counter 沿用 H2/H3 代 A（ELF `40786096…`、release `8feb40e2…`、manifest `f7fcf899…`）。
+- **发行仓接入（T-02）**　auto-os-distro `codex/os-106-distro` 基面 `1097f41`，提交 `c39c7e5`→`dfb6828`→`093a141`→`be180fb`：`software/m35-integrated.nix`（`requireFile` 固定归档与索引摘要，`runCommand` 调 `install-m35-integrated.py` 逐件校验后安装，另置 `bin/auto-ui-tool` PATH 入口）、`modules/m35-integrated.nix`（`systemPackages`、`/share/autoos` 链接、nix-ld 库、RQHost autostart）、`profiles/target.nix` 导入、`flake.nix`（包、payload 副本、`isoImage.storeContents`、摘要字段、`dev-probe`）、`scripts/check-config.py`（live 无集成件；target 有集成件与 autostart、`/share/autoos`、七项 nix-ld 库；live/target 无编译器；dev 为 target 超集且保集成件）、`scripts/test-config.py`（+11 负控）、`scripts/test-m35-integrated.py`（6 例）、`scripts/check-m35-integrated.py`。WSL 门禁：`nix eval .#lib.configSummary | check-config.py` PASS；`test-config.py` 全部通过；`test-m35-integrated.py` 6/6（Windows 跳过 1 例 POSIX 执行位）；`nix flake check --offline --no-build` 通过（`target-probe`、`dev-probe`）。
+- **ISO（T-02）**　源提交 `093a141525804bb6192636bb036bc6ccd8294d64`，`nix build .#packages.x86_64-linux.cosmic-iso`：`aunix-26.05-x86_64-linux.iso` 4,304,627,712 B、SHA-256 `b0549a801f1133c657cdc812dc62a7903e26158a8c8cb35ae57feb58bdb580b0`，`flake.lock` `aef717f9…`，Nix 2.35.3，nixpkgs `26.05.12297.cd4ea8d57de1`。`be180fb` 仅新增未求值的 `profiles/dev.nix` 与门禁，不改变镜像内容，未据此重建 ISO。
+- **空盘安装（T-03）**　VMware Workstation `Aunix-D04.vmx`（UEFI、8 GB、4 vCPU、60 GB VMDK、VNC 5989）。旧安装分区表已清零（`dd` 首部，Calamares 分区页显示"未分区空间 60.00 GiB"），从 ISO 启动 Live 无密码进桌面并自动打开安装器；Erase disk → EFI 1 GiB + ext4 59 GiB；账户 `d04test`（`wheel`）。断开 ISO 后从硬盘启动，systemd-boot 唯一条目 `Generation 1 Aunix Yarara 26.05.19800101.dirty (Linux 6.18.57)`，`init=/nix/store/bcg1ijhzqsn08g8pw5554d5lpimdmcbp-nixos-system-nixos-26.05.19800101.dirty/init`；`/`=`/dev/sda2 ext4 rw`、`/boot`=`/dev/sda1 vfat`、`/nix/store` `ro`；安装代 `/nix/store/bcg1ijhzqsn08g8pw5554d5lpimdmcbp-…`；集成 OUT `skl5xfxhsa102kiw7zvjarmlapam3ji6-autonix-m35-integrated`；`/run/current-system/sw/bin/auto-ui-tool` 在 PATH；`rustc/cargo/zig/gcc/node/python3/auto` 均不在用户 PATH。
+- **安装态探针（T-03，V-02/03）**　`probe_d04.py all` rc=0（输出 SHA-256 `746426b9…`）。identity：13 个 payload 文件哈希全对、4 菜单与索引模板一致、autostart 在位、包目录 `0555` 只读、用户数据目录可写、`--verify-only` 四格 rc=0；`--render-desktop-entry` 渲染 `/run/current-system/...` 而安装菜单绑定 `/nix/store/<OUT>/...`，按设计仅比较参数结构，不要求路径相等。拒绝（隔离副本）：`bad-elf-digest`、`wrong-arch`（machine=0x00b7）、`missing-release`、`release-source-mismatch`、`missing-service-binding`（`demo-svc` 无 provider）五例均 rc=1 拒绝；`bound-service-control` 注入 provider 后 rc=0；`original-intact-and-valid` 原件未改且 rc=0，无源码回退启动。启动：Counter/Notes × independent × {CLI 默认解析, `gio launch` 真实菜单} 四次均 `spawned`，子进程 ELF 与索引一致、`AUTO_OS_ELF_SHA256` 注入、映射 `libwayland-client`、加载器为 `nix-ld`、`remaining_processes=[]`；Notes `NOTES_DATA_DIR=<HOME>/.local/share/autoos/notes` 且 `inbox.db` 生成。RQ：`gio launch autonix-counter-rq.desktop` 经默认 autostart RQHost（pid 2546，`serving on autodesk-rqhost`）`adopt counter`、`window opened 480x320`、`first frame`；客户端不断映射 Wayland；客户端断开后宿主回收窗口并"末窗关闭——daemon 退出"（RQHost 既定生命周期）。
+- **菜单回执（T-04）**　COSMIC 启动器列出 `counter`×2、`notes`×2（Nix (System)）；从启动器点开 Counter（标题"计数器"）点 `+` 后 0→1；点开 Notes（标题"备忘录"，空库）。VNC 方向键经 VMware 映射成 `/`，故键盘加计数（0→1→2）留 OS-107 现场核。
+- **两种配置（T-04，V-04）**　用户配置 `profiles/target.nix`（即上述 Generation 1）。开发配置 `profiles/dev.nix`（SHA-256 `26a3f415c9070899819b80e09ead09346ad9e5d5101dd1c0592afd8519eff34b`，提交 `be180fb`）导入 target 并追加 `rustc`、`cargo`、`zig`、`git`；`auto` CLI 不在 Nix 包内，由运行 AV 场景的开发树提供。在安装机把同字节文件置于 `/etc/nixos/autoos/profiles/dev.nix`、改 `configuration.nix` 导入后 `nixos-rebuild switch --flake /etc/nixos#autoos` → Generation 2 `79fjrjaxh0zzqr1q8r3g10c4vz0p4gh5`：`rustc 1.95.0`、`cargo 1.95.0`、`zig`、`git` 在位；集成 OUT、四菜单与 autostart 哈希不变；verify-only 4/4；启动仍选 `/run/current-system/sw/share/autoos/packages/<id>` 只读包，无编译。`nixos-rebuild switch --flake /etc/nixos#autoos --rollback` → 回到 Generation 1，`configuration.nix` 复原：无 `rustc/cargo/zig`，集成件、菜单、verify-only 与两款重开结果同安装态。
+- **材料**　`D:/autostack/plan-artifacts/plan-106/`（`auto-os-distro/iso/<commit>/`、`auto-os-distro/r01|r02/`、`auto-ui/r01/`、`auto-os/r02/`、`tools/`），约 23 GB；测试 VM 在 `E:/AutoOS/vms/PLAN-106/`。收尾按规则折叠后删除，VM 处置在 T-06 记录。
+- **未在本案范围**　Counter 键盘计数、双实例、断连重开矩阵与 Notes 四格中文预编辑由 OS-107 在本安装机实跑；AV 工程在开发配置的运行属 OS-107 §5.2。
 
 ## 10. 待澄清事项
 
