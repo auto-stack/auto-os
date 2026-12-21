@@ -1010,6 +1010,7 @@ pub fn ensure_rqhost_with(
 /// launcher — the single entry for menu and CLI — brings the *default* host
 /// back before spawning the child. A dedicated well-known name
 /// (`AUTO_RQHOST_WELLKNOWN`) stays the caller's responsibility.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn ensure_session_rqhost(render_mode: &str) -> Result<(), String> {
     use auto_ui_runtime::ui::desktop_protocol::{rqhost, transport};
     if render_mode != "rq" {
@@ -1067,6 +1068,7 @@ pub fn ensure_session_rqhost(render_mode: &str) -> Result<(), String> {
 /// `auto-ui-tool` lookup for the host bring-up: explicit override → the wrapper
 /// shipped next to this launcher (`<out>/bin/auto-ui-tool`) → the runtime's own
 /// `auto` CLI resolution.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn resolve_rqhost_launcher() -> Result<PathBuf, String> {
     if let Some(p) = std::env::var_os(ENV_RQHOST_LAUNCHER) {
         let p = PathBuf::from(p);
