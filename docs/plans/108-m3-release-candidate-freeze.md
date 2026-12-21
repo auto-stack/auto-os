@@ -38,7 +38,7 @@ Git、NixOS、离线包索引、ELF、SHA-256、启动和恢复项。Windows 侧
 
 [OS-098](archive/098-m3-release-scope-freeze.md) 固定五款首发，Counter 是平台样本。C08～10 只在采用决定同步到 C01 及候选后进入分母。S5b 的其他产品不自动进入 D06。
 
-**前置和交接。** 接 D02、D03、[OS-106 · D04](../../../auto-os/docs/plans/106-m3-first-integrated-image.md)、[D05](../../../auto-man/docs/plans/007-install-app-and-featurepack.md)、B06～09、A09 的采用版本及 C02 安装机八格、C03～07 和 D05 的 Spark 交付。先验候选的安装业务，齐备后冻结。交 [J01](../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md) 和 [OS-109 · J02](../../../auto-os/docs/plans/109-m3-installed-system-acceptance.md) 并行。
+**前置和交接。** 接 D02、D03、[OS-106 · D04](../../../auto-os/docs/plans/archive/106-m3-first-integrated-image.md)、[D05](../../../auto-man/docs/plans/007-install-app-and-featurepack.md)、B06～09、A09 的采用版本及 C02 安装机八格、C03～07 和 D05 的 Spark 交付。先验候选的安装业务，齐备后冻结。交 [J01](../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md) 和 [OS-109 · J02](../../../auto-os/docs/plans/109-m3-installed-system-acceptance.md) 并行。
 
 ## 5. 详细设计
 
