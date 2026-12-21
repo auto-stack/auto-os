@@ -168,7 +168,7 @@ T-02 建独立版本行，T-05/06 在 OS-100 H3 最小预装环境核入口和�
  - [ ] T-04 · work（部分：r04 现场 RQ 双实例独立计数、宿主失联 exit、新宿主重连均通过；共享窗口/UI-167 未闭） · 接 T-02 和 UI-277 的影响判断，按适用范围做双实例、RQ 和共享窗口。V-04，AC-02。
  - [ ] T-05 · work（部分：r04 现场 Counter/Notes independent+rq 实际开窗，Notes 中文存读重开通过；H4 八格 menu/CLI 现场均通过） · 接 T-02 及 OS-100 H3，独立比对包装后真实加载和八个入口观察。V-05，AC-03。
  - [ ] T-06 · work（部分：r04 现场 A→坏B→A→有效B→A 通过并已出 H4 草案材料；待 OS-100 修菜单后复核） · 接 T-05，验证坏件、切换中断、成功与恢复，核旧数据，形成 H4 草案。V-06，AC-03。
-- [ ] T-07 · work · 接 T-02 与分批产品输入，按 OS-101、S5b 清单复核，不必等 T-06。V-07，AC-04。
+- [ ] T-07 · work（部分：r06 已出 Launcher/Explorer x86-64 设施包并在 stock Aunix 实开首帧；业务动作、H3 安装入口/H4 与 Video 未闭） · 接 T-02 与分批产品输入，按 OS-101、S5b 清单复核，不必等 T-06。V-07，AC-04。
 - [ ] T-08 · work · 接 T-03～07 及 W4 冻结版本，补齐 V-09 各来源并重验变化项，列首次失败、修复、实际数与排除。V-08、09，AC-04。
 - [ ] T-09 · work · 接 T-08，复算 H4、x64 非图形清单、W4 对照表与回退，抽换键和冷启动检查。V-05～09，AC-03、04。
 - [ ] T-10 · review · 接全部 work，逐项独立核 AC-01～04、九组用例及原始观察，记录版本、遗漏、首败和结论。AC-05。
@@ -290,7 +290,7 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
 - **V-09 / 1397 语言双包前置核查（未制备）**：`prepare_ace_linux.py` 的 `missing_preparation_inputs` 返回空（源码/组配置/套件/linux 用例均在），但主机 `auto-lang` 主检出有 18 项未提交文档改动，按 1397 规则须在干净冻结检出上制备（禁用 `--allow-dirty` 签收）；且全量 12 批制备耗时约 1300s+、需 Spark 正式 seal。**未执行 1397 全批/pilot/stdlib 制备**，仍待 Spark 正式交付。
 - **外部依赖更新（2026-12-21，UI-278 r09）**：W3a 关闭 T-05（`verify-app-links.py --metadata-only` rc 0，`apps.manifest` 未变），T-06 依 r6 修订缩为“auto-os 桌面能启动”并通过：Windows `ui-desktop.exe` 三次启动窗口存活，但客户区 22s/62s 采样均为纯深色 `0b1120`、无外壳内容（登记 31 条桌面可见），未判定为失败交 auto-os/W4。该观察涉及同一 `ui-desktop` 宿主，Aunix 对应桌面启动/外壳呈现需解锁后列入 H4 现场核。
 - **1406-A（host_files 长键值/argv）适用性核查**：`tests/aac-host/tests/host_files.rs` 的 `cfg` 仅允许 `windows x86_64` 与 `linux aarch64 gnu`，**不含 x86-64 Linux**，故该子项对本案 `Aunix-x64-CLI` 目标无适用义务（若 Spark 后续在 x86-64 上放开 cfg 则另核）。1406-A 的共享 sysplat/旧 x64 启动与 ELF 部分由本档案 1040/1041 11/11 预检覆盖（同源重建）。
-- **W4 120 键状态草案（`w3b-keys-draft.csv` SHA-256 `38f25d4a...`；r05 r2 后 30 通过 / 90 受阻；r04 记录时为 `ed8a442b...`）**：r04 现场更新：通过 26、受阻 94（H4 八格菜单/CLI 与 independent/rq 现场均通过；其余为 V-09 同源重建预检缺 seal、V-09 正式交付、1397、Config-018、产品 x86-64 包等）。键集合取自 1401 delta12 `actual.csv` W3b 行（Aunix-x64-CLI 65、Wayland 54、Spark 1）。r03 的 SSH 启动与 MCP 行为记录仅作排查和预检，不计 W4 的现场通过。
+- **W4 120 键状态草案（`w3b-keys-draft.csv` SHA-256 `f04e0737...`；r05 r2 后 30 通过 / 90 受阻；r04 记录时为 `ed8a442b...`）**：r04 现场更新：通过 26、受阻 94（H4 八格菜单/CLI 与 independent/rq 现场均通过；其余为 V-09 同源重建预检缺 seal、V-09 正式交付、1397、Config-018、产品 x86-64 包等）。键集合取自 1401 delta12 `actual.csv` W3b 行（Aunix-x64-CLI 65、Wayland 54、Spark 1）。r03 的 SSH 启动与 MCP 行为记录仅作排查和预检，不计 W4 的现场通过。
 - **UI-275 键盘路径（SSH 下应用内 MCP `autoui_keyboard`，非现场）**：A/B 两代安装态 Counter，`ArrowUp` 均 +1（0→1→2），`Home` 归 0，`ArrowDown` -1，`Home` 后 press + 得 A=1、B=2；仅作预检，不计 V-03 通过，物理鼠标与 OS 级键仍待锁屏解除后的 VMware 控制台现场。
 - **r03 独立负控 12/12（`neg-controls-r03.log` SHA-256 `c128fe4d...`）**：1 正例 verify-only rc=0；缺应用名、非法模式、错 release、跨代、ARM e_machine、ELF 末字节、重复 JSON 字段、入口越界、重复包目录、错 signature_status、自递归菜单全部 rc=1 拒绝。
 - **入口/环境/映射（`entry-env-r03.log` SHA-256 `14a97ce4...`）**：`AUTO_OS_PACKAGES_ROOT`+`AUTO_OS_RELEASE_MANIFEST` 环境解析 `--verify-only` rc=0；4 个 `--render-desktop-entry` 输出与安装 `.desktop` 逐字节一致；independent 子进程 maps 含 `libwayland-client.so.0.25.0`、`libwayland-egl`、`libxkbcommon`、`libEGL`（libglvnd+mesa）、`libvulkan`（mesa dzn/lvp）与 `libssl/libcrypto`，另有 10 条 X11 传递依赖（GL 传递，非连接）；`ui-desktop` 仅 openssl 相关。
@@ -351,6 +351,23 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
 - **现场手测（r05 前一包，用户 VMware 控制台真实键盘）**：AutoTerm 窗口 `pwd` 显示中文目录、`stty size`、`sleep 30`+Ctrl+C、`exit 37` 出现 `[AutoTerm exit: 37]`；Config 侧栏 AutoTerm → New Session 开终端并交互，用户确认通过（`manual/manual-summary.md 65df64cb...`；该轮为 profile 配置的 r05 前包，与 r2 的 MCP/proof 自动证据分开记）。
 - **B08-A 结论（r05 r2）**：同版 x86-64 `libautoterm_core.so`（`75aa2f18...`，主机同源复建 byte-identical）、22 导出、无 X11 NEEDED；`linux_pty` 7/7、`pty_lifecycle` 1/1、`engine_ffi_integration` 5/5；AutoTerm 与 Config 实开 PTY、交互（`B08A_CFG=42`、`24 80`）、Resize（`30 100`）、Ctrl+C、`exit 37`/父进程核、缺库拒绝、Close/重开/回收、Config 断服存活与端口释放、配置持久化全部 pass；**B08-A 通过**（证据为 stock Aunix 非图形 + r05 现场手测；独立复审 AC-05 仍待 T-10）。
 - **W4 键草案**：4 条 `auto-term`/`os-config` 键（CLI `预检入口与缺件拒绝`、Wayland `核真实产品与服务适用性`）证据更新为 r05 r2 包与 e2e 收据，状态改 `通过`（30 通过 / 90 受阻，`w3b-keys-draft.csv` SHA-256 `38f25d4a...`）。
+
+### 2026-12-21 · work · r06 · B07-A / S5b-A 首发 Launcher、Explorer x86-64 包（主机交叉构建 + 来宾 stock Aunix 非图形）
+
+材料区 `D:/autostack/plan-artifacts/plan-102/auto-os/r06-b07/`（来宾 `/home/visus/plan-artifacts/plan-102/auto-os/r06-b07/`）。**非 Spark seal**，按 B07-A 消费者包收口审计。
+
+- **来源与工具链**：`auto-launcher 644a21f`、`auto-explorer b88dcdd`、`auto-get 0b49579`（Explorer 的 `dep downloadsfp` 相对路径）；`auto-ui` 于干净 worktree `dacbe4d7d` + `auto-ui-fix`（修复见下）重建 `emit-aunix-a2r-app`（`6d906f51...`）；`auto-lang ab61758085`、`auto-web 41f490cd`、`auto-down 48cd962f` 兄弟树。Rust 1.98 + Zig 0.15.1 交叉 `x86_64-unknown-linux-gnu.2.42`，OpenSSL sysroot `plan-153/sysroot-openssl`。
+- **发射器回归修复（auto-ui `f68ca88e4`，已合入 master 并推送 origin）**：Plan-030 后继加入的 `ends_with(" as i64)")` 守卫把 `__at_idx(&(self.d_size), (i) as i64)` 的参数内强转误判为表达式外层强转，导致 Explorer 编译报 11 错（3 处 `Value` 相加 E0277 + 8 处 `Value as i64` E0605）。改为 `is_outer_int_cast` 剥离外层括号后再判，新增回归测试 `dynamic_list_index_arith_wraps_in_at_num_despite_arg_cast`；`plan039_a2r_gap_codegen_tests` 28/28 通过（含原 Plan-030 用例）。
+- **交付包（主机/来宾 `sha256sum` 一致）**：
+  - `pkgs/launcher/bin/autonix-launcher` 50,366,944 B `deb560c6...`；`package-manifest.json` `484ae7c0...`；`launcher.release.json` `5ef0696a...`；`build-launcher.json` `44ceca66...`；
+  - `pkgs/explorer/bin/autonix-explorer` 51,567,432 B `5138ecf4...`；`package-manifest.json` `953f756c...`；`explorer.release.json` `391030a7...`；`build-explorer.json` `1ff79327...`；
+  - 两包 `auto.app/1` / `auto.release/1`，`abi x86_64-unknown-linux-gnu.2.42`，`render_modes [independent, rq]`，`services []`，`signature_status digest-only-unsigned-m3-w2`；锁审计仅新增 `autonix-launcher` / `autonix-explorer`。
+- **来宾 stock Aunix 静态审计与首帧（`guest/verify_r06_stock.py b0c2d383...` → `r06-stock-audit.json de3beafa...`，**overall pass**）**：
+  - static：两包均 ELF64 x86-64，仅 NEEDED `libssl.so.3/libcrypto.so.3/libm.so.6/libc.so.6/ld-linux-x86-64.so.2`，无 `libX11/libxcb/xkbcommon-x11`；manifest/ELF/release 摘要互一致。
+  - Launcher：隔离 HOME 启动，`mapped_libwayland_client=true`，MCP 首帧 0.74s，快照含“Open launcher (Ctrl+Space · IME 机 Ctrl+Alt+Space)”“standalone mock registry”；无 panic，无残留。
+  - Explorer：隔离 HOME 启动，`mapped_libwayland_client=true`，MCP 首帧 0.31s，快照含工具栏“搜索当前目录…”“下载任务/收藏/预览/新建文件夹/新建文件”与侧栏“快速访问/此电脑”；日志仅 HUD 降级提示（`sticky` 不支持，非错误）；无 panic，无残留。
+- **B07-A / S5b-A 结论（r06）**：首发 **auto-term / os-config / launcher / explorer** 的 x86-64 A2R 设施包均产出并在 stock Aunix 实开首帧（term/config 见 r05）。**未闭 / 范围**：(1) 两款新包只做了 **首帧 + 首窗**，尚未在真窗执行 Launcher 搜索/键盘启动/焦点或 Explorer 文件读写、中文目录、权限拒绝、删除/恢复等业务动作；(2) 没有 H3 正式安装入口/菜单与 H4 覆盖（当前为消费者包级运行，未加入 `pair/` 选择器）；(3) Launcher 首帧落在 **standalone mock registry**（`auto run` 式独立入口），不是 H3 注册表/Host 注入形态，真实桌面注入路径未验；(4) Explorer 的 `back.api`/auto-get 托管服务未开，`render: vue + api: vm` 下文件列表为空/演示态，真业务依赖 auto-get 服务与 B06 对话框；(5) `030-video-player` 未构建（延后按 OS-101 C01 口径）。B07-A 与 S5b-A 保持未通过。
+- **W4 键草案**：4 条 `027-file-manager`/`028-launcher` 键（CLI 预检入口与缺件拒绝、Wayland 核真实产品与服务适用性）证据更新为 r06 包 + 首帧，状态仍 `受阻`（业务动作与安装入口未验）。
 
 ## 10. 待澄清事项
 
