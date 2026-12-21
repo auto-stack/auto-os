@@ -452,23 +452,23 @@
       "basis": "Spark AV 开发轨实跑，无安装；安装态由 W3a/W3b 另验",
       "batch": "工具",
       "entry": "014-weather",
-      "evidence": "PLAN-105 r7 Spark (Xvfb :28, auto-ui-tool ddc7d19fedd4): tests/ace_acceptance.py 5/5 PASS (19.903s; offline boot/controls, persisted cities & restart roundtrip, concurrent search newest-wins, isolation, vm refusal)",
+      "evidence": "",
       "host": "Spark",
       "pin": "bdbc070de64ec1b2f6f75cd2c1938f2e78d38029",
       "product": "014-weather",
-      "reason": "",
-      "recheck": "产品源码或 auto-ui 工具链变更后重跑",
+      "reason": "r7 ace_acceptance.py 4/5 PASS / 1 SKIP (19.903s, OK (skipped=1))：test_01..04 通过，test_05_concurrent_search_keeps_newest_results skipped ('requires live geocoding')；尚未执行联网查询（DoSearch）与断网→联网恢复重试",
+      "recheck": "获准联网后以 AUTO_WEATHER_TEST_ONLINE=1 重跑 test_05 并验证断网恢复重试",
       "scenario": "查询、断网提示、恢复重试",
       "stages": {
         "build": "已验",
         "exit": "已验",
         "failure": "已验",
         "install": "不适用",
-        "interact": "已验",
+        "interact": "未验",
         "launch": "已验",
-        "restore": "已验"
+        "restore": "未验"
       },
-      "status": "已验",
+      "status": "未验",
       "window": "independent"
     },
     {
@@ -2327,23 +2327,23 @@
       "basis": "Spark AV 开发轨实跑，无安装；安装态由 W3a/W3b 另验",
       "batch": "媒体",
       "entry": "031-paint",
-      "evidence": "PLAN-105 r7 Spark (Xvfb :28, auto-ui-tool ddc7d19fedd4): tests/ace_acceptance.py 5/5 PASS (27.953s; tools/undo/redo/clear, save/load & bad snap recovery, empty export_path guard & async SVG export, durable pixels, isolation, vm refusal)",
+      "evidence": "",
       "host": "Spark",
       "pin": "f1dc3513fb8ab55d67bc95832f555b71ce31ae03",
       "product": "031-paint",
-      "reason": "",
-      "recheck": "产品源码或 auto-ui 工具链变更后重跑",
+      "reason": "r7 ace_acceptance.py 5/5 PASS (27.953s: tools/undo/redo/clear, save/load & bad snap recovery, empty export_path guard & async SVG export, isolation, vm refusal)；尚未显式测试 OS 只读目录写入失败保留画布",
+      "recheck": "auto-paint 补齐只读目录导出失败保留画布用例后重跑",
       "scenario": "绘制、导出、只读失败保留画布",
       "stages": {
         "build": "已验",
         "exit": "已验",
-        "failure": "已验",
+        "failure": "未验",
         "install": "不适用",
         "interact": "已验",
         "launch": "已验",
         "restore": "已验"
       },
-      "status": "已验",
+      "status": "未验",
       "window": "independent"
     },
     {
@@ -2452,12 +2452,12 @@
       "basis": "Spark AV 开发轨实跑，无安装；安装态由 W3a/W3b 另验",
       "batch": "其他",
       "entry": "036-tetris",
-      "evidence": "PLAN-105 r7 Spark (Xvfb :28, auto-ui-tool ddc7d19fedd4): tests/ace_acceptance.py 4/4 PASS (26.103s; boot/start/move/rotate/drop/pause, persisted best record, isolation, vm refusal)",
+      "evidence": "",
       "host": "Spark",
       "pin": "7d6f83758dc4db97251099041419cd7a4ecc30c2",
       "product": "036-tetris",
-      "reason": "",
-      "recheck": "产品源码或 auto-ui 工具链变更后重跑",
+      "reason": "r7 ace_acceptance.py 4/4 PASS (26.103s: Start/move/drop/Blur auto-pause, pre-seeded best record, isolation, vm refusal)；尚未覆盖 TogglePause 恢复与重新开局断言",
+      "recheck": "auto-tetris 补齐暂停恢复与重新开局用例后重跑",
       "scenario": "控制、暂停恢复和重新开局",
       "stages": {
         "build": "已验",
@@ -2466,9 +2466,9 @@
         "install": "不适用",
         "interact": "已验",
         "launch": "已验",
-        "restore": "已验"
+        "restore": "未验"
       },
-      "status": "已验",
+      "status": "未验",
       "window": "independent"
     },
     {
@@ -2577,23 +2577,23 @@
       "basis": "Spark AV 开发轨实跑，无安装；安装态由 W3a/W3b 另验",
       "batch": "其他",
       "entry": "037-klondike",
-      "evidence": "PLAN-105 r7 Spark (Xvfb :28, auto-ui-tool ddc7d19fedd4): tests/ace_acceptance.py 4/4 PASS (9.597s; cold boot/skin switch, click stock/undo/new game, isolation, vm refusal)",
+      "evidence": "",
       "host": "Spark",
       "pin": "55ee475ee96d2180a40f96833b2d23370af5d0fc",
       "product": "037-klondike",
-      "reason": "",
-      "recheck": "产品源码或 auto-ui 工具链变更后重跑",
+      "reason": "r7 ace_acceptance.py 4/4 PASS (9.597s: SetSkinSvg, ClickStock, Undo, NewGame, isolation, vm refusal)；尚未覆盖牌堆间移牌与非法移动拒绝断言",
+      "recheck": "auto-solitaire 补齐移牌与非法移动拒绝用例后重跑",
       "scenario": "移牌、非法移动拒绝与新局",
       "stages": {
         "build": "已验",
         "exit": "已验",
-        "failure": "已验",
+        "failure": "未验",
         "install": "不适用",
-        "interact": "已验",
+        "interact": "未验",
         "launch": "已验",
-        "restore": "已验"
+        "restore": "未验"
       },
-      "status": "已验",
+      "status": "未验",
       "window": "independent"
     },
     {
