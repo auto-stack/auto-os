@@ -311,6 +311,7 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
 - **边界**：本轮只做 independent 单实例 + 真实指针/键；RQ、双实例、宿主机失联与 Notes 现场另轮。- **RQ 双实例与宿主失联（r04 现场人工，接 V-04）**：同代 `rqhost --pipe os102-r04-manual-dual` 下两客户端 `adopt counter -> app-1/-app-2` 各开 480x320 窗，用户确认甲 `+` 1、乙 `-` -1、甲 Reset 0、乙保持 -1，关甲乙留、关乙消失；对 `rqhost` 发 SIGTERM 后两客户端均 `[rqhost-client] host lost → exit（exit-on-EOF 策略档）` 退出且无独立窗回退；同名新 rqhost（PID 33730）重连后新客户端 adopt `app-1` 开窗、计数 0、`+`→1，不继承旧会话。
 - **Notes A 代独立窗中文存盘与重开（r04 现场人工，V-05）**：隔离 HOME 启动 `notes` independent，用户真实输入新建笔记（标题「中文笔记」、正文「这个笔记很中文」）保存并关窗，SQLite `inbox.db` 行 `('n-1','中文笔记','这个笔记很中文',2)`；重启同目录后用户确认左列显示并回读标题/正文正常；关窗后无残留。
 - **Notes RQ 现场（r04，V-05）**：同代 `rqhost --pipe os102-r04-notes-rq`，Notes rq 客户端 `adopt notes -> app-1`，480x320 窗口 opened/first frame；用户确认已存「中文笔记」显示正常；关窗后 rqhost `末窗关闭——daemon 退出`，无残留。
+- **H4 安装态 A→坏B→A→有效B→A（r04 现场人工）**：来宾 r04/h4/pair 副本（A/B 全量 payload）；基线 A `ui-desktop` `6aa42b62...`/counter `40786096...`；截断 B `counter/package-manifest.json` 后 `select B` 被拒 `digest mismatch`（rc=1）、current 仍 A 且 A 文件未变；恢复有效 B 后 `select B` rc=0 启动 B counter（ELF `e9002534...`，用户确认 `+`→2）；切回 A 后启动 A counter（ELF `40786096...`，用户确认 `+`→1）；全程无残留。
 ## 10. 待澄清事项
 
 来宾会话不可用交环境负责人安排，真实包或恢复条件缺失交来源负责人补齐。继续其他独立检查。阻塞项保留待验，不以超时、SSH 正常或其他平台通过替代。
