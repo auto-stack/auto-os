@@ -34,11 +34,11 @@ NixOS、flake、VMware UEFI、COSMIC、Wayland、ELF。Windows 侧组织候选�
 
 ## 4. 需求分析与背景调查
 
-[联合排期](../../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-3) · [状态与执行顺序](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md) · [当前合同](../../../specs/release/m35-desktop-adoption.md)。规划时 auto-os 为 `cddc39e38b`，语言仓为 `00145dec1b`，UI 为 `8d42e2d4df`，AutoOS 为 `cddc39e38b`。开工时重新核对实际采用提交、依赖锁与活动写入者。
+[联合排期](../../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-3) · [状态与执行顺序](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md) · [当前合同](../../specs/release/m35-desktop-adoption.md)。规划时 auto-os 为 `cddc39e38b`，语言仓为 `00145dec1b`，UI 为 `8d42e2d4df`，AutoOS 为 `cddc39e38b`。开工时重新核对实际采用提交、依赖锁与活动写入者。
 
-[OS-100](100-m35-aunix-desktop-release-adoption.md) 已交 H1～H3 非图形包装与回退，[OS-102](../../102-m35-aunix-wayland-acceptance.md) 负责 H4。D01、B05 已验基础，H3 无法替代安装与真实菜单。
+[OS-100](100-m35-aunix-desktop-release-adoption.md) 已交 H1～H3 非图形包装与回退，[OS-102](../102-m35-aunix-wayland-acceptance.md) 负责 H4。D01、B05 已验基础，H3 无法替代安装与真实菜单。
 
-**前置和交接。** 先检查发行原料与 [MAN-009 · B07](../../../../auto-man/docs/plans/009-m3-public-av-a2r-rq.md) 的公开入口。[NOTES-010 · C03](../../../../auto-notes/docs/plans/010-m3-notes-installed-recovery.md) 先交 Notes 候选与服务要求，Counter 来自 UI-277。采用 Spark 桌面包前核 OS-102 H4，交 [OS-107 · C02](../../../../auto-os/docs/plans/107-m3-counter-installed-matrix.md) 用于两款应用实测，无需等待安装机验收结果。
+**前置和交接。** 先检查发行原料与 [MAN-009 · B07](../../../../auto-man/docs/plans/archived/009-m3-public-av-a2r-rq.md) 的公开入口。[NOTES-010 · C03](../../../../auto-notes/docs/plans/archived/010-m3-notes-installed-recovery.md) 先交 Notes 候选与服务要求，Counter 来自 UI-277。采用 Spark 桌面包前核 OS-102 H4，交 [OS-107 · C02](../../../../auto-os/docs/plans/107-m3-counter-installed-matrix.md) 用于两款应用实测，无需等待安装机验收结果。
 
 ## 5. 详细设计
 
@@ -71,8 +71,8 @@ T-02 采用阶段件并核 Counter 包、releases/counter.release.json、Notes �
 
 | 移交键 | 来源 | 验证范围（按上文分工执行） |
 |---|---|---|
-| B07-A | [Man-009 · B07](../../../../auto-man/docs/plans/009-m3-public-av-a2r-rq.md) | P-02/P-03 的 x86-64 正路径。OS-102 先按 H3 最小包核 AV 工程与 A2R 安装包各两窗。OS-106 核包、菜单与发行记录，OS-107 在安装机复测 Counter 计数、双实例、断连和重开。 |
-| C03-A | [Notes-010 · C03](../../../../auto-notes/docs/plans/010-m3-notes-installed-recovery.md) | UI-261 核输入与文件服务，OS-106 装 Notes 并核服务、数据根和库。OS-107 核四格中文预编辑、取消、保存、搜索、附件、冲突拒写与重启恢复，连同 Counter 交八格。OS-109 核同版回归。 |
+| B07-A | [Man-009 · B07](../../../../auto-man/docs/plans/archived/009-m3-public-av-a2r-rq.md) | P-02/P-03 的 x86-64 正路径。OS-102 先按 H3 最小包核 AV 工程与 A2R 安装包各两窗。OS-106 核包、菜单与发行记录，OS-107 在安装机复测 Counter 计数、双实例、断连和重开。 |
+| C03-A | [Notes-010 · C03](../../../../auto-notes/docs/plans/archived/010-m3-notes-installed-recovery.md) | UI-261 核输入与文件服务，OS-106 装 Notes 并核服务、数据根和库。OS-107 核四格中文预编辑、取消、保存、搜索、附件、冲突拒写与重启恢复，连同 Counter 交八格。OS-109 核同版回归。 |
 
 记录来源提交、工具和包、系统/架构、预期、实际、失败重放及负责人。移交时状态为待核，已有同版证据核实后可复用。原始分母、排除依据和未执行项单列。缺件、零执行、其他架构通过均不能抵扣。
 
@@ -132,8 +132,8 @@ T-02 采用阶段件并核 Counter 包、releases/counter.release.json、Notes �
 - **菜单回执（T-04）**　COSMIC 启动器列出 `counter`×2、`notes`×2（Nix (System)）；从启动器点开 Counter（标题"计数器"）点 `+` 后 0→1；点开 Notes（标题"备忘录"，空库）。VNC 方向键经 VMware 映射成 `/`，故键盘加计数（0→1→2）留 OS-107 现场核。
 - **两种配置（T-04，V-04）**　用户配置 `profiles/target.nix`（即上述 Generation 1）。开发配置 `profiles/dev.nix`（SHA-256 `26a3f415c9070899819b80e09ead09346ad9e5d5101dd1c0592afd8519eff34b`，提交 `be180fb`）导入 target 并追加 `rustc`、`cargo`、`zig`、`git`；`auto` CLI 不在 Nix 包内，由运行 AV 场景的开发树提供。在安装机把同字节文件置于 `/etc/nixos/autoos/profiles/dev.nix`、改 `configuration.nix` 导入后 `nixos-rebuild switch --flake /etc/nixos#autoos` → Generation 2 `79fjrjaxh0zzqr1q8r3g10c4vz0p4gh5`：`rustc 1.95.0`、`cargo 1.95.0`、`zig`、`git` 在位；集成 OUT、四菜单与 autostart 哈希不变；verify-only 4/4；启动仍选 `/run/current-system/sw/share/autoos/packages/<id>` 只读包，无编译。`nixos-rebuild switch --flake /etc/nixos#autoos --rollback` → 回到 Generation 1，`configuration.nix` 复原：无 `rustc/cargo/zig`，集成件、菜单、verify-only 与两款重开结果同安装态。
 - **材料**　`D:/autostack/plan-artifacts/plan-106/`（`auto-os-distro/iso/<commit>/`、`auto-os-distro/r01|r02/`、`auto-ui/r01/`、`auto-os/r02/`、`tools/`），约 23 GB；测试 VM 在 `E:/AutoOS/vms/PLAN-106/`。收尾按规则折叠后删除，VM 处置在 T-06 记录。
-- **T-05 独立复审**　未参与实施的独立 agent 上下文按"verify, don't trust"复核，记录于 [docs/reviews/plan-106.md](../../../reviews/plan-106.md)：AC-01～AC-04 全部现场重测通过（ISO 全量 `sha256sum` 重算、实机四格 `--verify-only` 重跑、拒绝 7 例、两代与 `dev.nix` 哈希、WSL 门禁复跑 check-config PASS / test-config 34/34 / m35 6/6 / `nix flake check`），SD-01 无公共接口变更成立，`auto-ui-tool` PATH 入口与 `--render-desktop-entry` 路径差均裁定为合理设计。复审发现 6 项均不阻塞：第 1 项（payload 表述）与第 5 项（文案）已更正/修正（发行仓 `84f0add`）；第 2 项 `build-iso.log` 末尾清单辅助步骤的 `KeyError` 栈为首次导出缺环境变量所致、ISO 本体已成功、manifest 完整；第 3、4、6 项为记录注记。冻结提交 `84f0adde0cc4a585a8ee2c85936989a094289488` 上重跑：check-config PASS、test-config 34/34、test-m35-integrated 6/6、`nix flake check` 通过。
-- **T-06 合并与收尾**　发行仓 `codex/os-106-distro` 以 `--no-ff` 合入 main `655f416`（冻结 `84f0adde0cc4a585a8ee2c85936989a094289488`，13 文件 756 增 2 删）；auto-os `codex/os-106`（复审 + 交付报告 [docs/reports/plan-106.md](../../../reports/plan-106.md)）合入 main `e1cdb4b`。排期引用：语言仓 [v06-m3-m35-execution.md](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md) 行 2 改"已归档 6/6"，[v06-m3-delivery-roadmap.md](../../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md) 链接改归档路径。
+- **T-05 独立复审**　未参与实施的独立 agent 上下文按"verify, don't trust"复核，记录于 [docs/reviews/plan-106.md](../../reviews/plan-106.md)：AC-01～AC-04 全部现场重测通过（ISO 全量 `sha256sum` 重算、实机四格 `--verify-only` 重跑、拒绝 7 例、两代与 `dev.nix` 哈希、WSL 门禁复跑 check-config PASS / test-config 34/34 / m35 6/6 / `nix flake check`），SD-01 无公共接口变更成立，`auto-ui-tool` PATH 入口与 `--render-desktop-entry` 路径差均裁定为合理设计。复审发现 6 项均不阻塞：第 1 项（payload 表述）与第 5 项（文案）已更正/修正（发行仓 `84f0add`）；第 2 项 `build-iso.log` 末尾清单辅助步骤的 `KeyError` 栈为首次导出缺环境变量所致、ISO 本体已成功、manifest 完整；第 3、4、6 项为记录注记。冻结提交 `84f0adde0cc4a585a8ee2c85936989a094289488` 上重跑：check-config PASS、test-config 34/34、test-m35-integrated 6/6、`nix flake check` 通过。
+- **T-06 合并与收尾**　发行仓 `codex/os-106-distro` 以 `--no-ff` 合入 main `655f416`（冻结 `84f0adde0cc4a585a8ee2c85936989a094289488`，13 文件 756 增 2 删）；auto-os `codex/os-106`（复审 + 交付报告 [docs/reports/plan-106.md](../../reports/plan-106.md)）合入 main `e1cdb4b`。排期引用：语言仓 [v06-m3-m35-execution.md](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md) 行 2 改"已归档 6/6"，[v06-m3-delivery-roadmap.md](../../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md) 链接改归档路径。
 - **守卫清理**　`wt-guard.ps1` 对 `.wt/os-106/` 下 8 个专树（auto-os、auto-os-distro、auto-ui、auto-lang、auto-web、auto-down、auto-notes、auto-todo）均 clean 后 `git worktree remove`，删分支 `codex/os-106`、`codex/os-106-distro`，组目录已删。树内无链接。
 - **材料对账**　实际使用过的输出路径：`D:/autostack/plan-artifacts/plan-106/`（30,037 文件 28,305,431,175 B）、WSL `/var/tmp/os106-src{,2,3,4}`、`os106-export`、`os106-summary*.json`、`os106-integrated*.out` 等（已删）、WSL Nix store 中的构建派生件（留作缓存）、测试 VM `E:/AutoOS/vms/PLAN-106/`（24 GB，VMware 已软关机）；未使用 `E:/AutoOS/artifacts`。材料按折叠后删除：30,014 文件 23,899,475,412 B 删除，保留具名持有 `plan-106/hold/`（22 文件 4,405,955,763 B，`SHA256SUMS` 全核）：`iso/`（最终 ISO、SHA256SUMS、manifest.json）、`d04-pack/`（`os106-d04-r01.tar.zst` 与 `d04.json`，发行仓 `requireFile` 重建输入，别无副本）、`receipts/`（探针、身份、两配置、回滚与构建日志 JSON/文本）、`screenshots/`（9 张）。登记于语言仓 `.retention/policy.json`（`deleted_scopes` + `holds`）。
 - **安装机处置**　`E:/AutoOS/vms/PLAN-106/Aunix-D04.vmx` 保留并关机，供 OS-107 独立复验（账户 `d04test`，Generation 1；ISO 已断开）。VM 沿用该目录既有惯例而非 plan-artifacts，已在持有登记注明。
