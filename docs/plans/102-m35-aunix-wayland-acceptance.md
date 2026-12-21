@@ -165,7 +165,7 @@ T-02 建独立版本行，T-05/06 在 OS-100 H3 最小预装环境核入口和�
 - [x] T-01 · work · 独立开始。从本期所有相关仓 Git 与来源 §9 建表，逐项定参考版本、负控与回退。V-01、09，AC-01、04。
 - [ ] T-02 · work（部分：H3 复算、16 入口实启动与行为抽验见 §9 r02/r03；V-09 缺件、UI-275 物理指针与 H4 未闭） · 接 T-01 按批核候选，按 §5.0 执行 V-09 已到项，登记缺件与责任人。预约来宾窗口并验证控制台、会话及测试目录。V-01、02、09，AC-01、04。同步核本案集中验收交接项。
 - [ ] T-03 · work · 接 T-02 的 UI-275 输入。核 V-06、V-07 历史结果，按 §5.2 第 4 项补原生指针交互及候选差额。V-03，AC-02。
-- [ ] T-04 · work · 接 T-02 和 UI-277 的影响判断，按适用范围做双实例、RQ 和共享窗口。V-04，AC-02。
+- [ ] T-04 · work（部分：A 代同代 rqhost 双实例 adopt、缺宿主 fail-closed 与宿主失联 exit 已验，见 §9 r03；物理输入与双实例计数未闭） · 接 T-02 和 UI-277 的影响判断，按适用范围做双实例、RQ 和共享窗口。V-04，AC-02。
 - [ ] T-05 · work（部分：A/B × counter/notes × independent/rq × menu/CLI 16 入口已实启动，Notes 中文存盘重开已验；V-03 物理指针与 H4 草案未闭） · 接 T-02 及 OS-100 H3，独立比对包装后真实加载和八个入口观察。V-05，AC-03。
 - [ ] T-06 · work（部分：selector 级 A→坏 B→A→有效 B→A 已验，见 §9 r03） · 接 T-05，验证坏件、切换中断、成功与恢复，核旧数据，形成 H4 草案。V-06，AC-03。
 - [ ] T-07 · work · 接 T-02 与分批产品输入，按 OS-101、S5b 清单复核，不必等 T-06。V-07，AC-04。
@@ -272,6 +272,7 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
 - **安装态真实启动 16/16（`matrix-AB-launch.log` SHA-256 `b5463bcd...`，在 `m35-session` 下）**：A/B × counter/notes × independent/rq × menu（安装 `.desktop` Exec）/CLI 全部生出 `autonix-*` 子进程并存活；independent 映射 `libwayland-client.so.0.25.0` 且有 Wayland socket，rq 无 libwayland 而有 3 个 socket；每次清理后 leftover=0。rq 另以同代 `auto-ui-tool rqhost --pipe`（`rq-matrix.log` SHA-256 `f8a541d8...`、`rq-real-A-counter-rq.log` SHA-256 `af26de68...`）确认 `adopt`、`window opened`、`first frame`。
 - **行为（应用内 MCP 控件路径，非物理指针）**：Counter A `0→1→2`、Reset→0、`-`→-1；B `0→2→4`、Reset→0；主题 Auto→Solarized→dark_mode true→Auto 且 count 不变。Notes 新建后输入中文标题/正文，按 Save 转 Saved，SQLite `notes` 行 `('n-1',2,'OS-102 中文笔记','这是 OS-102 的真实中文保存与重开测试。\n第二行。')`，关进程重开 UI 回读一致。
 - **候选恢复（`m35_release_candidate.py` 隔离副本）**：A → B 清单截断（select 拒，current 仍 A）→ 有效 B（选 B）→ A → B ELF 末字节翻转（select 拒，current A）。
+- **T-04 / V-04 部分（RQ 宿主与双实例，来宾 A 代安装态）**：同代 `auto-ui-tool rqhost --pipe` 两客户端分别 `adopt counter -> ...-app-1/-app-2` 并独立 `window opened` / `first frame`；关第一实例后 rqhost 记 `client 断连（EOF）——窗回收`、第二实例与窗口保留。缺宿主时 `rqhost 采纳失败 ... No such file or directory`，launcher rc=1（约 6s 超时），无残留。宿主被杀时客户端 `[rqhost-client] host lost → exit（exit-on-EOF 策略档）`（`rqhost2.log` SHA-256 `2242c7f6...`、`t04-nohost.err` SHA-256 `81871fd2...`）。物理指针/方向键与双实例计数（需 rq 窗口 MCP）仍待现场或后续工具。
 - **仍缺/受阻**：V-09 x86-64 产物（1390/1391/1397/1398/1403/1405）来宾仍无；B08-A 缺 `libautoterm_core.so` 与 rustc/cargo；B07-A/S5b-A 仅最小包；`~/.nix-profile` 现有 `mpv 0.41.0`/`libmpv.so.2.5.0`（sha256 `6566e17e...`）仅用户 profile，未验产品联动播放。**物理指针点击与方向键注入在 SSH 下不可达**（无 uinput/ydotool/evdev 权限，仅 `zwp_virtual_keyboard_manager_v1` 文本），UI-275 真实指针项 V-03 仍待 VMware 控制台现场。**T-02 保持开放。**
 
 ## 10. 待澄清事项
