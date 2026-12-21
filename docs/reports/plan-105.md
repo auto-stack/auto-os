@@ -1,6 +1,6 @@
 # PLAN-105 · M3.5 S5b · Spark 首发验证与后续应用分批对账
 
-[计划](../plans/105-m35-spark-apps-acceptance.md) · 阶段结果 r5（2026-12-21，计划仍为 `executing`；五款首发产品计划均已归档，台账已升至 `auto-os@09a90ca`）。
+[计划](../plans/105-m35-spark-apps-acceptance.md) · 阶段结果 r6（2026-12-21，计划仍为 `executing`；五款首发产品计划均已归档，r6 已复验 `auto-term@485e7fa` core/PTY/`$SHELL`/AV 并纠正 `016-calendar` 真实运行期根因，台账绑定 `auto-os@09a90ca`）。
 
 本案只记录 **Spark 开发机（ARM64、X11）** 的结果。x64 命令行、Windows 原生和 x64 Wayland 四列不由本案签收，分别由 [OS-102](../plans/102-m35-aunix-wayland-acceptance.md) 和 [UI-278](../../../auto-ui/docs/plans/278-m35-windows-ui-desktop-acceptance.md) 在各自采用版本上复验。机器可读台账为 [plan-105-spark-ledger.json](plan-105-spark-ledger.json)，由 `scripts/m35_spark_ledger.py check` 对照重建清单校验；台账绑定清单的登记、pin 与场景，不绑定本机来源状态。
 
@@ -23,7 +23,7 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 |---|---|---|---|---|
 | `015-notes` | `78d2b4a77a` | `d58f3bcb68e` | `380ee2567b` | [NOTES-010](../../../auto-notes/docs/plans/archived/010-m3-notes-installed-recovery.md)（已归档 6/6）；`d58f3bc..380ee25` 仅测试/文档 |
 | `027-file-manager` | `47d26b49eb` | `b88dcdd1e4c` | `b88dcdd1e4` | [EXPLORER-009](../../../auto-explorer/docs/plans/archive/009-m3-explorer-a2r-file-flows.md)（已归档 6/6）；零差额 |
-| `auto-term` | `a6a554bbc1` | `6d964c2dff3` | `485e7fa364` | [TERM-031](../../../auto-term/docs/plans/archived/031-m3-terminal-installed-shell.md)（已归档 6/6）；**`source` 差额** `6d964c2..485e7fa`（Win `053feba` + Linux 默认 shell 回落，待 Spark 复验；Aunix B08-A r2 已过） |
+| `auto-term` | `a6a554bbc1` | `485e7fa364d`（AV）/ `6d964c2dff3`（A2R） | `485e7fa364` | [TERM-031](../../../auto-term/docs/plans/archived/031-m3-terminal-installed-shell.md)（已归档 6/6）；**r6 已在 Spark 复验 `485e7fa` core/PTY/`$SHELL` 回落与 `verify_term_031.py` V-01..04（`so 0a3a2334`）**，仅 A2R 包未重封；Aunix B08-A r2 已过 |
 | `028-launcher` | `7d20c1e886` | `a75bb87ead8` | `a75bb87ead` | [LAUNCHER-005](../../../auto-launcher/docs/plans/archive/005-m3-launcher-activation-and-refresh.md)（已归档 6/6，基于已合入 `auto-ui@d613af87`）；零差额 |
 | `os-config` | `1afc7198ae` | `d5523a69ab9` | `d5523a69ab` | [CONFIG-018](../../../auto-os-config/docs/plans/archive/018-m3-settings-persistence-and-pty.md)（已归档 6/6）；零差额 |
 | `auto-get` | `d601ef964c` | `d601ef964c` | `0b49579e97f` | 仅测试（`0b49579`）；维持 pin |
@@ -39,7 +39,7 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 | 入口 | AV 独立窗 | AV RQ | A2R 独立窗 | A2R RQ | 未闭事项与责任 |
 |---|---|---|---|---|---|
 | `015-notes` | 已验 | 已验 | 已验 | 已验 | [NOTES-010](../../../auto-notes/docs/reports/plan-010.md) 已归档 6/6（四格真窗 + 无头 10/10）；Aunix 安装态交 `C03-A`/`OS-107` |
-| `auto-term` | 已验 | 已验 | 已验 | 已验 | [TERM-031](../../../auto-term/docs/reports/plan-031.md) 已归档 6/6；`6d964c2..485e7fa` `source` 差额待 Spark 复验默认 shell 回落 |
+| `auto-term` | 已验 | 已验 | 已验 | 已验 | [TERM-031](../../../auto-term/docs/reports/plan-031.md) 已归档 6/6；r6 已在 Spark 复验 `485e7fa` core/PTY/`$SHELL` 回落与 AV（`so 0a3a2334`），仅 A2R 包未重封 |
 | `027-file-manager` | 生命周期已验；ACE “打开”未接线 | 生命周期已验；缺 `auto` CLI 未跑 RQ 业务 | **已验**（14 项 + 205 + 下载） | 生命周期已验；仅 `rq-probe` 新建文件夹 | [EXPLORER-009](../../../auto-explorer/docs/reports/plan-009.md) 已归档 6/6（ELF `d0bbd61b`）；Linux 开发包 `a2r-open` 仅提示，其余 RQ/安装态交 `C04-A` |
 | `028-launcher` | **已验**（真实 `ui-desktop` `ok`→`focus` + XDG） | 生命周期已验；`host_receipt_wired=false` | 生命周期已验；`host_receipt_wired=false` | 生命周期已验；`host_receipt_wired=false` | [LAUNCHER-005](../../../auto-launcher/docs/reports/plan-005.md) 已归档 6/6（基于已合入 `auto-ui@d613af87`，ELF `8e8120a7`）；在线卸载刷新与目录传参交 `C06-A`/`OS-108` |
 | `os-config` | **已验** | 生命周期已验；未在 RQ 窗内驱动 | 生命周期已验；未在 A2R 窗内驱动 | 生命周期已验；未在 A2R 窗内驱动 | [CONFIG-018](../../../auto-os-config/docs/reports/plan-018.md) 已归档 6/6（`Xvfb :23` 五模式 + V-04 PTY，ELF `9ce3b1a0`）；安装态交 `C07-A`/`OS-108` |
@@ -92,7 +92,7 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 | `auto-musk`、`jade-edit` | 未执行 | — | — | 其他、编辑阅读 |
 | `auto-scape` | 未执行 | — | — | 其他 |
 
-- **新增缺陷**　`016-calendar`：后端构建成功后 `source.module-missing: unknown module workitemsfp.fp_schedule_tasks_panel`。责任仓 auto-calendar；复验条件是接入工作项 FeaturePack 模块后重跑探针，并执行“新增事件、切换月份、重开核事件”。
+- **新增缺陷（r6 更正）**　`016-calendar`：r2/r5 旧探针因未同时导出兄弟依赖 `apps/auto-todo/src/front/components`（`workitemsfp 0.2.0`，`@6333ada0`）而误报 `source.module-missing: unknown module workitemsfp.fp_schedule_tasks_panel`。r6 补齐该兄弟目录后（私有 `Xvfb :27`，`AUTO_UI_ENGINE=ace`），模块解析与合并后端构建均成功（`auto-calendar-d7eb0148-back`，`42.36s`，59 warnings / 0 errors），随后暴露真实运行期失败：`VM_SESSION_FATAL: ace node desktop app lane: widget entry d___age_p_hidden_session_entry_58 did not succeed: Trap { kind: ListIndex, span: Some(SpanInfo { func: 2, start: 163, end: 196 }) }`（`rc=1`，`63.98s`，无窗口）。责任仓 `auto-calendar` / `auto-ui`（ACE）；复验条件是修复 `ListIndex` 陷阱后连同 `workitemsfp` 兄弟目录重跑探针，并执行“新增事件、切换月份、重开核事件”。
 - **慢启动**　首窗超过 45 秒的 8 款都带 Rust 后端，时间主要是启动时的后端构建；首跑 90 秒超时内未见窗口的 `013-todo`、`018-book-reader`、`026-database` 在 200 秒超时下通过。启动耗时是否可接受由各产品仓裁定。
 - **范围**　上述通过只表示进程、窗口与退出。各批次的承诺场景、故障与恢复均无 Spark 结果，RQ 与 A2R 窗口未执行，五个批次保持 `partial`（仅启动与退出）。
 - `039-syslog` 独立成窗只说明入口可启动；它依赖桌面宿主注入日志，业务需在桌面宿主内验证。
@@ -111,7 +111,7 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 ### 4.1 `S5b-K`（Spark KVM/QEMU Aunix/ARM64 来宾）基线与适用性
 
 - **环境基准**：[OS-103 交付报告](plan-103-delivery.md)（`auto-os@3896073`、`auto-os-distro@1097f41c`）已验证 K/N/D/P 四层（Spark `/dev/kvm` 可读写，私有 Ubuntu 工具集 + `bwrap`，COSMIC 1.2.0 + `llvmpipe` 软件渲染，`Counter` 进程级补 `wayland`/`libxkbcommon` 搜索路径冷启通过；债务见 `OS103-ARM64-LOADER`）。
-- **x86-64 专属 / 不适用条目与缺件**：`software/catalog.nix` 默认 `linux-x86_64`、`vmware-guest`、`Calamares` 属 x86-64 发行链路；`auto-scape` 为原生进程专项；`auto-musk`、`jade-edit` 缺开发仓检出；`016-calendar` 缺 `workitemsfp.fp_schedule_tasks_panel`。
+- **x86-64 专属 / 不适用条目与缺件**：`software/catalog.nix` 默认 `linux-x86_64`、`vmware-guest`、`Calamares` 属 x86-64 发行链路；`auto-scape` 为原生进程专项；`auto-musk`、`jade-edit` 缺开发仓检出；`016-calendar` 运行期 `Trap { kind: ListIndex }`（r6 补齐 `workitemsfp` 后复现）。
 - **当前状态**：`S5b-K` 多应用来宾验证（除 `OS-103` Counter 环境基准外）保持 **`未验 / blocked`**，待 `experiments/aunix-arm64/guest.nix` 扩展多应用打包与交互式 VT8/greeter 登录授权后执行；不以 Spark 宿主 X11 或 `OS-103` Counter 替代。
 
 **交 W4 与 S5d 的未闭项。** 对端回执未到，交接不视为完成。
@@ -122,17 +122,17 @@ AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`，专树 `~/.codex/worktrees/o
 | 主线工具发射 Explorer 编译失败 | auto-ui（TERM-030） | `bc918b21`、`2533efae` 之后主线工具重新发射 Explorer 为 0 错误 |
 | Explorer ACE 轨“打开” | auto-explorer | 决定是否在 ACE 轨接线；接线后复验 |
 | Explorer `v01` 真窗脚本时序偶发 | auto-explorer | 旧工具下三跑两过、新工具下一跑通过；稳定复现后修正脚本或应用时序 |
-| AutoTerm PTY 源码差额 | TERM-031 | 复验退出 37、前台中断与进程回收 |
-| `016-calendar` 缺工作项模块 | auto-calendar | 接入 `workitemsfp` 后重跑探针并验日历场景 |
+| AutoTerm PTY 源码差额 | TERM-031 | r6 已复验 `485e7fa` core/PTY/`$SHELL`/AV；仅余 A2R 包重封（如需） |
+| `016-calendar` 运行期 `ListIndex` 陷阱 | auto-calendar / auto-ui（ACE） | 修复 `Trap { kind: ListIndex, span: Some(SpanInfo { func: 2, start: 163, end: 196 }) }` 后连同 `workitemsfp` 兄弟目录重跑探针并验日历场景 |
 | 后续 23 款的承诺场景、故障与恢复，以及 RQ、A2R 窗口 | 各产品仓 | 各仓按批次交行为回执；AV-RQ 需 `auto` CLI，A2R 需开发包 |
 | `auto-scape` 原生进程 | auto-scape | 另立原生进程专项 |
 | Launcher、Config 的 AV 独立窗生命周期未用绑定工具重跑 | auto-ui | Xorg 会话进程的可执行文件被系统升级替换，验证器登录检查报 `/usr/lib/xorg/Xorg (deleted)`；重启 X 会话后重跑 |
 | AV-RQ 重跑 | auto-lang、auto-man | 提供绑定修订的 `auto` CLI；本机主检出无此二进制 |
 | `auto-musk`、`jade-edit` 缺检出 | 各产品仓 | 建立 auto-stack 同名仓检出 |
 
-## 5. 台账与负控（r5）
+## 5. 台账与负控（r6）
 
-台账（`os_revision: 09a90ca8188110ce11389f715ca0488a2a4f85bb`）146 行覆盖 113 个格位：**已验 44**（较 r4 +2：`027-file-manager` `a2r/independent`、`028-launcher` `av/independent`）、**失败 1**（`016-calendar`）、阻塞 0、**未验 101**、`source_deltas: ['auto-term']`（`6d964c2..485e7fa`）。五个批次均诚实保持 `partial`。校验器 `scripts/m35_spark_ledger.py` 专测 **7/7 OK（`0.105s`）**，`test_m35_linux_inventory.py` **9/9 OK（`3.334s`）**；`inv-r5` build/verify/replay/diff 全部退出 0（`c01_changed: false`、`changed_entries: {}`）；`m35_spark_ledger.py check` 与 `render`（148 行）退出 0。它只拒绝不合规的台账，不证明任何结果。
+台账（`os_revision: 09a90ca8188110ce11389f715ca0488a2a4f85bb`）146 行覆盖 113 个格位：**已验 44**、**失败 1**（`016-calendar`，r6 已纠正为真实运行期 `Trap { kind: ListIndex }` 且 `stages.build=已验`）、阻塞 0、**未验 101**、`source_deltas: ['auto-term']`（r6 已复验 `485e7fa` core/PTY/`$SHELL`/AV，仅剩 A2R 开发包未重封）。五个批次均诚实保持 `partial`。r6 同时清除了 `027-file-manager a2r/independent` 与 `028-launcher av/independent` 两条 `已验` 行上的陈旧 `reason` 文本。校验器 `scripts/m35_spark_ledger.py` 与 `m35_linux_inventory.py` 校验见 §6。它只拒绝不合规的台账，不证明任何结果。
 
 ## 6. 本次测试汇总
 

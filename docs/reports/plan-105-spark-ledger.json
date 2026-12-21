@@ -48,7 +48,7 @@
     },
     {
       "adopted": "6d964c2dff303decacd69583890877daaab4762a",
-      "condition": "Spark 复验 485e7fa 的 $SHELL 与 NixOS 默认 shell 回落（Aunix x86-64 B08-A r2 已通过）",
+      "condition": "Spark 485e7fa core/PTY/$SHELL fallback/AV 已在 r6 复验通过（so 0a3a2334）；仅 A2R 开发包尚未以 485e7fa 重封（Aunix x86-64 B08-A r2 已通过）",
       "entry": "auto-term",
       "head": "485e7fa364d16ece73bcb6e351853e1a90f89777",
       "kind": "source",
@@ -681,11 +681,11 @@
       "host": "Spark",
       "pin": "511558437aa379435b025bc5bbe63f983627aa4e",
       "product": "016-calendar",
-      "reason": "统一探针未见窗口：ace node desktop app lane: source.module-missing: unknown module `workitemsfp.fp_schedule_tasks_panel` @Span { start: 286, end: 306 }",
-      "recheck": "责任仓 auto-calendar 核 ACE 轨入口后重跑探针",
+      "reason": "r6 补齐兄弟依赖 apps/auto-todo/src/front/components (workitemsfp 0.2.0, @6333ada0) 后，旧 source.module-missing 已消除且合并后端构建成功 (42.36s)；真实运行期失败: ace node desktop app lane: widget entry `d___age_p_hidden_session_entry_58` did not succeed: Trap { kind: ListIndex, span: Some(SpanInfo { func: 2, start: 163, end: 196 }) } (rc=1, 63.98s, 无窗口)",
+      "recheck": "责任仓 auto-calendar / auto-ui(ACE) 排查 ListIndex trap 后，连同兄弟依赖 workitemsfp 重跑探针并验日历场景",
       "scenario": "新增事件、切换月份、重开核事件",
       "stages": {
-        "build": "未验",
+        "build": "已验",
         "exit": "已验",
         "failure": "未验",
         "install": "不适用",
@@ -1756,7 +1756,7 @@
       "host": "Spark",
       "pin": "47d26b49ebda806f83a6e63fabba76e8dec1f275",
       "product": "027-file-manager",
-      "reason": "A2R 真窗只核开发包封装、校验、启动与退出；承诺场景未在 A2R 窗口内执行",
+      "reason": "",
       "recheck": "auto-explorer src 变化或 C04-A/OS-108 安装态联动复验",
       "scenario": "中文路径复制、打开、冲突及权限拒绝后核原件",
       "stages": {
@@ -1856,7 +1856,7 @@
       "host": "Spark",
       "pin": "7d20c1e88695e70d51382507754e8831cdc14dcf",
       "product": "028-launcher",
-      "reason": "窗口内只差“回车聚焦”：单实例激活聚焦经 host-integration V-02 用真实 autonix-notes 验证，未在独立窗内执行",
+      "reason": "",
       "recheck": "C06-A/OS-108 验证安装态在线卸载刷新与跨应用目录参数链",
       "scenario": "搜索启动、回车聚焦、坏入口拒绝且无重复进程",
       "stages": {
@@ -3197,17 +3197,17 @@
       "window": "none"
     },
     {
-      "adopted": "6d964c2dff303decacd69583890877daaab4762a",
+      "adopted": "485e7fa364d16ece73bcb6e351853e1a90f89777",
       "backend": "av",
       "basis": "Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "auto-term",
-      "evidence": "auto-term/docs/reports/plan-031.md (TERM-031 archived 6/6, V-01..04 + linux_pty 7/7 + exit 37; source delta to 485e7fa tracked in deltas)",
+      "evidence": "auto-term/docs/reports/plan-031.md + PLAN-105 r6 Spark re-verify on 485e7fa (libautoterm_core.so 0a3a2334): unit 9/9 (incl. 4 shell_fallback_tests), ash_integration 8/8, linux_pty 7/7, pty_lifecycle 1/1, linux_engine.py 6/6, live PTY $SHELL fallback (unset/empty/whitespace/bad->bash, /bin/sh->dash), verify_term_031.py V-01..V-04 pass (Xvfb :26, 67.036s, exit 37, orphan clean; note rq attempt 2 hit known reused-rqhost os error 111)",
       "host": "Spark",
       "pin": "a6a554bbc18b632db2fcdad2ff30608bd1303d34",
       "product": "auto-term",
       "reason": "",
-      "recheck": "Spark 复验 485e7fa 默认 shell 回落与 B08-W/A",
+      "recheck": "C05-A/OS-108 安装态联动与 B08-A x86-64 复验",
       "scenario": "输入、缩放、Ctrl+C、非零退出并核进程回收",
       "stages": {
         "build": "已验",
@@ -3222,17 +3222,17 @@
       "window": "independent"
     },
     {
-      "adopted": "6d964c2dff303decacd69583890877daaab4762a",
+      "adopted": "485e7fa364d16ece73bcb6e351853e1a90f89777",
       "backend": "av",
       "basis": "Spark 开发包实跑，非安装态；安装态由 W3a/W3b 另验",
       "batch": "首发",
       "entry": "auto-term",
-      "evidence": "auto-term/docs/reports/plan-031.md (TERM-031 archived 6/6, V-01..04 + linux_pty 7/7 + exit 37; source delta to 485e7fa tracked in deltas)",
+      "evidence": "auto-term/docs/reports/plan-031.md + PLAN-105 r6 Spark re-verify on 485e7fa (libautoterm_core.so 0a3a2334): unit 9/9 (incl. 4 shell_fallback_tests), ash_integration 8/8, linux_pty 7/7, pty_lifecycle 1/1, linux_engine.py 6/6, live PTY $SHELL fallback (unset/empty/whitespace/bad->bash, /bin/sh->dash), verify_term_031.py V-01..V-04 pass (Xvfb :26, 67.036s, exit 37, orphan clean; note rq attempt 2 hit known reused-rqhost os error 111)",
       "host": "Spark",
       "pin": "a6a554bbc18b632db2fcdad2ff30608bd1303d34",
       "product": "auto-term",
       "reason": "",
-      "recheck": "Spark 复验 485e7fa 默认 shell 回落与 B08-W/A",
+      "recheck": "C05-A/OS-108 安装态联动与 B08-A x86-64 复验",
       "scenario": "输入、缩放、Ctrl+C、非零退出并核进程回收",
       "stages": {
         "build": "已验",
@@ -3257,7 +3257,7 @@
       "pin": "a6a554bbc18b632db2fcdad2ff30608bd1303d34",
       "product": "auto-term",
       "reason": "",
-      "recheck": "Spark 复验 485e7fa 默认 shell 回落与 B08-W/A",
+      "recheck": "A2R 开发包尚未以 485e7fa libautoterm_core.so 重封；如重封则复验",
       "scenario": "输入、缩放、Ctrl+C、非零退出并核进程回收",
       "stages": {
         "build": "已验",
@@ -3282,7 +3282,7 @@
       "pin": "a6a554bbc18b632db2fcdad2ff30608bd1303d34",
       "product": "auto-term",
       "reason": "",
-      "recheck": "Spark 复验 485e7fa 默认 shell 回落与 B08-W/A",
+      "recheck": "A2R 开发包尚未以 485e7fa libautoterm_core.so 重封；如重封则复验",
       "scenario": "输入、缩放、Ctrl+C、非零退出并核进程回收",
       "stages": {
         "build": "已验",

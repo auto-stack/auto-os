@@ -87,9 +87,9 @@ SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验�
 获准后使用独立专树 `~/.codex/worktrees/os-105/auto-os`，分支 `codex/os-105`。主检出仅做计划簿记。材料登记到 `~/autostack/plan-artifacts/plan-105/auto-os/`，按机器和轮次隔离，原始日志不入库。禁止在树内建链接，清理前按仓规做归属与守卫检查。
 
 - [x] T-01 · work · 核 §4 前置，重建清单和采用差异，分配产品责任。 V-01，AC-01。
-- [ ] T-02 · work（部分：五款首发产品计划均已归档；台账 `已验` 升至 44，剩余 `auto-term` `485e7fa` 差额及 RQ/A2R 窗内承诺场景待验） · 接 T-01，核五款首发并收集三款 A2R 真窗。 V-02，AC-02。
-- [ ] T-03 · work（部分：21 入口探针 20 通过、1 失败；各批次行为未验） · 接 T-02，逐批冻结剩余入口并验行为与负控。 V-02、03，AC-02、03。
-- [ ] T-04 · work（部分：r5 台账已对照 `09a90ca` 复算并过校验；`S5b-K` 多应用来宾验证待授权与打包） · 接 T-03，以本机和 ARM64 来宾台账复算，提交分批差额给 W3a、W3b、W4、S5d。V-04，AC-03。
+- [ ] T-02 · work（部分：五款首发产品计划均已归档；r6 已复验 `auto-term@485e7fa` core/PTY/`$SHELL`/AV，仅剩 A2R 重封及另三款 RQ/A2R 窗内承诺场景待验） · 接 T-01，核五款首发并收集三款 A2R 真窗。 V-02，AC-02。
+- [ ] T-03 · work（部分：21 入口探针 20 通过、1 失败；r6 已查明 `016-calendar` 补齐 `workitemsfp` 后后端构建成功但运行期 `Trap { kind: ListIndex }`；各批次行为未验） · 接 T-02，逐批冻结剩余入口并验行为与负控。 V-02、03，AC-02、03。
+- [ ] T-04 · work（部分：r6 台账已对照 `09a90ca` 复算并过校验；`S5b-K` 多应用来宾验证待授权与打包） · 接 T-03，以本机和 ARM64 来宾台账复算，提交分批差额给 W3a、W3b、W4、S5d。V-04，AC-03。
 - [ ] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-105.md`。AC-04。
 - [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-105.md`，更新排期引用，归档和守卫清理。AC-05。
 
@@ -126,6 +126,20 @@ SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验�
 - **台账刷新（[plan-105-spark-ledger.json](../reports/plan-105-spark-ledger.json) · [plan-105.md](../reports/plan-105.md) r5）**：收编全部 5 份已归档 Spark 首发计划（`NOTES-010`、`EXPLORER-009`、`TERM-031`、`LAUNCHER-005`、`CONFIG-018`）；复算 146 行 / 113 格：**已验 44**（+2）、**失败 1**（`016-calendar`）、**未验 101**、`source_deltas: ['auto-term']`（`6d964c2..485e7fa`）；五批次均诚实保持 `partial`。`m35_spark_ledger.py check` 与 `render`（148 行）退出 0。
 - **`S5b-K` 基线与适用性**：已于报告 §4.1 登记 `OS-103`（`3896073` / `auto-os-distro@1097f41c`、`KVM_RW=YES`、`llvmpipe`、`OS103-ARM64-LOADER`）与 x86-64 专属项；多应用 `S5b-K` 保持 `未验 / blocked`。
 - **仅余 3 项显式阻断/授权边界**（计划诚实保持 `executing`）：① `016-calendar` 缺 `workitemsfp.fp_schedule_tasks_panel`（责任仓 `auto-calendar`）；② 后续 23 款行为执行待单独授权（含 `auto-musk`/`jade-edit` 缺检出与 `auto-scape` 专项）；③ `S5b-K` 多应用来宾打包（`experiments/aunix-arm64/guest.nix`）及交互式 VT8/greeter 登录授权。
+
+### 2026-12-21 · stage: work · PLAN-105 r6 · outcome: **executing（1/6，r6 闭环 `auto-term@485e7fa` AV/PTY 并纠正 `016-calendar` 真实根因）**
+
+- **`auto-term@485e7fa` Spark 复验（`libautoterm_core.so` SHA-256 `0a3a233402a1e2f1f81a8dc6ec507937b8b7e79e55a4facc1c0679a512dd4ad5`）**：
+  - `cargo test --locked --offline -p autoterm-core`：`lib` 单测 **9/9 OK**（含 4 项 `shell_fallback_tests`）、`ash_integration` **8/8 OK**（注：`ctrl_event` 为 Windows 专测，Linux 上预期报错缺 `where.exe`/`cmd`）。
+  - `cargo test --locked --offline -p autoterm-core --test linux_pty --test pty_lifecycle -- --test-threads=1`：**7/7（0.51s）+ 1/1（0.02s）OK**；`linux_engine.py`：**6/6 OK（0.333s）**。
+  - 真实 PTY `$SHELL` 回落探测（`program=None`）：`unset`/`""`/`"   "`/`"/nonexistent/shell-485e7fa"` 全部落回 `/usr/bin/bash`（`__RES__:/bin/bash`）；显式 `SHELL=/bin/sh` 执行 `/usr/bin/dash`（`__DASH__:/bin/sh`）。
+  - `app/tests/verify_term_031.py`（私有 `Xvfb :26`，`auto-man/target/debug/auto`，`auto-ui-tool ddc7d19fedd4`）：**EXIT 0（67.036s）**，`V-01/V-02/V-03` 全过（`proof.txt` `2689367b…`、`stty 35 120`、`INT_RC=130`、`exit 37`、`clean`）；`V-04` `independent` 2/2 实启、`rq` attempt 1 实启（attempt 2 复现 `plan-031.md` 已知复用已退 `rqhost` `os error 111`）。
+  - 台账 `auto-term` 的 `av/independent` 与 `av/rq` 已升至 `adopted: 485e7fa364d16ece73bcb6e351853e1a90f89777`；`a2r/*` 保持 `6d964c2` 并在 `deltas` 中诚实注明仅剩 A2R 包未重封。
+- **`016-calendar@51155843` 根因纠正（私有 `Xvfb :27`，`AUTO_UI_ENGINE=ace`）**：
+  - 查明 `apps/auto-calendar/pac.at` 声明 `dep workitemsfp { path: "../auto-todo/src/front/components" }`。补齐 `auto-todo@6333ada05566ac695027a28d76051090da1025e6` 兄弟目录后，旧 `source.module-missing` **完全消除**，合并后端 `auto-calendar-d7eb0148-back` 构建成功（`42.36s`，59 warnings，0 errors）。
+  - 暴露真实运行期失败：`VM_SESSION_FATAL: ace node desktop app lane: widget entry d___age_p_hidden_session_entry_58 did not succeed: Trap { kind: ListIndex, span: Some(SpanInfo { func: 2, start: 163, end: 196 }) }`（`rc=1`，`63.98s`，无窗口）。台账 `016-calendar` 维持 `失败`，`stages.build` 升为 `已验`，失败原因更新为真实陷阱。
+- **台账一致性清理**：清除 `027-file-manager a2r/independent` 与 `028-launcher av/independent` 两条 `已验` 行上 r5 遗留的陈旧 `reason` 字符串。
+- **仍余 3 项显式阻断/授权边界**（计划诚实保持 `executing`）：① `016-calendar` 运行期 `Trap { kind: ListIndex }`（责任仓 `auto-calendar` / `auto-ui` ACE）；② 后续 23 款行为执行待单独授权（含 `auto-musk`/`jade-edit` 本机缺检出、`auto-scape` 原生进程专项）；③ `S5b-K` 多应用来宾打包（`plan-artifacts/plan-103` 36 GiB 私有工具集已按归档策略清理、`auto-os-distro` 本机不在盘、`guest.nix` 要求交互式 VT8 设密）。
 
 ## 10. 待澄清事项
 
