@@ -375,3 +375,20 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **复现**　`5b82222d965a369ebbf27f53a517cd2f1ded22dc` 上运行 `python -B scripts/verify-app-links.py --root "$PWD" --metadata-only`，exit 1。`.gitmodules` 的 25 项中 `apps/auto-get` 使用 `git@github.com:auto-stack/auto-get.git`，脚本第 25 行只收 HTTPS。另按 `git ls-tree -r HEAD` 比较 `docs/reports/v0.6-app-import.json` 的 24 项，23 项 gitlink 已更新，原 auto-kanban 不在当前集合，现有 auto-scape、auto-get 未在旧清单。首个断言之后的检查未运行，这些静态差异不能计作已执行失败，也不能将历史导入凭据直接覆盖为现状。
 - **修复与关闭验证**　(1) `.gitmodules` 中 `apps/auto-get` 改为 `https://github.com/auto-stack/auto-get.git`；(2) 保留历史 `docs/reports/v0.6-app-import.json` 原样，新增当前组合 pin 表 `apps.pins.json`（`schema: autoos-app-pins/1`，25 个现役子模块 + `retired: ["auto-kanban"]`）；(3) `scripts/verify-app-links.py` 存在 `apps.pins.json` 时校验现役 25 个 gitlink、`.gitmodules` HTTPS URL、`apps.manifest` 映射、退役项禁止回归及历史清单对账，缺失时保留旧回放路径；(4) `scripts/tests/test_app_links.py` 新增 7 个 `CurrentPinsVerification` 用例（共 12/12 OK，2.580s）。实测 `python -B scripts/verify-app-links.py --root "$PWD" --metadata-only` exit 0（`result: pass`、`pinSource: apps.pins.json`、`totalAppSubmodules: 25`）。
 - **关闭条件**　维护者核定可移植 URL 与版本依据，区分历史导入和当前组合 pin。用同一候选重验原命令，核清每个新增、移除和更新的产品，保留错仓、错路径、重复 ID 与非预期 pin 的拒绝。OS-101 及 W3 两端按实际采用版本复核，入口总数相同不能替代来源一致性。
+
+<a id="os102-b08a-term-shell"></a>
+
+## OS102-B08A-TERM-SHELL · AutoTerm 缺省 shell 回落 `/bin/bash` 在 Aunix NixOS 失败（open）
+
+- **归属** AutoTerm 引擎默认 shell 解析（`auto-term/crates/autoterm-core/src/ffi.rs` `spawn_session`），关联 [OS-102](102-m35-aunix-wayland-acceptance.md) 与 [Term-030](archive/030-m3-shared-linux-pty.md)。OS-102 r05 审计发现。
+- **复现** 来宾 stock Aunix 无 `/bin/bash`（仅 `/bin/sh` → nix store bash，`SHELL=/run/current-system/sw/bin/bash`）。`autonix-auto-term` 未设 `AUTOTERM_CONFIG` profile 时 `autoterm_engine_spawn_ex("", [], "", 100, 30)` 回落 `/bin/bash`，日志 `[term-engine] spawn "/bin/bash" 失败 ... ENOENT`，`pty_children_count=0`（`r05-b08a/b08a-verify-receipt.json` `check_b_autoterm_positive`）。设 `AUTOTERM_CONFIG` profile 指向 `/run/current-system/sw/bin/bash` 后同包同引擎实开 PTY 通过（`r05-b08a/audit/audit-autoterm-profile-receipt.json`）。
+- **关闭条件** AutoTerm 在未配置 profile 时按受支持平台序解析默认 shell（`$SHELL` 可执行 / `/run/current-system/sw/bin/bash` / PATH 查找，而非硬编码 `/bin/bash`），在同版 stock Aunix 无环境覆盖下实开 PTY 并通过交互、Ctrl+C 与退出 37 验证；保留坏 cwd/缺库拒绝。
+
+
+<a id="os102-b08a-config-term-page"></a>
+
+## OS102-B08A-CONFIG-TERM-PAGE · Config 的 AutoTerm 终端页在 Aunix A2R 未验证可达（open）
+
+- **归属** `auto-os-config` A2R 前端/AutoUI MCP 动作投递，关联 [OS-102](102-m35-aunix-wayland-acceptance.md) 与 [Config-018](archive/018-m3-settings-persistence-and-pty.md)。OS-102 r05 审计发现。
+- **复现** 来宾 stock Aunix 启动 `r05-b08a/pkgs/os-config/bin/autonix-os-config` + `auto-os-config-back-server`（9 模块含 autoterm，`registry.rs` 声明 `view: autoterm_page`）。快照含 AutoTerm 侧栏文本，但经 MCP `autoui_action press` 侧栏节点（`vnode_5206199591269546002` / `vnode_4646730659010561686`）返回 `status: ok, delivery: sent=1 delivered=0`，`sidebar.store.active_id` 仍 `desktop`（同样按 `浅色` 按钮 `delivered=0`、`dark_mode` 未变）。未能进入 `autoterm_page`，`mapped_libautoterm_core=false`，未产生 PTY（`r05-b08a/audit/audit-config-pty-receipt.json`）。`auto-os-config-back-server` 无 `/api/term*` 端点（仅 `auto/src/back/api.at` 有 `termSpawn..termIsExited` 走 `Term.engine_*`）。
+- **关闭条件** 在 stock Aunix（现场或可靠交互注入）从 Config 真实点击 AutoTerm 模块进入终端页并 New Session，确认实际库映射 `libautoterm_core.so`、PTY 子进程及 fd0、交互输入、Ctrl+C、退出 37 与释放回收；若 `autoui_action press` 在 A2R 构建仍 `delivered=0`，由 AutoUI 维护者单独定位该注入面并保留复现。

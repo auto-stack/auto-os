@@ -163,7 +163,7 @@ T-02 建独立版本行，T-05/06 在 OS-100 H3 最小预装环境核入口和�
 ## 8. 执行步骤
 
 - [x] T-01 · work · 独立开始。从本期所有相关仓 Git 与来源 §9 建表，逐项定参考版本、负控与回退。V-01、09，AC-01、04。
- - [ ] T-02 · work（部分：r04 控制台已解锁，现场 V-02 会话确认；H3 复算/B08-A/V-09 同源预检见 §9 r03；V-09 正式交付件仍缺） · 接 T-01 按批核候选，按 §5.0 执行 V-09 已到项，登记缺件与责任人。预约来宾窗口并验证控制台、会话及测试目录。V-01、02、09，AC-01、04。同步核本案集中验收交接项。
+ - [ ] T-02 · work（部分：r04 控制台已解锁，现场 V-02 会话确认；H3 复算/B08-A/V-09 同源预检见 §9 r03；B08-A 消费者包 r05 审计见 §9 r05（仍未闭）；V-09 正式交付件仍缺） · 接 T-01 按批核候选，按 §5.0 执行 V-09 已到项，登记缺件与责任人。预约来宾窗口并验证控制台、会话及测试目录。V-01、02、09，AC-01、04。同步核本案集中验收交接项。
 - [ ] T-03 · work（部分：r04 现场 A/B/恢复A 三轮真实指针+OS 键全通过；候选差额与 V-07 未闭） · 接 T-02 的 UI-275 输入。核 V-06、V-07 历史结果，按 §5.2 第 4 项补原生指针交互及候选差额。V-03，AC-02。
  - [ ] T-04 · work（部分：r04 现场 RQ 双实例独立计数、宿主失联 exit、新宿主重连均通过；共享窗口/UI-167 未闭） · 接 T-02 和 UI-277 的影响判断，按适用范围做双实例、RQ 和共享窗口。V-04，AC-02。
  - [ ] T-05 · work（部分：r04 现场 Counter/Notes independent+rq 实际开窗，Notes 中文存读重开通过；H4 八格 menu/CLI 现场均通过） · 接 T-02 及 OS-100 H3，独立比对包装后真实加载和八个入口观察。V-05，AC-03。
@@ -290,7 +290,7 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
 - **V-09 / 1397 语言双包前置核查（未制备）**：`prepare_ace_linux.py` 的 `missing_preparation_inputs` 返回空（源码/组配置/套件/linux 用例均在），但主机 `auto-lang` 主检出有 18 项未提交文档改动，按 1397 规则须在干净冻结检出上制备（禁用 `--allow-dirty` 签收）；且全量 12 批制备耗时约 1300s+、需 Spark 正式 seal。**未执行 1397 全批/pilot/stdlib 制备**，仍待 Spark 正式交付。
 - **外部依赖更新（2026-12-21，UI-278 r09）**：W3a 关闭 T-05（`verify-app-links.py --metadata-only` rc 0，`apps.manifest` 未变），T-06 依 r6 修订缩为“auto-os 桌面能启动”并通过：Windows `ui-desktop.exe` 三次启动窗口存活，但客户区 22s/62s 采样均为纯深色 `0b1120`、无外壳内容（登记 31 条桌面可见），未判定为失败交 auto-os/W4。该观察涉及同一 `ui-desktop` 宿主，Aunix 对应桌面启动/外壳呈现需解锁后列入 H4 现场核。
 - **1406-A（host_files 长键值/argv）适用性核查**：`tests/aac-host/tests/host_files.rs` 的 `cfg` 仅允许 `windows x86_64` 与 `linux aarch64 gnu`，**不含 x86-64 Linux**，故该子项对本案 `Aunix-x64-CLI` 目标无适用义务（若 Spark 后续在 x86-64 上放开 cfg 则另核）。1406-A 的共享 sysplat/旧 x64 启动与 ELF 部分由本档案 1040/1041 11/11 预检覆盖（同源重建）。
-- **W4 120 键状态草案（`w3b-keys-draft.csv` SHA-256 `ed8a442b...`）**：r04 现场更新：通过 26、受阻 94（H4 八格菜单/CLI 与 independent/rq 现场均通过；其余为 V-09 同源重建预检缺 seal、V-09 正式交付、1397、Config-018、产品 x86-64 包等）。键集合取自 1401 delta12 `actual.csv` W3b 行（Aunix-x64-CLI 65、Wayland 54、Spark 1）。r03 的 SSH 启动与 MCP 行为记录仅作排查和预检，不计 W4 的现场通过。
+- **W4 120 键状态草案（`w3b-keys-draft.csv` SHA-256 `152398b8...`；r04 记录时为 `ed8a442b...`）**：r04 现场更新：通过 26、受阻 94（H4 八格菜单/CLI 与 independent/rq 现场均通过；其余为 V-09 同源重建预检缺 seal、V-09 正式交付、1397、Config-018、产品 x86-64 包等）。键集合取自 1401 delta12 `actual.csv` W3b 行（Aunix-x64-CLI 65、Wayland 54、Spark 1）。r03 的 SSH 启动与 MCP 行为记录仅作排查和预检，不计 W4 的现场通过。
 - **UI-275 键盘路径（SSH 下应用内 MCP `autoui_keyboard`，非现场）**：A/B 两代安装态 Counter，`ArrowUp` 均 +1（0→1→2），`Home` 归 0，`ArrowDown` -1，`Home` 后 press + 得 A=1、B=2；仅作预检，不计 V-03 通过，物理鼠标与 OS 级键仍待锁屏解除后的 VMware 控制台现场。
 - **r03 独立负控 12/12（`neg-controls-r03.log` SHA-256 `c128fe4d...`）**：1 正例 verify-only rc=0；缺应用名、非法模式、错 release、跨代、ARM e_machine、ELF 末字节、重复 JSON 字段、入口越界、重复包目录、错 signature_status、自递归菜单全部 rc=1 拒绝。
 - **入口/环境/映射（`entry-env-r03.log` SHA-256 `14a97ce4...`）**：`AUTO_OS_PACKAGES_ROOT`+`AUTO_OS_RELEASE_MANIFEST` 环境解析 `--verify-only` rc=0；4 个 `--render-desktop-entry` 输出与安装 `.desktop` 逐字节一致；independent 子进程 maps 含 `libwayland-client.so.0.25.0`、`libwayland-egl`、`libxkbcommon`、`libEGL`（libglvnd+mesa）、`libvulkan`（mesa dzn/lvp）与 `libssl/libcrypto`，另有 10 条 X11 传递依赖（GL 传递，非连接）；`ui-desktop` 仅 openssl 相关。
@@ -318,6 +318,20 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
 - **其余三格菜单入口现场（r04 续）**：按契约 `m35-session <menu Exec>` 启动，rq 格先起同代 `rqhost --pipe`。Counter-rq-menu 用户确认窗口正常、关后 rqhost `末窗关闭——daemon 退出`；Notes-independent-menu 用户确认窗口出现、关后无残留（全新隔离 HOME 无旧笔记，属数据隔离预期）；Notes-rq-menu 用户确认 Notes RQ 窗口出现、关后 rqhost `末窗关闭——daemon 退出`。至此 H4 八格 menu/CLI 均有现场确认（`manual-summary.md` SHA-256 `74ffd537...`）。
 - **B 代 RQ 双实例与四格 menu 现场（r04 续）**：B 同代 `rqhost --pipe os102-r04-B-dual` 两客户端 `adopt counter -> app-1/-app-2`，用户确认 B 加号 +2、乙 `-` -1、甲 Reset 0、乙保持 -1、关甲留乙、关乙后 rqhost `末窗关闭——daemon 退出`；B Counter-rq-menu（`m35-session <autonix-counter-rq.desktop Exec>`）用户确认窗口 `+`→2；B Notes-independent-menu 用户确认 Notes 窗口；B Notes-rq-menu 用户确认 Notes RQ 窗口、关后 `末窗关闭——daemon 退出`（`manual-summary.md` SHA-256 `74ffd537...`）。
 - **independent 双开现场（r04 续）**：两个独立隔离 HOME 启动 A 代 `counter` independent（PID 35280/35299），用户确认两窗各自 `Counter: 0`、甲 `+` 1 乙仍 0、乙 `-` -1 甲仍 1、甲 Reset 0 乙仍 -1、关甲留乙、关乙全消失；无残留（`manual-summary.md` SHA-256 `74ffd537...`）。
+### 2026-12-21 · work · r05 · B08-A 消费者包交付审计（SSH 非图形，不替代现场）
+
+材料区 `D:/autostack/plan-artifacts/plan-102/auto-os/r05-b08a/`（来宾 `/home/visus/plan-artifacts/plan-102/auto-os/r05-b08a/`）；审计脚本与收据在 `audit/` 子目录。交付来源为另一会话（`auto-term f35d43b`、`auto-os-config d5523a6`、`auto-ui eae4d6a4e` 含 `0b39e5c39`、`auto-lang ab61758085`）；非 Spark 正式 seal，按消费者包收口审计。
+
+- **交付件与哈希（主机与来宾 `sha256sum` 一致）**：`pkgs/auto-term/bin/autonix-auto-term` 50,647,264 B `f6c0e07d...`（`source_sha256 17b97b48...`、`a2r_lib_rs_sha256 df566417...`、`manifest 7c0efa36...`、`build-auto-term.json 22c695c0...`）；`pkgs/os-config/bin/autonix-os-config` 52,262,592 B `2c988e51...`（`source cb786c79...`、`a2r_lib_rs b831a256...`、`manifest 474765ea...`、`build-os-config.json d6e83fe7...`）；`bin/auto-os-config-back-server` 3,926,768 B `a4b116cc...`。`auto.app/1` / `auto.release/1`（`abi x86_64-unknown-linux-gnu.2.42`，`signature_status digest-only-unsigned-m3-w2`，非发行签名）。
+- **交付会话收据复核**：
+  - `verify_b08a_aunix.py 197b28d3...` → `b08a-verify-receipt.json 62ce3c86...`：`check_a_elf_audit` **pass**（3 ELF + `libautoterm_core.so 27d971c9...` 均 ELF64 x86-64，无 `libX11/libxcb/xkbcommon-x11` NEEDED，22/22 `autoterm_engine_*` 导出）。`check_c`（缺库）未映射、无 panic、无残留。`check_b`（AutoTerm 正例）`pty_children_count=0`，日志 `spawn "/bin/bash" 失败 ... ENOENT`（NixOS 无 `/bin/bash`）；`check_d1`（Config 正例）`mapped_libautoterm_core=false`、断服存活、端口释放、无残留，`daemon_modules_count=null`（脚本未传 `--port`，daemon 实听 17901）。`check_b/c/d1/d2` 均无 `status` 字段，不能按脚本自身口径判 pass。
+  - `verify_b08a_live_pty.py f6253979...` → `b08a-live-pty-receipt.json 85fae2f6...`：`autoterm_live_pty` pass 依赖私有 `unshare -r -m` 把临时 fake bin 绑到 `/bin`（仅 bash/sh），得到 bash PID 35650 fd0 `/dev/pts/1`、cwd 中文目录、`leftovers=[]`；`config_daemon_and_mcp` pass 仅覆盖 9 模块、PUT 200、重启后 `dock_position=top`、断服存活、端口释放、`mapped_libautoterm_core=false`；两例均**无交互输入、Ctrl+C、`exit 37` 或 Config 终端页证据**。
+- **本会话独立审计（`audit/`，SSH 非图形）**：
+  - `audit_autoterm_profile.py 8f71fc03...` → `audit-autoterm-profile-receipt.json 8a17ab44...`：**不经 unshare、不改系统**，以 `AUTOTERM_CONFIG` profile 指定 `/run/current-system/sw/bin/bash` + `AUTOTERM_ENGINE_DLL` 启动 AutoTerm，**pass**：`mapped_libautoterm_core=true`、`mapped_libwayland_client=true`、子进程 bash PID 35923 fd0 `/dev/pts/1`、cwd 中文目录匹配、退出后无残留。NixOS 缺 `/bin/bash` 可由 profile 配置绕过（缺省回落仍是 `/bin/bash`，属产品缺省缺口）。
+  - `audit_config_pty.py 54ef9bc3...` → `audit-config-pty-receipt.json 861cc226...`：**fail**。Config A2R + back-server 启动、MCP 就绪、快照含 AutoTerm 侧栏文本，但 `autoui_action press` 侧栏项 `delivery sent=1 delivered=0`、`sidebar.store.active_id` 仍 `desktop`（同样按 `浅色` 按钮也 `delivered=0` 且 `dark_mode` 未变），无法用 MCP 进入 AutoTerm 页，`mapped_libautoterm_core=false`，未产生 PTY。未判定为 Config 产品缺陷（MCP press 投递在本构建 A2R 运行时未生效，无法区分注入面还是页面），记未验证。
+- **B08-A 结论（r05）**：交付件（x86-64 ELF/摘要/无 X11 NEEDED/22 导出）与 **AutoTerm 消费者端**在 stock Aunix 以 profile 配置实开 PTY 已通过；**仍未闭**：(1) 两端真实入口交互与 `exit 37`（`pwd`/`stty size`/`sleep 30`/Ctrl+C/`exit 37` 与父进程退出码）无现场证据；(2) **Config 终端页**未进入、未实开 PTY（`auto-os-config-back-server` 无 `/api/term*` 端点，Config A2R 是否走 `native_term` 待现场点击确认）；(3) 缺库拒绝仅脚本级（无 panic/无残留），缺现场级核验；(4) 包 ELF 对应的运行时来源提交需随来源固定。**B08-A 保持未通过，按 AC-04 不抵扣。**
+- **W4 键草案**：4 条 `auto-term`/`os-config` 键（CLI `预检入口与缺件拒绝`、Wayland `核真实产品与服务适用性`）证据由“无 x86-64 包”改为 r05 包与缺项，状态仍 `受阻`（26 通过 / 94 受阻，`w3b-keys-draft.csv` SHA-256 `152398b8...`）。
+
 ## 10. 待澄清事项
 
 来宾会话不可用交环境负责人安排，真实包或恢复条件缺失交来源负责人补齐。继续其他独立检查。阻塞项保留待验，不以超时、SSH 正常或其他平台通过替代。
