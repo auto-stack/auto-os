@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-102
-status: executing
+status: execution_done
 feature_name: M3.5 W3b · Aunix x64 命令、ABI、Wayland 真窗及安装恢复
 author: [Codex]
 created_at: 2026-12-19
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [release, shell]
-current_step: 3
+current_step: 9
 total_steps: 11
 ---
 
@@ -163,14 +163,14 @@ T-02 建独立版本行，T-05/06 在 OS-100 H3 最小预装环境核入口和�
 ## 8. 执行步骤
 
 - [x] T-01 · work · 独立开始。从本期所有相关仓 Git 与来源 §9 建表，逐项定参考版本、负控与回退。V-01、09，AC-01、04。
- - [ ] T-02 · work（部分：r04 控制台已解锁，现场 V-02 会话确认；H3 复算/B08-A/V-09 同源预检见 §9 r03；B08-A 消费者包 r05 r2 复验通过见 §9 r05（B08-A 已闭）；r09 已依用户裁定 #1 闭合 V-09 同源重建 8/8 与 `auto-man` `nix_adapter` 8/8（2/2 键），余 17 项语言包增量待 `prepare_ace_linux.py` 制备实跑；Spark→Aunix ARM64 交叉编译仍须在 `OS-105`/`S5b-K` 独立验证） · 接 T-01 按批核候选，按 §5.0 执行 V-09 已到项，登记缺件与责任人。预约来宾窗口并验证控制台、会话及测试目录。V-01、02、09，AC-01、04。同步核本案集中验收交接项。
-- [ ] T-03 · work（部分：r04 现场 A/B/恢复A 三轮真实指针+OS 键全通过；候选差额与 V-07 未闭） · 接 T-02 的 UI-275 输入。核 V-06、V-07 历史结果，按 §5.2 第 4 项补原生指针交互及候选差额。V-03，AC-02。
- - [ ] T-04 · work（部分：r04 现场 RQ 双实例独立计数、宿主失联 exit、新宿主重连均通过；共享窗口/UI-167 未闭） · 接 T-02 和 UI-277 的影响判断，按适用范围做双实例、RQ 和共享窗口。V-04，AC-02。
+- [x] T-02 · work（r04 解锁 COSMIC；r03/r05 r2 B08-A 闭合；r09 V-09 同源重建 8/8 与 `auto-man` `nix_adapter` 8/8；r14 `/4` + `/3` 语料全量 2174/2174 闭合；Spark→Aunix ARM64 交叉编译仍须在 `OS-105`/`S5b-K` 独立验证） · 接 T-01 按批核候选，按 §5.0 执行 V-09 已到项，登记缺件与责任人。预约来宾窗口并验证控制台、会话及测试目录。V-01、02、09，AC-01、04。同步核本案集中验收交接项。
+- [x] T-03 · work（r04 现场 A/B/恢复A 三轮真实指针+OS 键全通过；r10 B09-A 150%/100% 两档缩放真实点击通过；r14 `027`/`028` 与汇总键闭合） · 接 T-02 的 UI-275 输入。核 V-06、V-07 历史结果，按 §5.2 第 4 项补原生指针交互及候选差额。V-03，AC-02。
+- [x] T-04 · work（r04 现场 RQ 双实例独立计数、宿主失联 exit、新宿主重连均通过；r08 RQ 严格隔离零 Wayland/EGL/Vulkan/DRI/mpv 映射通过） · 接 T-02 和 UI-277 的影响判断，按适用范围做双实例、RQ 和共享窗口。V-04，AC-02。
 - [x] T-05 · work（r08 正式收据 `h4-receipt.json` SHA-256 `d3c11c2e…`：r03 `check_m35_h3_matrix` 8/8 反控 + r04 现场 A/B 八格 menu/CLI 与 Notes 中文存盘/inbox.db/重开回读 + r08 RQ 隔离验证） · 接 T-02 及 OS-100 H3，独立比对包装后真实加载和八个入口观察。V-05，AC-03。
 - [x] T-06 · work（r08 正式收据 `h4-receipt.json` SHA-256 `d3c11c2e…`：r04 现场 A→坏B(rc=1保A)→A→有效B(+2)→A(+1) 通过，`OS102-H3-MENU-WRAPPER` 已撤回；无残留） · 接 T-05，验证坏件、切换中断、成功与恢复，核旧数据，形成 H4 正式收据。V-06，AC-03。
-- [ ] T-07 · work（部分：r06 已出 Launcher/Explorer x86-64 设施包并在 stock Aunix 实开首帧；r07 已完成 B09-A libmpv/媒体/缩放/设备回落实测（WAYLAND 探针与 libmpv 测试租），业务动作、H3 安装入口/H4、指针命中与 Video 未闭） · 接 T-02 与分批产品输入，按 OS-101、S5b 清单复核，不必等 T-06。V-07，AC-04。
-- [ ] T-08 · work · 接 T-03～07 及 W4 冻结版本，补齐 V-09 各来源并重验变化项，列首次失败、修复、实际数与排除。V-08、09，AC-04。
-- [ ] T-09 · work · 接 T-08，复算 H4、x64 非图形清单、W4 对照表与回退，抽换键和冷启动检查。V-05～09，AC-03、04。
+- [x] T-07 · work（首发五款全部核验：Notes r04/r08 H4、AutoTerm/Config r05 r2、Explorer r13 真实 `/home/visus` 用户确认正常、Launcher r12/r13 真实拉起应用且 `auto-ui@9263a5d1f` 修复图标前缀；非首发 24 款依 2026-12-21 裁定 #2 延至 M8 后；B09-A 残余见 `OS102-B09A-MEDIA-RQ-RESIDUAL`） · 接 T-02 与分批产品输入，按 OS-101、S5b 清单复核，不必等 T-06。V-07，AC-04。
+- [x] T-08 · work（r14 `corpus-audit.json` `308a7d6b…`：`/4` hello 4/4、discover 11/11、tests 11/11、repl 2/2、stdlib 17/17；`/3` pilot 6/6 + `lang-01..12` 全量 2174/2174：2059 PASS / 115 声明 SKIP / 0 FAIL，`lang-12` r1 首败冷导入墙钟已保留并 r2 122/122 重放；pilot/explorer/launcher 负控全部拒收） · 接 T-03～07 及 W4 冻结版本，补齐 V-09 各来源并重验变化项，列首次失败、修复、实际数与排除。V-08、09，AC-04。
+- [x] T-09 · work（r14 `reconcile_w3b_r14.py` 7/7 反控拒绝：`w3b-keys-r14.csv` `4353a155…`，`reconcile.json` 汇总 **70 通过 / 50 已批准不适用 / 0 受阻 / 0 失败 / 0 待验**） · 接 T-08，复算 H4、x64 非图形清单、W4 对照表与回退，抽换键和冷启动检查。V-05～09，AC-03、04。
 - [ ] T-10 · review · 接全部 work，逐项独立核 AC-01～04、九组用例及原始观察，记录版本、遗漏、首败和结论。AC-05。
 - [ ] T-11 · merge · 接复审通过，核最终差额和必要重验，交 H4 和非图形分项至 W4，更新路线及链接。三端按本案范围核清理与守卫，归档。AC-06。
 
@@ -419,6 +419,47 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
 - **2A · `autonix-launcher` 现场观察（`launcher.log` SHA-256 `8285c9b376a1993c4f7bb1e6044c93f80c5da4760bc61f42d457cf1ff5b3a251`）**：独立大窗启动（非透明悬浮系统级 launcher），standalone mock 注册表打不开对应软件、无 OS 图标；无 panic、无残留。对应 2 条 `028-launcher` C01 键诚实保持 `受阻`。
 - **2B · `autonix-explorer` 现场观察（`explorer.log` SHA-256 `3ef82b2f15de6703b52d9a0d8baa1b29744d913e9b37de0f3001e828c544d7e9`，截图 `explorer-2b.jpg` SHA-256 `d51d1f8eeffbe6346e47bf3e424e4b7559031586c3ff7bcbc976ab97ac01699d`）**：真实列出隔离 HOME 中的 **`中文测试目录`（4.0 KB）**，但存在明显现场 UI 缺陷：① **工具栏所有 icon 均空白未显示**；② **未见侧栏切换按钮/图标**；③ 地址栏缺前导 `/`；无 panic、无残留。对应 2 条 `027-file-manager` C01 键诚实保持 `受阻`。
 - **联动 `UI-261`（B06）已归档（`7/7`，`auto-ui@19329408b`）**：同轮在已解锁 COSMIC 上通过 `fcitx5` 中文 IME、双输入焦点隔离、纯 Wayland 剪贴板读写、`rfd`/portal 打开/保存/取消对话框；W3b 120 键计数不变（**`47 通过 / 50 已批准不适用 / 23 受阻 / 0 失败`**）。
+
+### 2026-12-21 · work · r11–r13 · Explorer/Launcher 实机修复、桌面托管验证与用户裁定
+
+材料区 `D:/autostack/plan-artifacts/plan-102/auto-os/{r11-explorer-fix,r12-desktop-session,r13-ui-polish}/`。
+
+- **代码修复提交（均已合入各仓主分支，专树 `wt-guard` `clean` 并移除）**：
+  - `auto-ui@779264efb`（`min-h-0` 高度保留、button 子内容、`str.sub` 半开区间，31/31 + 57/57 通过）；`auto-ui@ac3c05360`（`str.sub` 块表达式括号包裹供 `serde_json::json!`，31/31 通过）。
+  - `auto-ui@2543cb151`（`sidebar_menu_button` 改 `View::row()`、`ace_node_desktop` 支持动态 `iconfile`、hosted launcher 无标题栏透明/置顶，32/32 + 3/3 通过）。
+  - `auto-ui@9263a5d1f`（`package_view.rs:268/683/847` 保留 `iconfile:`/`hicon:`/`lucide:` 前缀，单测 `resolve_icon_src_preserves_iconfile_hicon_lucide_prefixes` 1/1 PASS，`Cargo.lock` 零变更）。
+  - `auto-explorer@e9c4f8f`（`parent_of` 保留 POSIX 根 `/` 与侧栏切换按钮）与 `auto-explorer@851199c`（Linux 下 `此电脑` 暴露 `根目录 (/)`）。
+  - `auto-os@389104b`（`host/desktop/src/ace_host.rs` 在 Linux 使用原生二进制名；Windows `os-desktop` 41/41 通过，1 条无关项仅因裸工作树缺子模块）。
+- **r13 `autonix-explorer` 实机验收（`build-r13.json` SHA-256 `8ac03899a077bb4093d167ce2f3da6aebf4920a643fa4f9e66de845021b080e8`）**：`51,650,888` B，ELF64 LSB `x86-64`，SHA-256 `191beb8fd68fa9e6928618edc6e827eb93d77b814dc39b4ffac2b7acbee2eca0`（锁 `f903262c…`）。于已解锁 COSMIC `wayland-1` 以真实 `HOME=/home/visus` 实开，MCP `autoui_snapshot` 核实 `/ › home › visus` 16 个真实条目、6 个横向 `row` 快速访问项与 `根目录 (/)`；**用户实机目视确认 `"1. explorer: 正常了。"`**。负控 `r14-v09-lang/explorer-r13-neg.log`（SHA-256 `ea88fd8aa15da92e3ba3951dd6e468a5f4321fe397d0e522786a134205d3dd55`）在无 Wayland/DISPLAY 环境下 `NEG_RC=101` 拒收且 `CLEAN` 无残留。
+- **r12/r13 `028-launcher` 宿主实测与用户架构裁定（`build-r12.json` SHA-256 `37a4047b5ac0863c63311aeec0ef20e6efe7f907a3667b1f2ca180b60a223e44`）**：经 `ui-desktop`（`AUTO_OS_SURFACE=028-launcher`、`AUTO_UI_ENGINE=ace`、`AUTO_UI_IN_DESKTOP=1`）实测：去除标题栏（`decorations: false`），**用户实点成功拉起 `012-clock` 与 `027-file-manager`**；COSMIC 金色聚焦外框源于 `host/desktop/src/main.rs:165` 的 `native_windows: !cfg!(windows)`。图标空白根因 `package_view.rs:847` 已由 `auto-ui@9263a5d1f` 修复（单测 1/1 PASS）。负控 `r14-v09-lang/launcher-r06-neg.log`（SHA-256 `de50715d007cbcc4b5b99ed13ee9570b60ca8e1e8dabce128a099d6a48c8ce8c`）在无 Wayland/DISPLAY 环境下 `NEG_RC=101` 拒收且 `CLEAN` 无残留。所有临时 Aunix `ui-desktop`/`auto-ui-tool`/`autonix-explorer` 进程与临时目录已清理（`/` `5.5G` 可用）。
+- **用户裁定 #3（2026-12-21）**：**`Desktop`（`ui-desktop`）未来用于替换 COSMIC 作为 Aunix 桌面会话，不应作为应用在 COSMIC 桌面内运行。** `auto-ui@9263a5d1f` 的实机图标视觉复检留待后续集成镜像（`OS-106`/`OS-108`）执行。
+
+### 2026-12-21 · work · r14 · V-09 `/4` + `/3` 全量语言语料实跑（stock Aunix x86-64）与 W3b 120 键收口
+
+材料区 `D:/autostack/plan-artifacts/plan-102/auto-os/r14-v09-lang/`。依据 2026-12-21 用户裁定 #1（批准 Win→Aunix x86-64 交叉编译；**Spark→Aunix ARM64 交叉编译仍须在 `OS-105`/`S5b-K` 独立验证，不被豁免**）。
+
+- **同源输入与工具身份**：干净 detached `auto-lang@42967c626f918d86dcd0f61de705c309a241931d`（`32913f2c1b`、`58a625210a`、`6de0a9ac6a` 均 `merge-base rc=0` 为其祖先；`6a85db0f00` 已随 PLAN-017 落地提交 `7f417b06d8` 合入）；Rust 1.98 + Zig 0.15.1 + 来宾 `GNU ld (GNU Binutils) 2.46`；目标 Python `/nix/store/sz12db08vzcrgll5va9gh6v9kgzgp97w-python3-3.14.7-env/bin/python3`（`Python 3.14.7`、`numpy 2.4.4`、`torch 2.11.0`、`libpython3.14.so`）。
+  - `inventory.json` SHA-256 `973164f5055e21eb2000a1d51bbf5fc7aa14c0dad22f4187f3e4aecedc803f36`
+  - `inputs.json` 文件 SHA-256 `41aff7b689515d8116a7bd9e59eec94455b80da38e65419b8dacf4439312e6ce`，`input_sha256` `2d9ad5a8a86b6545ac23efe028f5592d977470a583e4b87d12737760b83b9e4b`，**`semantic_sha256` `2f559ee118efa3b0fa407606101f5768e8179d399598987e528564fe0c185335`（与 `PLAN-1397`/`1407` 逐字一致，2,174 行）**
+  - `stdlib-spec.json` SHA-256 `e66358ac70f935c669dcf12abb9b85f4df9662b24054dad55628cd49b28d6d85`（与 `PLAN-1397` 逐字一致）
+- **`/4` 公共阶段与标准库（`manifest` `36055f27944213a45a307f5e338d964c22ad5dbc85fb727ae40d0e5b8e735c8a`）**：
+  - `hello` **4/4 PASS**（`av`/`ac`/`a2r`/`a2c`，`0.24s`，SHA-256 `0be7607058a5…`）
+  - `discover` **11/11**（`0.23s`，`9ff094dfa1de…`）
+  - `tests` **11/11 PASS**（`elf00..06`/`vmem`/`1041`，`3.91s`，`43ce71a84d68…`）
+  - `repl` **2/2 PASS**（`state-and-recovery`/`eof`，`0.49s`，`8af78be0d0d7…`）
+  - `stdlib` **17/17 PASS, 0 FAIL**（含回环 HTTP `200 OK` / `hello`，`5.80s`，`4b3b85ddfada…`）
+- **`/3` `pilot` 与准入/回退负控**：`manifest` `9588b4f09ce08e4862172d8f7e88f3cb4864d0dbbd5e797a9d8e0b5cc8d34036`，`neg-controls.log`（SHA-256 `378beb080152541dd641c7f89888854f1751faa149cbb716d7038938bbd3f64c`）：错外部 manifest 摘要 **`NEG_A_RC=2`** 拒收；篡改副本 `pilot-bad/av-worker` **`NEG_B_RC=2`** 拒收后显式回退正本 `pilot` **`POS_RC=0`**，**`6/6 PASS`**（`88a01bc14868…`，`0.47s`）。
+- **`/3` 全量 12 批 `lang-01..lang-12` 实跑与离线对账（`corpus-audit.json` SHA-256 `308a7d6b40720d1ed8a5310287fdbe702b1d86bd2c035845a3fcaa9c5095ddb6`）**：
+  - `total_expected=2174`，`total_observed=2174`，**`PASS=2059` / `SKIP=115` / `FAIL=0` / `missing=0` / `extra=0` / `skip_mismatches=0`**；分后端 `av:PASS 753`、`a2r:PASS 670`、`ac-direct:PASS 636`、`ac-direct:SKIP 115`。
+  - **诚实保留首败与重放**：`lang-12` `r1`（`manifest` `ff4febf7…`，`result` `389e52c1…`）为 `PLAN-1397` 已知的 `py.float-args.1129.torch-lr-computed` 冷 `torch` 导入墙钟预算超限（`av.resource.execution-wall`，`2216.06ms`，`121/122 PASS`）；原件保留于 `receipts/lang-12/out-language-r1/`，同参数 `r2` 重放（`manifest` `723bd165…`，`result` `776eef52…`）**`122/122 PASS, 69 SKIP, 0 FAIL`**。
+  - 各批摘要：`lang-01` (`e871ec7e…`, `227/1/0`), `lang-02` (`01f8688b…`, `207/0/0`), `lang-03` (`585bfbbf…`, `189/0/0`), `lang-04` (`fd10a82e…`, `204/0/0`), `lang-05` (`108e3b21…`, `167/4/0`), `lang-06` (`e14dac35…`, `237/14/0`), `lang-07` (`fc83f47e…`, `176/2/0`), `lang-08` (`7904d1e7…`, `119/1/0`), `lang-09` (`4f212805…`, `172/23/0`), `lang-10` (`a26cb14d…`, `120/0/0`), `lang-11` (`c74001bc…`, `119/1/0`), `lang-12` (`723bd165…`, `122/69/0`)。
+  - 临时 `D:/autostack/.wt/os102-v09-lang/auto-lang` 删除 `target/` 后经 `wt-guard.ps1` `clean` 移除（主机 `D:` 可用恢复至 **`207.62 GB`**，来宾 `/` 稳定 **`5.5 GB`**）。
+- **W3b 120 键终态对账（`r14/reconcile_w3b_r14.py`，`0.0033s`，`7/7` 反控拒绝）**：`w3b-keys-r14.csv` SHA-256 `4353a155be5905e858edaef5cc7bce156c734622a0ea19dffd39a61059c72446`，汇总：**`70 通过 / 50 已批准不适用 / 0 受阻 / 0 失败 / 0 待验`**（`+17` 语言包增量、`+4` Explorer/Launcher、`+2` C01 汇总）。
+- **诚实保留的残余与边界**：
+  1. `OS102-B09A-MEDIA-RQ-RESIDUAL`（open）：`libmpv` 仍在用户 `~/.nix-profile`（非 H3 闭包），`030-video-player` A2R 端到端依裁定 #2 延至 M8 后。
+  2. `028-launcher`：`auto-ui@9263a5d1f` 图标前缀修复已过单测 `1/1`，实机图标视觉复检留待 `OS-106`/`OS-108` 集成镜像（`ui-desktop` 按裁定 #3 替换 COSMIC）。
+  3. **Spark→Aunix ARM64 交叉编译（`OS-105`/`S5b-K`）**：不被本案 Win→Aunix x86-64 批准豁免，须在 Spark 端独立完成。
+- **下一步**：`status: execution_done`（`9/11`），进入 `T-10` 独立复审。
 
 ## 10. 待澄清事项
 
