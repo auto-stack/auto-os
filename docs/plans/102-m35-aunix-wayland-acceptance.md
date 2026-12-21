@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [release, shell]
-current_step: 1
+current_step: 3
 total_steps: 11
 ---
 
@@ -166,8 +166,8 @@ T-02 建独立版本行，T-05/06 在 OS-100 H3 最小预装环境核入口和�
  - [ ] T-02 · work（部分：r04 控制台已解锁，现场 V-02 会话确认；H3 复算/B08-A/V-09 同源预检见 §9 r03；B08-A 消费者包 r05 r2 复验通过见 §9 r05（B08-A 已闭）；V-09 正式交付件仍缺） · 接 T-01 按批核候选，按 §5.0 执行 V-09 已到项，登记缺件与责任人。预约来宾窗口并验证控制台、会话及测试目录。V-01、02、09，AC-01、04。同步核本案集中验收交接项。
 - [ ] T-03 · work（部分：r04 现场 A/B/恢复A 三轮真实指针+OS 键全通过；候选差额与 V-07 未闭） · 接 T-02 的 UI-275 输入。核 V-06、V-07 历史结果，按 §5.2 第 4 项补原生指针交互及候选差额。V-03，AC-02。
  - [ ] T-04 · work（部分：r04 现场 RQ 双实例独立计数、宿主失联 exit、新宿主重连均通过；共享窗口/UI-167 未闭） · 接 T-02 和 UI-277 的影响判断，按适用范围做双实例、RQ 和共享窗口。V-04，AC-02。
- - [ ] T-05 · work（部分：r04 现场 Counter/Notes independent+rq 实际开窗，Notes 中文存读重开通过；H4 八格 menu/CLI 现场均通过） · 接 T-02 及 OS-100 H3，独立比对包装后真实加载和八个入口观察。V-05，AC-03。
- - [ ] T-06 · work（部分：r04 现场 A→坏B→A→有效B→A 通过并已出 H4 草案材料；待 OS-100 修菜单后复核） · 接 T-05，验证坏件、切换中断、成功与恢复，核旧数据，形成 H4 草案。V-06，AC-03。
+- [x] T-05 · work（r08 正式收据 `h4-receipt.json` SHA-256 `d3c11c2e…`：r03 `check_m35_h3_matrix` 8/8 反控 + r04 现场 A/B 八格 menu/CLI 与 Notes 中文存盘/inbox.db/重开回读 + r08 RQ 隔离验证） · 接 T-02 及 OS-100 H3，独立比对包装后真实加载和八个入口观察。V-05，AC-03。
+- [x] T-06 · work（r08 正式收据 `h4-receipt.json` SHA-256 `d3c11c2e…`：r04 现场 A→坏B(rc=1保A)→A→有效B(+2)→A(+1) 通过，`OS102-H3-MENU-WRAPPER` 已撤回；无残留） · 接 T-05，验证坏件、切换中断、成功与恢复，核旧数据，形成 H4 正式收据。V-06，AC-03。
 - [ ] T-07 · work（部分：r06 已出 Launcher/Explorer x86-64 设施包并在 stock Aunix 实开首帧；r07 已完成 B09-A libmpv/媒体/缩放/设备回落实测（WAYLAND 探针与 libmpv 测试租），业务动作、H3 安装入口/H4、指针命中与 Video 未闭） · 接 T-02 与分批产品输入，按 OS-101、S5b 清单复核，不必等 T-06。V-07，AC-04。
 - [ ] T-08 · work · 接 T-03～07 及 W4 冻结版本，补齐 V-09 各来源并重验变化项，列首次失败、修复、实际数与排除。V-08、09，AC-04。
 - [ ] T-09 · work · 接 T-08，复算 H4、x64 非图形清单、W4 对照表与回退，抽换键和冷启动检查。V-05～09，AC-03、04。
@@ -386,6 +386,17 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
   - wgpu（`wl-wgpu*.json`）：`adapter_name=llvmpipe (LLVM 21.1.8, 256 bits)`、`adapter_backend=Vulkan`、`adapter_device_type=Cpu`、`scale_factor=1.5`、`frames_published 98–102`、`redraws=1`、`clicks=0`；即软件 Vulkan（lavapipe）回退，GPU 为 `vmwgfx`/`15AD:0405`（PCI 无硬件 Vulkan）。
 - **设备清单（`verify/r07-devices.log` SHA-256 `7c8c8b74...`）**：GPU `/dev/dri/card0`+`renderD128`，`DRIVER=vmwgfx`，`PCI_ID=15AD:0405`（VMware SVGA II，无硬件 Vulkan，回退 llvmpipe/tiny-skia）；音频 `ES1371/ES1373 CT2518` 设备/ sink / source（`wpctl status`，alsa），`/dev/snd/controlC0,pcmC0D0p,c`；会话 `State=active LockedHint=no`（`cosmic-greeter-483.lock` 仍存在，未据此断言控制台已解锁，现场计为未验）；无残留进程。
 - **B09-A 结论（r07）**：**媒体引擎与图形设备链路已取得 x86-64 实测**——同版 libmpv 2.5 装载、播放/暂停/seek/音量/EOF/坏源/pipewire 音频输出全通过；缩放/媒体生命周期（含设备分辨率中文字形栅格化、无库降级）通过；Wayland 真窗两档后端实际回落到软件渲染（tiny-skia 与 wgpu llvmpipe/lavapipe），设备标识与软件回退已实证。**未闭 / 范围**：(1) **真实指针命中**与两档缩放现场交互（UI-261 B06 场次，控制台锁屏未签）；(2) B09-A 的「Wayland 独立窗及 RQ 的设备与软件回退标识、缩放输入」中 **RQ 窗内媒体/缩放现场核验**未执行（探针为独立窗，`clicks=0`，无 RQ 媒体窗）；(3) `libmpv` 位于用户 profile 而非 H3 闭包，安装态闭包仍缺（Spark 称已装，H3/系统路径未见）；(4) `mpv_engine`/`mpv_contract` 为测试入口实测，非 AutoTerm/Video 产品 A2R 窗口端到端解码；(5) `plan286_scale_window` 的 `redraws=1` 计数口径低于 Spark 报告的 14–466，仅作窗口/缩放/回退存在证据。**B09-A 保持未通过；对应 W4 键不升级。**
+
+### 2026-12-21 · work · r08 · 清理冗余构建缓存、正式 H4 收据、auto-man/B09-A RQ 核验与 W3b 120 键对账
+
+材料区 `D:/autostack/plan-artifacts/plan-102/auto-os/{r08,r08-man-nix,r08-b09-rq}/`（来宾同名目录）。
+
+- **磁盘回收（主机 `D:`）**：删除 `r03/v09-cross/{target,win-target}`、`r06-b07/{emit-fc1a-target,emit-fix-target,fix-test-target,host-tool-target,target,target-fix}`、`r07-b09/target` 共 9 处冗余 Cargo 构建缓存，**回收 `46.25 GB`（`25.51 GB → 71.76 GB`）**；全部收据、`pkgs/`、`guest-receipts/` 与 `w3b-keys-draft.csv` 完好保留。
+- **`auto-man-install` stock Aunix x86-64 实测（`r08-man-nix/r08-man-nix.log` SHA-256 `e3d091e7c890379ba8d4e3e138cb7255d210915cc4968f1818841757c75d10fc`）**：主机 Rust 1.98 + Zig 0.15.1 交叉构建（20s，`BUILD_RC=0`，临时 `target/` 跑完即删），主机/来宾 SHA-256 逐字节一致（`auto_man_install` `351a680e…`、`core` `94e6eafd…`、`fake-host` `d1841950…`，均 ELF64 x86-64 `e_machine=0x3e`）。来宾只读 `nix (Nix) 2.34.9` 返回 v3 element map；**`lib` 3/3 PASS（`0.00s`）**、**`core` 19/19 PASS（`0.31s`）**。诚实保留：`nix_adapter.rs` 编译期写入 `env!("CARGO_BIN_EXE_fake-host")` Windows 路径且无 env 覆盖，未改源码强行跨跑，相关 2 键仍留 `受阻`。
+- **`elf03_twin` 溯源核实**：`spark_runtime_1404.rs:61`（`platform_twin`）为 `aarch64` 专属；x86-64 显式重放对应 `mn_target_plan1385_tests::plan1385_v04_real_linked_elf_audit_and_publish_explicit`（`#[ignore]`）；`r03/v09-1040-1041-run.log` 中 `elf03_cross_target_cache_identity_and_restore_admission` 已过（11/11，主机同源重建，非 Spark seal）。
+- **`B09-A` RQ 模式隔离与软件渲染核验（`r08-b09-rq/r08-b09-rq.log` SHA-256 `cf52b451cdcc484a672d8a1ba0859be67ccf6be0a94f715b670af6ac8921e393`）**：以 `AUTO_RQHOST_WELLKNOWN=os102-r08-b09-rq` 实启 H3 A 代 `rqhost`（PID `41407`，`d5a2dc02…`）+ `autonix-counter --render-mode rq`（PID `41427`）：日志确认 `adopt counter -> os102-r08-b09-rq-app-1`、`window opened (480x320)`、`first frame`；`/proc/41407/maps` 映射 `libwayland-client.so.0.25.0`，`/proc/41427/maps` **零 Wayland/EGL/Vulkan/DRI/mpv 映射**（经 3 个 Unix socket 严格隔离）；EOF 断连后 `末窗关闭——daemon 退出`，`NO_LEFTOVER`。
+- **正式 H4 最小双代收据（`r08/h4-receipt.json` SHA-256 `d3c11c2efb8fe5513d9b2aa67dce133cc761aeb2462df45f2c01d80446e4ba3b`）**：汇总并复核盘上 15 份原始证据摘要（r02/r03/r04/r08）：A/B 双代各 30 路径、八格 menu/CLI 现场全过、`A → 坏B(digest mismatch rc=1保A) → A → 有效B(+2) → A(+1)`、Notes 中文存盘/inbox.db/重开/写失败保旧、负控 `4/4 + 12/12 + 8/8`、`OS102-H3-MENU-WRAPPER` 已撤回、RQ 严格隔离与零残留。**`T-05`、`T-06` 关闭（进度 `3/11`）**，H4 现可交 `OS-106`（D04）与 `PLAN-1401`（W4）。（注：仅最小 Counter+Notes 双代；`libmpv` 仍在 `~/.nix-profile`；`T-10` 独立复审待执行。）
+- **W3b 120 键对账（`r08/reconcile_w3b.py`，`0.0074s`，`7/7` 反控拒绝）**：`r08/w3b-keys-r08.csv` SHA-256 `ac28440cfe8b078d2455ce71dfeb6675d71b5e5f9f68d1e774fc508c2362a8f2`，`r08/reconcile.json` 汇总：**`37 通过 / 2 已批准不适用 / 81 受阻 / 0 失败`**（较 r05 `+7 通过` 自 r04 现场实证更新、`+2 已批准不适用` 为 `OS-103` ARM64 KVM 与 `1406-A-linux` `cfg` 排除）。剩余 `81` 项按 5 桶诚实保留 `受阻`：`v09_host_rebuilt_awaiting_seal_ruling` **8**、`v09_language_bundle_delta` **17**、`auto_man_nix_adapter_pending` **2**、`c01_debut_residual` **4**（Launcher/Explorer）、`c01_post_debut_24_apps` **50**。
 
 ## 10. 待澄清事项
 
