@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-106
-status: drafting
+status: executing
 feature_name: "M3 D04 · 首份 Counter 与 Notes 集成镜像"
 author: [Codex]
 created_at: 2026-12-20
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 0
+current_step: 1
 total_steps: 6
 ---
 
@@ -90,7 +90,7 @@ T-02 采用阶段件并核 Counter 包、releases/counter.release.json、Notes �
 
 获准后使用独立专树 `D:/autostack/.wt/os-106/auto-os`，分支 `codex/os-106`。主检出仅做计划簿记。材料登记到 `D:/autostack/plan-artifacts/plan-106/auto-os/`，按机器和轮次隔离，原始日志不入库。禁止在树内建链接，清理前按仓规做归属与守卫检查。
 
-- [ ] T-01 · work · 核 §4 前置，对齐 H3、H4 与两款输入。 V-01，AC-01。
+- [x] T-01 · work · 核 §4 前置，对齐 H3、H4 与两款输入。 V-01，AC-01。
 - [ ] T-02 · work · 接 T-01，组装并核对发行配置与镜像。 V-02，AC-02。同步核本案集中验收交接项。
 - [ ] T-03 · work · 接 T-02，执行测试盘安装、坏件拒绝与恢复。 V-02、03，AC-02、03。
 - [ ] T-04 · work · 接 T-03 和 §4 现场条件，交安装标识、两种配置及菜单回执。 V-04，AC-03。
@@ -110,6 +110,15 @@ T-02 采用阶段件并核 Counter 包、releases/counter.release.json、Notes �
 接收 B07-A、C03-A。保留原有验证和未决项，按本版分工完成目标环境的实测或签收核对。
 
 采用版本、工具或场景变化时，原证据仅供对照，补验受影响项。本次修订不扩大执行、发布或环境操作授权。
+
+### 2026-12-21 · stage: work · PLAN-106 r2 · T-01 · Windows 前置与两款输入核对
+
+- **专树与材料**　`D:/autostack/.wt/os-106/auto-os`（`codex/os-106`，基面 auto-os `389104ba6cef7662556ac4c96cc6bcb69bc5d337`）、`D:/autostack/.wt/os-106/auto-os-distro`（`codex/os-106-distro`，基面 auto-os-distro `1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee`）。材料根 `D:/autostack/plan-artifacts/plan-106/`，按 `auto-os/`、`auto-os-distro/`、`auto-ui/` 分仓和轮次。主检出仅作计划簿记。
+- **主仓与锁**　auto-os-distro main `1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee` 是 OS-100 `6151fbd72a5c5162f44d02f5760a7b2a1819c9f6` 的严格祖先（3 提交、7 文件、274 增 0 删：仅 `software/m35-desktop.nix`、`software/install-m35.py`、`scripts/check-m35.py`、`scripts/test-m35.py`、`flake.nix` 两个测试属性、`docs/plans/OS-100.md`、README 一行；未改默认配置/ISO/profile）。故主线在 OS-100 分支之后仅多该测试接线的反向差异，可复用 H2/H3 已核文件。`flake.lock` SHA-256 `aef717f9cd42bf03f57c9479f27b21108fce2a5e9e2ef4e62d718695c8fcd7ba`（v7、nixpkgs 26.05.12297.cd4ea8d57de1）与 [OS-100 H1](archive/100-m35-aunix-desktop-release-adoption.md) 一致；`flake.nix` 当前 SHA-256 `f3f05634382076d9ab8735a59f75f3207c0604e444a839d99a16740b8a064317`。
+- **H3/H4 输入**　H2 `os100-h2-r01.tar.zst` `319694224` B、SHA-256 `1af730990aa1ceeeabdd3047d78d3e2a2d7ae470eefa95b989fd57fda151ee5b`；H3 回执 `h3/h3.json` SHA-256 `f72ab585354ab61681f19af8dfe85e9fc4a9ae2942359769db8c728ffe153eac`（A OUT `b487nqvr7j6yw93rq5iwxky8ahwlp3lx-aunix-m35-desktop-A`、B `k5hl418nf8qcgm5nigfv7rykhvii48v1-aunix-m35-desktop-B`，各 30 路径）；OS-102 H4 正式收据[Aunix x86-64](../../../plan-artifacts/plan-102/auto-os/r08/h4-receipt.json) SHA-256 `d3c11c2efb8fe5513d9b2aa67dce133cc761aeb2462df45f2c01d80446e4ba3b`（`signed_h4_minimal_pair`，禁止复用其现场结论代替 D04 安装态）。本机 `python3 -B -m unittest discover -s scripts/tests -p test_m35_release_candidate.py`：7/7 通过、2 项 InstalledInputs 因未设 H2 环境跳过；完整实包复验在来宾进行。
+- **Counter 输入**　[UI-277](../../../auto-ui/docs/plans/archive/277-m35-spark-counter-four-modes.md) 阶段件与 B07 输入即 H2/H3 代 A：source `c1f155e256dc26a52322994d558421a71bf7d73378aaad137aeaf8d7b1780470`、ELF `407860966ca727a5e95a791f1c5136cb7ec8d110486e49469a03121bde2d9f0f`、release `8feb40e226c770caa8751d8eee86f79928c483d7eeee4bd6afa29c3e99029ff7`、manifest `f7fcf899ea90826b71a95adc0e2ba76bb185c5743a03763dfe6f0d07c5d2a184`；`ui-desktop` `6aa42b62046e9811f51ef1c997d39e9075f998b6e63e6fe01dcf04bb7bfad7b5`。H2/H3 同一 `ui-desktop` 已验证 `--launch-installed` 对 `notes|015-notes` 注入 `NOTES_DATA_DIR=$XDG_DATA_HOME/autoos/notes`，数据根/库与 [Notes-010](../../../auto-notes/docs/plans/archived/010-m3-notes-installed-recovery.md) 合同一致。
+- **Notes 输入**　采用 Notes-010 已归档候选：`auto-notes` `380ee2567b08c214a8f1ab25700442587fae67c9`（`src` 树 `afcf38d5ba12cb66ff76d4efc0b9b97ce2eac6e2`，比 H2 旧 Notes source `4bbb821…` 含 sidebar/fp_editor 两项修复）；`workitemsfp` 同级 `auto-todo` `6333ada05566ac695027a28d76051090da1025e6`。Windows 交叉制备 `autonix-notes` x86-64：`auto-ui` 固定 `ac3c05360866e6d8ab20044afc0f137890d9c9e5`，宿主机具 `emit-aunix-a2r-app.exe` 由本提交构建，产物落 `D:/autostack/plan-artifacts/plan-106/auto-ui/r01/`，与 H2 A 的 Counter、宿主和工具共同封入 D04 离线包；采用前核 source/ELF/manifest/release 与动态库。
+- **产物**　D04 离线包与 ISO 身份、坏件/恢复与安装态结果在 T-02～T-04 追加。本轮未改动系统默认配置或依赖锁，未建链接。
 
 ## 10. 待澄清事项
 
