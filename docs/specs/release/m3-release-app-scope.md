@@ -8,7 +8,7 @@
 
 ## 1. 冻结的 M3 分母与总账
 
-1. **输入账面**：`auto-os/apps.manifest`（`84604e5f625b94b49e5b18ba9653579f2dae6070`）实测共 **29** 条 JSON 对象（注：相比 2026-10-29 盘点新增 `auto-get` 1 条，由 28 条增至 29 条；`jade-garden` 与 `jade-edit` 同属 **AutoJade**，去重后为 **28** 个独立产品）。
+1. **输入账面**：`auto-os/apps.manifest`（`939037aa3cd9407f1c7229add33f33e62de7f7b8`）实测共 **29** 条 JSON 对象（注：相比 2026-10-29 盘点新增 `auto-get` 1 条，由 28 条增至 29 条；`jade-garden` 与 `jade-edit` 同属 **AutoJade**，去重后为 **28** 个独立产品）。
 2. **平台样本（单列，不计入发行应用数）**：**1 个** — `Counter`（`auto-ui/examples/ui/002-counter` 与 `ace-node-counter`），仅用于 B01/B07/C02 平台四格链路验证。
 3. **M3 首发必做发行应用（冻结分母 = 5 个）**：
    - **Wave 3 首款业务应用（1 个）**：`015-notes`（`apps/auto-notes`）。

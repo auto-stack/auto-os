@@ -61,7 +61,7 @@ class Inventory(unittest.TestCase):
         original = commit(self.root, ".")
         c01 = (SOURCE / inventory.C01).read_text(encoding="utf-8")
         self.c01 = self.root / inventory.C01
-        write(self.c01, c01.replace("84604e5f625b94b49e5b18ba9653579f2dae6070", original))
+        write(self.c01, c01.replace("939037aa3cd9407f1c7229add33f33e62de7f7b8", original))
         for row in git(SOURCE, "ls-tree", "HEAD", "apps/").splitlines():
             if row.startswith("160000"):
                 _, _, sha, path = row.split()
