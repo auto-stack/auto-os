@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-107
-status: reviewed
+status: archived
 feature_name: "M3 C02 · Counter 与 Notes 安装机八格"
 author: [Codex, ZCode]
 created_at: 2026-12-20
@@ -97,7 +97,7 @@ T-02 核 Counter 与 Notes 的入口和键鼠，T-03 核隔离、故障、拒写
 - [x] T-03 · work · 接 T-02，逐格复核双实例与故障恢复。 V-02、03，AC-02、03。（r6 补完首败 3、4 与四格附件，见 §9）
 - [x] T-04 · work · 接 T-03，完成两款重启回读、交接八格与全部负控。V-04，AC-03。
 - [x] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-107.md`。AC-04。（r6 重审，有条件通过，处置后 pass）
-- [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-107.md`，更新排期引用，归档和守卫清理。AC-05。
+- [x] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-107.md`，更新排期引用，归档和守卫清理。AC-05。
 
 ## 9. 复审记录
 
@@ -198,6 +198,12 @@ r4 的归档与排期「已归档 6/6」口径不成立，更正如下：
 **T-05 · AC-04 重审。** 未参与实施的独立上下文复审（[docs/reviews/plan-107.md](../../reviews/plan-107.md) r6 节）：全文开读 30 份收据、8 张截图、交叉构建与原生构建日志与工具源码，逐行读 `43486da` 的 diff，现场重算两枚交叉构建产物的 SHA-256 与字节数，在专树实跑 `cargo test -p os-desktop --bin ui-desktop`（8/0 与 45/1），14 条 `OS107-*` 债务状态逐条核对。结论有条件通过，必须处置项四条、建议两条。
 
 **处置。** R6-1：§9 披露 05:40 首个原生构建为硬失败的中间迭代，`--verify-only` 负控改引 `ff4-20`。R6-3：变体 2 收据改引 `ff3-13`、`ff3-14`。R6-4/R6-6：现场段拆为两次开机，「rustc 1.98」注明为主机现场所见，编译时长改用 journal 原行。R6-2：启动器新增的公共行为写入 `docs/specs/release/linux-app-launch.md` §2，SD-01 与 frontmatter 同步。R6-5：`9dc342e` 为两个辅助函数加非 Linux 宿主的 `allow(dead_code)`，Windows 构建不再新增警告，`linux_pkg` 过滤 8 项通过。债务台账 RQHost 条目的 `rc=0` 口径回改。未重跑场景。
+
+### 2026-12-22 · stage: merge · PLAN-107 r6 · outcome: 归档
+
+**T-06 · AC-05。** 冻结提交 `9dc342e`（`43486da` 修复 + 非 Linux 宿主 `dead_code` 处置），`--no-ff` 合入 auto-os `main` 为 `208ffeb`；auto-notes 无产品改动，`codex/os-107` 分支零提交删除。受影响验证集：`host/desktop/src/linux_pkg.rs` 一个文件，冻结提交上 `cargo test -p os-desktop --bin ui-desktop` 45 过 1 败（败项为既有 `entry_migration` 用例，债务在案），`linux_pkg` 过滤 8 项通过；安装机原生构建与重验见 r6 记录。SD-01：规范增量已写入 `docs/specs/release/linux-app-launch.md` §2，`supersedes_spec_components` 记该文件，无新规范组件，`touched_goals` 为空。交付报告 [docs/reports/plan-107.md](../../reports/plan-107.md)，独立复审 [docs/reviews/plan-107.md](../../reviews/plan-107.md)。
+
+**清理。** `.wt/os-107/` 组内八个工作树（`auto-os`、`auto-notes`、`auto-ui`、`auto-lang`、`auto-web`、`auto-down`、`auto-todo`、`auto-man`）逐一 `wt-guard.ps1` 输出 clean 后移除，组目录删除；证据已折叠为本节及 r6 记录的摘要，`D:/autostack/plan-artifacts/plan-107/`（含 14 GB 交叉构建 target）整体删除；`.retention/policy.json` 无本案 scope 与持有项，无需刷新。auto-lang 排期 `v06-m3-m35-execution.md` 与 `v06-m3-delivery-roadmap.md` 指向归档路径。未推送远端。
 
 ## 10. 待澄清事项
 
