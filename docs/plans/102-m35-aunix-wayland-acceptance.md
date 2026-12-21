@@ -297,6 +297,17 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
 - **T-06 应用级恢复（`h4-app-recovery.log` SHA-256 `07ef32bddb80aa05f30ce26620a7241a6c9f946656a9be8e944a9d6de1e4c9ee`）**：在 OS-100 r02 guest pair 上依次选 A → B → A，每步用 `m35-session` 启动 counter（independent），分别验证 ELF `40786096...`/`e9002534...`/`40786096...` 且 `Counter: 0`；bad-B 截断与 ELF 末字节翻转拒绝见 selector 级 `recovery-A-B-A2`。
 - **仍缺/受阻（r03 末状态）**：V-09 x86-64 产物（1390/1391/1397/1398/1403/1405）来宾仍无；B08-A 已交叉构建 x86-64 `libautoterm_core.so`（`27d971c9...`）并在来宾跑过 `linux_pty` 7/7、`pty_lifecycle` 1/1、`engine_ffi_integration` 5/5 与 `verify_term_031.py` V-01～V-03，**未闭**的消费者端到端（AutoTerm/Config 安装包、V-04、缺库拒收转译、22 导出加载路径）仍待；B09-A 已做设备/libmpv/渲染器清点，产品联动播放与缩放指针命中未做，且 H3 闭包不含 libmpv；B07-A/S5b-A 仅 Counter/Notes 最小包。**VMware 控制台仍为 cosmic-greeter 锁屏**（`cosmic-greeter-483.lock` 在，greeter 进程在），V-02/V-03 现场真窗与物理鼠标/方向键未执行；SSH 无 uinput/ydotool/evdev 权限（仅 `zwp_virtual_keyboard_manager_v1` 文本）。**T-02 保持开放。**
 
-## 10. 待澄清事项
+### 2026-12-21 · work · r04 · T-03/V-03 现场真窗（用户解锁 VMware 控制台后人工操作）
+
+材料区 `D:/autostack/plan-artifacts/plan-102/auto-os/r04/`（`manual-summary.md` SHA-256 `c6e73eb5...`；控制台截图 `console-max.png`、`desktop-before.png`）。
+
+- **会话**：用户于 09:43 解锁 visus 的 COSMIC 会话；`cosmic-greeter-483.lock` 消失，`loginctl` State=active LockedHint=no，VMware 控制台显示桌面与 cosmic-term，`/sys/class/drm/card0-Virtual-1/dpms`=On。
+- **方式**：Agent 逐轮以 `m35-session` 在隔离 HOME/XDG 启动安装态窗口（A/B/A），用户经 VMware 控制台以**真实鼠标与键盘**操作并回报观察（不再由 Agent 自动点击/截图）。
+- **A → B → 恢复 A（UI-275 三轮，Aunix-x64-Wayland 独立窗）**：
+  - A 代（ELF `40786096...`）：点 `+` 0→1；`↑` 1→2；`↓` 2→1；`Home`→0；`+`×2→2、Reset→0；Solarized/切换明暗/Auto 配色切换且计数不变；× 关闭后进程退出。
+  - B 代（ELF `e9002534...`）：`+` 0→2；`↑`→3；`↓`→2；`Home`→0；`+`×2→4、Reset→0；主题抽屉切换同 A；× 关闭正常。
+  - 恢复 A（ELF `40786096...`）：与 A 相同步骤全通过；× 关闭后无残留。
+  - 三轮后 `ps` 无 `autonix-counter`/`rqhost` 残留；V-03 现场通过（此前 r03 的 SSH 预检不计现场）。
+- **边界**：本轮只做 independent 单实例 + 真实指针/键；RQ、双实例、宿主机失联与 Notes 现场另轮。## 10. 待澄清事项
 
 来宾会话不可用交环境负责人安排，真实包或恢复条件缺失交来源负责人补齐。继续其他独立检查。阻塞项保留待验，不以超时、SSH 正常或其他平台通过替代。
