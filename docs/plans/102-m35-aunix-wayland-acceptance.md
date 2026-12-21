@@ -168,7 +168,7 @@ T-02 建独立版本行，T-05/06 在 OS-100 H3 最小预装环境核入口和�
  - [ ] T-04 · work（部分：r04 现场 RQ 双实例独立计数、宿主失联 exit、新宿主重连均通过；共享窗口/UI-167 未闭） · 接 T-02 和 UI-277 的影响判断，按适用范围做双实例、RQ 和共享窗口。V-04，AC-02。
  - [ ] T-05 · work（部分：r04 现场 Counter/Notes independent+rq 实际开窗，Notes 中文存读重开通过；H4 八格 menu/CLI 现场均通过） · 接 T-02 及 OS-100 H3，独立比对包装后真实加载和八个入口观察。V-05，AC-03。
  - [ ] T-06 · work（部分：r04 现场 A→坏B→A→有效B→A 通过并已出 H4 草案材料；待 OS-100 修菜单后复核） · 接 T-05，验证坏件、切换中断、成功与恢复，核旧数据，形成 H4 草案。V-06，AC-03。
-- [ ] T-07 · work（部分：r06 已出 Launcher/Explorer x86-64 设施包并在 stock Aunix 实开首帧；业务动作、H3 安装入口/H4 与 Video 未闭） · 接 T-02 与分批产品输入，按 OS-101、S5b 清单复核，不必等 T-06。V-07，AC-04。
+- [ ] T-07 · work（部分：r06 已出 Launcher/Explorer x86-64 设施包并在 stock Aunix 实开首帧；r07 已完成 B09-A libmpv/媒体/缩放/设备回落实测（WAYLAND 探针与 libmpv 测试租），业务动作、H3 安装入口/H4、指针命中与 Video 未闭） · 接 T-02 与分批产品输入，按 OS-101、S5b 清单复核，不必等 T-06。V-07，AC-04。
 - [ ] T-08 · work · 接 T-03～07 及 W4 冻结版本，补齐 V-09 各来源并重验变化项，列首次失败、修复、实际数与排除。V-08、09，AC-04。
 - [ ] T-09 · work · 接 T-08，复算 H4、x64 非图形清单、W4 对照表与回退，抽换键和冷启动检查。V-05～09，AC-03、04。
 - [ ] T-10 · review · 接全部 work，逐项独立核 AC-01～04、九组用例及原始观察，记录版本、遗漏、首败和结论。AC-05。
@@ -368,6 +368,24 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
   - Explorer：隔离 HOME 启动，`mapped_libwayland_client=true`，MCP 首帧 0.31s，快照含工具栏“搜索当前目录…”“下载任务/收藏/预览/新建文件夹/新建文件”与侧栏“快速访问/此电脑”；日志仅 HUD 降级提示（`sticky` 不支持，非错误）；无 panic，无残留。
 - **B07-A / S5b-A 结论（r06）**：首发 **auto-term / os-config / launcher / explorer** 的 x86-64 A2R 设施包均产出并在 stock Aunix 实开首帧（term/config 见 r05）。**未闭 / 范围**：(1) 两款新包只做了 **首帧 + 首窗**，尚未在真窗执行 Launcher 搜索/键盘启动/焦点或 Explorer 文件读写、中文目录、权限拒绝、删除/恢复等业务动作；(2) 没有 H3 正式安装入口/菜单与 H4 覆盖（当前为消费者包级运行，未加入 `pair/` 选择器）；(3) Launcher 首帧落在 **standalone mock registry**（`auto run` 式独立入口），不是 H3 注册表/Host 注入形态，真实桌面注入路径未验；(4) Explorer 的 `back.api`/auto-get 托管服务未开，`render: vue + api: vm` 下文件列表为空/演示态，真业务依赖 auto-get 服务与 B06 对话框；(5) `030-video-player` 未构建（延后按 OS-101 C01 口径）。B07-A 与 S5b-A 保持未通过。
 - **W4 键草案**：4 条 `027-file-manager`/`028-launcher` 键（CLI 预检入口与缺件拒绝、Wayland 核真实产品与服务适用性）证据更新为 r06 包 + 首帧，状态仍 `受阻`（业务动作与安装入口未验）。
+
+### 2026-12-21 · work · r07 · B09-A 媒体/缩放/设备（主机交叉构建 + 来宾 stock Aunix Wayland 非图形）
+
+材料区 `D:/autostack/plan-artifacts/plan-102/auto-os/r07-b09/`（来宾 `/home/visus/plan-artifacts/plan-102/auto-os/r07-b09/`）。Spark 反馈后接手：路线图 v4 注明 `libmpv` 已装、B09-A 待完成 Wayland 播放/缩放命中/设备标识终签。**非 Spark seal**。
+
+- **来源与测试件**：`auto-ui f68ca88e4`（master，含 `d056b46a7` UI-286 Spark 收口：`mpv-native` 单特性门控/sample 兼容/设备缩放字形栅格化；`46ff3192` B09-W 修复）。Rust 1.98 + Zig 0.15.1 交叉 `x86_64-unknown-linux-gnu.2.42`（`build_tests.sh`）：
+  - `mpv_engine` sha256 `4674cfb5...`（103,955,536 B）、`mpv_contract` `f82acfc9...`（104,256,744 B）、`plan286_scale_media_lifecycle` `2d05eee4...`（175,300,296 B）、`plan286_scale_window` `e4634955...`（192,808,416 B）。
+  - 样本 `sample8.webm` 142,073 B `2065cdbf...`（来宾 `mpv 0.41.0` 以 `av://lavfi:testsrc=duration=8` + `sine` 生成，含视频与音频轨）。
+  - 来宾 libmpv：`~/.nix-profile/lib/libmpv.so.2.5.0` `6566e17e...`（client API 2.5，`ctypes` 实测）；**H3 A/B 闭包与 `/run/current-system/sw` 仍无 `libmpv`**，属用户 profile 安装（与 Spark 反馈一致）。
+- **来宾 stock Aunix libmpv 测试（`verify/r07-libmpv-tests.log` SHA-256 `0bbd9bec...`，非图形，隔离环境变量，未改系统）**：
+  - `mpv_engine`（`AUTO_MPV_LIB` + `AUTO_SPIKE_VIDEO`）**11/11**（2.20s，0 SKIP）：含库解析序/缺库报错不 panic/LC_NUMERIC C/真实 render context 生命周期/SW 渲染缓冲写入/色彩协商探针。
+  - `mpv_contract`（同 env）**15/15**（16.82s，0 SKIP）：真实播放推进 `TimeUpdate`、seek 落点 `3.20s → 3.20s`（时长 8.01s）、暂停保持、音量/静音/倍速设定、`LoadedMetadata` 仅一次、EOF `Ended`、坏源 `MediaError`（错误码 -13）、`audio_output_is_delegated_to_mpv`：`current-ao=pipewire`、`codec=opus`、`out-params 48000Hz mono floatp`（ES1371/CT2518 sink 可见）。
+  - `plan286_scale_media_lifecycle`（`env -u AUTO_MPV_LIB`，验证无库降级）**5/5**（0.63s，0 SKIP）：5 例含两档缩放逻辑坐标/命中、媒体 12 拍/暂停/切源、坏源/重开、设备分辨率 6 中文字形 2× 栅格化、`NoLibrary` 缺失引擎可处理；**带 `AUTO_MPV_LIB` 时缺库负例按设计 panic（预期，不计失败）**。
+- **Wayland 真窗探针（`verify/wl-*.json`，来宾 `wayland-1` 会话，隔离 HOME）**：
+  - tiny-skia（`wl-tiny-skia*.json`，各 4.0～4.2s）：`scale_factor=1.5`、`adapter_name=tiny-skia`、`adapter_backend=software`、`adapter_device_type=Cpu`、`frames_published 98–101`、`redraws=1`（`window::frames()` 订阅在本 Iced 版本仅首帧触发，属探针口径；Spark 侧同样按订阅计数）、`clicks=0`（未注入指针）、`elapsed_ms 4021–4183`、无 panic。
+  - wgpu（`wl-wgpu*.json`）：`adapter_name=llvmpipe (LLVM 21.1.8, 256 bits)`、`adapter_backend=Vulkan`、`adapter_device_type=Cpu`、`scale_factor=1.5`、`frames_published 98–102`、`redraws=1`、`clicks=0`；即软件 Vulkan（lavapipe）回退，GPU 为 `vmwgfx`/`15AD:0405`（PCI 无硬件 Vulkan）。
+- **设备清单（`verify/r07-devices.log` SHA-256 `7c8c8b74...`）**：GPU `/dev/dri/card0`+`renderD128`，`DRIVER=vmwgfx`，`PCI_ID=15AD:0405`（VMware SVGA II，无硬件 Vulkan，回退 llvmpipe/tiny-skia）；音频 `ES1371/ES1373 CT2518` 设备/ sink / source（`wpctl status`，alsa），`/dev/snd/controlC0,pcmC0D0p,c`；会话 `State=active LockedHint=no`（`cosmic-greeter-483.lock` 仍存在，未据此断言控制台已解锁，现场计为未验）；无残留进程。
+- **B09-A 结论（r07）**：**媒体引擎与图形设备链路已取得 x86-64 实测**——同版 libmpv 2.5 装载、播放/暂停/seek/音量/EOF/坏源/pipewire 音频输出全通过；缩放/媒体生命周期（含设备分辨率中文字形栅格化、无库降级）通过；Wayland 真窗两档后端实际回落到软件渲染（tiny-skia 与 wgpu llvmpipe/lavapipe），设备标识与软件回退已实证。**未闭 / 范围**：(1) **真实指针命中**与两档缩放现场交互（UI-261 B06 场次，控制台锁屏未签）；(2) B09-A 的「Wayland 独立窗及 RQ 的设备与软件回退标识、缩放输入」中 **RQ 窗内媒体/缩放现场核验**未执行（探针为独立窗，`clicks=0`，无 RQ 媒体窗）；(3) `libmpv` 位于用户 profile 而非 H3 闭包，安装态闭包仍缺（Spark 称已装，H3/系统路径未见）；(4) `mpv_engine`/`mpv_contract` 为测试入口实测，非 AutoTerm/Video 产品 A2R 窗口端到端解码；(5) `plan286_scale_window` 的 `redraws=1` 计数口径低于 Spark 报告的 14–466，仅作窗口/缩放/回退存在证据。**B09-A 保持未通过；对应 W4 键不升级。**
 
 ## 10. 待澄清事项
 
