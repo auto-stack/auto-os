@@ -109,7 +109,7 @@ results describe its actual features and maturity.
 | Jade Garden (`jade-garden`) | Knowledge base, notes, and knowledge work | [auto-down](https://github.com/auto-stack/auto-down), `jade-garden/front/auto/` |
 | AutoTerm (`auto-term`) | Desktop terminal with an in-process terminal engine | [auto-term](https://github.com/auto-stack/auto-term), `app/` |
 | AutoScape (`auto-scape`) | Native browser for Auto apps and AutoWeb documents | [auto-scape](https://github.com/auto-stack/auto-scape), submodule `apps/auto-scape/` |
-| JadeEdit (`jade-edit`) | AutoDown document editor | [jade-edit](https://github.com/auto-stack/jade-edit) |
+| AutoJade (`jade-edit`) | AutoDown document editor | [auto-jade](https://github.com/auto-stack/auto-jade) |
 | Launcher (`028-launcher`) | Desktop application entry point | [apps/auto-launcher](apps/auto-launcher) |
 | System Log (`039-syslog`) | Desktop host system log viewer | [apps/auto-syslog](apps/auto-syslog) |
 | Tetris (`036-tetris`) | Falling-block game | [apps/auto-tetris](apps/auto-tetris) |

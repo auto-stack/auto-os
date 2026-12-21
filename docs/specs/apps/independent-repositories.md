@@ -157,7 +157,7 @@ python scripts/verify-app-links.py 核对固定 SHA、manifest、端口、依赖
 - **外部兄弟仓（3 项）**：
   - `auto-musk`（`../auto-musk/front/ace`，`launch: ace`，`main @ df232ca`）——独立 `front/ace/` 包，保持原 Vue 树零改动。
   - `jade-garden`（`../auto-down/jade-garden/front/ace`，`launch: ace`，`master @ 5b2dd60`）——独立 `front/ace/` 包，保持 `front/auto/` Vue 树零改动。
-  - `jade-edit`（`../jade-edit`，`launch: ace`，`main @ a21b381`）。
+  - `jade-edit`（`../auto-jade`，`launch: ace`，`main @ a21b381`）。
 - **退役（1 项）**：`auto-kanban`（`B-A01` / `PLAN-092`）已自 `apps.manifest` / `.gitmodules` 移除并由 `013-todo` 承接，历史仓 `D:/autostack/auto-kanban` 原样保留。
 - 详见 [ace-desktop-and-app-compatibility.md](../shell/ace-desktop-and-app-compatibility.md) 与 [064-ace-desktop-and-app-migration-batches.md](../../plans/archive/064-ace-desktop-and-app-migration-batches.md)。
 
