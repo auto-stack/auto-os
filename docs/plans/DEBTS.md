@@ -411,6 +411,7 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 - **归属** `auto-launcher`、`auto-explorer` 产品与 OS-102 验收，关联 [OS-102](102-m35-aunix-wayland-acceptance.md) B07-A / S5b-A。
 - **现状** r06 已产出 `autonix-launcher 50366944 B deb560c6...`、`autonix-explorer 51567432 B 5138ecf4...` 的 x86-64 `auto.app/1` 包（ELFX86-64、无 X11 NEEDED），stock Aunix 隔离 HOME 首帧通过；Launcher 为 `standalone mock registry` 入口，Explorer 为无 auto-get 服务的空/演示文件态。尚未进入 H3 `pair/` 与 H4 菜单/安装入口，也未跑业务动作（Launcher 搜索/键盘启动/焦点；Explorer 中文目录、读写、权限拒绝、删除/恢复、auto-get 托管下载）。
+- **r10 现场实测缺陷（2026-12-21）**：(1) `autonix-launcher`（`launcher.log` `8285c9b3…`）表现为独立大窗而非透明悬浮系统级 launcher，打不开对应软件、无 OS 图标；(2) `autonix-explorer`（`explorer.log` `3ef82b2f…`，截图 `explorer-2b.jpg` `d51d1f8e…`）真实列出 `中文测试目录`，但工具栏所有 icon 空白未显示、未见侧栏切换按钮、地址栏缺前导 `/`。
 - **关闭条件** 按 B07-A/OS-101 C04/C06 与 S5b 分批清单，在 H3 正式安装包/入口上实开真窗完成上述业务动作并留现场证据；保留当前首帧收据的版本与摘要。
 
 <a id="os102-b09a-media-rq-residual"></a>
@@ -418,6 +419,6 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 ## OS102-B09A-MEDIA-RQ-RESIDUAL · B09-A 媒体/缩放实测后的残余未验（open）
 
 - **归属** OS-102 / auto-ui B09 验收与 UI-261 B06，关联 [OS-102](102-m35-aunix-wayland-acceptance.md) 与 [UI-286](../..//auto-ui/docs/plans/archive/286-m3-graphics-media-devices.md)。
-- **进展（r07–r08，2026-12-21）** 已在 Aunix x86-64 来宾实测 `mpv_engine` 11/11、`mpv_contract` 15/15（libmpv 2.5.0 `6566e17e...`：播放推进、seek 3.20→3.20s、暂停、音量/倍速、EOF、坏源 -13、`audio_output_is_delegated_to_mpv` → pipewire opus 48kHz mono，ES1371/CT2518）、`plan286_scale_media_lifecycle` 5/5（两档缩放/中文栅格化/无库降级）；Wayland 真窗探针两档后端均为软件（`tiny-skia Cpu`、`wgpu llvmpipe/lavapipe Vulkan Cpu`，GPU `vmwgfx 15AD:0405`，无硬件 Vulkan）。r08 补齐 `rqhost` 隔离探针（`r08-b09-rq/r08-b09-rq.log` SHA-256 `cf52b451…`：`rqhost` 映射 `libwayland-client.so.0.25.0`，`autonix-counter` rq 客户端零 Wayland/EGL/Vulkan/DRI/mpv 映射，`adopt`/`first frame`/`末窗关闭——daemon 退出`/零残留）。
-- **仍缺** (1) 真实指针命中与两档缩放现场交互（VMware 控制台场次，UI-261 B06）；(2) RQ 窗口内媒体播放/缩放输入现场核验（r08 仅 Counter 隔离探针）；(3) `libmpv` 在 `~/.nix-profile` 而非 H3 闭包/系统路径，安装态闭包供应未定；(4) 产品 A2R 窗口（AutoTerm/Video）解码端到端未验；(5) 真窗探针 `redraws=1` 计数口径与 Spark 报告不同，需以合成器/截图或其他计数复核。
+- **进展（r07–r10，2026-12-21）** 已在 Aunix x86-64 来宾实测 `mpv_engine` 11/11、`mpv_contract` 15/15（libmpv 2.5.0 `6566e17e...`：播放推进、seek 3.20→3.20s、暂停、音量/倍速、EOF、坏源 -13、`audio_output_is_delegated_to_mpv` → pipewire opus 48kHz mono，ES1371/CT2518）、`plan286_scale_media_lifecycle` 5/5（两档缩放/中文栅格化/无库降级）；Wayland 真窗探针两档后端均为软件（`tiny-skia Cpu`、`wgpu llvmpipe/lavapipe Vulkan Cpu`，GPU `vmwgfx 15AD:0405`，无硬件 Vulkan）。r08 补齐 `rqhost` 隔离探针（`r08-b09-rq/r08-b09-rq.log` SHA-256 `cf52b451…`：`rqhost` 映射 `libwayland-client.so.0.25.0`，`autonix-counter` rq 客户端零 Wayland/EGL/Vulkan/DRI/mpv 映射，`adopt`/`first frame`/`末窗关闭——daemon 退出`/零残留）。**r10 已闭合原残余 (1) 与 (5)**：已解锁 COSMIC 下 `150%` `wgpu/llvmpipe`（`scale-150-wgpu.json` `8fc77b29…`，`clicks=3`、`redraws=2034`）与 `100%` `tiny-skia`（`scale-100-tiny.json` `0264c90e…`，`clicks=3`、`redraws=731`）均通过真实指针命中。
+- **仍缺** (2) RQ 窗口内媒体播放/缩放输入现场核验（r08 仅 Counter 隔离探针）；(3) `libmpv` 在 `~/.nix-profile` 而非 H3 闭包/系统路径，安装态闭包供应未定；(4) 产品 A2R 窗口（AutoTerm/Video）解码端到端未验。
 - **关闭条件** 在解锁的 COSMIC/VMware 现场按 UI-261/UI-286 完成真实指针命中与 RQ 媒体窗，列出设备/驱动/软件回退标识；明确 `libmpv` 随闭包交付路径；产品 A2R 窗视频加载/暂停/恢复/退出与计数口径一致。

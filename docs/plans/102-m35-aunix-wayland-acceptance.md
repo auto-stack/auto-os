@@ -410,6 +410,16 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
 - **W3b 120 键对账（`r09/reconcile_w3b_r09.py`，`0.0043s`，`7/7` 反控拒绝）**：`r09/w3b-keys-r09.csv` SHA-256 `fac4e4eccabd845f8884cb5e4ae71188a4c739c4c1876351863c49a074e2cba7`，`r09/reconcile.json` SHA-256 `cd596c3c3cd6f618160806d46514784bccd37b6e3fe8a6cf9a4a5df2877528f1`；汇总：**`47 通过 / 50 已批准不适用 / 23 受阻 / 0 失败 / 0 待验`**（`+8` V-09 同源重建、`+2` `auto-man`、`+48` 非首发 24 应用转 `已批准不适用`）。剩余 `23` 项诚实保留 `受阻`：`v09_language_bundle_delta` **17**、`c01_debut_residual` **4**（`027-file-manager`×2、`028-launcher`×2）、`c01_aggregate_debut_pending` **2**（`V-09清单与缺件拒绝`、`受影响真实产品及服务`）。
 - **已解锁控制台待办**：VMware COSMIC 桌面现已解锁（`Virtual-1 2560x1600 Scale 150%`，无锁屏文件）；本次未自动注入点击或提前弹出限时探针窗口，待用户示意后依次执行 `plan286_scale_window` 两档缩放点击、`UI-261` 实时输入/剪贴板/拖放/文件对话框与 `Launcher`/`Explorer` 业务交互。
 
+### 2026-12-21 · work · r10 · 已解锁 COSMIC 现场实测（B09-A 两档缩放真实点击、Launcher/Explorer 实测缺陷与 UI-261 联动）
+
+材料区 `D:/autostack/plan-artifacts/plan-102/auto-os/r10-live/`（来宾同名目录）。
+
+- **1A · `B09-A` 150% 缩放 `wgpu/llvmpipe` 真实点击（`scale-150-wgpu.json` SHA-256 `8fc77b2940f11f738bed2c1c27a9c36945face28337b37f1bbbbdf103009ff65`）**：经 H3 A 代 `m35-session` 启动 `plan286_scale_window`（`PLAN286_HOLD_MS=30000` 自动关闭写 JSON；首次 180s 窗点 × 触发 iced 0.14 默认退出未写 JSON，重跑 30s 自动关闭取证），`adapter_name="llvmpipe (LLVM 21.1.8, 256 bits)"`、`adapter_backend="Vulkan"`、`adapter_device_type="Cpu"`、`scale_factor=1.5`、`redraws=2034`、`frames_published=736`、**`clicks=3`**、`elapsed_ms=30188`。
+- **1B · `B09-A` 100% 缩放 `tiny-skia` 真实点击（`scale-100-tiny.json` SHA-256 `0264c90eff80282dd7935f4cfa73d244b187c4b7ed8873f0ba1c9e42f993e132`）**：`cosmic-randr` 临时切 `Virtual-1` 至 `Scale: 100%`（测后已恢复 **`Scale: 150%`**），`adapter_name="tiny-skia"`、`adapter_backend="software"`、`adapter_device_type="Cpu"`、`scale_factor=1`、`redraws=731`、`frames_published=1467`、**`clicks=3`**、`elapsed_ms=60189`。**至此 `B09-A` 两档缩放真实指针命中与 `redraws` 口径差异闭合**（RQ 媒体窗、`libmpv` H3 闭包供应与 Video A2R 端到端仍开放）。
+- **2A · `autonix-launcher` 现场观察（`launcher.log` SHA-256 `8285c9b376a1993c4f7bb1e6044c93f80c5da4760bc61f42d457cf1ff5b3a251`）**：独立大窗启动（非透明悬浮系统级 launcher），standalone mock 注册表打不开对应软件、无 OS 图标；无 panic、无残留。对应 2 条 `028-launcher` C01 键诚实保持 `受阻`。
+- **2B · `autonix-explorer` 现场观察（`explorer.log` SHA-256 `3ef82b2f15de6703b52d9a0d8baa1b29744d913e9b37de0f3001e828c544d7e9`，截图 `explorer-2b.jpg` SHA-256 `d51d1f8eeffbe6346e47bf3e424e4b7559031586c3ff7bcbc976ab97ac01699d`）**：真实列出隔离 HOME 中的 **`中文测试目录`（4.0 KB）**，但存在明显现场 UI 缺陷：① **工具栏所有 icon 均空白未显示**；② **未见侧栏切换按钮/图标**；③ 地址栏缺前导 `/`；无 panic、无残留。对应 2 条 `027-file-manager` C01 键诚实保持 `受阻`。
+- **联动 `UI-261`（B06）已归档（`7/7`，`auto-ui@19329408b`）**：同轮在已解锁 COSMIC 上通过 `fcitx5` 中文 IME、双输入焦点隔离、纯 Wayland 剪贴板读写、`rfd`/portal 打开/保存/取消对话框；W3b 120 键计数不变（**`47 通过 / 50 已批准不适用 / 23 受阻 / 0 失败`**）。
+
 ## 10. 待澄清事项
 
 来宾会话不可用交环境负责人安排，真实包或恢复条件缺失交来源负责人补齐。继续其他独立检查。阻塞项保留待验，不以超时、SSH 正常或其他平台通过替代。
