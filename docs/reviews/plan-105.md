@@ -21,3 +21,11 @@
 | `F-03` | medium | `plan-artifacts/plan-105/auto-os/r6-term/` 缺失 `linux_pty`/`pty_lifecycle` 与 live `$SHELL` 回落探测原始日志文件 | 补跑并落盘 `linux-pty-lifecycle.log` 与 `shell-fallback-pty.log` |
 | `F-04` | medium | `docs/reports/plan-105.md` 存在断链（`UI-278`）、过时 r2 陈述（§3、§4、§6）及与 r2 分工冲突的回执说明 | 修复链接并同步 §3/§4/§6 至 r6/r7 与 revision-2 规则 |
 | `F-05` | low | `r6-term/linux-tests.log` 为 superseded 未配环境变量运行；`105-m35-spark-apps-acceptance.md` §§4 存在预归档链接；`031-paint` 未显式测 OS 只读写入失败；`plan-105.md` §1 需注明 r2 基线 | 标注 `linux-tests.log`、更新归档链接、注明 r2/r5 基线，`031-paint` 同步降为 `未验` 以保持口径一致 |
+
+## Round 2 · `pass`（2026-12-21）
+
+- **复审范围**：`review_scope: final`（聚焦复审，独立只读代理 `ffb774e4-6226-4f5b-9252-d0b9749540f2`）
+- **被审提交**：`reviewed_commit: 134224b73a9dae564edfde037b8950de9c269b98`（`codex/os-105` / `main`，工作区与子模块/`auto-down` 干净）
+- **裁定**：**`pass`**（`AC-01`..`AC-04`、`SD-01` 全过；`F-01`..`F-05` 全部闭环）
+- **实测**：`test_m35_spark_ledger.py` 7/7（`0.076s`）、`test_m35_linux_inventory.py` 9/9（`2.830s`）、`m35_spark_ledger.py check` 退出 0（`0.03s`，`29/28/146/113`，`已验 48 / 失败 6 / 阻塞 1 / 未验 91`，`source_deltas: ['auto-term']`）；`r6-term/linux-pty-lifecycle.log`（7/7 `0.50s` + 1/1 `0.02s`）与 `shell-fallback-pty.log`（5 项全落盘）核验通过；三份文档 0 断链、0 陈旧计数。
+- **下一步**：交 `T-06`（merge/closeout，`AC-05`）：记录终审结论、按用户 A1/A2 裁定（不推送远端）完成归档与专树清理。

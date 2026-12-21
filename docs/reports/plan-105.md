@@ -1,8 +1,8 @@
 # PLAN-105 · M3.5 S5b · Spark 首发验证与后续应用分批对账
 
-[计划](../plans/105-m35-spark-apps-acceptance.md) · 阶段结果 r7（2026-12-21，`execution_done` 4/6；已按用户 A1 裁定完成 21 入口四批次 `tests/ace_acceptance.py` Spark 实跑与具名回交，台账绑定 `auto-os@09a90ca`）。
+[计划](../plans/archive/105-m35-spark-apps-acceptance.md) · [独立终审](../reviews/plan-105.md)（Round 2 **`pass`**） · **已归档（6/6，`archived`）**（2026-12-21；按用户 A1/A2 裁定在 Spark 已验范围内收口，不推送远端；台账绑定 `auto-os@09a90ca`）。
 
-本案只记录 **Spark 开发机（ARM64、X11）** 的结果。x64 命令行、Windows 原生和 x64 Wayland 四列不由本案签收，分别由 [OS-102](../plans/102-m35-aunix-wayland-acceptance.md) 和 [UI-278](../../../auto-ui/docs/plans/archive/278-m35-windows-ui-desktop-acceptance.md) 在各自采用版本上复验。机器可读台账为 [plan-105-spark-ledger.json](plan-105-spark-ledger.json)，由 `scripts/m35_spark_ledger.py check` 对照重建清单校验；台账绑定清单的登记、pin 与场景，不绑定本机来源状态。
+本案只记录 **Spark 开发机（ARM64、X11）** 的结果。x64 命令行、Windows 原生和 x64 Wayland 四列不由本案签收，分别由 [OS-102](../plans/archive/102-m35-aunix-wayland-acceptance.md) 和 [UI-278](../../../auto-ui/docs/plans/archive/278-m35-windows-ui-desktop-acceptance.md) 在各自采用版本上复验。机器可读台账为 [plan-105-spark-ledger.json](plan-105-spark-ledger.json)，由 `scripts/m35_spark_ledger.py check` 对照重建清单校验；台账绑定清单的登记、pin 与场景，不绑定本机来源状态。
 
 ## 1. 来源、入口与依赖（V-01）
 
@@ -134,7 +134,7 @@ r2 V-01 初次核对基于 AutoOS `050f4388f30a6c1f34707b20d107221c54195fc9`；r
 | 平台 | 候选版本 | 与 Spark 的来源差额 | 状态 |
 |---|---|---|---|
 | Spark ARM64 X11 | 上表采用提交 | — | 首发已收编（§2）；21 入口四批次行为实跑见 §3.1（r7） |
-| Aunix x64 命令行 / Wayland | [OS-102](../plans/102-m35-aunix-wayland-acceptance.md) 执行中 1/11 | `B08-A` r2 已通（`auto-term@485e7fa` + `auto-ui@dacbe4d7d`），V-09 1040/1041/1398/1403/1405 通过，H4 A-badB-A-validB-A 演练通过；W3b 键草案 **30 通过 / 90 受阻** | 现场推进中 |
+| Aunix x64 命令行 / Wayland | [OS-102](../plans/archive/102-m35-aunix-wayland-acceptance.md) 执行中 1/11 | `B08-A` r2 已通（`auto-term@485e7fa` + `auto-ui@dacbe4d7d`），V-09 1040/1041/1398/1403/1405 通过，H4 A-badB-A-validB-A 演练通过；W3b 键草案 **30 通过 / 90 受阻** | 现场推进中 |
 | Windows 原生 | [1401](../../../auto-lang/docs/plans/1401-m35-windows-milestone-signoff.md) / [UI-278](../../../auto-ui/docs/plans/archive/278-m35-windows-ui-desktop-acceptance.md) | `1399`（W1）、`1400`（W2）、`UI-278`（W3a，含 T-11 桌面外壳修复）**均已归档**；`1401`（W4）**12/12 外部阻断清零**（94 通过 / 1 已批准不适用 / 0 失败 / 179 待验） | 分线收口中 |
 | Spark ARM64 来宾（`S5b-K`） | [OS-103](../plans/archive/103-m35-aunix-arm64-kvm-feasibility.md) 环境基准 | 见下 §4.1 | **未验 / blocked**（多应用打包与 VT8 登录未授） |
 

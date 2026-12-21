@@ -143,7 +143,7 @@ T-02 建独立版本行，T-05/06 在 OS-100 H3 最小预装环境核入口和�
 | B07-A | [Man-009 · B07](../../../../auto-man/docs/plans/009-m3-public-av-a2r-rq.md) | P-02/P-03 的 x86-64 正路径。OS-102 先按 H3 最小包核 AV 工程与 A2R 安装包各两窗。OS-106 核包、菜单与发行记录，OS-107 在安装机复测 Counter 计数、双实例、断连和重开。 |
 | B08-A | [Term-030 · B08](../../../../auto-term/docs/plans/archived/030-m3-shared-linux-pty.md) | 同版 x86-64 libautoterm_core.so 核加载路径、哈希与 22 个导出，跑 linux_pty、pty_lifecycle、autoterm-engine-ffi-tests，AutoTerm 与 Config 实开 PTY、交互、断连、缺库拒绝、回收，父进程核 exit 37。 |
 | B09-A | [UI-286 · B09](../../../../auto-ui/docs/plans/archive/286-m3-graphics-media-devices.md) | UI-261 核 COSMIC 两档缩放下的真实指针命中与焦点，OS-102 核 Wayland 独立窗及 RQ 的设备与软件回退标识、缩放输入、视频和音频设备、libmpv 实际装载、暂停恢复与退出。缺设备须列明。 |
-| S5b-A | [OS-105 · S5b](../105-m35-spark-apps-acceptance.md) | 按同一清单验证 Aunix x86-64 应用、包、菜单、服务、交互、失败与恢复。首发五款与后续 23 款分批，逐项说明平台适用性。 |
+| S5b-A | [OS-105 · S5b](105-m35-spark-apps-acceptance.md) | 按同一清单验证 Aunix x86-64 应用、包、菜单、服务、交互、失败与恢复。首发五款与后续 23 款分批，逐项说明平台适用性。 |
 
 记录来源提交、工具和包、系统/架构、预期、实际、失败重放及负责人。移交时状态为待核，已有同版证据核实后可复用。原始分母、排除依据和未执行项单列。缺件、零执行、其他架构通过均不能抵扣。
 

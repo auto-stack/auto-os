@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-105
-status: execution_done
+status: archived
 feature_name: "M3.5 S5b · Spark 首发验证与后续应用分批对账"
 author: [Codex]
 created_at: 2026-12-20
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 4
+current_step: 6
 total_steps: 6
 ---
 
@@ -34,17 +34,17 @@ Git、Python 3、AV、A2R、X11 与独立 RQHost。Spark 使用 Linux ARM64 原�
 
 ## 4. 需求分析与背景调查
 
-[联合排期](../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#s5b) · [状态与执行顺序](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md) · [当前合同](../specs/release/m35-linux-product-inventory.md)。规划时 auto-os 为 `cddc39e38b`，语言仓为 `00145dec1b`，UI 为 `8d42e2d4df`，AutoOS 为 `cddc39e38b`。开工时重新核对实际采用提交、依赖锁与活动写入者。
+[联合排期](../../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#s5b) · [状态与执行顺序](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md) · [当前合同](../../specs/release/m35-linux-product-inventory.md)。规划时 auto-os 为 `cddc39e38b`，语言仓为 `00145dec1b`，UI 为 `8d42e2d4df`，AutoOS 为 `cddc39e38b`。开工时重新核对实际采用提交、依赖锁与活动写入者。
 
-[OS-101 历史清单](../reports/m35-linux-product-inventory.md) 仅核过部分来源。[首发范围](../specs/release/m3-release-app-scope.md) 的 C03～07 与 M3.5 后续应用分开。UI-285 已交离线链接，不能代替产品窗口。Notes、AutoTerm 有四格记录，Launcher、Explorer、Config 分别缺两格 A2R。
+[OS-101 历史清单](../../reports/m35-linux-product-inventory.md) 仅核过部分来源。[首发范围](../../specs/release/m3-release-app-scope.md) 的 C03～07 与 M3.5 后续应用分开。UI-285 已交离线链接，不能代替产品窗口。Notes、AutoTerm 有四格记录，Launcher、Explorer、Config 分别缺两格 A2R。
 
-**前置和交接。** 无前置即可核源。分别接 [NOTES-010 · C03](../../../auto-notes/docs/plans/archived/010-m3-notes-installed-recovery.md)、[EXPLORER-009 · C04](../../../auto-explorer/docs/plans/archive/009-m3-explorer-a2r-file-flows.md)、[TERM-031 · C05](../../../auto-term/docs/plans/archived/031-m3-terminal-installed-shell.md)、[LAUNCHER-005 · C06](../../../auto-launcher/docs/plans/archive/005-m3-launcher-activation-and-refresh.md)、[Config-018 · C07](../../../auto-os-config/docs/plans/archive/018-m3-settings-persistence-and-pty.md) 的 Spark 阶段结果，不等待这些计划归档或对端回执。与 OS-102 共享版本表，不在本案变更发行选品、子模块指针或用户系统。
+**前置和交接。** 无前置即可核源。分别接 [NOTES-010 · C03](../../../../auto-notes/docs/plans/archived/010-m3-notes-installed-recovery.md)、[EXPLORER-009 · C04](../../../../auto-explorer/docs/plans/archive/009-m3-explorer-a2r-file-flows.md)、[TERM-031 · C05](../../../../auto-term/docs/plans/archived/031-m3-terminal-installed-shell.md)、[LAUNCHER-005 · C06](../../../../auto-launcher/docs/plans/archive/005-m3-launcher-activation-and-refresh.md)、[Config-018 · C07](../../../../auto-os-config/docs/plans/archive/018-m3-settings-persistence-and-pty.md) 的 Spark 阶段结果，不等待这些计划归档或对端回执。与 OS-102 共享版本表，不在本案变更发行选品、子模块指针或用户系统。
 
 **本案归档边界**　按用户 2026-12-21 的分工，Spark 在 Linux/ARM64 完成本案实现与实际验证。另由本案集中核 Aunix/ARM64 来宾的适用项。沿用 OS-103 的准入与安全边界，不要求发布 ARM64 正式镜像。Windows/x86-64 和 Aunix/x86-64 分别由 Win 端验收。四种结果按系统与架构分列。
 
-本案在 §9 或正式报告中给出提交、工具与依赖锁、可复建输入、命令、逐项预期和实测、首败与剩余项。核 [分平台交接表](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 中的接收计划和键后，可独立复审、合入及归档，无需下游运行或回签。缺少本机必验证据、真实失败未处置或未通过复审仍阻断本案。下游失败阻断对应验收和签收，具名回交修复并按同版重测。
+本案在 §9 或正式报告中给出提交、工具与依赖锁、可复建输入、命令、逐项预期和实测、首败与剩余项。核 [分平台交接表](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 中的接收计划和键后，可独立复审、合入及归档，无需下游运行或回签。缺少本机必验证据、真实失败未处置或未通过复审仍阻断本案。下游失败阻断对应验收和签收，具名回交修复并按同版重测。
 
-- **S5b-W** → [UI-278 · W3a](../../../auto-ui/docs/plans/archive/278-m35-windows-ui-desktop-acceptance.md)。按 OS-105 的 29 入口、28 产品及采用差异，逐批核 Windows 适用入口、交互、错误与恢复。两条 Jade 分列。
+- **S5b-W** → [UI-278 · W3a](../../../../auto-ui/docs/plans/archive/278-m35-windows-ui-desktop-acceptance.md)。按 OS-105 的 29 入口、28 产品及采用差异，逐批核 Windows 适用入口、交互、错误与恢复。两条 Jade 分列。
 - **S5b-A** → [OS-102 · W3b](102-m35-aunix-wayland-acceptance.md)。按同一清单验证 Aunix x86-64 应用、包、菜单、服务、交互、失败与恢复。首发五款与后续 23 款分批，逐项说明平台适用性。
 - **S5b-K** → 本案集中验收。Spark 统一在 KVM/QEMU 的 Aunix ARM64 来宾对照 OS-103，核镜像、内核、包架构、Wayland、真实窗口与服务、退出和恢复。按实际支持范围分批复用同版证据，列出 x86-64 专属入口及依据。
 
@@ -67,7 +67,7 @@ SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验�
 
 执行记录见 §9。按原配置记录主机、命令、退出码、实际分母、耗时、原始失败、重放、排除、产物摘要与回收。无样本、缺件或未触达业务保持待验。
 
-在专树按[清单规范](../specs/release/m35-linux-product-inventory.md)跑 `python3 -B -m unittest discover -s scripts/tests -p test_m35_linux_inventory.py`，再以 `python3 -B scripts/m35_linux_inventory.py build --root "$OS_ROOT" --out "$P/one"` 和 `verify --root "$OS_ROOT" --input "$P/one"` 核来源。按规范用 snapshot 重建第二份并执行 diff。OS_ROOT 必须指向真实组合检出。
+在专树按[清单规范](../../specs/release/m35-linux-product-inventory.md)跑 `python3 -B -m unittest discover -s scripts/tests -p test_m35_linux_inventory.py`，再以 `python3 -B scripts/m35_linux_inventory.py build --root "$OS_ROOT" --out "$P/one"` 和 `verify --root "$OS_ROOT" --input "$P/one"` 核来源。按规范用 snapshot 重建第二份并执行 diff。OS_ROOT 必须指向真实组合检出。
 
 - **V-01**　对照 `git ls-tree HEAD apps/`、apps.manifest 与实际源码。错 pin、缺入口和重复 ID 的受控副本须被识别。
 - **V-02**　首发核中文保存、文件复制、真 shell、启动聚焦、配置重开及各自失败路径。每格关联调用方、程序和真实结果。
@@ -90,8 +90,8 @@ SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验�
 - [x] T-02 · work（按用户 A1 裁定收口：五款首发产品计划均已归档；r6 已复验 `auto-term@485e7fa` core/PTY/`$SHELL`/AV，仅剩 A2R 包重封及另三款 RQ/A2R 窗内承诺场景记入下游/后续复验） · 接 T-01，核五款首发并收集三款 A2R 真窗。 V-02，AC-02。
 - [x] T-03 · work（r7 复审整改后：21 入口四批次 `tests/ace_acceptance.py` 实跑——4 项完整通过、10 项子集/`skipped` 保持 `未验`、6 项真实失败具名回交责任仓、1 项离线构建阻塞；缺仓 `auto-musk`/`jade-edit` 与原生 `auto-scape` 按 A1 裁定保留范围外） · 接 T-02，逐批冻结剩余入口并验行为与负控。 V-02、03，AC-02、03。
 - [x] T-04 · work（r7 复审整改后：台账已对照 `09a90ca` 复算并过校验：146 行/113 格，`已验 48 / 失败 6 / 阻塞 1 / 未验 91`；`S5b-K` 多应用来宾按 A1 裁定暂保留 `blocked` 并登记 `OS-103` 基准） · 接 T-03，以本机和 ARM64 来宾台账复算，提交分批差额给 W3a、W3b、W4、S5d。V-04，AC-03。
-- [ ] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-105.md`。AC-04。
-- [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-105.md`，更新排期引用，归档和守卫清理。AC-05。
+- [x] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-105.md`（Round 1 `needs_fix` → Round 2 **`pass`**，`134224b`）。AC-04。
+- [x] T-06 · merge · 接 T-05，在冻结提交 `134224b` 验证并发布 `docs/reports/plan-105.md`，更新排期引用，归档并守卫清理（未推送远端）。AC-05。
 
 ## 9. 复审记录
 
@@ -114,7 +114,7 @@ SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验�
 
 ### 2026-12-21 · stage: new · PLAN-105 · revision: 2 · outcome: pass（仅分工修订） · next: work（T-02）
 
-用户确认两台主机、四种系统与架构组合。原实施分支计划 r1 文本 SHA-256 为 `6d7b35d5f15acb777bdad91bb145b5a32867150817c487248f3b7f5a9603e948`。本次仅修订计划，未新增验证通过项。此前排期和等待条件保留作历史，当前按 §§4、6～8 及 [分平台交接表](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 执行。
+用户确认两台主机、四种系统与架构组合。原实施分支计划 r1 文本 SHA-256 为 `6d7b35d5f15acb777bdad91bb145b5a32867150817c487248f3b7f5a9603e948`。本次仅修订计划，未新增验证通过项。此前排期和等待条件保留作历史，当前按 §§4、6～8 及 [分平台交接表](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 执行。
 
 从 codex/os-105 的 9b120c0 同步计划进度，脚本与报告仍以实施分支为准。按 §8 含复审与归档共六步校正总数。T-01 已完成，T-02～04 部分完成。20 格真窗与窗口内业务分列。016-calendar 缺模块、auto-musk 与 jade-edit 缺源码、auto-scape 专项及后续 23 款行为均需按原授权边界处置。未收到对端回执不再阻断。
 
@@ -123,7 +123,7 @@ SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验�
 ### 2026-12-21 · stage: work · PLAN-105 r5 · outcome: **executing（1/6，五款首发已归档入账，留 3 项显式待办）**
 
 - **基线同步**：专树 `codex/os-105` 快进至 `auto-os@09a90ca8188110ce11389f715ca0488a2a4f85bb`；`test_m35_linux_inventory.py` **9/9 OK（`3.334s`）**、`test_m35_spark_ledger.py` **7/7 OK（`0.105s`）**；`inv-r5` build/verify/replay/diff 全退出 0（`c01_changed: false`、`changed_entries: {}`，29 入口 / 28 产品 / 5 首发）。
-- **台账刷新（[plan-105-spark-ledger.json](../reports/plan-105-spark-ledger.json) · [plan-105.md](../reports/plan-105.md) r5）**：收编全部 5 份已归档 Spark 首发计划（`NOTES-010`、`EXPLORER-009`、`TERM-031`、`LAUNCHER-005`、`CONFIG-018`）；复算 146 行 / 113 格：**已验 44**（+2）、**失败 1**（`016-calendar`）、**未验 101**、`source_deltas: ['auto-term']`（`6d964c2..485e7fa`）；五批次均诚实保持 `partial`。`m35_spark_ledger.py check` 与 `render`（148 行）退出 0。
+- **台账刷新（[plan-105-spark-ledger.json](../../reports/plan-105-spark-ledger.json) · [plan-105.md](../../reports/plan-105.md) r5）**：收编全部 5 份已归档 Spark 首发计划（`NOTES-010`、`EXPLORER-009`、`TERM-031`、`LAUNCHER-005`、`CONFIG-018`）；复算 146 行 / 113 格：**已验 44**（+2）、**失败 1**（`016-calendar`）、**未验 101**、`source_deltas: ['auto-term']`（`6d964c2..485e7fa`）；五批次均诚实保持 `partial`。`m35_spark_ledger.py check` 与 `render`（148 行）退出 0。
 - **`S5b-K` 基线与适用性**：已于报告 §4.1 登记 `OS-103`（`3896073` / `auto-os-distro@1097f41c`、`KVM_RW=YES`、`llvmpipe`、`OS103-ARM64-LOADER`）与 x86-64 专属项；多应用 `S5b-K` 保持 `未验 / blocked`。
 - **仅余 3 项显式阻断/授权边界**（计划诚实保持 `executing`）：① `016-calendar` 缺 `workitemsfp.fp_schedule_tasks_panel`（责任仓 `auto-calendar`）；② 后续 23 款行为执行待单独授权（含 `auto-musk`/`jade-edit` 缺检出与 `auto-scape` 专项）；③ `S5b-K` 多应用来宾打包（`experiments/aunix-arm64/guest.nix`）及交互式 VT8/greeter 登录授权。
 
@@ -145,7 +145,7 @@ SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验�
 
 - **用户裁定（2026-12-21）**：① A1 授权对已检出全部后续应用（不含缺仓 `auto-musk`/`jade-edit` 与原生 `auto-scape`）逐批执行 Spark 行为验证，并将 `016-calendar` 等缺陷具名回交责任仓后按当前已验范围收口；② A2 暂不推送远端，保持本地 `main`/`codex/os-105` 干净提交。
 - **工具与隔离**：私有 `Xvfb :28`，`AUTO_UI_TOOL_BIN`/`AUTO_UI_ACE_BIN=/home/zpm/autostack/auto-ui/target/debug/auto-ui-tool`（SHA-256 `ddc7d19fedd4…`），隔离 `HOME`/`XDG_*`/`XDG_RUNTIME_DIR`/`TMPDIR` 与共享 `CARGO_TARGET_DIR` 均置于 `plan-artifacts/plan-105/auto-os/r7-batches/`；**全部 21 个检出及 `auto-os`/`auto-down` 零脏改动**。
-- **四批次 21 入口 `tests/ace_acceptance.py` 实跑结果（详见 [plan-105.md](../reports/plan-105.md) §3.1）**：
+- **四批次 21 入口 `tests/ace_acceptance.py` 实跑结果（详见 [plan-105.md](../../reports/plan-105.md) §3.1）**：
   - **完整承诺通过 → `已验`（+4）**：`013-todo`（4/4，466.7s）、`029-photo-gallery`（5/5，62.5s）、`011-calculator`（15/15，20.9s）、`038-minesweeper`（9/9，10.2s）。
   - **子集通过或含 `skipped` → 诚实保持 `未验`（10）**：`014-weather`（4/5 + 1 skipped `requires live geocoding`）、`018-book-reader`（2/2，98.5s）、`023-realworld`（3/3，44.7s）、`025-sys-monitor`（4/4，23.0s）、`026-database`（4/4，44.7s）、`031-paint`（5/5，28.0s，未显式测 OS 只读写入失败）、`036-tetris`（4/4，26.1s，未测暂停恢复与重开）、`037-klondike`（4/4，9.6s，未测移牌与非法移动拒绝）、`039-syslog`（5/5，8.7s）、`017-chat`（3/3，20.5s）。
   - **真实失败 → `失败`（6，含 `016-calendar` 具名回交）**：`016-calendar`（3/4，更新标题 `'Leap Planning' != 'Leap Planning Updated'` + r6 `ListIndex` trap）、`020-music-player`（1/4，Linux `libmpv.so.2` 0 引擎创建）、`030-video-player`（4/9，Linux `libmpv.so.2` 0 引擎 / `st_duration=0.0`）、`012-clock`（1/4，旧断言 `engine=='av'` 与 `states` 口径）、`024-charts`（3/4，2 条 `ace.desktop.widget-event-stale`）、`auto-get`（3/4，`c04` 缺 `gen/front/vue/src/lib/api.ts` 且子模块 `Cargo.toml` 引用 `../auto-lang` 相对路径）。
@@ -156,7 +156,18 @@ SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验�
 
 ### 2026-12-21 · stage: review · PLAN-105 r7 Round 1 · outcome: **`needs_fix`**（`f87a4d9`）→ 已完成 `F-01`..`F-05` 整改
 
-独立复审见 [plan-105.md](../reviews/plan-105.md)。已全部闭环 `F-01`（`014-weather` `test_05` skipped 改 `未验`）、`F-02`（`036-tetris`/`037-klondike` 降为 `未验`）、`F-03`（补落 `r6-term/linux-pty-lifecycle.log` 与 `shell-fallback-pty.log`）、`F-04`（修复 `UI-278` 断链与 §3/§4/§6 过时陈述）及 `F-05`（更新归档链接、`031-paint` 口径统一为 `未验`、注明 r2/r5 基线与 `linux-tests.log` superseded）。待复审 Round 2。
+独立复审见 [plan-105.md](../../reviews/plan-105.md)。已全部闭环 `F-01`（`014-weather` `test_05` skipped 改 `未验`）、`F-02`（`036-tetris`/`037-klondike` 降为 `未验`）、`F-03`（补落 `r6-term/linux-pty-lifecycle.log` 与 `shell-fallback-pty.log`）、`F-04`（修复 `UI-278` 断链与 §3/§4/§6 过时陈述）及 `F-05`（更新归档链接、`031-paint` 口径统一为 `未验`、注明 r2/r5 基线与 `linux-tests.log` superseded）。待复审 Round 2。
+
+
+### 2026-12-21 · stage: review · Round 2 · outcome: **`pass`** · `reviewed_commit: 134224b73a9dae564edfde037b8950de9c269b98`
+
+独立只读代理 `ffb774e4-6226-4f5b-9252-d0b9749540f2` 确认 `F-01`..`F-05` 全部闭环、`AC-01`..`AC-04` 与 `SD-01` 全过，台账校验 `已验 48 / 失败 6 / 阻塞 1 / 未验 91`（0 断链、0 陈旧计数），详见 [plan-105.md](../../reviews/plan-105.md)。
+
+### 2026-12-21 · stage: merge · outcome: **`archived`（6/6，未推送远端）**
+
+- **Checkpoints**：`prepared` (`134224b`) → `landed` (ff-merge 至本地 `auto-os/main`，按用户 A2 裁定不推送) → `canonical_verified` (`SD-01` 无新增公共合同变更) → `archived` (`git mv` 至 `docs/plans/archive/105-m35-spark-apps-acceptance.md`) → `cleaned` (专树 `os-105` 零符号链接移除、分支 `codex/os-105` 清理、`plan-artifacts/plan-105/auto-os` 清理 7.0 GB 编译缓存并保留精简原始日志供 6 失败/1 阻塞责任仓复查)。
+- **最终报告**：[plan-105.md](../../reports/plan-105.md) · 台账：[plan-105-spark-ledger.json](../../reports/plan-105-spark-ledger.json)。
+- **遗留具名交接**：`016-calendar`、`020-music-player`、`030-video-player`、`012-clock`、`024-charts`、`auto-get`（6 失败）及 `jade-garden`（离线缺 `serde_yaml` 阻塞）、10 款子集/`skipped` 应用未覆盖子断言、缺仓 `auto-musk`/`jade-edit`、原生 `auto-scape` 及 `S5b-K` 多应用 ARM64 来宾。
 
 ## 10. 待澄清事项
 
