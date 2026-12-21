@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-105
-status: executing
+status: execution_done
 feature_name: "M3.5 S5b · Spark 首发验证与后续应用分批对账"
 author: [Codex]
 created_at: 2026-12-20
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 1
+current_step: 4
 total_steps: 6
 ---
 
@@ -87,9 +87,9 @@ SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验�
 获准后使用独立专树 `~/.codex/worktrees/os-105/auto-os`，分支 `codex/os-105`。主检出仅做计划簿记。材料登记到 `~/autostack/plan-artifacts/plan-105/auto-os/`，按机器和轮次隔离，原始日志不入库。禁止在树内建链接，清理前按仓规做归属与守卫检查。
 
 - [x] T-01 · work · 核 §4 前置，重建清单和采用差异，分配产品责任。 V-01，AC-01。
-- [ ] T-02 · work（部分：五款首发产品计划均已归档；r6 已复验 `auto-term@485e7fa` core/PTY/`$SHELL`/AV，仅剩 A2R 重封及另三款 RQ/A2R 窗内承诺场景待验） · 接 T-01，核五款首发并收集三款 A2R 真窗。 V-02，AC-02。
-- [ ] T-03 · work（部分：21 入口探针 20 通过、1 失败；r6 已查明 `016-calendar` 补齐 `workitemsfp` 后后端构建成功但运行期 `Trap { kind: ListIndex }`；各批次行为未验） · 接 T-02，逐批冻结剩余入口并验行为与负控。 V-02、03，AC-02、03。
-- [ ] T-04 · work（部分：r6 台账已对照 `09a90ca` 复算并过校验；`S5b-K` 多应用来宾验证待授权与打包） · 接 T-03，以本机和 ARM64 来宾台账复算，提交分批差额给 W3a、W3b、W4、S5d。V-04，AC-03。
+- [x] T-02 · work（按用户 A1 裁定收口：五款首发产品计划均已归档；r6 已复验 `auto-term@485e7fa` core/PTY/`$SHELL`/AV，仅剩 A2R 包重封及另三款 RQ/A2R 窗内承诺场景记入下游/后续复验） · 接 T-01，核五款首发并收集三款 A2R 真窗。 V-02，AC-02。
+- [x] T-03 · work（r7 完成已检出全部 21 入口四批次 `tests/ace_acceptance.py` 实跑：8 项完整承诺通过、6 项子集通过保持 `未验`、6 项真实失败具名回交责任仓、1 项离线构建阻塞；缺仓 `auto-musk`/`jade-edit` 与原生 `auto-scape` 按 A1 裁定保留范围外） · 接 T-02，逐批冻结剩余入口并验行为与负控。 V-02、03，AC-02、03。
+- [x] T-04 · work（r7 台账已对照 `09a90ca` 复算并过校验：146 行/113 格，`已验 52 / 失败 6 / 阻塞 1 / 未验 87`；`S5b-K` 多应用来宾按 A1 裁定暂保留 `blocked` 并登记 `OS-103` 基准） · 接 T-03，以本机和 ARM64 来宾台账复算，提交分批差额给 W3a、W3b、W4、S5d。V-04，AC-03。
 - [ ] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-105.md`。AC-04。
 - [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-105.md`，更新排期引用，归档和守卫清理。AC-05。
 
@@ -140,6 +140,19 @@ SD-01 · 沿用 `docs/specs/release/m35-linux-product-inventory.md`，本案验�
   - 暴露真实运行期失败：`VM_SESSION_FATAL: ace node desktop app lane: widget entry d___age_p_hidden_session_entry_58 did not succeed: Trap { kind: ListIndex, span: Some(SpanInfo { func: 2, start: 163, end: 196 }) }`（`rc=1`，`63.98s`，无窗口）。台账 `016-calendar` 维持 `失败`，`stages.build` 升为 `已验`，失败原因更新为真实陷阱。
 - **台账一致性清理**：清除 `027-file-manager a2r/independent` 与 `028-launcher av/independent` 两条 `已验` 行上 r5 遗留的陈旧 `reason` 字符串。
 - **仍余 3 项显式阻断/授权边界**（计划诚实保持 `executing`）：① `016-calendar` 运行期 `Trap { kind: ListIndex }`（责任仓 `auto-calendar` / `auto-ui` ACE）；② 后续 23 款行为执行待单独授权（含 `auto-musk`/`jade-edit` 本机缺检出、`auto-scape` 原生进程专项）；③ `S5b-K` 多应用来宾打包（`plan-artifacts/plan-103` 36 GiB 私有工具集已按归档策略清理、`auto-os-distro` 本机不在盘、`guest.nix` 要求交互式 VT8 设密）。
+
+### 2026-12-21 · stage: work · PLAN-105 r7 · outcome: **execution_done（4/6，21 入口四批次行为实跑入账，按用户 A1 裁定移交 review）**
+
+- **用户裁定（2026-12-21）**：① A1 授权对已检出全部后续应用（不含缺仓 `auto-musk`/`jade-edit` 与原生 `auto-scape`）逐批执行 Spark 行为验证，并将 `016-calendar` 等缺陷具名回交责任仓后按当前已验范围收口；② A2 暂不推送远端，保持本地 `main`/`codex/os-105` 干净提交。
+- **工具与隔离**：私有 `Xvfb :28`，`AUTO_UI_TOOL_BIN`/`AUTO_UI_ACE_BIN=/home/zpm/autostack/auto-ui/target/debug/auto-ui-tool`（SHA-256 `ddc7d19fedd4…`），隔离 `HOME`/`XDG_*`/`XDG_RUNTIME_DIR`/`TMPDIR` 与共享 `CARGO_TARGET_DIR` 均置于 `plan-artifacts/plan-105/auto-os/r7-batches/`；**全部 21 个检出及 `auto-os`/`auto-down` 零脏改动**。
+- **四批次 21 入口 `tests/ace_acceptance.py` 实跑结果（详见 [plan-105.md](../reports/plan-105.md) §3.1）**：
+  - **完整承诺通过 → `已验`（+8）**：`013-todo`（4/4，466.7s）、`029-photo-gallery`（5/5，62.5s）、`031-paint`（5/5，28.0s）、`011-calculator`（15/15，20.9s）、`014-weather`（5/5，19.9s）、`036-tetris`（4/4，26.1s）、`037-klondike`（4/4，9.6s）、`038-minesweeper`（9/9，10.2s）。
+  - **子集通过 → 诚实保持 `未验`（6）**：`018-book-reader`（2/2，98.5s）、`023-realworld`（3/3，44.7s）、`025-sys-monitor`（4/4，23.0s）、`026-database`（4/4，44.7s）、`039-syslog`（5/5，8.7s）、`017-chat`（3/3，20.5s）。
+  - **真实失败 → `失败`（6，含 `016-calendar` 具名回交）**：`016-calendar`（3/4，更新标题 `'Leap Planning' != 'Leap Planning Updated'` + r6 `ListIndex` trap）、`020-music-player`（1/4，Linux `libmpv.so.2` 0 引擎创建）、`030-video-player`（4/9，Linux `libmpv.so.2` 0 引擎 / `st_duration=0.0`）、`012-clock`（1/4，旧断言 `engine=='av'` 与 `states` 口径）、`024-charts`（3/4，2 条 `ace.desktop.widget-event-stale`）、`auto-get`（3/4，`c04` 缺 `gen/front/vue/src/lib/api.ts` 且子模块 `Cargo.toml` 引用 `../auto-lang` 相对路径）。
+  - **离线构建阻塞 → `阻塞`（1）**：`jade-garden`（`jade-garden-back` `--offline` 缺 crates 缓存 `serde_yaml`）。
+- **台账校验（`os_revision: 09a90ca8188110ce11389f715ca0488a2a4f85bb`）**：146 行 / 113 格，**`已验 52 / 失败 6 / 阻塞 1 / 未验 87`**，`source_deltas: ['auto-term']`；`test_m35_spark_ledger.py` **7/7 OK（0.107s）**，`m35_spark_ledger.py check` 与 `render`（148 行）退出 0。
+- **保留的外部/后续边界**：① 缺仓 `auto-musk`、`jade-edit` 与原生专项 `auto-scape`；② `S5b-K` 多应用 ARM64 KVM 来宾（待 `plan-103` 工具集重建、`auto-os-distro` 与 VT8 交互设密）；③ 上述 6 项失败与 1 项阻塞已具名回交责任仓；④ 不推送远端。
+- `next: review`（T-05，AC-04）。
 
 ## 10. 待澄清事项
 
