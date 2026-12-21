@@ -261,11 +261,11 @@ W4 不代签外仓结果，也不以 Windows 语言侧结果抵扣本案。
   - Windows 主机端缺 `D:/autostack/auto-os-distro` 检出，`auto-os` `Cargo.lock`（`W3a-278-F04` rc 101）与 `OS102-APP-LINKS`（`verify-app-links.py` rc 1）仍未闭。
 - **进度**：`V-03`/`V-04` 与 H4（`T-05`/`T-06`）待解锁交互式 COSMIC 控制台与缺失交付件。**`T-02` 保持开放（`1/11`）。**
 
-### 2026-12-21 · work · r03 · T-02 续：来宾解锁后 H3 独立复算、16 入口实启动与行为抽验
+### 2026-12-21 · work · r03 · T-02 续：SSH 下 H3 独立复算、16 入口启动与行为抽验（会话仍为 greeter，非现场真窗）
 
 材料区 Windows `D:/autostack/plan-artifacts/plan-102/auto-os/r03/` 与来宾 `$HOME/plan-artifacts/plan-102/auto-os/r03/`（`summary.md` SHA-256 `a450c190a04772e7181a8bd5fdd4855d0471c1868bff84ebbd550acbe55698a1`）。
 
-- **会话状态**：`loginctl show-session 483` 为 `Type=wayland Active=yes State=active LockedHint=no`（r02 记录的锁屏已解除；残存 `cosmic-greeter-483.lock` 文件不再作为锁屏判据）。`/lib64/ld-linux-x86-64.so.2` → nix-ld。
+- **会话状态**：`loginctl show-session 483` 报 `Type=wayland Active=yes State=active LockedHint=no`，但 2026-12-21 08:14 的 VMware 控制台截图（`console-on.png` SHA-256 `d0913b12...`）显示 **cosmic-greeter 登录界面仍在**，`cosmic-greeter-483.lock` 残存，`ps` 有 `cosmic-greeter`。故该会话不是可交互的已解锁桌面；r02 的“锁屏”判定仍成立，本轮 r03 全部检查只在 SSH 下执行，不能计作 V-02/V-03 的现场真窗。`/lib64/ld-linux-x86-64.so.2` → nix-ld。
 - **H3 独立复算（主机侧）**：以 `scripts/check_m35_h3_matrix.py --h3 ../plan-artifacts/plan-100/auto-os-distro/r02/h3 --h3-sha256 f72ab585... --h2 .../h3/pair --h2-sha256 174f022d... --replay-log .../matrix.log --controls` 复核，`verified 16 B05 entries and replay`，8 个变异反控（A/B 各 omit/duplicate/replace-key/wrong-generation）全部拒绝，rc=0。
 - **guest readelf/ELF/闭包（`readelf-wx-audit.log` SHA-256 `3727e8c5b056ce4c2c405b014672be2c866e01c296d8314a11ea1d51327a2dc4`）**：`ui-desktop`、`autonix-counter`（A/B）、`autonix-notes` 均 ELF64 x86-64 DYN，interp `/lib64/ld-linux-x86-64.so.2`，NEEDED `libssl.so.3 libcrypto.so.3 libm.so.6 libc.so.6 ld-linux-x86-64.so.2`，无 RPATH/RUNPATH，闭包各 30 路径，SHA-256 与 H3 一致。
 - **B05 `--verify-only` 16/16**：A/B × counter/notes × independent/rq 全部 `verified` rc=0 且不 spawn。
