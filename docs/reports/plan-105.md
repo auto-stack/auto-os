@@ -1,6 +1,6 @@
 # PLAN-105 · M3.5 S5b · Spark 首发验证与后续应用分批对账
 
-[计划](../plans/105-m35-spark-apps-acceptance.md) · 阶段结果 r7（2026-12-21，`execution_done` 4/6；已按用户 A1 裁定完成 21 入口四批次 `tests/ace_acceptance.py` Spark 实跑与具名回交，台账绑定 `auto-os@09a90ca`）。
+[计划](../plans/archive/105-m35-spark-apps-acceptance.md) · [独立终审](../reviews/plan-105.md)（Round 2 **`pass`**） · **已归档（6/6，`archived`）**（2026-12-21；按用户 A1/A2 裁定在 Spark 已验范围内收口，不推送远端；台账绑定 `auto-os@09a90ca`）。
 
 本案只记录 **Spark 开发机（ARM64、X11）** 的结果。x64 命令行、Windows 原生和 x64 Wayland 四列不由本案签收，分别由 [OS-102](../plans/102-m35-aunix-wayland-acceptance.md) 和 [UI-278](../../../auto-ui/docs/plans/archive/278-m35-windows-ui-desktop-acceptance.md) 在各自采用版本上复验。机器可读台账为 [plan-105-spark-ledger.json](plan-105-spark-ledger.json)，由 `scripts/m35_spark_ledger.py check` 对照重建清单校验；台账绑定清单的登记、pin 与场景，不绑定本机来源状态。
 
