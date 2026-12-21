@@ -396,3 +396,19 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **复现** 来宾 stock Aunix 启动 `r05-b08a/pkgs/os-config/bin/autonix-os-config` + `auto-os-config-back-server`（9 模块含 autoterm，`registry.rs` 声明 `view: autoterm_page`）。快照含 AutoTerm 侧栏文本，但经 MCP `autoui_action press` 侧栏节点（`vnode_5206199591269546002` / `vnode_4646730659010561686`）返回 `status: ok, delivery: sent=1 delivered=0`，`sidebar.store.active_id` 仍 `desktop`（同样按 `浅色` 按钮 `delivered=0`、`dark_mode` 未变）。未能进入 `autoterm_page`，`mapped_libautoterm_core=false`，未产生 PTY（`r05-b08a/audit/audit-config-pty-receipt.json`）。`auto-os-config-back-server` 无 `/api/term*` 端点（仅 `auto/src/back/api.at` 有 `termSpawn..termIsExited` 走 `Term.engine_*`）。
 - **关闭条件** 在 stock Aunix（现场或可靠交互注入）从 Config 真实点击 AutoTerm 模块进入终端页并 New Session，确认实际库映射 `libautoterm_core.so`、PTY 子进程及 fd0、交互输入、Ctrl+C、退出 37 与释放回收；若 `autoui_action press` 在 A2R 构建仍 `delivered=0`，由 AutoUI 维护者单独定位该注入面并保留复现。
 - **关闭证据（2026-12-21）**：`auto-ui dacbe4d7d` 修 `json!` 动态值字段保持（`id` 不再被启发式转 i32）。r2 `autonix-os-config 59c1845d...` 经 MCP press 侧栏 `vnode_4646730659010561686` → `active_id=autoterm`/`active_view_name=autoterm_page` → New Session → `term_handle=1`、PTY bash、`B08A_CFG=42`、`24 80`、`30 100`、Ctrl+C、`exit 37`、Close/重开/回收全过（`r05-b08a/r2-latest/b08a-stock-e2e-receipt.json 2ca363ac...` check_5）；缺库例 check_6 亦过。
+
+<a id="os102-a2r-dynamic-list-arith"></a>
+
+## OS102-A2R-DYNAMIC-LIST-ARITH · A2R 发射对 `__at_idx` 参数内强转误判致 Explorer 编译失败（closed 2026-12-21，auto-ui f68ca88e4）
+
+- **归属** auto-ui 编译器 `crates/auto-ui-compiler/src/ui_gen/rust.rs`，关联 [OS-102](102-m35-aunix-wayland-acceptance.md)。
+- **复现** auto-ui `d613af878`（含 Plan 030 `bc918b217`/`2533efae5`）发射 `auto-explorer b88dcdd` 后 `cargo build --release --target x86_64-unknown-linux-gnu` 报 11 错：3 处 `bytes + __at_idx(&(self.d_size), (i) as i64)` 的 `serde_json::Value + int`（E0277），8 处 `(__at_idx(&(self.d_isdir), (ix) as i64))` 的 `Value as i64`（E0605）。根因是 `ends_with(" as i64)")` 守卫把索引参数内强转当成表达式外层强转，跳过 `__at_num` 包裹。基线 `fc1a1622` 发射同一源码可正常生成 `__at_num(&(__at_idx(...)))`。
+- **修复与验证** 新增 `is_outer_int_cast` 剥离平衡外层括号后再判断是否外层强转，替换三处守卫；新增回归测试 `dynamic_list_index_arith_wraps_in_at_num_despite_arg_cast`。`plan039_a2r_gap_codegen_tests` 28/28 通过；用修复后 emitter 重新发射并交叉构建 Explorer（ELF `5138ecf4...`）成功，来宾 stock Aunix 实开首帧（`r06-b07/r06-stock-audit.json de3ebeafa...`）。修复提交 `f68ca88e4` 已合入 auto-ui master 并推送 origin。
+
+<a id="b07a-s5ba-launcher-explorer"></a>
+
+## B07A-S5BA-LAUNCHER-EXPLORER · Launcher/Explorer 仅设施包与首帧、业务动作与安装入口未验（open）
+
+- **归属** `auto-launcher`、`auto-explorer` 产品与 OS-102 验收，关联 [OS-102](102-m35-aunix-wayland-acceptance.md) B07-A / S5b-A。
+- **现状** r06 已产出 `autonix-launcher 50366944 B deb560c6...`、`autonix-explorer 51567432 B 5138ecf4...` 的 x86-64 `auto.app/1` 包（ELFX86-64、无 X11 NEEDED），stock Aunix 隔离 HOME 首帧通过；Launcher 为 `standalone mock registry` 入口，Explorer 为无 auto-get 服务的空/演示文件态。尚未进入 H3 `pair/` 与 H4 菜单/安装入口，也未跑业务动作（Launcher 搜索/键盘启动/焦点；Explorer 中文目录、读写、权限拒绝、删除/恢复、auto-get 托管下载）。
+- **关闭条件** 按 B07-A/OS-101 C04/C06 与 S5b 分批清单，在 H3 正式安装包/入口上实开真窗完成上述业务动作并留现场证据；保留当前首帧收据的版本与摘要。
