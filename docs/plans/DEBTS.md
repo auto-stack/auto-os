@@ -378,17 +378,21 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 <a id="os102-b08a-term-shell"></a>
 
-## OS102-B08A-TERM-SHELL · AutoTerm 缺省 shell 回落 `/bin/bash` 在 Aunix NixOS 失败（open）
+## OS102-B08A-TERM-SHELL · AutoTerm 缺省 shell 回落 `/bin/bash` 在 Aunix NixOS 失败（closed 2026-12-21，auto-term 485e7fa）
 
 - **归属** AutoTerm 引擎默认 shell 解析（`auto-term/crates/autoterm-core/src/ffi.rs` `spawn_session`），关联 [OS-102](102-m35-aunix-wayland-acceptance.md) 与 [Term-030](archive/030-m3-shared-linux-pty.md)。OS-102 r05 审计发现。
 - **复现** 来宾 stock Aunix 无 `/bin/bash`（仅 `/bin/sh` → nix store bash，`SHELL=/run/current-system/sw/bin/bash`）。`autonix-auto-term` 未设 `AUTOTERM_CONFIG` profile 时 `autoterm_engine_spawn_ex("", [], "", 100, 30)` 回落 `/bin/bash`，日志 `[term-engine] spawn "/bin/bash" 失败 ... ENOENT`，`pty_children_count=0`（`r05-b08a/b08a-verify-receipt.json` `check_b_autoterm_positive`）。设 `AUTOTERM_CONFIG` profile 指向 `/run/current-system/sw/bin/bash` 后同包同引擎实开 PTY 通过（`r05-b08a/audit/audit-autoterm-profile-receipt.json`）。
 - **关闭条件** AutoTerm 在未配置 profile 时按受支持平台序解析默认 shell（`$SHELL` 可执行 / `/run/current-system/sw/bin/bash` / PATH 查找，而非硬编码 `/bin/bash`），在同版 stock Aunix 无环境覆盖下实开 PTY 并通过交互、Ctrl+C 与退出 37 验证；保留坏 cwd/缺库拒绝。
 
 
+
+- **关闭证据（2026-12-21）**：`auto-term 485e7fa` 将 Linux 默认 shell 解析改为 `$SHELL`（可执行时）→ `/bin/bash` → `/run/current-system/sw/bin/bash` → `/bin/sh` → `bash`。r2 `libautoterm_core.so` `75aa2f18...` 在 stock Aunix `$SHELL=/run/current-system/sw/bin/bash` 与 `$SHELL` unset 两例均实开 bash PTY（`r05-b08a/r2-latest/b08a-stock-e2e-receipt.json 2ca363ac...` check_2/check_3），`linux_pty` 7/7、`pty_lifecycle` 1/1、`engine_ffi_integration` 5/5 与父进程 `exit 37` 均过。
+
 <a id="os102-b08a-config-term-page"></a>
 
-## OS102-B08A-CONFIG-TERM-PAGE · Config 的 AutoTerm 终端页在 Aunix A2R 未验证可达（open）
+## OS102-B08A-CONFIG-TERM-PAGE · Config 的 AutoTerm 终端页在 Aunix A2R 未验证可达（closed 2026-12-21，auto-ui dacbe4d7d）
 
 - **归属** `auto-os-config` A2R 前端/AutoUI MCP 动作投递，关联 [OS-102](102-m35-aunix-wayland-acceptance.md) 与 [Config-018](archive/018-m3-settings-persistence-and-pty.md)。OS-102 r05 审计发现。
 - **复现** 来宾 stock Aunix 启动 `r05-b08a/pkgs/os-config/bin/autonix-os-config` + `auto-os-config-back-server`（9 模块含 autoterm，`registry.rs` 声明 `view: autoterm_page`）。快照含 AutoTerm 侧栏文本，但经 MCP `autoui_action press` 侧栏节点（`vnode_5206199591269546002` / `vnode_4646730659010561686`）返回 `status: ok, delivery: sent=1 delivered=0`，`sidebar.store.active_id` 仍 `desktop`（同样按 `浅色` 按钮 `delivered=0`、`dark_mode` 未变）。未能进入 `autoterm_page`，`mapped_libautoterm_core=false`，未产生 PTY（`r05-b08a/audit/audit-config-pty-receipt.json`）。`auto-os-config-back-server` 无 `/api/term*` 端点（仅 `auto/src/back/api.at` 有 `termSpawn..termIsExited` 走 `Term.engine_*`）。
 - **关闭条件** 在 stock Aunix（现场或可靠交互注入）从 Config 真实点击 AutoTerm 模块进入终端页并 New Session，确认实际库映射 `libautoterm_core.so`、PTY 子进程及 fd0、交互输入、Ctrl+C、退出 37 与释放回收；若 `autoui_action press` 在 A2R 构建仍 `delivered=0`，由 AutoUI 维护者单独定位该注入面并保留复现。
+- **关闭证据（2026-12-21）**：`auto-ui dacbe4d7d` 修 `json!` 动态值字段保持（`id` 不再被启发式转 i32）。r2 `autonix-os-config 59c1845d...` 经 MCP press 侧栏 `vnode_4646730659010561686` → `active_id=autoterm`/`active_view_name=autoterm_page` → New Session → `term_handle=1`、PTY bash、`B08A_CFG=42`、`24 80`、`30 100`、Ctrl+C、`exit 37`、Close/重开/回收全过（`r05-b08a/r2-latest/b08a-stock-e2e-receipt.json 2ca363ac...` check_5）；缺库例 check_6 亦过。
