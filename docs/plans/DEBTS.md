@@ -699,14 +699,22 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 ## OS109-HANDOFF-OPEN-ITEMS · OS-109 本轮未执行的集中验收交接项（open）
 
 - **归属** [OS-109](109-m3-installed-system-acceptance.md)（J02）与 1419；承接 `OS108-HANDOFF-OS109-OPEN-ITEMS` 的未核部分。
-- **现状** 2026-12-23 同版 `d06-r03` 空盘安装机上已完成的键见计划 §9；本轮**未执行**、保持待验：C04-A（Explorer 205 项逐个比对、同名取消、拒写、符号链接删除保护、受控下载与缺 `AUTO_GET_DAEMON`、指定目录移交、关窗重开与进程清退）；C06-A（二次激活聚焦、空目录与冲突 ID、迟到回执与拒绝不入历史、双用户根重登、卸载后刷新）；C03-A（附件读回、陈旧修订拒写、写失败重试、服务缺失恢复）；C07-A（除首败外的双根/多 Store 隔离、备份与主写故障、系统生效与重启持久化、Config 内 PTY）；B08-A（`linux_pty`/`pty_lifecycle`/`autoterm-engine-ffi-tests` 全套，仅核到同版 `libautoterm_core.so` 随包与 AutoTerm 实开 PTY）；B09-A（两档缩放、视频/音频设备、`libmpv`，仅核到 Counter 两窗口指针命中与键盘）；AV 开发配置运行（目标机无 SDK，须在开发配置机另做）；Explorer/Term/Launcher/设置的 RQ 窗业务。零执行项不得以其他通过项抵扣。
+- **现状** 2026-12-23 同版 `d06-r03` 空盘安装机上已完成的键见计划 §9；本轮**未执行**、保持待验：C04-A（Explorer 205 项逐个比对、同名取消、拒写、符号链接删除保护、受控下载与缺 `AUTO_GET_DAEMON`、指定目录移交、关窗重开与进程清退）；C06-A（二次激活聚焦、空目录与冲突 ID、迟到回执与拒绝不入历史、双用户根重登、卸载后刷新）；C03-A（附件读回、陈旧修订拒写、写失败重试、服务缺失恢复）；C07-A（除首败外的双根/多 Store 隔离、备份与主写故障、系统生效与重启持久化、Config 内 PTY）；B08-A（`linux_pty`/`pty_lifecycle`/`autoterm-engine-ffi-tests` 全套，仅核到同版 `libautoterm_core.so` 随包与 AutoTerm 实开 PTY）；B09-A（两档缩放、视频/音频设备、`libmpv`，仅核到 Counter 两窗口指针命中与键盘）；AV 开发配置运行（目标机无 SDK，须在开发配置机另做）；Explorer/Term/Launcher/设置的 RQ 窗业务；B09-A 的视频设备与 `libmpv`（安装机无可验对象）。**已补做**：B09-A 两档缩放（通过）；C04-A 的符号链接删除保护、同名拒绝、空目录粘贴对照、关窗清退（通过，详见计划 §9）。零执行项不得以其他通过项抵扣。
 - **关闭条件** 上述各项在 `d06-r03` 同版安装机（AV 格在开发配置机）有可复算证据，或由 1419 具名范围裁定并同步交接表。
+
+<a id="os109-explorer-cwd-ignored"></a>
+
+## OS109-EXPLORER-CWD-IGNORED · Explorer 独立窗忽略 `--cwd`（open，待确认契约）
+
+- **归属** auto-explorer（`packages/explorer`），关联 [OS-109](109-m3-installed-system-acceptance.md) §9 交接项补做。
+- **现状** 2026-12-23 `d06-r03` 安装机：`ui-desktop --launch-installed explorer -- --cwd /home/j02test/c04test/dst` 启动的 `autonix-explorer` 命令行带该参数，窗口却落在 `home/j02test`（`c04-42.png`）。同版 Explorer→AutoTerm 的 `--cwd` 目录移交正常，故缺口限于 Explorer 自身对启动参数的处理；是否属承诺行为需 auto-explorer 侧确认契约。
+- **关闭条件** 确认契约：承诺则修复后在同版安装机复验指定目录打开并关闭；不承诺则记录依据后关闭。
 
 <a id="os109-observations"></a>
 
 ## OS109-OBS · OS-109 安装机观察（open，观察）
 
 - **归属** `auto-os-distro` 安装器与 `auto-ui` 宿主窗口标题，关联 [OS-109](109-m3-installed-system-acceptance.md) §9 T-01/T-02。
-- **现状** ①安装器 Unfree software 页显示 “Unfree software Loading failed.”，不影响 Next（Live 联网状态下同样出现）；②经 Launcher→Explorer 链拉起的 **Explorer** 窗口标题也显示「启动器」（`OS108-TERM-TITLE-LAUNCHER` 同源，范围含 Explorer）；③首登向导 Accessibility 页 Screen reader 开关显示为开，但目标态无 `orca` 进程（仅显示层可疑）；④200% 缩放下 1280×800 的 COSMIC 设置窗内容被裁切，Scale 下拉不可达（2026-12-23 B09-A 补做时发现，改 `outputs.ron` 并重登绕过）。
+- **现状** ①安装器 Unfree software 页显示 “Unfree software Loading failed.”，不影响 Next（Live 联网状态下同样出现）；②经 Launcher→Explorer 链拉起的 **Explorer** 窗口标题也显示「启动器」（`OS108-TERM-TITLE-LAUNCHER` 同源，范围含 Explorer）；③首登向导 Accessibility 页 Screen reader 开关显示为开，但目标态无 `orca` 进程（仅显示层可疑）；④200% 缩放下 1280×800 的 COSMIC 设置窗内容被裁切，Scale 下拉不可达（2026-12-23 B09-A 补做时发现，改 `outputs.ron` 并重登绕过）；⑤Explorer 仅选中 1 项时状态栏显示「3 项已选 · 22 B」（含已删除的符号链接），计数口径可疑（2026-12-23 C04-A 补做）。
 - **关闭条件** 逐项确认是否缺陷并在下次镜像/宿主改动时修正、安装机复核；非缺陷则记录依据后关闭。
 
