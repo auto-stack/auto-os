@@ -646,4 +646,4 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **归属** OS-108 / auto-explorer / auto-term / auto-man（软件管理 x86-64），关联 [OS-108](108-m3-release-candidate-freeze.md) 与 [路线图 W4 退出判断](../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-4)。
 - **复现** r02 候选安装机：① Launcher 可启动 Explorer，但 `auto-explorer@b88dcdd` 无"在终端打开/指定目录移交"实现、AutoTerm 无起始目录参数，无法完成「从 Launcher 启动 Explorer，在所选目录打开 AutoTerm 并核对文件结果」；② 镜像内软件管理仅只读 `autonix-software`（`list`/`show`，`writable_install_supported=false`），`auto`/`auto-man-install-ui` ABSENT，Man-007 交付的 `auto-man-install-ui` 仅 Spark ARM64 包，D05-A 的 V-04/05/07/08（用户 profile 安装/更新/卸载、预装只读、同一任务、崩溃重登、重试、旧代数据保护）未执行。
 - **影响** 路线图要求两条流程在 OS-108 冻结前用普通用户完成；无替代场景与审批依据前 AC-02 未满足，T-06 归档暂停（冻结候选 `d06-r02` 与三棵专树合并保留，未归档、未清理）。
-- **关闭条件** 用户裁定：(a) 按路线图补齐 Explorer→AutoTerm 指定目录链与 x86-64 软件管理客户端，重打包/重冻并完成两条流程；或 (b) 批准替代场景/范围调整并记审批依据后重走验收。
+- **关闭条件** 用户裁定（2026-12-22）选 (a)「按路线图补齐后重走冻结」：在 Spark 开新计划补齐 Explorer→AutoTerm 指定目录链与 x86-64 软件管理客户端，重打包/重建 ISO/重装完成两条流程后重走冻结与复审（保留 `d06-r02` 候选、合并代码与 `plan-artifacts/plan-108`；OS-108 保持 executing，T-06 暂停）。
