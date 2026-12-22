@@ -1,0 +1,1338 @@
+{
+  "candidate": {
+    "auto_os_baseline": "66ba2430d4aedd3013ebf8e45fd2d4781c4ab413",
+    "branch": "codex/os-110",
+    "worktree": "~/.codex/worktrees/os-110/auto-os"
+  },
+  "cells": [
+    {
+      "business": {
+        "checks": null,
+        "engine_library_sha256": null,
+        "interrupt": null,
+        "shell_cwd": null,
+        "shell_exe": null,
+        "status": "未验",
+        "stty": null,
+        "stty_after_resize": null
+      },
+      "cleanup": {
+        "closed_by_their_owners": 0,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 1,
+        "unrelated_kept": true
+      },
+      "entry": "015-notes",
+      "exit": {
+        "elapsed_ms": 86188,
+        "forced": false,
+        "kind": "stopped",
+        "rc": -15,
+        "timed_out": false
+      },
+      "first_frame_ms": 82125,
+      "host": null,
+      "identity_sha256": "f70373535a6d8b25247b37d5bff35b8016e6753c1f297602035ac5f96f3c4595",
+      "load": {
+        "client_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "owner_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "package_failure": null
+      },
+      "log_sha256": "85b219ae964bd878e048f6cd2bbf340cb3e5d9f0c72bc225a4ccc197edcbf5ae",
+      "mode": "av-independent",
+      "outcome": "pass",
+      "package": null,
+      "product": {
+        "commit": "d58f3bcb68ef64a5a67a7d0328ef8aee3af5f431",
+        "repo": "auto-notes"
+      },
+      "scenario": "中文编辑保存，拒写保稿，再保存并重启回读",
+      "session_env": {
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "不适用",
+        "emit": "不适用",
+        "exit": "pass",
+        "interact": "未验",
+        "launch": "pass",
+        "load": "pass",
+        "window": "pass"
+      }
+    },
+    {
+      "business": {
+        "checks": null,
+        "engine_library_sha256": null,
+        "interrupt": null,
+        "shell_cwd": null,
+        "shell_exe": null,
+        "status": "未验",
+        "stty": null,
+        "stty_after_resize": null
+      },
+      "cleanup": {
+        "closed_by_their_owners": 2,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 1,
+        "unrelated_kept": true
+      },
+      "entry": "015-notes",
+      "exit": {
+        "elapsed_ms": 86088,
+        "forced": false,
+        "kind": "stopped",
+        "rc": -15,
+        "timed_out": false
+      },
+      "first_frame_ms": 82000,
+      "host": {
+        "adopted": true,
+        "first_frame": true
+      },
+      "identity_sha256": "0cf8820bcb220d6f985566cc468ed33a009b29f8f98c9c0e67b50c75a6c88578",
+      "load": {
+        "client_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "owner_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "package_failure": null
+      },
+      "log_sha256": "8ad0170b05e4b267048cdb091d9f255ed0df68ba90a0a931d9396f6e7277659b",
+      "mode": "av-rq",
+      "outcome": "pass",
+      "package": null,
+      "product": {
+        "commit": "d58f3bcb68ef64a5a67a7d0328ef8aee3af5f431",
+        "repo": "auto-notes"
+      },
+      "scenario": "中文编辑保存，拒写保稿，再保存并重启回读",
+      "session_env": {
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "不适用",
+        "emit": "不适用",
+        "exit": "pass",
+        "interact": "未验",
+        "launch": "pass",
+        "load": "pass",
+        "window": "pass"
+      }
+    },
+    {
+      "business": {
+        "checks": null,
+        "engine_library_sha256": null,
+        "interrupt": null,
+        "shell_cwd": null,
+        "shell_exe": null,
+        "status": "未验",
+        "stty": null,
+        "stty_after_resize": null
+      },
+      "cleanup": {
+        "closed_by_their_owners": 0,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 0,
+        "unrelated_kept": true
+      },
+      "entry": "015-notes",
+      "exit": {
+        "elapsed_ms": 0,
+        "forced": false,
+        "kind": "none",
+        "rc": null,
+        "timed_out": false
+      },
+      "first_frame_ms": null,
+      "host": null,
+      "identity_sha256": "e52d6c1995b81c9b185325042e5cadbc89318d983c1f9b8d6555f6a07d90352e",
+      "load": {
+        "client_sha256": null,
+        "owner_sha256": null,
+        "package_failure": "d `unwrap_or_default` found for reference `&str` in the current scope\n    --> src/main.rs:1609:2635\n     |\n1609 | ... self.draft_tags.iter() { if tg.as_str().unwrap_or_default() != t.as_str() { tl.push(tg.clone()); }; }; let mut tn2 = __auto_wa...\n     |                                             ^^^^^^^^^^^^^^^^^ method not found in `&str`\n\n   Compiling autonix-015-notes v0.1.0 (/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/packages/work/015-notes-d58f3bcb68ef/crate)\nerror: could not compile `autonix-015-notes` (bin \"autonix-015-notes\") due to 5 previous errors; 57 warnings emitted\n"
+      },
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mode": "a2r-independent",
+      "outcome": "fail",
+      "package": null,
+      "product": {
+        "commit": "d58f3bcb68ef64a5a67a7d0328ef8aee3af5f431",
+        "repo": "auto-notes"
+      },
+      "scenario": "中文编辑保存，拒写保稿，再保存并重启回读",
+      "session_env": {
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "fail",
+        "emit": "pass",
+        "exit": "fail",
+        "interact": "未验",
+        "launch": "fail",
+        "load": "fail",
+        "window": "fail"
+      }
+    },
+    {
+      "business": {
+        "checks": null,
+        "engine_library_sha256": null,
+        "interrupt": null,
+        "shell_cwd": null,
+        "shell_exe": null,
+        "status": "未验",
+        "stty": null,
+        "stty_after_resize": null
+      },
+      "cleanup": {
+        "closed_by_their_owners": 0,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 0,
+        "unrelated_kept": true
+      },
+      "entry": "015-notes",
+      "exit": {
+        "elapsed_ms": 0,
+        "forced": false,
+        "kind": "none",
+        "rc": null,
+        "timed_out": false
+      },
+      "first_frame_ms": null,
+      "host": {
+        "adopted": false,
+        "first_frame": false
+      },
+      "identity_sha256": "863003b0a014f072f4e32ca6eba6ec30b95067948155c28643bf44c1e9970678",
+      "load": {
+        "client_sha256": null,
+        "owner_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "package_failure": "d `unwrap_or_default` found for reference `&str` in the current scope\n    --> src/main.rs:1609:2635\n     |\n1609 | ... self.draft_tags.iter() { if tg.as_str().unwrap_or_default() != t.as_str() { tl.push(tg.clone()); }; }; let mut tn2 = __auto_wa...\n     |                                             ^^^^^^^^^^^^^^^^^ method not found in `&str`\n\n   Compiling autonix-015-notes v0.1.0 (/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/packages/work/015-notes-d58f3bcb68ef/crate)\nerror: could not compile `autonix-015-notes` (bin \"autonix-015-notes\") due to 5 previous errors; 57 warnings emitted\n"
+      },
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mode": "a2r-rq",
+      "outcome": "fail",
+      "package": null,
+      "product": {
+        "commit": "d58f3bcb68ef64a5a67a7d0328ef8aee3af5f431",
+        "repo": "auto-notes"
+      },
+      "scenario": "中文编辑保存，拒写保稿，再保存并重启回读",
+      "session_env": {
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "fail",
+        "emit": "pass",
+        "exit": "fail",
+        "interact": "未验",
+        "launch": "fail",
+        "load": "fail",
+        "window": "fail"
+      }
+    },
+    {
+      "business": {
+        "checks": null,
+        "engine_library_sha256": null,
+        "interrupt": null,
+        "shell_cwd": null,
+        "shell_exe": null,
+        "status": "未验",
+        "stty": null,
+        "stty_after_resize": null
+      },
+      "cleanup": {
+        "closed_by_their_owners": 0,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 1,
+        "unrelated_kept": true
+      },
+      "entry": "027-file-manager",
+      "exit": {
+        "elapsed_ms": 19263,
+        "forced": false,
+        "kind": "stopped",
+        "rc": -15,
+        "timed_out": false
+      },
+      "first_frame_ms": 15126,
+      "host": null,
+      "identity_sha256": "698c3c8365e96c923885cc84d5737c669fb480e1226850907c3a73ea12d4eca7",
+      "load": {
+        "client_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "owner_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "package_failure": null
+      },
+      "log_sha256": "2bed28e38565d381de835cc9c65fbe9ce0655abc1cbb9dad283b121ee3788674",
+      "mode": "av-independent",
+      "outcome": "pass",
+      "package": null,
+      "product": {
+        "commit": "c99c24677e06e34b899113e3564ba85c832dabf6",
+        "repo": "auto-explorer"
+      },
+      "scenario": "中文路径复制、打开、冲突及权限拒绝后核原件",
+      "session_env": {
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "不适用",
+        "emit": "不适用",
+        "exit": "pass",
+        "interact": "未验",
+        "launch": "pass",
+        "load": "pass",
+        "window": "pass"
+      }
+    },
+    {
+      "business": {
+        "checks": null,
+        "engine_library_sha256": null,
+        "interrupt": null,
+        "shell_cwd": null,
+        "shell_exe": null,
+        "status": "未验",
+        "stty": null,
+        "stty_after_resize": null
+      },
+      "cleanup": {
+        "closed_by_their_owners": 0,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 2,
+        "unrelated_kept": true
+      },
+      "entry": "027-file-manager",
+      "exit": {
+        "elapsed_ms": 19397,
+        "forced": false,
+        "kind": "stopped",
+        "rc": -15,
+        "timed_out": false
+      },
+      "first_frame_ms": 15303,
+      "host": {
+        "adopted": true,
+        "first_frame": true
+      },
+      "identity_sha256": "d352bfeb5b2c6c48283c85e7da46eedb3f4e7e1b18f1bd05a3c7c50bc9d1613b",
+      "load": {
+        "client_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "owner_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "package_failure": null
+      },
+      "log_sha256": "10f4d9da9dd599ea5b04f95b496e844bc243a1b0a62fc1d54307b67890dd3919",
+      "mode": "av-rq",
+      "outcome": "pass",
+      "package": null,
+      "product": {
+        "commit": "c99c24677e06e34b899113e3564ba85c832dabf6",
+        "repo": "auto-explorer"
+      },
+      "scenario": "中文路径复制、打开、冲突及权限拒绝后核原件",
+      "session_env": {
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "不适用",
+        "emit": "不适用",
+        "exit": "pass",
+        "interact": "未验",
+        "launch": "pass",
+        "load": "pass",
+        "window": "pass"
+      }
+    },
+    {
+      "business": {
+        "checks": null,
+        "engine_library_sha256": null,
+        "interrupt": null,
+        "shell_cwd": null,
+        "shell_exe": null,
+        "status": "未验",
+        "stty": null,
+        "stty_after_resize": null
+      },
+      "cleanup": {
+        "closed_by_their_owners": 0,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 0,
+        "unrelated_kept": true
+      },
+      "entry": "027-file-manager",
+      "exit": {
+        "elapsed_ms": 0,
+        "forced": false,
+        "kind": "none",
+        "rc": null,
+        "timed_out": false
+      },
+      "first_frame_ms": null,
+      "host": null,
+      "identity_sha256": "6dbe940555b5aff9298aaf8fafee69940cdeed2f1ab5cd31d68fce968e346516",
+      "load": {
+        "client_sha256": null,
+        "owner_sha256": null,
+        "package_failure": "        arguments to this function are incorrect\n     |\n     = note: expected reference `&serde_json::Value`\n                found reference `&std::string::String`\nnote: function defined here\n    --> src/main.rs:16:4\n     |\n  16 | fn __at_num(v: &serde_json::Value) -> i32 {\n     |    ^^^^^^^^ ---------------------\n\n   Compiling autonix-027-file-manager v0.1.0 (/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/packages/work/027-file-manager-c99c24677e06/crate)\nerror: could not compile `autonix-027-file-manager` (bin \"autonix-027-file-manager\") due to 3 previous errors; 30 warnings emitted\n"
+      },
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mode": "a2r-independent",
+      "outcome": "fail",
+      "package": null,
+      "product": {
+        "commit": "c99c24677e06e34b899113e3564ba85c832dabf6",
+        "repo": "auto-explorer"
+      },
+      "scenario": "中文路径复制、打开、冲突及权限拒绝后核原件",
+      "session_env": {
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "fail",
+        "emit": "pass",
+        "exit": "fail",
+        "interact": "未验",
+        "launch": "fail",
+        "load": "fail",
+        "window": "fail"
+      }
+    },
+    {
+      "business": {
+        "checks": null,
+        "engine_library_sha256": null,
+        "interrupt": null,
+        "shell_cwd": null,
+        "shell_exe": null,
+        "status": "未验",
+        "stty": null,
+        "stty_after_resize": null
+      },
+      "cleanup": {
+        "closed_by_their_owners": 0,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 0,
+        "unrelated_kept": true
+      },
+      "entry": "027-file-manager",
+      "exit": {
+        "elapsed_ms": 0,
+        "forced": false,
+        "kind": "none",
+        "rc": null,
+        "timed_out": false
+      },
+      "first_frame_ms": null,
+      "host": {
+        "adopted": false,
+        "first_frame": false
+      },
+      "identity_sha256": "66b43a4afa5d332e2dc0c632bb5bded149faef08bc2604bce7334755eb30ca9d",
+      "load": {
+        "client_sha256": null,
+        "owner_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "package_failure": "        arguments to this function are incorrect\n     |\n     = note: expected reference `&serde_json::Value`\n                found reference `&std::string::String`\nnote: function defined here\n    --> src/main.rs:16:4\n     |\n  16 | fn __at_num(v: &serde_json::Value) -> i32 {\n     |    ^^^^^^^^ ---------------------\n\n   Compiling autonix-027-file-manager v0.1.0 (/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/packages/work/027-file-manager-c99c24677e06/crate)\nerror: could not compile `autonix-027-file-manager` (bin \"autonix-027-file-manager\") due to 3 previous errors; 30 warnings emitted\n"
+      },
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mode": "a2r-rq",
+      "outcome": "fail",
+      "package": null,
+      "product": {
+        "commit": "c99c24677e06e34b899113e3564ba85c832dabf6",
+        "repo": "auto-explorer"
+      },
+      "scenario": "中文路径复制、打开、冲突及权限拒绝后核原件",
+      "session_env": {
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "fail",
+        "emit": "pass",
+        "exit": "fail",
+        "interact": "未验",
+        "launch": "fail",
+        "load": "fail",
+        "window": "fail"
+      }
+    },
+    {
+      "business": {
+        "checks": {
+          "ctrl_c_interrupts": true,
+          "default_shell": true,
+          "engine_loaded": true,
+          "exit_status_visible": true,
+          "explicit_cwd": false,
+          "interrupt_command_ran": true,
+          "no_pty_child_left": true,
+          "output_visible": true,
+          "pwd_in_cwd": false,
+          "resize_command_ran": true,
+          "resize_took_effect": true,
+          "shell_exited": true,
+          "typed_command_ran": true
+        },
+        "engine_library_sha256": "d8a187a3d7d2f5f38dd12eef158531db5364fb369507179ef08f253ad9a9ebaa",
+        "interrupt": "INT_RC=130",
+        "shell_cwd": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/sources/auto-term/app/src/front",
+        "shell_exe": "/usr/bin/bash",
+        "status": "失败",
+        "stty": "26 82",
+        "stty_after_resize": "34 99"
+      },
+      "cleanup": {
+        "closed_by_their_owners": 0,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 1,
+        "unrelated_kept": true
+      },
+      "entry": "auto-term",
+      "exit": {
+        "elapsed_ms": 16050,
+        "forced": false,
+        "kind": "stopped",
+        "rc": -15,
+        "timed_out": false
+      },
+      "first_frame_ms": 3473,
+      "host": null,
+      "identity_sha256": "4d5c878c37a3bd2a3be6c733799a6c582bced2285acfacb4064a9551324a90a8",
+      "load": {
+        "client_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "owner_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "package_failure": null
+      },
+      "log_sha256": "e06fec698e0dc21909dfdd059d2a26c2a0225169c531d9228d26c00c0cb69472",
+      "mode": "av-independent",
+      "outcome": "pass",
+      "package": null,
+      "product": {
+        "commit": "c6aeaafaba5a1e6b4a2e751d2464c7a3661c7160",
+        "repo": "auto-term"
+      },
+      "scenario": "输入、缩放、Ctrl+C、非零退出并核进程回收",
+      "session_env": {
+        "AUTOTERM_CWD": "/tmp/os110-final-term-av/中文 目录",
+        "AUTOTERM_ENGINE_DLL": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/packages/auto-term/pkg/lib/libautoterm_core.so",
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang",
+        "AUTO_UI_SCRIPT": ""
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "不适用",
+        "emit": "不适用",
+        "exit": "pass",
+        "interact": "fail",
+        "launch": "pass",
+        "load": "pass",
+        "window": "pass"
+      }
+    },
+    {
+      "business": {
+        "checks": null,
+        "engine_library_sha256": null,
+        "interrupt": null,
+        "shell_cwd": null,
+        "shell_exe": null,
+        "status": "未验",
+        "stty": null,
+        "stty_after_resize": null
+      },
+      "cleanup": {
+        "closed_by_their_owners": 2,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 1,
+        "unrelated_kept": true
+      },
+      "entry": "auto-term",
+      "exit": {
+        "elapsed_ms": 7590,
+        "forced": false,
+        "kind": "stopped",
+        "rc": -15,
+        "timed_out": false
+      },
+      "first_frame_ms": 3522,
+      "host": {
+        "adopted": true,
+        "first_frame": true
+      },
+      "identity_sha256": "b203e8e40ee594e282c6dbf52ef5611006a81f2c30b334878de5001924b6df41",
+      "load": {
+        "client_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "owner_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "package_failure": null
+      },
+      "log_sha256": "0393e54a3a99d1f3b5bcd4c8cc34a668a7cccb517d5b422a82c62438e69734dc",
+      "mode": "av-rq",
+      "outcome": "pass",
+      "package": null,
+      "product": {
+        "commit": "c6aeaafaba5a1e6b4a2e751d2464c7a3661c7160",
+        "repo": "auto-term"
+      },
+      "scenario": "输入、缩放、Ctrl+C、非零退出并核进程回收",
+      "session_env": {
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "不适用",
+        "emit": "不适用",
+        "exit": "pass",
+        "interact": "未验",
+        "launch": "pass",
+        "load": "pass",
+        "window": "pass"
+      }
+    },
+    {
+      "business": {
+        "checks": {
+          "ctrl_c_interrupts": true,
+          "default_shell": true,
+          "engine_loaded": true,
+          "exit_status_visible": true,
+          "explicit_cwd": false,
+          "interrupt_command_ran": true,
+          "no_pty_child_left": true,
+          "output_visible": true,
+          "pwd_in_cwd": false,
+          "resize_command_ran": true,
+          "resize_took_effect": true,
+          "shell_exited": true,
+          "typed_command_ran": true
+        },
+        "engine_library_sha256": "d8a187a3d7d2f5f38dd12eef158531db5364fb369507179ef08f253ad9a9ebaa",
+        "interrupt": "INT_RC=130",
+        "shell_cwd": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/sources",
+        "shell_exe": "/usr/bin/bash",
+        "status": "失败",
+        "stty": "25 82",
+        "stty_after_resize": "33 99"
+      },
+      "cleanup": {
+        "closed_by_their_owners": 0,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 0,
+        "unrelated_kept": true
+      },
+      "entry": "auto-term",
+      "exit": {
+        "elapsed_ms": 18023,
+        "forced": false,
+        "kind": "stopped",
+        "rc": -15,
+        "timed_out": false
+      },
+      "first_frame_ms": 5290,
+      "host": null,
+      "identity_sha256": "e86fc9809b4e101fb8f18f4d8e23c905512b8acce8abc499efc98b16f857e7a2",
+      "load": {
+        "client_sha256": "66df09772eb825fdb02d26a46b95899b007dcff6580cc6c072bbfe1d40d36fa1",
+        "owner_sha256": "66df09772eb825fdb02d26a46b95899b007dcff6580cc6c072bbfe1d40d36fa1",
+        "package_failure": null
+      },
+      "log_sha256": "37fbf26dae9171d2561e72b9a9a092601f0f882138b2c5d5710f636c356f110b",
+      "mode": "a2r-independent",
+      "outcome": "pass",
+      "package": {
+        "elf_sha256": "66df09772eb825fdb02d26a46b95899b007dcff6580cc6c072bbfe1d40d36fa1",
+        "manifest_sha256": "15732789c82a1b34f82658f187f99210edea7d612898c867d1acaa1894985d7c",
+        "release_sha256": "01737b8acfdd2440a82de7ac9044cbb0952b2ca63bc8301fcd85a878293a16f9",
+        "source_sha256": "629ffe73cd1dd653906ff55b0365d4d1c66a269020ff617c38225c324f9a8c1e"
+      },
+      "product": {
+        "commit": "c6aeaafaba5a1e6b4a2e751d2464c7a3661c7160",
+        "repo": "auto-term"
+      },
+      "scenario": "输入、缩放、Ctrl+C、非零退出并核进程回收",
+      "session_env": {
+        "AUTOTERM_CWD": "/tmp/os110-final-term-a2r/中文 目录",
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "pass",
+        "emit": "pass",
+        "exit": "pass",
+        "interact": "fail",
+        "launch": "pass",
+        "load": "pass",
+        "window": "pass"
+      }
+    },
+    {
+      "business": {
+        "checks": {
+          "ctrl_c_interrupts": true,
+          "default_shell": true,
+          "engine_loaded": true,
+          "exit_status_visible": true,
+          "explicit_cwd": false,
+          "interrupt_command_ran": true,
+          "no_pty_child_left": true,
+          "output_visible": true,
+          "pwd_in_cwd": false,
+          "resize_command_ran": true,
+          "resize_took_effect": true,
+          "shell_exited": true,
+          "typed_command_ran": true
+        },
+        "engine_library_sha256": "d8a187a3d7d2f5f38dd12eef158531db5364fb369507179ef08f253ad9a9ebaa",
+        "interrupt": "INT_RC=130",
+        "shell_cwd": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/sources",
+        "shell_exe": "/usr/bin/bash",
+        "status": "失败",
+        "stty": "26 82",
+        "stty_after_resize": "34 99"
+      },
+      "cleanup": {
+        "closed_by_their_owners": 0,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 1,
+        "unrelated_kept": true
+      },
+      "entry": "auto-term",
+      "exit": {
+        "elapsed_ms": 18590,
+        "forced": false,
+        "kind": "stopped",
+        "rc": -15,
+        "timed_out": false
+      },
+      "first_frame_ms": 5531,
+      "host": {
+        "adopted": true,
+        "first_frame": false
+      },
+      "identity_sha256": "bd43981a7fca3197f09bf0abf9c629929fc2dd1d1f03c5422a72f69366e6c830",
+      "load": {
+        "client_sha256": "66df09772eb825fdb02d26a46b95899b007dcff6580cc6c072bbfe1d40d36fa1",
+        "owner_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "package_failure": null
+      },
+      "log_sha256": "f347840e01420d84f4e5104316d4049a6f8dc97d60dce4e25c0dc2bb63d1b5ac",
+      "mode": "a2r-rq",
+      "outcome": "pass",
+      "package": {
+        "elf_sha256": "66df09772eb825fdb02d26a46b95899b007dcff6580cc6c072bbfe1d40d36fa1",
+        "manifest_sha256": "15732789c82a1b34f82658f187f99210edea7d612898c867d1acaa1894985d7c",
+        "release_sha256": "01737b8acfdd2440a82de7ac9044cbb0952b2ca63bc8301fcd85a878293a16f9",
+        "source_sha256": "629ffe73cd1dd653906ff55b0365d4d1c66a269020ff617c38225c324f9a8c1e"
+      },
+      "product": {
+        "commit": "c6aeaafaba5a1e6b4a2e751d2464c7a3661c7160",
+        "repo": "auto-term"
+      },
+      "scenario": "输入、缩放、Ctrl+C、非零退出并核进程回收",
+      "session_env": {
+        "AUTOTERM_CWD": "/tmp/os110-final-term-rq/中文 目录",
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "pass",
+        "emit": "pass",
+        "exit": "pass",
+        "interact": "fail",
+        "launch": "pass",
+        "load": "pass",
+        "window": "pass"
+      }
+    },
+    {
+      "business": {
+        "checks": null,
+        "engine_library_sha256": null,
+        "interrupt": null,
+        "shell_cwd": null,
+        "shell_exe": null,
+        "status": "未验",
+        "stty": null,
+        "stty_after_resize": null
+      },
+      "cleanup": {
+        "closed_by_their_owners": 2,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 1,
+        "unrelated_kept": true
+      },
+      "entry": "028-launcher",
+      "exit": {
+        "elapsed_ms": 8660,
+        "forced": false,
+        "kind": "stopped",
+        "rc": -15,
+        "timed_out": false
+      },
+      "first_frame_ms": 4599,
+      "host": null,
+      "identity_sha256": "3c9a2a56f4e53885e12a6f04f59d991f0a90fbfc66f23f260e6a2a8e5c264cc7",
+      "load": {
+        "client_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "owner_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "package_failure": null
+      },
+      "log_sha256": "1cc1b22e670f000f226d146318656a8e8d008e565c68c5ecdbb9e3864007e9f5",
+      "mode": "av-independent",
+      "outcome": "pass",
+      "package": null,
+      "product": {
+        "commit": "a75bb87ead8e076c1a19fb64013be04097d54d6b",
+        "repo": "auto-launcher"
+      },
+      "scenario": "搜索启动、回车聚焦、坏入口拒绝且无重复进程",
+      "session_env": {
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "不适用",
+        "emit": "不适用",
+        "exit": "pass",
+        "interact": "未验",
+        "launch": "pass",
+        "load": "pass",
+        "window": "pass"
+      }
+    },
+    {
+      "business": {
+        "checks": null,
+        "engine_library_sha256": null,
+        "interrupt": null,
+        "shell_cwd": null,
+        "shell_exe": null,
+        "status": "未验",
+        "stty": null,
+        "stty_after_resize": null
+      },
+      "cleanup": {
+        "closed_by_their_owners": 0,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 1,
+        "unrelated_kept": true
+      },
+      "entry": "028-launcher",
+      "exit": {
+        "elapsed_ms": 8592,
+        "forced": false,
+        "kind": "stopped",
+        "rc": -15,
+        "timed_out": false
+      },
+      "first_frame_ms": 4566,
+      "host": {
+        "adopted": true,
+        "first_frame": true
+      },
+      "identity_sha256": "62de96c3f6d489d833ccb11062ce62aa0b047bd84b8e163cffd617c09d3c2982",
+      "load": {
+        "client_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "owner_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "package_failure": null
+      },
+      "log_sha256": "a03bad9e68a9b5d2e93729bbbdc88e359694158572df13f5d83869c879f5ab30",
+      "mode": "av-rq",
+      "outcome": "pass",
+      "package": null,
+      "product": {
+        "commit": "a75bb87ead8e076c1a19fb64013be04097d54d6b",
+        "repo": "auto-launcher"
+      },
+      "scenario": "搜索启动、回车聚焦、坏入口拒绝且无重复进程",
+      "session_env": {
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "不适用",
+        "emit": "不适用",
+        "exit": "pass",
+        "interact": "未验",
+        "launch": "pass",
+        "load": "pass",
+        "window": "pass"
+      }
+    },
+    {
+      "business": {
+        "checks": null,
+        "engine_library_sha256": null,
+        "interrupt": null,
+        "shell_cwd": null,
+        "shell_exe": null,
+        "status": "未验",
+        "stty": null,
+        "stty_after_resize": null
+      },
+      "cleanup": {
+        "closed_by_their_owners": 0,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 0,
+        "unrelated_kept": true
+      },
+      "entry": "028-launcher",
+      "exit": {
+        "elapsed_ms": 9326,
+        "forced": false,
+        "kind": "stopped",
+        "rc": -15,
+        "timed_out": false
+      },
+      "first_frame_ms": 5278,
+      "host": null,
+      "identity_sha256": "8b5b5bc29c83683fbda7a685b8772d7fa55db105d9e56ea04e532e5b5ab1c013",
+      "load": {
+        "client_sha256": "b1785c7935dde00434578ecff3272dc84869156c3f575de46b0434b8c72e2b98",
+        "owner_sha256": "b1785c7935dde00434578ecff3272dc84869156c3f575de46b0434b8c72e2b98",
+        "package_failure": null
+      },
+      "log_sha256": "62a5121fe5bd6dda631ff38a9c2a546e863de3c0ee58b896c248ae6fe1bde8dc",
+      "mode": "a2r-independent",
+      "outcome": "pass",
+      "package": {
+        "elf_sha256": "b1785c7935dde00434578ecff3272dc84869156c3f575de46b0434b8c72e2b98",
+        "manifest_sha256": "d7cc055066f63e560a8774c95d5b513e589a8775629f4ce54713463fcddc50a9",
+        "release_sha256": "b1c3400ff3a193749a903298e12ec010dff14754cf5b3cb172bd69a802886037",
+        "source_sha256": "2232bd3b7abc0bff40d365eef3b33e768edaf958411d05236272165253305f10"
+      },
+      "product": {
+        "commit": "a75bb87ead8e076c1a19fb64013be04097d54d6b",
+        "repo": "auto-launcher"
+      },
+      "scenario": "搜索启动、回车聚焦、坏入口拒绝且无重复进程",
+      "session_env": {
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "pass",
+        "emit": "pass",
+        "exit": "pass",
+        "interact": "未验",
+        "launch": "pass",
+        "load": "pass",
+        "window": "pass"
+      }
+    },
+    {
+      "business": {
+        "checks": null,
+        "engine_library_sha256": null,
+        "interrupt": null,
+        "shell_cwd": null,
+        "shell_exe": null,
+        "status": "未验",
+        "stty": null,
+        "stty_after_resize": null
+      },
+      "cleanup": {
+        "closed_by_their_owners": 2,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 0,
+        "unrelated_kept": true
+      },
+      "entry": "028-launcher",
+      "exit": {
+        "elapsed_ms": 9321,
+        "forced": false,
+        "kind": "stopped",
+        "rc": -15,
+        "timed_out": false
+      },
+      "first_frame_ms": 5237,
+      "host": {
+        "adopted": true,
+        "first_frame": true
+      },
+      "identity_sha256": "b9af70527227db691575db02fe8ecaae3de62b3f46cb755541204031eeb7427f",
+      "load": {
+        "client_sha256": "b1785c7935dde00434578ecff3272dc84869156c3f575de46b0434b8c72e2b98",
+        "owner_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "package_failure": null
+      },
+      "log_sha256": "d7ccbe2000012b8f545d323cc142d624ebcc7f789c857865221b91bdc22ebc5b",
+      "mode": "a2r-rq",
+      "outcome": "pass",
+      "package": {
+        "elf_sha256": "b1785c7935dde00434578ecff3272dc84869156c3f575de46b0434b8c72e2b98",
+        "manifest_sha256": "d7cc055066f63e560a8774c95d5b513e589a8775629f4ce54713463fcddc50a9",
+        "release_sha256": "b1c3400ff3a193749a903298e12ec010dff14754cf5b3cb172bd69a802886037",
+        "source_sha256": "2232bd3b7abc0bff40d365eef3b33e768edaf958411d05236272165253305f10"
+      },
+      "product": {
+        "commit": "a75bb87ead8e076c1a19fb64013be04097d54d6b",
+        "repo": "auto-launcher"
+      },
+      "scenario": "搜索启动、回车聚焦、坏入口拒绝且无重复进程",
+      "session_env": {
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "pass",
+        "emit": "pass",
+        "exit": "pass",
+        "interact": "未验",
+        "launch": "pass",
+        "load": "pass",
+        "window": "pass"
+      }
+    },
+    {
+      "business": {
+        "checks": null,
+        "engine_library_sha256": null,
+        "interrupt": null,
+        "shell_cwd": null,
+        "shell_exe": null,
+        "status": "未验",
+        "stty": null,
+        "stty_after_resize": null
+      },
+      "cleanup": {
+        "closed_by_their_owners": 0,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 1,
+        "unrelated_kept": true
+      },
+      "entry": "os-config",
+      "exit": {
+        "elapsed_ms": 16499,
+        "forced": false,
+        "kind": "stopped",
+        "rc": -15,
+        "timed_out": false
+      },
+      "first_frame_ms": 12381,
+      "host": null,
+      "identity_sha256": "1837b2a2d50ac887349005a105cb98fd5b2195abaf6fcad7fc2b65f4760ec1b5",
+      "load": {
+        "client_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "owner_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "package_failure": null
+      },
+      "log_sha256": "d8ecb925efd0ee6b321df36b70255cdfad0b08a82d87a14670fde267b9e75b71",
+      "mode": "av-independent",
+      "outcome": "pass",
+      "package": null,
+      "product": {
+        "commit": "d5523a69ab926f423733a52006ffb1c83f14af68",
+        "repo": "auto-os-config"
+      },
+      "scenario": "修改保存、重开回读、坏输入拒绝并恢复原配置",
+      "session_env": {
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "不适用",
+        "emit": "不适用",
+        "exit": "pass",
+        "interact": "未验",
+        "launch": "pass",
+        "load": "pass",
+        "window": "pass"
+      }
+    },
+    {
+      "business": {
+        "checks": null,
+        "engine_library_sha256": null,
+        "interrupt": null,
+        "shell_cwd": null,
+        "shell_exe": null,
+        "status": "未验",
+        "stty": null,
+        "stty_after_resize": null
+      },
+      "cleanup": {
+        "closed_by_their_owners": 0,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 2,
+        "unrelated_kept": true
+      },
+      "entry": "os-config",
+      "exit": {
+        "elapsed_ms": 16731,
+        "forced": false,
+        "kind": "stopped",
+        "rc": -15,
+        "timed_out": false
+      },
+      "first_frame_ms": 12578,
+      "host": {
+        "adopted": true,
+        "first_frame": true
+      },
+      "identity_sha256": "cd1523e1c7b6893cd1390da990d2908444fca93a802469735d593c9e47aa3d0d",
+      "load": {
+        "client_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "owner_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "package_failure": null
+      },
+      "log_sha256": "7846b9dfa5810df586ded1be17e47a945db2521afface2b6093db9adfb30f602",
+      "mode": "av-rq",
+      "outcome": "pass",
+      "package": null,
+      "product": {
+        "commit": "d5523a69ab926f423733a52006ffb1c83f14af68",
+        "repo": "auto-os-config"
+      },
+      "scenario": "修改保存、重开回读、坏输入拒绝并恢复原配置",
+      "session_env": {
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "不适用",
+        "emit": "不适用",
+        "exit": "pass",
+        "interact": "未验",
+        "launch": "pass",
+        "load": "pass",
+        "window": "pass"
+      }
+    },
+    {
+      "business": {
+        "checks": null,
+        "engine_library_sha256": null,
+        "interrupt": null,
+        "shell_cwd": null,
+        "shell_exe": null,
+        "status": "未验",
+        "stty": null,
+        "stty_after_resize": null
+      },
+      "cleanup": {
+        "closed_by_their_owners": 0,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 0,
+        "unrelated_kept": true
+      },
+      "entry": "os-config",
+      "exit": {
+        "elapsed_ms": 9591,
+        "forced": false,
+        "kind": "stopped",
+        "rc": -15,
+        "timed_out": false
+      },
+      "first_frame_ms": 5490,
+      "host": null,
+      "identity_sha256": "cdd8c241b1f1a6f2b95e43937719664672b790afdb9c5394cb86136ec3e8b1d0",
+      "load": {
+        "client_sha256": "a9e64f195dd9571fd61f2178a0851bd8b9bb803a3cc1db404a5ae647def51c32",
+        "owner_sha256": "a9e64f195dd9571fd61f2178a0851bd8b9bb803a3cc1db404a5ae647def51c32",
+        "package_failure": null
+      },
+      "log_sha256": "62a5121fe5bd6dda631ff38a9c2a546e863de3c0ee58b896c248ae6fe1bde8dc",
+      "mode": "a2r-independent",
+      "outcome": "pass",
+      "package": {
+        "elf_sha256": "a9e64f195dd9571fd61f2178a0851bd8b9bb803a3cc1db404a5ae647def51c32",
+        "manifest_sha256": "f6d92b17c8b66b3cf9aafc91afbe9d976b0b75c05997ffe09fba7bda48a817f4",
+        "release_sha256": "d21d7e73dce8c6b7061d76503d011c74422d5823b811fdf6ea951f711f02f493",
+        "source_sha256": "b96e290165a1ef65da35563ad61e1f7d86fb92f0f4f34f43ae6e51f729544469"
+      },
+      "product": {
+        "commit": "d5523a69ab926f423733a52006ffb1c83f14af68",
+        "repo": "auto-os-config"
+      },
+      "scenario": "修改保存、重开回读、坏输入拒绝并恢复原配置",
+      "session_env": {
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "pass",
+        "emit": "pass",
+        "exit": "pass",
+        "interact": "未验",
+        "launch": "pass",
+        "load": "pass",
+        "window": "pass"
+      }
+    },
+    {
+      "business": {
+        "checks": null,
+        "engine_library_sha256": null,
+        "interrupt": null,
+        "shell_cwd": null,
+        "shell_exe": null,
+        "status": "未验",
+        "stty": null,
+        "stty_after_resize": null
+      },
+      "cleanup": {
+        "closed_by_their_owners": 0,
+        "leftover_listeners": [],
+        "leftover_pids": [],
+        "reclaimed": 0,
+        "unrelated_kept": true
+      },
+      "entry": "os-config",
+      "exit": {
+        "elapsed_ms": 9547,
+        "forced": false,
+        "kind": "stopped",
+        "rc": -15,
+        "timed_out": false
+      },
+      "first_frame_ms": 5504,
+      "host": {
+        "adopted": true,
+        "first_frame": true
+      },
+      "identity_sha256": "96d0ecc269449b8af25bf7e3335d8466fc06129fbbadb8a9fac167f56ea13979",
+      "load": {
+        "client_sha256": "a9e64f195dd9571fd61f2178a0851bd8b9bb803a3cc1db404a5ae647def51c32",
+        "owner_sha256": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+        "package_failure": null
+      },
+      "log_sha256": "99fd264aa06731ddbe70ba0fef4b93d2f36c3005f03fe3e395ecdfb0733be623",
+      "mode": "a2r-rq",
+      "outcome": "pass",
+      "package": {
+        "elf_sha256": "a9e64f195dd9571fd61f2178a0851bd8b9bb803a3cc1db404a5ae647def51c32",
+        "manifest_sha256": "f6d92b17c8b66b3cf9aafc91afbe9d976b0b75c05997ffe09fba7bda48a817f4",
+        "release_sha256": "d21d7e73dce8c6b7061d76503d011c74422d5823b811fdf6ea951f711f02f493",
+        "source_sha256": "b96e290165a1ef65da35563ad61e1f7d86fb92f0f4f34f43ae6e51f729544469"
+      },
+      "product": {
+        "commit": "d5523a69ab926f423733a52006ffb1c83f14af68",
+        "repo": "auto-os-config"
+      },
+      "scenario": "修改保存、重开回读、坏输入拒绝并恢复原配置",
+      "session_env": {
+        "AUTO_LANG_ROOT": "/home/zpm/autostack/plan-artifacts/plan-110/auto-os/r1/src/auto-lang"
+      },
+      "stages": {
+        "cleanup": "pass",
+        "compile": "pass",
+        "emit": "pass",
+        "exit": "pass",
+        "interact": "未验",
+        "launch": "pass",
+        "load": "pass",
+        "window": "pass"
+      }
+    }
+  ],
+  "format": "auto-os/spark-window-summary/1",
+  "negatives": {
+    "controls": [
+      {
+        "expect": "launch-dev refuses a release of another app",
+        "name": "wrong-release",
+        "observed": {
+          "detail": "package.release: manifest_sha256 mismatch (expected f6d92b17c8b66b3cf9aafc91afbe9d976b0b75c05997ffe09fba7bda48a817f4, actual d7cc055066f63e560a8774c95d5b513e589a8775629f4ce54713463fcddc50a9)\n",
+          "rc": 1
+        },
+        "refused": true
+      },
+      {
+        "expect": "verify refuses a self-consistent x86_64 identity over an aarch64 ELF",
+        "name": "wrong-arch",
+        "observed": {
+          "detail": "package.manifest: unsupported arch `x86_64` (expected `aarch64` for `spark-arm64-dev`)\n",
+          "rc": 1
+        },
+        "refused": true
+      },
+      {
+        "expect": "verify refuses an ELF changed after sealing",
+        "name": "stale-elf",
+        "observed": {
+          "detail": "package.manifest: elf_sha256 mismatch (declared b1785c7935dde00434578ecff3272dc84869156c3f575de46b0434b8c72e2b98, actual 9328d0ad194d100d5e53c3944fe5e24380f4d90d53089e4a05c2e02af65a578d)\n",
+          "rc": 1
+        },
+        "refused": true
+      },
+      {
+        "expect": "no host at the endpoint: cell fails, decoy listener kept",
+        "name": "wrong-rq-endpoint",
+        "observed": {
+          "adopted": false,
+          "decoy_alive": true,
+          "outcome": "fail",
+          "unrelated_kept": true
+        },
+        "refused": true
+      },
+      {
+        "expect": "a window-only receipt cannot claim 已验 business",
+        "name": "first-frame-only",
+        "observed": {
+          "reason": "已验 business needs its own evidence",
+          "refused": true
+        },
+        "refused": true
+      }
+    ],
+    "product": {
+      "commit": "a75bb87ead8e076c1a19fb64013be04097d54d6b",
+      "repo": "auto-launcher"
+    }
+  },
+  "platform": {
+    "host": "Spark",
+    "isa": "aarch64",
+    "protocol": "X11"
+  },
+  "session": {
+    "desktop_processes_added_by_this_run": 0,
+    "run_root": "plan-artifacts/plan-110/auto-os/r1/run-final",
+    "tool_processes_left": 0
+  },
+  "siblings": {
+    "auto-get": "0b49579e97f08d701b1271f3b40519bd17c5209c",
+    "auto-todo": "6333ada05566ac695027a28d76051090da1025e6"
+  },
+  "tool_sources": {
+    "auto-down": "48cd962fbd4ada8bdc9411ceaf1e5cdd125aace9",
+    "auto-lang": "bb56a4142c25c9ee669288816822332dea5884cc",
+    "auto-man": "e9602e06b975268f647965997a84804b7ee886df",
+    "auto-ui": "f68ca88e4bc42ed1c1d7827548397a1b6d16d25c",
+    "auto-web": "41f490cdd042780b0a4993866b3e84c43fd2922d"
+  },
+  "tools": {
+    "auto": "08637f9e46f3e76f313da8047af427d6d46bc4bd58aa5eccacd711212f211c59",
+    "auto-ui-tool": "7ef6c120b95e6ec64ab63630a2c8fcebc746550c1c3eff32315a34af52a0cd23",
+    "emit-aunix-a2r-app": "c73cb40bdcbeacb18d8241c8113a4b49b51725bd734423cd923ab7a97741b4ea"
+  }
+}

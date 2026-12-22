@@ -1,16 +1,16 @@
 ---
 plan_id: PLAN-110
-status: drafting
+status: execution_done
 feature_name: "M3.5 S5b · Spark 首发应用共用窗口验证与 AutoTerm 重封"
 author: [Codex]
 created_at: 2026-12-22
 updated_at: 2026-12-22
 plan_revision: 1
 supersedes_spec_components: []
-new_spec_components: []
+new_spec_components: [SD-01 spark-window-validation]
 touched_goals: []
 affects: [auto-os/release, auto-os/shell]
-current_step: 0
+current_step: 4
 total_steps: 6
 ---
 
@@ -74,16 +74,26 @@ SD-01 · 拟新增 `docs/specs/release/spark-window-validation.md`。由各仓�
 
 仅获后续执行授权后，从 `auto-os/main` 建 `codex/os-110`，目录 `$HOME/.codex/worktrees/os-110/auto-os`。计划簿记留主线。 登记 `$HOME/autostack/plan-artifacts/plan-110/auto-os/<round>/`，按仓隔离。涉及其他仓先确认写入者与各仓规则。按下列编号跟踪，在 §9 记实际结果。
 
-- [ ] T-01 · work · 核 `apps.manifest`、历史台账及桌面适配分支已交付部分，冻结候选和变更清单。V-01，AC-01。
-- [ ] T-02 · work · 接 T-01，建立 §5 拟增脚本、专测和 Notes 示例，交接稳定参数与回执。V-02、04，AC-02。
-- [ ] T-03 · work · 接 T-02，接通产品驱动，重封 Term 并核 PTY 与两窗。V-02、03，AC-02、03。
-- [ ] T-04 · work · 接 T-03，复算五款窗口与回收结果，交工具和版本差异表。V-01～04，AC-01～03。
+- [x] T-01 · work · 核 `apps.manifest`、历史台账及桌面适配分支已交付部分，冻结候选和变更清单。V-01，AC-01。
+- [x] T-02 · work · 接 T-01，建立 §5 拟增脚本、专测和 Notes 示例，交接稳定参数与回执。V-02、04，AC-02。
+- [x] T-03 · work · 接 T-02，接通产品驱动，重封 Term 并核 PTY 与两窗。V-02、03，AC-02、03。
+- [x] T-04 · work · 接 T-03，复算五款窗口与回收结果，交工具和版本差异表。V-01～04，AC-01～03。
 - [ ] T-05 · review · 接 T-01～04，独立复核 AC-01～03 与 §6 全部正反例，查遗漏、告警、回收及规范影响，填写 §9 与影响字段。AC-04。
 - [ ] T-06 · merge · 接 T-05 通过，核冻结差额及必要复验，落实 §5，新增 `docs/reports/plan-110.md`，交接并归档至 `docs/plans/archive/`。核材料与进程归属，按仓规清理，专树先过 wt-guard。AC-05。
 
 ## 9. 复审记录
 
 2026-12-22 · stage: new · PLAN-110 r1 · outcome: pass · 仅规划 · next: work（待执行授权）。以首次提交本案完整 r1 正文的 auto-os 主线版本 §1～8 为规划基准。所有任务和实测均未启动，无复审或签收结论。
+
+2026-12-22 · stage: work · PLAN-110 r1 · outcome: T-01～04 完成 · next: review。执行授权为 `/goal 完成计划OS-110`。专树 `~/.codex/worktrees/os-110/auto-os`，分支 `codex/os-110`，基线 `auto-os/main` `66ba2430d4aedd3013ebf8e45fd2d4781c4ab413`；材料 `~/autostack/plan-artifacts/plan-110/auto-os/r1/`。交付 `scripts/verify_spark_windows.py`、`scripts/spark_windows/scenes.json`、`scripts/spark_window_probes.py`、专测 13 条、SD-01 `docs/specs/release/spark-window-validation.md`、[报告](../reports/plan-110.md)与[机器可读汇总](../reports/plan-110-spark-windows.json)。
+
+- V-01 通过：清单 29 入口 / 28 产品 / 5 首发，verify 退出 0（build 0.27 秒、verify 0.25 秒）；相对 OS-105 仅 Explorer pin 与共享输入 `ace_host.rs`、`linux_pkg.rs` 变化；篡改与错 pin 均被拒；历史台账未改动。
+- V-02 见报告 §2：20 格回执，16 通过；Notes、Explorer 的 4 格 A2R 因 `rust-ui` 发射代码无法编译而未启动（跨仓缺口，与工具版本无关或仅部分相关）。RQ 格全部采纳宿主；运行后本案进程与私有显示均为 0。真实材料负控 5 / 5 拒绝。
+- V-03 通过：`auto-term@c6aeaafaba5a` 重封，ELF `66df0977…`、侧车 `d8a187a3…`，带侧车 `verify` 退出 0；`verify_term_031.py` pass（66.9 秒）。真窗探针 13 项过 11 项，未过两项为默认标签页忽略 `AUTOTERM_CWD`（产品缺口）。
+- V-04 通过：新增专测 13 条 17.174 秒（单条最长 3.208 秒）；`test_m35_*` 23 条 3.276 秒（跳过 2）。
+- 正式运行前的四轮失败全部保留（`r1/run-formal-attempt*`），分别促成了脱离进程树回收、监听按属主判定、探针键入时序与回执序列化四处修正。
+- 未改动产品仓、子模块指针与用户桌面；`spark-desktop-parity` 在途改动只读。
+- 新增债务：OS110-RUST-UI-CODEGEN、OS110-TERM-EXPLICIT-CWD、OS110-TERM-SIDECAR-UNBOUND、OS110-AV-TOOL-OUTLIVES-CLI、OS110-AV-WGPU-DEVICE-LOST。
 
 ## 10. 待澄清事项
 

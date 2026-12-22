@@ -796,3 +796,33 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **复现/补测方式** 静态核对 `src/front/app.at` `RefreshView` `name` 分支、`fk==0` 过滤分支与测试 `ScenDualRight`/`test_ac03_select_all_cap_5000_refusal`/`_check_oracle` 源码；探针证据见 Review §8 与 `review-evidence/round2/`。
 - **关闭条件** 若产品规范要求数字段自然序则接入有界自然键索引或用户正式确认字典序并关闭子项 (a)；将 `total_bytes` 与平行数组取舍正式写入契约或补齐实现并更新 SPEC（子项 b）；为右搜索隔离与超 5000 上限补充 10s 预算内稳定真实消息级正式用例、收敛注入/外部探针依赖（子项 c）；既有平台/物理输入/统一回归项按各自台账与 ROADMAP 节点关闭后回填 Explorer 报告。
 
+
+## OS110-RUST-UI-CODEGEN · rust-ui 发射器为 Notes 与 Explorer 生成的 A2R 代码无法编译（open）
+
+- **归属** auto-ui 的 `rust-ui` 代码生成（`crates/auto-ui-tools/src/a2r_linux_pkg.rs`），关联 [OS-110](110-m35-spark-window-validation.md)、[UI-285](../../../auto-ui/docs/reports/plan-285.md)、[Explorer-018](../../../auto-explorer/docs/plans/018-m35-spark-window-file-operations.md)。
+- **复现** Spark ARM64，以 auto-ui `f68ca88e4bc42ed1c1d7827548397a1b6d16d25c` 构建 `emit-aunix-a2r-app`，`emit --package-target spark-arm64-dev --emitter auto`（回落 `rust-ui`）发射 `auto-notes@d58f3bcb68ef` 与 `auto-explorer@c99c24677e06` 后 `cargo build --locked --offline` 分别报 5 个与 3 个错误：Notes 四处 `&String == String`、一处 `&str` 无 `unwrap_or_default`；Explorer 两处 `&String` 传入 `&Value`、一处 `String` 传入 `i32`。改用 `a084f29692` 的工具，Notes 错误相同，Explorer 另有 12 处 `__at_idx` 的 E0605 转换错误，`f68ca88e` 已修掉这一类。材料见 OS-110 的 `packages/015-notes/build.json` 与 `packages/027-file-manager/build.json`。Launcher、Config、AutoTerm 在同一工具下 0 错误。
+- **关闭条件** 两款在采用提交上发射后 0 错误，`scripts/verify_spark_windows.py package` 产出包身份，各自两格 A2R 真窗通过；复验 Launcher、Config、AutoTerm 不回归。
+
+## OS110-TERM-EXPLICIT-CWD · AutoTerm 真窗启动的默认标签页忽略 `AUTOTERM_CWD`（open）
+
+- **归属** auto-term 启动路径（`app/term.rs` 的 `config_spawn_cwd` 已定义优先级，默认标签页却经不带目录的 `engine_spawn` 继承宿主目录），关联 [TERM-031](../../../auto-term/docs/reports/plan-031.md)、[OS-110](110-m35-spark-window-validation.md)。
+- **复现** `auto-term@c6aeaafaba5a` 在 AV 独立窗、A2R 独立窗与 A2R RQ 窗内设置 `AUTOTERM_CWD` 指向已存在的“中文 目录”，探针键入 `pwd` 回报的是 AV 工具的 `src/front` 或 `launch-dev` 的工作目录。同一枚 `libautoterm_core.so`（`d8a187a3…`）经 `verify_term_031.py` V-02 直接以目录调用 `spawn_ex` 时目录正确。其余交互在三种真窗内通过：默认 shell、键入、可见输出、调整大小、Ctrl+C 得 130、`exit 37` 后 shell 退出且无残留 PTY 子进程。
+- **关闭条件** 默认标签页按 `--cwd`、`AUTOTERM_CWD`、配置 `starting_directory` 的顺序启动，三种窗口内探针的 `explicit_cwd` 与 `pwd_in_cwd` 通过。
+
+## OS110-TERM-SIDECAR-UNBOUND · 包校验不覆盖附加动态库，应用静默加载被替换的引擎库（open）
+
+- **归属** auto-ui 打包器与 auto-term 加载路径。[包规范 §7](../../../auto-ui/docs/specs/runtime/linux-a2r-app-package.md)已声明外部 release 身份不涵盖附加动态库，由产品另行绑定；目前只有 OS-110 的验证入口做了绑定。
+- **复现** 复制封装好的 AutoTerm 包，去掉只读位后把 `lib/libautoterm_core.so` 换成 `6d964c2dff` 构建的旧库（`6c52400c…`）：`emit-aunix-a2r-app verify` 退出 0，直接 `launch-dev` 开窗并加载旧库，无任何告警。删除该库时 `verify` 同样退出 0，应用报 `[term-engine] cannot load …`。只读位（0555）能挡住直接覆盖。`scripts/verify_spark_windows.py run` 在启动前核对侧车摘要，对替换与删除都具名拒绝，恢复后重试通过。
+- **关闭条件** 产品在加载前核对同版库摘要，或把库纳入包身份；替换、删除、恢复三种变体在产品入口上各有拒绝与恢复证据。
+
+## OS110-AV-TOOL-OUTLIVES-CLI · `auto run -r av` 被终止后 `auto-ui-tool` 应用进程残留（open，观察）
+
+- **归属** auto-man 的 `auto run` 与 auto-ui-tools 的 `--internal-vm-exec-ace` 进程生命周期，关联 [OS-107](archive/107-m3-counter-installed-matrix.md)。
+- **复现** 以 SIGTERM 结束 `auto run -r av --av-window independent` 后，其派生的 `auto-ui-tool` 不随父进程退出，被重挂到会话的子收割者下持续运行。OS-110 首轮正式运行的十个 AV 格各留一个，此前共 34 个，已按可执行文件路径与 PID 清理。验证入口现按运行中见过的进程回收，并记录 `cleanup.reclaimed`。
+- **关闭条件** CLI 退出时回收其派生的应用进程，或在入口文档中写明由调用方回收并给出命令；`ps` 按 `auto-ui-tool` 过滤不再随验证次数增长。
+
+## OS110-AV-WGPU-DEVICE-LOST · Xvfb 上的 AV 窗口偶发图形设备丢失（open，观察）
+
+- **归属** auto-ui 的 iced/wgpu 后端与本机环境（桌面会话同时运行上百个 wgpu 客户端）。
+- **复现** 同一条 AV 独立窗命令连续运行，一次以 `RequestDeviceError … Core(Device(Lost))` 与 `GraphicsAdapterNotFound { backend: "tiny-skia", reason: DidNotMatch { preferred_backend: "wgpu" } }` 退出 1，下一次通过；带引擎库的 AutoTerm AV 窗另见 `In Surface::configure: Invalid surface` 后 panic。首轮结果保留在 OS-110 的 `run-attempts/` 与 `run-formal-attempt1-reparent-leak/`。
+- **关闭条件** 稳定复现后定位设备丢失来源，或让回退后端按偏好生效；在相同负载下连续十格不出现该失败。

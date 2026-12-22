@@ -1,0 +1,69 @@
+{
+  "015-notes": {
+    "scenario": "中文编辑保存，拒写保稿，再保存并重启回读",
+    "dir": "auto-notes",
+    "av": {
+      "cwd": "auto-notes"
+    },
+    "a2r": {
+      "project": "auto-notes"
+    },
+    "siblings": [
+      "auto-todo"
+    ],
+    "pac": ""
+  },
+  "027-file-manager": {
+    "scenario": "中文路径复制、打开、冲突及权限拒绝后核原件",
+    "dir": "auto-explorer",
+    "av": {
+      "cwd": "auto-explorer"
+    },
+    "a2r": {
+      "project": "auto-explorer"
+    },
+    "siblings": [
+      "auto-get"
+    ]
+  },
+  "auto-term": {
+    "scenario": "输入、缩放、Ctrl+C、非零退出并核进程回收",
+    "dir": "auto-term",
+    "av": {
+      "cwd": "auto-term/app"
+    },
+    "a2r": {
+      "project": "auto-term/app",
+      "emitter": "rust-ui",
+      "crate_layout": "app/rust-workspace/autoterm",
+      "crate_needs": ["crates/autoterm-config"],
+      "sidecar_lib": {
+        "crate": "autoterm-core",
+        "artifact": "target/debug/libautoterm_core.so",
+        "install": "lib/libautoterm_core.so"
+      }
+    },
+    "pac": "app"
+  },
+  "028-launcher": {
+    "scenario": "搜索启动、回车聚焦、坏入口拒绝且无重复进程",
+    "dir": "auto-launcher",
+    "av": {
+      "cwd": "auto-launcher"
+    },
+    "a2r": {
+      "project": "auto-launcher"
+    }
+  },
+  "os-config": {
+    "scenario": "修改保存、重开回读、坏输入拒绝并恢复原配置",
+    "dir": "auto-os-config",
+    "av": {
+      "cwd": "auto-os-config/auto"
+    },
+    "a2r": {
+      "project": "auto-os-config/auto"
+    },
+    "pac": "auto"
+  }
+}
