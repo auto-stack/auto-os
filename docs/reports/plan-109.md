@@ -1,8 +1,8 @@
 # OS-109 交付报告 · M3 J02 空盘安装、系统更新与恢复验收
 
-2026-12-23 · PLAN-109 r2 · 被测候选 **`d06-r03`**（发行提交 `70bc845ec7328b89aeee55a910b119200d80a37c`）
+2026-12-23 · PLAN-109 r2 · 安装/恢复键取自 **`d06-r03`**（发行提交 `70bc845ec…`）；C07-A 修复后重冻为 **`d06-r05`**（发行提交 `936e5b7b…`，[冻结记录](plan-109-freeze.json)，门禁 rc=0）——r05 相对 r03 只有配置后端一个文件不同
 
-**状态：归档挂起（复审 blocked）**　T-01～T-04 完成，11 个安装/恢复键在 `d06-r03` 上全部通过并经[独立复审](../reviews/plan-109.md)独立复算；**C07-A 设置应用对新用户首败未修复**（债务 `OS109-CONFIG-FRESH-USER-NO-DEFAULTS`），按计划 §7「首败需具名修复和重验」不得归档。归档与守卫清理待 C07-A 修复、重冻、同版重验及未执行项裁定后进行。
+**状态：首败已修复并同版重验，归档待复审**　11 个安装/恢复键在 `d06-r03` 上通过并经[独立复审](../reviews/plan-109.md)独立复算。C07-A 首败（`OS109-CONFIG-FRESH-USER-NO-DEFAULTS`）由 auto-os-config PLAN-020 修复，重冻为 `d06-r05`，在新空盘安装机上以普通用户重验：保存、切页编辑、重开与重启后文件/接口复读均通过。重验中发现界面复读缺陷 `OS109-CONFIG-THEME-READBACK`（开放）。
 
 [计划](../plans/109-m3-installed-system-acceptance.md) · [复审](../reviews/plan-109.md) · [冻结记录](plan-108-freeze.json) · 债务 `docs/plans/DEBTS.md` 中 `OS109-*`
 
@@ -50,7 +50,8 @@ AV 开发配置运行；Notes 附件/冲突拒写/写失败重试；C04-A 的逐
 
 | 条目 | 状态 | 说明 |
 |---|---|---|
-| `OS109-CONFIG-FRESH-USER-NO-DEFAULTS` | open · 阻断 C07-A | 归属 auto-os-config；修复会改 `share/autoos/packages/config` 身份，大概率触发 D06 重冻 |
+| `OS109-CONFIG-FRESH-USER-NO-DEFAULTS` | closed 2026-12-23 | auto-os-config PLAN-020：缺文件回落默认模板 + 不要求 `Content-Type`（首败第二层）；`d06-r05` 同版重验通过 |
+| `OS109-CONFIG-THEME-READBACK` | open | 设置应用重开后主题高亮仍为深色，与保存值不一致 |
 | `OS109-BARE-ROLLBACK-HOSTNAME` | open · 低 | 裸 `nixos-rebuild switch --rollback` 按主机名找不到配置，需带 `--flake` |
 | `OS109-HANDOFF-OPEN-ITEMS` | open | 上节未执行项，不得抵扣 |
 | `OS109-OBS` | open · 观察 | 安装器 Unfree 页 “Loading failed”；经 Launcher 拉起的 Explorer 窗口标题显示「启动器」；F01 失败后分区与挂载点不自动还原 |
@@ -67,7 +68,7 @@ AV 开发配置运行；Notes 附件/冲突拒写/写失败重试；C04-A 的逐
 
 ## 归档前须闭合
 
-1. auto-os-config 具名修复 C07-A；包身份变更则重冻 D06，门禁 rc=0。
-2. 在重冻后的同版空盘安装机上以普通用户重验 C07-A（切页编辑、复读、重开、重启持久化）。
+1. ~~auto-os-config 具名修复 C07-A 并重冻 D06~~（已完成：`d06-r05`，门禁 rc=0）。
+2. ~~同版空盘机普通用户重验 C07-A~~（保存/切页/重开/重启持久化已通过；界面主题复读缺陷 `OS109-CONFIG-THEME-READBACK` 开放）。
 3. 未执行项补做，或由 1419 具名裁定并同步交接表。
 4. 复核新候选身份、C07-A 重验证据与门禁后归档（AC-05），再做守卫清理（`plan-artifacts/plan-109` 折叠、`wt-guard`）。

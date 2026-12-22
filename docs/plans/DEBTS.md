@@ -679,13 +679,14 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 <a id="os109-config-fresh-user-no-defaults"></a>
 
-## OS109-CONFIG-FRESH-USER-NO-DEFAULTS · 空白安装的新用户没有设置模块的 `config.at`，设置应用读不到也存不了（open，阻断 C07-A）
+## OS109-CONFIG-FRESH-USER-NO-DEFAULTS · 空白安装的新用户没有设置模块的 `config.at`，设置应用读不到也存不了（closed 2026-12-23）
 
 - **归属** `auto-os-config`（Config-018 交付范围）与发行包 `auto-os-config` 的安装段，关联 [OS-109](109-m3-installed-system-acceptance.md) §9 T-02 首败、交接项 C07-A。
 - **复现** `d06-r03` 空盘安装、普通用户首登后启动「系统设置」（`ui-desktop --launch-installed config`，两种窗口同）。后端 `auto-os-config-back-server`（autostart，`:17701`）`/api/health` 正常、`/api/modules` 列 9 模块；`GET /api/config/desktop|autoterm|ai-daemon|ai-client|auto-musk` 均返回 404 `could not read apps/desktop/config.at (/home/<user>/.config/autoos/apps/desktop/config.at): No such file or directory`（各自路径类推），集合模块返回 400 `is a collection, not a single file`。界面点「浅色」主题后面板变空并显示 `Save failed`。`~/.config/autoos/{apps,*.at}` 在空白安装中不存在，`share/autoos/packages/config` 不带默认 `config.at`。Config-018 的 V-01～04 在已有配置文件的开发机上通过，未覆盖新用户。
 - **影响** 普通用户在全新安装上无法通过设置应用读写任何模块（C07-A 的切页编辑、复读、恢复、持久化均无法开始）；应用未误报成功。
 - **关闭条件** 发行包为每个单文件模块提供默认 `config.at` 并在首读缺失时落盘（或后端以默认内容应答），集合模块有可读的空集合；在 D06 同版空盘安装机上以普通用户完成切页编辑、复读、重开与重启持久化后复核 C07-A。
 
+- **关闭记录（2026-12-23）** 修复 auto-os-config [PLAN-020](../../../auto-os-config/docs/plans/020-fresh-user-config-defaults.md)（`36ca54f` 默认模板回落 + `a94390e` 不要求 `Content-Type`——首败第二层：原生轨 `http.put` 不带该头，后端 415）。重冻为 `d06-r05`（[plan-109-freeze.json](../reports/plan-109-freeze.json)，门禁 rc=0），新空盘安装机 36/36 身份一致，普通用户在设置应用点主题保存成功、切页编辑成功、重开与重启后文件与接口读回一致。遗留的界面复读问题另记 `OS109-CONFIG-THEME-READBACK`。
 <a id="os109-bare-rollback-hostname"></a>
 
 ## OS109-BARE-ROLLBACK-HOSTNAME · 裸 `nixos-rebuild switch --rollback` 在安装机上退出 1（open，低，沿 D02）
@@ -699,8 +700,16 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 ## OS109-HANDOFF-OPEN-ITEMS · OS-109 本轮未执行的集中验收交接项（open）
 
 - **归属** [OS-109](109-m3-installed-system-acceptance.md)（J02）与 1419；承接 `OS108-HANDOFF-OS109-OPEN-ITEMS` 的未核部分。
-- **现状** 2026-12-23 同版 `d06-r03` 空盘安装机上已完成的键见计划 §9；本轮**未执行**、保持待验：C04-A（Explorer 205 项逐个比对、同名取消、拒写、符号链接删除保护、受控下载与缺 `AUTO_GET_DAEMON`、指定目录移交、关窗重开与进程清退）；C06-A（二次激活聚焦、空目录与冲突 ID、迟到回执与拒绝不入历史、双用户根重登、卸载后刷新）；C03-A（附件读回、陈旧修订拒写、写失败重试、服务缺失恢复）；C07-A（除首败外的双根/多 Store 隔离、备份与主写故障、系统生效与重启持久化、Config 内 PTY）；B08-A（`linux_pty`/`pty_lifecycle`/`autoterm-engine-ffi-tests` 全套，仅核到同版 `libautoterm_core.so` 随包与 AutoTerm 实开 PTY）；B09-A（两档缩放、视频/音频设备、`libmpv`，仅核到 Counter 两窗口指针命中与键盘）；AV 开发配置运行（目标机无 SDK，须在开发配置机另做）；Explorer/Term/Launcher/设置的 RQ 窗业务；B09-A 的视频设备与 `libmpv`（安装机无可验对象）。**已补做**：B09-A 两档缩放（通过）；C04-A 的符号链接删除保护、同名拒绝、空目录粘贴对照、关窗清退（通过，详见计划 §9）。零执行项不得以其他通过项抵扣。
+- **现状** 2026-12-23 同版 `d06-r03` 空盘安装机上已完成的键见计划 §9；本轮**未执行**、保持待验：C04-A（Explorer 205 项逐个比对、同名取消、拒写、符号链接删除保护、受控下载与缺 `AUTO_GET_DAEMON`、指定目录移交、关窗重开与进程清退）；C06-A（二次激活聚焦、空目录与冲突 ID、迟到回执与拒绝不入历史、双用户根重登、卸载后刷新）；C03-A（附件读回、陈旧修订拒写、写失败重试、服务缺失恢复）；C07-A（除首败外的双根/多 Store 隔离、备份与主写故障、系统生效与重启持久化、Config 内 PTY；首败已由 auto-os-config PLAN-020 修复并在 `d06-r05` 重验，重验中新发现界面复读缺陷 `OS109-CONFIG-THEME-READBACK`，**已补做**：新用户保存、切页编辑、重开与重启后文件/接口复读）；B08-A（`linux_pty`/`pty_lifecycle`/`autoterm-engine-ffi-tests` 全套，仅核到同版 `libautoterm_core.so` 随包与 AutoTerm 实开 PTY）；B09-A（两档缩放、视频/音频设备、`libmpv`，仅核到 Counter 两窗口指针命中与键盘）；AV 开发配置运行（目标机无 SDK，须在开发配置机另做）；Explorer/Term/Launcher/设置的 RQ 窗业务；B09-A 的视频设备与 `libmpv`（安装机无可验对象）。**已补做**：B09-A 两档缩放（通过）；C04-A 的符号链接删除保护、同名拒绝、空目录粘贴对照、关窗清退（通过，详见计划 §9）。零执行项不得以其他通过项抵扣。
 - **关闭条件** 上述各项在 `d06-r03` 同版安装机（AV 格在开发配置机）有可复算证据，或由 1419 具名范围裁定并同步交接表。
+
+<a id="os109-config-theme-readback"></a>
+
+## OS109-CONFIG-THEME-READBACK · 设置应用重开后主题高亮不反映已保存值（open）
+
+- **归属** auto-os-config 前端（`auto/src/front/desktop_store.at`/`desktop_page.at`），关联 [OS-109](109-m3-installed-system-acceptance.md) §9 C07-A 重验。
+- **复现** `d06-r05` 空盘安装、普通用户：设置 → 显示 → 点「浅色」（保存成功，`apps/desktop/config.at` 为 `dark_theme : "false"`、`theme_source : "manual"`），关闭重开或重启后再开：主题按钮仍高亮「深色」。代码走查：`Init` 用 `cfgField(.body,"dark_theme")` 判定，`"false"` 应得 light，实机不符，原因待定位；同文件里布尔被写成字符串 `"false"`，是否相关待查。证据 `c07a-r05-08.png`、`c07a-r05-10.png`、`c07a/r05-save-1.txt`。
+- **关闭条件** 定位并修复（或说明读取契约），修复后在同版安装机复验「保存 → 重开 → 高亮与文件一致」。
 
 <a id="os109-explorer-cwd-ignored"></a>
 
@@ -715,6 +724,6 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 ## OS109-OBS · OS-109 安装机观察（open，观察）
 
 - **归属** `auto-os-distro` 安装器与 `auto-ui` 宿主窗口标题，关联 [OS-109](109-m3-installed-system-acceptance.md) §9 T-01/T-02。
-- **现状** ①安装器 Unfree software 页显示 “Unfree software Loading failed.”，不影响 Next（Live 联网状态下同样出现）；②经 Launcher→Explorer 链拉起的 **Explorer** 窗口标题也显示「启动器」（`OS108-TERM-TITLE-LAUNCHER` 同源，范围含 Explorer）；③首登向导 Accessibility 页 Screen reader 开关显示为开，但目标态无 `orca` 进程（仅显示层可疑）；④200% 缩放下 1280×800 的 COSMIC 设置窗内容被裁切，Scale 下拉不可达（2026-12-23 B09-A 补做时发现，改 `outputs.ron` 并重登绕过）；⑤Explorer 仅选中 1 项时状态栏显示「3 项已选 · 22 B」（含已删除的符号链接），计数口径可疑（2026-12-23 C04-A 补做）。
+- **现状** ①安装器 Unfree software 页显示 “Unfree software Loading failed.”，不影响 Next（Live 联网状态下同样出现）；②经 Launcher→Explorer 链拉起的 **Explorer** 窗口标题也显示「启动器」（`OS108-TERM-TITLE-LAUNCHER` 同源，范围含 Explorer）；③首登向导 Accessibility 页 Screen reader 开关显示为开，但目标态无 `orca` 进程（仅显示层可疑）；④200% 缩放下 1280×800 的 COSMIC 设置窗内容被裁切，Scale 下拉不可达（2026-12-23 B09-A 补做时发现，改 `outputs.ron` 并重登绕过）；⑤Explorer 仅选中 1 项时状态栏显示「3 项已选 · 22 B」（含已删除的符号链接），计数口径可疑（2026-12-23 C04-A 补做）；⑥设置应用 AutoTerm 页控件重叠（标签压在输入框上、按钮无可见文字），点「New Session」无可见会话（2026-12-23 r05 C07-A 重验）。
 - **关闭条件** 逐项确认是否缺陷并在下次镜像/宿主改动时修正、安装机复核；非缺陷则记录依据后关闭。
 
