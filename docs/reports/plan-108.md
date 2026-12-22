@@ -2,9 +2,9 @@
 
 2026-12-22 · PLAN-108 r2 · 冻结候选 **`d06-r03`**（Phase 1 `d06-r02` 后按路线图退出判断在计划内加 Phase 2 补齐两条跨应用流程并重走冻结）
 
-**状态：已复审（reviewed），归档待 Explorer 提交并入主线**　独立复审 Phase 1「通过附注记」→ 修正为 conditional / blocked（退出判断两条流程未完成）→ Phase 2「通过（附注记）」，见 [独立复审](../reviews/plan-108.md)。auto-os、auto-os-distro、auto-term、auto-man 已并入主线；**auto-explorer 的「在终端打开」提交留在分支 `codex/os-108-explorer`（`dc4605ad…`）未并入主线**（主线同期并入 PLAN-013 双窗格改动，rebase 冲突后中止，未改动任何一方），债务 `OS108-EXPLORER-HANDOFF-MERGE`。
+**状态：已归档**　独立复审 Phase 1「通过附注记」→ 修正为 conditional / blocked（退出判断两条流程未完成）→ Phase 2「通过（附注记）」→ 归档前补记，见 [独立复审](../reviews/plan-108.md)。auto-os、auto-os-distro、auto-term、auto-man 已并入主线。**auto-explorer 未并入**：主线自 PLAN-013 起打不出 Aunix 包（rust-ui 发射器/A2R 运行时缺口），用户裁定候选以 r03 的源提交 `dc4605ad…`（标签 `os-108-explorer-r03-source`）为准、缺口在 auto-ui 另立计划，债务 `OS108-EXPLORER-A2R-EMITTER-GAPS`。
 
-[计划](../plans/108-m3-release-candidate-freeze.md) · [冻结记录](plan-108-freeze.json) · 债务 `docs/plans/DEBTS.md` 中 `OS108-*`
+[计划](../plans/archive/108-m3-release-candidate-freeze.md) · [冻结记录](plan-108-freeze.json) · 债务 `docs/plans/DEBTS.md` 中 `OS108-*`
 
 ## 候选身份
 
@@ -41,12 +41,12 @@
 | AC-02 · 两代构建、包装、安装态身份与两条流程 | 通过：空盘重装后身份 36/36、12 格 rc=0、六款两模式存活、RQ 回位、流程 1/2 完成 |
 | AC-03 · 冻结门禁与反控 | 通过：rc=0、10/10、两代记录混用被拒 |
 | AC-04 · 交接 J01/OS-109 | 通过（附注记）：同一冻结记录分别交 [PLAN-1418](../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md) 与 [OS-109](../plans/109-m3-installed-system-acceptance.md) |
-| AC-05 · 报告、归档、清理 | 部分：报告与本节完成；**归档与 Explorer 专树清理待提交并入主线** |
+| AC-05 · 报告、归档、清理 | 通过：报告、归档、专树守卫清理与材料对账完成；Explorer 提交按裁定不并入主线 |
 
 ## 首败与观察
 
 1. r02 归档前核对路线图退出判断发现两条流程未完成 → 复审修正、用户裁定在计划内加 Phase 2。
-2. Explorer 提交 rebase 到已含 PLAN-013 的主线冲突，未并入（`OS108-EXPLORER-HANDOFF-MERGE`）。
+2. Explorer 主线自 PLAN-013 起无法打出 Aunix 包（探针应用留在 `src/front/`、`json.stringify`、动态字段、`col` 的 `onfocus`、输入框事件绑定），「在终端打开」未并入主线；缺口在 auto-ui 另立计划（`OS108-EXPLORER-A2R-EMITTER-GAPS`）。主线上的 013 双窗格因此也不在发行候选内。
 3. 软件管理图形界面为静态视图，流程 2 以命令行完成（`OS108-INSTALL-UI-STATIC-GUI`）。
 4. 经 Launcher→Explorer 拉起的 AutoTerm 标题显示「启动器」（`OS108-TERM-TITLE-LAUNCHER`，低）。
 5. D05-A 的 V-05、V-07 未执行；C05-A 其余项、C04/C06/C07-A、B09-A 归 OS-109（`OS108-HANDOFF-OS109-OPEN-ITEMS`）。

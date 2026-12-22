@@ -1,6 +1,6 @@
 # OS-108 M3 D06 · 首发应用与两代发行候选冻结 独立复审
 
-2026-12-22 · PLAN-108 r2 · stage: review · review_scope: T-05（AC-04） · outcome: pass with notes（T-05 初审 conditional / blocked；Phase 2 复审后解除，见文末「Phase 2 独立复审」）
+2026-12-22 · PLAN-108 r2 · stage: review · review_scope: T-05（AC-04） · outcome: pass with notes（T-05 初审 conditional / blocked；Phase 2 复审后解除，见文末「Phase 2 独立复审」；归档裁定见「归档前补记」）
 
 复审对象：主检出 `docs/plans/108-m3-release-candidate-freeze.md`（r2，`status: executed`，T-01～T-04 已勾选）与三棵交付专树——auto-os `codex/os-108`（基面 `2170bb77`，交付提交 `d0096ac5c7c3a996ca8ea468441ed71c0811d373`）、auto-os-distro `codex/os-108-distro`（基面 `655f4163`，提交 `21aab26c0f20d0b51e171ae8326bfef6ef3af8a9`）、auto-launcher `codex/os-108-launcher`（基面 `a75bb87`，提交 `1e379d9d3a38ccf4fad87bf0ad92dfe40c0b56a3`）。
 
@@ -95,3 +95,11 @@
 - 无未批准的延后；无 workaround 补丁；V-05/V-07 未执行项已具名归 OS-109。
 
 **结论修正**：AC-02 两条退出流程已在候选 `d06-r03` 上由普通用户完成，T-05 的 conditional / blocked **解除**，Phase 2 复审**通过（附上述注记）**，T-06 可执行归档；`OS108-D06-EXIT-FLOWS-BLOCKED` 与 `OS108-C05-EXPLORER-TERM-HANDOFF` 关闭，新增三条债务。**未重跑 ISO 构建**（以 r03 WSL 门禁日志为据：`check-config` PASS、`test-config.py` 40/40、`build-iso` rc=0）。
+
+### 归档前补记（2026-12-22 · 用户裁定）
+
+用户告知 PLAN-013 已完成合并归档后，把 `dc4605a` rebase 到主线 `0b3152a`：右键菜单按窗格拆成三处，已各加一项「在终端打开」，处理逻辑不变（`9601bfe`）。随后从主线打 Aunix 包失败，逐类定位到 PLAN-013 使用了 rust-ui 发射器/A2R 运行时不支持的写法（探针应用留在 `src/front/`、`json.stringify`、动态字段数值用途、`col` 的 `onfocus`、输入框事件绑定），详见 `OS108-EXPLORER-A2R-EMITTER-GAPS`。源码内绕写（方案 A）进行到第四类时判定不再是"小改动"且已开始改产品行为，停止。
+
+**用户裁定（2026-12-22）**：先归档 OS-108；Explorer 以 r03 的源提交 `dc4605ad…`（标签 `os-108-explorer-r03-source`）为准；发射器缺口登记债务，**在 auto-ui 立计划处理（不在 auto-lang）**。
+
+**归档复审结论**：F-4 维持为具名未解决问题（owner auto-ui，关闭条件已写明），不再阻断归档；候选 `d06-r03` 自洽且两条退出流程已在安装机完成，AC-01～AC-04 通过，AC-05 随本次归档与守卫清理闭合。auto-explorer 分支 `codex/os-108-explorer`（`9601bfe`、`981ea23`、`886dabe`）保留不并入。

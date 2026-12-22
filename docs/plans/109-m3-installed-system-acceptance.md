@@ -38,7 +38,7 @@ VMware UEFI、NixOS、COSMIC、输入法、RQHost、安装与系统代管理。W
 
 [M3 安装验收约定](../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-6) 沿用 D01、D02 的 I01～05、U01、R01～03、F01～02 原始定义。OS-102 的现场材料可按冻结身份复核，不能跳过安装生命周期。
 
-**前置和交接。** 硬前置 [OS-108 · D06](../../../auto-os/docs/plans/108-m3-release-candidate-freeze.md) 冻结。和 [1418](../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md) 并行，二者均交 [1419](../../../auto-lang/docs/plans/1419-m3-joint-milestone-signoff.md)。缺任何必测结论均不联签。
+**前置和交接。** 硬前置 [OS-108 · D06](../../../auto-os/docs/plans/archive/108-m3-release-candidate-freeze.md) 冻结。和 [1418](../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md) 并行，二者均交 [1419](../../../auto-lang/docs/plans/1419-m3-joint-milestone-signoff.md)。缺任何必测结论均不联签。
 
 ## 5. 详细设计
 

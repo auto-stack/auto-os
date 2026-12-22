@@ -614,7 +614,7 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **归属** `auto-explorer`（文件关联/指定目录移交）与交接项 C05-A，关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §6 与 T-01 上游差额 ①。候选 `d06-r02`，Explorer 包源 `90b67024…`（`auto-explorer@b88dcdd`）、Term 包源 `629ffe73…`（`auto-term@485e7fa`）。
 - **复现** 安装机 `r02`：Explorer 独立窗可开并列出主目录；`auto-explorer@b88dcdd` 源码无终端关联/指定目录移交实现，Launcher 安装目录（6 项）与 `ui-desktop --launch-installed` 均只拉起单应用，无法从 Explorer 向 AutoTerm 传中文/空格目录，C05-A 的 `pwd`/`stty`/`proof.txt`/exit 37 链条在本候选无路径可测。
 - **关闭条件** Explorer 提供"在终端打开/指定目录移交"并在安装机经真实关联传中文与空格目录，复核 `pwd`/`stty`/写入 `proof.txt`/Explorer 读回/中断/退出 37/缺库/重开与回收（C05-A）。
-- **关闭记录（2026-12-22，候选 `d06-r03`）** Explorer `dc4605ad…` 右键菜单「在终端打开」经 `ui-desktop --launch-installed term … -- --cwd <dir>` 传目录，AutoTerm `e9f63d0e…` 的默认 shell 分支尊重 `--cwd`；r03 安装机上普通用户从 Launcher 启动 Explorer，在 `/home/d06test/测试 目录` 打开 AutoTerm，`pwd` 与 `cat proof.txt` 结果正确（计划 §9 Phase 2）。C05-A 其余项（`stty`、中断、退出 37、缺库、重开与回收）仍归 [OS-109](109-m3-installed-system-acceptance.md)。Explorer 提交并入 `auto-explorer` 主线一事见 `OS108-EXPLORER-HANDOFF-MERGE`。
+- **关闭记录（2026-12-22，候选 `d06-r03`）** Explorer `dc4605ad…` 右键菜单「在终端打开」经 `ui-desktop --launch-installed term … -- --cwd <dir>` 传目录，AutoTerm `e9f63d0e…` 的默认 shell 分支尊重 `--cwd`；r03 安装机上普通用户从 Launcher 启动 Explorer，在 `/home/d06test/测试 目录` 打开 AutoTerm，`pwd` 与 `cat proof.txt` 结果正确（计划 §9 Phase 2）。C05-A 其余项（`stty`、中断、退出 37、缺库、重开与回收）仍归 [OS-109](109-m3-installed-system-acceptance.md)。Explorer 主线并入一事见 `OS108-EXPLORER-A2R-EMITTER-GAPS`。
 
 <a id="os108-handoff-os109-open-items"></a>
 
@@ -648,16 +648,17 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **复现** r02 候选安装机：① Launcher 可启动 Explorer，但 `auto-explorer@b88dcdd` 无"在终端打开/指定目录移交"实现、AutoTerm 无起始目录参数，无法完成「从 Launcher 启动 Explorer，在所选目录打开 AutoTerm 并核对文件结果」；② 镜像内软件管理仅只读 `autonix-software`（`list`/`show`，`writable_install_supported=false`），`auto`/`auto-man-install-ui` ABSENT，Man-007 交付的 `auto-man-install-ui` 仅 Spark ARM64 包，D05-A 的 V-04/05/07/08（用户 profile 安装/更新/卸载、预装只读、同一任务、崩溃重登、重试、旧代数据保护）未执行。
 - **影响** 路线图要求两条流程在 OS-108 冻结前用普通用户完成；无替代场景与审批依据前 AC-02 未满足，T-06 归档暂停（冻结候选 `d06-r02` 与三棵专树合并保留，未归档、未清理）。
 - **关闭条件** 用户裁定（2026-12-22）选 (a)「按路线图补齐后重走冻结」：在 Spark 开新计划补齐 Explorer→AutoTerm 指定目录链与 x86-64 软件管理客户端，重打包/重建 ISO/重装完成两条流程后重走冻结与复审（保留 `d06-r02` 候选、合并代码与 `plan-artifacts/plan-108`；OS-108 保持 executing，T-06 暂停）。
-- **关闭记录（2026-12-22）** 用户随后裁定「不用新计划，直接在当前计划里添加新的 Phase」：Phase 2（T-07/T-08/T-09）在 r03 安装机上以普通用户完成两条流程——流程 1 经 GUI 全链闭合；流程 2 经命令行入口 `autonix-install`（与菜单同一包装）与 HTTP 宿主桥完成安装/更新/卸载、预装项只读与拒绝项。重走冻结（候选 `d06-r03`，auto-os `4bc8ea2`）、门禁 rc=0、反控 10/10。**范围注记**：图形界面点选安装未实现（见 `OS108-INSTALL-UI-STATIC-GUI`），D05-A V-05/V-07 未执行（归 `OS108-HANDOFF-OS109-OPEN-ITEMS`），Explorer 提交尚未并入主线（见 `OS108-EXPLORER-HANDOFF-MERGE`）。
+- **关闭记录（2026-12-22）** 用户随后裁定「不用新计划，直接在当前计划里添加新的 Phase」：Phase 2（T-07/T-08/T-09）在 r03 安装机上以普通用户完成两条流程——流程 1 经 GUI 全链闭合；流程 2 经命令行入口 `autonix-install`（与菜单同一包装）与 HTTP 宿主桥完成安装/更新/卸载、预装项只读与拒绝项。重走冻结（候选 `d06-r03`，auto-os `4bc8ea2`）、门禁 rc=0、反控 10/10。**范围注记**：图形界面点选安装未实现（见 `OS108-INSTALL-UI-STATIC-GUI`），D05-A V-05/V-07 未执行（归 `OS108-HANDOFF-OS109-OPEN-ITEMS`），Explorer 主线因 `OS108-EXPLORER-A2R-EMITTER-GAPS` 暂不并入「在终端打开」，候选以 r03 的源提交为准。
 
-<a id="os108-explorer-handoff-merge"></a>
+<a id="os108-explorer-a2r-emitter-gaps"></a>
 
-## OS108-EXPLORER-HANDOFF-MERGE · Explorer「在终端打开」提交停在专树分支，未并入 `auto-explorer` 主线（open）
+## OS108-EXPLORER-A2R-EMITTER-GAPS · PLAN-013 后的 Explorer 主线打不出 Aunix A2R 包；rust-ui 发射器与 A2R 运行时缺口（open）
 
-- **归属** `auto-explorer` 产品源，关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §9 Phase 2 与 [PLAN-013](../../../auto-explorer/docs/plans/013-dual-pane.md)。
-- **现状** 提交 `dc4605ad80efd36c5c5aa7662d4ec24be30627b8`（分支 `codex/os-108-explorer`，基面 `b88dcdd`）是冻结候选 `d06-r03` 中 Explorer 包（ELF `fa4f8266b371…`）的源。`auto-explorer` 主线在同期并入 PLAN-013 双窗格改动（`03a42ad`，复审 `needs_fix`），右键菜单已按窗格拆为三处；把本提交 rebase 到主线时 `src/front/app.at` 右键菜单段冲突，已中止 rebase、未改动任何一方。主线因此尚无「在终端打开」。
-- **影响** 冻结候选自洽（记录的是 `dc4605a`）；但主线代码与候选不一致，下一个 Explorer 包若从主线构建会丢失流程 1。
-- **关闭条件** PLAN-013 复审落定后，把 `dc4605a` 适配到按窗格的右键菜单与各窗格的目录状态并并入主线，重出包，在安装机复验流程 1（中文与空格目录）；届时按冻结流程重冻。
+- **归属** `auto-ui`（rust-ui 发射器 `crates/auto-ui-compiler/src/ui_gen/rust.rs` 与 A2R 运行时），按用户裁定（2026-12-22）**在 auto-ui 立计划处理，不在 auto-lang**；关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §9 T-06、[PLAN-013](../../../auto-explorer/docs/plans/archive/013-dual-pane.md) 与 `OS108-HANDOFF-OS109-OPEN-ITEMS`。
+- **复现** `auto-explorer` 主线 `0b3152a`（已含 PLAN-013）用 `auto-ui@9263a5d1` 的 `emit-aunix-a2r-app`（`rust-ui` 发射器）打包 `explorer`：① `src/front/plan013_pure_probe.at`、`plan013_batch_probe.at` 各是一个 `widget App`，与主应用合并进同一 crate，183 个编译错误；② `json.stringify(...)` 在 A2R 运行时不存在（发射器只支持 `json.encode`）；③ `json.parse` 结果的动态字段直接比较/传参（`chunk.total >= 0`、`format_size(chunk.total)`）发射成 `String`；④ 窗格 `col` 上的 `onfocus` 被 A2R 以"事件不在已识别词表"拒绝；⑤ 地址栏/分栏输入框的事件绑定发射出 `on_change` 类型不匹配与 `String: From<i32>`（未定位到源行）。PLAN-013 仅在开发态 `auto-ui-tool` 验证，未出过 A2R 包。
+- **影响** `auto-explorer` 主线自 PLAN-013 起无法产出 Aunix 发行二进制；D06 冻结候选 `d06-r03` 的 Explorer 包（ELF `fa4f8266b371…`）源为 `dc4605ad…`（基于 013 之前的 `b88dcdd`，标签 `os-108-explorer-r03-source`），主线上的「在终端打开」与 013 双窗格均未进入发行候选。
+- **现场保留** `auto-explorer` 分支 `codex/os-108-explorer`（未并入）：`9601bfe`「在终端打开」已 rebase 到 013 后的主线（三处窗格右键菜单各加一项）；`981ea23` 把两个探针应用挪到 `tests/probes/` 并改 `tests/test_dual_pane.py` 路径；`886dabe` 是**未完成的迁就性改写**（`json.encode`、`chunk.total.to_int()`、删除三处 `onfocus`，后者会丢窗格焦点跟随），仅供参考，不得直接合并。
+- **关闭条件** auto-ui 计划补齐上述发射器/运行时缺口（探针应用不并入入口 crate、`json.stringify`、动态字段的数值用途、`col` 的 `onfocus`、输入框事件绑定），PLAN-013 的源码不改写即可出包；随后把「在终端打开」并入 Explorer 主线、重出包、在安装机复验流程 1（含右窗格），并按冻结流程重冻。
 
 <a id="os108-install-ui-static-gui"></a>
 

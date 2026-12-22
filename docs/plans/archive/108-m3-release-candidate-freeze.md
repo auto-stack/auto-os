@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-108
-status: reviewed
+status: archived
 feature_name: "M3 D06 · 首发应用与两代发行候选冻结"
 author: [Codex]
 created_at: 2026-12-20
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 6
+current_step: 9
 total_steps: 9
 ---
 
@@ -34,11 +34,11 @@ Git、NixOS、离线包索引、ELF、SHA-256、启动和恢复项。Windows 侧
 
 ## 4. 需求分析与背景调查
 
-[联合排期](../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-5) · [状态与执行顺序](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md) · [当前合同](../specs/release/m3-release-app-scope.md)。规划时 auto-os 为 `cddc39e38b`，语言仓为 `00145dec1b`，UI 为 `8d42e2d4df`，AutoOS 为 `cddc39e38b`。开工时重新核对实际采用提交、依赖锁与活动写入者。
+[联合排期](../../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-5) · [状态与执行顺序](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md) · [当前合同](../../specs/release/m3-release-app-scope.md)。规划时 auto-os 为 `cddc39e38b`，语言仓为 `00145dec1b`，UI 为 `8d42e2d4df`，AutoOS 为 `cddc39e38b`。开工时重新核对实际采用提交、依赖锁与活动写入者。
 
 [OS-098](archive/098-m3-release-scope-freeze.md) 固定五款首发，Counter 是平台样本。C08～10 只在采用决定同步到 C01 及候选后进入分母。S5b 的其他产品不自动进入 D06。
 
-**前置和交接。** 接 D02、D03、[OS-106 · D04](../../../auto-os/docs/plans/archive/106-m3-first-integrated-image.md)、[D05](../../../auto-man/docs/plans/archived/007-install-app-and-featurepack.md)、B06～09、A09 的采用版本及 C02 安装机八格、C03～07 和 D05 的 Spark 交付。先验候选的安装业务，齐备后冻结。交 [J01](../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md) 和 [OS-109 · J02](../../../auto-os/docs/plans/109-m3-installed-system-acceptance.md) 并行。
+**前置和交接。** 接 D02、D03、[OS-106 · D04](../../../../auto-os/docs/plans/archive/106-m3-first-integrated-image.md)、[D05](../../../../auto-man/docs/plans/archived/007-install-app-and-featurepack.md)、B06～09、A09 的采用版本及 C02 安装机八格、C03～07 和 D05 的 Spark 交付。先验候选的安装业务，齐备后冻结。交 [J01](../../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md) 和 [OS-109 · J02](../../../../auto-os/docs/plans/109-m3-installed-system-acceptance.md) 并行。
 
 ## 5. 详细设计
 
@@ -71,13 +71,13 @@ T-01 预审来源，T-02 在 D04 基础上装配待冻结候选，先验证下�
 
 | 移交键 | 来源 | 验证范围（按上文分工执行） |
 |---|---|---|
-| D05-A | [Man-007 · D05](../../../auto-man/docs/plans/archived/007-install-app-and-featurepack.md) | V-04/05/07/08 在无源码和 SDK 的 COSMIC 普通账户验 Nix 包、菜单与命令同入口、热键不变、真实用户 profile 安装更新卸载、预装只读、同一任务、崩溃重登、重试和旧代数据保护。 |
-| C04-A | [Explorer-009 · C04](../../../auto-explorer/docs/plans/archive/009-m3-explorer-a2r-file-flows.md) | Explorer 菜单、文件关联、中文目录、205 项逐个比对、冲突取消、权限与链接保护、受控下载与缺服务、重开和指定目录移交。 |
-| C05-A | [Term-031 · C05](../../../auto-term/docs/plans/archived/031-m3-terminal-installed-shell.md) | Launcher → Explorer → AutoTerm 经真实关联传中文和空格目录，核 pwd、stty、写入 proof.txt 及 Explorer 读回，核中断、退出 37、缺库、重开和进程回收。 |
-| C06-A | [Launcher-005 · C06](../../../auto-launcher/docs/plans/archive/005-m3-launcher-activation-and-refresh.md) | 安装目录增删刷新、启动与二次聚焦、空目录与冲突 ID、迟到回执、拒绝不入历史、双用户重登和卸载失效。与 C05-A 共享联动场景并分列判据。 |
-| C07-A | [Config-018 · C07](../../../auto-os-config/docs/plans/archive/018-m3-settings-persistence-and-pty.md) | 真实配置服务、双根和多 Store 隔离、备份与主写故障、断服、系统生效与重启持久化，验终端尺寸、缺库、关闭和重建。 |
-| B08-A | [Term-030 · B08](../../../auto-term/docs/plans/archived/030-m3-shared-linux-pty.md) | 同版 x86-64 libautoterm_core.so 核加载路径、哈希与 22 个导出，跑 linux_pty、pty_lifecycle、autoterm-engine-ffi-tests，AutoTerm 与 Config 实开 PTY、交互、断连、缺库拒绝、回收，父进程核 exit 37。 |
-| B09-A | [UI-286 · B09](../../../auto-ui/docs/plans/archive/286-m3-graphics-media-devices.md) | UI-261 核 COSMIC 两档缩放下的真实指针命中与焦点，OS-102 核 Wayland 独立窗及 RQ 的设备与软件回退标识、缩放输入、视频和音频设备、libmpv 实际装载、暂停恢复与退出。缺设备须列明。 |
+| D05-A | [Man-007 · D05](../../../../auto-man/docs/plans/archived/007-install-app-and-featurepack.md) | V-04/05/07/08 在无源码和 SDK 的 COSMIC 普通账户验 Nix 包、菜单与命令同入口、热键不变、真实用户 profile 安装更新卸载、预装只读、同一任务、崩溃重登、重试和旧代数据保护。 |
+| C04-A | [Explorer-009 · C04](../../../../auto-explorer/docs/plans/archive/009-m3-explorer-a2r-file-flows.md) | Explorer 菜单、文件关联、中文目录、205 项逐个比对、冲突取消、权限与链接保护、受控下载与缺服务、重开和指定目录移交。 |
+| C05-A | [Term-031 · C05](../../../../auto-term/docs/plans/archived/031-m3-terminal-installed-shell.md) | Launcher → Explorer → AutoTerm 经真实关联传中文和空格目录，核 pwd、stty、写入 proof.txt 及 Explorer 读回，核中断、退出 37、缺库、重开和进程回收。 |
+| C06-A | [Launcher-005 · C06](../../../../auto-launcher/docs/plans/archive/005-m3-launcher-activation-and-refresh.md) | 安装目录增删刷新、启动与二次聚焦、空目录与冲突 ID、迟到回执、拒绝不入历史、双用户重登和卸载失效。与 C05-A 共享联动场景并分列判据。 |
+| C07-A | [Config-018 · C07](../../../../auto-os-config/docs/plans/archive/018-m3-settings-persistence-and-pty.md) | 真实配置服务、双根和多 Store 隔离、备份与主写故障、断服、系统生效与重启持久化，验终端尺寸、缺库、关闭和重建。 |
+| B08-A | [Term-030 · B08](../../../../auto-term/docs/plans/archived/030-m3-shared-linux-pty.md) | 同版 x86-64 libautoterm_core.so 核加载路径、哈希与 22 个导出，跑 linux_pty、pty_lifecycle、autoterm-engine-ffi-tests，AutoTerm 与 Config 实开 PTY、交互、断连、缺库拒绝、回收，父进程核 exit 37。 |
+| B09-A | [UI-286 · B09](../../../../auto-ui/docs/plans/archive/286-m3-graphics-media-devices.md) | UI-261 核 COSMIC 两档缩放下的真实指针命中与焦点，OS-102 核 Wayland 独立窗及 RQ 的设备与软件回退标识、缩放输入、视频和音频设备、libmpv 实际装载、暂停恢复与退出。缺设备须列明。 |
 
 记录来源提交、工具和包、系统/架构、预期、实际、失败重放及负责人。移交时状态为待核，已有同版证据核实后可复用。原始分母、排除依据和未执行项单列。缺件、零执行、其他架构通过均不能抵扣。
 
@@ -100,7 +100,7 @@ T-01 预审来源，T-02 在 D04 基础上装配待冻结候选，先验证下�
 - [x] T-03 · work · 接 T-02，执行缺件、变更与旧代恢复反控。 V-02、03，AC-02、03。（2026-12-22：冻结门禁 + 7 项隔离反控 + 3 项混用拒绝，见 §9）
 - [x] T-04 · work · 接 T-03 和 §4 现场条件，冻结并分别交 J01、J02。 V-04，AC-03。（2026-12-22：冻结记录 `d0096ac`，同一份交 J01/J02，见 §9）
 - [x] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-108.md`。AC-04。（2026-12-22：初审 pass with notes；**归档前核对路线图 W4 退出判断后修正为 conditional / blocked**，见 `docs/reviews/plan-108.md`「复审补充」；T-06 不得归档，待用户裁定）
-- [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-108.md`，更新排期引用，归档和守卫清理。AC-05。
+- [x] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-108.md`，更新排期引用，归档和守卫清理。AC-05。
 
 **Phase 2（2026-12-22 用户裁定：不另开新计划，在本计划内补齐路线图 W4 退出判断的两条跨应用流程后重走冻结）**
 
@@ -116,13 +116,13 @@ T-01 预审来源，T-02 在 D04 基础上装配待冻结候选，先验证下�
 
 ### 2026-12-21 · stage: new · PLAN-108 · revision: 2 · outcome: pass（仅分工修订） · next: work（T-01）
 
-用户确认两台主机、四种系统与架构组合。原计划 r1 文本 SHA-256 为 `c2b3d11f8a7b03b68b46a844283b06d2ec98528b8cc37283c183588ab9494df5`。本次仅修订计划，未新增验证通过项。此前排期和等待条件保留作历史，当前按 §§4、6～8 及 [分平台交接表](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 执行。
+用户确认两台主机、四种系统与架构组合。原计划 r1 文本 SHA-256 为 `c2b3d11f8a7b03b68b46a844283b06d2ec98528b8cc37283c183588ab9494df5`。本次仅修订计划，未新增验证通过项。此前排期和等待条件保留作历史，当前按 §§4、6～8 及 [分平台交接表](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 执行。
 
 接收 D05-A、C04-A、C05-A、C06-A、C07-A、B08-A、B09-A。保留原有验证和未决项，按本版分工完成目标环境的实测或签收核对。
 
 采用版本、工具或场景变化时，原证据仅供对照，补验受影响项。本次修订不扩大执行、发布或环境操作授权。
 
-**2026-12-22 · [排期同步](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md)**　Win 先核 UI-261 归档提交（OS-102 记 7/7，责任仓仍显示 4/7）和已归档 OS-106 的发行仓输入（655f416 的远端映射待核）。OS-107 已归档。仅冻结 C01 五款，非首发 89 行在 M8 完成后处理。采用 Spark 新版本时重核受影响的 C03～07，不等待 ARM64 来宾。冻结后交 1418 和 OS-109 并行。 本次未执行，既有验收要求与进度不变。
+**2026-12-22 · [排期同步](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md)**　Win 先核 UI-261 归档提交（OS-102 记 7/7，责任仓仍显示 4/7）和已归档 OS-106 的发行仓输入（655f416 的远端映射待核）。OS-107 已归档。仅冻结 C01 五款，非首发 89 行在 M8 完成后处理。采用 Spark 新版本时重核受影响的 C03～07，不等待 ARM64 来宾。冻结后交 1418 和 OS-109 并行。 本次未执行，既有验收要求与进度不变。
 
 ### 2026-12-22 · stage: work · PLAN-108 r2 · T-01 · 前置、入选范围与依赖核对（V-01）
 
@@ -180,7 +180,7 @@ T-01 预审来源，T-02 在 D04 基础上装配待冻结候选，先验证下�
 - **RQ 三款与回位（r02）**　① 自启宿主在位（PID 1365）：term/launcher/config 的 RQ 启动均存活并被采纳。② 停掉自启单元、确认无宿主后：term/launcher/config 依次 RQ 启动，每款日志 `[auto-os-launch] rqhost session host absent; spawned /nix/store/…-autonix-m35-release/bin/auto-ui-tool … listening after 5…` 后成功；关闭窗口后宿主随末窗退出，下一款再次拉起，验证 OS-107 回位修复在 r02 安装态生效。③ 验证后重新启动自启单元为 active。
 - **用户数据路径**　`~/.config/autoos/{counter,notes,explorer,term,launcher,config}` 与 `~/.local/share/autoos/{counter,notes,explorer,term,launcher,config}` 均按包内约定生成。
 - **探针表**　`auto-os/r02/probe-{identity,verify,launch,alive,rqcycle}.json`；截图 `vm/shots/r2-app-01..05.png`、`r2-cal-*.png`。
-- **集中验收交接项核对（适用范围与现状，T-02）**　按 [分平台交接表](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 与本候选 r02 安装态：
+- **集中验收交接项核对（适用范围与现状，T-02）**　按 [分平台交接表](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 与本候选 r02 安装态：
   - **D05-A**　部分核：无源码/SDK 普通账户、预装只读包、菜单与 `ui-desktop --launch-installed` 同入口、`services=[]` 已验（T-01/T-02）；`auto-man-install-ui` 与 `packaging/nix/auto-install-ui.nix` 不在 D06 候选分母；用户 profile 安装/更新/卸载、热键、崩溃重登、重试与旧代数据保护待 OS-109（J02）。
   - **C04-A**　部分核：Explorer 独立窗安装态出窗并列出主目录 9 项；文件关联、中文目录、205 项逐项比对、冲突取消、权限与链接保护、受控下载与缺服务、重开与指定目录移交待 OS-109（Explorer 上游"真实文件关联与指定目录移交"未落地，T-01 已记）。
   - **C05-A**　未落地/待核：Explorer 无"在终端打开/指定目录移交"实现（`auto-explorer@b88dcdd` 源码无 terminal 关联，T-01 已记），Launcher → Explorer → AutoTerm 中文/空格目录参数链在本候选无法实测；AutoTerm 独立窗在本机加载同版 `libautoterm_core.so` 并出真实 shell 提示符。缺口登记债务，交 OS-109/后续，不充通过。
@@ -230,7 +230,7 @@ T-01 预审来源，T-02 在 D04 基础上装配待冻结候选，先验证下�
 | 源提交（十仓） | auto-os `2170bb77…`、auto-ui `9263a5d1…`、auto-lang `6766cd82…`、auto-web `41f490cd…`、auto-down `48cd962f…`、auto-explorer `b88dcdd1…`、auto-get `0b49579e…`、auto-term `485e7fa3…`、auto-launcher `1e379d9d…`、auto-os-config `d5523a69…`（全值见 freeze `sources`） |
 | 旧代 D04（回退输入） | 提交 `84f0adde0cc4a585a8ee2c85936989a094289488`；ISO 4,304,627,712 B `b0549a80…`；包 `os106-d04-r01.tar.zst` 94,589,853 B `c0ae7ebd…`；索引 `d04.json` `1a1e7039…`；宿主 `6aa42b62…`；回退清单 `hold/SHA256SUMS` 23 行（自指行外 22 项；4 项必需：ISO、包、`d04.json`、`manifest.json`），门禁实测 22 项全符 |
 
-- **交接**　同一份冻结记录（同一 `freeze.json`、同一哈希集合、同一候选标识 `d06-r02`）分别交 **J01 · [PLAN-1418](../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md)**（Windows 与 Aunix x64 语言候选签收）与 **J02 · [OS-109](109-m3-installed-system-acceptance.md)**（空盘安装、系统更新与恢复验收）。两方均以该记录为硬输入独立比对；门禁已证 D04 ISO/宿主/提交混入 D06 记录均被拒（3 例），故意混用两代报告不得签收。接收方若只拿到部分输入，按冻结条目补齐后再比对；任何输入变化须按 §5 列影响集并重冻。
+- **交接**　同一份冻结记录（同一 `freeze.json`、同一哈希集合、同一候选标识 `d06-r02`）分别交 **J01 · [PLAN-1418](../../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md)**（Windows 与 Aunix x64 语言候选签收）与 **J02 · [OS-109](../109-m3-installed-system-acceptance.md)**（空盘安装、系统更新与恢复验收）。两方均以该记录为硬输入独立比对；门禁已证 D04 ISO/宿主/提交混入 D06 记录均被拒（3 例），故意混用两代报告不得签收。接收方若只拿到部分输入，按冻结条目补齐后再比对；任何输入变化须按 §5 列影响集并重冻。
 - **V-04 结论**　同一候选及哈希集合已分别交两条签收线，混用两代记录被门禁拒绝。
 
 ### 2026-12-22 · stage: review · PLAN-108 r2 · T-05 · 独立复审（AC-04）
@@ -239,7 +239,7 @@ T-01 预审来源，T-02 在 D04 基础上装配待冻结候选，先验证下�
 - **复审重做的独立校验**　冻结门禁对原件全量重跑 rc=0（stage/pack/iso/distro/rollback）；`auto-os-distro` 提交态 `scripts/test-m35-release.py` 实跑 14/14（1 skip POSIX 位）；r02 WSL 门禁日志计数 `check-config` PASS、`test-config.py` 40/40、`build-iso` rc=0；`test-config.py` Windows 复跑遇临时目录清理 `WinError 32`（环境性，WSL 为据）；逐行读冻结门禁、Launcher 分支 diff 与探针收据/截图。
 - **发现与处置**　F-1（中）交接项用户级业务与 C05-A 目录链未执行/未落地 → 债务 `OS108-C05-EXPLORER-TERM-HANDOFF`、`OS108-HANDOFF-OS109-OPEN-ITEMS`，报告须明列不得充通过；F-2（低）Launcher `api.at` 首屏注释列数陈旧（不改，免改包身份）→ `OS108-LAUNCHER-API-COMMENT`；F-3（低）D04 `hold/SHA256SUMS` 自指行陈旧摘要 → 门禁跳过自指行、冻结记录另钉 `SHA256SUMS` 实际摘要 `c9a6a874…`，旧代 hold 保留原样；F-4（低）`test-config.py` Windows 临时目录清理 `WinError 32`（WSL 40/40 为据）；F-5/F-6 口径与环境决策注记 → `OS108-ISO-BUILD-ENV-WSL`（用户待定）。
 - **合并前置**　DEBTS 追加 4 条 OS-108 债务（已在本节前完成）；报告 `docs/reports/plan-108.md` 明列未执行交接项与注记；三棵专树合并；归档与守卫清理；路线排期引用更新。
-- **T-06 归档前阻塞（路线图 W4 退出判断，2026-12-22 发现）**　[路线图](../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-4) W4 退出判断要求「OS-108 在冻结前用普通用户完成两条跨应用流程，OS-109 在冻结介质上复验……第一条从 Launcher 启动 Explorer，在所选目录打开 AutoTerm 并核对文件结果。第二条经软件管理安装、更新并卸载未预装的用户范围 Nix 软件，预装项保持只读……清单调整时先明确替代场景和审批依据」。r02 候选核对：流程 1 的 Launcher→Explorer 可通，但 `auto-explorer@b88dcdd` 无终端打开/指定目录移交实现、AutoTerm 无起始目录参数；流程 2 镜像仅有只读 `autonix-software`（`list`/`show`，`writable_install_supported=false`），无 `auto`/`auto-man-install-ui`，Man-007 交付的 `auto-man-install-ui` 仅 Spark ARM64 包，D05-A V-04/05/07/08 未执行。两条均未完成且无审批的范围调整记录 → **AC-02 未满足，T-05 复审修正为 conditional / blocked，T-06 不执行归档**：三棵专树已合并（auto-os `a6f0467`、auto-os-distro `21aab26c`、auto-launcher `1e379d9d`），报告、归档、排期引用更新、守卫清理与材料删除均暂停，待用户裁定（按路线图补应用能力/软件管理客户端并重走冻结，或给出替代场景与审批依据做范围调整）。
+- **T-06 归档前阻塞（路线图 W4 退出判断，2026-12-22 发现）**　[路线图](../../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-4) W4 退出判断要求「OS-108 在冻结前用普通用户完成两条跨应用流程，OS-109 在冻结介质上复验……第一条从 Launcher 启动 Explorer，在所选目录打开 AutoTerm 并核对文件结果。第二条经软件管理安装、更新并卸载未预装的用户范围 Nix 软件，预装项保持只读……清单调整时先明确替代场景和审批依据」。r02 候选核对：流程 1 的 Launcher→Explorer 可通，但 `auto-explorer@b88dcdd` 无终端打开/指定目录移交实现、AutoTerm 无起始目录参数；流程 2 镜像仅有只读 `autonix-software`（`list`/`show`，`writable_install_supported=false`），无 `auto`/`auto-man-install-ui`，Man-007 交付的 `auto-man-install-ui` 仅 Spark ARM64 包，D05-A V-04/05/07/08 未执行。两条均未完成且无审批的范围调整记录 → **AC-02 未满足，T-05 复审修正为 conditional / blocked，T-06 不执行归档**：三棵专树已合并（auto-os `a6f0467`、auto-os-distro `21aab26c`、auto-launcher `1e379d9d`），报告、归档、排期引用更新、守卫清理与材料删除均暂停，待用户裁定（按路线图补应用能力/软件管理客户端并重走冻结，或给出替代场景与审批依据做范围调整）。
 - **用户裁定（2026-12-22）**　选「按路线图补齐后重走冻结」：保留 r02 冻结候选、合并后的代码与 `plan-artifacts/plan-108`（stage/ISO/VM/收据），不归档、不清理专树与材料。后续在 Spark 按本仓取号簿开新计划（不在此分配编号），补齐：① Explorer"在终端打开/指定目录移交"与 AutoTerm 起始目录参数，完成「Launcher → Explorer → 在所选目录打开 AutoTerm 并核对文件结果」；② Aunix x86-64 软件管理客户端（`auto-man-install-ui`/`auto` 安装链路的 x86-64 制备与接入）并完成 D05-A V-04/05/07/08；完成后重打包、重建 ISO、重装复验两条流程、重走冻结与复审（输入变化按 §5 列影响集，旧结果不覆盖新版本）。债务 `OS108-D06-EXIT-FLOWS-BLOCKED` 关闭条件按此路径持有。
 
 由发行与 C01 负责人核定选配清单、两代起止版本、候选命名与未关闭问题。未完成冻结前不发布或改默认入口。
@@ -278,3 +278,11 @@ T-01 预审来源，T-02 在 D04 基础上装配待冻结候选，先验证下�
 - **报告**　`docs/reports/plan-108.md`。
 - **归档决定**　`archived` 为终态，在一处产品提交未入主线时不归档：计划置 `reviewed`，保留 auto-explorer 专树与分支，其余专树按守卫流程移除。并入主线并复验流程 1 后再归档并关闭 T-06。
 - **清理对账（2026-12-22）**　11 个专树逐个 `wt-guard` clean 后移除（auto-os、auto-os-distro、auto-launcher、auto-ui、auto-web、auto-get、auto-os-config、auto-down、auto-term、auto-man、auto-lang），5 个已合并分支删除；保留 `.wt/os-108/auto-explorer`（guard clean）。本计划命令与日志实际用到的输出目录对账：`plan-artifacts/plan-108/`（唯一暂存区）、WSL 内 r03 构建树、VM 目录（位于同一暂存区）；未发现其他盘符的散落目录。已删除 r01/r02 两轮构建树（auto-ui r01/r01-probe/r02-launcher、auto-os/r01、auto-term/r01、r01-probe、auto-os-config r01/r01-probe、auto-os-distro r01/r02）、r01/r02 ISO 与反控工作副本，目录由约 130 GB 降至约 50 GB。**具名持有**（已登记 `.retention/policy.json` scope `plan-108`）：① r03 ISO 与 r03 离线包（待 OS-109 与 PLAN-1418 签收）；② r03 安装 VM、`auto-ui/r03` 交叉构建环境、`auto-man/r03`、r03 收据与 `tools/`（待 Explorer 提交并入主线后重出包复验流程 1）。VM 已正常关机保留。
+
+### 2026-12-22 · stage: merge · PLAN-108 r2 · T-06 · 归档（用户裁定）
+
+- **裁定后的合并尝试**　用户告知 PLAN-013 已归档后，把 `dc4605a` rebase 到 `auto-explorer` 主线 `0b3152a`（`9601bfe`：三处窗格右键菜单各加「在终端打开」，逻辑不变）。从主线打 Aunix 包失败：PLAN-013 的源码使用了 rust-ui 发射器与 A2R 运行时不支持的写法——探针应用留在 `src/front/`（并入入口 crate，183 错）、`json.stringify`、`json.parse` 结果的动态字段直接作数值、窗格 `col` 的 `onfocus`、输入框事件绑定。源码内绕写（方案 A）做到第四类时已开始改产品行为（删除 `onfocus` 即丢窗格焦点跟随），停止。
+- **用户裁定**　先归档 OS-108；Explorer 以 r03 的源提交 `dc4605ad80efd36c5c5aa7662d4ec24be30627b8` 为准（标签 `os-108-explorer-r03-source`）；发射器缺口登记债务并**在 auto-ui 立计划**（不在 auto-lang）。
+- **处置**　债务 `OS108-EXPLORER-HANDOFF-MERGE` 改写为 `OS108-EXPLORER-A2R-EMITTER-GAPS`（owner auto-ui，含复现、现场与关闭条件）。`auto-explorer` 分支 `codex/os-108-explorer` 保留不并入：`9601bfe`（已 rebase 的「在终端打开」）、`981ea23`（探针应用挪到 `tests/probes/` 并改测试路径）、`886dabe`（未完成的迁就性改写，仅供参考，不得直接合并）。
+- **清理**　全部 OS-108 专树（含为本次构建临时重建的 7 个只读兄弟与 `auto-explorer`）`wt-guard` clean 后移除，`.wt/os-108` 组目录删除；已合并分支删除。`plan-artifacts/plan-108`：删除安装 VM（约 28 GB）。**失误如实记录**：前次 `systemctl poweroff` 未带 sudo 未生效，VM 实际仍在运行，本次先删了它的多数文件才发现；随后经 sudo 关机（VM 正常退出）再删除余下文件，VM 已不可用也未再需要、`auto-ui/r03` 交叉构建环境与 `auto-man/r03`（原先为 Explorer 并入后重出包持有，裁定后不再需要），保留具名持有 r03 ISO 与 r03 离线包（待 OS-109 与 PLAN-1418 签收）、r03 收据与 `tools/`；`.retention/policy.json` 已刷新。
+- **结论**　AC-01～AC-05 闭合；候选 `d06-r03` 为 D06 终版冻结候选；计划归档。
