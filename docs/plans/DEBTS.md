@@ -544,3 +544,10 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **归属** auto-explorer 测试和 ACE 调试态启动。与 [Explorer PLAN-010](https://github.com/auto-stack/auto-explorer/blob/main/docs/plans/archive/010-quick-filters-preview.md) 同一环境。
 - **复现** 在 Windows、合并后端和独立缓存下运行 `python -B tests/ace_acceptance.py -v --durations=4`。筛选消息已预热，文件操作消息首次运行时 test_02 在 20.766 s 未见 `dst_dir/note_renamed.txt`。同版单测重放和全套热缓存复跑均通过，首败原因未确定。
 - **关闭条件** 在独立冷、热缓存分别复核脚本消息和异步响应顺序。保留失败时的事件和隔离文件树，确认复制、重命名、移动和重启回读的原断言稳定通过。
+
+## EXPLORER-012-ACE · 测试宿主 `script_settled` 间歇不收敛与 `SendInput` 共享桌面丢键（open）
+
+- **归属** AutoUI `--internal-vm-exec-ace` 验证脚本结算与测试宿主。关联 Explorer [PLAN-012 归档](https://github.com/auto-stack/auto-explorer/blob/920a8d1bdc996839f742e82ccbe11697456e62bb/docs/plans/archive/012-explorer-layout.md) 与[独立复审](https://github.com/auto-stack/auto-explorer/blob/920a8d1bdc996839f742e82ccbe11697456e62bb/docs/reviews/plan-012.md)。debug `auto-ui-tool.exe` SHA-256 `13e77f3a210671b408ca428909fBA1F975E190958431BD04FD726EAAF7BDACC6`（以复审文档记录的小写 hex 为准），auto-ui `9263a5d`、auto-lang `6766cd8`。
+- **复现与事实** 在 Windows x64 对 `test_quick_filters.py` 的 `test_selection_over_window`（123 项、`hold_ms=8100`、条件未改）在源绑定 FAST-HIT 缓存上多次运行出现 `deadline reached (script_settled=false)`，但 5 个目标 handler 均 `Ok` 结算且保留证据里全部功能断言值正确。未改动基线 `auto-explorer@cf8fc0d` 正式套件 4 跑 1 过 3 败，候选同样间歇失败（偶发整套 3/3 通过）；单独 A/B 显示两边 `InvertSel` 约 5.1–5.6s 已结算而 `script_settled` 后续仍偶发不收敛。放宽诊断 `hold_ms=16000` 回放两边原断言全过。另在共享桌面并发其他窗口测试时，`SendInput` 偶发出现返回值=2 但键盘事件未进入本窗口应用分发（Explorer 布局套件单跑与复跑均通过）。Explorer 侧不改正式测试 `hold_ms` 掩盖该现象。
+- **关闭条件** 定位 `script_settled` 中阻塞的子条件（`http_pending` / `consumed_events` 计数 / 在途定时 Tick）并在宿主侧修复收敛；在不改 `test_quick_filters.py` 原样本与 `hold_ms=8100` 的前提下连续 3 轮正式套件 3/3 通过；共享桌面并发窗口测试下 `SendInput` 用例稳定投递或提供隔离输入车道。
+
