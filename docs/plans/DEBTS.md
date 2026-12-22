@@ -551,6 +551,25 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **复现与事实** 在 Windows x64 对 `test_quick_filters.py` 的 `test_selection_over_window`（123 项、`hold_ms=8100`、条件未改）在源绑定 FAST-HIT 缓存上多次运行出现 `deadline reached (script_settled=false)`，但 5 个目标 handler 均 `Ok` 结算且保留证据里全部功能断言值正确。未改动基线 `auto-explorer@cf8fc0d` 正式套件 4 跑 1 过 3 败，候选同样间歇失败（偶发整套 3/3 通过）；单独 A/B 显示两边 `InvertSel` 约 5.1–5.6s 已结算而 `script_settled` 后续仍偶发不收敛。放宽诊断 `hold_ms=16000` 回放两边原断言全过。另在共享桌面并发其他窗口测试时，`SendInput` 偶发出现返回值=2 但键盘事件未进入本窗口应用分发（Explorer 布局套件单跑与复跑均通过）。Explorer 侧不改正式测试 `hold_ms` 掩盖该现象。
 - **关闭条件** 定位 `script_settled` 中阻塞的子条件（`http_pending` / `consumed_events` 计数 / 在途定时 Tick）并在宿主侧修复收敛；在不改 `test_quick_filters.py` 原样本与 `hold_ms=8100` 的前提下连续 3 轮正式套件 3/3 通过；共享桌面并发窗口测试下 `SendInput` 用例稳定投递或提供隔离输入车道。
 
+## EXPLORER-013-SENDINPUT · 产品双面板物理 Win32 SendInput 车道待空闲会话补测（open）
+
+- **归属** Explorer 验证宿主共享桌面输入与窗口焦点，关联 [PLAN-013 归档](https://github.com/auto-stack/auto-explorer/blob/4ba66f4c827f09533b6d9b68c3025933aa05451d/docs/plans/archive/013-dual-pane.md)、[独立复审](https://github.com/auto-stack/auto-explorer/blob/4ba66f4c827f09533b6d9b68c3025933aa05451d/docs/reviews/plan-013.md) 与[交付报告](https://github.com/auto-stack/auto-explorer/blob/4ba66f4c827f09533b6d9b68c3025933aa05451d/docs/reports/plan-013.md)。debug `auto-ui-tool.exe` SHA-256 `3b63eeaca156948cd772c581750c369ff3216fb68a6c835c46598ec1d8a7df4b`。
+- **现状** AC-02 由宿主输入车道（`autoui_keyboard` Tab 走 `key_bindings` → `ActionTarget::Event`、`autoui_action` VNode `press`）实测通过；物理 Win32 `SendInput` 产品用例 `test_ac01_ac02_real_tab_click_sendinput_physical` 默认 opt-in 关闭并显式跳过（`skipped` 未计入通过）。本项执行窗口内机器长时间 `LockApp` 锁屏，解锁后用户即在前台使用其他应用且 DPI 由 200% 变 125%，按 ROADMAP 空闲时段规则未执行物理注入。锁定前探针 `real_ev.json`/`real4_ev.json` 仅为 `probe/pane_probe.at` 宿主能力证据，非产品 `app.at` 实测。
+- **复现/补测方式** 在解锁且用户离座空闲的 Windows 会话（避免抢占活跃前台），设置 `PLAN013_RUN_PHYSICAL_SENDINPUT=1` 后先 `python -B tests/test_dual_pane.py --prepare`，再运行 `python -B tests/test_dual_pane.py -v RealWindowInputTests.test_ac01_ac02_real_tab_click_sendinput_physical`（当前源码提交 `4ba66f4`，后续以当时归档后 `main` 为准并记录实际提交）。若固定逻辑坐标命中偏移须先校准坐标再跑。
+- **关闭条件** 在解锁空闲会话以 `PLAN013_RUN_PHYSICAL_SENDINPUT=1` 连续 3 轮物理用例通过（Tab、R/L 点击切侧与选中、搜索框输入聚焦、输入态 `Ctrl+D`/`Ctrl+M` 零跨栏传输、含清理墙钟 ≤10s 且 `lazy_compiles=0`），结果回填本债与 Explorer 报告。
+
+## EXPLORER-013-A2R · Linux ARM64 A2R 冲突三选真窗落盘与跳过保源未实测（open，平台环境缺口）
+
+- **归属** A2R 宿主车道与 Explorer VM 冲突分支，关联 [PLAN-013 归档](https://github.com/auto-stack/auto-explorer/blob/4ba66f4c827f09533b6d9b68c3025933aa05451d/docs/plans/archive/013-dual-pane.md) AC-04 与[交付报告](https://github.com/auto-stack/auto-explorer/blob/4ba66f4c827f09533b6d9b68c3025933aa05451d/docs/reports/plan-013.md) §4。
+- **现状** AC-04 的 A2R 跳过、保留两者（`keepboth`）与明确覆盖在真窗上的落盘及跳过保源哈希**未实测、不计通过**（本机无 Linux ARM64 A2R 工具/就绪包，Windows legacy A2R 已退役）。已覆盖证据限于 `src/front/plan013_pure_probe.at` 直接调用生产纯函数 `conflict_decision`/`keepboth_candidate` 的探针结果与 `PasteLoop`/`PasteOne`/`PasteConflictResolve` 静态代码核对（含 `keepboth` 候选全占用补计 `paste_failed` 修复，VM 分支未真窗运行）。独立复审在 AC-06「记录复核证据与缺口」口径下判非阻断边界；若交付负责人将 A2R 真窗落盘视为不可豁免硬门，须先补环境实测或走正式范围修订决策，不得补写为已通过。
+- **关闭条件** 在具备 Linux ARM64 A2R 工具与包的宿主上以归档后 Explorer 版本真窗验证跳过（目标旧文件哈希不变、源不变）、保留两者（`a (2).txt`/`a (12).txt` 落盘与 `.env (2)` 命名）、明确覆盖（新内容落盘）及同路径/自嵌先于冲突弹窗拦截，且全部用例墙钟与结果记入补测报告；或经用户正式范围决策更新 AC-04 文本。
+
+## EXPLORER-013-BATCH-E2E · 产品 UI 500 项全队列端到端与提交中途异步竞态验证补强（open）
+
+- **归属** Explorer 验证与后续 PLAN-016 后台任务衔接，关联 [PLAN-013 归档](https://github.com/auto-stack/auto-explorer/blob/4ba66f4c827f09533b6d9b68c3025933aa05451d/docs/plans/archive/013-dual-pane.md) 与[交付报告](https://github.com/auto-stack/auto-explorer/blob/4ba66f4c827f09533b6d9b68c3025933aa05451d/docs/reports/plan-013.md) §4。
+- **现状** 501 拒绝与 500 放行边界由 `sel_count` 标量 fixture 注入直接验证 `CopyToOtherPane` 守卫分支（500 时传 1 个焦点项）；500 个真实文件落盘由 `plan013_batch_probe.at` 按 ≤80 项分块调后端 `fs_transfer_batch` 验证 `done=500 failed=0`（前端产品 `StartJob` 内同样采用 80 项分块 + `json.stringify` 聚合，但产品全 500 队列未经真实 UI `sel_paths` 端到端跑完）。另 ACE 非 VM `StartJob` 单次 handler 同步跑完所有分块，提交后切目录/收起干扰在本车道于批次完成后注入（固定 `fixed_target` 代码层跨 `.wait` 捕获已核对），未做执行中途异步干扰实测。
+- **关闭条件** 在解释器 `SelectAll`/队列构建耗时显著降低或具备宿主并发输入测试通道后，补产品真实 500 条 `sel_paths` 经 `CopyToOtherPane`/`StartJob` 全落盘核对，以及任务执行中途焦点切换/导航到 X/收起双栏仍只写原目标 R 且 X 零写入的动态验证，单用例墙钟满足当时测试纪律（PLAN-016 后台任务接口落地时可合并补测）。
+
 <a id="os105-after-m8"></a>
 
 ## OS105-AFTER-M8 · 非首发产品 89 行移交（开放，M8 完成后处理）
