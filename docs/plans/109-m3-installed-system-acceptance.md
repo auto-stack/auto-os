@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 4
+current_step: 5
 total_steps: 6
 ---
 
@@ -100,7 +100,7 @@ T-02 在 D06 冻结介质上空盘安装重放，T-03 按更新、两类回退�
 - [x] T-02 · work · 接 T-01，执行安装、登录及业务。 V-02，AC-02。同步核本案集中验收交接项。（2026-12-23，见 §9；C07-A 首败开放）
 - [x] T-03 · work · 接 T-02，执行更新、故障和回退重验。 V-02、03，AC-02、03。（2026-12-23，见 §9）
 - [x] T-04 · work · 接 T-03 和 §4 现场条件，复核键全集并交 1419。 V-04，AC-03。（2026-12-23，见 §9）
-- [ ] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-109.md`。AC-04。
+- [x] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-109.md`。AC-04。
 - [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-109.md`，更新排期引用，归档和守卫清理。AC-05。
 
 ## 9. 复审记录
@@ -156,9 +156,9 @@ T-02 在 D06 冻结介质上空盘安装重放，T-03 按更新、两类回退�
 - **R02 · 启动菜单回退**（`r02-reswitch.txt`、`r02-bootmenu*.png`、`r02-after.txt`）。再次 `switch` rc=0（24 s；配置与 gen 2 相同，系统路径同为 `2wg6m8i5…`，未新增代际）。重启在 systemd-boot 菜单（`r02-bootmenu.png`：Generation 2 高亮、`Boot in 5s.`）按 `↓` 选 **Generation 1** 回车；boot id `d0fc8028…`，登录后 `/run/current-system`=`2q385iq0…`（G0），`/nix/var/nix/profiles/system`=`2wg6m8i5…`（默认仍 gen 2，两者分别记录），`hello` 不在 PATH，桌面、网络、六款 `--verify-only`、用户数据均正常。
 - **R03 · 配置源恢复**（`r03-restore-switch.txt`、`r03-after.txt`）。从 G0 备份恢复 `/etc/nixos`：`R03_DIFF_CLEAN=OK`、`pkgs.hello` 计数 0、锁 `aef717f9…`；`switch --flake /etc/nixos#autoos` rc=0（35 s）得 **gen 3 → `2q385iq0…`**（与 G0 同路径）；重启后默认进入 Generation 3，`R03_CONFIG_CLEAN=OK`，`stateVersion "26.05"`，账户 `j02test` uid 1000，`--failed` 0/0；用户哨兵、Notes 库（`188c95f5…`）、`测试 目录/proof*.txt` 四项 `sha256sum -c` 全 OK，权限 644/700 不变。
 - **数据边界**。三次代际切换、两次重启、一次菜单旧代启动后：系统代（`/run/current-system`、profile、boot 条目）、配置源（`/etc/nixos`）、用户数据（家目录哨兵、Notes 库、终端写出文件、`~/.local/state/autonix/auto-install` profile 代 1～4）四类状态分别核对，回退只改系统代，不动配置源与用户数据；恢复配置源后重建才回到原集合。
-- **F01 · 安装下载失败**（一次性 VM `vm/PLAN-109-F01/`，另一块 61 GiB 空盘，VNC 5991；`f01-*.txt`、`t03-f01-*.png`）。联网时 `cache.nixos.org` 解析成功、`nix-cache-info` HTTP 200，证明介质外有必需下载；`nmcli networking off` 后 `nmcli networking`=`disabled`、`getent hosts cache.nixos.org` 无结果、`ens160 unmanaged`（`t03-f01-offline-proof.png`）；离线走完安装器并 Install，**105 s** 后弹 `Installation Failed · nixos-install failed · … unable to download 'https://cache.nixos.org/nix-cache-info': Could not resolve host: cache.nixos.org`，未到 Finish（`t03-f01-inst-end2.png`）。失败后目标盘状态（`f01-failed-state.txt`）：GPT 与两分区已建，仍挂在 `/run/autoos-installer/calamares-root-6uwvj5cu{,/boot,…}` 8 个挂载点——分区未自动还原。恢复：`nmcli networking on`（`enabled`/`connected`/解析恢复），按记录步骤卸载残留挂载、`wipefs -a`、`sfdisk --delete` 回到无分区表（首 512 B `bfec8abd…`），重装 **740 s** 到 `All done.`（`t03-f01-reinstall-end2.png`；双 VM 并行时下载慢于首台），断 ISO 冷启进入 COSMIC Greeter（用户 `test`，`t03-f01-coldboot.png`）。
+- **F01 · 安装下载失败**（一次性 VM `vm/PLAN-109-F01/`，另一块 61 GiB 空盘，VNC 5991；`f01-*.txt`、`t03-f01-*.png`）。联网时 `cache.nixos.org` 解析成功、`nix-cache-info` HTTP 200，证明介质外有必需下载；`nmcli networking off` 后 `nmcli networking`=`disabled`、`getent hosts cache.nixos.org` 无地址输出、`ens160 unmanaged`（`t03-f01-offline-proof.png`，图中 `resolve-rc=1`；脚本收据 `f01-offline.json` 同命令记 `resolve-rc=0` 无地址、`curl-rc=0` 伴 `http=000`，返回码口径反常，复审 F-3——离线事实以截图、`nmcli disabled`、`http=000` 与安装器 `Could not resolve host` 互证为准）；离线走完安装器并 Install，**105 s** 后弹 `Installation Failed · nixos-install failed · … unable to download 'https://cache.nixos.org/nix-cache-info': Could not resolve host: cache.nixos.org`，未到 Finish（`t03-f01-inst-end2.png`）。失败后目标盘状态（`f01-failed-state.txt`）：GPT 与两分区已建，仍挂在 `/run/autoos-installer/calamares-root-6uwvj5cu{,/boot,…}` 8 个挂载点——分区未自动还原。恢复：`nmcli networking on`（`enabled`/`connected`/解析恢复），按记录步骤卸载残留挂载、`wipefs -a`、`sfdisk --delete` 回到无分区表（首 512 B `bfec8abd…`），重装 **740 s** 到 `All done.`（`t03-f01-reinstall-end2.png`；双 VM 并行时下载慢于首台），断 ISO 冷启进入 COSMIC Greeter（用户 `test`，`t03-f01-coldboot.png`）。
 
-- **F02 · 构建失败保护**（WSL `Ubuntu-22.04`，Nix 2.35.3；`f02-wsl-run2.txt`，夹具 `~/os109-f02/`）。隔离源快照取 r03 实际构建用的 `src.tar`（`flake.lock` `aef717f9…`、`flake.nix` `89d92775…` 与冻结记录一致）；隔离导出目录 `/mnt/e/AutoOS/artifacts-os109-f02/70bc845ec…/` 放三件套副本（ISO `c9e0ed0f…` 4,426,297,344 B、`SHA256SUMS` `58375d54…`、`manifest.json` `d089921a…`，与原目录逐项摘要相同）。对照：`scripts/check-config.sh` PASS、`nix flake check --no-build` rc=0。注入：`profiles/target.nix` 内加入 `environment.systemPackages = lib.mkForce [ pkgs.os109ThisPackageDoesNotExist ];`，以原入口 `AUTOOS_SOURCE_COMMIT=70bc845ec… AUTOOS_EXPORT_DIR=<隔离目录> bash scripts/build-iso.sh` → **rc=1，1 s**，在配置求值点失败并定位到 `…-source/profiles/target.nix:30:30`（`f02.sh` 的 `fault-build.log`）。失败后三件套 `sha256sum -c` 全 OK，导出目录仍只有原三件（无 `.partial`、无新 ISO、`manifest.json` 未被改写），`flake.lock` 不变。恢复夹具后 `check-config.sh` 与 `flake check` 再次 rc=0；原交付目录 `plan-108/auto-os-distro/iso/70bc845…/` 三件摘要不变。**首跑作废**：首轮夹具在非登录 shell 下 `nix: command not found`，属依赖准备失败，不作反例（`f02-wsl.txt` 保留对照）。
+- **F02 · 构建失败保护**（WSL `Ubuntu-22.04`，Nix 2.35.3；`f02-wsl-run2.txt`，夹具 `~/os109-f02/`）。隔离源快照取 r03 实际构建用的 `src.tar`（`flake.lock` `aef717f9…`、`flake.nix` `89d92775…` 与冻结记录一致）；隔离导出目录 `/mnt/e/AutoOS/artifacts-os109-f02/70bc845ec…/` 放三件套副本（ISO `c9e0ed0f…` 4,426,297,344 B、`SHA256SUMS` `58375d54…`、`manifest.json` `d089921a…`，与原目录逐项摘要相同）。对照：`scripts/check-config.sh` PASS、`nix flake check --no-build` rc=0。注入：在 `profiles/target.nix` 模块闭括号 `}` 之后追加一行 `environment.systemPackages = lib.mkForce [ pkgs.os109ThisPackageDoesNotExist ];`，以原入口 `AUTOOS_SOURCE_COMMIT=70bc845ec… AUTOOS_EXPORT_DIR=<隔离目录> bash scripts/build-iso.sh` → **rc=1，1 s**，因追加位置在闭括号之后，失败形态是**语法错误**，于配置求值点定位到 `…-source/profiles/target.nix:30:30`（`f02.sh` 的 `fault-build.log`）。失败后三件套 `sha256sum -c` 全 OK，导出目录仍只有原三件（无 `.partial`、无新 ISO、`manifest.json` 未被改写），`flake.lock` 不变。恢复夹具后 `check-config.sh` 与 `flake check` 再次 rc=0；原交付目录 `plan-108/auto-os-distro/iso/70bc845…/` 三件摘要不变。**首跑作废**：首轮夹具在非登录 shell 下 `nix: command not found`，属依赖准备失败，不作反例；该轮原始输出**未留档**（被后续完整运行覆写，现存 `f02-wsl.txt` 为一轮完整的对照→故障→修复序列，复审 F-2）。
 
 ### 2026-12-23 · stage: work · PLAN-109 r2 · T-04 键全集复核与交 1419（V-04）
 
@@ -182,7 +182,9 @@ T-02 在 D06 冻结介质上空盘安装重放，T-03 按更新、两类回退�
 
 **交 1419 的结论**：11 个安装/恢复键在 `d06-r03` 上全部有可复算证据；应用业务有 1 个未修复首败（设置应用对新用户不可用）和一组未执行项。按 §7「首败需具名修复和重验」，本案**不具备归档条件**，T-06 的归档保持挂起，待 auto-os-config 修复并重冻后在同版复验 C07-A，并补齐或由 1419 具名裁定未执行项。auto-lang 侧排期文件（`v06-m3-m35-execution.md`、`1418` 计划）当前有他人未提交修改，本案不改写，交 1419 的指针以本节与 `docs/reports/plan-109.md` 为准。
 
-next: review（T-05）。
+- **T-05 · review（2026-12-23）· outcome: blocked**。独立复审见 `docs/reviews/plan-109.md`（`reviewed_commit: 9ca6505`，final scope）。复审现场重跑门禁 rc=0，装机只读回读（G0/G1 代际、锁、六款 ELF、C07-A 404 仍复现）与证据逐项一致；11 个安装/恢复键及已执行应用业务键全部成立，诚实性审计通过。**F-1（高，阻断归档）**：C07-A 首败（`OS109-CONFIG-FRESH-USER-NO-DEFAULTS`）未修复——后续步骤依赖 auto-os-config 具名修复、可能的 D06 重冻与用户对未执行项的裁定（§10 ①②），故判 blocked 而非 needs_fix。F-2～F-5 记录口径注记已回填上文 T-03（F-2 作废首轮未留档、F-3 F01 返回码口径、F-4 语法错误形态、F-5 `probe-identity.txt` 尾行 rc=1 为远程末尾 `ls` 退出码，与 36/36 身份判定无关）；F-6 OS-108 祖先更正经复审独立复现成立。**归档前须闭合**：C07-A 修复 → 重冻 D06 → 同版空盘机普通用户重验 C07-A → `OS109-HANDOFF-OPEN-ITEMS` 补做或 1419 具名裁定；届时只需复核新候选身份、C07-A 重验与门禁，再走 AC-05。
+
+next: T-06 挂起——交付报告记「归档挂起」，待 C07-A 修复/重冻/同版重验及 §10 裁定后归档。
 
 ## 10. 待澄清事项
 
