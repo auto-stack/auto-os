@@ -4,7 +4,7 @@ status: drafting
 feature_name: "M3 D06 · 首发应用与两代发行候选冻结"
 author: [Codex]
 created_at: 2026-12-20
-updated_at: 2026-12-21
+updated_at: 2026-12-22
 plan_revision: 2
 supersedes_spec_components: []
 new_spec_components: []
@@ -38,7 +38,7 @@ Git、NixOS、离线包索引、ELF、SHA-256、启动和恢复项。Windows 侧
 
 [OS-098](archive/098-m3-release-scope-freeze.md) 固定五款首发，Counter 是平台样本。C08～10 只在采用决定同步到 C01 及候选后进入分母。S5b 的其他产品不自动进入 D06。
 
-**前置和交接。** 接 D02、D03、[OS-106 · D04](../../../auto-os/docs/plans/archive/106-m3-first-integrated-image.md)、[D05](../../../auto-man/docs/plans/007-install-app-and-featurepack.md)、B06～09、A09 的采用版本及 C02 安装机八格、C03～07 和 D05 的 Spark 交付。先验候选的安装业务，齐备后冻结。交 [J01](../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md) 和 [OS-109 · J02](../../../auto-os/docs/plans/109-m3-installed-system-acceptance.md) 并行。
+**前置和交接。** 接 D02、D03、[OS-106 · D04](../../../auto-os/docs/plans/archive/106-m3-first-integrated-image.md)、[D05](../../../auto-man/docs/plans/archived/007-install-app-and-featurepack.md)、B06～09、A09 的采用版本及 C02 安装机八格、C03～07 和 D05 的 Spark 交付。先验候选的安装业务，齐备后冻结。交 [J01](../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md) 和 [OS-109 · J02](../../../auto-os/docs/plans/109-m3-installed-system-acceptance.md) 并行。
 
 ## 5. 详细设计
 
@@ -71,11 +71,11 @@ T-01 预审来源，T-02 在 D04 基础上装配待冻结候选，先验证下�
 
 | 移交键 | 来源 | 验证范围（按上文分工执行） |
 |---|---|---|
-| D05-A | [Man-007 · D05](../../../auto-man/docs/plans/007-install-app-and-featurepack.md) | V-04/05/07/08 在无源码和 SDK 的 COSMIC 普通账户验 Nix 包、菜单与命令同入口、热键不变、真实用户 profile 安装更新卸载、预装只读、同一任务、崩溃重登、重试和旧代数据保护。 |
-| C04-A | [Explorer-009 · C04](../../../auto-explorer/docs/plans/009-m3-explorer-a2r-file-flows.md) | Explorer 菜单、文件关联、中文目录、205 项逐个比对、冲突取消、权限与链接保护、受控下载与缺服务、重开和指定目录移交。 |
-| C05-A | [Term-031 · C05](../../../auto-term/docs/plans/031-m3-terminal-installed-shell.md) | Launcher → Explorer → AutoTerm 经真实关联传中文和空格目录，核 pwd、stty、写入 proof.txt 及 Explorer 读回，核中断、退出 37、缺库、重开和进程回收。 |
-| C06-A | [Launcher-005 · C06](../../../auto-launcher/docs/plans/005-m3-launcher-activation-and-refresh.md) | 安装目录增删刷新、启动与二次聚焦、空目录与冲突 ID、迟到回执、拒绝不入历史、双用户重登和卸载失效。与 C05-A 共享联动场景并分列判据。 |
-| C07-A | [Config-018 · C07](../../../auto-os-config/docs/plans/018-m3-settings-persistence-and-pty.md) | 真实配置服务、双根和多 Store 隔离、备份与主写故障、断服、系统生效与重启持久化，验终端尺寸、缺库、关闭和重建。 |
+| D05-A | [Man-007 · D05](../../../auto-man/docs/plans/archived/007-install-app-and-featurepack.md) | V-04/05/07/08 在无源码和 SDK 的 COSMIC 普通账户验 Nix 包、菜单与命令同入口、热键不变、真实用户 profile 安装更新卸载、预装只读、同一任务、崩溃重登、重试和旧代数据保护。 |
+| C04-A | [Explorer-009 · C04](../../../auto-explorer/docs/plans/archive/009-m3-explorer-a2r-file-flows.md) | Explorer 菜单、文件关联、中文目录、205 项逐个比对、冲突取消、权限与链接保护、受控下载与缺服务、重开和指定目录移交。 |
+| C05-A | [Term-031 · C05](../../../auto-term/docs/plans/archived/031-m3-terminal-installed-shell.md) | Launcher → Explorer → AutoTerm 经真实关联传中文和空格目录，核 pwd、stty、写入 proof.txt 及 Explorer 读回，核中断、退出 37、缺库、重开和进程回收。 |
+| C06-A | [Launcher-005 · C06](../../../auto-launcher/docs/plans/archive/005-m3-launcher-activation-and-refresh.md) | 安装目录增删刷新、启动与二次聚焦、空目录与冲突 ID、迟到回执、拒绝不入历史、双用户重登和卸载失效。与 C05-A 共享联动场景并分列判据。 |
+| C07-A | [Config-018 · C07](../../../auto-os-config/docs/plans/archive/018-m3-settings-persistence-and-pty.md) | 真实配置服务、双根和多 Store 隔离、备份与主写故障、断服、系统生效与重启持久化，验终端尺寸、缺库、关闭和重建。 |
 | B08-A | [Term-030 · B08](../../../auto-term/docs/plans/archived/030-m3-shared-linux-pty.md) | 同版 x86-64 libautoterm_core.so 核加载路径、哈希与 22 个导出，跑 linux_pty、pty_lifecycle、autoterm-engine-ffi-tests，AutoTerm 与 Config 实开 PTY、交互、断连、缺库拒绝、回收，父进程核 exit 37。 |
 | B09-A | [UI-286 · B09](../../../auto-ui/docs/plans/archive/286-m3-graphics-media-devices.md) | UI-261 核 COSMIC 两档缩放下的真实指针命中与焦点，OS-102 核 Wayland 独立窗及 RQ 的设备与软件回退标识、缩放输入、视频和音频设备、libmpv 实际装载、暂停恢复与退出。缺设备须列明。 |
 
@@ -115,6 +115,8 @@ T-01 预审来源，T-02 在 D04 基础上装配待冻结候选，先验证下�
 接收 D05-A、C04-A、C05-A、C06-A、C07-A、B08-A、B09-A。保留原有验证和未决项，按本版分工完成目标环境的实测或签收核对。
 
 采用版本、工具或场景变化时，原证据仅供对照，补验受影响项。本次修订不扩大执行、发布或环境操作授权。
+
+**2026-12-22 · [排期同步](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md)**　Win 先核 UI-261 归档提交（OS-102 记 7/7，责任仓仍显示 4/7）和已归档 OS-106 的发行仓输入（655f416 的远端映射待核）。OS-107 已归档。仅冻结 C01 五款，非首发 89 行在 M8 完成后处理。采用 Spark 新版本时重核受影响的 C03～07，不等待 ARM64 来宾。冻结后交 1418 和 OS-109 并行。 本次未执行，既有验收要求与进度不变。
 
 ## 10. 待澄清事项
 

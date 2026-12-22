@@ -551,3 +551,39 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **复现与事实** 在 Windows x64 对 `test_quick_filters.py` 的 `test_selection_over_window`（123 项、`hold_ms=8100`、条件未改）在源绑定 FAST-HIT 缓存上多次运行出现 `deadline reached (script_settled=false)`，但 5 个目标 handler 均 `Ok` 结算且保留证据里全部功能断言值正确。未改动基线 `auto-explorer@cf8fc0d` 正式套件 4 跑 1 过 3 败，候选同样间歇失败（偶发整套 3/3 通过）；单独 A/B 显示两边 `InvertSel` 约 5.1–5.6s 已结算而 `script_settled` 后续仍偶发不收敛。放宽诊断 `hold_ms=16000` 回放两边原断言全过。另在共享桌面并发其他窗口测试时，`SendInput` 偶发出现返回值=2 但键盘事件未进入本窗口应用分发（Explorer 布局套件单跑与复跑均通过）。Explorer 侧不改正式测试 `hold_ms` 掩盖该现象。
 - **关闭条件** 定位 `script_settled` 中阻塞的子条件（`http_pending` / `consumed_events` 计数 / 在途定时 Tick）并在宿主侧修复收敛；在不改 `test_quick_filters.py` 原样本与 `hold_ms=8100` 的前提下连续 3 轮正式套件 3/3 通过；共享桌面并发窗口测试下 `SendInput` 用例稳定投递或提供隔离输入车道。
 
+<a id="os105-after-m8"></a>
+
+## OS105-AFTER-M8 · 非首发产品 89 行移交（开放，M8 完成后处理）
+
+**2026-12-22 用户裁定**　24 个非首发入口（两条 Jade 合计一个产品）在 M8 实现完成后再由各产品仓规划和执行。保留失败 6、阻塞 1、未验 82，未验含 21 × 3 种窗口组合、10 项 AV 独立窗子集及原范围外 9 项。它们不进入 M3、M3.5 或 M8 的完成条件，不预先验收、抹除失败或改为通过。首发三款 9 行和 S5b-K 分别见 [联合排期](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#spark)。
+
+**复现与来源**　[OS-105 报告](../reports/plan-105.md) 和 [原始 JSON](../reports/plan-105-spark-ledger.json) 的 Git blob 为本文下表的依据。JSON blob 为 `b6a1d11db7e09f42cf1a246332385ba399378057`，绑定 auto-os `09a90ca8188110ce11389f715ca0488a2a4f85bb`。从 1 开始枚举 `rows`，取 `batch != "首发"` 且 `status != "已验"`。每格写原序号和原状态，横线表示本表未收录。以 backend、window 字段区分 AV-RQ 和 A2R-RQ，按原 scenario、reason、recheck、来源和版本复查。与 [OS-102 r09](archive/102-m35-aunix-wayland-acceptance.md) 的 W3b 48 键分开计量。
+
+| 入口 | 责任仓 | AV 独立 | AV RQ | A2R 独立 | A2R RQ | 原生 | M8 完成后优先核实 |
+|---|---|---|---|---|---|---|---|
+| 011-calculator | auto-calc | — | 3 未验 | 4 未验 | 5 未验 | — | 算式、除零及恢复 |
+| 012-clock | auto-clock | 6 失败 | 8 未验 | 9 未验 | 10 未验 | — | 旧 engine / states 断言，按 package 与 package_states 复核 |
+| 013-todo | auto-todo | — | 13 未验 | 14 未验 | 15 未验 | — | 待办增删、状态与重开 |
+| 014-weather | auto-weather | 16 未验 | 18 未验 | 19 未验 | 20 未验 | — | 实网地理编码跳过，补并发搜索、断网与重试 |
+| 016-calendar | auto-calendar | 25 失败 | 26 未验 | 27 未验 | 28 未验 | — | 更新标题未变及 ListIndex，先对照 37d88a34 |
+| 017-chat | auto-chat | 29 未验 | 31 未验 | 32 未验 | 33 未验 | — | 补实际收发、断线提示与重连去重 |
+| 018-book-reader | auto-reader | 34 未验 | 36 未验 | 37 未验 | 38 未验 | — | 补导入、搜索、翻页、重开与坏文件 |
+| 020-music-player | auto-music | 39 失败 | 41 未验 | 42 未验 | 43 未验 | — | libmpv 引擎未创建，核真实播放、切歌及设备恢复 |
+| 023-realworld | auto-blog | 44 未验 | 46 未验 | 47 未验 | 48 未验 | — | 补草稿提交失败与恢复 |
+| 024-charts | auto-charts | 49 失败 | 51 未验 | 52 未验 | 53 未验 | — | 切图时子实例卸载后仍收到旧事件，核上游 b3069350 |
+| 025-sys-monitor | auto-monitor | 54 未验 | 56 未验 | 57 未验 | 58 未验 | — | 补拒绝态及关窗停止采样 |
+| 026-database | auto-database | 59 未验 | 61 未验 | 62 未验 | 63 未验 | — | 先核只读合同与写入、事务回滚要求的冲突，保留拒写验证 |
+| 029-photo-gallery | auto-photos | — | 83 未验 | 84 未验 | 85 未验 | — | 相册场景、拒绝与恢复 |
+| 030-video-player | auto-video | 86 失败 | 88 未验 | 89 未验 | 90 未验 | — | 无引擎或时长为零，核首帧、定位、坏流与释放 |
+| 031-paint | auto-paint | 91 未验 | 93 未验 | 94 未验 | 95 未验 | — | 补导出只读失败后画布保留 |
+| 036-tetris | auto-tetris | 96 未验 | 98 未验 | 99 未验 | 100 未验 | — | 补显式暂停恢复和重开 |
+| 037-klondike | auto-solitaire | 101 未验 | 103 未验 | 104 未验 | 105 未验 | — | 补有效移牌、非法移动及新局 |
+| 038-minesweeper | auto-minesweeper | — | 108 未验 | 109 未验 | 110 未验 | — | 扫雷完整交互与重开 |
+| 039-syslog | auto-os | 111 未验 | 113 未验 | 114 未验 | 115 未验 | — | 补真实宿主注入、关窗停采及重开回读 |
+| auto-get | auto-get | 116 失败 | 118 未验 | 119 未验 | 120 未验 | — | c04 预生成 api.ts 与子模块相对依赖 |
+| auto-musk | auto-musk | 121 未验 | 122 未验 | 123 未验 | 124 未验 | — | 补源码检出，锁定服务版本后验失联恢复 |
+| auto-scape | auto-scape | — | — | — | — | 125 未验 | 单列原生进程、本地页导航、坏地址及进程回收 |
+| jade-edit | auto-jade | 130 未验 | 131 未验 | 132 未验 | 133 未验 | — | 入口已改到 auto-jade，结合编辑器版本核保存与只读恢复 |
+| jade-garden | auto-down | 134 阻塞 | 136 未验 | 137 未验 | 138 未验 | — | 离线缺 serde_yaml，按锁准备后端与 JADE_GARDEN_DAEMON_BIN |
+
+**接收与关闭条件**　M8 完成后由 auto-os 清单负责人对比当前支持范围、仓名、包、服务与锁，向产品仓分派并登记实际计划号。先用 Calculator、Todo、Photo Gallery、Minesweeper 的 12 格核共用入口，再按依赖补批次。各仓先复现历史失败或缺件，复核相应版本，按真实业务、拒绝、恢复和退出逐格交证。关闭须可追到原 89 行与新版本的重验通过或有据的范围调整，保留首败和重放。无后续证据保持开放。
