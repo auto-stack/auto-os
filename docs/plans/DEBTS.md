@@ -606,3 +606,35 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 | jade-garden | auto-down | 134 阻塞 | 136 未验 | 137 未验 | 138 未验 | — | 离线缺 serde_yaml，按锁准备后端与 JADE_GARDEN_DAEMON_BIN |
 
 **接收与关闭条件**　M8 完成后由 auto-os 清单负责人对比当前支持范围、仓名、包、服务与锁，向产品仓分派并登记实际计划号。先用 Calculator、Todo、Photo Gallery、Minesweeper 的 12 格核共用入口，再按依赖补批次。各仓先复现历史失败或缺件，复核相应版本，按真实业务、拒绝、恢复和退出逐格交证。关闭须可追到原 89 行与新版本的重验通过或有据的范围调整，保留首败和重放。无后续证据保持开放。
+
+<a id="os108-c05-explorer-term-handoff"></a>
+
+## OS108-C05-EXPLORER-TERM-HANDOFF · Launcher → Explorer → AutoTerm 目录参数链未落地（open）
+
+- **归属** `auto-explorer`（文件关联/指定目录移交）与交接项 C05-A，关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §6 与 T-01 上游差额 ①。候选 `d06-r02`，Explorer 包源 `90b67024…`（`auto-explorer@b88dcdd`）、Term 包源 `629ffe73…`（`auto-term@485e7fa`）。
+- **复现** 安装机 `r02`：Explorer 独立窗可开并列出主目录；`auto-explorer@b88dcdd` 源码无终端关联/指定目录移交实现，Launcher 安装目录（6 项）与 `ui-desktop --launch-installed` 均只拉起单应用，无法从 Explorer 向 AutoTerm 传中文/空格目录，C05-A 的 `pwd`/`stty`/`proof.txt`/exit 37 链条在本候选无路径可测。
+- **关闭条件** Explorer 提供"在终端打开/指定目录移交"并在安装机经真实关联传中文与空格目录，复核 `pwd`/`stty`/写入 `proof.txt`/Explorer 读回/中断/退出 37/缺库/重开与回收（C05-A）。
+
+<a id="os108-handoff-os109-open-items"></a>
+
+## OS108-HANDOFF-OS109-OPEN-ITEMS · 集中验收交接项中用户级业务待 OS-109（open）
+
+- **归属** [OS-109](109-m3-installed-system-acceptance.md)（J02）与交接项 D05-A/C04-A/C06-A/C07-A/B09-A，关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §6/§9 T-02。
+- **现状** D06 `r02` 冻结候选只完成安装态身份/菜单/启动/RQ 回位/config 后端等候选身份验证；D05-A 的 profile 安装/更新/卸载与热键、C04-A 的文件关联/中文目录/205 项比对/冲突取消/下载与缺服务/目录移交、C06-A 的增删刷新/二次聚焦/迟到回执/双用户重登/卸载失效、C07-A 的双根隔离/故障/系统生效与重启持久化、B09-A 的 RQ 媒体窗/`libmpv` H3 闭包/Video 端到端均为 OS-109 待核，未在 OS-108 执行，不得记为通过。
+- **关闭条件** OS-109 按冻结记录 `docs/reports/plan-108-freeze.json`（候选 `d06-r02`）逐项签收，或由 OS-109 范围裁定并同步交接表。
+
+<a id="os108-launcher-api-comment"></a>
+
+## OS108-LAUNCHER-API-COMMENT · Launcher `src/back/api.at` 首屏注释列数与实现不符（open，低）
+
+- **归属** `auto-launcher` 产品源，关联 [OS-108](archive/108-m3-release-candidate-freeze.md) 复审 F-2。
+- **复现** `src/back/api.at` 第 5 行注释写"每行 `id\ttitle\texec`"；实现与 `src/front/app.at` 按 5 列 `id\tmode\tlauncher\tpackages_root\trelease` 解析，安装机实测列出 6 项并可启动。注释不影响功能；冻结候选包源 `ab7ea70d…` 含该注释，本批不改以免改变包身份。
+- **关闭条件** 随下次 Launcher 改动更正注释并重出包（届时按冻结流程重冻）。
+
+<a id="os108-iso-build-env-wsl"></a>
+
+## OS108-ISO-BUILD-ENV-WSL · ISO 构建环境留在 WSL（open，观察）
+
+- **归属** 发行处理人与用户环境决策，关联 [OS-108](archive/108-m3-release-candidate-freeze.md) 现场注记。
+- **现状** 两代 ISO 均在 WSL Ubuntu-22.04（Nix 2.35.3）构建；用户提出是否迁到 Spark Linux/独立 x86-64 宿主隔离构建环境，尚未裁定；WSL 虚拟盘占 E: 空间。不阻断 D06 冻结。
+- **关闭条件** 用户裁定是否建立独立 Linux x86-64 构建宿主并迁移 ISO 构建；若迁移，在下个发版计划按新宿主复建并重冻。

@@ -1,0 +1,51 @@
+# OS-108 M3 D06 · 首发应用与两代发行候选冻结 独立复审
+
+2026-12-22 · PLAN-108 r2 · stage: review · review_scope: T-05（AC-04） · outcome: pass with notes（通过，附范围注记）
+
+复审对象：主检出 `docs/plans/108-m3-release-candidate-freeze.md`（r2，`status: executed`，T-01～T-04 已勾选）与三棵交付专树——auto-os `codex/os-108`（基面 `2170bb77`，交付提交 `d0096ac5c7c3a996ca8ea468441ed71c0811d373`）、auto-os-distro `codex/os-108-distro`（基面 `655f4163`，提交 `21aab26c0f20d0b51e171ae8326bfef6ef3af8a9`）、auto-launcher `codex/os-108-launcher`（基面 `a75bb87`，提交 `1e379d9d3a38ccf4fad87bf0ad92dfe40c0b56a3`）。
+
+复审方式（verify, don't trust）：对计划 §9 的全部断言按原始证据重读/重算，不转抄实施记录。本复审现场执行：冻结门禁对原件全量重跑（stage、pack、iso、distro、rollback，rc=0）；冻结记录与打包摘要、索引、应用身份逐字段比对；发行仓 `scripts/test-m35-release.py` 在提交态实跑（14 项 OK，1 项 POSIX 执行位跳过）；r02 WSL 门禁日志逐项计数（`check-config` PASS、`test-config.py` 40/40、`build-iso` rc=0）；`scripts/test-config.py` 在 Windows 复跑触发临时目录清理 `WinError 32`（环境性，WSL 同文件 rc=0 为据）；grid 检查 `docs/plans/DEBTS.md`、计划 frontmatter 与 SD-01；逐行读 `check_d06_candidate.py`、auto-launcher 分支 diff（`pac.at`、`src/back/api.at`、`src/front/app.at`，`git diff a75bb87 --stat` 3 文件 +148/−1，无调试输出）；安装机探针收据与截图核对（`auto-os/r02/probe-*.json`、`vm/shots/r2-app-01..05.png`、`r2-cal-*`）。**未重跑 ISO 构建或安装机操作；未修改产品代码、计划文件或证据**（本复审仅新增本文件，债务登记在 DEBTS.md 由实施方合并前追加）。
+
+## 逐项核验（对照 §6 V-01～V-04 / §7 AC-01～AC-05 / §8 T-01～T-04）
+
+| 验证 | 观察（证据 → 关键读数） | verdict |
+|---|---|---|
+| V-01 · AC-01 · T-01 前置与依赖 | 计划 §9 T-01 记录与原件对读：发行仓主线 `655f416` 祖先关系与 18 文件差异、`flake.lock aef717f9…`、旧代 `plan-106/hold` 22 项 `SHA256SUMS` 复核、`apps.manifest` 29 条/28 产品与 `git ls-tree` 27 gitlink、十仓工具提交。复审现场 `git -C auto-os-distro rev-parse 21aab26c` 与工作树 HEAD 一致、`git -C auto-launcher log -1` 一致；旧代 hold 22 项经门禁 `check_rollback` 实测 22/22。 | pass |
+| V-02 · AC-02 · T-02 两代构建与包装后身份 | r01 四款 x86-64 包 + 两个原生件、D06 离线包 r01 与 r02、发行仓提交 `3ad9074e`→`81f60064`→`21aab26c`、ISO r01（`93f4490c…`）与 r02（`b9b987f5…`，4,421,910,528 B，本地重算一致）。复审现场重跑门禁：`stage d06 index` `a7dc0b6d…`、31 文件、12 菜单、2 自启动、六款 source/ELF/manifest/release 与冻结记录全符；`ui-desktop 30b7ed1c…`、RQHost 工具 `d5a2dc02…`、`libautoterm_core.so 75aa2f18…`、`auto-os-config-back-server 770aeabb…`；`check-m35-release.py` 对隔离安装输出 rc=0。发行仓 `test-m35-release.py` 14/14（1 skip）实跑复证。 | pass |
+| V-02 · AC-02 · T-02 安装态空盘安装与复验 | r01 空盘安装与两项首败（`OS108-HOST-RQHOST-NOT-RESTARTED`、`OS108-LAUNCHER-MOCK-REGISTRY`）如实记录并修复；r02 ISO 空盘重装（r01 仍占用 UEFI 优先项，擦除 `/dev/sda` 后由 r02 Live 安装）→ 安装代 `xv14x850fpmrwcnsj50qk7bc6yv014ap-autonix-m35-release`。复审核对探针：身份 32/32 摘要一致（探针首跑经 sudo 展开 `$(…)` 得 0/32 的失误已在记录中说明并复跑）；12 格 `--verify-only` 12/12 rc=0；六款独立窗出窗（截图 `r2-app-01..05`：计数器/备忘录/文件管理器/AutoTerm/启动器/配置）；启动器列出 6 项且点选 config 拉起 `autonix-config`；自启动 `rqhost` 与 `config-back` active，`/api/modules` 200；RQ 三款在自启宿主在位与停用后各自缺席拉起、关窗退出来回复跑；用户数据路径按约定生成。 | pass |
+| T-02 集中验收交接项 | §9 T-02 记录按 D05-A、C04-A、C05-A、C06-A、C07-A、B08-A、B09-A 逐项列「已验/部分/未落地/同版复用」与归属；与 [分平台交接表](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 对读一致：B08-A 复用 OS-102 r2 同版证据（`auto-term@485e7fa`），C05-A 的 Launcher→Explorer→AutoTerm 目录链在 `auto-explorer@b88dcdd` 无终端关联实现（T-01 已记上游缺口），未充通过；其余用户级业务留 OS-109。**范围注记**：交接项不构成本案 AC-02 的「已通过」，已如实列未执行与口径。 | pass（附范围注记） |
+| V-03 · AC-02/03 · T-03 反控 | 收据 `auto-os/r02/t03-controls.json` 重读：7 项隔离反控全部 refused=true（换旧包原样/自洽、漏服务自启动/声明、错架构 AArch64、改 flake.lock、缺回退 `d04.json`），每项门禁 rc=1 且安装器 rc=1 文案具名；清洁隔离拷贝门禁/安装器/静态检查均 rc=0；全部反控后原件门禁 rc=0；3 例混用两代冻结记录（D04 ISO/宿主/提交）均被拒。门禁脚本逐行读：`check_shape` 两代分离（D06 与 D04 的索引/ISO/宿主/提交/包不得相同，Counter/Notes 沿代 ELF 须一致，新四款 ELF 不得为 D04 二进制）、`check_stage`（索引摘要、文件集、摘要、x86-64 头、身份、12 菜单、2 自启动、`services=[]`）、`check_distro`（14 文件摘要、lock 摘要与 nixpkgs pin、target 不混入 `m35-integrated`）、`check_rollback`（SHA256SUMS 摘要、22 非自指项、4 必需输入、D04 身份一致）。 | pass |
+| V-04 · AC-03 · T-04 冻结与交接 | 冻结记录 `docs/reports/plan-108-freeze.json`（提交 `d0096ac`，blob 11,814 B，SHA-256 `053325ce…`）字段齐备：候选 `d06-r02`、发行仓及 14 文件摘要、十仓源提交、工具、ISO、包、索引、宿主、原生件、六款应用、安装代/数据路径/自启动、旧代 D04 身份与回退清单；同一份交 J01（PLAN-1418）与 J02（OS-109）记录在 §9 T-04，门禁 3 例混用拒绝佐证「故意混用两代报告必须拒绝」。 | pass |
+| AC-05 前置（合并/报告/归档/清理） | 待 T-06 执行；本复审核对 `docs/reports/plan-108.md` 尚未生成、计划 `status: executed` 未归档，属预期状态。 | pending merge-owned |
+
+## 发现
+
+1. **F-1（中）· 交接项中用户级业务未执行，C05-A 目录链未落地**　D05-A（profile 安装/更新/卸载、热键、崩溃重登）、C04-A（文件关联、中文目录、205 项逐项比对、冲突取消、下载与缺服务、目录移交）、C06-A（增删刷新、二次聚焦、迟到回执、双用户重登、卸载失效）、C07-A（双根隔离、备份/主写故障、断服、系统生效与重启持久化）、B09-A（RQ 媒体窗、libmpv H3 闭包、Video 端到端）均未在 r02 安装机执行；C05-A 的 Launcher→Explorer→AutoTerm 中文/空格目录链因 Explorer 无"在终端打开/指定目录移交"实现（`auto-explorer@b88dcdd` 无 terminal 关联）无法实测。§9 T-02 已按「部分核/未落地/待核」如实列明，未充通过。**处置**：登记债务 `OS108-C05-EXPLORER-TERM-HANDOFF`（open）与 `OS108-HANDOFF-OS109-OPEN-ITEMS`（open，关闭条件 = OS-109 签收或范围裁定），报错交 OS-109 边界；本复审不据此否决 D06 冻结（冻结是候选身份与反控，安装业务验收在 OS-109 硬前置）。但 AC-04 要求「未解决的必验缺口保持开放」——C05-A 与上述待核项在归档报告与债务台账必须明列，不得在报告中写成已通过。
+2. **F-2（低）· Launcher `src/back/api.at` 注释与实现不符**　首屏注释（第 5 行）写"每行 `id\ttitle\texec`"，实现与前端按 5 列 `id\tmode\tlauncher\tpackages_root\trelease` 解析，功能与实测正确；纯注释陈旧。因改动注释会改变包源摘要（须重建 Launcher 包、重打包、重冻），**合并前不改**；登记债务 `OS108-LAUNCHER-API-COMMENT`（open，低）随下次 Launcher 改动修正。
+3. **F-3（低）· D04 `hold/SHA256SUMS` 自指行为陈旧摘要**　`plan-106/hold/SHA256SUMS` 第 23 行 `hold/SHA256SUMS` 的期望值 `5b998f58…` 与实际文件摘要 `c9a6a874…` 不符（历史文件无法自含摘要）。门禁 `check_rollback` 明确跳过自指行，冻结记录另以 `rollback.sha256sums_sha256`（`c9a6a874…`）钉住整表；22 个非自指输入全部核对通过。**处置**：不改旧代 hold（保留原样作恢复输入），在报告注记。
+4. **F-4（低）· `test-config.py` 在 Windows 复跑因临时目录清理失败**　Windows Python `TemporaryDirectory` 清理报 `WinError 32`（文件占用），属测试夹具在 Windows 的已知限制；同文件在 WSL 门禁 40/40 PASS（`wsl-build.log`）为据。不影响本案结论，注记于报告。
+5. **F-5（信息）· 安装探针口径**　r02 记录中「身份 32/32」含索引文件（31 载荷 + `d06.json`），与 T-02 首轮「31/31」口径不同但均准确；首跑经 sudo 包装展开 `$(…)` 致 0/32 的中间失败已写入记录，探针改普通用户后为最终证据。b08/b09 等交接项无本案新执行，沿用上一代/其他计划的同版证据时已注明。
+6. **F-6（信息）· 环境决策待用户**　ISO 构建留在 WSL x86-64（尚未隔离构建环境）是用户待定事项；WSL 虚拟盘占 E: 空间与 ISO 构建盘位属既有环境注记，不影响冻结。
+
+## 债务核对
+
+本复审核对 DEBTS.md 末尾既有 `OS107-*`/`EXPLORER-*` 条与 OS-108 新增项：
+
+| 条目 | 状态 | 核对 |
+|---|---|---|
+| OS108-C05-EXPLORER-TERM-HANDOFF | open（新增） | 与 T-01 上游差额 ①「真实文件关联与指定目录移交约定未落地」一致，不充通过 |
+| OS108-HANDOFF-OS109-OPEN-ITEMS | open（新增） | 与 §9 T-02 交接现状表一一对应，关闭 = OS-109 签收或范围裁定 |
+| OS108-LAUNCHER-API-COMMENT | open（新增，低） | 仅注释，功能与包身份不受影响 |
+| OS108-ISO-BUILD-ENV-WSL | open（新增，观察） | 用户待定（是否在 Spark/独立 Linux 宿主构建 ISO），不阻断冻结 |
+
+## 合并前必须处理项（T-06 前置）
+
+1. DEBTS.md 追加上述 4 条 OS-108 债务（实施方已在合并前执行）。
+2. `docs/reports/plan-108.md` 必须明列：未执行交接项（D05-A/C04-A/C05-A/C06-A/C07-A/B09-A 的用户级业务与 C05-A 目录链缺口）、B08-A 同版复用口径、F-1～F-6 注记；不得将 OS-109 待核项写成本案通过。
+3. 三棵专树合并：auto-os `codex/os-108`（`d0096ac`）→ main；auto-os-distro `codex/os-108-distro`（`21aab26c`）→ main；auto-launcher `codex/os-108-launcher`（`1e379d9d`）→ main。合并后复核冻结门禁仍可控（distro 文件内容摘要与冻结记录一致；merge/cherry-pick 不改文件内容）。
+4. 计划归档：`docs/plans/108-m3-release-candidate-freeze.md` 移入 `docs/plans/archive/` 并置 `status: archived`；`plan-artifacts/plan-108` 折叠摘要后删除；`wt-guard` 守卫清理五棵/组内 worktree（`D:/autostack/.wt/os-108/`）。
+5. 路线排期引用更新（`auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md`、`v06-m3-m35-execution.md` 的 D06 引用指向归档与冻结提交）。
+
+## 结论
+
+**通过，附范围注记（pass with notes）。** V-01～V-04 与 AC-01～AC-03 的实质验证成立：候选 r02 的两代身份（发行仓提交、锁、ISO、离线包、索引、宿主、原生件、六款应用、旧代 D04）逐项锁定且可复算；安装态 32/32 身份、12 格 verify-only、六款独立窗、启动器安装目录与启动、RQ 回位、配置后端均在 r02 机实测；冻结门禁对 7 项隔离反控与 3 项混用两代拒绝全部生效且原件仍有效；同一份冻结记录已交 J01 与 J02。AC-04 的「未解决必验缺口保持开放」由 F-1（交接项用户级业务与 C05-A 缺口）、F-2/F-3/F-4 注记与新增债务满足；这些缺口均不属于 D06 冻结身份的必验项，但必须在 T-06 报告与债务台账如实列明、不得混入通过。T-06 各项按上节执行后即可归档。
