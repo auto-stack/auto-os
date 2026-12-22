@@ -799,13 +799,13 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 ## OS110-RUST-UI-CODEGEN · rust-ui 发射器为 Notes 与 Explorer 生成的 A2R 代码无法编译（open）
 
-- **归属** auto-ui 的 `rust-ui` 代码生成（`crates/auto-ui-tools/src/a2r_linux_pkg.rs`），关联 [OS-110](110-m35-spark-window-validation.md)、[UI-285](../../../auto-ui/docs/reports/plan-285.md)、[Explorer-018](../../../auto-explorer/docs/plans/018-m35-spark-window-file-operations.md)。
+- **归属** auto-ui 的 `rust-ui` 代码生成（`crates/auto-ui-tools/src/a2r_linux_pkg.rs`），关联 [OS-110](archive/110-m35-spark-window-validation.md)、[UI-285](../../../auto-ui/docs/reports/plan-285.md)、[Explorer-018](../../../auto-explorer/docs/plans/018-m35-spark-window-file-operations.md)。
 - **复现** Spark ARM64，以 auto-ui `f68ca88e4bc42ed1c1d7827548397a1b6d16d25c` 构建 `emit-aunix-a2r-app`，`emit --package-target spark-arm64-dev --emitter auto`（回落 `rust-ui`）发射 `auto-notes@d58f3bcb68ef` 与 `auto-explorer@c99c24677e06` 后 `cargo build --locked --offline` 分别报 5 个与 3 个错误：Notes 四处 `&String == String`、一处 `&str` 无 `unwrap_or_default`；Explorer 两处 `&String` 传入 `&Value`、一处 `String` 传入 `i32`。改用 `a084f29692` 的工具，Notes 错误相同，Explorer 另有 12 处 `__at_idx` 的 E0605 转换错误，`f68ca88e` 已修掉这一类。材料见 OS-110 的 `packages/015-notes/build.json` 与 `packages/027-file-manager/build.json`。Launcher、Config、AutoTerm 在同一工具下 0 错误。
 - **关闭条件** 两款在采用提交上发射后 0 错误，`scripts/verify_spark_windows.py package` 产出包身份，各自两格 A2R 真窗通过；复验 Launcher、Config、AutoTerm 不回归。
 
 ## OS110-TERM-EXPLICIT-CWD · AutoTerm 真窗启动的默认标签页忽略 `AUTOTERM_CWD`（open）
 
-- **归属** auto-term 启动路径（`app/term.rs` 的 `config_spawn_cwd` 已定义优先级，默认标签页却经不带目录的 `engine_spawn` 继承宿主目录），关联 [TERM-031](../../../auto-term/docs/reports/plan-031.md)、[OS-110](110-m35-spark-window-validation.md)。
+- **归属** auto-term 启动路径（`app/term.rs` 的 `config_spawn_cwd` 已定义优先级，默认标签页却经不带目录的 `engine_spawn` 继承宿主目录），关联 [TERM-031](../../../auto-term/docs/reports/plan-031.md)、[OS-110](archive/110-m35-spark-window-validation.md)。
 - **复现** `auto-term@c6aeaafaba5a` 在 AV 独立窗、A2R 独立窗与 A2R RQ 窗内设置 `AUTOTERM_CWD` 指向已存在的“中文 目录”，探针键入 `pwd` 回报的是 AV 工具的 `src/front` 或 `launch-dev` 的工作目录。同一枚 `libautoterm_core.so`（`d8a187a3…`）经 `verify_term_031.py` V-02 直接以目录调用 `spawn_ex` 时目录正确。其余交互在三种真窗内通过：默认 shell、键入、可见输出、调整大小、Ctrl+C 得 130、`exit 37` 后 shell 退出且无残留 PTY 子进程。
 - **关闭条件** 默认标签页按 `--cwd`、`AUTOTERM_CWD`、配置 `starting_directory` 的顺序启动，三种窗口内探针的 `explicit_cwd` 与 `pwd_in_cwd` 通过。
 

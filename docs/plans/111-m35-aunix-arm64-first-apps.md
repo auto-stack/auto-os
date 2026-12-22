@@ -38,7 +38,7 @@ Spark Linux/aarch64，KVM、QEMU virt、QMP、Nix、Aunix/aarch64、COSMIC Wayla
 - [原始台账](../reports/plan-105-spark-ledger.json) 绑定 auto-os `09a90ca8`。文中序号按 `rows` 从 1 起，复验按入口、后端、窗型、场景与采用版本匹配。非首发 89 行按 2026-12-22 裁定移交 [M8 完成后](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#after-m8)，不扩大本案范围。
 - [OS-103 报告](../reports/plan-103-delivery.md) 和 [复现指南](../guides/aunix-arm64-kvm.md) 只证明 Counter 补 Wayland 与 libxkbcommon 搜索路径后运行。核 [OS103-ARM64-LOADER](DEBTS.md)、原发行仓 `1097f41c` 和 `experiments/aunix-arm64/{flake.nix,guest.nix,session.sh}`。旧私有工具目录已清理。
 - [OS-102 §9 r09/r14](archive/102-m35-aunix-wayland-acceptance.md) 明确 Win 至 Aunix/x86-64 批准不覆盖本案。需核实 Spark 到目标的交叉制备，区分相同 ISA 下的目标 ABI、装载器、sysroot 和 Nix 闭包。
-- T-01 和 T-02 可与 [OS-110](110-m35-spark-window-validation.md) 并行，T-03 可用样包验证装配。正式产品矩阵接 OS-110、[Explorer-018](../../../auto-explorer/docs/plans/018-m35-spark-window-file-operations.md)、[Launcher-006](../../../auto-launcher/docs/plans/006-m35-spark-launch-receipts.md)、[Config-019](../../../auto-os-config/docs/plans/019-m35-spark-window-settings-pty.md) 的采用版本和业务输入。不得让产品计划倒等本案。
+- T-01 和 T-02 可与 [OS-110](archive/110-m35-spark-window-validation.md) 并行，T-03 可用样包验证装配。正式产品矩阵接 OS-110、[Explorer-018](../../../auto-explorer/docs/plans/018-m35-spark-window-file-operations.md)、[Launcher-006](../../../auto-launcher/docs/plans/006-m35-spark-launch-receipts.md)、[Config-019](../../../auto-os-config/docs/plans/019-m35-spark-window-settings-pty.md) 的采用版本和业务输入。不得让产品计划倒等本案。
 
 ## 5. 详细设计
 

@@ -8,7 +8,7 @@
 
 ## 1. 来源、入口与依赖（V-01）
 
-专树 `~/.codex/worktrees/os-110/auto-os`，分支 `codex/os-110`，基线 `auto-os/main` `66ba2430d4aedd3013ebf8e45fd2d4781c4ab413`。材料登记在 `~/autostack/plan-artifacts/plan-110/auto-os/r1/`，原始日志不入库。
+专树 `~/.codex/worktrees/os-110/auto-os`，分支 `codex/os-110`，基线 `auto-os/main` `66ba2430d4aedd3013ebf8e45fd2d4781c4ab413`。落地前变基到 `0ca87a5`：其间主线只多了 PLAN-013 的两个提交，把 `apps/auto-explorer` 的 gitlink 改为 `4ba66f4c827f`，与本案改动不重叠。本案的回执与清单绑定的是上表的 Explorer `c99c24677e0`，新 pin 下未验，由 Explorer-018 重验。材料登记在 `~/autostack/plan-artifacts/plan-110/auto-os/r1/`，原始日志不入库。
 
 | 检查 | 结果 | 耗时 |
 |---|---|---|
