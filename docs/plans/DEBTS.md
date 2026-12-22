@@ -707,6 +707,6 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 ## OS109-OBS · OS-109 安装机观察（open，观察）
 
 - **归属** `auto-os-distro` 安装器与 `auto-ui` 宿主窗口标题，关联 [OS-109](109-m3-installed-system-acceptance.md) §9 T-01/T-02。
-- **现状** ①安装器 Unfree software 页显示 “Unfree software Loading failed.”，不影响 Next（Live 联网状态下同样出现）；②经 Launcher→Explorer 链拉起的 **Explorer** 窗口标题也显示「启动器」（`OS108-TERM-TITLE-LAUNCHER` 同源，范围含 Explorer）；③首登向导 Accessibility 页 Screen reader 开关显示为开，但目标态无 `orca` 进程（仅显示层可疑）。
+- **现状** ①安装器 Unfree software 页显示 “Unfree software Loading failed.”，不影响 Next（Live 联网状态下同样出现）；②经 Launcher→Explorer 链拉起的 **Explorer** 窗口标题也显示「启动器」（`OS108-TERM-TITLE-LAUNCHER` 同源，范围含 Explorer）；③首登向导 Accessibility 页 Screen reader 开关显示为开，但目标态无 `orca` 进程（仅显示层可疑）；④200% 缩放下 1280×800 的 COSMIC 设置窗内容被裁切，Scale 下拉不可达（2026-12-23 B09-A 补做时发现，改 `outputs.ron` 并重登绕过）。
 - **关闭条件** 逐项确认是否缺陷并在下次镜像/宿主改动时修正、安装机复核；非缺陷则记录依据后关闭。
 
