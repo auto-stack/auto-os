@@ -135,6 +135,10 @@ Rust 的原生编译路径。应用可按接入方式以子树嵌入或通过 Re
 AutoTodo 的多视图工作台、两类看板迁移和嵌入面板已进入产品规划。
 系统托管、旧入口迁移及独立 Kanban 退役见 [PLAN-092](docs/plans/archive/092-autotodo-assembly-and-kanban-retirement.md)。
 
+### 文件浏览器优化计划
+
+[auto-explorer 路线与计划文件](https://github.com/auto-stack/auto-explorer/blob/main/docs/ROADMAP.md) 中，PLAN-011 至 016 覆盖本版性能、布局、双文件面板、预览、搜索与文件任务。[PLAN-013 双文件面板](https://github.com/auto-stack/auto-explorer/blob/main/docs/plans/013-dual-pane.md) 为本版 P0。PLAN-017 仅评估后续版本方向。产品验收在应用仓，AutoOS 负责组合版本与桌面集成验证。
+
 ### 下载中心装配
 
 Windows 桌面使用 AutoGet 子模块固定的发布版本。用
