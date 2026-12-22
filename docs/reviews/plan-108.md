@@ -1,6 +1,6 @@
 # OS-108 M3 D06 · 首发应用与两代发行候选冻结 独立复审
 
-2026-12-22 · PLAN-108 r2 · stage: review · review_scope: T-05（AC-04） · outcome: conditional / blocked（合并后发现 D06 退出判断两条跨应用流程未完成，见文末「复审补充」；本案不得归档）
+2026-12-22 · PLAN-108 r2 · stage: review · review_scope: T-05（AC-04） · outcome: pass with notes（T-05 初审 conditional / blocked；Phase 2 复审后解除，见文末「Phase 2 独立复审」）
 
 复审对象：主检出 `docs/plans/108-m3-release-candidate-freeze.md`（r2，`status: executed`，T-01～T-04 已勾选）与三棵交付专树——auto-os `codex/os-108`（基面 `2170bb77`，交付提交 `d0096ac5c7c3a996ca8ea468441ed71c0811d373`）、auto-os-distro `codex/os-108-distro`（基面 `655f4163`，提交 `21aab26c0f20d0b51e171ae8326bfef6ef3af8a9`）、auto-launcher `codex/os-108-launcher`（基面 `a75bb87`，提交 `1e379d9d3a38ccf4fad87bf0ad92dfe40c0b56a3`）。
 
@@ -71,3 +71,27 @@
 **结论修正：** 初版复审把 F-1 的范围判断写作"不属于 D06 冻结身份的必验项"是**漏项**——这两条流程是路线图对 OS-108 发动冻结的明确退出判断，且 D05-A 行把 V-04/05/07/08 指派给 OS-108/OS-109。故 AC-02 尚未满足、AC-04「未解决必验缺口保持开放」不足以覆盖此缺口；本案 **T-06 不得归档**，冻结候选 r02 只能视作「已冻结但退出判断未满足」的候选。需要用户裁定：按路线图先补应用能力/软件管理客户端并重走冻结（新计划或本计划扩展），或给出「替代场景与审批依据」的范围调整（例如明确两条流程移交 OS-109、D06 仅冻结身份）。在裁定前不改计划状态、不写归档报告、不清理专树与材料。
 
 **用户裁定（2026-12-22）：** 选「按路线图补齐后重走冻结」——保留 r02 冻结候选、已合并代码与材料；后续在 Spark 开新计划补齐 Explorer→AutoTerm 指定目录链与 x86-64 软件管理客户端（D05-A），重打包/重建 ISO/重装复验两条流程后重走冻结与复审；OS-108 保持 `status: executing`，T-06 暂停（合并已完成，报告/归档/排期引用/清理待重冻后执行）。
+
+## Phase 2 独立复审（2026-12-22 · stage: review · scope: T-06～T-09 · AC-02 / AC-03 / AC-04 / AC-05）
+
+复审对象：主检出计划 Phase 2 记录与四棵专树——auto-os-distro `70bc845ec7328b89aeee55a910b119200d80a37c`、auto-explorer `codex/os-108-explorer@dc4605ad…`、auto-term `e9f63d0e…`、auto-man `fab61ef…`（`b7e8b80` + rustfmt），以及 auto-os `4bc8ea2`（门禁 + 冻结记录 `d06-r03`）。
+
+复审现场执行（verify, don't trust）：冻结门禁对 r03 原件全量重跑两次（冻结记录重生成为 `fab61ef` 前后各一次），均 rc=0，`payload_files 35`、`index 473ca797…`、`rollback: 22 D04 inputs match SHA256SUMS`；反控 `tools/t03_controls_r03.py` 实跑 10/10 拒绝、原件事后 rc=0；发行仓 `scripts/test-m35-release.py` 在主线 `70bc845e` 实跑 16 OK/1 skip；安装机身份收据 `auto-os/r03/probe-identity.json` 的 35 个载荷摘要与软件管理四件逐项对 r03 索引重比，全部一致，安装态 `d06.json` 与包内索引字节相等；冻结记录的包摘要与 `os108-d06-r03.tar.zst` 实测一致；auto-man 格式化提交后重建两枚 ELF，摘要与 r03 包内逐字节相同（`ec1af303…`、`9382ef83…`），故包与 ISO 不受该提交影响；流程 1/流程 2 收据与截图（`r3-f1-01..08`、`flow2.txt`、`flow2-ro.txt`）对读。
+
+| 验证 | 观察 | verdict |
+|---|---|---|
+| AC-02 · 路线图 W4 流程 1 | Launcher → Explorer →「在终端打开」→ AutoTerm `--cwd /home/d06test/测试 目录`；`pwd`、`cat proof.txt`、`cp` 后 SSH 核对一致。Explorer 的 `ppid` 为 launcher、AutoTerm 的 `ppid` 为 Explorer，链路真实。 | pass |
+| AC-02 · 路线图 W4 流程 2 | 普通用户经安装态入口 `autonix-install`：`hello` 安装（`job_0fb5857c…` succeeded，二进制输出 `Hello, world!`）→ 更新（`job_048c4bae…`）→ detach 后 `run` 卸载（`job_19eb866b…`）；预装 `neovim-vim` `not_managed`；宿主桥读到同一批任务；只读主体、错 schema、未知 cred 均拒绝。**注记**：由命令行 + 宿主桥完成，图形点选未实现（`OS108-INSTALL-UI-STATIC-GUI`）。 | pass（附范围注记） |
+| AC-02 · V-01/V-02 安装态身份、12 格、六款、RQ | 空盘从 r03 ISO 重装；身份 36/36、12 格 rc=0、六款两模式存活、RQ 回位循环 rc=0。 | pass |
+| AC-03 · V-03 反控 | 原 7 例在 r03 重放 + 软件管理 3 例（缺 CLI、宿主错架构、菜单 Exec 改写），10/10 拒绝。首跑误传系统闭包名被门禁拒绝（`unexpected installed output name`），属门禁按设计工作。 | pass |
+| AC-04 · 交接 | 同一冻结记录交 J01/PLAN-1418 与 J02/OS-109；候选改 `d06-r03`。D05-A V-05、V-07 未执行，已具名。 | pass（附范围注记） |
+| 健康检查 | auto-man `auto-man-install-ui` lib 存在既有 `unused imports` 警告（`Interface`、`SCHEMA_VERSION`，基面 `f990b4c` 即有，非本案引入）；`plan008_windows_winget` 3 例在基面同样失败（本机 winget 环境相关，line 28/484），非本案引入，未充通过；新增 CLI 已 rustfmt。 | pass（既有问题如实列出） |
+
+**发现**
+
+- **F-4（中）Explorer 提交未并入主线**：`auto-explorer` 主线同期并入 PLAN-013 双窗格改动，`dc4605a` rebase 时右键菜单段冲突，已中止、未改动任何一方。冻结候选自洽（源为 `dc4605a`），但主线尚无「在终端打开」→ 债务 `OS108-EXPLORER-HANDOFF-MERGE`（PLAN-013 复审落定后适配并入、重出包、复验流程 1）。auto-term、auto-man、auto-os-distro、auto-os 已并入主线。
+- **F-5（中）软件管理图形界面静态** → `OS108-INSTALL-UI-STATIC-GUI`。
+- **F-6（低）AutoTerm 标题** 经 Launcher→Explorer 拉起时显示「启动器」→ `OS108-TERM-TITLE-LAUNCHER`。
+- 无未批准的延后；无 workaround 补丁；V-05/V-07 未执行项已具名归 OS-109。
+
+**结论修正**：AC-02 两条退出流程已在候选 `d06-r03` 上由普通用户完成，T-05 的 conditional / blocked **解除**，Phase 2 复审**通过（附上述注记）**，T-06 可执行归档；`OS108-D06-EXIT-FLOWS-BLOCKED` 与 `OS108-C05-EXPLORER-TERM-HANDOFF` 关闭，新增三条债务。**未重跑 ISO 构建**（以 r03 WSL 门禁日志为据：`check-config` PASS、`test-config.py` 40/40、`build-iso` rc=0）。

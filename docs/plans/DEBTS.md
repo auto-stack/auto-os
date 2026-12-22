@@ -609,19 +609,20 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 <a id="os108-c05-explorer-term-handoff"></a>
 
-## OS108-C05-EXPLORER-TERM-HANDOFF · Launcher → Explorer → AutoTerm 目录参数链未落地（open）
+## OS108-C05-EXPLORER-TERM-HANDOFF · Launcher → Explorer → AutoTerm 目录参数链未落地（closed，2026-12-22 Phase 2）
 
 - **归属** `auto-explorer`（文件关联/指定目录移交）与交接项 C05-A，关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §6 与 T-01 上游差额 ①。候选 `d06-r02`，Explorer 包源 `90b67024…`（`auto-explorer@b88dcdd`）、Term 包源 `629ffe73…`（`auto-term@485e7fa`）。
 - **复现** 安装机 `r02`：Explorer 独立窗可开并列出主目录；`auto-explorer@b88dcdd` 源码无终端关联/指定目录移交实现，Launcher 安装目录（6 项）与 `ui-desktop --launch-installed` 均只拉起单应用，无法从 Explorer 向 AutoTerm 传中文/空格目录，C05-A 的 `pwd`/`stty`/`proof.txt`/exit 37 链条在本候选无路径可测。
 - **关闭条件** Explorer 提供"在终端打开/指定目录移交"并在安装机经真实关联传中文与空格目录，复核 `pwd`/`stty`/写入 `proof.txt`/Explorer 读回/中断/退出 37/缺库/重开与回收（C05-A）。
+- **关闭记录（2026-12-22，候选 `d06-r03`）** Explorer `dc4605ad…` 右键菜单「在终端打开」经 `ui-desktop --launch-installed term … -- --cwd <dir>` 传目录，AutoTerm `e9f63d0e…` 的默认 shell 分支尊重 `--cwd`；r03 安装机上普通用户从 Launcher 启动 Explorer，在 `/home/d06test/测试 目录` 打开 AutoTerm，`pwd` 与 `cat proof.txt` 结果正确（计划 §9 Phase 2）。C05-A 其余项（`stty`、中断、退出 37、缺库、重开与回收）仍归 [OS-109](109-m3-installed-system-acceptance.md)。Explorer 提交并入 `auto-explorer` 主线一事见 `OS108-EXPLORER-HANDOFF-MERGE`。
 
 <a id="os108-handoff-os109-open-items"></a>
 
 ## OS108-HANDOFF-OS109-OPEN-ITEMS · 集中验收交接项中用户级业务待 OS-109（open）
 
 - **归属** [OS-109](109-m3-installed-system-acceptance.md)（J02）与交接项 D05-A/C04-A/C06-A/C07-A/B09-A，关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §6/§9 T-02。
-- **现状** D06 `r02` 冻结候选只完成安装态身份/菜单/启动/RQ 回位/config 后端等候选身份验证；D05-A 的 profile 安装/更新/卸载与热键、C04-A 的文件关联/中文目录/205 项比对/冲突取消/下载与缺服务/目录移交、C06-A 的增删刷新/二次聚焦/迟到回执/双用户重登/卸载失效、C07-A 的双根隔离/故障/系统生效与重启持久化、B09-A 的 RQ 媒体窗/`libmpv` H3 闭包/Video 端到端均为 OS-109 待核，未在 OS-108 执行，不得记为通过。
-- **关闭条件** OS-109 按冻结记录 `docs/reports/plan-108-freeze.json`（候选 `d06-r02`）逐项签收，或由 OS-109 范围裁定并同步交接表。
+- **现状** D06 冻结候选（Phase 2 后为 `d06-r03`）完成安装态身份/菜单/启动/RQ 回位/config 后端等候选身份验证与路线图 W4 两条退出流程；D05-A 的 profile 安装/更新/卸载基本路径已走通，但 V-05（关窗后任务继续、缺源重登对账）与 V-07（热键不变）未执行；C04-A 的文件关联/中文目录/205 项比对/冲突取消/下载与缺服务/目录移交、C06-A 的增删刷新/二次聚焦/迟到回执/双用户重登/卸载失效、C07-A 的双根隔离/故障/系统生效与重启持久化、B09-A 的 RQ 媒体窗/`libmpv` H3 闭包/Video 端到端均为 OS-109 待核，未在 OS-108 执行，不得记为通过。
+- **关闭条件** OS-109 按冻结记录 `docs/reports/plan-108-freeze.json`（候选 `d06-r03`）逐项签收，或由 OS-109 范围裁定并同步交接表。
 
 <a id="os108-launcher-api-comment"></a>
 
@@ -641,9 +642,35 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 <a id="os108-d06-exit-flows-blocked"></a>
 
-## OS108-D06-EXIT-FLOWS-BLOCKED · D06 退出判断两条跨应用流程未完成（open，阻断归档）
+## OS108-D06-EXIT-FLOWS-BLOCKED · D06 退出判断两条跨应用流程未完成（closed，2026-12-22 Phase 2）
 
 - **归属** OS-108 / auto-explorer / auto-term / auto-man（软件管理 x86-64），关联 [OS-108](108-m3-release-candidate-freeze.md) 与 [路线图 W4 退出判断](../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-4)。
 - **复现** r02 候选安装机：① Launcher 可启动 Explorer，但 `auto-explorer@b88dcdd` 无"在终端打开/指定目录移交"实现、AutoTerm 无起始目录参数，无法完成「从 Launcher 启动 Explorer，在所选目录打开 AutoTerm 并核对文件结果」；② 镜像内软件管理仅只读 `autonix-software`（`list`/`show`，`writable_install_supported=false`），`auto`/`auto-man-install-ui` ABSENT，Man-007 交付的 `auto-man-install-ui` 仅 Spark ARM64 包，D05-A 的 V-04/05/07/08（用户 profile 安装/更新/卸载、预装只读、同一任务、崩溃重登、重试、旧代数据保护）未执行。
 - **影响** 路线图要求两条流程在 OS-108 冻结前用普通用户完成；无替代场景与审批依据前 AC-02 未满足，T-06 归档暂停（冻结候选 `d06-r02` 与三棵专树合并保留，未归档、未清理）。
 - **关闭条件** 用户裁定（2026-12-22）选 (a)「按路线图补齐后重走冻结」：在 Spark 开新计划补齐 Explorer→AutoTerm 指定目录链与 x86-64 软件管理客户端，重打包/重建 ISO/重装完成两条流程后重走冻结与复审（保留 `d06-r02` 候选、合并代码与 `plan-artifacts/plan-108`；OS-108 保持 executing，T-06 暂停）。
+- **关闭记录（2026-12-22）** 用户随后裁定「不用新计划，直接在当前计划里添加新的 Phase」：Phase 2（T-07/T-08/T-09）在 r03 安装机上以普通用户完成两条流程——流程 1 经 GUI 全链闭合；流程 2 经命令行入口 `autonix-install`（与菜单同一包装）与 HTTP 宿主桥完成安装/更新/卸载、预装项只读与拒绝项。重走冻结（候选 `d06-r03`，auto-os `4bc8ea2`）、门禁 rc=0、反控 10/10。**范围注记**：图形界面点选安装未实现（见 `OS108-INSTALL-UI-STATIC-GUI`），D05-A V-05/V-07 未执行（归 `OS108-HANDOFF-OS109-OPEN-ITEMS`），Explorer 提交尚未并入主线（见 `OS108-EXPLORER-HANDOFF-MERGE`）。
+
+<a id="os108-explorer-handoff-merge"></a>
+
+## OS108-EXPLORER-HANDOFF-MERGE · Explorer「在终端打开」提交停在专树分支，未并入 `auto-explorer` 主线（open）
+
+- **归属** `auto-explorer` 产品源，关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §9 Phase 2 与 [PLAN-013](../../../auto-explorer/docs/plans/013-dual-pane.md)。
+- **现状** 提交 `dc4605ad80efd36c5c5aa7662d4ec24be30627b8`（分支 `codex/os-108-explorer`，基面 `b88dcdd`）是冻结候选 `d06-r03` 中 Explorer 包（ELF `fa4f8266b371…`）的源。`auto-explorer` 主线在同期并入 PLAN-013 双窗格改动（`03a42ad`，复审 `needs_fix`），右键菜单已按窗格拆为三处；把本提交 rebase 到主线时 `src/front/app.at` 右键菜单段冲突，已中止 rebase、未改动任何一方。主线因此尚无「在终端打开」。
+- **影响** 冻结候选自洽（记录的是 `dc4605a`）；但主线代码与候选不一致，下一个 Explorer 包若从主线构建会丢失流程 1。
+- **关闭条件** PLAN-013 复审落定后，把 `dc4605a` 适配到按窗格的右键菜单与各窗格的目录状态并并入主线，重出包，在安装机复验流程 1（中文与空格目录）；届时按冻结流程重冻。
+
+<a id="os108-install-ui-static-gui"></a>
+
+## OS108-INSTALL-UI-STATIC-GUI · 软件管理图形界面仍是静态视图，点选安装/卸载未实现（open）
+
+- **归属** `auto-man` `crates/auto-man-install-ui`（Man-007 交付范围），关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §9 Phase 2 T-08 口径注记与 [OS-109](109-m3-installed-system-acceptance.md) D05-A。
+- **现状** D06 候选内的软件管理入口是命令行 `autonix-install`（桌面菜单「软件」以终端方式打开其 `catalog`）与 HTTP 宿主桥 `auto-install-ui-host`（`:17851`）。`apps/install-ui` 的界面只改按钮状态文本，不调用宿主桥，图形点选安装/更新/卸载未实现；路线图流程 2 在本候选由命令行 + 宿主桥完成。
+- **关闭条件** 图形界面接上宿主桥的 `plan/submit/run/tasks`，普通用户在安装机仅用鼠标完成安装、更新、卸载并看到任务终态；菜单入口改为该界面。
+
+<a id="os108-term-title-launcher"></a>
+
+## OS108-TERM-TITLE-LAUNCHER · 经 Launcher→Explorer 拉起的 AutoTerm 窗口标题显示「启动器」（open，低）
+
+- **归属** `auto-term` / `auto-ui` 狗宿主窗口标题来源，关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §9 Phase 2 观察 ②。
+- **现状** r03 安装机上，AutoTerm 由「启动器→Explorer→在终端打开」链拉起时窗口标题为「启动器」（疑似继承上游应用标题）；由菜单直接启动时标题正常。仅标题，cwd 与终端功能正常。
+- **关闭条件** AutoTerm 窗口标题取自身应用名，不随拉起方变化；随下次 AutoTerm/宿主改动修正并在安装机复核。
