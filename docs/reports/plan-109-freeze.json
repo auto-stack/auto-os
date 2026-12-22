@@ -1,0 +1,304 @@
+{
+  "schema": "auto.os-d06-freeze/1",
+  "candidate": "d06-r05",
+  "generation": "D06",
+  "platform": "x86_64-linux",
+  "frozen_at": "2026-12-23",
+  "plan": "PLAN-109",
+  "handoff": {
+    "J01": "PLAN-1418",
+    "J02": "OS-109"
+  },
+  "distro": {
+    "repository": "auto-os-distro",
+    "branch": "main",
+    "base_commit": "655f416313e456169d027e2c4c492c47a5e18ea8",
+    "commit": "936e5b7b3d06ae8a3b53a287fc6b273a8e1b9a77",
+    "flake_lock_sha256": "aef717f9cd42bf03f57c9479f27b21108fce2a5e9e2ef4e62d718695c8fcd7ba",
+    "nixpkgs": {
+      "lastModified": 315532800,
+      "narHash": "sha256-OtQ9jaQ9aXZDm61TqykPLZdXJa2NMykYG3d0tbT683U=",
+      "type": "tarball",
+      "url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.12297.cd4ea8d57de1/nixexprs.tar.xz"
+    },
+    "nix_version": "nix (Nix) 2.35.3",
+    "files": {
+      "flake.lock": "aef717f9cd42bf03f57c9479f27b21108fce2a5e9e2ef4e62d718695c8fcd7ba",
+      "flake.nix": "89d92775736773b44ec814f458694a23cb7da2b54997f5d3a2396b652ce00ad3",
+      "profiles/target.nix": "c76ae1427852c24e528220e75a63a7c07927ce8037eebcf244685f0a2f5cb6a5",
+      "profiles/dev.nix": "26a3f415c9070899819b80e09ead09346ad9e5d5101dd1c0592afd8519eff34b",
+      "modules/m35-release.nix": "51849b7605b7336f70aefb74e9f1acfc5b08bb88beeb511a5745e58d5b5f9ea3",
+      "modules/m35-integrated.nix": "7790d59208686d3285af11a3bf46726b101a0f7d4c4596e706553a0d1c75cb8b",
+      "software/m35-release.nix": "e9a57f2866b4649911e5b9116f41bd30add8004cfa51c8f097a5793ee8d1a50f",
+      "software/install-m35-release.py": "085cfaaccfd0d1a1bceb337dd7066617d5ad04f17e1de2f598241a0d673b3809",
+      "software/m35-integrated.nix": "eaee152f5908ce1a19a886707553b9041de4e15fef0f8fe585e83ad59bb4d302",
+      "software/install-m35-integrated.py": "9f7cca1d0f9efc2b04e338a7ab7b8b941c5fbafcf4ae5f30913c06ddffd96896",
+      "scripts/check-config.py": "2e1a5436b5d1fd7dd8c4a7b9ee6d7e64ad862bcbe21614424ed458e07db554b2",
+      "scripts/check-config.sh": "e73c2488cffce3d37789fe7142612c40f3244026defe72a0eec9ca5e96980c5a",
+      "scripts/check-m35-release.py": "6b48ee159765c1ef35e2d6c86802266a59df3ab2856533f7abd2c9912e9684a4",
+      "scripts/check-m35-integrated.py": "42b2b4cdb52c0824d63a03e5676fac96578711161870c08e8ea145e1dcc8189d"
+    }
+  },
+  "sources": {
+    "auto-os": "2170bb77e837ce2bf221a1b6adbc5342425c3ac1",
+    "auto-ui": "9263a5d1fbbdd6de97a6d0474b464210db694687",
+    "auto-lang": "6766cd828653ed920bc33fd2aae0014c4f8eb9d8",
+    "auto-web": "41f490cdd042780b0a4993866b3e84c43fd2922d",
+    "auto-down": "48cd962fbd4ada8bdc9411ceaf1e5cdd125aace9",
+    "auto-explorer": "dc4605ad80efd36c5c5aa7662d4ec24be30627b8",
+    "auto-get": "0b49579e97f08d701b1271f3b40519bd17c5209c",
+    "auto-term": "e9f63d0e7e5a8a5debc27f095f0e427deb2f3d84",
+    "auto-launcher": "1e379d9d3a38ccf4fad87bf0ad92dfe40c0b56a3",
+    "auto-os-config": "d5523a69ab926f423733a52006ffb1c83f14af68",
+    "auto-man": "fab61ef855f339363f39808d5bd959fe76b11762"
+  },
+  "tools": {
+    "emitter": "emit-aunix-a2r-app.exe (auto-ui rust-ui emitter)",
+    "zig": "0.15.1",
+    "c_abi": "x86_64-linux-gnu.2.42",
+    "sysroot": "plan-153/sysroot-openssl"
+  },
+  "iso": {
+    "file": "aunix-26.05-x86_64-linux.iso",
+    "size": 4426297344,
+    "sha256": "3f950260e5820319f4b93f5e42e3b962a91a1044614efed812e3a7daa498898d",
+    "source_commit": "936e5b7b3d06ae8a3b53a287fc6b273a8e1b9a77"
+  },
+  "pack": {
+    "file": "os108-d06-r05.tar.zst",
+    "size": 139063520,
+    "sha256": "5d9f834378352bd7e90fc319572efed05ec8be1717ccbc670338accd8cee230e"
+  },
+  "index": {
+    "file": "d06.json",
+    "schema": "auto.os-d06/1",
+    "revision": 1,
+    "sha256": "bbbede5c0438f08bf8a4363a260bd2b4491126478793b3fcd70ff8792776db50",
+    "payload_files": 35,
+    "menus": 12,
+    "autostart": 2
+  },
+  "host": {
+    "ui_desktop": "bin/ui-desktop",
+    "ui_desktop_sha256": "30b7ed1c315c31c8707554dc35e54bad5b5fa1c5b64a148ba2e82a723c7015bb",
+    "rqhost_tool": "libexec/autoos/tools-checked-av/bin/auto-ui-tool",
+    "rqhost_tool_sha256": "d5a2dc0250438a44920fc59509088862b09661e4a9eebdf9684fba32d5036853",
+    "rqhost_wellknown_default": "autodesk-rqhost"
+  },
+  "native": {
+    "term_engine_file": "share/autoos/packages/term/lib/libautoterm_core.so",
+    "term_engine_sha256": "75aa2f18d18953e060624651573344e0d1871bdbd50479332a56ef9089f2939b",
+    "term_engine_exports": 22,
+    "config_back_file": "libexec/autoos/bin/auto-os-config-back-server",
+    "config_back_sha256": "4f3eb66240889884fb62d661d6960ea32949e7108e7b5326f2ca479368c9874d",
+    "config_back_port": 17701,
+    "config_back_port_env": "AUTOOS_BACK_PORT"
+  },
+  "apps": {
+    "counter": {
+      "product": "counter",
+      "package_dir": "share/autoos/packages/counter",
+      "entry": "bin/autonix-counter",
+      "release_file": "share/autoos/releases/counter.release.json",
+      "source_sha256": "c1f155e256dc26a52322994d558421a71bf7d73378aaad137aeaf8d7b1780470",
+      "elf_sha256": "407860966ca727a5e95a791f1c5136cb7ec8d110486e49469a03121bde2d9f0f",
+      "manifest_sha256": "f7fcf899ea90826b71a95adc0e2ba76bb185c5743a03763dfe6f0d07c5d2a184",
+      "release_sha256": "8feb40e226c770caa8751d8eee86f79928c483d7eeee4bd6afa29c3e99029ff7",
+      "render_modes": [
+        "independent",
+        "rq"
+      ],
+      "services": [],
+      "signature_status": "digest-only-unsigned-m3-w2"
+    },
+    "notes": {
+      "product": "notes",
+      "package_dir": "share/autoos/packages/notes",
+      "entry": "bin/autonix-notes",
+      "release_file": "share/autoos/releases/notes.release.json",
+      "source_sha256": "330c26a2c74ba0dfcaf7cb915911293ad7bd78e154cd35f95bc2887ca4c0fb1d",
+      "elf_sha256": "af43b87ef220367fe4d44e158140001cd79c1e302e1982b2fa5a49d75105fbbe",
+      "manifest_sha256": "e73f8d20596af636e276c1a47ca71d8643986612ad54ce0136a8798c55b209a5",
+      "release_sha256": "61f299f2b4dc98ea9671079da686516e02551105fdd95efa4ded3c8f7ae18331",
+      "render_modes": [
+        "independent",
+        "rq"
+      ],
+      "services": [],
+      "signature_status": "digest-only-unsigned-m3-w2"
+    },
+    "explorer": {
+      "product": "auto-explorer@dc4605ad80efd36c5c5aa7662d4ec24be30627b8",
+      "package_dir": "share/autoos/packages/explorer",
+      "entry": "bin/autonix-explorer",
+      "release_file": "share/autoos/releases/explorer.release.json",
+      "source_sha256": "612ef58d5c39188dd9240da94a38a95fe4f935add73ccad0c91a704e65a7c4b7",
+      "elf_sha256": "fa4f8266b371237a4abcd0c9378d2e19c38665c2787c0c379760af830a33f22e",
+      "manifest_sha256": "95d44de153bc500920beda1bddb958572109eb8e310299ea2ee72af8a7bf8146",
+      "release_sha256": "615b2e517f241ea7cf486b0e48425d0b4c5126e82789beb09075502475466172",
+      "render_modes": [
+        "independent",
+        "rq"
+      ],
+      "services": [],
+      "signature_status": "digest-only-unsigned-m3-w2"
+    },
+    "term": {
+      "product": "auto-term@e9f63d0e7e5a8a5debc27f095f0e427deb2f3d84",
+      "package_dir": "share/autoos/packages/term",
+      "entry": "bin/autonix-term",
+      "release_file": "share/autoos/releases/term.release.json",
+      "source_sha256": "1e662030ea2ee042013206832f832c03da58e8fe3a00b1c772492d31acab810e",
+      "elf_sha256": "f348fa363fddd36b6a48445fea9e80dc81d6b4517647691570e3b775b1f39d45",
+      "manifest_sha256": "bf3b389b79f62d80cd10d5d4023502cc27103646383d8d157d95235037e7c0b0",
+      "release_sha256": "616c70730cd3ee3e177ca16c4b3f575f4d470237a71b9aefc817ef1c9bf70eb7",
+      "render_modes": [
+        "independent",
+        "rq"
+      ],
+      "services": [],
+      "signature_status": "digest-only-unsigned-m3-w2"
+    },
+    "launcher": {
+      "product": "auto-launcher@1e379d9d",
+      "package_dir": "share/autoos/packages/launcher",
+      "entry": "bin/autonix-launcher",
+      "release_file": "share/autoos/releases/launcher.release.json",
+      "source_sha256": "ab7ea70d6b0a19b0a0dcfc00a4e94d551f5cc8b73dfb3e5214571a50a7ccf845",
+      "elf_sha256": "0aad83c995b716daa8b2e8605b10d0a62a5b527f1f9210201188e70ceb6dbf21",
+      "manifest_sha256": "ad5e3e4037fe4fada6220ba110e1bf75e74db97aa3af114cb0c5e4fcad26db30",
+      "release_sha256": "529d01b195c22a35e5874007848b212b7ebce6d796124dbbcd16249e0eff1fa9",
+      "render_modes": [
+        "independent",
+        "rq"
+      ],
+      "services": [],
+      "signature_status": "digest-only-unsigned-m3-w2"
+    },
+    "config": {
+      "product": "auto-os-config@d5523a69",
+      "package_dir": "share/autoos/packages/config",
+      "entry": "bin/autonix-config",
+      "release_file": "share/autoos/releases/config.release.json",
+      "source_sha256": "b96e290165a1ef65da35563ad61e1f7d86fb92f0f4f34f43ae6e51f729544469",
+      "elf_sha256": "5b55ccbccad4cbec12f229f5e066bd6351c7bb9253fbfd938cb09183d7878666",
+      "manifest_sha256": "be1e616ea63e89fd290ef1446ba6d62b0438f4c92f38aaf34cdffab3855d8432",
+      "release_sha256": "42b2280ec7abbf0064a7b2d643dcf6847f832f5dc168143488e4187e08e5eded",
+      "render_modes": [
+        "independent",
+        "rq"
+      ],
+      "services": [],
+      "signature_status": "digest-only-unsigned-m3-w2"
+    }
+  },
+  "software_manager": {
+    "host": "libexec/autoos/bin/auto-install-ui-host",
+    "host_sha256": "ec1af3031fc93a1b49b7fdd14c6bcdf04313fbe615917dad3380a2f4c4067fd8",
+    "cli": "libexec/autoos/bin/autonix-install",
+    "cli_sha256": "9382ef83582f23b36f77a395d374d0528d6c7069db08b7c19ae5908e129b7e74",
+    "catalog": "share/autoos/software/install-catalog.json",
+    "catalog_sha256": "6ad08793aa7f737d095094add25748426d843cc9af5a8acedcff97511a57d419",
+    "catalog_revision": "os108-d06-software-1",
+    "policy": "share/autoos/software/policy.json",
+    "policy_sha256": "3f8013cab5865f7462d3b13693296463af0cd4c99afa4877978e7076af5c7f19",
+    "desktop": {
+      "file": "autonix-install.desktop",
+      "exec": "@STORE@/bin/autonix-install catalog",
+      "sha256": "250325d3a71cbce7b498115fe422d58ec4f1afe5ec3247192863afcf1cd04ed3"
+    }
+  },
+  "installed": {
+    "store_name": "2y9kx6h5fbf35hw040qksblhfs45wlby-autonix-m35-release",
+    "system_path": "/run/current-system",
+    "ui_desktop_sha256": "30b7ed1c315c31c8707554dc35e54bad5b5fa1c5b64a148ba2e82a723c7015bb",
+    "d06_index_sha256": "bbbede5c0438f08bf8a4363a260bd2b4491126478793b3fcd70ff8792776db50",
+    "config_dir": "~/.config/autoos/<id>",
+    "data_dir": "~/.local/share/autoos/<id>",
+    "menus_dir": "/run/current-system/sw/share/applications",
+    "packages_dir": "/run/current-system/sw/share/autoos/packages",
+    "releases_dir": "/run/current-system/sw/share/autoos/releases",
+    "autostart": [
+      "autoos-rqhost.desktop",
+      "autoos-config-back.desktop"
+    ]
+  },
+  "previous_generation": {
+    "name": "D04",
+    "plan": "PLAN-106",
+    "distro_commit": "84f0adde0cc4a585a8ee2c85936989a094289488",
+    "iso": {
+      "file": "aunix-26.05-x86_64-linux.iso",
+      "size": 4304627712,
+      "sha256": "b0549a801f1133c657cdc812dc62a7903e26158a8c8cb35ae57feb58bdb580b0"
+    },
+    "pack": {
+      "file": "os106-d04-r01.tar.zst",
+      "size": 94589853,
+      "sha256": "c0ae7ebd8b0f5c4d8456c1af072d994de27c00678599598126847b81790e0a03"
+    },
+    "index": {
+      "file": "d04.json",
+      "schema": "auto.os-d04/1",
+      "size": 7776,
+      "sha256": "1a1e703964d22d3aa3dfb6ec2bce8046e17858caebb61478ed2f349f51a9f569"
+    },
+    "host": {
+      "ui_desktop_sha256": "6aa42b62046e9811f51ef1c997d39e9075f998b6e63e6fe01dcf04bb7bfad7b5",
+      "rqhost_tool_sha256": "d5a2dc0250438a44920fc59509088862b09661e4a9eebdf9684fba32d5036853"
+    },
+    "apps": {
+      "counter": {
+        "elf_sha256": "407860966ca727a5e95a791f1c5136cb7ec8d110486e49469a03121bde2d9f0f",
+        "source_sha256": "c1f155e256dc26a52322994d558421a71bf7d73378aaad137aeaf8d7b1780470"
+      },
+      "notes": {
+        "elf_sha256": "af43b87ef220367fe4d44e158140001cd79c1e302e1982b2fa5a49d75105fbbe",
+        "source_sha256": "330c26a2c74ba0dfcaf7cb915911293ad7bd78e154cd35f95bc2887ca4c0fb1d"
+      }
+    },
+    "rollback": {
+      "path": "hold/SHA256SUMS",
+      "sha256sums_sha256": "c9a6a8747f56f6fc6f37044066cf26686e763b6576800166510eeecf9a860e78",
+      "entries": 23,
+      "required": {
+        "hold/iso/aunix-26.05-x86_64-linux.iso": {
+          "size": 4304627712,
+          "sha256": "b0549a801f1133c657cdc812dc62a7903e26158a8c8cb35ae57feb58bdb580b0"
+        },
+        "hold/d04-pack/os106-d04-r01.tar.zst": {
+          "size": 94589853,
+          "sha256": "c0ae7ebd8b0f5c4d8456c1af072d994de27c00678599598126847b81790e0a03"
+        },
+        "hold/d04-pack/d04.json": {
+          "size": 7776,
+          "sha256": "1a1e703964d22d3aa3dfb6ec2bce8046e17858caebb61478ed2f349f51a9f569"
+        },
+        "hold/iso/manifest.json": {
+          "size": 817,
+          "sha256": "09b22a426f56bf7f459bf7323a1e21df229fa7cf140e0cea1d3db403734f8a4d"
+        }
+      }
+    }
+  },
+  "refreeze": {
+    "plan": "PLAN-109",
+    "reason": "C07-A first failure OS109-CONFIG-FRESH-USER-NO-DEFAULTS: a fresh user had no config.at and the settings backend answered 404",
+    "fix": "auto-os-config PLAN-020",
+    "previous_candidate": "d06-r03",
+    "sources": {
+      "auto-os-config": "8ddd4d05cbd8aeee4c55bab35219d5e004681080",
+      "auto-lang": "f9c9c0b339bfb2dc77015de5cffd2d44d89cfe8c",
+      "auto-os-distro": "936e5b7b3d06ae8a3b53a287fc6b273a8e1b9a77"
+    },
+    "distro_commits": {
+      "r04": "42582d2b29d8d0f854307dea56ab9d090771aa93",
+      "r05": "936e5b7b3d06ae8a3b53a287fc6b273a8e1b9a77"
+    },
+    "tools": "Zig 0.15.1 x86_64-linux-gnu.2.42, sysroot plan-153/sysroot-openssl (plan-108 tools/cross_native.py)",
+    "changed_payload_files": [
+      "payload/libexec/autoos/bin/auto-os-config-back-server"
+    ],
+    "config_back_sha256_r03": "770aeabb47b189af704799f9c2893d2f05322942cdd5136d0fe896efdf1b537d"
+  }
+}
