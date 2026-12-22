@@ -532,3 +532,15 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **归属** auto-os `host/desktop`，关联 [OS-107](archive/107-m3-counter-installed-matrix.md)。
 - **复现** Windows 主机 `cargo test -p os-desktop --bin ui-desktop`：45 过 1 败，败项 `entry_migration::tests::v04_registry_discovery_excludes_kanban_even_with_sibling_repo`；在未含本案改动的 `5503433` 上同样失败，疑与本机 sibling 仓布局有关。
 - **关闭条件** 用例对 sibling 仓布局免疫或改为显式夹具，同命令全绿。
+
+## EXPLORER-010-VUE · Vue 生成器未解析下载组件引用的后端类型（open）
+
+- **归属** AutoUI 的 Vue 包生成，关联 [Explorer PLAN-010](https://github.com/auto-stack/auto-explorer/blob/main/docs/plans/archive/010-quick-filters-preview.md) 与 Explorer-007。Windows x64，AutoGet `0b49579`，debug auto-ui-tool SHA-256 `13e77f3a210671b408ca428909fba1f975e190958431bd04fd726eaaf7bdacc6`。
+- **复现** 在独立 Explorer 根目录执行 `auto-ui-tool gen-vue .`。原版 `851199c` 与本次实现 `c5fa198` 都报 `source.module-missing: module fpack::fp_download_list: unknown module back.api`。组件使用 `back.api: FpTaskView`，检查 Vue 入口预处理及外部组件依赖收集、后端契约装配顺序。ACE 桌面入口未见此错误。
+- **关闭条件** 保留 AutoGet 真实依赖及类型，原应用成功生成、运行 Vue。验证目录筛选、多选和预览，复跑下载组件与桌面入口。
+
+## EXPLORER-010-ACE · 文件操作首次回放偶发未见重命名结果（open）
+
+- **归属** auto-explorer 测试和 ACE 调试态启动。与 [Explorer PLAN-010](https://github.com/auto-stack/auto-explorer/blob/main/docs/plans/archive/010-quick-filters-preview.md) 同一环境。
+- **复现** 在 Windows、合并后端和独立缓存下运行 `python -B tests/ace_acceptance.py -v --durations=4`。筛选消息已预热，文件操作消息首次运行时 test_02 在 20.766 s 未见 `dst_dir/note_renamed.txt`。同版单测重放和全套热缓存复跑均通过，首败原因未确定。
+- **关闭条件** 在独立冷、热缓存分别复核脚本消息和异步响应顺序。保留失败时的事件和隔离文件树，确认复制、重命名、移动和重启回读的原断言稳定通过。
