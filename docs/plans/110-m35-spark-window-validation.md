@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: [SD-01 spark-window-validation]
 touched_goals: []
 affects: [auto-os/release, auto-os/shell]
-current_step: 4
+current_step: 5
 total_steps: 6
 ---
 
@@ -78,7 +78,7 @@ SD-01 · 拟新增 `docs/specs/release/spark-window-validation.md`。由各仓�
 - [x] T-02 · work · 接 T-01，建立 §5 拟增脚本、专测和 Notes 示例，交接稳定参数与回执。V-02、04，AC-02。
 - [x] T-03 · work · 接 T-02，接通产品驱动，重封 Term 并核 PTY 与两窗。V-02、03，AC-02、03。
 - [x] T-04 · work · 接 T-03，复算五款窗口与回收结果，交工具和版本差异表。V-01～04，AC-01～03。
-- [ ] T-05 · review · 接 T-01～04，独立复核 AC-01～03 与 §6 全部正反例，查遗漏、告警、回收及规范影响，填写 §9 与影响字段。AC-04。
+- [x] T-05 · review · 接 T-01～04，独立复核 AC-01～03 与 §6 全部正反例，查遗漏、告警、回收及规范影响，填写 §9 与影响字段。AC-04。
 - [ ] T-06 · merge · 接 T-05 通过，核冻结差额及必要复验，落实 §5，新增 `docs/reports/plan-110.md`，交接并归档至 `docs/plans/archive/`。核材料与进程归属，按仓规清理，专树先过 wt-guard。AC-05。
 
 ## 9. 复审记录
@@ -88,12 +88,14 @@ SD-01 · 拟新增 `docs/specs/release/spark-window-validation.md`。由各仓�
 2026-12-22 · stage: work · PLAN-110 r1 · outcome: T-01～04 完成 · next: review。执行授权为 `/goal 完成计划OS-110`。专树 `~/.codex/worktrees/os-110/auto-os`，分支 `codex/os-110`，基线 `auto-os/main` `66ba2430d4aedd3013ebf8e45fd2d4781c4ab413`；材料 `~/autostack/plan-artifacts/plan-110/auto-os/r1/`。交付 `scripts/verify_spark_windows.py`、`scripts/spark_windows/scenes.json`、`scripts/spark_window_probes.py`、专测 13 条、SD-01 `docs/specs/release/spark-window-validation.md`、[报告](../reports/plan-110.md)与[机器可读汇总](../reports/plan-110-spark-windows.json)。
 
 - V-01 通过：清单 29 入口 / 28 产品 / 5 首发，verify 退出 0（build 0.27 秒、verify 0.25 秒）；相对 OS-105 仅 Explorer pin 与共享输入 `ace_host.rs`、`linux_pkg.rs` 变化；篡改与错 pin 均被拒；历史台账未改动。
-- V-02 见报告 §2：20 格回执，16 通过；Notes、Explorer 的 4 格 A2R 因 `rust-ui` 发射代码无法编译而未启动（跨仓缺口，与工具版本无关或仅部分相关）。RQ 格全部采纳宿主；运行后本案进程与私有显示均为 0。真实材料负控 5 / 5 拒绝。
+- V-02 见报告 §2：20 格回执，16 通过；Notes、Explorer 的 4 格 A2R 因 `rust-ui` 发射代码无法编译而未启动（跨仓缺口，与工具版本无关或仅部分相关）。已启动的 6 个 RQ 格全部采纳宿主；运行后本案进程与私有显示均为 0。真实材料负控 5 / 5 拒绝。
 - V-03 通过：`auto-term@c6aeaafaba5a` 重封，ELF `66df0977…`、侧车 `d8a187a3…`，带侧车 `verify` 退出 0；`verify_term_031.py` pass（66.9 秒）。真窗探针 13 项过 11 项，未过两项为默认标签页忽略 `AUTOTERM_CWD`（产品缺口）。
 - V-04 通过：新增专测 13 条 17.174 秒（单条最长 3.208 秒）；`test_m35_*` 23 条 3.276 秒（跳过 2）。
 - 正式运行前的四轮失败全部保留（`r1/run-formal-attempt*`），分别促成了脱离进程树回收、监听按属主判定、探针键入时序与回执序列化四处修正。
 - 未改动产品仓、子模块指针与用户桌面；`spark-desktop-parity` 在途改动只读。
 - 新增债务：OS110-RUST-UI-CODEGEN、OS110-TERM-EXPLICIT-CWD、OS110-TERM-SIDECAR-UNBOUND、OS110-AV-TOOL-OUTLIVES-CLI、OS110-AV-WGPU-DEVICE-LOST。
+
+2026-12-23 · stage: review · PLAN-110 r1 · outcome: pass（附文本处置项，已处置）· next: merge。独立复审者未参与实施，被审提交 `132817f`，记录见 [docs/reviews/plan-110-review.md](../reviews/plan-110-review.md)。AC-01～03 由原始证据独立复算成立：清单 verify 退出 0、负控被拒、历史台账未改动；`check` 对 20 份回执重算全部合规，16 过 4 败；AutoTerm 包身份、`verify_term_031` pass、探针 11 / 13、侧车三变体与重开新会话有据；专测 13 条 17.608 秒、`test_m35_*` 23 条 3.043 秒；本案进程、显示与 `/tmp` 零残留。复审未重跑 20 格正式运行与负控（按约束不启动窗口），以回执、日志与代码裁定。发现 F-1～F-8 均为记录准确性问题，已在报告与债务中处置：正式运行时长改为约 7.5 分钟；泄漏进程数改为 36；`OS110-AV-WGPU-DEVICE-LOST` 改为“试跑阶段见过、原始输出未留存”；Explorer 差额改为 3 个仅文档提交；采纳与 OS-105 对照的表述加限定；a084 错误数注为现场所见；`check` 不复核可执行文件位置一事写入报告。无实现改动。
 
 ## 10. 待澄清事项
 

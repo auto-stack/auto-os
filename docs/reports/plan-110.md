@@ -34,7 +34,7 @@
 | 入口 | OS pin | 采用提交 | 开发 clone HEAD | 与采用提交的差额 |
 |---|---|---|---|---|
 | `015-notes` | `78d2b4a77a9a` | `d58f3bcb68ef` | `4e3d47e302b6` | 19 个提交，仅测试与文档 |
-| `027-file-manager` | `c99c24677e06` | `c99c24677e06` | `33bdf1829631` | 34 个提交，含 `src/front` 实质改动 |
+| `027-file-manager` | `c99c24677e06` | `c99c24677e06` | `33bdf1829631` | 3 个提交，仅文档 |
 | `auto-term` | `a6a554bbc18b` | `c6aeaafaba5a` | `c6aeaafaba5a` | 无 |
 | `028-launcher` | `7d20c1e88695` | `a75bb87ead8e` | `784b32058d1d` | 2 个提交，仅文档 |
 | `os-config` | `1afc7198ae9d` | `d5523a69ab92` | `d18d4f8d506a` | 2 个提交，仅文档 |
@@ -54,7 +54,7 @@
 | Config | 通过，首帧 12381 毫秒 | 通过，首帧 12578 毫秒，采纳 | 通过，首帧 5490 毫秒 | 通过，首帧 5504 毫秒，采纳 |
 
 - **装载**　AV 格的窗口归属进程与客户端镜像都是 `auto-ui-tool`，摘要 `7ef6c120…`；A2R 格的客户端镜像是包内 ELF 并等于凭据摘要，独立窗的窗口归属同一 ELF，RQ 窗的窗口归属宿主 `auto-ui-tool`。全部为 AArch64。
-- **采纳**　每个 RQ 格的宿主日志都有 `[rqhost] adopt`，除 AutoTerm 的 A2R RQ 一格外也都报出 `[rqhost] first frame`；那一格的窗口、采纳与回收同样成立。
+- **采纳**　六个启动了的 RQ 格的宿主日志都有 `[rqhost] adopt`，除 AutoTerm 的 A2R RQ 一格外也都报出 `[rqhost] first frame`；那一格的窗口、采纳与回收同样成立。Notes 与 Explorer 的两个 A2R RQ 格未启动，没有宿主可采纳。
 - **退出与回收**　16 格都是首帧后由工具终止（`stopped`，rc -15），无强杀、无超时。AV 格与 AutoTerm 的 A2R RQ 格各回收 1～2 个已脱离进程树的 `auto-ui-tool`，其余 A2R 格没有需要回收的进程。运行结束后，可执行文件位于本案工具与包目录下的进程为 0，私有显示为 0。
 - **无关监听**　20 格均保留。另有 4 格在运行期间有他人自行关闭的监听（各 2 个），回执按属主分列，不计在本格头上。
 - **业务列**　除 AutoTerm 的三个探针格外全部为 `未验`：窗口层结果不填业务列。
@@ -64,7 +64,7 @@
 | 入口 | 工具 `f68ca88e` | 工具 `a084f296`（OS-105 当时绑定） |
 |---|---|---|
 | Notes | 5 个错误：4 处 `&String == String`，1 处 `&str` 无 `unwrap_or_default` | 相同的 5 个错误 |
-| Explorer | 3 个错误：2 处 `&String` 传入 `&Value`，1 处 `String` 传入 `i32` | 17 个错误，含 12 处 `__at_idx` 的 E0605 转换 |
+| Explorer | 3 个错误：2 处 `&String` 传入 `&Value`，1 处 `String` 传入 `i32` | 17 个错误，含 12 处 `__at_idx` 的 E0605 转换（现场所见；该轮的编译输出未留存，只留有退出码与生成的 crate 源码） |
 
 `f68ca88e` 修掉了 Explorer 的 `__at_idx` 一类错误，但对新源码仍剩三个；Notes 的错误与工具版本无关。责任在 auto-ui，已记 [OS110-RUST-UI-CODEGEN](../plans/DEBTS.md)。
 
@@ -72,7 +72,7 @@
 
 | 轮次 | 结果 | 发现与处置 |
 |---|---|---|
-| 1 | 16 过 4 败 | AV 格各留下一个被重挂到桌面会话下的 `auto-ui-tool`，回执却记 `cleanup: pass`。工具改为按运行中见过的进程回收并核对启动时刻，新增专测；本案此前累计的 34 个残留进程按 PID 清理 |
+| 1 | 16 过 4 败 | AV 格各留下一个被重挂到桌面会话下的 `auto-ui-tool`，回执却记 `cleanup: pass`。工具改为按运行中见过的进程回收并核对启动时刻，新增专测；本案此前累计的 36 个残留进程按 PID 清理（清单见 `r1/leaked-before-cleanup.txt`） |
 | 2 | 15 过 5 败 | “运行前存在的监听不得消失”把他人自行关闭的监听算到了本格头上。改为按属主判定；探针的“可见输出”取帧过早，改为等待像素增加 |
 | 3 | 16 过 4 败 | AV 轨键入偶发丢字符。键入间隔由 12 毫秒放慢到 30 毫秒，效果重试由 2 次提高到 4 次 |
 | 4 | 17 份回执 | 三格在写回执时因属主列表含集合而失败，已修并加回归专测；另两格的 `auto run` 在 23:30 前后被外部 SIGTERM 结束（同时段另一会话在清理进程），保留原结果 |
@@ -116,6 +116,8 @@
 
 ## 4. 负控与测试（V-02、V-04）
 
+`check` 重算客户端镜像摘要，但不复核可执行文件是否位于包目录之下；这一条只在运行时核对，不在回执的身份摘要里。
+
 **真实材料上的拒绝对照**（Launcher 的封装包与 Config 的凭据，`r1/run-final/negatives-*`）。五项全部被拒。
 
 | 对照 | 观察 |
@@ -153,7 +155,7 @@
 | 清单 build、verify、diff、负控 | 通过 | 无 | — | 各不足 0.5 秒 | 无 | — |
 | 工具与 `auto` CLI 构建 | 三个二进制 | 99.4 秒、58.3 秒 | — | — | — | — |
 | A2R 封装三款 | 3 通过；两款编译失败 | 42.3、45.4、46.9 秒 | — | — | — | — |
-| 正式 20 格 | 16 通过 / 4 封装失败 | 复用 | — | 见 `r1/logs/final-run.log` | 含在内 | 约 5.4 分钟 |
+| 正式 20 格 | 16 通过 / 4 封装失败 | 复用 | — | 见 `r1/logs/final-run.log` | 含在内 | 约 7.5 分钟（23:36:23～23:43:51） |
 | 真实材料负控 | 5 / 5 拒绝 | 复用 | — | 约 27 秒 | 含在内 | — |
 | `verify_term_031.py` | pass | 侧车 4.3 秒 | — | 66.9 秒 | 含在内 | 67.0 秒 |
 
@@ -161,7 +163,7 @@
 
 逐格并列见 `r1/run-final/RENDER.md` 与机器可读汇总。要点：
 
-- **AV 两列**　五款全部复验通过。OS-105 里 Launcher 与 Config 的 AV 独立窗只有未绑定修订工具下的生命周期证据，AV RQ 因缺 `auto` CLI 未跑；本案用绑定提交的 CLI 与工具补齐，并首次在私有显示而非用户桌面上取证。
+- **AV 两列**　五款全部复验通过。OS-105 里 Launcher 与 Config 的 AV 独立窗只有未绑定修订工具下的生命周期证据，AV RQ 两格的窗口层证据来自各产品案、用的是未绑定修订的工具，本案工具下未跑；本案用绑定提交的 CLI 与工具补齐，并首次在私有显示而非用户桌面上取证。
 - **A2R**　Launcher、Config 由本案按同一入口重新封装并过两窗；AutoTerm 由 `6d964c2` 换为含修复的 `c6aeaaf` 重封。Notes 与 Explorer 的四格在本案工具下无法封装，与 OS-105 记录的“已验”不一致：当时的证据来自各自产品案与更早的工具，不能直接沿用，需在代码生成修复后重验。
 - **Explorer 版本**　采用提交由 `b88dcdd1e4c` 变为 OS pin `c99c24677e06`，AV 两列在新版本上通过；AutoUI `f68ca88e` 对 `__at_idx` 的修复在 ARM64 上得到复验。
 - **业务列**　OS-105 把 Notes 与 AutoTerm 的八格记为 `已验`。本案的窗口层不替代业务证据：Notes 沿用 NOTES-010 的同版证据，本案未重测；AutoTerm 的真窗探针给出 `失败`（显式目录），其余三款的业务由 Explorer-018、Launcher-006、Config-019 接手。
@@ -182,8 +184,8 @@ python3 -B scripts/verify_spark_windows.py run --root "$P/run" --entry 028-launc
 
 **OS-111 与 1420。** 接收本案的工具、上表的工具与采用身份、Notes 同版证据的引用，以及 AutoTerm 的重封结果与两项未闭缺口。
 
-**债务。** [OS110-RUST-UI-CODEGEN](../plans/DEBTS.md)、[OS110-TERM-EXPLICIT-CWD](../plans/DEBTS.md)、[OS110-TERM-SIDECAR-UNBOUND](../plans/DEBTS.md)、[OS110-AV-TOOL-OUTLIVES-CLI](../plans/DEBTS.md)、[OS110-AV-WGPU-DEVICE-LOST](../plans/DEBTS.md)。后两项是观察：前者在另一会话的进程里同样可见，后者的首次失败已保留。
+**债务。** [OS110-RUST-UI-CODEGEN](../plans/DEBTS.md)、[OS110-TERM-EXPLICIT-CWD](../plans/DEBTS.md)、[OS110-TERM-SIDECAR-UNBOUND](../plans/DEBTS.md)、[OS110-AV-TOOL-OUTLIVES-CLI](../plans/DEBTS.md)、[OS110-AV-WGPU-DEVICE-LOST](../plans/DEBTS.md)。后两项是观察：前者在另一会话的进程里同样可见；后者在试跑阶段见过一次，当时那几格的输出没有留存，登记材料里只有之后通过的记录。
 
 ## 7. 约束
 
-未改动任何产品仓、子模块指针、发行选品或用户系统；产品 clone 只读取。主检出上 `spark-desktop-parity` 的未提交改动未触碰。真窗全部在私有 Xvfb 显示上取证，没有接入用户桌面，也没有重启 X 会话。本案产生的进程、私有显示与 `/tmp` 运行时目录在每格结束时回收；此前泄漏的 34 个 `auto-ui-tool` 已按可执行文件路径与 PID 清理。另一会话（jade-041）在用户桌面上留下的同类进程不属于本案，未处理。
+未改动任何产品仓、子模块指针、发行选品或用户系统；产品 clone 只读取。主检出上 `spark-desktop-parity` 的未提交改动未触碰。真窗全部在私有 Xvfb 显示上取证，没有接入用户桌面，也没有重启 X 会话。本案产生的进程、私有显示与 `/tmp` 运行时目录在每格结束时回收；此前泄漏的 36 个 `auto-ui-tool` 已按可执行文件路径与 PID 清理。另一会话（jade-041）在用户桌面上留下的同类进程不属于本案，未处理。

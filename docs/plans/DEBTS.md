@@ -818,11 +818,11 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 ## OS110-AV-TOOL-OUTLIVES-CLI · `auto run -r av` 被终止后 `auto-ui-tool` 应用进程残留（open，观察）
 
 - **归属** auto-man 的 `auto run` 与 auto-ui-tools 的 `--internal-vm-exec-ace` 进程生命周期，关联 [OS-107](archive/107-m3-counter-installed-matrix.md)。
-- **复现** 以 SIGTERM 结束 `auto run -r av --av-window independent` 后，其派生的 `auto-ui-tool` 不随父进程退出，被重挂到会话的子收割者下持续运行。OS-110 首轮正式运行的十个 AV 格各留一个，此前共 34 个，已按可执行文件路径与 PID 清理。验证入口现按运行中见过的进程回收，并记录 `cleanup.reclaimed`。
+- **复现** 以 SIGTERM 结束 `auto run -r av --av-window independent` 后，其派生的 `auto-ui-tool` 不随父进程退出，被重挂到会话的子收割者下持续运行。OS-110 首轮正式运行的十个 AV 格各留一个，此前共 36 个（清单 `r1/leaked-before-cleanup.txt`），已按可执行文件路径与 PID 清理。验证入口现按运行中见过的进程回收，并记录 `cleanup.reclaimed`。
 - **关闭条件** CLI 退出时回收其派生的应用进程，或在入口文档中写明由调用方回收并给出命令；`ps` 按 `auto-ui-tool` 过滤不再随验证次数增长。
 
 ## OS110-AV-WGPU-DEVICE-LOST · Xvfb 上的 AV 窗口偶发图形设备丢失（open，观察）
 
 - **归属** auto-ui 的 iced/wgpu 后端与本机环境（桌面会话同时运行上百个 wgpu 客户端）。
-- **复现** 同一条 AV 独立窗命令连续运行，一次以 `RequestDeviceError … Core(Device(Lost))` 与 `GraphicsAdapterNotFound { backend: "tiny-skia", reason: DidNotMatch { preferred_backend: "wgpu" } }` 退出 1，下一次通过；带引擎库的 AutoTerm AV 窗另见 `In Surface::configure: Invalid surface` 后 panic。首轮结果保留在 OS-110 的 `run-attempts/` 与 `run-formal-attempt1-reparent-leak/`。
+- **复现** 同一条 AV 独立窗命令连续运行，一次以 `RequestDeviceError … Core(Device(Lost))` 与 `GraphicsAdapterNotFound { backend: "tiny-skia", reason: DidNotMatch { preferred_backend: "wgpu" } }` 退出 1，下一次通过；带引擎库的 AutoTerm AV 窗另见 `In Surface::configure: Invalid surface` 后 panic。OS-110 试跑阶段见过上述失败，但当时格的输出未留存；登记材料 `run-attempts/` 与 `run-formal-attempt1-reparent-leak/` 里只有之后通过或因其他原因失败的记录，本条的原始输出待下次复现时保存。
 - **关闭条件** 稳定复现后定位设备丢失来源，或让回退后端按偏好生效；在相同负载下连续十格不出现该失败。
