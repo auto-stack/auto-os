@@ -638,3 +638,12 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **归属** 发行处理人与用户环境决策，关联 [OS-108](archive/108-m3-release-candidate-freeze.md) 现场注记。
 - **现状** 两代 ISO 均在 WSL Ubuntu-22.04（Nix 2.35.3）构建；用户提出是否迁到 Spark Linux/独立 x86-64 宿主隔离构建环境，尚未裁定；WSL 虚拟盘占 E: 空间。不阻断 D06 冻结。
 - **关闭条件** 用户裁定是否建立独立 Linux x86-64 构建宿主并迁移 ISO 构建；若迁移，在下个发版计划按新宿主复建并重冻。
+
+<a id="os108-d06-exit-flows-blocked"></a>
+
+## OS108-D06-EXIT-FLOWS-BLOCKED · D06 退出判断两条跨应用流程未完成（open，阻断归档）
+
+- **归属** OS-108 / auto-explorer / auto-term / auto-man（软件管理 x86-64），关联 [OS-108](108-m3-release-candidate-freeze.md) 与 [路线图 W4 退出判断](../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-4)。
+- **复现** r02 候选安装机：① Launcher 可启动 Explorer，但 `auto-explorer@b88dcdd` 无"在终端打开/指定目录移交"实现、AutoTerm 无起始目录参数，无法完成「从 Launcher 启动 Explorer，在所选目录打开 AutoTerm 并核对文件结果」；② 镜像内软件管理仅只读 `autonix-software`（`list`/`show`，`writable_install_supported=false`），`auto`/`auto-man-install-ui` ABSENT，Man-007 交付的 `auto-man-install-ui` 仅 Spark ARM64 包，D05-A 的 V-04/05/07/08（用户 profile 安装/更新/卸载、预装只读、同一任务、崩溃重登、重试、旧代数据保护）未执行。
+- **影响** 路线图要求两条流程在 OS-108 冻结前用普通用户完成；无替代场景与审批依据前 AC-02 未满足，T-06 归档暂停（冻结候选 `d06-r02` 与三棵专树合并保留，未归档、未清理）。
+- **关闭条件** 用户裁定：(a) 按路线图补齐 Explorer→AutoTerm 指定目录链与 x86-64 软件管理客户端，重打包/重冻并完成两条流程；或 (b) 批准替代场景/范围调整并记审批依据后重走验收。

@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-108
-status: reviewed
+status: executing
 feature_name: "M3 D06 · 首发应用与两代发行候选冻结"
 author: [Codex]
 created_at: 2026-12-20
@@ -99,7 +99,7 @@ T-01 预审来源，T-02 在 D04 基础上装配待冻结候选，先验证下�
 - [x] T-02 · work · 接 T-01，核两代构建与包装后身份。 V-02，AC-02。同步核本案集中验收交接项。（2026-12-22：r02 候选装配、首败两项修复、ISO r02 与安装机复验，见 §9）
 - [x] T-03 · work · 接 T-02，执行缺件、变更与旧代恢复反控。 V-02、03，AC-02、03。（2026-12-22：冻结门禁 + 7 项隔离反控 + 3 项混用拒绝，见 §9）
 - [x] T-04 · work · 接 T-03 和 §4 现场条件，冻结并分别交 J01、J02。 V-04，AC-03。（2026-12-22：冻结记录 `d0096ac`，同一份交 J01/J02，见 §9）
-- [x] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-108.md`。AC-04。（2026-12-22：pass with notes，见 `docs/reviews/plan-108.md`）
+- [x] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-108.md`。AC-04。（2026-12-22：初审 pass with notes；**归档前核对路线图 W4 退出判断后修正为 conditional / blocked**，见 `docs/reviews/plan-108.md`「复审补充」；T-06 不得归档，待用户裁定）
 - [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-108.md`，更新排期引用，归档和守卫清理。AC-05。
 
 ## 9. 复审记录
@@ -233,7 +233,6 @@ T-01 预审来源，T-02 在 D04 基础上装配待冻结候选，先验证下�
 - **复审重做的独立校验**　冻结门禁对原件全量重跑 rc=0（stage/pack/iso/distro/rollback）；`auto-os-distro` 提交态 `scripts/test-m35-release.py` 实跑 14/14（1 skip POSIX 位）；r02 WSL 门禁日志计数 `check-config` PASS、`test-config.py` 40/40、`build-iso` rc=0；`test-config.py` Windows 复跑遇临时目录清理 `WinError 32`（环境性，WSL 为据）；逐行读冻结门禁、Launcher 分支 diff 与探针收据/截图。
 - **发现与处置**　F-1（中）交接项用户级业务与 C05-A 目录链未执行/未落地 → 债务 `OS108-C05-EXPLORER-TERM-HANDOFF`、`OS108-HANDOFF-OS109-OPEN-ITEMS`，报告须明列不得充通过；F-2（低）Launcher `api.at` 首屏注释列数陈旧（不改，免改包身份）→ `OS108-LAUNCHER-API-COMMENT`；F-3（低）D04 `hold/SHA256SUMS` 自指行陈旧摘要 → 门禁跳过自指行、冻结记录另钉 `SHA256SUMS` 实际摘要 `c9a6a874…`，旧代 hold 保留原样；F-4（低）`test-config.py` Windows 临时目录清理 `WinError 32`（WSL 40/40 为据）；F-5/F-6 口径与环境决策注记 → `OS108-ISO-BUILD-ENV-WSL`（用户待定）。
 - **合并前置**　DEBTS 追加 4 条 OS-108 债务（已在本节前完成）；报告 `docs/reports/plan-108.md` 明列未执行交接项与注记；三棵专树合并；归档与守卫清理；路线排期引用更新。
-
-## 10. 待澄清事项
+- **T-06 归档前阻塞（路线图 W4 退出判断，2026-12-22 发现）**　[路线图](../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-4) W4 退出判断要求「OS-108 在冻结前用普通用户完成两条跨应用流程，OS-109 在冻结介质上复验……第一条从 Launcher 启动 Explorer，在所选目录打开 AutoTerm 并核对文件结果。第二条经软件管理安装、更新并卸载未预装的用户范围 Nix 软件，预装项保持只读……清单调整时先明确替代场景和审批依据」。r02 候选核对：流程 1 的 Launcher→Explorer 可通，但 `auto-explorer@b88dcdd` 无终端打开/指定目录移交实现、AutoTerm 无起始目录参数；流程 2 镜像仅有只读 `autonix-software`（`list`/`show`，`writable_install_supported=false`），无 `auto`/`auto-man-install-ui`，Man-007 交付的 `auto-man-install-ui` 仅 Spark ARM64 包，D05-A V-04/05/07/08 未执行。两条均未完成且无审批的范围调整记录 → **AC-02 未满足，T-05 复审修正为 conditional / blocked，T-06 不执行归档**：三棵专树已合并（auto-os `a6f0467`、auto-os-distro `21aab26c`、auto-launcher `1e379d9d`），报告、归档、排期引用更新、守卫清理与材料删除均暂停，待用户裁定（按路线图补应用能力/软件管理客户端并重走冻结，或给出替代场景与审批依据做范围调整）。
 
 由发行与 C01 负责人核定选配清单、两代起止版本、候选命名与未关闭问题。未完成冻结前不发布或改默认入口。
