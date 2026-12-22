@@ -94,8 +94,23 @@ def check_shape(freeze):
     index = freeze["index"]
     require(index.get("schema") == INDEX_SCHEMA, "freeze index schema is not D06")
     check_hex(index.get("sha256"), "missing index digest")
-    require(index.get("payload_files") == 31 and index.get("menus") == 12
-            and index.get("autostart") == 2, "unexpected index fixture counts")
+    require(isinstance(index.get("payload_files"), int) and index["payload_files"] >= 31
+            and index.get("menus") == 12 and index.get("autostart") == 2,
+            "unexpected index fixture counts")
+    sm = freeze["software_manager"]
+    require(sm.get("host") == "libexec/autoos/bin/auto-install-ui-host"
+            and sm.get("cli") == "libexec/autoos/bin/autonix-install"
+            and sm.get("catalog") == "share/autoos/software/install-catalog.json"
+            and sm.get("policy") == "share/autoos/software/policy.json",
+            "unexpected software manager paths")
+    for key in ("host_sha256", "cli_sha256", "catalog_sha256", "policy_sha256"):
+        check_hex(sm.get(key), f"missing software manager {key}")
+    require(isinstance(sm.get("catalog_revision"), str) and sm["catalog_revision"],
+            "missing software catalog revision")
+    desk = sm.get("desktop") or {}
+    require(desk.get("file") == "autonix-install.desktop"
+            and desk.get("exec") == "@STORE@/bin/autonix-install catalog", "unexpected software menu contract")
+    check_hex(desk.get("sha256"), "missing software menu digest")
     iso = freeze["iso"]
     check_hex(iso.get("sha256"), "missing ISO digest")
     require(isinstance(iso.get("size"), int) and iso["size"] > 0, "missing ISO size")
@@ -279,6 +294,30 @@ def check_stage(stage, freeze):
     names = {entry["file"] for entry in autostarts}
     require(names == {"autoos-rqhost.desktop", "autoos-config-back.desktop"},
             f"unexpected autostart entries: {sorted(names)}")
+
+    sm = freeze["software_manager"]
+    stage_sm = index["software_manager"]
+    for key in ("host", "cli", "catalog", "policy"):
+        require(stage_sm.get(key) == sm[key], f"software manager {key} path differs from the freeze record")
+        require(stage_sm.get(f"{key}_sha256") == sm[f"{key}_sha256"],
+                f"software manager {key} digest differs from the freeze record")
+        require(digest(files[sm[key]]) == sm[f"{key}_sha256"],
+                f"software manager {key} file digest mismatch")
+    require(stage_sm.get("catalog_revision") == sm["catalog_revision"],
+            "software catalog revision differs from the freeze record")
+    require(stage_sm.get("desktop") == sm["desktop"], "software menu differs from the freeze record")
+    ELF_MAGIC = bytes([0x7f]) + b"ELF"
+    X86_64 = bytes([0x3e, 0x00])
+    for rel in (sm["host"], sm["cli"]):
+        with files[rel].open("rb") as stream:
+            header = stream.read(20)
+        require(header[:4] == ELF_MAGIC and header[4] == 2 and header[5] == 1
+                and header[18:20] == X86_64, f"software manager binary is not x86-64 ELF64: {rel}")
+    catalog = read_json(files[sm["catalog"]])
+    require(catalog.get("schema") == "auto-install-catalog/1"
+            and catalog.get("revision") == sm["catalog_revision"], "software catalog contract drift")
+    policy = read_json(files[sm["policy"]])
+    require(isinstance(policy.get("entries"), list) and policy["entries"], "software policy drift")
     return index
 
 

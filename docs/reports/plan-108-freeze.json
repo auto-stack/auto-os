@@ -1,6 +1,6 @@
 {
   "schema": "auto.os-d06-freeze/1",
-  "candidate": "d06-r02",
+  "candidate": "d06-r03",
   "generation": "D06",
   "platform": "x86_64-linux",
   "frozen_at": "2026-12-22",
@@ -13,7 +13,7 @@
     "repository": "auto-os-distro",
     "branch": "codex/os-108-distro",
     "base_commit": "655f416313e456169d027e2c4c492c47a5e18ea8",
-    "commit": "21aab26c0f20d0b51e171ae8326bfef6ef3af8a9",
+    "commit": "70bc845ec7328b89aeee55a910b119200d80a37c",
     "flake_lock_sha256": "aef717f9cd42bf03f57c9479f27b21108fce2a5e9e2ef4e62d718695c8fcd7ba",
     "nixpkgs": {
       "lastModified": 315532800,
@@ -29,13 +29,13 @@
       "profiles/dev.nix": "26a3f415c9070899819b80e09ead09346ad9e5d5101dd1c0592afd8519eff34b",
       "modules/m35-release.nix": "51849b7605b7336f70aefb74e9f1acfc5b08bb88beeb511a5745e58d5b5f9ea3",
       "modules/m35-integrated.nix": "7790d59208686d3285af11a3bf46726b101a0f7d4c4596e706553a0d1c75cb8b",
-      "software/m35-release.nix": "f151245c5f41c93cad7e1ca717ce654ab5c13598936c8bc72a03c813aba35631",
-      "software/install-m35-release.py": "3f550760f0e93850f9f81c5a1f8d92ffc5bfb8a6068674b29f3262de50b82094",
+      "software/m35-release.nix": "7731229d24ba6abf0cddfc745e3fd641997bb04dcb46656b2fd3b385c1c3f246",
+      "software/install-m35-release.py": "085cfaaccfd0d1a1bceb337dd7066617d5ad04f17e1de2f598241a0d673b3809",
       "software/m35-integrated.nix": "eaee152f5908ce1a19a886707553b9041de4e15fef0f8fe585e83ad59bb4d302",
       "software/install-m35-integrated.py": "9f7cca1d0f9efc2b04e338a7ab7b8b941c5fbafcf4ae5f30913c06ddffd96896",
       "scripts/check-config.py": "2e1a5436b5d1fd7dd8c4a7b9ee6d7e64ad862bcbe21614424ed458e07db554b2",
       "scripts/check-config.sh": "e73c2488cffce3d37789fe7142612c40f3244026defe72a0eec9ca5e96980c5a",
-      "scripts/check-m35-release.py": "454655afd564ef2af05de657239449ca62909f50172628c7dd16e940bad23b3e",
+      "scripts/check-m35-release.py": "6b48ee159765c1ef35e2d6c86802266a59df3ab2856533f7abd2c9912e9684a4",
       "scripts/check-m35-integrated.py": "42b2b4cdb52c0824d63a03e5676fac96578711161870c08e8ea145e1dcc8189d"
     }
   },
@@ -45,11 +45,12 @@
     "auto-lang": "6766cd828653ed920bc33fd2aae0014c4f8eb9d8",
     "auto-web": "41f490cdd042780b0a4993866b3e84c43fd2922d",
     "auto-down": "48cd962fbd4ada8bdc9411ceaf1e5cdd125aace9",
-    "auto-explorer": "b88dcdd1e4cd06e87976a211fea3216acfb84512",
+    "auto-explorer": "dc4605ad80efd36c5c5aa7662d4ec24be30627b8",
     "auto-get": "0b49579e97f08d701b1271f3b40519bd17c5209c",
-    "auto-term": "485e7fa364d16ece73bcb6e351853e1a90f89777",
+    "auto-term": "e9f63d0e7e5a8a5debc27f095f0e427deb2f3d84",
     "auto-launcher": "1e379d9d3a38ccf4fad87bf0ad92dfe40c0b56a3",
-    "auto-os-config": "d5523a69ab926f423733a52006ffb1c83f14af68"
+    "auto-os-config": "d5523a69ab926f423733a52006ffb1c83f14af68",
+    "auto-man": "fab61ef855f339363f39808d5bd959fe76b11762"
   },
   "tools": {
     "emitter": "emit-aunix-a2r-app.exe (auto-ui rust-ui emitter)",
@@ -59,21 +60,21 @@
   },
   "iso": {
     "file": "aunix-26.05-x86_64-linux.iso",
-    "size": 4421910528,
-    "sha256": "b9b987f59f5dd2428b42a542e80667c3f7a8aca1470262e941373ad33c09a979",
-    "source_commit": "21aab26c0f20d0b51e171ae8326bfef6ef3af8a9"
+    "size": 4426297344,
+    "sha256": "c9e0ed0f69d259f09a676f0c9a39520b675c8cd709d070fee4f0e0f35a19d0b8",
+    "source_commit": "70bc845ec7328b89aeee55a910b119200d80a37c"
   },
   "pack": {
-    "file": "os108-d06-r02.tar.zst",
-    "size": 138640828,
-    "sha256": "c71302b6a60f6633dc7b9b2969172614d9b7beb2bf5fcc9187504f253d77ae3f"
+    "file": "os108-d06-r03.tar.zst",
+    "size": 139114203,
+    "sha256": "810068eb8c693e441b9ac92a1c3b487d35840adf862d5ed22400a7adf13b0f96"
   },
   "index": {
     "file": "d06.json",
     "schema": "auto.os-d06/1",
     "revision": 1,
-    "sha256": "a7dc0b6d6056c8e5223d8dfe90b0eb4d89d4545465131b5884102c8bd34aedd4",
-    "payload_files": 31,
+    "sha256": "473ca797476ec85ec9f825fe6c850c1825a0f88713bbd0786eab794b39f2d715",
+    "payload_files": 35,
     "menus": 12,
     "autostart": 2
   },
@@ -127,14 +128,14 @@
       "signature_status": "digest-only-unsigned-m3-w2"
     },
     "explorer": {
-      "product": "auto-explorer@b88dcdd1",
+      "product": "auto-explorer@dc4605ad80efd36c5c5aa7662d4ec24be30627b8",
       "package_dir": "share/autoos/packages/explorer",
       "entry": "bin/autonix-explorer",
       "release_file": "share/autoos/releases/explorer.release.json",
-      "source_sha256": "90b670249855ac2755192ffc68a3f564027ab52cea54adc32ab95ea02c585df0",
-      "elf_sha256": "6f4b335d7517cebd92aea7c588b70f1e92a271b6a889e73f29f73fbe2b027b35",
-      "manifest_sha256": "b5a44bc82a08999f7d2ccd28b290d76e4dfd35982a432ead29b93b9d4bbf34ad",
-      "release_sha256": "c34830bf31355adfcc8f4a441bf2c0a216a4bd9675424a3556a3eaddd43ab9d4",
+      "source_sha256": "612ef58d5c39188dd9240da94a38a95fe4f935add73ccad0c91a704e65a7c4b7",
+      "elf_sha256": "fa4f8266b371237a4abcd0c9378d2e19c38665c2787c0c379760af830a33f22e",
+      "manifest_sha256": "95d44de153bc500920beda1bddb958572109eb8e310299ea2ee72af8a7bf8146",
+      "release_sha256": "615b2e517f241ea7cf486b0e48425d0b4c5126e82789beb09075502475466172",
       "render_modes": [
         "independent",
         "rq"
@@ -143,14 +144,14 @@
       "signature_status": "digest-only-unsigned-m3-w2"
     },
     "term": {
-      "product": "auto-term@485e7fa3",
+      "product": "auto-term@e9f63d0e7e5a8a5debc27f095f0e427deb2f3d84",
       "package_dir": "share/autoos/packages/term",
       "entry": "bin/autonix-term",
       "release_file": "share/autoos/releases/term.release.json",
-      "source_sha256": "629ffe73cd1dd653906ff55b0365d4d1c66a269020ff617c38225c324f9a8c1e",
-      "elf_sha256": "f538369d089d0532534164c85edf0201d04a0b9425b90bec0a62af73dcf08a72",
-      "manifest_sha256": "c558292d213c04785d43e475199043088261f3f580c91c1308d91f6724b66ef7",
-      "release_sha256": "e1e8315d2c7555fc8f39712886627280a9c2bec8cfe1fe7a6a4cddac35d88588",
+      "source_sha256": "1e662030ea2ee042013206832f832c03da58e8fe3a00b1c772492d31acab810e",
+      "elf_sha256": "f348fa363fddd36b6a48445fea9e80dc81d6b4517647691570e3b775b1f39d45",
+      "manifest_sha256": "bf3b389b79f62d80cd10d5d4023502cc27103646383d8d157d95235037e7c0b0",
+      "release_sha256": "616c70730cd3ee3e177ca16c4b3f575f4d470237a71b9aefc817ef1c9bf70eb7",
       "render_modes": [
         "independent",
         "rq"
@@ -191,11 +192,27 @@
       "signature_status": "digest-only-unsigned-m3-w2"
     }
   },
+  "software_manager": {
+    "host": "libexec/autoos/bin/auto-install-ui-host",
+    "host_sha256": "ec1af3031fc93a1b49b7fdd14c6bcdf04313fbe615917dad3380a2f4c4067fd8",
+    "cli": "libexec/autoos/bin/autonix-install",
+    "cli_sha256": "9382ef83582f23b36f77a395d374d0528d6c7069db08b7c19ae5908e129b7e74",
+    "catalog": "share/autoos/software/install-catalog.json",
+    "catalog_sha256": "6ad08793aa7f737d095094add25748426d843cc9af5a8acedcff97511a57d419",
+    "catalog_revision": "os108-d06-software-1",
+    "policy": "share/autoos/software/policy.json",
+    "policy_sha256": "3f8013cab5865f7462d3b13693296463af0cd4c99afa4877978e7076af5c7f19",
+    "desktop": {
+      "file": "autonix-install.desktop",
+      "exec": "@STORE@/bin/autonix-install catalog",
+      "sha256": "250325d3a71cbce7b498115fe422d58ec4f1afe5ec3247192863afcf1cd04ed3"
+    }
+  },
   "installed": {
-    "store_name": "xv14x850fpmrwcnsj50qk7bc6yv014ap-autonix-m35-release",
+    "store_name": "jpbw72q9pl9d3f6md8zj6ki0ps5pkdim-autonix-m35-release",
     "system_path": "/run/current-system",
     "ui_desktop_sha256": "30b7ed1c315c31c8707554dc35e54bad5b5fa1c5b64a148ba2e82a723c7015bb",
-    "d06_index_sha256": "a7dc0b6d6056c8e5223d8dfe90b0eb4d89d4545465131b5884102c8bd34aedd4",
+    "d06_index_sha256": "473ca797476ec85ec9f825fe6c850c1825a0f88713bbd0786eab794b39f2d715",
     "config_dir": "~/.config/autoos/<id>",
     "data_dir": "~/.local/share/autoos/<id>",
     "menus_dir": "/run/current-system/sw/share/applications",
