@@ -623,6 +623,7 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **归属** [OS-109](109-m3-installed-system-acceptance.md)（J02）与交接项 D05-A/C04-A/C06-A/C07-A/B09-A，关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §6/§9 T-02。
 - **现状** D06 冻结候选（Phase 2 后为 `d06-r03`）完成安装态身份/菜单/启动/RQ 回位/config 后端等候选身份验证与路线图 W4 两条退出流程；D05-A 的 profile 安装/更新/卸载基本路径已走通，但 V-05（关窗后任务继续、缺源重登对账）与 V-07（热键不变）未执行；C04-A 的文件关联/中文目录/205 项比对/冲突取消/下载与缺服务/目录移交、C06-A 的增删刷新/二次聚焦/迟到回执/双用户重登/卸载失效、C07-A 的双根隔离/故障/系统生效与重启持久化、B09-A 的 RQ 媒体窗/`libmpv` H3 闭包/Video 端到端均为 OS-109 待核，未在 OS-108 执行，不得记为通过。
 - **关闭条件** OS-109 按冻结记录 `docs/reports/plan-108-freeze.json`（候选 `d06-r03`）逐项签收，或由 OS-109 范围裁定并同步交接表。
+- **OS-109 签收进度（2026-12-23，同版 `d06-r03` 空盘重装）**　已核：D05-A V-04（profile 安装/更新/卸载）、V-05（分离任务后台完成、崩溃后 `interrupted` 与重试）、V-07（菜单与命令同入口，菜单集合不变）、V-08（宿主桥同一 `task_id`，只读主体与错 schema 拒绝）；C03-A 中文预编辑/取消/提交、保存、搜索命中与无命中、两窗口重开回读；C05-A 目录参数链（`pwd`/`stty`/写出文件/Ctrl-C/`exit 37`/无残留）；B09-A 的 Counter 两窗口真实指针命中。**仍开放**：C07-A 首败见 `OS109-CONFIG-FRESH-USER-NO-DEFAULTS`；C04-A 的 205 项比对、冲突取消、链接保护、下载与缺服务、目录移交；C06-A 的二次聚焦、迟到回执、双用户重登、卸载失效；C03-A 附件/冲突拒写/写失败重试；B09-A 缩放与媒体。逐项见 [OS-109](109-m3-installed-system-acceptance.md) §9 T-02。
 
 <a id="os108-launcher-api-comment"></a>
 
@@ -675,3 +676,37 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **归属** `auto-term` / `auto-ui` 狗宿主窗口标题来源，关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §9 Phase 2 观察 ②。
 - **现状** r03 安装机上，AutoTerm 由「启动器→Explorer→在终端打开」链拉起时窗口标题为「启动器」（疑似继承上游应用标题）；由菜单直接启动时标题正常。仅标题，cwd 与终端功能正常。
 - **关闭条件** AutoTerm 窗口标题取自身应用名，不随拉起方变化；随下次 AutoTerm/宿主改动修正并在安装机复核。
+
+<a id="os109-config-fresh-user-no-defaults"></a>
+
+## OS109-CONFIG-FRESH-USER-NO-DEFAULTS · 空白安装的新用户没有设置模块的 `config.at`，设置应用读不到也存不了（open，阻断 C07-A）
+
+- **归属** `auto-os-config`（Config-018 交付范围）与发行包 `auto-os-config` 的安装段，关联 [OS-109](109-m3-installed-system-acceptance.md) §9 T-02 首败、交接项 C07-A。
+- **复现** `d06-r03` 空盘安装、普通用户首登后启动「系统设置」（`ui-desktop --launch-installed config`，两种窗口同）。后端 `auto-os-config-back-server`（autostart，`:17701`）`/api/health` 正常、`/api/modules` 列 9 模块；`GET /api/config/desktop|autoterm|ai-daemon|ai-client|auto-musk` 均返回 404 `could not read apps/desktop/config.at (/home/<user>/.config/autoos/apps/desktop/config.at): No such file or directory`（各自路径类推），集合模块返回 400 `is a collection, not a single file`。界面点「浅色」主题后面板变空并显示 `Save failed`。`~/.config/autoos/{apps,*.at}` 在空白安装中不存在，`share/autoos/packages/config` 不带默认 `config.at`。Config-018 的 V-01～04 在已有配置文件的开发机上通过，未覆盖新用户。
+- **影响** 普通用户在全新安装上无法通过设置应用读写任何模块（C07-A 的切页编辑、复读、恢复、持久化均无法开始）；应用未误报成功。
+- **关闭条件** 发行包为每个单文件模块提供默认 `config.at` 并在首读缺失时落盘（或后端以默认内容应答），集合模块有可读的空集合；在 D06 同版空盘安装机上以普通用户完成切页编辑、复读、重开与重启持久化后复核 C07-A。
+
+<a id="os109-bare-rollback-hostname"></a>
+
+## OS109-BARE-ROLLBACK-HOSTNAME · 裸 `nixos-rebuild switch --rollback` 在安装机上退出 1（open，低，沿 D02）
+
+- **归属** `auto-os-distro` 安装后 flake 的属性名（`nixosConfigurations.autoos` 对主机名 `nixos`），关联 [OS-109](109-m3-installed-system-acceptance.md) §9 T-03 R01、发行仓 Distro-002 同名技术债。
+- **复现** D06 空盘安装机：`sudo nixos-rebuild switch --rollback` → rc=1，`flake 'path:/etc/nixos' does not provide attribute 'nixosConfigurations."nixos"…'`；加 `--flake /etc/nixos#autoos` rc=0。`INSTALL.zh-CN.txt` L39 已写显式参数。
+- **关闭条件** 安装器生成的 flake 同时暴露按主机名命名的属性（或安装说明/包装脚本固定带 `--flake …#autoos`），在安装机上裸命令 rc=0。
+
+<a id="os109-handoff-open-items"></a>
+
+## OS109-HANDOFF-OPEN-ITEMS · OS-109 本轮未执行的集中验收交接项（open）
+
+- **归属** [OS-109](109-m3-installed-system-acceptance.md)（J02）与 1419；承接 `OS108-HANDOFF-OS109-OPEN-ITEMS` 的未核部分。
+- **现状** 2026-12-23 同版 `d06-r03` 空盘安装机上已完成的键见计划 §9；本轮**未执行**、保持待验：C04-A（Explorer 205 项逐个比对、同名取消、拒写、符号链接删除保护、受控下载与缺 `AUTO_GET_DAEMON`、指定目录移交、关窗重开与进程清退）；C06-A（二次激活聚焦、空目录与冲突 ID、迟到回执与拒绝不入历史、双用户根重登、卸载后刷新）；C03-A（附件读回、陈旧修订拒写、写失败重试、服务缺失恢复）；C07-A（除首败外的双根/多 Store 隔离、备份与主写故障、系统生效与重启持久化、Config 内 PTY）；B08-A（`linux_pty`/`pty_lifecycle`/`autoterm-engine-ffi-tests` 全套，仅核到同版 `libautoterm_core.so` 随包与 AutoTerm 实开 PTY）；B09-A（两档缩放、视频/音频设备、`libmpv`，仅核到 Counter 两窗口指针命中与键盘）；AV 开发配置运行（目标机无 SDK，须在开发配置机另做）；Explorer/Term/Launcher/设置的 RQ 窗业务。零执行项不得以其他通过项抵扣。
+- **关闭条件** 上述各项在 `d06-r03` 同版安装机（AV 格在开发配置机）有可复算证据，或由 1419 具名范围裁定并同步交接表。
+
+<a id="os109-observations"></a>
+
+## OS109-OBS · OS-109 安装机观察（open，观察）
+
+- **归属** `auto-os-distro` 安装器与 `auto-ui` 宿主窗口标题，关联 [OS-109](109-m3-installed-system-acceptance.md) §9 T-01/T-02。
+- **现状** ①安装器 Unfree software 页显示 “Unfree software Loading failed.”，不影响 Next（Live 联网状态下同样出现）；②经 Launcher→Explorer 链拉起的 **Explorer** 窗口标题也显示「启动器」（`OS108-TERM-TITLE-LAUNCHER` 同源，范围含 Explorer）；③首登向导 Accessibility 页 Screen reader 开关显示为开，但目标态无 `orca` 进程（仅显示层可疑）。
+- **关闭条件** 逐项确认是否缺陷并在下次镜像/宿主改动时修正、安装机复核；非缺陷则记录依据后关闭。
+
