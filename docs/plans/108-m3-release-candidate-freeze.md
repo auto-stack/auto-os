@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-108
-status: executing
+status: reviewed
 feature_name: "M3 D06 · 首发应用与两代发行候选冻结"
 author: [Codex]
 created_at: 2026-12-20
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 4
+current_step: 6
 total_steps: 9
 ---
 
@@ -106,7 +106,7 @@ T-01 预审来源，T-02 在 D04 基础上装配待冻结候选，先验证下�
 
 - [x] T-07 · work · Phase 2 流程 1：Explorer 增加"在终端打开/指定目录移交"，经 `ui-desktop --launch-installed term … -- --cwd <dir>` 在所选目录拉起 AutoTerm（复用 AutoTerm 既有 `--cwd`/`AUTOTERM_CWD` 优先序）；重出 Explorer 包；在安装机用普通用户完成「Launcher → Explorer → 在所选目录打开 AutoTerm → 核对 pwd/文件结果」。V-02，AC-02。
 - [x] T-08 · work · Phase 2 流程 2：制备 Aunix x86-64 软件管理入口（auto-man-install-ui 的 `auto-install-ui-host` ELF 与 CLI/包装、桌面菜单同入口、用户状态目录与策略），接入 D06 包与发行件；在安装机普通用户完成「经软件管理安装、更新并卸载未预装的用户范围 Nix 软件，预装项保持只读」，并核 D05-A V-04/05/07/08 中本机可执行项（同一任务、崩溃/重登对账、重试、旧代数据保护、菜单与命令同入口、缺后台/错 schema 拒绝）。V-02，AC-02。
-- [ ] T-09 · work/review/merge · Phase 2 收口：重打包 D06（r03）、更新发行仓提交与冻结记录、重建 ISO（r03）、重装安装机、复验身份/12+格/六款/两条流程、重走冻结门禁与反控、独立复审、合并、报告、归档与守卫清理。V-02～04，AC-02～05。
+- [x] T-09 · work/review/merge · Phase 2 收口：重打包 D06（r03）、更新发行仓提交与冻结记录、重建 ISO（r03）、重装安装机、复验身份/12+格/六款/两条流程、重走冻结门禁与反控、独立复审、合并、报告、归档与守卫清理。V-02～04，AC-02～05。
 
 ## 9. 复审记录
 
@@ -270,3 +270,10 @@ T-01 预审来源，T-02 在 D04 基础上装配待冻结候选，先验证下�
 - **现场复核**　门禁对 r03 原件全量重跑 rc=0（两次：冻结记录改指 auto-man `fab61ef` 前后）；反控 10/10；发行仓 `test-m35-release.py` 16 OK/1 skip；安装机 35 个载荷摘要 + 软件管理四件对 r03 索引逐项一致，安装态索引与包内字节相等；auto-man rustfmt 提交后重建的 ELF 与包内逐字节相同（包与 ISO 不变）。既有问题如实列出：`auto-man-install-ui` lib 的 `unused imports` 警告与 `plan008_windows_winget` 3 例失败在基面 `f990b4c` 即存在，非本案引入。
 - **发现**　F-4（中）`auto-explorer` 主线同期并入 PLAN-013 双窗格改动，`dc4605a` rebase 在右键菜单段冲突，已中止、未改动任何一方——Explorer 提交**留在分支 `codex/os-108-explorer`，未并入主线**，债务 `OS108-EXPLORER-HANDOFF-MERGE`；F-5（中）`OS108-INSTALL-UI-STATIC-GUI`；F-6（低）`OS108-TERM-TITLE-LAUNCHER`。
 - **债务**　关闭 `OS108-D06-EXIT-FLOWS-BLOCKED`、`OS108-C05-EXPLORER-TERM-HANDOFF`；保留 `OS108-HANDOFF-OS109-OPEN-ITEMS`（候选改 `d06-r03`，V-05/V-07 未执行具名）、`OS108-LAUNCHER-API-COMMENT`、`OS108-ISO-BUILD-ENV-WSL`；新增上述三条。
+
+### 2026-12-22 · stage: review · PLAN-108 r2 · T-06（部分：报告与合并；归档待 Explorer 并入主线）
+
+- **已合并到主线**　auto-os-distro `70bc845`；auto-term `e9f63d0`；auto-man `fab61ef`（`b7e8b80` + rustfmt，ELF 与 r03 包内逐字节相同）；auto-os `4bc8ea2`（门禁 + 冻结记录 `d06-r03`）与 `4865737`（簿记）。
+- **未合并**　auto-explorer `dc4605a` 留在分支 `codex/os-108-explorer`（主线已含 PLAN-013 双窗格改动，rebase 冲突后中止）；债务 `OS108-EXPLORER-HANDOFF-MERGE`。
+- **报告**　`docs/reports/plan-108.md`。
+- **归档决定**　`archived` 为终态，在一处产品提交未入主线时不归档：计划置 `reviewed`，保留 auto-explorer 专树与分支，其余专树按守卫流程移除。并入主线并复验流程 1 后再归档并关闭 T-06。
