@@ -18,8 +18,7 @@ import prepare_arm64_guest as prepare
 
 class PrivateRound(unittest.TestCase):
     def setUp(self):
-        base = probe.ARTIFACTS_ROOT / "plan-111" / "_test_tmp"
-        base.mkdir(parents=True, exist_ok=True)
+        base = probe.SCOPE if probe.SCOPE.is_dir() else probe.ARTIFACTS_ROOT
         temp = self.enterContext(tempfile.TemporaryDirectory(dir=base))
         self.root = Path(temp)
         self.root.chmod(0o700)
