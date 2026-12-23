@@ -52,7 +52,8 @@
       "cwd": "auto-launcher"
     },
     "a2r": {
-      "project": "auto-launcher"
+      "project": "auto-launcher",
+      "emitter": "rust-ui"
     }
   },
   "os-config": {
