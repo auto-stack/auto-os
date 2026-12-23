@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os/shell]
-current_step: 4
+current_step: 5
 total_steps: 8
 ---
 
@@ -143,7 +143,7 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 - [x] T-02 · work · 接 T-01，按 OS-110 准备 Linux 工具、负例和窗口环境，核产品驱动，先跑不受换版影响的基准。V-01～03，AC-01。
 - [x] T-03 · work · 接 T-01，恢复私有工具与 KVM、Counter、发行源和装配链，与 T-02 并行。V-04，AC-01。
 - [x] T-04 · work · 接 T-02 和 1445 T-05 候选，交 Linux 20 格与首发业务明细，补齐受影响的产品路径。V-01～03，AC-02。
-- [ ] T-05 · work · 接 T-03 和同一候选，制备目标包，在授权场次交来宾 20 格、三项补证和恢复结果；与 T-04 依资源错峰。V-04、05，AC-03。
+- [x] T-05 · work · 接 T-03 和同一候选，制备目标包，在授权场次交来宾 20 格、三项补证和恢复结果；与 T-04 依资源错峰。V-04、05，AC-03。
 - [ ] T-06 · work · 接 T-04、05 和 1445 T-07 交付，核最终提交和差额，重验受影响项，逐格对账并试拒错误回执。V-01～06，AC-01～04。
 - [ ] T-07 · review · 接 T-06，独立追查两端证据、输入和反控，在 §9 写复审结论及适用限制。V-01～06，AC-05。
 - [ ] T-08 · merge · 接 T-07 通过，核冻结差额和必要并集，形成报告，交 1420 T-04 并归档至 `docs/plans/archive/`。核进程、挂载、写层、材料与保留登记，专树先过 wt-guard。V-06，AC-06。
@@ -234,6 +234,23 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
   - **`028-launcher`（OS-105 第 72/75/77/79 行，`$L2/biz-launcher`）**：`a2r-independent`（第 77 行，`54.309s`）、`a2r-rq`（第 79 行，`55.295s`）、`negative-controls`（`18.613s`）**PASS**；**既知待修回归（open）**：`av-independent`（第 72 行，`19.861s`）与 `av-rq`（第 75 行，`19.583s`）仍败于 `auto-launcher@ca9de3b` `src/front/app.at:1861` `process.spawn(...)`（`no local named 'process' in scope; numeric receiver has no method 'spawn'`）。
   - **`os-config`（OS-105 第 139/141/143/145 行，`$L2/biz-config` 与短根 `$R/c2`）**：`backend-only`（`0.687s`）、`av-independent`（第 139 行，`128.944s`）、`av-rq`（第 141 行，`166.055s`）**PASS**；**新发现跨仓集成回归（open，源自 `PLAN-1445 SD-03`）**：未改动的 `auto-os-config@ebdc161` `verify_spark_settings.py` 在 `a2r-independent`（第 143 行，`44.094s`）与 `a2r-rq`（第 145 行，`67.359s`）均败于 `[term-engine] rejecting AUTOTERM_ENGINE_DLL override in packaged mode`（因 `engine.rs:906` 在 `<exe>/../package-manifest.json` 存在时无条件拒收 `AUTOTERM_ENGINE_DLL`，而 `os-config` 尚未随包密封 `libautoterm_core.so`）。**已做 `SD-03` 诊断正例（`$L2/biz-config-sd03-probe`）**：以 `--native-lib lib/libautoterm_core.so=...` 密封 `os-config`（`52.837s`, `elf=ac12938c…`）且**不设 `AUTOTERM_ENGINE_DLL`** 启动后，页面内 `New Session` 成功映射 `e51535b6…` 并拉起 PTY `[3046263, "/dev/pts/2"]`（`ok=true`），供 T-05 来宾制包采用。
 - **清理**：已按 `/proc/<pid>/exe` 精确回收 11 个由验证器遗留的 `linux-r2` `auto-ui-tool` 孤儿进程，零残留。
+
+### 2026-12-24 · stage: work · PLAN-112 r1 · T-05 完成 · outcome: pass（`os-config` 缺口已闭环；2 项来宾交互选择器边界如实单列）· next: T-06（对账与反控）
+
+- **目标制备与 COSMIC 多应用镜像（Batch A）**：
+  - 纯 Wayland `emit-aunix-a2r-app`（无 `linux-x11`）+ Nix `glibc-2.42-100` Target SDK（10 库 `DT_RUNPATH`，零 X11 `NEEDED`，`ELF64 AArch64`）制备全部 9 件目标产物，经 `$G/nix-apps-01` 导出并 `--verify` 通过（46 文件，`source_sha256=f4f83ee3fccb55d8e2254cf88c3f07b8d3609ea718ea6a37f6621d344fe0d7bd`，`experiment=c95d7ffd41f56cca6b2027ab5463e8ffe18db308`，`distro=1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee`）。
+  - 预热构建 COSMIC 镜像成功（`230.301s`）：`BUNDLE=/nix/store/y35n64x97pfjpsk8j8kyd6776khqwqlq-os103-cosmic`，`root.raw` `SHA-256=28c14bbb4fbd6a6822d0e833e973015b478c844e2dded4e397f1e573d1b86c20`。
+  - 9 件目标 ELF 摘要：`015-notes` `9ed52ce2…`、`027-file-manager` `6bf49673…`、`auto-term` `dc13a5ca…`、`028-launcher` `75c49234…`、`os-config` `91b0f7b6…`、`counter` `f9e377c3…`、`auto-ui-tool` (`rqhost`) `3c273c00…`、`auto-os-config-back-server` `6f8e3297…`、`libautoterm_core.so` `2918e4b7b0d59392a0e46bbd19d82079eb4439c89c55ea53e5658eac50011cb7`（同时密封给 `auto-term` 与 `os-config`）。
+- **4 轮隔离 COSMIC Wayland 来宾实跑（Batch B，均无网络、无宿主共享、独立写层、`base_after == 28c14bbb…`、零残留 QEMU）**：
+  - `desktop-apps-01`（`ok=true`, `exit=0`, `boot=14.936s`, `862.007s`）：`NO_RUSTC`、`cosmic-comp-1.2.0`、`wl_compositor v5`、`xdg_wm_base v7`、`wl_seat v9`；首轮捕获 `counter`/`015-notes`/`027-file-manager`/`028-launcher` 实时原生 Wayland 截图；暴露两处测试脚本问题（未密封 `package-manifest.json` 致 `auto-term`/`os-config` 启动即退；`rq_sock` 缺 `.sock` 后缀）。
+  - `desktop-apps-02`（`ok=true`, `exit=0`, `boot=13.595s`, `464.288s`，零丢键传 9532B `fb8ea8cfda4a`）：**全部 6 应用**（`counter`、`015-notes`、`027-file-manager`、`auto-term` 密封、`028-launcher`、`os-config` 密封）均通过 `.sock` RQ 采纳、`first frame`、杀 `rqhost` 触发 `exit=HostLost rc=0` 与新 `rqhost` 重连（raw 4 件 `os111-session rc=0`）；密封 `auto-term` `independent` 实载 `2918e4b7…` 并拉起 `/dev/pts/1` 后回收 `pty_after=null`；`015-notes` `ro_sha_same=true`、`reopen` `2711→2760`。
+  - `desktop-apps-03`（`ok=true`, `exit=0`, `boot=12.228s`, `466.875s`，零丢键传 9936B `502fdb205564`）：修正 `verify_proc` 全量读取 `readelf -l`/`ss -xHnp` 后，`027-file-manager` (`pid=2218`)、`auto-term` (`pid=2271`, 密封)、`os-config` (`pid=2331`, 密封)、`028-launcher` (`pid=2393`) 全项 `ok=true`（`display_unset`/`wd_ok`/`sha_ok`/`aarch64`/`glibc242`/`conn_ok`）。**闭环 OS-111 遗留缺口 #3（`os-config` 页面内 AutoTerm PTY）**：密封 `pkg3-os-config`（**无 `AUTOTERM_ENGINE_DLL`、无 `LD_LIBRARY_PATH`**）联目标 `auto-os-config-back-server`，点开 `AutoTerm` → `New Session` 实载 `2918e4b7…`、拉起 PTY `[2385, "/dev/pts/1"]`，回显 `OS112_CFG_OK`，`stty1="24 80"` → `Resize` → `stty2="30 100"`，`Close` 后 `pty_after_close=null`，`root_b_untouched=true`。实时截图核验 `auto-term`（`06-progress.png`，中文空格目录 `~/proof/biz3/中 文 目录`、`82x20`）、`os-config` Desktop（`07-progress.png`，`低` 高亮）、`os-config` 内嵌 AutoTerm（`08-progress.png`）。
+  - `desktop-apps-04`（`ok=true`, `exit=0`, `boot=11.456s`, `291.673s`，零丢键传 5368B `d6487222b44d`）：**V-05 坏件拒绝与恢复全 PASS（`v05=True`, `orphans=[]`）**：`x86-64 ELF`（`errno 8 Exec format error`）、篡改 `counter` ELF SHA 失配、密封 `auto-term` 5 步侧车闭环（`01_good` 映射 `2918e4b7…`+PTY → `02_tampered` `rc=1` 零映射/PTY → `03_missing` `rc=1` 零映射/PTY → `04_env` `rc=1` `rejecting AUTOTERM_ENGINE_DLL override in packaged mode` → `05_restore` 映射 `2918e4b7…`+PTY）、密封 `os-config` 侧车篡改与 `AUTOTERM_ENGINE_DLL` 拒收（2/2 `rc=1` 零映射/PTY）。
+- **如实单列的来宾观察与边界（零伪造）**：
+  - `015-notes` 来宾：启动/会话/SQLite `schema_v=3`/`ro_sha_same=true`/重开 `2230→2278`/RQ+`HostLost`+重连均 PASS；因首帧仅暴露搜索框 `input`（右侧 `+` 按钮在 480×320 窄窗被裁切），中文编辑保存/拒写重试/重开继续由 T-04 Spark Linux `$L2/biz-notes` 承接，来宾保持范围注记。
+  - `027-file-manager` 来宾：启动/会话/`中文 目录` 与 `target`/`ro_dir` 列表渲染/RQ+`HostLost`（19 缓存位图 `rev 1..6`）+重连均 PASS；MCP 对行节点 `double_click`/`press` 未触发 `xdg-open`（`opened=""`），关联接收器与复制冲突继续由 T-04 Spark Linux `$L2/biz-explorer`（A2R RQ `a2r-rq-open` 6/6）承接。
+  - `028-launcher` 来宾：启动/会话/点击 `Open launcher` 展开搜索与分类筛选/RQ+`HostLost`+重连均 PASS；`dev fixture · standalone mock registry` 模式下未展示临时 `.desktop` 条目。
+  - 窄窗与视觉观察（原生 480×320 COSMIC 截图）：`015-notes` 右侧 `+` 裁切、`027-file-manager` 底栏 `10 个项目` 与 `类型` 轻微重叠、`028-launcher` 右侧 fixture 文案竖向折行、`os-config` 深色主题 `AutoTerm` 页 `New Session`/`Interrupt`/`Resize` 浅底浅字对比度偏低。
 
 ## 10. 待澄清事项
 
