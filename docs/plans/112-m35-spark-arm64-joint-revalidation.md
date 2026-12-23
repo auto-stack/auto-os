@@ -4,13 +4,13 @@ status: executing
 feature_name: "M3.5 S5b · Spark Linux 与 Aunix ARM64 首发应用集中复验"
 author: [Codex]
 created_at: 2026-12-23
-updated_at: 2026-12-23
+updated_at: 2026-12-24
 plan_revision: 1
 supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os/shell]
-current_step: 3
+current_step: 4
 total_steps: 8
 ---
 
@@ -142,7 +142,7 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 - [x] T-01 · work · 对照 §4 和 `scripts/spark_windows/scenes.json` 建候选、适用性、授权和换版清单；可与 1445、1420 的准备并行。V-01，AC-01。
 - [x] T-02 · work · 接 T-01，按 OS-110 准备 Linux 工具、负例和窗口环境，核产品驱动，先跑不受换版影响的基准。V-01～03，AC-01。
 - [x] T-03 · work · 接 T-01，恢复私有工具与 KVM、Counter、发行源和装配链，与 T-02 并行。V-04，AC-01。
-- [ ] T-04 · work · 接 T-02 和 1445 T-05 候选，交 Linux 20 格与首发业务明细，补齐受影响的产品路径。V-01～03，AC-02。
+- [x] T-04 · work · 接 T-02 和 1445 T-05 候选，交 Linux 20 格与首发业务明细，补齐受影响的产品路径。V-01～03，AC-02。
 - [ ] T-05 · work · 接 T-03 和同一候选，制备目标包，在授权场次交来宾 20 格、三项补证和恢复结果；与 T-04 依资源错峰。V-04、05，AC-03。
 - [ ] T-06 · work · 接 T-04、05 和 1445 T-07 交付，核最终提交和差额，重验受影响项，逐格对账并试拒错误回执。V-01～06，AC-01～04。
 - [ ] T-07 · review · 接 T-06，独立追查两端证据、输入和反控，在 §9 写复审结论及适用限制。V-01～06，AC-05。
@@ -211,6 +211,29 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 - **来宾与基盘**：`bundle=/nix/store/jf1ar3xl5fd3lssylp82ihxwsl2girm4-os103-cosmic`，`source_sha256=6a87726414a96fefd7a0c81a7408dd6b69f8cbf7526cac52057f25c5028972df`，`profile=cosmic`，KVM `present=true, enabled=true`，witness `OS103 5e897c9c98dbbafbb38e8131`（`aarch64`, `Linux 6.18.57`, `0 loaded units listed.`）；无网络、无宿主目录共享。
 - **原生 Wayland 交互**：`cosmic-comp-1.2.0`、`wl_compositor v5`、`xdg_wm_base v7`、`wl_seat v9`；未封装目标件 `/etc/os111/raw/bin/autonix-counter`（`elf_sha256=3ca360501c59bc3172726fc0e29b7597db40eb7a1a4ee73607a8cbe0cd13373a`）经真实键盘交互核验 `Counter: 0`（`10-counter-live.png`）→ `Counter: 2`（`Up`×2，`11-counter-two.png`）→ `Counter: 0`（`Down`×2，`12-counter-zero.png`）→ `Super+Q` 关闭并重开 `Counter: 0`（`13-counter-reopen.png`），进程退出 `[1]+ Done`（`14-session-rc.png`）。
 - **关机与回收**：首次 `send-key` 丢键留证（`15-poweroff.png`），改用显式 QMP `input-send-event` 发送 `sync && systemctl poweroff` 后 2.5s 正常关机；`result.json`：`ok=true`、`exit=0`、`reason=guest-shutdown`（`boot_seconds=8.760s`, `seconds=657.356s`）；`root.raw` 基盘 `base_after=ae3b900384e35cbd0fd295ddd5c6a35e6b806481f7b6e5b3c4ed072da74cfec1` 与运行前及独立 `sha256sum` 一致，零残留 QEMU 进程。已将显式 `input-send-event` 与 `Super+Alt+S` 关闭首启 Orca 逻辑固化至 `$G/scripts/qmp_guest_driver.py` 供 T-05 复用。
+
+### 2026-12-24 · stage: work · PLAN-112 r1 · T-04 完成 · outcome: pass（附 2 项跨仓待修发现）· next: T-05（Aunix/ARM64 多应用目标制备与 COSMIC Wayland 复验）
+
+- **采纳的 `PLAN-1445` 最终合入提交（`linux-r2`，零 symlink，工具按冻结提交重编，未复用脏树二进制）**：
+  - 工具源：`auto-lang@78868e8867fb1dc9bdd90c4bb4f8c2351c3d24bb`（`Cargo.lock` `5808a67e99459d7142c40ace3ca1022b62340841a8e63e108ccb2b872d611c40`）、`auto-ui@ec3e7987d526f29f1348ca14fe99b1a96f8a294e`（含 `PLAN-288@2585acde` 与 `SD-03`；`Cargo.lock` `517efa18a6f5cd4a912ec4d60fb657d7ebe0ac74794099a6ed0407d2e44d5df2`）、`auto-man@ab21959abd06`、`auto-web@f5ea2536d59e`、`auto-down@c4c9e89cad5e`、`auto-parser@cbd94fc77c78`、`auto-get@0b49579e97f0`。
+  - 应用源：`auto-explorer@73807229fa264ab7dd716a8212fb9543d1f07e24`、`auto-term@65a115a994ef5a5a55e8d1c25320a3b2ad55e6d8`（`Cargo.lock` `7fc636da91df3a0bcff49b56c0d2698bf6e719a86a358d04776daa6fcdeffb49`）、`auto-notes@4e3d47e302b6`、`auto-todo@6333ada05566ac695027a28d76051090da1025e6`、`auto-launcher@ca9de3b285b4`、`auto-os-config@ebdc161c348c`。
+  - 引用 `PLAN-1445` AAC 结论：`cargo t auto-test-cases case-pilot` → **44/44 PASS**（`78868e886`，`run-_396emix/results.json`，Driver `8.524s`）。
+  - 工具二进制（均 `ELF64 AArch64`，`--features linux-x11` 构建 `85.886s`）：`auto` `ab6ce7f2…`、`auto-ui-tool` `633560ed…`、`emit-aunix-a2r-app` `12439230…`。
+- **验证器修正（`plan-112-dev`）**：`ecb3c97`（为含 `sidecar_lib` 应用在 `emit`/`finalize` 前构建并传 `--native-lib`）、`8b514e6`（Cargo JSON 流按 LF 切分）、`f285a5d`（`term` 中断探针识别 `fish` 使用 `$status`）、`cf00b26`（带交互 `--probe` 时去掉默认 `AUTO_UI_SCRIPT=10:close`）；`test_verify_spark_windows.py` **13/13 OK**（`17.999s`）。
+- **5 款首发 A2R 封装（`$L2/packages`，全 `rust-ui`，`rc=0`）**：
+  - `015-notes`（`117.251s`）：`elf=f833239b…`、`src=330c26a2…`、`manifest=fb189420…`
+  - `027-file-manager`（`80.332s`）：`elf=c48b3347…`、`src=71c148c8…`、`manifest=778a05f3…`
+  - `auto-term`（`95.278s`，`--native-lib` 密封）：`elf=a7c35711…`、`src=b2327e17…`、`manifest=62573063…`、`sidecar=e51535b6f83956afe29ab498385e96902fdee6cd44079517896f5760a26fe650`
+  - `028-launcher`（`88.954s`）：`elf=1e5fce3d…`、`src=35aee787…`、`manifest=3383b479…`
+  - `os-config`（`94.014s`）：`elf=46f731b7…`、`src=fd847522…`、`manifest=562f7ab0…`
+- **Linux 20 格窗口矩阵（`$L2/run-20`）**：`verify_spark_windows.py check` → **`{"receipts": 20, "pass": 20, "fail": 0, "business": {"auto-term": "已验"}}`**。`auto-term` 三窗 `--probe term` 首败留存于 `run-20-attempt1-term/` 与 `run-20-attempt2-term-av/`；修复后 `av-independent`（`28.047s`）、`a2r-independent`（`37.520s`）、`a2r-rq`（`37.538s`）**3/3 × 13 项 `已验`**（含中文空格 `AUTOTERM_CWD`、`fish` 默认 shell、`resize`、`Ctrl+C INT_RC=130`、`exit 37`、零残留 PTY）。
+- **V-03 首发应用业务复验**：
+  - **`auto-term`**：`verify_term_031.py` **PASS**（`66.687s`，`v01`/`v02` `35 120`/`v03` `130`/`37`/clean/`v04` ind & rq）；`V-05` 侧车负控与恢复（`$L2/biz-term-sidecar/results.json`）**5/5 PASS**（`01_good` 映射 `e51535b6…`、`02_tampered_so` verify+direct `rc=1` 零映射/PTY、`03_missing_so` verify+direct `rc=1` 零映射/PTY、`04_env_override` direct `rc=1` 拒 `AUTOTERM_ENGINE_DLL`、`05_restore` `rc=0` 恢复）。
+  - **`027-file-manager`（OS-105 第 64/66/70 行 + 68 对照，`$L2/biz-explorer`）**：首轮 **21/23 PASS**（`manifest-selftest`、`a2r-prepare`、A2R ind 3/3、**A2R rq 9/9 含 `a2r-rq-open` 6/6 连续 `29.03s–29.18s`**、AV rq `a2r-rq-open` 3/3 `32.08s–32.24s` + missing-opener + negatives、AV ind missing-opener + negatives）；两项 AV 首败（`logs/av-ind-open-receiver.json`、`logs/av-rq-files.json`）单次独立重放均 **PASS**（`41.328s` `double-click` 与 `124.661s`，`leftover=false`），同 `PLAN-1445` 复审备注 N-02 瞬态 AV 竞态。
+  - **`015-notes`（`$L2/biz-notes`）**：`verify_spark_notes.py` `xdg`（`0.374s`）、`override`（`0.406s`）PASS；A2R `independent` 中文真窗（`submit` 保存）**PASS**（`n-1` rev 1→2 `'中文测试'/'第一段内容'` → `0444/0555` 拒写保稿 `sha_same=true, has_save_failed=true, has_retry=true` → 恢复重试 rev 3 `'拒写保护'` → 新 PID `3039272→3039459` 界面与 DB 读回一致）；`a2r-rq` 采纳首帧与 `HostLost rc=0` PASS。
+  - **`028-launcher`（OS-105 第 72/75/77/79 行，`$L2/biz-launcher`）**：`a2r-independent`（第 77 行，`54.309s`）、`a2r-rq`（第 79 行，`55.295s`）、`negative-controls`（`18.613s`）**PASS**；**既知待修回归（open）**：`av-independent`（第 72 行，`19.861s`）与 `av-rq`（第 75 行，`19.583s`）仍败于 `auto-launcher@ca9de3b` `src/front/app.at:1861` `process.spawn(...)`（`no local named 'process' in scope; numeric receiver has no method 'spawn'`）。
+  - **`os-config`（OS-105 第 139/141/143/145 行，`$L2/biz-config` 与短根 `$R/c2`）**：`backend-only`（`0.687s`）、`av-independent`（第 139 行，`128.944s`）、`av-rq`（第 141 行，`166.055s`）**PASS**；**新发现跨仓集成回归（open，源自 `PLAN-1445 SD-03`）**：未改动的 `auto-os-config@ebdc161` `verify_spark_settings.py` 在 `a2r-independent`（第 143 行，`44.094s`）与 `a2r-rq`（第 145 行，`67.359s`）均败于 `[term-engine] rejecting AUTOTERM_ENGINE_DLL override in packaged mode`（因 `engine.rs:906` 在 `<exe>/../package-manifest.json` 存在时无条件拒收 `AUTOTERM_ENGINE_DLL`，而 `os-config` 尚未随包密封 `libautoterm_core.so`）。**已做 `SD-03` 诊断正例（`$L2/biz-config-sd03-probe`）**：以 `--native-lib lib/libautoterm_core.so=...` 密封 `os-config`（`52.837s`, `elf=ac12938c…`）且**不设 `AUTOTERM_ENGINE_DLL`** 启动后，页面内 `New Session` 成功映射 `e51535b6…` 并拉起 PTY `[3046263, "/dev/pts/2"]`（`ok=true`），供 T-05 来宾制包采用。
+- **清理**：已按 `/proc/<pid>/exe` 精确回收 11 个由验证器遗留的 `linux-r2` `auto-ui-tool` 孤儿进程，零残留。
 
 ## 10. 待澄清事项
 
