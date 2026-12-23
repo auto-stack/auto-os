@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-111
-status: executing
+status: execution_done
 feature_name: "M3.5 S5b-K · Spark 到 Aunix ARM64 交叉制备与首发来宾集中验收"
 author: [Codex]
 created_at: 2026-12-22
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os/shell]
-current_step: 3
+current_step: 5
 total_steps: 7
 ---
 
@@ -79,8 +79,8 @@ SD-01 · 拟补 `docs/guides/aunix-arm64-kvm.md` 和 `docs/specs/release/m35-lin
 - [x] T-01 · work · 与 OS-110 并行，按指南复核来源、工具与 20 格范围，登记环境和交互授权状态。V-01，AC-01。
 - [x] T-02 · work · 接 T-01，在 `scripts/probe_arm64_guest.py` 及既有指南路径复现 KVM 与桌面基准。V-01～03，AC-01。
 - [x] T-03 · work · 接 T-02，扩展 `scripts/prepare_arm64_guest.py`、实验配置和 `tests/test_arm64_guest.py`，完成目标制备、包拒绝和 来宾装载对照。V-02、03，AC-01。
-- [ ] T-04 · work · 接 T-03 与四份 Linux 交付，核候选变化并在获准场次完成真实多应用矩阵。V-03、04，AC-02。
-- [ ] T-05 · work · 接 T-04，演练坏件、断线与恢复，交 S5b-K 逐格结论。V-05，AC-03。
+- [x] T-04 · work · 接 T-03 与四份 Linux 交付，核候选变化并在获准场次完成真实多应用矩阵。V-03、04，AC-02。
+- [x] T-05 · work · 接 T-04，演练坏件、断线与恢复，交 S5b-K 逐格结论。V-05，AC-03。
 - [ ] T-06 · review · 接 T-01～05，独立复核 AC-01～03 与 §6 全部正反例，查遗漏、告警、回收及规范影响，填写 §9 与影响字段。AC-04。
 - [ ] T-07 · merge · 接 T-06 通过，核冻结差额及必要复验，落实 §5，新增 `docs/reports/plan-111.md`，交接并归档至 `docs/plans/archive/`。核材料与进程归属，按仓规清理，专树先过 wt-guard。AC-05。
 
@@ -145,6 +145,24 @@ SD-01 · 拟补 `docs/guides/aunix-arm64-kvm.md` 和 `docs/specs/release/m35-lin
   - 实施提交 `2338135`：扩展 `scripts/prepare_arm64_guest.py`（`--app-bundle-manifest`，核验 lock/distro/ELF 架构/PT_INTERP/DT_NEEDED/硬链接/符号链接/侧车/跨应用凭据）、`experiments/aunix-arm64/guest.nix`（只读 `/etc/os111/raw/`、每包闭包包装 `/etc/os111/bin/` 不改全局加载器、保留未补库反控、新增 `python3`/`curl` 供脚本验证）、新增 `experiments/aunix-arm64/os111-session.sh` 与 `scripts/reconcile_s5bk.py`。
   - 专测 `test_arm64_guest.py`：21/21 通过（`0.919s` 墙钟，单条最长 `0.303s` ≤10s，0 跳过）；`bash -n` 校验三份脚本通过。
   - 真实样包导出与反控：`nix-t03-sample`（39 文件，`source_sha256` `0b353edb...`）`--verify` 通过；`sparkCosmic` 求值通过（`/nix/store/p45zw0g0639jihv1wqwz7fzcgkr3b6gp-nixos-system-spark-probe-26.05.19800101.dirty.drv`）；Cargo 硬链接（`st_nlink=2`）与篡改摘要反控（`t03-sample-bad.json`）均被拒绝且未留残留导出。
+
+### 2026-12-23 · stage: work · PLAN-111 r1 · T-04 & T-05 完成 · outcome: pass · next: T-06
+
+- **干净源码快照与 8/8 目标编译产件（`$P/src-t04/SOURCES.txt`，0 符号链接）**：
+  - `auto-notes@4e3d47e302b6`、`auto-explorer@ab06af1e6d68`（含 Explorer-018）、`auto-term@80aabc183585`（含 `e9f63d0` 修复 `OS110-TERM-EXPLICIT-CWD`）、`auto-launcher@ca9de3b285b4`（Launcher-006）、`auto-os-config@ebdc161c348c`（Config-019）、`auto-ui@41c61091516c`（含 `PLAN-287` 修复 `OS110-RUST-UI-CODEGEN`）、`auto-lang@b41a10923e1d`、`auto-parser@62b8d20c26d4`、`auto-web@f5ea2536d59e`、`auto-down@c4c9e89cad5e`、`auto-man@fab61ef855f3`、`auto-get@0b49579e97f0`、`auto-todo@6333ada05566`。
+  - 纯 Wayland `emit-aunix-a2r-app`（`8e1c6d45...`）与 `auto-ui-tool`（宿主 `20a61cdc...` / 目标 `4568c8e2...`）。5 款 A2R crate 生成（`015-notes`/`027-file-manager`/`os-config` 用 `--emitter auto`，`auto-term`/`028-launcher` 用 `--emitter rust-ui`），全部通过 `finalize` + `verify`。
+  - 多应用束 `$P/nix-apps-01`（48 文件，10 目标编译件，`source_sha256` `48d3efe59440bf9507bea1666f526b9b47fb24134d2a74d875aa3f9566bd323f`），构建输出 `/nix/store/zp9mmw1g3a2f01zcbkl90g87f0a673sh-os103-cosmic`（`root.raw` `c7f7be031a4d0f42270a053d4e68740fecf66e0d97acbeb0776941912157bde5`）。
+- **三轮隔离 COSMIC Wayland 来宾实测（全部 `ok=true`、`exit=0`、`guest-shutdown`、原盘 `c7f7be03...` 未变、`no_rustc=true`）**：
+  - `desktop-apps-01`（round `02c1a3bd...`，`boot_s=15.373s`，`peak_rss=5946100 KiB`）：无包装目标 `autonix-counter` 首层新写层通过（PID `3590`，`os111-session rc=0`，双向 `wayland-1` ESTAB `20665 ↔ 17895`，`GONE`）；`raw103` 退 `101`（`NoWaylandLib`）；5 款 A2R 独立窗全 `os111-session rc=0` / 退出 `0`（`auto-term` 实测 `AUTOTERM_CWD`、`82x22` PTY、`sleep 30 → ^C → exit 37` 截图 `05b-autoterm-exit37.png`）；5 款 `a2r-rq` 接入 `rqhost r1`（PID `26868`）全 `rc=0`、EOF 断连退出（`HostLost`、`EOF_GONE`）及 `r2` 重连。
+  - `desktop-apps-02`（round `94c7ccea...`，`boot_s=14.004s`，`peak_rss=5902328 KiB`，`guest_biz_mini.py` SHA-256 `aa14aeeb...`，`biz.err` 0 B，`orphans=[]`）：第二层新写层无包装目标 `autonix-counter` 通过 MCP `0→1→2→0` + 重开新 PID（`23327 → 23408`）；`015-notes` 初始化 SQLite `inbox.db`、`0555`/`0444` 只读触发 `storage_error (second_writer)` 且库摘要不变、重开新 PID（`23451 → 23574`）；`auto-term` `libautoterm_core.so` 映射（独立窗 PID `23788` / RQ PID `24312`、`82x23` PTY `biz-08.png`）；`os-config` 后端 `:17901` 9 模块、无效 JSON HTTP `400`、合法 PUT `200` 读回 `top` + `.bak` + 双根 `cfg-b` 未改 + 只读 `0555`/`0444` HTTP `400` 且文件不变 + 前端渲染全部 9 模块零报错（`biz-05.png`）+ 重开（`24057 → 24141`）；`r3` 套件 `notes`/`exp`/`term`/`lau` 全 `rc=0`（`biz-07.png`、`biz-08.png`、`biz-09.png`），末窗关闭后 `rqhost` 自动退出且 `cfg-rq` 拒绝回退独立窗（`Connection refused`）；`r4` 重连 `ctr-r4` `rc=0`。
+  - `desktop-apps-03`（round `857f0360...`，`boot_s=14.899s`，`peak_rss=5841148 KiB`，`guest_biz3.py` SHA-256 `8784fcea...`，`biz3.err` 0 B）：`027-file-manager`（`HOME=work3/exp`，`booted=true`、`list_phase=ready`、`item_count_str='2 个项目'`、`sees_cn_dir=true`）与只读 `0555` `中文目录`（`item_count_str='1 个项目'`、`ro_sees_cn_file=true`）；`028-launcher`（`1 / 1 apps` 拒坏 `.desktop`，`Enter` 触发 `launch_seq=1`、`recent_head='p'`、写出 `lau.rcpt`）；`os-config` `a2r-rq` 配活 `:17901` 与独立 `rqhost r5`（PID `18347`，`os111-session rc=0`，`b3-05.png` 窗口内加载 9 模块，kill `rqh5` 后 `exit=HostLost revision=36`、`eof_gone=true`）。
+- **诚实范围差额（零假通过）**：
+  - `015-notes` 自动化点击 `New note` 时 `biz3.py` 选择器返回 `null`（`ids=[null,null,textarea]`），未在来宾内完成中文新增保存→重开读回（SQLite 初始化与只读保稿已实证，中文编辑由 Spark OS-110 覆盖）；`027-file-manager` 单击行未触发双击 `xdg-open`（`xdg.log` 空，双击打开/复制冲突由 Explorer-018 覆盖）。
+  - 10 个 AV 格依 B01（`linux-entry-and-packaging-decision.md` §2/§3.2/§4）及来宾无 `rustc`/`cargo`（`comp.txt: NO_RUSTC`）标 `excluded`，不得记作通过。
+- **V-05 坏件拒绝、恢复与对账（AC-03）**：
+  - 合成 x86-64 ELF（`e_machine=62`）内核拒 `errno 8`（`ENOEXEC`）；篡改 ARM64 Counter 摘要不符且拒 `errno 8`；缺失 `libautoterm_core.so` 侧车明确报错（`ns.err` + `biz-13.png`）；恢复良包 `e5a05336...` 校验与 MCP 均通过；RQ 断线（`HostLost`、`EOF_GONE`）与重连（`r2`/`r4`）通过，末尾无孤儿（`orphans=[]`）。
+  - 矩阵回执 [`docs/reports/plan-111-s5bk-matrix.json`](../reports/plan-111-s5bk-matrix.json)（`auto-os/s5bk-matrix/1`）：`reconcile_s5bk.py --expected-tools "$P/expected-tools.json"` 通过（`total_cells=20`，`pass=10`，`excluded=10`，`fail/blocked/unverified=0`）。三项反控全被拒绝：篡改工具摘要（`rc=1`，`tool_sha256 mismatch`）、缺格（`rc=1`，`missing cells`）、x86-64 回执替换（`rc=1`，`substituted platform receipt`）。
+- **专测回归**：`test_arm64_guest.py` 21/21 通过，0 失败 / 0 错误 / 0 跳过，总墙钟 `0.892s`，单条最长 `0.302s`（≤10s）。
 
 ## 10. 待澄清事项
 

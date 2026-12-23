@@ -1,0 +1,287 @@
+{
+  "schema": "auto-os/s5bk-matrix/1",
+  "plan_id": "PLAN-111",
+  "platform": "aunix-arm64-kvm",
+  "arch": "aarch64",
+  "session": "cosmic-wayland",
+  "accel": "kvm",
+  "distro_commit": "1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee",
+  "nixpkgs_lock_sha256": "aef717f9cd42bf03f57c9479f27b21108fce2a5e9e2ef4e62d718695c8fcd7ba",
+  "bundle_store_path": "/nix/store/zp9mmw1g3a2f01zcbkl90g87f0a673sh-os103-cosmic",
+  "bundle_source_sha256": "48d3efe59440bf9507bea1666f526b9b47fb24134d2a74d875aa3f9566bd323f",
+  "tool_sha256": {
+    "nix": "65e2c7e929ed43db5398fd7eeb10075ab381c479aa63abee9410dbc62c30d981",
+    "qemu-img": "a264dc2fcce08f2ac88bc62756c91421619eb5980c02efe30a32cc3a239752ea",
+    "qemu-system-aarch64": "819ec1020c52a5a951f22d3c9ef5bdddef7c0dd61c589dc0fc8edb2ba311bbb2"
+  },
+  "counter_probe": {
+    "elf_sha256_target": "e5a05336274a951dfa59604d9e99e974150533884b9570b9310b3df3b18035ac",
+    "elf_sha256_host_native": "a14a3f4b11bfa1779592641f368db33cb1d4ac580c0c77ff7305de66e2aa4a5",
+    "fresh_layer_1": {
+      "round": "02c1a3bdcc68ca6f63641310",
+      "boot_id": "ee27259a-5ce0-450d-b458-4134383acfd2",
+      "guest_pid": 3590,
+      "os111_session_rc": 0,
+      "unwrapped_native_launch": true,
+      "status": "pass"
+    },
+    "fresh_layer_2": {
+      "round": "94c7ccea5a2f2d3c1f20b2f3",
+      "boot_id": "44968301-c49a-4823-9469-c415ad57b6af",
+      "guest_pid": 23327,
+      "reopen_pid": 23408,
+      "os111_session_rc": 0,
+      "mcp_counter_flow": "0->1->2->0",
+      "unwrapped_native_launch": true,
+      "status": "pass"
+    },
+    "rq_reconnect_r4": {
+      "guest_pid": 24451,
+      "os111_session_rc": 0,
+      "status": "pass"
+    }
+  },
+  "cells": [
+    {
+      "app_id": "015-notes",
+      "mode": "av-independent",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track (auto run -r av with rustc/cargo and .at workspace) per B01 (linux-entry-and-packaging-decision.md §2/§3.2/§4); Aunix/ARM64 guest ships zero rustc/cargo (guest proof comp.txt: NO_RUSTC, summary.json: no_rustc=true)."
+    },
+    {
+      "app_id": "015-notes",
+      "mode": "av-rq",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track and av -q is explicitly rejected by CLI contract per B01 (§2/§3.2/§4); guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "015-notes",
+      "mode": "a2r-independent",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 23451,
+        "reopen_pid": 23574,
+        "elf_sha256": "eec17534b0987b22305a4df2d59ae40abb1856d21c85c66a6856a739f743debc",
+        "source_sha256": "330c26a2c74ba0dfcaf7cb915911293ad7bd78e154cd35f95bc2887ca4c0fb1d",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "94c7ccea5a2f2d3c1f20b2f3",
+        "business_summary": "Pure-Wayland AArch64 target binary passed os111-session (rc=0, glibc-2.42 PT_INTERP, no DISPLAY), rendered Notes UI (notes1.snap, 03-notes-ind.png), initialized SQLite inbox.db (schema_v=3), survived 0555/0444 read-only dir with explicit storage_error (second_writer) and intact DB SHA-256, and reopened cleanly on new PID 23574. Scope note: automated guest Chinese create/save/reopen text entry missed the button selector in biz3.py (ids=[null,null,textarea]); Chinese draft persistence remains covered on Spark dev track (OS-110)."
+      }
+    },
+    {
+      "app_id": "015-notes",
+      "mode": "a2r-rq",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 24232,
+        "elf_sha256": "eec17534b0987b22305a4df2d59ae40abb1856d21c85c66a6856a739f743debc",
+        "source_sha256": "330c26a2c74ba0dfcaf7cb915911293ad7bd78e154cd35f95bc2887ca4c0fb1d",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "94c7ccea5a2f2d3c1f20b2f3",
+        "business_summary": "Adopted by pure-Wayland auto-ui-tool rqhost (r1 in desktop-apps-01 and r3 pid=24189 in desktop-apps-02), passed os111-session (rc=0, r3.sock), first frame & 4 cached bitmaps committed (revision 备忘录 1), schema_v=3 initialized, client EOF cleanly reclaimed window."
+      }
+    },
+    {
+      "app_id": "027-file-manager",
+      "mode": "av-independent",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track per B01 (§2/§3.2/§4); Aunix/ARM64 guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "027-file-manager",
+      "mode": "av-rq",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track and av -q is explicitly rejected by CLI contract per B01 (§2/§3.2/§4); guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "027-file-manager",
+      "mode": "a2r-independent",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 18092,
+        "reopen_pid": 18174,
+        "elf_sha256": "39b4c1399b0cb197405ffba0ec46b9658a38e957ac302d21b60dfd208c1a24ff",
+        "source_sha256": "1f336c0f96cb5750748161770ef81a35c779d8fde7360f9c599a92b9fcf774fc",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "857f03601eaccd3f05ea3f5c",
+        "business_summary": "Pure-Wayland AArch64 target binary passed os111-session (rc=0, glibc-2.42 PT_INTERP, no DISPLAY), loaded real dir /home/observer/work3/exp (booted=true, list_phase=ready, item_count_str='2 个项目', sees_cn_dir=true for 中文目录), opened read-only 0555 /home/observer/work3/exp/中文目录 (item_count_str='1 个项目', ro_sees_cn_file=true for 示例文档.txt), and reopened cleanly on new PIDs (23619->23742 in desktop-apps-02, 18092->18174 in desktop-apps-03). Scope note: single-press MCP action did not trigger double-click xdg-open (xdg.log empty); copy-conflict/xdg-open receiver flow remains covered by Explorer-018."
+      }
+    },
+    {
+      "app_id": "027-file-manager",
+      "mode": "a2r-rq",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 24272,
+        "elf_sha256": "39b4c1399b0cb197405ffba0ec46b9658a38e957ac302d21b60dfd208c1a24ff",
+        "source_sha256": "1f336c0f96cb5750748161770ef81a35c779d8fde7360f9c599a92b9fcf774fc",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "94c7ccea5a2f2d3c1f20b2f3",
+        "business_summary": "Adopted by pure-Wayland rqhost (r1 and r3 pid=24189), passed os111-session (rc=0, r3.sock), first frame & 16 cached bitmaps committed (revision 文件管理器 1..4, screenshot biz-07.png), client EOF cleanly reclaimed window."
+      }
+    },
+    {
+      "app_id": "auto-term",
+      "mode": "av-independent",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track per B01 (§2/§3.2/§4); Aunix/ARM64 guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "auto-term",
+      "mode": "av-rq",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track and av -q is explicitly rejected by CLI contract per B01 (§2/§3.2/§4); guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "auto-term",
+      "mode": "a2r-independent",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 23788,
+        "reopen_pid": 23871,
+        "elf_sha256": "9e439e7a06d9e7829a197508ee765b1241cece6257f3c78620e11a3a47b4681f",
+        "sidecar_sha256": "1bafedf02e411f5b49c0f34e47653b8d868ac4df6ca349a4ec032c25138b9945",
+        "source_sha256": "236c294aafcd3087d323338e89e2e161d240343ad018f5c714d3d19cb96c60a7",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "94c7ccea5a2f2d3c1f20b2f3",
+        "business_summary": "Pure-Wayland AArch64 target binary passed os111-session (rc=0, libautoterm_core.so mapped in /proc/7605/maps & /proc/23788/maps), honored AUTOTERM_CWD, rendered 82x22 PTY (desktop-apps-01 05b-autoterm-exit37.png: sleep 30 -> Ctrl-C -> exit 37 -> [AutoTerm exit: 37]), verified missing-sidecar explicit error refusal (ns.err + biz-13.png), reopened cleanly on new PID 23871, zero orphan shells."
+      }
+    },
+    {
+      "app_id": "auto-term",
+      "mode": "a2r-rq",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 24312,
+        "elf_sha256": "9e439e7a06d9e7829a197508ee765b1241cece6257f3c78620e11a3a47b4681f",
+        "sidecar_sha256": "1bafedf02e411f5b49c0f34e47653b8d868ac4df6ca349a4ec032c25138b9945",
+        "source_sha256": "236c294aafcd3087d323338e89e2e161d240343ad018f5c714d3d19cb96c60a7",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "94c7ccea5a2f2d3c1f20b2f3",
+        "business_summary": "Adopted by pure-Wayland rqhost (r1 and r3 pid=24189), passed os111-session (rc=0, r3.sock), loaded libautoterm_core.so in /proc/24312/maps, rendered live 82x23 PTY honoring AUTOTERM_CWD=/home/observer/work2/term (biz-08.png, revision 终端 2..43), client EOF cleanly reclaimed window."
+      }
+    },
+    {
+      "app_id": "028-launcher",
+      "mode": "av-independent",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track per B01 (§2/§3.2/§4); Aunix/ARM64 guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "028-launcher",
+      "mode": "av-rq",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track and av -q is explicitly rejected by CLI contract per B01 (§2/§3.2/§4); guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "028-launcher",
+      "mode": "a2r-independent",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 18219,
+        "reopen_pid": 24004,
+        "elf_sha256": "3ebf53218e1c17c745b6213129e421ff0a2ebcc27613f438f3ea4bbe7f70cd77",
+        "source_sha256": "35aee787b8cd5fffa60fba9760575ec53366fe93ab30c3d5e1296ccc534199aa",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "857f03601eaccd3f05ea3f5c",
+        "business_summary": "Pure-Wayland AArch64 target binary passed os111-session (rc=0, glibc-2.42 PT_INTERP, no DISPLAY), scanned isolated LAUNCHER_APP_DIR listing valid entry p ('1 / 1 apps') and rejecting invalid autonix-bad-independent.desktop, Enter key triggered launch_seq=1 (launch_error='', recent_head='p', recent_n=1) and wrote real receipt lau.rcpt with '--launch-installed p --render-mode independent', reopened cleanly on new PID (23925->24004)."
+      }
+    },
+    {
+      "app_id": "028-launcher",
+      "mode": "a2r-rq",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 24356,
+        "elf_sha256": "3ebf53218e1c17c745b6213129e421ff0a2ebcc27613f438f3ea4bbe7f70cd77",
+        "source_sha256": "35aee787b8cd5fffa60fba9760575ec53366fe93ab30c3d5e1296ccc534199aa",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "94c7ccea5a2f2d3c1f20b2f3",
+        "business_summary": "Adopted by pure-Wayland rqhost (r1 and r3 pid=24189), passed os111-session (rc=0, r3.sock), rendered isolated catalog showing valid entry p ('1 / 1') and excluding bad .desktop entry (biz-09.png, first frame + perf ops=25), client EOF cleanly closed last window and auto-exited rqhost daemon."
+      }
+    },
+    {
+      "app_id": "os-config",
+      "mode": "av-independent",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track per B01 (§2/§3.2/§4); Aunix/ARM64 guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "os-config",
+      "mode": "av-rq",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track and av -q is explicitly rejected by CLI contract per B01 (§2/§3.2/§4); guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "os-config",
+      "mode": "a2r-independent",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 24057,
+        "reopen_pid": 24141,
+        "elf_sha256": "265493fc553a5d26d1d386280f805d85736d0eb7e86943907f1df772a6079566",
+        "service_elf_sha256": "93c709e84670162e91b15852483388c06849669c2329b3c5f32951c05ea50b5a",
+        "sidecar_sha256": "939f2d907c269a2b3cd9c453af6dd086592aa0e297117828135d1a3d1bc93c4b",
+        "source_sha256": "fd847522455bafad9284a0c731bd541497f05ad576ccdd642a88f24638c6cfa9",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "94c7ccea5a2f2d3c1f20b2f3",
+        "business_summary": "Live auto-os-config-back-server (:17901) returned /api/health=200 and 9 modules; invalid JSON returned HTTP 400; PUT /api/config/desktop saved dock_position=top (200), readback ok, .bak created, cfg-b untouched (dual-root isolation), 0555/0444 read-only PUT rejected (HTTP 400) with file SHA intact; frontend passed os111-session (rc=0), rendered all 9 modules with zero errors (biz-05.png, cfg1.snap), reopened cleanly on new PID 24141."
+      }
+    },
+    {
+      "app_id": "os-config",
+      "mode": "a2r-rq",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 18347,
+        "elf_sha256": "265493fc553a5d26d1d386280f805d85736d0eb7e86943907f1df772a6079566",
+        "service_elf_sha256": "93c709e84670162e91b15852483388c06849669c2329b3c5f32951c05ea50b5a",
+        "sidecar_sha256": "939f2d907c269a2b3cd9c453af6dd086592aa0e297117828135d1a3d1bc93c4b",
+        "source_sha256": "fd847522455bafad9284a0c731bd541497f05ad576ccdd642a88f24638c6cfa9",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "857f03601eaccd3f05ea3f5c",
+        "business_summary": "Adopted by dedicated pure-Wayland rqhost (r5) with live :17901 backend (/api/health=200), passed os111-session (rc=0, r5.sock), rendered all 9 modules cleanly inside RQ window (b3-05.png, revision 系统设置 1..36), and exited cleanly on rqhost kill ([rqhost-client] host lost -> exit, exit=HostLost revision=36, eof_gone=true). Also confirmed negative fallback refusal in desktop-apps-02 when r3 auto-exited (Connection refused)."
+      }
+    }
+  ]
+}
