@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-111
-status: execution_done
+status: executing
 feature_name: "M3.5 S5b-K · Spark 到 Aunix ARM64 交叉制备与首发来宾集中验收"
 author: [Codex]
 created_at: 2026-12-22
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os/shell]
-current_step: 5
+current_step: 4
 total_steps: 7
 ---
 
@@ -80,7 +80,7 @@ SD-01 · 拟补 `docs/guides/aunix-arm64-kvm.md` 和 `docs/specs/release/m35-lin
 - [x] T-02 · work · 接 T-01，在 `scripts/probe_arm64_guest.py` 及既有指南路径复现 KVM 与桌面基准。V-01～03，AC-01。
 - [x] T-03 · work · 接 T-02，扩展 `scripts/prepare_arm64_guest.py`、实验配置和 `tests/test_arm64_guest.py`，完成目标制备、包拒绝和 来宾装载对照。V-02、03，AC-01。
 - [x] T-04 · work · 接 T-03 与四份 Linux 交付，核候选变化并在获准场次完成真实多应用矩阵。V-03、04，AC-02。
-- [x] T-05 · work · 接 T-04，演练坏件、断线与恢复，交 S5b-K 逐格结论。V-05，AC-03。
+- [ ] T-05 · work · 接 T-04，演练坏件、断线与恢复，交 S5b-K 逐格结论。V-05，AC-03。
 - [ ] T-06 · review · 接 T-01～05，独立复核 AC-01～03 与 §6 全部正反例，查遗漏、告警、回收及规范影响，填写 §9 与影响字段。AC-04。
 - [ ] T-07 · merge · 接 T-06 通过，核冻结差额及必要复验，落实 §5，新增 `docs/reports/plan-111.md`，交接并归档至 `docs/plans/archive/`。核材料与进程归属，按仓规清理，专树先过 wt-guard。AC-05。
 
@@ -163,6 +163,14 @@ SD-01 · 拟补 `docs/guides/aunix-arm64-kvm.md` 和 `docs/specs/release/m35-lin
   - 合成 x86-64 ELF（`e_machine=62`）内核拒 `errno 8`（`ENOEXEC`）；篡改 ARM64 Counter 摘要不符且拒 `errno 8`；缺失 `libautoterm_core.so` 侧车明确报错（`ns.err` + `biz-13.png`）；恢复良包 `e5a05336...` 校验与 MCP 均通过；RQ 断线（`HostLost`、`EOF_GONE`）与重连（`r2`/`r4`）通过，末尾无孤儿（`orphans=[]`）。
   - 矩阵回执 [`docs/reports/plan-111-s5bk-matrix.json`](../reports/plan-111-s5bk-matrix.json)（`auto-os/s5bk-matrix/1`）：`reconcile_s5bk.py --expected-tools "$P/expected-tools.json"` 通过（`total_cells=20`，`pass=10`，`excluded=10`，`fail/blocked/unverified=0`）。三项反控全被拒绝：篡改工具摘要（`rc=1`，`tool_sha256 mismatch`）、缺格（`rc=1`，`missing cells`）、x86-64 回执替换（`rc=1`，`substituted platform receipt`）。
 - **专测回归**：`test_arm64_guest.py` 21/21 通过，0 失败 / 0 错误 / 0 跳过，总墙钟 `0.892s`，单条最长 `0.302s`（≤10s）。
+
+### 2026-12-23 · stage: review · PLAN-111 r1 · T-06 最终复审 · outcome: needs_fix · next: work（定向修复 T-05 后复审）
+
+- **基准与范围**：`review_scope: final`；独立复审会话（Antigravity subagent）；专树 `/home/zpm/.codex/worktrees/os-111/auto-os` 分支 `codex/os-111`，base `cb5f2459338b2b7ee1bcb0700e14e160f531ed66`，`reviewed_commit` `36503fe331851999c1c248fb02ce0c7d166c2a10`。详见 [plan-111-review.md](../reviews/plan-111-review.md)。
+- **已核实成立**：代码 diff（0 符号链接、`.autoos/specs.json` 未改、无临时口令）；`auto-os-distro` 锁定输入与 `expected-tools.json` 全部匹配；`test_arm64_guest.py` 21/21 通过（总墙钟 `0.8415s`，最大单条 `0.3030s` ≤10s）；`reconcile_s5bk.py` 正例与 4 反例（篡改工具摘要、缺格、x86-64 替换、`ssh` 来源）全符合预期；四轮 `desktop-*/result.json`（`ok=true`、`exit=0`、`guest-shutdown`、`base_after == hashes.root.raw`）、三轮 `proof-t04-*` 关键原始文件及 5 张 COSMIC Wayland 截图均独立验证通过。
+- **阻塞发现 F-1（AC-03 / §6 / AC-04）**：`docs/reports/plan-111-s5bk-matrix.json` L164/L182 中 `auto-term` 两格的 `source_sha256` 记为 `236c294aafcd3087d323338e89e2e161d240343ad018f5c714d3d19cb96c60a7`，与三份权威清单（`$P/nix-apps-01/os111-manifest.json` L131、`$P/t04-apps-manifest.json` L136、`$P/candidates-t04/pkgs/auto-term/package-manifest.json`）记录的 `236c294ac5909541d79eb15317b9de024d57d183f91a276954998a1de929c5da` 失配（无需重跑来宾 VM）。
+- **建议加固 F-2 & 范围注记 S-1**：建议随 F-1 收紧 `scripts/reconcile_s5bk.py`（清理 L53-55 死循环、强制 `pass` 格显式含 `platform`/`arch`/`session`、支持 `--bundle-manifest` 交叉校验摘要）；SD-01 与 `plan-111.md` 交接 `PLAN-1420` 时须保留 `015-notes`、`027-file-manager`、`os-config` PTY 子项范围注记、`b3-05.png` 窄窗折叠观察与 `desktop_interaction` 探针字段说明。
+- **状态调整**：按 `needs_fix` 置 `status: executing`，重开 T-05（4/7 完成）；修复后仅需定向复审修复 diff 与对账核验。
 
 ## 10. 待澄清事项
 
