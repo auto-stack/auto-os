@@ -200,6 +200,8 @@ T-02 在 D06 冻结介质上空盘安装重放，T-03 按更新、两类回退�
 
 - **交接项补做 · 第四批（2026-12-23，`d06-r05` 安装机）**。**Explorer、Launcher、设置的 RQ 窗启动与清退通过，窗内业务未执行**：三者与 Notes 一样经各自 `autonix-*-rq.desktop` 的 Exec 启动，日志均为「rq 模式：采纳 rqhost daemon」，四个 RQ 窗同时渲染（`rq-four-01.png`）；结束后四个应用进程全部退出，会话自启动的 `auto-ui-tool rqhost` 仍在（`c07a/rq-four.txt`）。这三款的 RQ 窗内业务操作本轮没有做，仍属待验。观察：设置应用 RQ 窗在默认尺寸下卡片被压成竖排文字、内容裁切，须放大才可用（`OS109-OBS` ⑨）。
 
+- **交接项补做 · 第五批（2026-12-23，`d06-r05` 安装机）**。①**Notes 的 RQ 窗业务通过**：经 `autonix-notes-rq.desktop` 启动，点「New note」建出 `n-1`，在编辑区键入正文，出现「Unsaved changes」，点「Save」与「Pin note」后 `inbox.db` 为 `revision 2`、正文与 `pinned=1` 一致；「Delete」为两步确认，落库 `state=trashed`（软删除）；关窗后重开列表显示「No notes yet」，与库一致；请求表留 `create`/`update` 两条（`notes-rq-05..14.png`、`c07a/notes-rq-r05.txt`、`c07a/r05-notes-inbox.db`）。②**Explorer 205 项逐个比对通过**：夹具 `~/c04bulk/big` 205 个文件（9572 B）经行末菜单「复制」→ 侧栏「桌面」→「粘贴到此处」，副本 `~/Desktop/c04bulk/big` 205 个文件，`sha256sum -c` 205/205 一致，逐文件清单摘要两端相同（`b2d8ba75…`；`c04bulk-02..08.png`、`c07a/c04-205-r05.txt`）。③对照通过：把目录粘贴到其自身子目录被拒，提示「不能将文件夹放入自身内部: c04bulk」，盘上无变化。④**发现**：RQ 窗标题栏的「展开/最大化」按钮点了不是放大而是关窗——宿主日志随即「末窗关闭——daemon 退出」，应用以 `HostLost` 退出，Notes 上两次复现（单击、双击各一），记 `OS109-RQ-EXPAND-CLOSES-WINDOW`；RQ 窗默认 480×320 下 Notes 列被压成约 30 px 竖条，拖边框放大后才可用。⑤观察：Explorer 独立窗里 Ctrl+V 无反应，粘贴只能点提示条上的「粘贴到此处」；提示条压在状态栏文字上（`OS109-OBS` ⑩⑪）。
+
 next: T-06 挂起——交付报告记「归档挂起」，待 C07-A 修复/重冻/同版重验及 §10 裁定后归档。
 
 ## 10. 待澄清事项
