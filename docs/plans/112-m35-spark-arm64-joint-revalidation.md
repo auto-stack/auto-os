@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os/shell]
-current_step: 1
+current_step: 2
 total_steps: 8
 ---
 
@@ -140,7 +140,7 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 获授权后从 `auto-os/main` 建 `~/autostack/.wt/os-112/auto-os`、分支 `plan-112-dev`，主线留计划簿记。登记 `~/autostack/plan-artifacts/plan-112/auto-os/<round>/`，L 与 G 分目录。产品仓只读，尊重其他计划的专树和桌面适配现场。
 
 - [x] T-01 · work · 对照 §4 和 `scripts/spark_windows/scenes.json` 建候选、适用性、授权和换版清单；可与 1445、1420 的准备并行。V-01，AC-01。
-- [ ] T-02 · work · 接 T-01，按 OS-110 准备 Linux 工具、负例和窗口环境，核产品驱动，先跑不受换版影响的基准。V-01～03，AC-01。
+- [x] T-02 · work · 接 T-01，按 OS-110 准备 Linux 工具、负例和窗口环境，核产品驱动，先跑不受换版影响的基准。V-01～03，AC-01。
 - [ ] T-03 · work · 接 T-01，恢复私有工具与 KVM、Counter、发行源和装配链，与 T-02 并行。V-04，AC-01。
 - [ ] T-04 · work · 接 T-02 和 1445 T-05 候选，交 Linux 20 格与首发业务明细，补齐受影响的产品路径。V-01～03，AC-02。
 - [ ] T-05 · work · 接 T-03 和同一候选，制备目标包，在授权场次交来宾 20 格、三项补证和恢复结果；与 T-04 依资源错峰。V-04、05，AC-03。
@@ -165,6 +165,31 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
   - 跨案状态：`PLAN-1445` 仍为 `drafting 0/8`（`e20293713`）；`PLAN-1420` 仍为 `drafting 0/8`（r4）。
 - **适用性与复用划分**：Linux 20 格全部适用（`015-notes`/`028-launcher`/`os-config` 在 T-02 跑基准；`027-file-manager`/`auto-term` 等 `1445 T-05/T-07`）；Aunix/ARM64 来宾 10 个 A2R 格适用、10 个 AV 开发轨格依 B01/`NO_RUSTC` 排除；Counter 单列并在 T-03 重建。
 - **宿主与授权**：`aarch64` / `6.11.0-1014-nvidia`，`/dev/kvm` 可读写，`DISPLAY=:1`，`XAUTHORITY=/run/user/1001/gdm/Xauthority`；用户已通过 `/goal 完成计划OS-112` 授权，临时口令不落日志或截图。
+
+### 2026-12-23 · stage: work · PLAN-112 r1 · T-02 完成 · outcome: pass（附 `028-launcher` AV 真回归发现）· next: T-03 收尾
+
+- **工具制备（debug profile，干净 `git archive` 导出，0 符号链接）**：
+  - `auto`（`auto-man@ab21959abd06`）：`ab6ce7f28c0bd3fc1becc51094a0a845af905bcd9cddf95e3d6a35dc6f6ed523`（`85.087s`；`quinn 0.11.12` 未缓存，去掉 `--offline` 构建）。
+  - `auto-ui-tool`（`auto-ui@ff0320eb8a88`，`--features linux-x11`）：`bc7f021c0adbe42134cb94073222ad5c211643ad3116cd8a270cdca7c1d28f34`。
+  - `emit-aunix-a2r-app`（同批构建）：`d8c824ec6e415704c36c15e8fcdfca3a58c7fa919fed0e6b588c908dd3160bea`（合计 `96.926s`）。
+  - 均为 `ELF64 AArch64`。
+- **A2R 封装与 `emitter` 核对（V-02）**：
+  - `015-notes`（`auto` 选 `rust-ui`）：`rc=0`，`147.841s`，`elf_sha256=884d67d1ecc0d54fb2ce2b218d3709079d5f6df188d3e682d168a286fe37b64d`。
+  - `os-config`（`auto` 选 `rust-ui`）：`rc=0`，`109.197s`，`elf_sha256=4102af12919c581228c70bb4929a1e3020f6a4f7a4d75ab893c52459041a3634`。
+  - `028-launcher`：`--emitter auto` 首败留证于 `$L/pkg-ws-028-launcher.log`（`verify.ownership-required: let cannot implicitly transfer ownership of l1`）；在 `scripts/spark_windows/scenes.json` 显式补 `"emitter": "rust-ui"`（`605e43c`）后封装成功：`rc=0`，`51.316s`，`elf_sha256=6b4aeff0c2e2623996ed6d72204cce85f91b15540d555ca35063439cf4e7b1bc`。
+- **Linux 窗口层基准 12/12 PASS（`$L/run-baseline-12`，`check rc=0`）**：
+  - 首轮缺 `AUTO_LANG_ROOT`/`AUTO_WEB_ROOT` 导致的双树 `auto-web-contract` 冲突留证于 `$L/run-attempt1-dual-tree/`。
+  - `015-notes`：`av-ind`（`ff=105154ms`）、`av-rq`（`ff=87187ms`, `adopted=True`）、`a2r-ind`（`ff=6207ms`）、`a2r-rq`（`ff=6491ms`, `adopted=True`）。
+  - `os-config`：`av-ind`（`ff=13621ms`）、`av-rq`（`ff=13447ms`, `adopted=True`）、`a2r-ind`（`ff=5646ms`）、`a2r-rq`（`ff=5743ms`, `adopted=True`）。
+  - `028-launcher`：`av-ind`（`ff=4781ms`）、`av-rq`（`ff=4911ms`, `adopted=True`）、`a2r-ind`（`ff=5371ms`）、`a2r-rq`（`ff=5490ms`, `adopted=True`）。
+- **验证器单测、负控与 TOCTOU 修复**：
+  - `scripts/verify_spark_windows.py:537` 修复短路子进程退出引发的 `NoneType` 竞态（改用 `if pid in table: state["processes"].setdefault(pid, table[pid])`），并清理两条竞态遗留的 `auto-ui-tool` 孤儿 PID（`1816110`, `1830345`）。
+  - `test_verify_spark_windows.py`：**13/13 OK**（改前 `18.418s`、`19.103s`；改后 `18.443s`）。
+  - 真实回执负控（`$L/negatives.json`）：`valid_control` `rc=0`；`tampered_elf`、`duplicate_cell`、`empty_run`、`wrong_isa`、`fake_business` **5/5 拒绝 `rc=1`**。
+- **三款不受 1445 影响应用业务基准（V-03）**：
+  - **`os-config`（全 5/5 PASS）**：预建 debug `auto-os-config-back`（`33.861s`，server `d5aca37b…`，cdylib `d8d8d64d…`）与 `libautoterm_core.so`（`5.372s`，`34b7e2c1…`）；`test_verify_spark_settings.py` **9/9 OK**（`0.073s`）；`backend-only` `rc=0`（`0.788s`）、`av-independent`（Row 139）`rc=0`（`220.831s`）、`av-rq`（Row 141）`rc=0`（`194.994s`）、`a2r-independent`（Row 143）`rc=0`（`35.703s`）、`a2r-rq`（Row 145）`rc=0`（`82.145s`）。
+  - **`015-notes`（全 6/6 服务/根/冲突 + A2R 中文真窗 PASS）**：预建 debug `auto-notes-5b6f4a03-back`（`42.67s`，`ec1512e8…`）；`test_spark_notes.py` **6/6 OK**（`0.102s`）；`override`（`0.478s`）、`xdg`（`0.429s`）、`roots`（`0.593s`）、`revision`（`0.233s`）、`lock`（`5.237s`）、`attachment`（`0.338s`）均 `rc=0`。UI-287 `a2r-independent` 中文真窗（Xvfb `:127`，`19.12s`）：新建 `('n-1',1)` → 中文保存 `('n-1',2,'中文测试','第一段内容')` → `0555/0444` 拒写保稿（`Save failed. Retry or discard.`，`sha_same=True`）→ 恢复重试 `('n-1',3,'中文测试','第一段内容-拒写保护')` → 重开新 PID（`1945815→1946290`）界面与库读回一致；`a2r-rq` 采纳并渲染 `备忘录` 1..3、`HostLost revision=3` 干净退出。
+  - **`028-launcher`（A2R 2/2 + 负控 PASS；发现 AV 真回归）**：`a2r-independent`（Row 77）`rc=0`（`62.793s`）、`a2r-rq`（Row 79）`rc=0`（`91.100s`）、`negative-controls` `rc=0`（`19.402s`）。**真实回归发现（open，待路由 `auto-launcher` / `PLAN-1445`）**：`v01`（`7.712s`）、`av-independent`（Row 72，`22.442s`）、`av-rq`（Row 75，`22.104s`）均败于同一处 `auto-launcher@447cab0`（`src/front/app.at:1861`）调用 `process.spawn(...)`：`no local named 'process' in scope; numeric receiver has no method 'spawn' in this profile`。本案未修改产品仓，Row 72/75 如实维持待修。
 
 ## 10. 待澄清事项
 

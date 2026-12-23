@@ -534,7 +534,8 @@ def observe(client, display, token, runtime, log_path, timeout, hold, probe=None
             break
         owners = sorted(set(pids).union(*(tree(table, root) for root in owned_roots[1:])))
         for pid in owners:
-            state["processes"].setdefault(pid, proc_info(pid))
+            if pid in table:
+                state["processes"].setdefault(pid, table[pid])
         state["client_pids"].update(pids)
         for window in windows(display):
             if window["pid"] in owners and window["id"] not in state["windows"]:
