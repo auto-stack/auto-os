@@ -204,6 +204,8 @@ T-02 在 D06 冻结介质上空盘安装重放，T-03 按更新、两类回退�
 
 - **交接项补做 · 第六批（2026-12-23，`d06-r05` 安装机）**。①**Launcher 的 RQ 窗业务通过（附观察）**：搜索框键入 `counter` 回车，拉起 Counter 独立窗（进程 `autonix-counter --render-mode independent`），点 `+`×2 计数为 2，关 Counter 后进程退出（`rql-01..04.png`）。观察：启动完成后 Launcher RQ 窗内容变空白，并留下一块不消失的「打开启动器」提示（`rql-05.png`）。②**设置的 RQ 窗业务通过（附发现）**：拖边框放大后完整渲染，切页到 System Overview 正常，关窗后应用退出（`rqc-01/02.png`）；主题高亮仍为「深色」而文件是 `dark_theme : "false"`，与独立窗同一现象。点主色调红色后 `apps/desktop/config.at` 无变化（未追查主色调的存储位置）。③**发现**：安装机上 `GET /api/system-info` 全为空值——OS、内核、主机名、CPU 均 `n/a`，核心数与内存为 0，磁盘与 GPU 为空，设置应用的 System Overview 相应全显示 `n/a`/`0 / 0 MB free`（`c07a/rq-lc-r05.txt`），记 `OS109-CONFIG-SYSTEM-INFO-EMPTY`。
 
+- **交接项补做 · 第七批（2026-12-23，`d06-r05` 安装机）**。**C06-A 的空目录与重复 ID 未能验成（发现）**：沿 Launcher-005 V-01 的做法给 `ui-desktop --launch-installed launcher` 换 `--packages-root`。①指向空目录时启动被拒（`linux_pkg.resolve: package 'launcher' not found`，因为启动器自身的包也得在该目录下）；②目录里只放启动器一个包（等价「没有可启动应用」）时启动器正常起来，但列表仍是完整的已装清单（config、counter、explorer、launcher…），不是空；③目录里把 counter 复制成两份（重复 ID）时列表同样无变化、无重复项。结论：启动器的应用清单不取自传入的 `--packages-root`，空目录与重复 ID 在安装机上造不出不同结果，记 `OS109-LAUNCHER-LIST-IGNORES-PACKAGES-ROOT`（待确认清单来源契约；与 `OS109-EXPLORER-CWD-IGNORED` 同类）。证据 `c06-empty-02.png`、`c06-dup-01.png`、`c07a/c06-empty.txt`、`c07a/c06-dup.txt`。顺带确认：第二个启动器实例的 MCP 端口由 9247 回退到 9248。C06-A 的迟到回执、拒绝不入历史、双用户重登、卸载失效本轮未做，仍待验。
+
 next: T-06 挂起——交付报告记「归档挂起」，待 C07-A 修复/重冻/同版重验及 §10 裁定后归档。
 
 ## 10. 待澄清事项

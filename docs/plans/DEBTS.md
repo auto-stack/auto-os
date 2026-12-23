@@ -703,6 +703,14 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **现状** 2026-12-23 同版 `d06-r03` 空盘安装机上已完成的键见计划 §9；本轮**未执行**、保持待验：C04-A（Explorer 205 项逐个比对、同名取消、拒写、符号链接删除保护、受控下载与缺 `AUTO_GET_DAEMON`、指定目录移交、关窗重开与进程清退）；C06-A（二次激活聚焦、空目录与冲突 ID、迟到回执与拒绝不入历史、双用户根重登、卸载后刷新）；C03-A（附件读回、陈旧修订拒写、写失败重试、服务缺失恢复）；C07-A（除首败外的双根/多 Store 隔离、备份与主写故障、系统生效与重启持久化、Config 内 PTY；首败已由 auto-os-config PLAN-020 修复并在 `d06-r05` 重验，重验中新发现界面复读缺陷 `OS109-CONFIG-THEME-READBACK`，**已补做**：新用户保存、切页编辑、重开与重启后文件/接口复读）；B08-A（`linux_pty`/`pty_lifecycle`/`autoterm-engine-ffi-tests` 全套，仅核到同版 `libautoterm_core.so` 随包与 AutoTerm 实开 PTY）；B09-A（两档缩放、视频/音频设备、`libmpv`，仅核到 Counter 两窗口指针命中与键盘）；AV 开发配置运行（目标机无 SDK，须在开发配置机另做）；Explorer/Term/Launcher/设置的 RQ 窗业务；B09-A 的视频设备与 `libmpv`（安装机无可验对象）。**已补做**：B09-A 两档缩放（通过）；C04-A 的符号链接删除保护、同名拒绝、空目录粘贴对照、关窗清退、重命名、受控下载与缺下载服务（通过）；AutoTerm 的 RQ 窗业务（通过，含关窗后进程清退）；Explorer、Launcher、设置的 RQ 窗启动与清退（通过；Launcher 与设置的 RQ 窗业务（通过，各有观察）；Notes 的 RQ 窗业务（通过）；C04-A 的 205 项逐个比对与自身嵌套粘贴拒绝（通过，r05）；C06-A 的二次激活（实测为开新实例，见 `OS109-SECOND-ACTIVATION-NEW-INSTANCE`）。详见计划 §9。零执行项不得以其他通过项抵扣。
 - **关闭条件** 上述各项在 `d06-r03` 同版安装机（AV 格在开发配置机）有可复算证据，或由 1419 具名范围裁定并同步交接表。
 
+<a id="os109-launcher-list-ignores-packages-root"></a>
+
+## OS109-LAUNCHER-LIST-IGNORES-PACKAGES-ROOT · 启动器的应用清单不随 `--packages-root` 变化（open，待确认契约）
+
+- **归属** auto-launcher 清单来源与 `ui-desktop --launch-installed` 的 `--packages-root` 参数，关联 [OS-109](109-m3-installed-system-acceptance.md) §9 第七批；Launcher-005 V-01 的「空目录和重复 ID 有不同结果」。
+- **复现** `d06-r05` 安装机：`--packages-root` 指向只含启动器一个包的目录，启动器列表仍是完整已装清单；指向把 `counter` 复制成两份的目录，列表无变化也无重复项；指向空目录则启动被拒（`package 'launcher' not found`）。证据 `c06-empty-02.png`、`c06-dup-01.png`。
+- **关闭条件** 明确启动器清单的事实源（发行清单还是包目录）；若应以包目录为准则修复，若以发行清单为准则更正 Launcher-005 V-01 的验法，并在安装机上验出空目录与重复 ID 的不同结果。
+
 <a id="os109-config-system-info-empty"></a>
 
 ## OS109-CONFIG-SYSTEM-INFO-EMPTY · 安装机上设置后端的系统信息全为空值（open）
