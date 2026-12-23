@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-112
-status: drafting
+status: executing
 feature_name: "M3.5 S5b · Spark Linux 与 Aunix ARM64 首发应用集中复验"
 author: [Codex]
 created_at: 2026-12-23
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os/shell]
-current_step: 0
+current_step: 1
 total_steps: 8
 ---
 
@@ -139,7 +139,7 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 
 获授权后从 `auto-os/main` 建 `~/autostack/.wt/os-112/auto-os`、分支 `plan-112-dev`，主线留计划簿记。登记 `~/autostack/plan-artifacts/plan-112/auto-os/<round>/`，L 与 G 分目录。产品仓只读，尊重其他计划的专树和桌面适配现场。
 
-- [ ] T-01 · work · 对照 §4 和 `scripts/spark_windows/scenes.json` 建候选、适用性、授权和换版清单；可与 1445、1420 的准备并行。V-01，AC-01。
+- [x] T-01 · work · 对照 §4 和 `scripts/spark_windows/scenes.json` 建候选、适用性、授权和换版清单；可与 1445、1420 的准备并行。V-01，AC-01。
 - [ ] T-02 · work · 接 T-01，按 OS-110 准备 Linux 工具、负例和窗口环境，核产品驱动，先跑不受换版影响的基准。V-01～03，AC-01。
 - [ ] T-03 · work · 接 T-01，恢复私有工具与 KVM、Counter、发行源和装配链，与 T-02 并行。V-04，AC-01。
 - [ ] T-04 · work · 接 T-02 和 1445 T-05 候选，交 Linux 20 格与首发业务明细，补齐受影响的产品路径。V-01～03，AC-02。
@@ -151,6 +151,20 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 ## 9. 复审记录
 
 2026-12-23 · stage: new · PLAN-112 r1 · outcome: pass · next: work（待实施授权）。取号提交 `b4cc90e`。以首次完整提交的 r1 §1～8 为规划基准。本次未制包、启动来宾、操作桌面或签收任何格。
+
+### 2026-12-23 · stage: work · PLAN-112 r1 · T-01 完成 · outcome: pass · next: T-02 / T-03
+
+- **专树与材料登记**：专树 `/home/zpm/autostack/.wt/os-112/auto-os`，分支 `plan-112-dev`，基线 `auto-os/main@9a1f76e6ccdb19efe99e7941eec910f4a0838ae9`（0 符号链接）；主检出 `/home/zpm/autostack/auto-os`（`spark-desktop-parity` 4 个在途改动）未触碰。材料登记于 `plan-artifacts/.retention/policy.json`，目录 `R=/home/zpm/autostack/plan-artifacts/plan-112/auto-os/r1`（`linux/` 与 `0700 guest/` 分离）。
+- **清单与账本核验（V-01）**：
+  - `m35_linux_inventory.py build/verify` 通过：29 入口 / 28 产品 / 5 首发（`已核入口: 1`, `未检出: 28`，无子模块检出的专树预期结果）。
+  - `plan-105-spark-ledger.json`（只读）146 行 = 48 已验 + 98 未闭；首发 9 行 `[64, 66, 70, 75, 77, 79, 141, 143, 145]` 与 M8 后 89 行（82 未验 + 6 失败 + 1 阻塞）零交叉。
+  - 硬编码检查：`arm64_private.sh` 与 `probe_arm64_guest.py` 默认指向 `plan-103/auto-os` 但可通过 `ARM64_GUEST_SCOPE` 覆盖；`verify_spark_windows.py` 全走显式路径参数。
+- **候选快照与 `$R/candidate-manifest.json`**：
+  - 7 个应用/兄弟源码已按精确提交由 `verify_spark_windows.py prepare` 导出至 `$R/linux/sources`（0 符号链接）：`auto-notes@4e3d47e302b6`、`auto-todo@6333ada05566`、`auto-explorer@02d8886b3f6b`、`auto-get@0b49579e97f0`、`auto-term@80aabc183585`、`auto-launcher@ca9de3b285b4`、`auto-os-config@ebdc161c348c`。
+  - 工具基线：`auto-lang@e20293713ee9`（master）、`auto-ui@ff0320eb8a88`（master；注 `.wt/ui-288/auto-ui` 在途 `PLAN-288`）、`auto-man@ab21959abd06`（master）、`auto-web@f5ea2536d59e`（master）、`auto-down@c4c9e89cad5e`（master）、`auto-parser@cbd94fc77c78`（main）。
+  - 跨案状态：`PLAN-1445` 仍为 `drafting 0/8`（`e20293713`）；`PLAN-1420` 仍为 `drafting 0/8`（r4）。
+- **适用性与复用划分**：Linux 20 格全部适用（`015-notes`/`028-launcher`/`os-config` 在 T-02 跑基准；`027-file-manager`/`auto-term` 等 `1445 T-05/T-07`）；Aunix/ARM64 来宾 10 个 A2R 格适用、10 个 AV 开发轨格依 B01/`NO_RUSTC` 排除；Counter 单列并在 T-03 重建。
+- **宿主与授权**：`aarch64` / `6.11.0-1014-nvidia`，`/dev/kvm` 可读写，`DISPLAY=:1`，`XAUTHORITY=/run/user/1001/gdm/Xauthority`；用户已通过 `/goal 完成计划OS-112` 授权，临时口令不落日志或截图。
 
 ## 10. 待澄清事项
 
