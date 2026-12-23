@@ -357,11 +357,19 @@ def package(args):
     record = {"format": "auto-os/spark-a2r-package/1", "entry": args.entry, "product": identity,
               "tools": {name: file_sha(tools / name) for name in ("auto-ui-tool", "emit-aunix-a2r-app")},
               "package_target": PACKAGE_TARGET, "build_profile": "dev", "started_at": now()}
-    seal_in_progress.update(record=record, out=out, entry=args.entry, step="emit")
+    sidecar = scene["a2r"].get("sidecar_lib")
+    native_lib_args = []
+    seal_in_progress.update(record=record, out=out, entry=args.entry, step="sidecar" if sidecar else "emit")
     t0 = time.monotonic()
+    if sidecar:
+        sidecar_meta, sidecar_image = build_sidecar_lib(args, scene, sidecar)
+        record["sidecar"] = sidecar_meta
+        native_lib_args = ["--native-lib", f"{sidecar['install']}={sidecar_image}"]
+    seal_in_progress["step"] = "emit"
     record["emit"] = run([emit, "emit", "--project", project, "--app-id", args.entry, "--out-crate", crate,
                           "--workspace", args.workspace, "--package-target", PACKAGE_TARGET,
-                          "--emitter", scene["a2r"].get("emitter", "auto"), "--json-out", work / "emit.json"])
+                          "--emitter", scene["a2r"].get("emitter", "auto"), "--json-out", work / "emit.json",
+                          *native_lib_args])
     require(record["emit"]["rc"] == 0, f"emit failed: {record['emit']['stderr_tail']}")
     seal_in_progress["step"] = "compile"
     record["emit_json"] = json.loads((work / "emit.json").read_bytes())
@@ -397,7 +405,7 @@ def package(args):
     record["finalize"] = run([emit, "finalize", "--staging", work / "staging", "--app-id", args.entry,
                               "--elf", stripped, "--build-record", crate / "build-record.json",
                               "--release-out", release, "--target-dir", sealed / "pkg",
-                              "--package-target", PACKAGE_TARGET])
+                              "--package-target", PACKAGE_TARGET, *native_lib_args])
     require(record["finalize"]["rc"] == 0, f"finalize failed: {record['finalize']['stderr_tail']}")
     record["finalize_json"] = json.loads(record["finalize"]["stdout_tail"])
     record["verify"] = verify_package(emit, sealed / "pkg", release)
@@ -412,12 +420,14 @@ def package(args):
         "emitter": record["emit_json"].get("emitter"), "build_profile": "dev",
         "total_ms": round((time.monotonic() - t0) * 1000), "finished_at": now(),
     })
-    sidecar = scene["a2r"].get("sidecar_lib")
     if sidecar:
-        record["sidecar"] = build_sidecar_lib(args, scene, sidecar, Path(record["pkg"]) / sidecar["install"])
-        record["verify_with_lib"] = verify_package(emit, record["pkg"], release)
-        require(record["verify_with_lib"]["rc"] == 0,
-                f"verify refused the package with its sidecar library: {record['verify_with_lib']['stderr_tail']}")
+        installed = sealed / "pkg" / sidecar["install"]
+        require(installed.is_file() and not installed.is_symlink(), f"sealed sidecar library missing: {installed}")
+        inst_header = elf(installed)
+        require(inst_header and inst_header["machine"] == AArch64, "sealed sidecar library is not an aarch64 ELF")
+        inst_sha = file_sha(installed)
+        require(inst_sha == record["sidecar"]["sha256"], "sealed sidecar library digest mismatch")
+        record["sidecar"]["mode"] = oct(installed.stat().st_mode & 0o777)
     require(record["elf_machine"] and record["elf_machine"]["machine"] == AArch64, "sealed ELF is not aarch64")
     (sealed / "build.json").write_bytes(encode(record))
     print(json.dumps({key: record[key] for key in ("entry", "emitter", "elf_sha256", "source_sha256",
@@ -425,8 +435,8 @@ def package(args):
     return 0
 
 
-def build_sidecar_lib(args, scene, sidecar, install_path):
-    """Build the product's native library from the same adopted source and install it read-only."""
+def build_sidecar_lib(args, scene, sidecar):
+    """Build the product's native library from the same adopted source before emit/finalize."""
     source = Path(args.sources).resolve() / scene["dir"]
     target_dir = Path(args.out).resolve() / "work" / ("target-" + sidecar["crate"])
     env = dict(os.environ, CARGO_TARGET_DIR=str(target_dir), CARGO_INCREMENTAL="0")
@@ -434,14 +444,12 @@ def build_sidecar_lib(args, scene, sidecar, install_path):
     require(built["rc"] == 0, f"sidecar build failed: {built['stderr_tail'][-1500:]}")
     image = target_dir / "debug" / Path(sidecar["artifact"]).name
     require(image.is_file(), f"sidecar artifact missing: {image}")
-    install_path.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(image, install_path)
-    os.chmod(install_path, stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-    header = elf(install_path)
+    header = elf(image)
     require(header and header["machine"] == AArch64, "sidecar library is not an aarch64 ELF")
-    return {"crate": sidecar["crate"], "install": sidecar["install"], "sha256": file_sha(install_path),
-            "machine": header["machine"], "mode": oct(install_path.stat().st_mode & 0o777),
+    meta = {"crate": sidecar["crate"], "install": sidecar["install"], "sha256": file_sha(image),
+            "machine": header["machine"], "mode": oct(image.stat().st_mode & 0o777),
             "build": {key: built[key] for key in ("argv", "rc", "elapsed_ms")}}
+    return meta, image
 
 
 def verify_package(emit, pkg, release):
