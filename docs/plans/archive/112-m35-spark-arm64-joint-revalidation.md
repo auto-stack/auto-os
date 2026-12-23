@@ -271,6 +271,14 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 - 交付报告：[plan-112.md](../../reports/plan-112.md)（已折叠全部可复现版本、锁、工具/ELF/侧车/镜像摘要、两表 20 格、首败、5 条复审备注、2 项开放回归、2 项来宾边界与 `PLAN-1420 T-04` 交接清单）。
 - 本计划已 `git mv` 归档至 `docs/plans/archive/112-m35-spark-arm64-joint-revalidation.md`（`status: archived`, `8/8` 完成）。
 
+### 2026-12-24 · stage: merge · PLAN-112 r1 · `cleaned` 受控清理回执 · outcome: pass
+
+- **已合入提交（`auto-os/main` FF-only）**：`636cc45fb3b95e2428513579b9a1431a25be7c72`（基线 `9a1f76e6ccdb`，冻结 `reviewed_commit` `a25948ac8169`）。
+- **已核无残留进程/挂载/符号链接**：`plan-112` / `os-112` 零进程、零 `/proc/*/exe`、零挂载；专树与临时合入树均 `0` 符号链接。
+- **已清理材料**：`/home/zpm/autostack/plan-artifacts/plan-112`（`599,473` 文件 / `263,175,493,425` 字节，无跟随外链删除）；`plan-artifacts/.retention/policy.json` 已移入 `deleted`（`plan: "OS-112"`, `deleted_at: "2026-12-24T06:56:14.793081+08:00"`, `holds: []`）。
+- **已清理专树与分支**：`/home/zpm/autostack/.wt/os-112/auto-os`、`/home/zpm/autostack/.wt/os-112`、`plan-112-dev`、临时合入树 `/home/zpm/autostack/.wt/os-112-land`（脏主检出 `/home/zpm/autostack/auto-os` `spark-desktop-parity` 与 `/home/zpm/autostack/auto-ui` 未触碰）。
+- **文档 SHA-256（清理前校验）**：`review=d6af1075eab079f0116e86842af99d7befc65232f9d852754805c19eeb02c6b4`、`report=17fe433985899d897af63fd0191edae0a503b9dcbee9391f6217a32c4fd1ba2d`。
+
 ## 10. 待澄清事项
 
 T-01 由 OS 负责人核候选、工具可用性与先前证据范围。VT 切换、greeter 登录或临时设密按实际场次确认权限，缺授权时可继续独立工作。应用负责人提供适用性依据，扩大或缩减承诺由用户裁定。仍未确认的项目保持未验。
