@@ -56,4 +56,8 @@
 
 ## 7. 清理回执
 
-- 待本节提交并完成 `plan-artifacts/plan-111` 守卫删除、登记表 `policy.json` 更新及专树移除后填入精确文件数、字节数与提交 SHA。
+- **删除范围**：`/home/zpm/autostack/plan-artifacts/plan-111`（含 `r1` 私有 Ubuntu 工具、只读 `auto-os-distro@1097f41c`、`root-nix`、`target-*`、来宾写层与日志；不跟随符号链接）。
+- **统计与时间**：`2026-12-23T17:38:23+08:00`，删除 `290,165` 个文件、`111,091,412,846` 逻辑字节、`39,310` 条 Nix store 符号链接，耗时 `17.812s`，零残留 `plan-111` 进程。
+- **登记更新**：`/home/zpm/autostack/plan-artifacts/.retention/policy.json` 已更新为 `status: "deleted"`（`archived_commit: b629a2b1716cbbebd77ca61f5d5414f382090f3f`，`holds: []`）。
+- **关键文档归档前摘要**：归档计划 `a8fc7d66667dbaae14ab0b06d45f601ef0fea8fb263023fae4b545191f0ea817`；复审 `18daf7c991bdd6bfdf6d50477ec3c045ec8d8484a0634bf9d8d295e888586c92`；报告（预清理）`31a494721d3d5d3caf4ce0c4b28afb962d22b9ff6aed00d697fad071eb45a622`；矩阵 `ad4378de85ad38bc2f5af3d96b49a0f9f10d426faf3dc64f0f717238eb489d32`。
+- **专树与分支**：已通过零符号链接校验并随后移除 `/home/zpm/.codex/worktrees/os-111/auto-os`、删除已合入分支 `codex/os-111`、清理空父目录 `/home/zpm/.codex/worktrees/os-111`。主检出 `/home/zpm/autostack/auto-os`（`spark-desktop-parity`）未触碰。

@@ -189,6 +189,7 @@ SD-01 · 拟补 `docs/guides/aunix-arm64-kvm.md` 和 `docs/specs/release/m35-lin
 - **终审与差额**：基于 T-06 终审 `pass`（`8ba420d`，复审提交 `14c5d2e`）及零代码改动、零 `auto-os/main` 漂移（`cb5f2459338b2b7ee1bcb0700e14e160f531ed66`）。
 - **SD-01 与报告**：已更新 [aunix-arm64-kvm.md](../../guides/aunix-arm64-kvm.md)、[m35-linux-product-inventory.md](../../specs/release/m35-linux-product-inventory.md)（`arm_guest`）、[DEBTS.md](../DEBTS.md)（`OS103-ARM64-LOADER`），新增交付报告 [plan-111.md](../../reports/plan-111.md)（含全部 S-1 范围注记与 `PLAN-1420` 交接）。未触碰 `.autoos/specs.json`。
 - **归档**：`git mv` 移入 `docs/plans/archive/111-m35-aunix-arm64-first-apps.md`，`status: archived`、`current_step: 7`、`total_steps: 7`，T-01～T-07 全部完成。
+- **清理（`cleaned`）**：`2026-12-23T17:38:23+08:00` 确认零残留 `plan-111` 进程后，安全删除 `/home/zpm/autostack/plan-artifacts/plan-111`（`290,165` 文件、`111,091,412,846` 逻辑字节、`39,310` 符号链接，`17.812s`），更新 `.retention/policy.json` 为 `status: "deleted"`（`archived_commit: b629a2b1716cbbebd77ca61f5d5414f382090f3f`），随后移除专树 `/home/zpm/.codex/worktrees/os-111/auto-os`、分支 `codex/os-111` 与空父目录。
 
 ## 10. 待澄清事项
 
