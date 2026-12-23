@@ -1,6 +1,46 @@
 { config, lib, pkgs, ... }:
 let
   desktop = config.services.desktopManager.cosmic.enable;
+  hasOs111 = desktop && builtins.pathExists ./os111-manifest.json;
+  os111 = if hasOs111 then builtins.fromJSON (builtins.readFile ./os111-manifest.json) else { artifacts = {}; };
+  os111LibPath = lib.makeLibraryPath [
+    pkgs.glibc
+    pkgs.stdenv.cc.cc.lib
+    pkgs.openssl.out
+    pkgs.wayland
+    pkgs.libxkbcommon
+    pkgs.fontconfig.lib
+    pkgs.freetype
+    pkgs.dbus.lib
+    pkgs.libGL
+    pkgs.vulkan-loader
+  ];
+  os111RawEtc = lib.mapAttrs' (name: art:
+    lib.nameValuePair "os111/raw/${art.entry}" {
+      source = ./os111/raw/${art.entry};
+      mode = "0555";
+    }
+  ) os111.artifacts;
+  os111Wrapper = name: art:
+    let
+      sidecarDirs = map (s: "/etc/os111/raw/" + dirOf s.entry) (art.sidecars or []);
+      extraLib = lib.concatStringsSep ":" sidecarDirs;
+      fullLib = if extraLib == "" then os111LibPath else "${extraLib}:${os111LibPath}";
+      rawBin = "/etc/os111/raw/${art.entry}";
+      envVar = if art.build_kind == "spark-arm64-dev"
+        then ''NIX_LD_LIBRARY_PATH="''${NIX_LD_LIBRARY_PATH:-}:${fullLib}"''
+        else ''LD_LIBRARY_PATH="${fullLib}''${LD_LIBRARY_PATH:+:''${LD_LIBRARY_PATH}}"'';
+    in pkgs.writeText "os111-wrap-${name}" ''
+      #!/bin/sh
+      set -eu
+      exec env -u DISPLAY -u WAYLAND_SOCKET ${envVar} "${rawBin}" "$@"
+    '';
+  os111BinEtc = lib.mapAttrs' (name: art:
+    lib.nameValuePair "os111/bin/${name}" {
+      source = os111Wrapper name art;
+      mode = "0555";
+    }
+  ) (lib.filterAttrs (_: art: art.wrap or false) os111.artifacts);
 in {
   system.stateVersion = "26.05";
   networking.hostName = "spark-probe";
@@ -25,13 +65,23 @@ in {
       ExecStart = "${pkgs.shadow}/bin/passwd observer";
     };
   };
-  environment.systemPackages = lib.optionals desktop [
+  environment.systemPackages = lib.optionals desktop ([
     pkgs.wayland-utils pkgs.mesa-demos pkgs.binutils pkgs.pciutils pkgs.iproute2
+    pkgs.python3 pkgs.curl
     (pkgs.writeShellScriptBin "os103-session" (builtins.readFile ./session.sh))
+  ] ++ lib.optionals (builtins.pathExists ./os111-session.sh) [
+    (pkgs.writeShellScriptBin "os111-session" (builtins.readFile ./os111-session.sh))
+  ]);
+  environment.etc = lib.mkMerge [
+    (lib.mkIf (desktop && builtins.pathExists ./counter) {
+      "os103/counter" = { source = ./counter; mode = "0555"; };
+    })
+    (lib.mkIf hasOs111 {
+      "os111/manifest.json" = { source = ./os111-manifest.json; mode = "0444"; };
+    })
+    (lib.mkIf hasOs111 os111RawEtc)
+    (lib.mkIf hasOs111 os111BinEtc)
   ];
-  environment.etc = lib.mkIf (desktop && builtins.pathExists ./counter) {
-    "os103/counter" = { source = ./counter; mode = "0555"; };
-  };
 
   systemd.services.os103-witness = {
     wantedBy = [ "multi-user.target" ];

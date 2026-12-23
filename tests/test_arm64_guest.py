@@ -14,6 +14,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import probe_arm64_guest as probe
 import prepare_arm64_guest as prepare
+import reconcile_s5bk as reconcile
 
 
 class PrivateRound(unittest.TestCase):
@@ -370,6 +371,175 @@ class Bundle(PrivateRound):
                     line.replace("aarch64", "x86_64"), line.replace("empty", "old")):
             with self.assertRaises(ValueError):
                 probe.witness(bad, "abc", guest)
+
+
+class MultiAppManifest(PrivateRound):
+    def _write_elf(self, rel, machine=b"\xb7\x00"):
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"\x7fELF\x02\x01" + bytes(12) + machine)
+        return path, probe.digest(path)
+
+    def _base_manifest(self, app_path, app_sha, sc_path, sc_sha, **overrides):
+        data = {
+            "schema": prepare.BUNDLE_MANIFEST_SCHEMA,
+            "distro_commit": probe.DISTRO,
+            "nixpkgs_lock_sha256": probe.LOCK,
+            "build_host": {"machine": "aarch64"},
+            "toolchain": {"target_triple": "aarch64-unknown-linux-gnu"},
+            "artifacts": {
+                "auto-term": {
+                    "kind": "app",
+                    "app_id": "auto-term",
+                    "track": "a2r",
+                    "build_kind": "spark-to-aunix-arm64-target",
+                    "path": str(app_path),
+                    "entry": "auto-term/bin/autonix-auto-term",
+                    "arch": "aarch64",
+                    "abi": "aarch64-unknown-linux-gnu",
+                    "elf_sha256": app_sha,
+                    "source_sha256": "a" * 64,
+                    "expected_interp": "/nix/store/glibc/lib/ld-linux-aarch64.so.1",
+                    "required_needed": ["libc.so.6"],
+                    "wrap": True,
+                    "sidecars": [{"entry": "auto-term/lib/libautoterm_core.so", "elf_sha256": sc_sha}],
+                },
+                "libautoterm_core": {
+                    "kind": "sidecar",
+                    "track": "sidecar",
+                    "build_kind": "spark-to-aunix-arm64-target",
+                    "path": str(sc_path),
+                    "entry": "auto-term/lib/libautoterm_core.so",
+                    "arch": "aarch64",
+                    "abi": "aarch64-unknown-linux-gnu",
+                    "elf_sha256": sc_sha,
+                    "source_sha256": "a" * 64,
+                    "required_needed": ["libc.so.6"],
+                },
+            },
+        }
+        data.update(overrides)
+        mpath = self.root / "bundle-manifest.json"
+        mpath.write_text(json.dumps(data))
+        return mpath, data
+
+    def test_valid_and_negative_controls(self):
+        self.enterContext(mock.patch.object(prepare, "SCOPE", self.root))
+        app_path, app_sha = self._write_elf("pkg/autonix-auto-term")
+        sc_path, sc_sha = self._write_elf("pkg/libautoterm_core.so")
+        mpath, data = self._base_manifest(app_path, app_sha, sc_path, sc_sha)
+        readelf_ok = ("[Requesting program interpreter: /nix/store/glibc/lib/ld-linux-aarch64.so.1]\n"
+                      " (NEEDED) Shared library: [libc.so.6]")
+        with mock.patch.object(prepare, "capture", return_value=readelf_ok) as cap:
+            files, meta = prepare.verified_app_bundle_manifest(mpath)
+            self.assertIn("os111/raw/auto-term/bin/autonix-auto-term", files)
+            self.assertIn("os111-manifest.json", files)
+            self.assertEqual(meta["artifacts"]["auto-term"]["interp"],
+                             "/nix/store/glibc/lib/ld-linux-aarch64.so.1")
+            # Wrong lock
+            mpath.write_text(json.dumps({**data, "nixpkgs_lock_sha256": "0" * 64}))
+            with self.assertRaisesRegex(ValueError, "nixpkgs_lock_sha256"):
+                prepare.verified_app_bundle_manifest(mpath)
+            # Wrong arch (x86_64)
+            bad_path, bad_sha = self._write_elf("pkg/bad-x64", machine=b"\x3e\x00")
+            bad_data = json.loads(json.dumps(data))
+            bad_data["artifacts"]["auto-term"]["path"] = str(bad_path)
+            bad_data["artifacts"]["auto-term"]["elf_sha256"] = bad_sha
+            mpath.write_text(json.dumps(bad_data))
+            with self.assertRaisesRegex(ValueError, "wrong ELF architecture"):
+                prepare.verified_app_bundle_manifest(mpath)
+            # Tampered ELF digest
+            tamper_data = json.loads(json.dumps(data))
+            tamper_data["artifacts"]["auto-term"]["elf_sha256"] = "1" * 64
+            mpath.write_text(json.dumps(tamper_data))
+            with self.assertRaisesRegex(ValueError, "ELF digest mismatch"):
+                prepare.verified_app_bundle_manifest(mpath)
+            # Missing library
+            cap.return_value = "[Requesting program interpreter: /nix/store/glibc/lib/ld-linux-aarch64.so.1]\n"
+            mpath.write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError, "missing library"):
+                prepare.verified_app_bundle_manifest(mpath)
+            # Missing sidecar
+            cap.return_value = readelf_ok
+            miss_sc = json.loads(json.dumps(data))
+            del miss_sc["artifacts"]["libautoterm_core"]
+            mpath.write_text(json.dumps(miss_sc))
+            with self.assertRaisesRegex(ValueError, "missing or mismatched sidecar"):
+                prepare.verified_app_bundle_manifest(mpath)
+            # Cross-app receipt mismatch
+            rel = self.root / "pkg/other.release.json"
+            pm = self.root / "pkg/other.manifest.json"
+            pm_obj = {"app_id": "os-config", "arch": "aarch64", "abi": "aarch64-unknown-linux-gnu",
+                      "elf_sha256": app_sha, "source_sha256": "a" * 64}
+            pm.write_text(json.dumps(pm_obj))
+            rel.write_text(json.dumps({**pm_obj, "manifest_sha256": probe.digest(pm)}))
+            cross = json.loads(json.dumps(data))
+            cross["artifacts"]["auto-term"].update(
+                release_path=str(rel), manifest_path=str(pm), release_sha256=probe.digest(rel)
+            )
+            mpath.write_text(json.dumps(cross))
+            with self.assertRaisesRegex(ValueError, "receipt mismatch"):
+                prepare.verified_app_bundle_manifest(mpath)
+
+
+class ReconcileS5bK(unittest.TestCase):
+    def _matrix(self):
+        tools = {"auto-ui-tool": "1" * 64, "emit-aunix-a2r-app": "2" * 64}
+        cells = []
+        for app in reconcile.APPS:
+            for mode in reconcile.MODES:
+                cells.append({
+                    "app_id": app,
+                    "mode": mode,
+                    "platform": "aunix-arm64-kvm",
+                    "arch": "aarch64",
+                    "session": "cosmic-wayland",
+                    "status": "pass",
+                    "evidence": {
+                        "wayland_verified": True,
+                        "guest_pid": 1234,
+                        "elf_sha256": "a" * 64,
+                        "business_summary": "verified inside COSMIC Wayland guest",
+                    },
+                })
+        return {
+            "schema": reconcile.SCHEMA,
+            "platform": "aunix-arm64-kvm",
+            "arch": "aarch64",
+            "session": "cosmic-wayland",
+            "accel": "kvm",
+            "distro_commit": probe.DISTRO,
+            "tool_sha256": tools,
+            "cells": cells,
+        }, tools
+
+    def test_valid_and_rejections(self):
+        mat, tools = self._matrix()
+        self.assertEqual(reconcile.validate_matrix(mat, tools)["total_cells"], 20)
+        # Tool digest tamper
+        bad_tools = dict(tools, **{"auto-ui-tool": "9" * 64})
+        with self.assertRaisesRegex(ValueError, "tool_sha256 mismatch"):
+            reconcile.validate_matrix(mat, bad_tools)
+        # Missing one cell
+        missing = json.loads(json.dumps(mat))
+        missing["cells"].pop()
+        with self.assertRaisesRegex(ValueError, "missing cells"):
+            reconcile.validate_matrix(missing, tools)
+        # Substituting x86-64 receipt
+        sub = json.loads(json.dumps(mat))
+        sub["cells"][0]["arch"] = "x86_64"
+        with self.assertRaisesRegex(ValueError, "substituted platform"):
+            reconcile.validate_matrix(sub, tools)
+        # Passing without Wayland proof
+        nowl = json.loads(json.dumps(mat))
+        nowl["cells"][0]["evidence"]["wayland_verified"] = False
+        with self.assertRaisesRegex(ValueError, "Wayland proof"):
+            reconcile.validate_matrix(nowl, tools)
+        # Passing with X11 / SSH source_kind
+        ssh = json.loads(json.dumps(mat))
+        ssh["cells"][0]["evidence"]["source_kind"] = "ssh"
+        with self.assertRaisesRegex(ValueError, "forbidden evidence"):
+            reconcile.validate_matrix(ssh, tools)
 
 
 if __name__ == "__main__":
