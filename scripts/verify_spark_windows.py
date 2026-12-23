@@ -388,12 +388,12 @@ def package(args):
                 cwd=crate, env=env, full=True)
     record["compile"] = {key: built[key] for key in ("argv", "rc", "elapsed_ms")}
     record["compile"]["stderr_tail"] = built["stderr_tail"][-6000:]
-    messages = [json.loads(line) for line in built["stdout_tail"].splitlines() if line.startswith("{")]
+    messages = [json.loads(line) for line in built["stdout_tail"].split("\n") if line.startswith("{")]
     errors = [msg["message"]["rendered"] for msg in messages
               if msg.get("reason") == "compiler-message" and msg.get("message", {}).get("level") == "error"]
     require(built["rc"] == 0, "compile failed:\n" + "".join(errors)[-3000:] + built["stderr_tail"][-500:])
-    exes = [msg["executable"] for line in built["stdout_tail"].splitlines() if line.startswith("{")
-            for msg in [json.loads(line)] if msg.get("reason") == "compiler-artifact" and msg.get("executable")
+    exes = [msg["executable"] for msg in messages
+            if msg.get("reason") == "compiler-artifact" and msg.get("executable")
             and msg.get("target", {}).get("name") == bin_name]
     require(exes, "no compiler artifact for the bin")
     stripped = work / bin_name
