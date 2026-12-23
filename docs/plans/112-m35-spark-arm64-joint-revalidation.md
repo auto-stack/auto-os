@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-112
-status: executing
+status: execution_done
 feature_name: "M3.5 S5b · Spark Linux 与 Aunix ARM64 首发应用集中复验"
 author: [Codex]
 created_at: 2026-12-23
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os/shell]
-current_step: 5
+current_step: 6
 total_steps: 8
 ---
 
@@ -144,7 +144,7 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 - [x] T-03 · work · 接 T-01，恢复私有工具与 KVM、Counter、发行源和装配链，与 T-02 并行。V-04，AC-01。
 - [x] T-04 · work · 接 T-02 和 1445 T-05 候选，交 Linux 20 格与首发业务明细，补齐受影响的产品路径。V-01～03，AC-02。
 - [x] T-05 · work · 接 T-03 和同一候选，制备目标包，在授权场次交来宾 20 格、三项补证和恢复结果；与 T-04 依资源错峰。V-04、05，AC-03。
-- [ ] T-06 · work · 接 T-04、05 和 1445 T-07 交付，核最终提交和差额，重验受影响项，逐格对账并试拒错误回执。V-01～06，AC-01～04。
+- [x] T-06 · work · 接 T-04、05 和 1445 T-07 交付，核最终提交和差额，重验受影响项，逐格对账并试拒错误回执。V-01～06，AC-01～04。
 - [ ] T-07 · review · 接 T-06，独立追查两端证据、输入和反控，在 §9 写复审结论及适用限制。V-01～06，AC-05。
 - [ ] T-08 · merge · 接 T-07 通过，核冻结差额和必要并集，形成报告，交 1420 T-04 并归档至 `docs/plans/archive/`。核进程、挂载、写层、材料与保留登记，专树先过 wt-guard。V-06，AC-06。
 
@@ -251,6 +251,13 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
   - `027-file-manager` 来宾：启动/会话/`中文 目录` 与 `target`/`ro_dir` 列表渲染/RQ+`HostLost`（19 缓存位图 `rev 1..6`）+重连均 PASS；MCP 对行节点 `double_click`/`press` 未触发 `xdg-open`（`opened=""`），关联接收器与复制冲突继续由 T-04 Spark Linux `$L2/biz-explorer`（A2R RQ `a2r-rq-open` 6/6）承接。
   - `028-launcher` 来宾：启动/会话/点击 `Open launcher` 展开搜索与分类筛选/RQ+`HostLost`+重连均 PASS；`dev fixture · standalone mock registry` 模式下未展示临时 `.desktop` 条目。
   - 窄窗与视觉观察（原生 480×320 COSMIC 截图）：`015-notes` 右侧 `+` 裁切、`027-file-manager` 底栏 `10 个项目` 与 `类型` 轻微重叠、`028-launcher` 右侧 fixture 文案竖向折行、`os-config` 深色主题 `AutoTerm` 页 `New Session`/`Interrupt`/`Resize` 浅底浅字对比度偏低。
+
+### 2026-12-24 · stage: work · PLAN-112 r1 · T-06 完成 · outcome: pass · next: T-07（独立终审）
+
+- **`PLAN-1445` 最终交付核对**：已归档于 `auto-lang/docs/reports/plan-1445.md`（独立复审 `pass`，0 阻断 / 8 备注）；`auto-lang` `master` 在采纳的 `78868e8867fb` 之后仅新增 4 条文档提交（`31664b49b..e5ae770c9`）；`auto-ui` `master` `ec3e7987d526`、`auto-explorer` `main` `73807229fa26`、`auto-term` `main` `65a115a994ef` 与本轮 `$L2` / `nix-apps-01` 完全一致；`auto-os/main` 仍为 `9a1f76e6ccdb`；历史 `plan-105*`/`110*`/`111*` 零改动。
+- **S5b-K 矩阵对账（`docs/reports/plan-112-s5bk-matrix.json`）**：`python3 -B scripts/reconcile_s5bk.py --matrix docs/reports/plan-112-s5bk-matrix.json --expected-tools "$G/expected-tools.json" --bundle-manifest "$G/nix-apps-01/os111-manifest.json"` → **`rc=0`**，`{"counts": {"blocked": 0, "excluded": 10, "fail": 0, "pass": 10, "unverified": 0}, "ok": true, "total_cells": 20}`；`counter_probe`、`v05_negative_controls`、`linux_s5b_cross_reference` 分列。
+- **V-06 反控（`$G/v06-negatives.json`）**：**7/7 拒绝 `rc=1`**（`missing_cell`、`duplicate_cell`、`swapped_tool_sha`、`swapped_elf_sha`、`swapped_sidecar_sha`、`swapped_host_xvfb_evidence`、`missing_business_summary`）。
+- **OS-105 台账核验（只读）**：`146 = 48 已验 + 9 首发 [64, 66, 70, 75, 77, 79, 141, 143, 145] + 89 M8 后（82 未验 + 6 失败 + 1 阻塞）`，**零交叉（`overlap=0`）**。
 
 ## 10. 待澄清事项
 

@@ -1,0 +1,306 @@
+{
+  "schema": "auto-os/s5bk-matrix/1",
+  "plan_id": "PLAN-112",
+  "platform": "aunix-arm64-kvm",
+  "arch": "aarch64",
+  "session": "cosmic-wayland",
+  "accel": "kvm",
+  "distro_commit": "1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee",
+  "nixpkgs_lock_sha256": "aef717f9cd42bf03f57c9479f27b21108fce2a5e9e2ef4e62d718695c8fcd7ba",
+  "bundle_store_path": "/nix/store/y35n64x97pfjpsk8j8kyd6776khqwqlq-os103-cosmic",
+  "bundle_source_sha256": "f4f83ee3fccb55d8e2254cf88c3f07b8d3609ea718ea6a37f6621d344fe0d7bd",
+  "bundle_root_raw_sha256": "28c14bbb4fbd6a6822d0e833e973015b478c844e2dded4e397f1e573d1b86c20",
+  "tool_sha256": {
+    "nix": "65e2c7e929ed43db5398fd7eeb10075ab381c479aa63abee9410dbc62c30d981",
+    "qemu-img": "a264dc2fcce08f2ac88bc62756c91421619eb5980c02efe30a32cc3a239752ea",
+    "qemu-system-aarch64": "819ec1020c52a5a951f22d3c9ef5bdddef7c0dd61c589dc0fc8edb2ba311bbb2"
+  },
+  "counter_probe": {
+    "standalone_round": "5e897c9c98dbbafbb38e8131",
+    "standalone_elf_sha256": "3ca360501c59bc3172726fc0e29b7597db40eb7a1a4ee73607a8cbe0cd13373a",
+    "multi_app_elf_sha256": "f9e377c3943ab7a2c122e98c477e1e108c36ea5d84c368cf019e9b341d6dd7f5",
+    "keyboard_flow": "0->2->0->reopen 0",
+    "rq_adopt_and_reconnect": true,
+    "status": "pass"
+  },
+  "v05_negative_controls": {
+    "round": "f02da1450c2fbe9534f805bb",
+    "x86_64_enoexec_errno8": true,
+    "tampered_elf_sha_rejected": true,
+    "auto_term_sidecar_5step": true,
+    "os_config_sidecar_2step": true,
+    "orphans": [],
+    "status": "pass"
+  },
+  "linux_s5b_cross_reference": {
+    "artifact_round": "linux-r2",
+    "window_matrix_20": "20/20 pass",
+    "auto_term_business": "3/3 probed x 13 pass; verify_term_031 PASS; V-05 sidecar 5/5 PASS",
+    "explorer_business": "21/23 first-run + 2 transient AV single-replay PASS; A2R RQ a2r-rq-open 6/6 continuous PASS",
+    "notes_business": "xdg/override/A2R Chinese submit+RO reject+retry+reopen/a2r-rq PASS",
+    "launcher_business": "a2r-ind (Row 77), a2r-rq (Row 79), negative-controls PASS; OPEN REGRESSION: av-ind (Row 72) & av-rq (Row 75) fail at auto-launcher@ca9de3b src/front/app.at:1861 process.spawn(...)",
+    "os_config_business": "backend-only, av-ind (Row 139), av-rq (Row 141) PASS; OPEN CROSS-REPO REGRESSION: unmodified auto-os-config@ebdc161 a2r-ind (Row 143) & a2r-rq (Row 145) fail per PLAN-1445 SD-03 rejecting AUTOTERM_ENGINE_DLL (diagnostic sealed --native-lib probe without env override PASS)",
+    "plan_1445_aac_ref": "44/44 PASS (auto-lang@78868e8867fb, run-_396emix/results.json, Driver 8.524s)"
+  },
+  "cells": [
+    {
+      "app_id": "015-notes",
+      "mode": "av-independent",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track (auto run -r av with rustc/cargo and .at workspace) per B01 (linux-entry-and-packaging-decision.md §2/§3.2/§4); Aunix/ARM64 guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "015-notes",
+      "mode": "av-rq",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track (auto run -r av with rustc/cargo and .at workspace) per B01 (linux-entry-and-packaging-decision.md §2/§3.2/§4) and av -q is rejected by CLI contract; Aunix/ARM64 guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "015-notes",
+      "mode": "a2r-independent",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 2431,
+        "elf_sha256": "9ed52ce2f39f338283024406a5e8c1cd003473537110e51e62e98e9dcbd4e2fd",
+        "source_sha256": "330c26a2c74ba0dfcaf7cb915911293ad7bd78e154cd35f95bc2887ca4c0fb1d",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "8a090655de8c2e62e67f960b",
+        "business_summary": "Pure-Wayland AArch64 target passed os111-session (rc=0, glibc-2.42 PT_INTERP, DISPLAY unset), rendered Notes UI (snap=3808, desktop-apps-01/14-progress.png), initialized SQLite inbox.db (schema_v=3), preserved DB SHA under 0444/0555 read-only dir (ro_sha_same=true), and reopened on fresh PIDs (2431->2512, 2711->2760, 2230->2278). Scope note: first-frame 480x320 clipped the right '+' button so guest MCP only saw the search input; Chinese create/save/RO-reject/retry/reopen is covered on Spark Linux/ARM64 ($L2/biz-notes).",
+        "reopen_pid": 2278
+      }
+    },
+    {
+      "app_id": "015-notes",
+      "mode": "a2r-rq",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 2292,
+        "elf_sha256": "9ed52ce2f39f338283024406a5e8c1cd003473537110e51e62e98e9dcbd4e2fd",
+        "source_sha256": "330c26a2c74ba0dfcaf7cb915911293ad7bd78e154cd35f95bc2887ca4c0fb1d",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "08a49e859166fbc2cda6df9d",
+        "business_summary": "Pure-Wayland AArch64 target adopted by rqhost over .sock (os111-session rc=0, first frame, cached bitmaps, revision=1), exited cleanly on HostLost (rc=0), and reconnected on fresh rqhost.",
+        "reconnect_pid": 2345,
+        "host_lost_rc": 0
+      }
+    },
+    {
+      "app_id": "027-file-manager",
+      "mode": "av-independent",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track (auto run -r av with rustc/cargo and .at workspace) per B01 (linux-entry-and-packaging-decision.md §2/§3.2/§4); Aunix/ARM64 guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "027-file-manager",
+      "mode": "av-rq",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track (auto run -r av with rustc/cargo and .at workspace) per B01 (linux-entry-and-packaging-decision.md §2/§3.2/§4) and av -q is rejected by CLI contract; Aunix/ARM64 guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "027-file-manager",
+      "mode": "a2r-independent",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 2218,
+        "elf_sha256": "6bf4967342a443c5dfa49824291bf42eacfa2c77735e5e4df65365e02af08e86",
+        "source_sha256": "71c148c841cbc2fef8b78ff206b945691508bb0b79b0f11ce561bf1aefef3db5",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "e09cd8364282317f13a00d24",
+        "business_summary": "Pure-Wayland AArch64 target passed os111-session (rc=0) and full verify_proc (glibc-2.42 PT_INTERP, DISPLAY unset, WAYLAND_DISPLAY set), rendered Chinese dir/target/ro_dir ('3 个项目', desktop-apps-01/19-progress.png), and reopened cleanly (2714->2790). Scope note: MCP double_click/press on row did not emit file-open receiver invocation (opened=''); xdg-open receiver & copy-conflict remain covered on Spark Linux/ARM64 ($L2/biz-explorer, A2R RQ a2r-rq-open 6/6). Narrow 480x320 visual note: statusbar '10 个项目' slightly overlaps '类型'.",
+        "reopen_pid": 2790
+      }
+    },
+    {
+      "app_id": "027-file-manager",
+      "mode": "a2r-rq",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 2399,
+        "elf_sha256": "6bf4967342a443c5dfa49824291bf42eacfa2c77735e5e4df65365e02af08e86",
+        "source_sha256": "71c148c841cbc2fef8b78ff206b945691508bb0b79b0f11ce561bf1aefef3db5",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "08a49e859166fbc2cda6df9d",
+        "business_summary": "Pure-Wayland AArch64 target adopted by rqhost over .sock (os111-session rc=0, first frame, 19 cached bitmaps, revision 1..6), exited cleanly on HostLost (rc=0), and reconnected on fresh rqhost.",
+        "reconnect_pid": 2453,
+        "host_lost_rc": 0
+      }
+    },
+    {
+      "app_id": "auto-term",
+      "mode": "av-independent",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track (auto run -r av with rustc/cargo and .at workspace) per B01 (linux-entry-and-packaging-decision.md §2/§3.2/§4); Aunix/ARM64 guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "auto-term",
+      "mode": "av-rq",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track (auto run -r av with rustc/cargo and .at workspace) per B01 (linux-entry-and-packaging-decision.md §2/§3.2/§4) and av -q is rejected by CLI contract; Aunix/ARM64 guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "auto-term",
+      "mode": "a2r-independent",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 2271,
+        "elf_sha256": "dc13a5caadcc06e23f20cf24b44572872d064b20a808b6ce8561f5a66fc22515",
+        "source_sha256": "b2327e17e94ddc94bb1db065394fbf9a63dca1c9660f44e74871ad6b3229ed1a",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "e09cd8364282317f13a00d24",
+        "business_summary": "Sealed packaged pure-Wayland AArch64 auto-term (package-manifest.json, zero AUTOTERM_ENGINE_DLL, zero LD_LIBRARY_PATH) passed full verify_proc (glibc-2.42 PT_INTERP, DISPLAY unset), opened in Chinese+space AUTOTERM_CWD ('~/proof/biz3/中 文 目录', 82x20, desktop-apps-03/06-progress.png), mapped exact sealed libautoterm_core.so (2918e4b7...), spawned /dev/pts/1, and reclaimed PTY on exit (pty_after=null). V-05 5-step sidecar tamper/missing/AUTOTERM_ENGINE_DLL/restore closed in desktop-apps-04.",
+        "sidecar_sha256": "2918e4b7b0d59392a0e46bbd19d82079eb4439c89c55ea53e5658eac50011cb7",
+        "pty": [
+          2272,
+          "/dev/pts/1"
+        ]
+      }
+    },
+    {
+      "app_id": "auto-term",
+      "mode": "a2r-rq",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 2505,
+        "elf_sha256": "dc13a5caadcc06e23f20cf24b44572872d064b20a808b6ce8561f5a66fc22515",
+        "source_sha256": "b2327e17e94ddc94bb1db065394fbf9a63dca1c9660f44e74871ad6b3229ed1a",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "08a49e859166fbc2cda6df9d",
+        "business_summary": "Sealed packaged auto-term (zero AUTOTERM_ENGINE_DLL, zero LD_LIBRARY_PATH) loaded sealed libautoterm_core.so (2918e4b7...), adopted by rqhost over .sock (first frame, revision=26), exited cleanly on HostLost (rc=0), and reconnected on fresh rqhost.",
+        "sidecar_sha256": "2918e4b7b0d59392a0e46bbd19d82079eb4439c89c55ea53e5658eac50011cb7",
+        "reconnect_pid": 2531,
+        "host_lost_rc": 0
+      }
+    },
+    {
+      "app_id": "028-launcher",
+      "mode": "av-independent",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track (auto run -r av with rustc/cargo and .at workspace) per B01 (linux-entry-and-packaging-decision.md §2/§3.2/§4); Aunix/ARM64 guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "028-launcher",
+      "mode": "av-rq",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track (auto run -r av with rustc/cargo and .at workspace) per B01 (linux-entry-and-packaging-decision.md §2/§3.2/§4) and av -q is rejected by CLI contract; Aunix/ARM64 guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "028-launcher",
+      "mode": "a2r-independent",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 2393,
+        "elf_sha256": "75c492348e2c7be6c1023bae617d81cb36ec9f88288a92aac2a55f3f5335a716",
+        "source_sha256": "35aee787b8cd5fffa60fba9760575ec53366fe93ab30c3d5e1296ccc534199aa",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "e09cd8364282317f13a00d24",
+        "business_summary": "Pure-Wayland AArch64 target passed os111-session (rc=0) and full verify_proc (glibc-2.42 PT_INTERP, DISPLAY unset), rendered Launcher UI (desktop-apps-01/28-progress.png), pressed 'Open launcher' to reveal Search apps and filter pills ('all','tool','task'), and reopened cleanly (3142->3222). Scope note: dev fixture standalone mock registry mode does not render external .desktop entries; narrow 480x320 wraps right fixture label.",
+        "reopen_pid": 3222
+      }
+    },
+    {
+      "app_id": "028-launcher",
+      "mode": "a2r-rq",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 2557,
+        "elf_sha256": "75c492348e2c7be6c1023bae617d81cb36ec9f88288a92aac2a55f3f5335a716",
+        "source_sha256": "35aee787b8cd5fffa60fba9760575ec53366fe93ab30c3d5e1296ccc534199aa",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "08a49e859166fbc2cda6df9d",
+        "business_summary": "Pure-Wayland AArch64 target adopted by rqhost over .sock (os111-session rc=0, first frame, revision=1), exited cleanly on HostLost (rc=0), and reconnected on fresh rqhost.",
+        "reconnect_pid": 2611,
+        "host_lost_rc": 0
+      }
+    },
+    {
+      "app_id": "os-config",
+      "mode": "av-independent",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track (auto run -r av with rustc/cargo and .at workspace) per B01 (linux-entry-and-packaging-decision.md §2/§3.2/§4); Aunix/ARM64 guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "os-config",
+      "mode": "av-rq",
+      "status": "excluded",
+      "reason": "AV is the Spark dev-host track (auto run -r av with rustc/cargo and .at workspace) per B01 (linux-entry-and-packaging-decision.md §2/§3.2/§4) and av -q is rejected by CLI contract; Aunix/ARM64 guest ships zero rustc/cargo (NO_RUSTC)."
+    },
+    {
+      "app_id": "os-config",
+      "mode": "a2r-independent",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 2331,
+        "elf_sha256": "91b0f7b620d627b6051c6750eeeafe5b4035683a4c9543c33eb8af080e4afda1",
+        "source_sha256": "fd847522455bafad9284a0c731bd541497f05ad576ccdd642a88f24638c6cfa9",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "e09cd8364282317f13a00d24",
+        "business_summary": "Closed OS-111 gap #3: sealed packaged pure-Wayland os-config (zero AUTOTERM_ENGINE_DLL, zero LD_LIBRARY_PATH) paired with target auto-os-config-back-server passed full verify_proc (glibc-2.42 PT_INTERP, DISPLAY unset), toggled Desktop transparency to '低' (desktop-apps-03/07-progress.png), kept root_b untouched, opened in-page AutoTerm tab -> New Session (desktop-apps-03/08-progress.png), mapped exact sealed libautoterm_core.so (2918e4b7...), spawned /dev/pts/1, echoed OS112_CFG_OK, resized stty '24 80' -> '30 100', and reclaimed PTY on Close (pty_after_close=null). Visual note: dark-theme AutoTerm tab New Session/Interrupt/Resize buttons show light-on-light contrast.",
+        "sidecar_sha256": "2918e4b7b0d59392a0e46bbd19d82079eb4439c89c55ea53e5658eac50011cb7",
+        "service_elf_sha256": "6f8e32977a83d59537df3cedd1dbb77f107587554bac4a2365d7b26e165725b7",
+        "pty": [
+          2385,
+          "/dev/pts/1"
+        ],
+        "stty1": "24 80",
+        "stty2": "30 100"
+      }
+    },
+    {
+      "app_id": "os-config",
+      "mode": "a2r-rq",
+      "status": "pass",
+      "platform": "aunix-arm64-kvm",
+      "arch": "aarch64",
+      "session": "cosmic-wayland",
+      "evidence": {
+        "wayland_verified": true,
+        "guest_pid": 2670,
+        "elf_sha256": "91b0f7b620d627b6051c6750eeeafe5b4035683a4c9543c33eb8af080e4afda1",
+        "source_sha256": "fd847522455bafad9284a0c731bd541497f05ad576ccdd642a88f24638c6cfa9",
+        "source_kind": "cosmic-wayland-guest",
+        "round": "08a49e859166fbc2cda6df9d",
+        "business_summary": "Sealed packaged os-config (zero AUTOTERM_ENGINE_DLL, zero LD_LIBRARY_PATH) paired with target auto-os-config-back-server adopted by rqhost over .sock (first frame, revision=2), exited cleanly on HostLost (rc=0), and reconnected on fresh rqhost.",
+        "sidecar_sha256": "2918e4b7b0d59392a0e46bbd19d82079eb4439c89c55ea53e5658eac50011cb7",
+        "service_elf_sha256": "6f8e32977a83d59537df3cedd1dbb77f107587554bac4a2365d7b26e165725b7",
+        "reconnect_pid": 2699,
+        "host_lost_rc": 0
+      }
+    }
+  ]
+}
