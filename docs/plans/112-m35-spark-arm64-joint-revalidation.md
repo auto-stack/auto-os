@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os/shell]
-current_step: 2
+current_step: 3
 total_steps: 8
 ---
 
@@ -141,7 +141,7 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 
 - [x] T-01 · work · 对照 §4 和 `scripts/spark_windows/scenes.json` 建候选、适用性、授权和换版清单；可与 1445、1420 的准备并行。V-01，AC-01。
 - [x] T-02 · work · 接 T-01，按 OS-110 准备 Linux 工具、负例和窗口环境，核产品驱动，先跑不受换版影响的基准。V-01～03，AC-01。
-- [ ] T-03 · work · 接 T-01，恢复私有工具与 KVM、Counter、发行源和装配链，与 T-02 并行。V-04，AC-01。
+- [x] T-03 · work · 接 T-01，恢复私有工具与 KVM、Counter、发行源和装配链，与 T-02 并行。V-04，AC-01。
 - [ ] T-04 · work · 接 T-02 和 1445 T-05 候选，交 Linux 20 格与首发业务明细，补齐受影响的产品路径。V-01～03，AC-02。
 - [ ] T-05 · work · 接 T-03 和同一候选，制备目标包，在授权场次交来宾 20 格、三项补证和恢复结果；与 T-04 依资源错峰。V-04、05，AC-03。
 - [ ] T-06 · work · 接 T-04、05 和 1445 T-07 交付，核最终提交和差额，重验受影响项，逐格对账并试拒错误回执。V-01～06，AC-01～04。
@@ -190,6 +190,21 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
   - **`os-config`（全 5/5 PASS）**：预建 debug `auto-os-config-back`（`33.861s`，server `d5aca37b…`，cdylib `d8d8d64d…`）与 `libautoterm_core.so`（`5.372s`，`34b7e2c1…`）；`test_verify_spark_settings.py` **9/9 OK**（`0.073s`）；`backend-only` `rc=0`（`0.788s`）、`av-independent`（Row 139）`rc=0`（`220.831s`）、`av-rq`（Row 141）`rc=0`（`194.994s`）、`a2r-independent`（Row 143）`rc=0`（`35.703s`）、`a2r-rq`（Row 145）`rc=0`（`82.145s`）。
   - **`015-notes`（全 6/6 服务/根/冲突 + A2R 中文真窗 PASS）**：预建 debug `auto-notes-5b6f4a03-back`（`42.67s`，`ec1512e8…`）；`test_spark_notes.py` **6/6 OK**（`0.102s`）；`override`（`0.478s`）、`xdg`（`0.429s`）、`roots`（`0.593s`）、`revision`（`0.233s`）、`lock`（`5.237s`）、`attachment`（`0.338s`）均 `rc=0`。UI-287 `a2r-independent` 中文真窗（Xvfb `:127`，`19.12s`）：新建 `('n-1',1)` → 中文保存 `('n-1',2,'中文测试','第一段内容')` → `0555/0444` 拒写保稿（`Save failed. Retry or discard.`，`sha_same=True`）→ 恢复重试 `('n-1',3,'中文测试','第一段内容-拒写保护')` → 重开新 PID（`1945815→1946290`）界面与库读回一致；`a2r-rq` 采纳并渲染 `备忘录` 1..3、`HostLost revision=3` 干净退出。
   - **`028-launcher`（A2R 2/2 + 负控 PASS；发现 AV 真回归）**：`a2r-independent`（Row 77）`rc=0`（`62.793s`）、`a2r-rq`（Row 79）`rc=0`（`91.100s`）、`negative-controls` `rc=0`（`19.402s`）。**真实回归发现（open，待路由 `auto-launcher` / `PLAN-1445`）**：`v01`（`7.712s`）、`av-independent`（Row 72，`22.442s`）、`av-rq`（Row 75，`22.104s`）均败于同一处 `auto-launcher@447cab0`（`src/front/app.at:1861`）调用 `process.spawn(...)`：`no local named 'process' in scope; numeric receiver has no method 'spawn' in this profile`。本案未修改产品仓，Row 72/75 如实维持待修。
+
+### 2026-12-24 · stage: work · PLAN-112 r1 · T-03 完成 · outcome: pass · next: T-04 / T-05（核对 `PLAN-1445` 候选）
+
+- **私有工具与 KVM（V-04）**：
+  - `test_arm64_guest.py`：**21/21 OK**（`0.924s`）。
+  - Ubuntu Noble ARM64 三份 `InRelease` 通过 `gpgv`（`F6ECB3762474EDA9D21B7022871920D1991BC93C`），24 包通过 APT `SHA512SUMS` 并解包至 `$G/tools`。
+  - `arm64_private.sh check`：`ok=true`（QEMU `8.2.2` `819ec102…`、`qemu-img` `a264dc2f…`、Nix `2.18.1` `65e2c7e9…`，与 OS-111 完全一致）；已写入 `$G/expected-tools.json`。
+  - `arm64_private.sh kvm`：`ok=true`（`present=true, enabled=true`, `0.095s`）。
+- **只读发行源**：`auto-os-distro` 通过 SSH 检出于 `$G/auto-os-distro`（detached `1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee`，0 符号链接，`16m21s`）；`flake.nix` `f3f05634…`、`flake.lock` `aef717f9…`、`modules/desktop-cosmic.nix` `72ffa04e…` 与锁定值完全一致。
+- **`probe` 导出与三启基准**：`nix-probe-01`（36 文件，`source_sha256=09719f8c…`，`experiment=605e43c`）`--verify` 通过；`originalTarget=x86_64-linux`、`sparkProbe=aarch64-linux`；`/nix/store/0rg550rxzfsxjr1dxf4xnzvimv5n5syj-os103-probe`（`--option http2 false`，`2418s`）；`boot-probe-01` `ok=true`、`base_after=2fe21ec3…` 与基盘 `root.raw` 一致，三启均 `exit=0` / `0 loaded units listed.` / `aarch64` / `Linux 6.18.57`（`cold` `6.976s` `prev=empty`、`reopen` `6.225s` `prev=ac4647a6…`、`fresh` `6.410s` `prev=empty`，三枚不同 `boot_id`）。
+- **目标 SDK 与 Counter 目标编译**：
+  - 实现 `/nix/store/3rzr4d1wjiwhqr5smzbmh814y45dsjdx-os112-target-sdk.json`（`109s`，`gcc-wrapper-15.3.0`、`glibc-2.42-100`、`openssl-3.6.5`、`wayland-1.25.0`、`libxkbcommon-1.13.1`、`fontconfig-2.17.1`、`freetype-2.14.3`、`dbus-1.16.2`、`libglvnd-1.7.0`、`vulkan-loader-1.4.341.0`、`pkg-config-wrapper-0.29.2`）；编写 `$G/scripts/target_cargo.sh`，C+OpenSSL 探针输出 `os112-target OpenSSL 3.6.5 29 Sep 2026`。
+  - 纯 Wayland `emit-aunix-a2r-app`（无 `linux-x11`，`87.999s`，`b7c68e58…`）预发射 `002-counter`（`checked-a2r`, `handlers=9`, `cells=3`, `texts=1`）；目标编译（debug，`72.369s`）并 `finalize`/`verify` 通过：`elf_sha256=3ca360501c59bc3172726fc0e29b7597db40eb7a1a4ee73607a8cbe0cd13373a`、`ELF64 AArch64`、`PT_INTERP=/nix/store/y8g2m8zha8fdwd6klf3jngqndf9nv9j2-glibc-2.42-100/lib/ld-linux-aarch64.so.1`、`DT_RUNPATH` 绑齐 10 库。
+- **V-04 负控（`$G/v04-negatives.json`）**：`wrong_interp_host_elf`（`rc=1`, `leftover=False`）、`tampered_elf_sha`（`rc=1`, `leftover=False`）、`x86_64_target_verify`（`rc=1`, `unsupported arch aarch64`）**3/3 拒绝**。
+- **`nix-counter-01` 与 COSMIC 预热构建**：导出并 `--verify` 通过（38 文件，`source_sha256=6a877264…`，`experiment=a72897c`）；`sparkCosmic`/`sparkBranding`/`sparkCatalog`/`sparkInput` 四套配置均求值通过；`packages.aarch64-linux.cosmic` 构建完成（`4527s`）：`/nix/store/jf1ar3xl5fd3lssylp82ihxwsl2girm4-os103-cosmic`（`root.raw` `ae3b900384e35cbd0fd295ddd5c6a35e6b806481f7b6e5b3c4ed072da74cfec1`）。
 
 ## 10. 待澄清事项
 
