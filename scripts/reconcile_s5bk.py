@@ -11,7 +11,8 @@ SCHEMA = "auto-os/s5bk-matrix/1"
 APPS = ("015-notes", "027-file-manager", "auto-term", "028-launcher", "os-config")
 MODES = ("av-independent", "av-rq", "a2r-independent", "a2r-rq")
 VALID_STATUSES = ("pass", "fail", "blocked", "unverified", "excluded")
-FORBIDDEN_TOKENS = ("x86_64", "x86-64", "amd64", "windows", "x11", "xvfb", "weston", "ssh")
+FORBIDDEN_EVIDENCE_MARKERS = ("x86_64", "x86-64", "amd64", "windows-x64", "xvfb", "weston")
+FORBIDDEN_SOURCE_KINDS = ("x11", "xvfb", "weston", "ssh", "x86_64", "windows")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -20,7 +21,13 @@ def require(cond, msg):
         raise ValueError(msg)
 
 
-def validate_matrix(data, expected_tools=None):
+def _artifact_digests(manifest_data):
+    artifacts = manifest_data.get("artifacts")
+    require(isinstance(artifacts, dict) and artifacts, "invalid bundle manifest artifacts")
+    return artifacts
+
+
+def validate_matrix(data, expected_tools=None, bundle_manifest=None):
     require(isinstance(data, dict) and data.get("schema") == SCHEMA, "invalid schema")
     require(data.get("platform") == "aunix-arm64-kvm", "wrong platform")
     require(data.get("arch") == "aarch64", "wrong arch")
@@ -49,18 +56,16 @@ def validate_matrix(data, expected_tools=None):
 
         status = cell.get("status")
         require(status in VALID_STATUSES, f"invalid status for {key}: {status}")
-        evidence_text = json.dumps(cell.get("evidence", {}), ensure_ascii=False).lower()
-        for bad in FORBIDDEN_TOKENS:
-            if cell.get("platform_override"):
-                raise ValueError(f"platform_override forbidden for {key}")
-        plat = str(cell.get("platform", "aunix-arm64-kvm")).lower()
-        arch = str(cell.get("arch", "aarch64")).lower()
-        sess = str(cell.get("session", "cosmic-wayland")).lower()
-        require(plat == "aunix-arm64-kvm" and arch == "aarch64" and sess == "cosmic-wayland",
-                f"substituted platform receipt for {key}: {plat}/{arch}/{sess}")
+        if cell.get("platform_override"):
+            raise ValueError(f"platform_override forbidden for {key}")
         if status == "pass":
             ev = cell.get("evidence")
             require(isinstance(ev, dict), f"missing evidence for passing {key}")
+            plat = str(cell.get("platform", "")).lower()
+            arch = str(cell.get("arch", "")).lower()
+            sess = str(cell.get("session", "")).lower()
+            require(plat == "aunix-arm64-kvm" and arch == "aarch64" and sess == "cosmic-wayland",
+                    f"substituted platform receipt for {key}: {plat}/{arch}/{sess}")
             require(ev.get("wayland_verified") is True, f"missing Wayland proof for {key}")
             require(isinstance(ev.get("guest_pid"), int) and ev["guest_pid"] > 0,
                     f"missing guest_pid for {key}")
@@ -69,10 +74,31 @@ def validate_matrix(data, expected_tools=None):
             pkg_sha = ev.get("elf_sha256")
             require(isinstance(pkg_sha, str) and SHA_RE.fullmatch(pkg_sha),
                     f"missing elf_sha256 for {key}")
-            for bad in ("x86_64", "x86-64", "windows-x64"):
+            if "source_sha256" in ev:
+                require(isinstance(ev["source_sha256"], str) and SHA_RE.fullmatch(ev["source_sha256"]),
+                        f"invalid source_sha256 for {key}")
+            evidence_text = json.dumps(ev, ensure_ascii=False).lower()
+            for bad in FORBIDDEN_EVIDENCE_MARKERS:
                 require(bad not in evidence_text, f"foreign evidence marker {bad} in {key}")
-            if ev.get("source_kind") in ("x11", "xvfb", "weston", "ssh", "x86_64", "windows"):
+            if ev.get("source_kind") in FORBIDDEN_SOURCE_KINDS:
                 raise ValueError(f"forbidden evidence source_kind for {key}: {ev.get('source_kind')}")
+            if bundle_manifest is not None:
+                artifacts = _artifact_digests(bundle_manifest)
+                art = artifacts.get(app)
+                require(isinstance(art, dict), f"missing artifact {app} in bundle manifest for {key}")
+                require(ev["elf_sha256"] == art.get("elf_sha256"),
+                        f"elf_sha256 mismatch vs bundle manifest for {key}")
+                if "source_sha256" in ev:
+                    require(ev["source_sha256"] == art.get("source_sha256"),
+                            f"source_sha256 mismatch vs bundle manifest for {key}")
+                if "service_elf_sha256" in ev:
+                    svc_shas = {a.get("elf_sha256") for a in artifacts.values() if a.get("kind") == "service"}
+                    require(ev["service_elf_sha256"] in svc_shas,
+                            f"service_elf_sha256 mismatch vs bundle manifest for {key}")
+                if "sidecar_sha256" in ev:
+                    sc_shas = {s.get("elf_sha256") for s in (art.get("sidecars") or [])}
+                    require(ev["sidecar_sha256"] in sc_shas,
+                            f"sidecar_sha256 mismatch vs bundle manifest for {key}")
         elif status == "excluded":
             require(isinstance(cell.get("reason"), str) and cell["reason"].strip(),
                     f"missing exclusion reason for {key}")
@@ -90,10 +116,12 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--matrix", type=Path, required=True)
     p.add_argument("--expected-tools", type=Path)
+    p.add_argument("--bundle-manifest", type=Path)
     args = p.parse_args()
     data = json.loads(args.matrix.read_text())
     expected = json.loads(args.expected_tools.read_text()) if args.expected_tools else None
-    summary = validate_matrix(data, expected)
+    manifest = json.loads(args.bundle_manifest.read_text()) if args.bundle_manifest else None
+    summary = validate_matrix(data, expected, manifest)
     print(json.dumps(summary, sort_keys=True))
 
 

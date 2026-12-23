@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-111
-status: executing
+status: execution_done
 feature_name: "M3.5 S5b-K · Spark 到 Aunix ARM64 交叉制备与首发来宾集中验收"
 author: [Codex]
 created_at: 2026-12-22
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os/shell]
-current_step: 4
+current_step: 5
 total_steps: 7
 ---
 
@@ -80,7 +80,7 @@ SD-01 · 拟补 `docs/guides/aunix-arm64-kvm.md` 和 `docs/specs/release/m35-lin
 - [x] T-02 · work · 接 T-01，在 `scripts/probe_arm64_guest.py` 及既有指南路径复现 KVM 与桌面基准。V-01～03，AC-01。
 - [x] T-03 · work · 接 T-02，扩展 `scripts/prepare_arm64_guest.py`、实验配置和 `tests/test_arm64_guest.py`，完成目标制备、包拒绝和 来宾装载对照。V-02、03，AC-01。
 - [x] T-04 · work · 接 T-03 与四份 Linux 交付，核候选变化并在获准场次完成真实多应用矩阵。V-03、04，AC-02。
-- [ ] T-05 · work · 接 T-04，演练坏件、断线与恢复，交 S5b-K 逐格结论。V-05，AC-03。
+- [x] T-05 · work · 接 T-04，演练坏件、断线与恢复，交 S5b-K 逐格结论。V-05，AC-03。
 - [ ] T-06 · review · 接 T-01～05，独立复核 AC-01～03 与 §6 全部正反例，查遗漏、告警、回收及规范影响，填写 §9 与影响字段。AC-04。
 - [ ] T-07 · merge · 接 T-06 通过，核冻结差额及必要复验，落实 §5，新增 `docs/reports/plan-111.md`，交接并归档至 `docs/plans/archive/`。核材料与进程归属，按仓规清理，专树先过 wt-guard。AC-05。
 
@@ -171,6 +171,12 @@ SD-01 · 拟补 `docs/guides/aunix-arm64-kvm.md` 和 `docs/specs/release/m35-lin
 - **阻塞发现 F-1（AC-03 / §6 / AC-04）**：`docs/reports/plan-111-s5bk-matrix.json` L164/L182 中 `auto-term` 两格的 `source_sha256` 记为 `236c294aafcd3087d323338e89e2e161d240343ad018f5c714d3d19cb96c60a7`，与三份权威清单（`$P/nix-apps-01/os111-manifest.json` L131、`$P/t04-apps-manifest.json` L136、`$P/candidates-t04/pkgs/auto-term/package-manifest.json`）记录的 `236c294ac5909541d79eb15317b9de024d57d183f91a276954998a1de929c5da` 失配（无需重跑来宾 VM）。
 - **建议加固 F-2 & 范围注记 S-1**：建议随 F-1 收紧 `scripts/reconcile_s5bk.py`（清理 L53-55 死循环、强制 `pass` 格显式含 `platform`/`arch`/`session`、支持 `--bundle-manifest` 交叉校验摘要）；SD-01 与 `plan-111.md` 交接 `PLAN-1420` 时须保留 `015-notes`、`027-file-manager`、`os-config` PTY 子项范围注记、`b3-05.png` 窄窗折叠观察与 `desktop_interaction` 探针字段说明。
 - **状态调整**：按 `needs_fix` 置 `status: executing`，重开 T-05（4/7 完成）；修复后仅需定向复审修复 diff 与对账核验。
+
+### 2026-12-23 · stage: work · PLAN-111 r1 · F-1/F-2 定向修复 · outcome: pass · next: T-06 定向复审
+
+- **F-1 修复**：`docs/reports/plan-111-s5bk-matrix.json` 中 `auto-term`（`a2r-independent`、`a2r-rq`）的 `source_sha256` 已更正为权威清单值 `236c294ac5909541d79eb15317b9de024d57d183f91a276954998a1de929c5da`（与 `$P/nix-apps-01/os111-manifest.json`、`$P/t04-apps-manifest.json`、`$P/candidates-t04/pkgs/auto-term/package-manifest.json` 完全一致）。
+- **F-2 加固**：`scripts/reconcile_s5bk.py` 清除死循环、要求 `pass` 格显式提供 `platform`/`arch`/`session`、收紧自由文本外来标记检测，并新增 `--bundle-manifest` 交叉校验 `elf_sha256`、`source_sha256`、`service_elf_sha256` 与 `sidecar_sha256`；`tests/test_arm64_guest.py` 补齐相应单测。
+- **验证**：`reconcile_s5bk.py --expected-tools "$P/expected-tools.json" --bundle-manifest "$P/nix-apps-01/os111-manifest.json"` 通过（`total_cells=20`，`pass=10`，`excluded=10`）；以旧错误 `source_sha256` 构造的反例 `$P/reconcile-neg/bad-src-sha.json` 被拒（`rc=1`，`source_sha256 mismatch vs bundle manifest`）；`test_arm64_guest.py` 21/21 通过（墙钟 `0.816s`，单条最长 `0.303s` ≤10s）。
 
 ## 10. 待澄清事项
 

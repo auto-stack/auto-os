@@ -161,7 +161,7 @@
         "reopen_pid": 23871,
         "elf_sha256": "9e439e7a06d9e7829a197508ee765b1241cece6257f3c78620e11a3a47b4681f",
         "sidecar_sha256": "1bafedf02e411f5b49c0f34e47653b8d868ac4df6ca349a4ec032c25138b9945",
-        "source_sha256": "236c294aafcd3087d323338e89e2e161d240343ad018f5c714d3d19cb96c60a7",
+        "source_sha256": "236c294ac5909541d79eb15317b9de024d57d183f91a276954998a1de929c5da",
         "source_kind": "cosmic-wayland-guest",
         "round": "94c7ccea5a2f2d3c1f20b2f3",
         "business_summary": "Pure-Wayland AArch64 target binary passed os111-session (rc=0, libautoterm_core.so mapped in /proc/7605/maps & /proc/23788/maps), honored AUTOTERM_CWD, rendered 82x22 PTY (desktop-apps-01 05b-autoterm-exit37.png: sleep 30 -> Ctrl-C -> exit 37 -> [AutoTerm exit: 37]), verified missing-sidecar explicit error refusal (ns.err + biz-13.png), reopened cleanly on new PID 23871, zero orphan shells."
@@ -179,7 +179,7 @@
         "guest_pid": 24312,
         "elf_sha256": "9e439e7a06d9e7829a197508ee765b1241cece6257f3c78620e11a3a47b4681f",
         "sidecar_sha256": "1bafedf02e411f5b49c0f34e47653b8d868ac4df6ca349a4ec032c25138b9945",
-        "source_sha256": "236c294aafcd3087d323338e89e2e161d240343ad018f5c714d3d19cb96c60a7",
+        "source_sha256": "236c294ac5909541d79eb15317b9de024d57d183f91a276954998a1de929c5da",
         "source_kind": "cosmic-wayland-guest",
         "round": "94c7ccea5a2f2d3c1f20b2f3",
         "business_summary": "Adopted by pure-Wayland rqhost (r1 and r3 pid=24189), passed os111-session (rc=0, r3.sock), loaded libautoterm_core.so in /proc/24312/maps, rendered live 82x23 PTY honoring AUTOTERM_CWD=/home/observer/work2/term (biz-08.png, revision 终端 2..43), client EOF cleanly reclaimed window."

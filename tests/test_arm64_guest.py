@@ -540,6 +540,33 @@ class ReconcileS5bK(unittest.TestCase):
         ssh["cells"][0]["evidence"]["source_kind"] = "ssh"
         with self.assertRaisesRegex(ValueError, "forbidden evidence"):
             reconcile.validate_matrix(ssh, tools)
+        # Missing explicit platform/arch/session on pass must be rejected
+        no_plat = json.loads(json.dumps(mat))
+        del no_plat["cells"][0]["platform"]
+        with self.assertRaisesRegex(ValueError, "substituted platform"):
+            reconcile.validate_matrix(no_plat, tools)
+        # Bundle manifest cross-check catches elf_sha256 and source_sha256 drift
+        manifest = {"artifacts": {
+            a: {"elf_sha256": "a" * 64, "source_sha256": "b" * 64, "kind": "app", "sidecars": []}
+            for a in reconcile.APPS
+        }}
+        mat_src = json.loads(json.dumps(mat))
+        for c in mat_src["cells"]:
+            c["evidence"]["source_sha256"] = "b" * 64
+        self.assertEqual(reconcile.validate_matrix(mat_src, tools, manifest)["total_cells"], 20)
+        bad_src = json.loads(json.dumps(mat_src))
+        bad_src["cells"][0]["evidence"]["source_sha256"] = "c" * 64
+        with self.assertRaisesRegex(ValueError, "source_sha256 mismatch"):
+            reconcile.validate_matrix(bad_src, tools, manifest)
+        bad_elf = json.loads(json.dumps(mat_src))
+        bad_elf["cells"][0]["evidence"]["elf_sha256"] = "d" * 64
+        with self.assertRaisesRegex(ValueError, "elf_sha256 mismatch"):
+            reconcile.validate_matrix(bad_elf, tools, manifest)
+        # Foreign evidence markers in free text
+        bad_txt = json.loads(json.dumps(mat))
+        bad_txt["cells"][0]["evidence"]["business_summary"] = "run under xvfb"
+        with self.assertRaisesRegex(ValueError, "foreign evidence marker xvfb"):
+            reconcile.validate_matrix(bad_txt, tools)
 
 
 if __name__ == "__main__":
