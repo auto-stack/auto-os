@@ -13,6 +13,14 @@
 | 资源 | 4 vCPU、8 GiB，桌面 QEMU 峰值 RSS 约 4.00 / 3.38 GiB。基盘逻辑大小 11,040,358,400 B，写层分别分配约 487 / 99 MiB |
 | 应用 | 首次、重开、第二次冷启，从第一条 Wayland get_registry 到首个带缓冲区的 commit 分别为 92.402 / 57.806 / 77.059 ms。协议间隔不含进程启动，屏幕呈现另经观察 |
 
+## 2026-12-23 多应用目标交叉制备与 S5b-K 实测补充（PLAN-111）
+
+[PLAN-111](../plans/archive/111-m35-aunix-arm64-first-apps.md)（报告：[plan-111.md](../reports/plan-111.md)，复审：[plan-111-review.md](../reviews/plan-111-review.md)，矩阵：[plan-111-s5bk-matrix.json](../reports/plan-111-s5bk-matrix.json)）在相同锁定 `auto-os-distro@1097f41c` 与 `nixpkgs cd4ea8d57de1` 上扩展出 Spark → Aunix/ARM64 目标编译链路，无需修改全局加载器或来宾内编译：
+
+- **工具链与三方对照**：在私有 Nix `bwrap` 中实现 `os111-target-sdk.json`（`gcc-wrapper-15.3.0`、`glibc-2.42-100`、`openssl-3.6.5`、`wayland-1.25.0`、`libxkbcommon-1.13.1` 等 10 库）。宿主原生 `spark-arm64-dev`（`PT_INTERP=/lib/ld-linux-aarch64.so.1`）仍需进程级 `NIX_LD_LIBRARY_PATH`；目标编译包（`PT_INTERP=/nix/store/y8g2m8zha8fdwd6klf3jngqndf9nv9j2-glibc-2.42-100/lib/ld-linux-aarch64.so.1`、`DT_RUNPATH` 绑齐 10 库）在两个新写层均直接原生启动，无包装、无手动路径注入；来宾内无 `rustc`/`cargo`（`NO_RUSTC`）。
+- **多应用装配与对账**：`scripts/probe_arm64_guest.py`、`scripts/prepare_arm64_guest.py`、`scripts/arm64_private.sh` 支持 `ARM64_GUEST_SCOPE` 与 `--app-bundle-manifest`（严格校验 `PT_INTERP`/架构/摘要/硬链接/侧车/跨应用凭据）；`experiments/aunix-arm64/os111-session.sh` 核验来宾会话、ELF 与 RQ socket；`scripts/reconcile_s5bk.py` 支持 `--expected-tools` 与 `--bundle-manifest` 交叉校验。
+- **边界保持不变**：全部验证在隔离 KVM/QEMU COSMIC Wayland 软件渲染（`llvmpipe`）下完成；`result.json` 的 `desktop_interaction: "unverified"` 为 `probe_arm64_guest.py` 自动化探针的静态默认值，真实交互结论以 `os111-session.sh`、`proof-t04-*` 日志与截图为准。本补充**不**宣称正式 Aunix/ARM64 发行，不改变 x86-64 ISO/VMware/安装验收及 OS-099 准入合同。
+
 ## 准备与边界
 
 从本案干净的独立复测树运行。P 必须已在本机登记，为当前用户持有的 0700 目录。每个输出名只用一次。发行方只读输入位于 `$P/auto-os-distro`，必须是官方 `auto-stack/auto-os-distro` 的干净检出，固定提交 `1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee`。只在 P 下导出白名单文件。不要向 Nix 传主检出、用户目录、凭据或临时日志。

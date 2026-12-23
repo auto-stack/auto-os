@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-111
-status: reviewed
+status: archived
 feature_name: "M3.5 S5b-K · Spark 到 Aunix ARM64 交叉制备与首发来宾集中验收"
 author: [Codex]
 created_at: 2026-12-22
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os/shell]
-current_step: 6
+current_step: 7
 total_steps: 7
 ---
 
@@ -18,7 +18,7 @@ total_steps: 7
 
 ## 0. 变更摘要
 
-承接 OS-105 §4.1 延后的多应用来宾验证，独立于 98 行 Linux 记录和 Win 的 H4。只在 Spark 主办。 2026-12-22 用户仅授权规划，未授权开工。原 [OS-105](../plans/archive/105-m35-spark-apps-acceptance.md) 保持归档，历史状态原样保存。
+承接 OS-105 §4.1 延后的多应用来宾验证，独立于 98 行 Linux 记录和 Win 的 H4。只在 Spark 主办。 2026-12-22 用户仅授权规划，未授权开工。原 [OS-105](105-m35-spark-apps-acceptance.md) 保持归档，历史状态原样保存。
 
 ## 1. 目标
 
@@ -34,11 +34,11 @@ Spark Linux/aarch64，KVM、QEMU virt、QMP、Nix、Aunix/aarch64、COSMIC Wayla
 
 ## 4. 需求分析与背景调查
 
-- [M3.5 S5b](../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#s5b) · [联合排期](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#spark) · [首发范围](../specs/release/m3-release-app-scope.md) · [OS-105 报告](../reports/plan-105.md)。
-- [原始台账](../reports/plan-105-spark-ledger.json) 绑定 auto-os `09a90ca8`。文中序号按 `rows` 从 1 起，复验按入口、后端、窗型、场景与采用版本匹配。非首发 89 行按 2026-12-22 裁定移交 [M8 完成后](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#after-m8)，不扩大本案范围。
-- [OS-103 报告](../reports/plan-103-delivery.md) 和 [复现指南](../guides/aunix-arm64-kvm.md) 只证明 Counter 补 Wayland 与 libxkbcommon 搜索路径后运行。核 [OS103-ARM64-LOADER](DEBTS.md)、原发行仓 `1097f41c` 和 `experiments/aunix-arm64/{flake.nix,guest.nix,session.sh}`。旧私有工具目录已清理。
-- [OS-102 §9 r09/r14](archive/102-m35-aunix-wayland-acceptance.md) 明确 Win 至 Aunix/x86-64 批准不覆盖本案。需核实 Spark 到目标的交叉制备，区分相同 ISA 下的目标 ABI、装载器、sysroot 和 Nix 闭包。
-- T-01 和 T-02 可与 [OS-110](archive/110-m35-spark-window-validation.md) 并行，T-03 可用样包验证装配。正式产品矩阵接 OS-110、[Explorer-018](../../../auto-explorer/docs/plans/018-m35-spark-window-file-operations.md)、[Launcher-006](../../../auto-launcher/docs/plans/006-m35-spark-launch-receipts.md)、[Config-019](../../../auto-os-config/docs/plans/019-m35-spark-window-settings-pty.md) 的采用版本和业务输入。不得让产品计划倒等本案。
+- [M3.5 S5b](../../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#s5b) · [联合排期](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#spark) · [首发范围](../../specs/release/m3-release-app-scope.md) · [OS-105 报告](../../reports/plan-105.md)。
+- [原始台账](../../reports/plan-105-spark-ledger.json) 绑定 auto-os `09a90ca8`。文中序号按 `rows` 从 1 起，复验按入口、后端、窗型、场景与采用版本匹配。非首发 89 行按 2026-12-22 裁定移交 [M8 完成后](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#after-m8)，不扩大本案范围。
+- [OS-103 报告](../../reports/plan-103-delivery.md) 和 [复现指南](../../guides/aunix-arm64-kvm.md) 只证明 Counter 补 Wayland 与 libxkbcommon 搜索路径后运行。核 [OS103-ARM64-LOADER](../DEBTS.md)、原发行仓 `1097f41c` 和 `experiments/aunix-arm64/{flake.nix,guest.nix,session.sh}`。旧私有工具目录已清理。
+- [OS-102 §9 r09/r14](102-m35-aunix-wayland-acceptance.md) 明确 Win 至 Aunix/x86-64 批准不覆盖本案。需核实 Spark 到目标的交叉制备，区分相同 ISA 下的目标 ABI、装载器、sysroot 和 Nix 闭包。
+- T-01 和 T-02 可与 [OS-110](110-m35-spark-window-validation.md) 并行，T-03 可用样包验证装配。正式产品矩阵接 OS-110、[Explorer-018](../../../../auto-explorer/docs/plans/018-m35-spark-window-file-operations.md)、[Launcher-006](../../../../auto-launcher/docs/plans/archive/006-m35-spark-launch-receipts.md)、[Config-019](../../../../auto-os-config/docs/plans/archive/019-m35-spark-window-settings-pty.md) 的采用版本和业务输入。不得让产品计划倒等本案。
 
 ## 5. 详细设计
 
@@ -52,7 +52,7 @@ Spark Linux/aarch64，KVM、QEMU virt、QMP、Nix、Aunix/aarch64、COSMIC Wayla
 
 SD-01 · 拟补 `docs/guides/aunix-arm64-kvm.md` 和 `docs/specs/release/m35-linux-product-inventory.md` 的平台证据段，由 Counter 可行性扩至具名来宾目标与业务证据。保留 ARM64 实验边界及 x86-64 安装验收合同。关联 AC-01～03。
 
-**路线交接**　按 S5b-K 交 [1420](../../../auto-lang/docs/plans/1420-m35-joint-milestone-signoff.md) 单独核验，回交 ARM64 加载债实际状态。引入新产品版本时只撤回并重验受影响结论。 由排期维护者更新 S5b 分工与采用版本，产品计划不并发改联合排期。Windows/x86-64 与 Aunix/x86-64 均由 Win 集中验收，不作为本案归档条件。
+**路线交接**　按 S5b-K 交 [1420](../../../../auto-lang/docs/plans/1420-m35-joint-milestone-signoff.md) 单独核验，回交 ARM64 加载债实际状态。引入新产品版本时只撤回并重验受影响结论。 由排期维护者更新 S5b 分工与采用版本，产品计划不并发改联合排期。Windows/x86-64 与 Aunix/x86-64 均由 Win 集中验收，不作为本案归档条件。
 
 ## 6. 测试设计
 
@@ -82,7 +82,7 @@ SD-01 · 拟补 `docs/guides/aunix-arm64-kvm.md` 和 `docs/specs/release/m35-lin
 - [x] T-04 · work · 接 T-03 与四份 Linux 交付，核候选变化并在获准场次完成真实多应用矩阵。V-03、04，AC-02。
 - [x] T-05 · work · 接 T-04，演练坏件、断线与恢复，交 S5b-K 逐格结论。V-05，AC-03。
 - [x] T-06 · review · 接 T-01～05，独立复核 AC-01～03 与 §6 全部正反例，查遗漏、告警、回收及规范影响，填写 §9 与影响字段。AC-04。
-- [ ] T-07 · merge · 接 T-06 通过，核冻结差额及必要复验，落实 §5，新增 `docs/reports/plan-111.md`，交接并归档至 `docs/plans/archive/`。核材料与进程归属，按仓规清理，专树先过 wt-guard。AC-05。
+- [x] T-07 · merge · 接 T-06 通过，核冻结差额及必要复验，落实 §5，新增 `docs/reports/plan-111.md`，交接并归档至 `docs/plans/archive/`。核材料与进程归属，按仓规清理，专树先过 wt-guard。AC-05。
 
 ## 9. 复审记录
 
@@ -161,12 +161,12 @@ SD-01 · 拟补 `docs/guides/aunix-arm64-kvm.md` 和 `docs/specs/release/m35-lin
   - 10 个 AV 格依 B01（`linux-entry-and-packaging-decision.md` §2/§3.2/§4）及来宾无 `rustc`/`cargo`（`comp.txt: NO_RUSTC`）标 `excluded`，不得记作通过。
 - **V-05 坏件拒绝、恢复与对账（AC-03）**：
   - 合成 x86-64 ELF（`e_machine=62`）内核拒 `errno 8`（`ENOEXEC`）；篡改 ARM64 Counter 摘要不符且拒 `errno 8`；缺失 `libautoterm_core.so` 侧车明确报错（`ns.err` + `biz-13.png`）；恢复良包 `e5a05336...` 校验与 MCP 均通过；RQ 断线（`HostLost`、`EOF_GONE`）与重连（`r2`/`r4`）通过，末尾无孤儿（`orphans=[]`）。
-  - 矩阵回执 [`docs/reports/plan-111-s5bk-matrix.json`](../reports/plan-111-s5bk-matrix.json)（`auto-os/s5bk-matrix/1`）：`reconcile_s5bk.py --expected-tools "$P/expected-tools.json"` 通过（`total_cells=20`，`pass=10`，`excluded=10`，`fail/blocked/unverified=0`）。三项反控全被拒绝：篡改工具摘要（`rc=1`，`tool_sha256 mismatch`）、缺格（`rc=1`，`missing cells`）、x86-64 回执替换（`rc=1`，`substituted platform receipt`）。
+  - 矩阵回执 [`docs/reports/plan-111-s5bk-matrix.json`](../../reports/plan-111-s5bk-matrix.json)（`auto-os/s5bk-matrix/1`）：`reconcile_s5bk.py --expected-tools "$P/expected-tools.json"` 通过（`total_cells=20`，`pass=10`，`excluded=10`，`fail/blocked/unverified=0`）。三项反控全被拒绝：篡改工具摘要（`rc=1`，`tool_sha256 mismatch`）、缺格（`rc=1`，`missing cells`）、x86-64 回执替换（`rc=1`，`substituted platform receipt`）。
 - **专测回归**：`test_arm64_guest.py` 21/21 通过，0 失败 / 0 错误 / 0 跳过，总墙钟 `0.892s`，单条最长 `0.302s`（≤10s）。
 
 ### 2026-12-23 · stage: review · PLAN-111 r1 · T-06 最终复审 · outcome: needs_fix · next: work（定向修复 T-05 后复审）
 
-- **基准与范围**：`review_scope: final`；独立复审会话（Antigravity subagent）；专树 `/home/zpm/.codex/worktrees/os-111/auto-os` 分支 `codex/os-111`，base `cb5f2459338b2b7ee1bcb0700e14e160f531ed66`，`reviewed_commit` `36503fe331851999c1c248fb02ce0c7d166c2a10`。详见 [plan-111-review.md](../reviews/plan-111-review.md)。
+- **基准与范围**：`review_scope: final`；独立复审会话（Antigravity subagent）；专树 `/home/zpm/.codex/worktrees/os-111/auto-os` 分支 `codex/os-111`，base `cb5f2459338b2b7ee1bcb0700e14e160f531ed66`，`reviewed_commit` `36503fe331851999c1c248fb02ce0c7d166c2a10`。详见 [plan-111-review.md](../../reviews/plan-111-review.md)。
 - **已核实成立**：代码 diff（0 符号链接、`.autoos/specs.json` 未改、无临时口令）；`auto-os-distro` 锁定输入与 `expected-tools.json` 全部匹配；`test_arm64_guest.py` 21/21 通过（总墙钟 `0.8415s`，最大单条 `0.3030s` ≤10s）；`reconcile_s5bk.py` 正例与 4 反例（篡改工具摘要、缺格、x86-64 替换、`ssh` 来源）全符合预期；四轮 `desktop-*/result.json`（`ok=true`、`exit=0`、`guest-shutdown`、`base_after == hashes.root.raw`）、三轮 `proof-t04-*` 关键原始文件及 5 张 COSMIC Wayland 截图均独立验证通过。
 - **阻塞发现 F-1（AC-03 / §6 / AC-04）**：`docs/reports/plan-111-s5bk-matrix.json` L164/L182 中 `auto-term` 两格的 `source_sha256` 记为 `236c294aafcd3087d323338e89e2e161d240343ad018f5c714d3d19cb96c60a7`，与三份权威清单（`$P/nix-apps-01/os111-manifest.json` L131、`$P/t04-apps-manifest.json` L136、`$P/candidates-t04/pkgs/auto-term/package-manifest.json`）记录的 `236c294ac5909541d79eb15317b9de024d57d183f91a276954998a1de929c5da` 失配（无需重跑来宾 VM）。
 - **建议加固 F-2 & 范围注记 S-1**：建议随 F-1 收紧 `scripts/reconcile_s5bk.py`（清理 L53-55 死循环、强制 `pass` 格显式含 `platform`/`arch`/`session`、支持 `--bundle-manifest` 交叉校验摘要）；SD-01 与 `plan-111.md` 交接 `PLAN-1420` 时须保留 `015-notes`、`027-file-manager`、`os-config` PTY 子项范围注记、`b3-05.png` 窄窗折叠观察与 `desktop_interaction` 探针字段说明。
@@ -180,9 +180,15 @@ SD-01 · 拟补 `docs/guides/aunix-arm64-kvm.md` 和 `docs/specs/release/m35-lin
 
 ### 2026-12-23 · stage: review · PLAN-111 r1 · T-06 定向复审 · outcome: pass · next: T-07（merge）
 
-- **基准与范围**：`review_scope: final`；独立复审会话（Antigravity subagent）；专树 `/home/zpm/.codex/worktrees/os-111/auto-os` 分支 `codex/os-111`，base `cb5f2459338b2b7ee1bcb0700e14e160f531ed66`，`reviewed_commit` `14c5d2e0fbaf55cbefcdd75b05993bce9ba642a1`（增量复核 `7233e77..14c5d2e`）。详见 [plan-111-review.md](../reviews/plan-111-review.md#7-定向复审7233e7714c5d2e-最终通过)。
+- **基准与范围**：`review_scope: final`；独立复审会话（Antigravity subagent）；专树 `/home/zpm/.codex/worktrees/os-111/auto-os` 分支 `codex/os-111`，base `cb5f2459338b2b7ee1bcb0700e14e160f531ed66`，`reviewed_commit` `14c5d2e0fbaf55cbefcdd75b05993bce9ba642a1`（增量复核 `7233e77..14c5d2e`）。详见 [plan-111-review.md](../../reviews/plan-111-review.md#7-定向复审7233e7714c5d2e-最终通过)。
 - **修复关闭与复验**：F-1（`auto-term` 两格 `source_sha256` 修正为 `236c294ac5909541d79eb15317b9de024d57d183f91a276954998a1de929c5da`）与 F-2（`reconcile_s5bk.py` 清除死循环、强制显式 `platform`/`arch`/`session`、扩展外来标记检查、新增 `--bundle-manifest` 校验及对应单测）均独立核实关闭。`test_arm64_guest.py` 21/21 通过（总墙钟 `0.9501s`，最大单条 `0.3035s` ≤10s）；`reconcile_s5bk.py --bundle-manifest` 正例通过（`total_cells=20`, `pass=10`, `excluded=10`），`$P/reconcile-neg/bad-src-sha.json` 及 5 项独立反例（F-1 旧值重放、缺 `platform`、坏 sidecar、坏 service、`amd64` 标记）全被拒（`rc=1`）。
 - **状态与交接**：AC-01～AC-04 满足，`status: reviewed`（6/7 完成）；保留 **S-1** 非阻断范围与交接注记（`015-notes`、`027-file-manager`、`os-config` PTY 子项、`b3-05.png` 窄窗折叠、`desktop_interaction` 语义），交 T-07（merge）落实 SD-01、交付报告、`PLAN-1420` 交接与归档清理。
+
+### 2026-12-23 · stage: merge · PLAN-111 r1 · T-07 归档与合入 · outcome: pass · next: guarded cleanup
+
+- **终审与差额**：基于 T-06 终审 `pass`（`8ba420d`，复审提交 `14c5d2e`）及零代码改动、零 `auto-os/main` 漂移（`cb5f2459338b2b7ee1bcb0700e14e160f531ed66`）。
+- **SD-01 与报告**：已更新 [aunix-arm64-kvm.md](../../guides/aunix-arm64-kvm.md)、[m35-linux-product-inventory.md](../../specs/release/m35-linux-product-inventory.md)（`arm_guest`）、[DEBTS.md](../DEBTS.md)（`OS103-ARM64-LOADER`），新增交付报告 [plan-111.md](../../reports/plan-111.md)（含全部 S-1 范围注记与 `PLAN-1420` 交接）。未触碰 `.autoos/specs.json`。
+- **归档**：`git mv` 移入 `docs/plans/archive/111-m35-aunix-arm64-first-apps.md`，`status: archived`、`current_step: 7`、`total_steps: 7`，T-01～T-07 全部完成。
 
 ## 10. 待澄清事项
 

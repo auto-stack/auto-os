@@ -47,3 +47,11 @@ python3 -B scripts/m35_spark_ledger.py render --ledger docs/reports/plan-105-spa
 每个入口保留 `spark_native`（Spark X11）、`aunix_ssh`（x64 非图形）、`windows_native`（Windows）、`aunix_wayland`（x64 COSMIC）四列。另列 `spark_weston` 和 `arm_guest` 实验环境。每条含主机、架构、协议、接收方、来源版本、动作、分阶段状态、实际进程、证据摘要及重验条件。S5a 阶段无本期平台签收，进程和摘要为 null，状态未验。OS-095 的旧 A2R 首帧与 UI-276 X4 Notes 的限定范围记录在历史字段，不转成已验。
 
 后续责任案按构建、启动、交互、安装、恢复分开记录已验、未验、阻塞、失败或经批准不适用及其依据，带同版来源、进程、实际动作、结果和重验条件。当前工具禁止在输出副本手填通过。W3a 接 Windows；W3b 接 x64 命令行和真实窗口。SSH 可达、跨编译、ARM64 来宾和嵌套 Weston 均不证明 x64 桌面行为。发行候选 H3 与 H4 的实际采用分开。
+
+### `arm_guest` 实验证据补充（PLAN-111 / S5b-K，2026-12-23）
+
+[PLAN-111](../../plans/archive/111-m35-aunix-arm64-first-apps.md) 交付了五款首发在 Aunix/ARM64 KVM/QEMU COSMIC Wayland 来宾的 20 格实验回执 [`docs/reports/plan-111-s5bk-matrix.json`](../../reports/plan-111-s5bk-matrix.json)（经 `scripts/reconcile_s5bk.py --expected-tools --bundle-manifest` 校验：`pass=10`、`excluded=10`、`fail/blocked/unverified=0`）：
+
+- **A2R 目标包 10 格**：五款（`015-notes`、`027-file-manager`、`auto-term`、`028-launcher`、`os-config`）× `a2r-independent`/`a2r-rq` 均在真实 Aunix/ARM64 COSMIC Wayland 完成目标编译装载、`os111-session`（`rc=0`、无 `DISPLAY`、ELF SHA-256 与清单一致）、退出及恢复/重开验证（另附无包装目标 `Counter` 双新写层 `0→1→2→0` 探针与坏件/缺侧车/断线重连反控）。
+- **AV 开发轨 10 格**：依 B01（`linux-entry-and-packaging-decision.md` §2/§3.2/§4，`av` 为 Spark 开发宿主轨且 `av -q` 为 CLI 拒绝项）及来宾无 `rustc`/`cargo`（`NO_RUSTC`）标为 `excluded`，不计入通过。
+- **范围注记与边界**：`015-notes` 来宾中文新增保存→重开文本输入（Spark OS-110 覆盖）、`027-file-manager` 来宾双击 `xdg-open` 与复制冲突（Explorer-018 覆盖）、`os-config` 内嵌 AutoTerm PTY（独立 `auto-term` 已验 PTY）及 `b3-05.png` 窄 RQ 窗换行观察均见 [plan-111.md](../../reports/plan-111.md) 并随 S5b-K 交 `PLAN-1420` 核验。本实验证据不替代 x86-64 发行验收，不宣称正式 ARM64 发行。
