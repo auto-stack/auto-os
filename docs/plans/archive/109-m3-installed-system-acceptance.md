@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-109
-status: execution_done
+status: archived
 feature_name: "M3 J02 · 空盘安装、系统更新与恢复验收"
 author: [Codex]
 created_at: 2026-12-20
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 5
+current_step: 6
 total_steps: 6
 ---
 
@@ -34,11 +34,11 @@ VMware UEFI、NixOS、COSMIC、输入法、RQHost、安装与系统代管理。W
 
 ## 4. 需求分析与背景调查
 
-[联合排期](../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-6) · [状态与执行顺序](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md) · [当前合同](../specs/release/m35-desktop-adoption.md)。规划时 auto-os 为 `cddc39e38b`，语言仓为 `00145dec1b`，UI 为 `8d42e2d4df`，AutoOS 为 `cddc39e38b`。开工时重新核对实际采用提交、依赖锁与活动写入者。
+[联合排期](../../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-6) · [状态与执行顺序](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md) · [当前合同](../../specs/release/m35-desktop-adoption.md)。规划时 auto-os 为 `cddc39e38b`，语言仓为 `00145dec1b`，UI 为 `8d42e2d4df`，AutoOS 为 `cddc39e38b`。开工时重新核对实际采用提交、依赖锁与活动写入者。
 
-[M3 安装验收约定](../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-6) 沿用 D01、D02 的 I01～05、U01、R01～03、F01～02 原始定义。OS-102 的现场材料可按冻结身份复核，不能跳过安装生命周期。
+[M3 安装验收约定](../../../../auto-lang/docs/design/strategy/v06-m3-delivery-roadmap.md#wave-6) 沿用 D01、D02 的 I01～05、U01、R01～03、F01～02 原始定义。OS-102 的现场材料可按冻结身份复核，不能跳过安装生命周期。
 
-**前置和交接。** 硬前置 [OS-108 · D06](../../../auto-os/docs/plans/archive/108-m3-release-candidate-freeze.md) 冻结。和 [1418](../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md) 并行，二者均交 [1419](../../../auto-lang/docs/plans/1419-m3-joint-milestone-signoff.md)。缺任何必测结论均不联签。
+**前置和交接。** 硬前置 [OS-108 · D06](108-m3-release-candidate-freeze.md) 冻结。和 [1418](../../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md) 并行，二者均交 [1419](../../../../auto-lang/docs/plans/1419-m3-joint-milestone-signoff.md)。缺任何必测结论均不联签。
 
 ## 5. 详细设计
 
@@ -71,14 +71,14 @@ T-02 在 D06 冻结介质上空盘安装重放，T-03 按更新、两类回退�
 
 | 移交键 | 来源 | 验证范围（按上文分工执行） |
 |---|---|---|
-| D05-A | [Man-007 · D05](../../../auto-man/docs/plans/archived/007-install-app-and-featurepack.md) | V-04/05/07/08 在无源码和 SDK 的 COSMIC 普通账户验 Nix 包、菜单与命令同入口、热键不变、真实用户 profile 安装更新卸载、预装只读、同一任务、崩溃重登、重试和旧代数据保护。 |
-| C03-A | [Notes-010 · C03](../../../auto-notes/docs/plans/archived/010-m3-notes-installed-recovery.md) | UI-261 核输入与文件服务，OS-106 装 Notes 并核服务、数据根和库。OS-107 核四格中文预编辑、取消、保存、搜索、附件、冲突拒写与重启恢复，连同 Counter 交八格。OS-109 核同版回归。 |
-| C04-A | [Explorer-009 · C04](../../../auto-explorer/docs/plans/archive/009-m3-explorer-a2r-file-flows.md) | Explorer 菜单、文件关联、中文目录、205 项逐个比对、冲突取消、权限与链接保护、受控下载与缺服务、重开和指定目录移交。 |
-| C05-A | [Term-031 · C05](../../../auto-term/docs/plans/archived/031-m3-terminal-installed-shell.md) | Launcher → Explorer → AutoTerm 经真实关联传中文和空格目录，核 pwd、stty、写入 proof.txt 及 Explorer 读回，核中断、退出 37、缺库、重开和进程回收。 |
-| C06-A | [Launcher-005 · C06](../../../auto-launcher/docs/plans/archive/005-m3-launcher-activation-and-refresh.md) | 安装目录增删刷新、启动与二次聚焦、空目录与冲突 ID、迟到回执、拒绝不入历史、双用户重登和卸载失效。与 C05-A 共享联动场景并分列判据。 |
-| C07-A | [Config-018 · C07](../../../auto-os-config/docs/plans/archive/018-m3-settings-persistence-and-pty.md) | 真实配置服务、双根和多 Store 隔离、备份与主写故障、断服、系统生效与重启持久化，验终端尺寸、缺库、关闭和重建。 |
-| B08-A | [Term-030 · B08](../../../auto-term/docs/plans/archived/030-m3-shared-linux-pty.md) | 同版 x86-64 libautoterm_core.so 核加载路径、哈希与 22 个导出，跑 linux_pty、pty_lifecycle、autoterm-engine-ffi-tests，AutoTerm 与 Config 实开 PTY、交互、断连、缺库拒绝、回收，父进程核 exit 37。 |
-| B09-A | [UI-286 · B09](../../../auto-ui/docs/plans/archive/286-m3-graphics-media-devices.md) | UI-261 核 COSMIC 两档缩放下的真实指针命中与焦点，OS-102 核 Wayland 独立窗及 RQ 的设备与软件回退标识、缩放输入、视频和音频设备、libmpv 实际装载、暂停恢复与退出。缺设备须列明。 |
+| D05-A | [Man-007 · D05](../../../../auto-man/docs/plans/archived/007-install-app-and-featurepack.md) | V-04/05/07/08 在无源码和 SDK 的 COSMIC 普通账户验 Nix 包、菜单与命令同入口、热键不变、真实用户 profile 安装更新卸载、预装只读、同一任务、崩溃重登、重试和旧代数据保护。 |
+| C03-A | [Notes-010 · C03](../../../../auto-notes/docs/plans/archived/010-m3-notes-installed-recovery.md) | UI-261 核输入与文件服务，OS-106 装 Notes 并核服务、数据根和库。OS-107 核四格中文预编辑、取消、保存、搜索、附件、冲突拒写与重启恢复，连同 Counter 交八格。OS-109 核同版回归。 |
+| C04-A | [Explorer-009 · C04](../../../../auto-explorer/docs/plans/archive/009-m3-explorer-a2r-file-flows.md) | Explorer 菜单、文件关联、中文目录、205 项逐个比对、冲突取消、权限与链接保护、受控下载与缺服务、重开和指定目录移交。 |
+| C05-A | [Term-031 · C05](../../../../auto-term/docs/plans/archived/031-m3-terminal-installed-shell.md) | Launcher → Explorer → AutoTerm 经真实关联传中文和空格目录，核 pwd、stty、写入 proof.txt 及 Explorer 读回，核中断、退出 37、缺库、重开和进程回收。 |
+| C06-A | [Launcher-005 · C06](../../../../auto-launcher/docs/plans/archive/005-m3-launcher-activation-and-refresh.md) | 安装目录增删刷新、启动与二次聚焦、空目录与冲突 ID、迟到回执、拒绝不入历史、双用户重登和卸载失效。与 C05-A 共享联动场景并分列判据。 |
+| C07-A | [Config-018 · C07](../../../../auto-os-config/docs/plans/archive/018-m3-settings-persistence-and-pty.md) | 真实配置服务、双根和多 Store 隔离、备份与主写故障、断服、系统生效与重启持久化，验终端尺寸、缺库、关闭和重建。 |
+| B08-A | [Term-030 · B08](../../../../auto-term/docs/plans/archived/030-m3-shared-linux-pty.md) | 同版 x86-64 libautoterm_core.so 核加载路径、哈希与 22 个导出，跑 linux_pty、pty_lifecycle、autoterm-engine-ffi-tests，AutoTerm 与 Config 实开 PTY、交互、断连、缺库拒绝、回收，父进程核 exit 37。 |
+| B09-A | [UI-286 · B09](../../../../auto-ui/docs/plans/archive/286-m3-graphics-media-devices.md) | UI-261 核 COSMIC 两档缩放下的真实指针命中与焦点，OS-102 核 Wayland 独立窗及 RQ 的设备与软件回退标识、缩放输入、视频和音频设备、libmpv 实际装载、暂停恢复与退出。缺设备须列明。 |
 
 记录来源提交、工具和包、系统/架构、预期、实际、失败重放及负责人。移交时状态为待核，已有同版证据核实后可复用。原始分母、排除依据和未执行项单列。缺件、零执行、其他架构通过均不能抵扣。
 
@@ -101,7 +101,7 @@ T-02 在 D06 冻结介质上空盘安装重放，T-03 按更新、两类回退�
 - [x] T-03 · work · 接 T-02，执行更新、故障和回退重验。 V-02、03，AC-02、03。（2026-12-23，见 §9）
 - [x] T-04 · work · 接 T-03 和 §4 现场条件，复核键全集并交 1419。 V-04，AC-03。（2026-12-23，见 §9）
 - [x] T-05 · review · 接全部 work，独立核 §7，记录于 `docs/reviews/plan-109.md`。AC-04。
-- [ ] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-109.md`，更新排期引用，归档和守卫清理。AC-05。
+- [x] T-06 · merge · 接 T-05，在冻结提交验证并交 `docs/reports/plan-109.md`，更新排期引用，归档和守卫清理。AC-05。（2026-12-23，见 §9；`auto-lang` 排期文件按裁定留待 PLAN-1419 统一更新）
 
 ## 9. 复审记录
 
@@ -111,13 +111,13 @@ T-02 在 D06 冻结介质上空盘安装重放，T-03 按更新、两类回退�
 
 ### 2026-12-21 · stage: new · PLAN-109 · revision: 2 · outcome: pass（仅分工修订） · next: work（T-01）
 
-用户确认两台主机、四种系统与架构组合。原计划 r1 文本 SHA-256 为 `87454d61b07e8919882f45d324f21799f96dc90ea72d8af29784ba9ce60fb72c`。本次仅修订计划，未新增验证通过项。此前排期和等待条件保留作历史，当前按 §§4、6～8 及 [分平台交接表](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 执行。
+用户确认两台主机、四种系统与架构组合。原计划 r1 文本 SHA-256 为 `87454d61b07e8919882f45d324f21799f96dc90ea72d8af29784ba9ce60fb72c`。本次仅修订计划，未新增验证通过项。此前排期和等待条件保留作历史，当前按 §§4、6～8 及 [分平台交接表](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#handoff) 执行。
 
 接收 D05-A、C03-A、C04-A、C05-A、C06-A、C07-A、B08-A、B09-A。保留原有验证和未决项，按本版分工完成目标环境的实测或签收核对。
 
 采用版本、工具或场景变化时，原证据仅供对照，补验受影响项。本次修订不扩大执行、发布或环境操作授权。
 
-**2026-12-22 · [排期同步](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md)**　Win 接 OS-108 正式冻结清单后与 1418 并行，双方向 1419 交同版结果。OS-106、107 已归档。非首发 89 行在 M8 完成后处理。保留 x86-64 安装、平台与回退门槛，ARM64 来宾单交 OS-111。 本次未执行，既有验收要求与进度不变。
+**2026-12-22 · [排期同步](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md)**　Win 接 OS-108 正式冻结清单后与 1418 并行，双方向 1419 交同版结果。OS-106、107 已归档。非首发 89 行在 M8 完成后处理。保留 x86-64 安装、平台与回退门槛，ARM64 来宾单交 OS-111。 本次未执行，既有验收要求与进度不变。
 
 ### 2026-12-23 · stage: work · PLAN-109 r2 · T-01 前置核对（V-01）
 
@@ -187,8 +187,8 @@ T-02 在 D06 冻结介质上空盘安装重放，T-03 按更新、两类回退�
 - **交接项补做 · C04-A（2026-12-23，同一台机、同一候选；`c04-*.png`，夹具 `~/c04test`）**。①**符号链接删除保护通过**：选中 `dst/link-a`（指向 `../a.txt`）→ 行末菜单「删除」→ 确认对话框「确认删除项目？」→「确认删除」；事后仅链接消失，`a.txt`（`cca1ffcb…`）与 `dst/a.txt`（`7e4fa2eb…`）摘要不变。②**同名拒绝通过**：复制 `a.txt`，进入已有同名文件的 `dst` 粘贴 → 提示「已存在同名项目: a.txt」，未覆盖、未弹覆盖询问，`dst/a.txt` 摘要不变。③对照：粘贴到空目录成功（`empty dir/a.txt` = `cca1ffcb…`），空目录显示「此目录为空」。④**关窗清退通过**：点关闭后 `autonix-explorer` 进程退出，重新启动为新进程（pid 变化）。⑤**发现**：以 `ui-desktop --launch-installed explorer -- --cwd <目录>` 启动时，参数已传入（进程命令行含 `--cwd /home/j02test/c04test/dst`），但窗口落在 `home/j02test` 而非指定目录（`c04-42.png`），记 `OS109-EXPLORER-CWD-IGNORED`。⑥观察：仅选中 1 项时状态栏显示「3 项已选 · 22 B」（含已删除的链接），计数口径可疑（`OS109-OBS` ⑤）。取证工具注记：VNC 跨命令重连会丢点击，双击、行末菜单须在同一连接内完成；窗口未最大化时行末「…」列在可视区外。**C04-A 仍未执行**：205 项逐个比对、重命名、受控下载与缺 `AUTO_GET_DAEMON`、指定目录移交（受 ⑤ 影响）、拒写的其他形态。
 
 - **T-06 续 · C07-A 首败修复与重冻（2026-12-23，用户裁定：立计划修复、继续补做、排期文件暂不动、暂不推送）**。
-  - **修复**（auto-os-config [PLAN-020](../../../auto-os-config/docs/plans/020-fresh-user-config-defaults.md)，`36ca54f` + `a94390e`，独立复审两次 pass with notes）。首败实为两层：①空白安装的用户没有 `config.at`，后端 `GET /api/config/*` 404；②原生轨设置应用的 `http.put` **不带 `Content-Type`**，后端 axum `Json` 以 415 拒绝（r04 装机复验时用 `strace` 抓到，`c07a/r05-strace-put.txt` 留有 r05 上的同形请求与 200 响应）。修法都在后端：五个单文件模块内嵌空体默认模板，缺文件时回落、`meta.default` 标明、首次保存建父目录；带体端点改用不要求 `Content-Type` 的 `AnyJson` 提取器。前端未改。
-  - **重冻 D06 → `d06-r05`**。后端以 OS-108 同一交叉环境重构建（Zig 0.15.1、`x86_64-linux-gnu.2.42`、sysroot `plan-153/sysroot-openssl`；auto-lang `e8fbe95a9e`），ELF `770aeabb…` → `4f3eb662…`。包 `os108-d06-r05.tar.zst`（139,063,520 B，`5d9f8343…`）相对 r03 **只有后端一个文件不同**，索引 `bbbede5c…`，35 载荷/12 菜单/2 自启动不变。中途的 r04（`42582d2`，只含第①层修复）装机复验仍 `Save failed`，据此才抓到第②层，r04 不是候选。发行仓 `936e5b7b…`（main，`42582d2` 之上），WSL 门禁全过（check-config、test-config、16 项 test-m35-release、flake check，锁仍 `aef717f9…`）；ISO `3f950260…` 4,426,297,344 B。冻结记录 [plan-109-freeze.json](../reports/plan-109-freeze.json)，门禁 `scripts/check_d06_candidate.py` **rc=0**（stage/pack/iso/distro/rollback，`c07a/r05-gate.txt`）。r04 的包、ISO、发行仓提交保留为过程材料。
+  - **修复**（auto-os-config [PLAN-020](../../../../auto-os-config/docs/plans/020-fresh-user-config-defaults.md)，`36ca54f` + `a94390e`，独立复审两次 pass with notes）。首败实为两层：①空白安装的用户没有 `config.at`，后端 `GET /api/config/*` 404；②原生轨设置应用的 `http.put` **不带 `Content-Type`**，后端 axum `Json` 以 415 拒绝（r04 装机复验时用 `strace` 抓到，`c07a/r05-strace-put.txt` 留有 r05 上的同形请求与 200 响应）。修法都在后端：五个单文件模块内嵌空体默认模板，缺文件时回落、`meta.default` 标明、首次保存建父目录；带体端点改用不要求 `Content-Type` 的 `AnyJson` 提取器。前端未改。
+  - **重冻 D06 → `d06-r05`**。后端以 OS-108 同一交叉环境重构建（Zig 0.15.1、`x86_64-linux-gnu.2.42`、sysroot `plan-153/sysroot-openssl`；auto-lang `e8fbe95a9e`），ELF `770aeabb…` → `4f3eb662…`。包 `os108-d06-r05.tar.zst`（139,063,520 B，`5d9f8343…`）相对 r03 **只有后端一个文件不同**，索引 `bbbede5c…`，35 载荷/12 菜单/2 自启动不变。中途的 r04（`42582d2`，只含第①层修复）装机复验仍 `Save failed`，据此才抓到第②层，r04 不是候选。发行仓 `936e5b7b…`（main，`42582d2` 之上），WSL 门禁全过（check-config、test-config、16 项 test-m35-release、flake check，锁仍 `aef717f9…`）；ISO `3f950260…` 4,426,297,344 B。冻结记录 [plan-109-freeze.json](../../reports/plan-109-freeze.json)，门禁 `scripts/check_d06_candidate.py` **rc=0**（stage/pack/iso/distro/rollback，`c07a/r05-gate.txt`）。r04 的包、ISO、发行仓提交保留为过程材料。
   - **同版空盘安装**（新 VM `vm/PLAN-109-R05/`，另一块 61 GiB 空盘，VNC 5993）：Live 自动开安装器，Erase `/dev/sda` → `All done.`（06:59:32Z 起，07:12:59Z 轮询见到，≤ 807 s）；断介质冷启进 Greeter，账户 `j02 r05`，系统 `d6x0bcax…`，安装态身份 **36/36** 与 r05 stage 逐文件相等（`c07a/r05-probe-identity.txt`），后端为 r05 ELF，锁 `aef717f9…`。
   - **C07-A 重验**。全新用户（`~/.config/autoos` 不存在）：五模块 GET 均 200 且 `meta.default: true`，四个集合 200 `[]`，GET 不落文件；设置应用打开正常，点「浅色」**不再 `Save failed`**，`apps/desktop/config.at` 连同父目录建立（`c07a-r05-02.png`、`c07a/r05-save-1.txt`）；切到 Dock 页选「顶部」，新字段合并进文件、原字段保留、`.bak` 生成；关闭重开、**重启**（boot id `b17b889e…`）后文件与接口读回一致（`c07a/r05-reboot.txt`）；非法值仍 400。
   - **重验中发现的新缺陷（开放）**：重开或重启后，设置界面主题按钮高亮仍是「深色」，与已保存的 `dark_theme : "false"` 不一致（`c07a-r05-08.png`、`c07a-r05-10.png`）；文件里布尔被写成字符串 `"false"`。记 `OS109-CONFIG-THEME-READBACK`。另：AutoTerm 页控件重叠、「New Session」点击无可见会话（Config 内 PTY 仍待验，`OS109-OBS` ⑥）。
@@ -208,9 +208,16 @@ T-02 在 D06 冻结介质上空盘安装重放，T-03 按更新、两类回退�
 
 - **交接项补做 · 第八批（2026-12-23，`d06-r05` 安装机）**。**C03-A 的两窗冲突拒写未验成（附观察）**：先后经安装菜单开两个 Notes 独立窗，准备让两窗装着同一修订再先后保存。实测第一个窗点「New note」后内容区没有出现笔记条目和编辑区（空白），在其上键入的文字也看不到；第二个窗（缩小后）正常显示该笔记为「Saved」。数据库侧第一个窗的点击是生效的（`requests` 依次有 `ui-new-3`、`ui-new-4`，建出 `n-2`、`n-3`），即**输入被处理但界面没有跟上**；第一个窗也拖不动。因为看不到编辑区，冲突场景没有做成，仍待验。证据 `c03-conf-01..11.png`、`c07a/c03-two-windows.txt`。观察记入 `OS109-OBS` ⑬。
 
-next: T-06 挂起——交付报告记「归档挂起」，待 C07-A 修复/重冻/同版重验及 §10 裁定后归档。
+### 2026-12-23 · stage: merge · PLAN-109 r2 · T-06 · 用户裁定、归档复审与守卫清理（AC-05）
+
+- **用户具名裁定（2026-12-23）**：① `OS109-CONFIG-THEME-READBACK` 与 `OS109-CONFIG-SYSTEM-INFO-EMPTY` 维持开放记债，不在 OS-109 重出 `d06-r06`，具名转交 PLAN-1419 联签阶段裁定（原阻塞首败 `OS109-CONFIG-FRESH-USER-NO-DEFAULTS` 已于 `d06-r05` 闭环）；② 本机不可测项（B08-A 三套 PTY 测试套、AV 开发配置、B09-A 视频设备与 `libmpv`）与契约/缺陷阻断项（`OS109-EXPLORER-CWD-IGNORED`、`OS109-LAUNCHER-LIST-IGNORES-PACKAGES-ROOT`、`OS109-SECOND-ACTIVATION-NEW-INSTANCE`）具名转交 PLAN-1419；③ 其余本机待验/受阻项（Notes 两窗冲突拒写及 `OS109-OBS` ⑬ 阻断、Notes 附件/写失败重试/服务缺失恢复；C06-A 迟到回执/拒绝不入历史/双用户重登/卸载失效；C07-A 双根多 Store 隔离/备份与主写故障/系统生效其余子项与 Config 内 PTY；Explorer RQ 窗内业务；AutoTerm 缺库拒绝）停止在 OS-109 补批并具名转交 PLAN-1419，均保持未验/受阻，不记通过；④ `auto-lang` 侧排期文件暂不改动，留待 PLAN-1419 统一更新；本轮归档提交留本地，暂不 push。
+- **报告与债务**：刷新 `docs/reports/plan-109.md` 对齐 `d06-r05`、八批补做与用户裁定（消除旧 `d06-r03` / 首败开放残留表述）；`docs/plans/DEBTS.md` 中 `OS108-HANDOFF-OS109-OPEN-ITEMS` 关闭并归口 `OS109-HANDOFF-OPEN-ITEMS`，所有 `OS109-*` 债务链接更新至 `archive/109-m3-installed-system-acceptance.md`。
+- **AC-05 归档复审**：见 `docs/reviews/plan-109.md` 文末「归档复审（AC-05）」，结论 **pass with notes（归档放行）**；`docs/reports/plan-109-freeze.json` 与 `auto-os-distro/r05/d06-r05-freeze.json` SHA-256 一致（`9bc0fa22…`），`scripts/check_d06_candidate.py` 清理前后均 `rc=0`。
+- **VM 与材料清理**：清理前实查 `vmrun list` 发现 `PLAN-109-R05/Aunix-R05.vmx` 仍在运行，先执行 `vmrun stop ... soft`（`rc=0`）并复核仅余无关的 `AutoOS-COSMIC.vmx` 且无 `*.lck`；对 6 个待删目录逐个执行 `pwsh -NoProfile -File D:/autostack/wt-guard.ps1` 全 `clean`（`rc=0`）后删除 **9,528 文件 / 54,772,399,043 B（约 51.0 GiB）**（`vm/PLAN-109`、`vm/PLAN-109-R04`、`vm/PLAN-109-R05`、`auto-os-distro/iso/42582d2b…`、`auto-os-distro/r04`、`c07a`）。具名持有 **559 文件 / 5,335,529,280 B（约 5.0 GiB）**（`auto-os-distro/iso/936e5b7b…`、`auto-os-distro/r05`、`auto-os`、`tools`、`vm/shots`）待 PLAN-1418 / PLAN-1419 签收后释放。
+- **专树与分支**：`D:/autostack/.wt/os-109` 不存在；已合并分支 `codex/os-109`（`fc7c510`）已 `git branch -d` 删除。
+- **终态**：`status: archived`；移入 `docs/plans/archive/109-m3-installed-system-acceptance.md`。
 
 ## 10. 待澄清事项
 
-- ~~由发行负责人在执行前确认隔离虚拟机、空白盘与可恢复快照。~~ 2026-12-23 已落实：专用 VM `plan-109/vm/PLAN-109/`（新建 61 GiB 空盘，快照 `g0-installed`、`g0-baseline-before-u01`）与一次性 F01 VM；未触碰用户既有 VM 与盘。
-- **待用户裁定**：①C07-A 首败 `OS109-CONFIG-FRESH-USER-NO-DEFAULTS` 的修复归属与是否触发 D06 重冻（按 §7，修复前本案不归档）；②`OS109-HANDOFF-OPEN-ITEMS` 中未执行项是由本案继续补做，还是由 1419 具名范围裁定；③auto-lang 排期文件的更新时机（当前有他人未提交修改）。
+- ~~由发行负责人在执行前确认隔离虚拟机、空白盘与可恢复快照。~~ 2026-12-23 已落实：专用 VM `plan-109/vm/PLAN-109/`（新建 61 GiB 空盘，快照 `g0-installed`、`g0-baseline-before-u01`）与一次性 F01 VM；未触碰用户既有 VM 与盘（归档收尾已软关机并按守卫清理）。
+- ~~待用户裁定：①C07-A 首败 `OS109-CONFIG-FRESH-USER-NO-DEFAULTS` 的修复归属与是否触发 D06 重冻；②`OS109-HANDOFF-OPEN-ITEMS` 中未执行项是由本案继续补做，还是由 1419 具名范围裁定；③auto-lang 排期文件的更新时机。~~ 2026-12-23 已全部裁定闭合：①已由 `auto-os-config` PLAN-020 修复并重冻 `d06-r05`、同版空盘重验闭环，新发现的主题复读与系统信息空值记债转交 1419、不出 `r06`；②全部本机不可测、契约/缺陷阻断与其余待验/受阻项停止补批并具名转交 PLAN-1419（见 `OS109-HANDOFF-OPEN-ITEMS`）；③`auto-lang` 排期文件暂不改动，留待 PLAN-1419 统一更新。

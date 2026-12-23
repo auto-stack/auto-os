@@ -40,7 +40,7 @@
 | AC-01 · 前置与依赖核对 | 通过：十仓源提交、`apps.manifest` 28 产品、D04 回退输入 22 项 |
 | AC-02 · 两代构建、包装、安装态身份与两条流程 | 通过：空盘重装后身份 36/36、12 格 rc=0、六款两模式存活、RQ 回位、流程 1/2 完成 |
 | AC-03 · 冻结门禁与反控 | 通过：rc=0、10/10、两代记录混用被拒 |
-| AC-04 · 交接 J01/OS-109 | 通过（附注记）：同一冻结记录分别交 [PLAN-1418](../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md) 与 [OS-109](../plans/109-m3-installed-system-acceptance.md) |
+| AC-04 · 交接 J01/OS-109 | 通过（附注记）：同一冻结记录分别交 [PLAN-1418](../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md) 与 [OS-109](../plans/archive/109-m3-installed-system-acceptance.md) |
 | AC-05 · 报告、归档、清理 | 通过：报告、归档、专树守卫清理与材料对账完成；Explorer 提交按裁定不并入主线 |
 
 ## 首败与观察

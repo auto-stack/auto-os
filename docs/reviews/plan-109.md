@@ -126,3 +126,45 @@ curl http://127.0.0.1:17701/api/config/desktop → http=404
 ## 结论
 
 **blocked。** 依据 auto-plan-review 判表：不存在可判 `pass` 的条件——§7 明文要求「首败需具名修复和重验」且「独立复审确认无漏项后方可归档或签收」，而 C07-A 首败（`OS109-CONFIG-FRESH-USER-NO-DEFAULTS`）未修复，本复审在装机上实测其仍复现（`/api/config/desktop` 404）；下一步（归档/联签）取决于 **auto-os-config 的具名修复与可能的 D06 重冻**及用户对未执行项的裁定（§10 ①②），属「后续步骤依赖具名责任方/用户决策」的情形，故判 `blocked` 而非 `needs_fix`（本案 auto-os 侧工作本身无可本仓修复的缺陷；F-2～F-5 均为记录口径注记）。已验部分的质量陈述：11 个安装/恢复键在 `d06-r03` 上的证据全部可复算并经本复审独立重算（门禁 rc=0、时间戳/摘要逐项复核、装机只读回读全命中）；已验应用业务键证据成立；诚实性审计通过——未执行项与首败无一被充作通过。修复 + 重冻 + 同版重验 C07-A（或 1419 具名裁定范围）完成前，T-06 保持挂起；届时本计划可径行归档复审（AC-05），无需重新走本 T-05 的全部实测——仅需复核新候选身份、C07-A 重验证据与门禁。
+
+---
+
+## 归档复审（AC-05，2026-12-23 · `d06-r05` 与范围裁定闭合）
+
+复审对象：`d06-r05` 冻结记录（`docs/reports/plan-109-freeze.json`）、C07-A 修复与同版重验、第二至八批补做收据、2026-12-23 用户具名范围裁定、刷新的交付报告 `docs/reports/plan-109.md` 及守卫清理结果。原 T-05 `blocked` 记录完整保留作历史依据。
+
+### 1. F-1（`OS109-CONFIG-FRESH-USER-NO-DEFAULTS`）闭环核验
+
+- **修复提交**：`auto-os-config` PLAN-020（`36ca54f` 缺文件回落默认模板 + `a94390e` 不要求 `Content-Type` / `8ddd4d0` 复审收尾；当前 HEAD `efda71e` 交接注记）。发行仓 `auto-os-distro` HEAD `936e5b7b3d06ae8a3b53a287fc6b273a8e1b9a77`（`r05`，干净）。
+- **冻结身份一致**：`docs/reports/plan-109-freeze.json` 与 `D:/autostack/plan-artifacts/plan-109/auto-os-distro/r05/d06-r05-freeze.json` 实算 SHA-256 同为 `9bc0fa22193648f87f1c5117815795b5092bd807114ddc352898bea338f55c16`；相对 `d06-r03` 仅更换 `payload/libexec/autoos/bin/auto-os-config-back-server`（`770aeabb…` → `4f3eb662…`）。
+- **门禁复跑（清理前与清理后各一次）**：
+  ```
+  python -B scripts/check_d06_candidate.py docs/reports/plan-109-freeze.json \
+    --stage D:/autostack/plan-artifacts/plan-109/auto-os-distro/r05/d06-pack/stage \
+    --iso D:/autostack/plan-artifacts/plan-109/auto-os-distro/iso/936e5b7b3d06ae8a3b53a287fc6b273a8e1b9a77/aunix-26.05-x86_64-linux.iso \
+    --pack D:/autostack/plan-artifacts/plan-109/auto-os-distro/r05/d06-pack/os108-d06-r05.tar.zst \
+    --distro D:/autostack/auto-os-distro \
+    --rollback D:/autostack/plan-artifacts/plan-106
+  → rollback: 22 D04 inputs match SHA256SUMS
+  → {"apps": 6, "candidate": "d06-r05", "checked": ["stage", "pack", "iso", "distro", "rollback"],
+      "generation": "D06", "index_sha256": "bbbede5c0438f08bf8a4363a260bd2b4491126478793b3fcd70ff8792776db50", "payload_files": 35}
+  → rc=0（清理前、清理后均通过）
+  ```
+- **重验回读**：`auto-os/c07a/r05-probe-identity.txt` 示 `identity 36/36 match`（尾行 `rc=1` 与 F-5 同源，系远程末尾命令退出码）；`r05-save-1.txt` 实证 `apps/desktop/config.at` 首次保存连父目录建立、`dock_position : "top"` 合并保存与 `.bak` 生成、HTTP 接口回读一致；`r05-reboot.txt` 实证重启（boot id `b17b889e-b7eb-4210-8d64-003121afadc7`）后文件与接口一致。原阻塞项 `OS109-CONFIG-FRESH-USER-NO-DEFAULTS` 闭环成立。
+
+### 2. 诚实性与范围裁定核验
+
+- 按 2026-12-23 用户具名裁定：① `OS109-CONFIG-THEME-READBACK` 与 `OS109-CONFIG-SYSTEM-INFO-EMPTY` 维持开放记债，不出 `d06-r06`，转交 PLAN-1419 裁定；② 本机不可测（B08-A PTY 测试套、AV 开发配置、B09-A 视频与 `libmpv`）与契约/缺陷阻断（`OS109-EXPLORER-CWD-IGNORED`、`OS109-LAUNCHER-LIST-IGNORES-PACKAGES-ROOT`、`OS109-SECOND-ACTIVATION-NEW-INSTANCE`）具名转交 PLAN-1419；③ 其余未执行/受阻项（含第八批 `OS109-OBS` ⑬ 阻断的 Notes 两窗冲突拒写、附件/写失败重试/服务缺失恢复、C06-A 迟到回执/拒绝不入历史/双用户重登/卸载失效、C07-A 其余子项与 Config 内 PTY、Explorer RQ 窗内业务、AutoTerm 缺库拒绝）停止补批并具名转交 PLAN-1419。
+- 核对 `docs/reports/plan-109.md`、`docs/plans/DEBTS.md`（`OS108-HANDOFF-OS109-OPEN-ITEMS` closed 归口、`OS109-HANDOFF-OPEN-ITEMS` 完整列账）与计划 §9：所有旧的 `d06-r03` / 首败开放 / 挂起残留表述已清除，无任何未验或受阻项被写成通过。
+- `auto-lang` 侧排期文件（`v06-m3-m35-execution.md`、`1418-m3-language-candidate-acceptance.md`）按裁定未改动，留待 PLAN-1419 统一更新；本轮提交留本地，未推送。
+
+### 3. 清理与守卫核验
+
+- **运行中 VM 处置**：清理前实查 `vmrun list` 发现 `PLAN-109-R05/Aunix-R05.vmx` 仍在运行，已先执行 `vmrun stop ... soft`（`rc=0`），复查 `vmrun list` 仅余无关的 `E:\AutoOS\vms\PLAN-001\AutoOS-COSMIC.vmx` 且无 `*.lck` 目录后才开始删除。
+- **reparse point 守卫**：对 6 个待删目录（`vm/PLAN-109`、`vm/PLAN-109-R04`、`vm/PLAN-109-R05`、`auto-os-distro/iso/42582d2b…`、`auto-os-distro/r04`、`c07a`）逐个执行 `pwsh -NoProfile -File D:/autostack/wt-guard.ps1`，全部 `clean`（`rc=0`）。
+- **释放与持有**：删除 9,528 文件 / 54,772,399,043 B（约 51.0 GiB）；具名持有 559 文件 / 5,335,529,280 B（约 5.0 GiB：`auto-os-distro/iso/936e5b7b…`、`auto-os-distro/r05`、`auto-os`、`tools`、`vm/shots`）供 PLAN-1418 / PLAN-1419 核验，清理后门禁复跑 `rc=0`。
+- **专树与分支**：`D:/autostack/.wt/os-109` 不存在；已合并分支 `codex/os-109`（`fc7c510`）已安全删除（`git branch -d`）。
+
+### 4. 归档复审结论
+
+**pass with notes（归档放行）。** T-05 的 `blocked` 判定已由 `d06-r05` 闭环修复与 2026-12-23 用户具名范围裁定解除；AC-01～AC-05 均满足。注记：`OS109-CONFIG-THEME-READBACK`、`OS109-CONFIG-SYSTEM-INFO-EMPTY`、`OS109-RQ-EXPAND-CLOSES-WINDOW`、`OS109-BARE-ROLLBACK-HOSTNAME`、`OS109-OBS` ①–⑬ 及 `OS109-HANDOFF-OPEN-ITEMS` 保持开放并完整移交 PLAN-1419。

@@ -38,7 +38,7 @@ Git、NixOS、离线包索引、ELF、SHA-256、启动和恢复项。Windows 侧
 
 [OS-098](archive/098-m3-release-scope-freeze.md) 固定五款首发，Counter 是平台样本。C08～10 只在采用决定同步到 C01 及候选后进入分母。S5b 的其他产品不自动进入 D06。
 
-**前置和交接。** 接 D02、D03、[OS-106 · D04](../../../../auto-os/docs/plans/archive/106-m3-first-integrated-image.md)、[D05](../../../../auto-man/docs/plans/archived/007-install-app-and-featurepack.md)、B06～09、A09 的采用版本及 C02 安装机八格、C03～07 和 D05 的 Spark 交付。先验候选的安装业务，齐备后冻结。交 [J01](../../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md) 和 [OS-109 · J02](../../../../auto-os/docs/plans/109-m3-installed-system-acceptance.md) 并行。
+**前置和交接。** 接 D02、D03、[OS-106 · D04](../../../../auto-os/docs/plans/archive/106-m3-first-integrated-image.md)、[D05](../../../../auto-man/docs/plans/archived/007-install-app-and-featurepack.md)、B06～09、A09 的采用版本及 C02 安装机八格、C03～07 和 D05 的 Spark 交付。先验候选的安装业务，齐备后冻结。交 [J01](../../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md) 和 [OS-109 · J02](109-m3-installed-system-acceptance.md) 并行。
 
 ## 5. 详细设计
 
@@ -230,7 +230,7 @@ T-01 预审来源，T-02 在 D04 基础上装配待冻结候选，先验证下�
 | 源提交（十仓） | auto-os `2170bb77…`、auto-ui `9263a5d1…`、auto-lang `6766cd82…`、auto-web `41f490cd…`、auto-down `48cd962f…`、auto-explorer `b88dcdd1…`、auto-get `0b49579e…`、auto-term `485e7fa3…`、auto-launcher `1e379d9d…`、auto-os-config `d5523a69…`（全值见 freeze `sources`） |
 | 旧代 D04（回退输入） | 提交 `84f0adde0cc4a585a8ee2c85936989a094289488`；ISO 4,304,627,712 B `b0549a80…`；包 `os106-d04-r01.tar.zst` 94,589,853 B `c0ae7ebd…`；索引 `d04.json` `1a1e7039…`；宿主 `6aa42b62…`；回退清单 `hold/SHA256SUMS` 23 行（自指行外 22 项；4 项必需：ISO、包、`d04.json`、`manifest.json`），门禁实测 22 项全符 |
 
-- **交接**　同一份冻结记录（同一 `freeze.json`、同一哈希集合、同一候选标识 `d06-r02`）分别交 **J01 · [PLAN-1418](../../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md)**（Windows 与 Aunix x64 语言候选签收）与 **J02 · [OS-109](../109-m3-installed-system-acceptance.md)**（空盘安装、系统更新与恢复验收）。两方均以该记录为硬输入独立比对；门禁已证 D04 ISO/宿主/提交混入 D06 记录均被拒（3 例），故意混用两代报告不得签收。接收方若只拿到部分输入，按冻结条目补齐后再比对；任何输入变化须按 §5 列影响集并重冻。
+- **交接**　同一份冻结记录（同一 `freeze.json`、同一哈希集合、同一候选标识 `d06-r02`）分别交 **J01 · [PLAN-1418](../../../../auto-lang/docs/plans/1418-m3-language-candidate-acceptance.md)**（Windows 与 Aunix x64 语言候选签收）与 **J02 · [OS-109](109-m3-installed-system-acceptance.md)**（空盘安装、系统更新与恢复验收）。两方均以该记录为硬输入独立比对；门禁已证 D04 ISO/宿主/提交混入 D06 记录均被拒（3 例），故意混用两代报告不得签收。接收方若只拿到部分输入，按冻结条目补齐后再比对；任何输入变化须按 §5 列影响集并重冻。
 - **V-04 结论**　同一候选及哈希集合已分别交两条签收线，混用两代记录被门禁拒绝。
 
 ### 2026-12-22 · stage: review · PLAN-108 r2 · T-05 · 独立复审（AC-04）

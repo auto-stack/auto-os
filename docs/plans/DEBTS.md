@@ -614,16 +614,17 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **归属** `auto-explorer`（文件关联/指定目录移交）与交接项 C05-A，关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §6 与 T-01 上游差额 ①。候选 `d06-r02`，Explorer 包源 `90b67024…`（`auto-explorer@b88dcdd`）、Term 包源 `629ffe73…`（`auto-term@485e7fa`）。
 - **复现** 安装机 `r02`：Explorer 独立窗可开并列出主目录；`auto-explorer@b88dcdd` 源码无终端关联/指定目录移交实现，Launcher 安装目录（6 项）与 `ui-desktop --launch-installed` 均只拉起单应用，无法从 Explorer 向 AutoTerm 传中文/空格目录，C05-A 的 `pwd`/`stty`/`proof.txt`/exit 37 链条在本候选无路径可测。
 - **关闭条件** Explorer 提供"在终端打开/指定目录移交"并在安装机经真实关联传中文与空格目录，复核 `pwd`/`stty`/写入 `proof.txt`/Explorer 读回/中断/退出 37/缺库/重开与回收（C05-A）。
-- **关闭记录（2026-12-22，候选 `d06-r03`）** Explorer `dc4605ad…` 右键菜单「在终端打开」经 `ui-desktop --launch-installed term … -- --cwd <dir>` 传目录，AutoTerm `e9f63d0e…` 的默认 shell 分支尊重 `--cwd`；r03 安装机上普通用户从 Launcher 启动 Explorer，在 `/home/d06test/测试 目录` 打开 AutoTerm，`pwd` 与 `cat proof.txt` 结果正确（计划 §9 Phase 2）。C05-A 其余项（`stty`、中断、退出 37、缺库、重开与回收）仍归 [OS-109](109-m3-installed-system-acceptance.md)。Explorer 主线并入一事见 `OS108-EXPLORER-A2R-EMITTER-GAPS`。
+- **关闭记录（2026-12-22，候选 `d06-r03`）** Explorer `dc4605ad…` 右键菜单「在终端打开」经 `ui-desktop --launch-installed term … -- --cwd <dir>` 传目录，AutoTerm `e9f63d0e…` 的默认 shell 分支尊重 `--cwd`；r03 安装机上普通用户从 Launcher 启动 Explorer，在 `/home/d06test/测试 目录` 打开 AutoTerm，`pwd` 与 `cat proof.txt` 结果正确（计划 §9 Phase 2）。C05-A 其余项（`stty`、中断、退出 37、缺库、重开与回收）仍归 [OS-109](archive/109-m3-installed-system-acceptance.md)。Explorer 主线并入一事见 `OS108-EXPLORER-A2R-EMITTER-GAPS`。
 
 <a id="os108-handoff-os109-open-items"></a>
 
-## OS108-HANDOFF-OS109-OPEN-ITEMS · 集中验收交接项中用户级业务待 OS-109（open）
+## OS108-HANDOFF-OS109-OPEN-ITEMS · 集中验收交接项中用户级业务待 OS-109（closed 2026-12-23，未决项已归口 OS109-HANDOFF-OPEN-ITEMS 并具名转交 PLAN-1419）
 
-- **归属** [OS-109](109-m3-installed-system-acceptance.md)（J02）与交接项 D05-A/C04-A/C06-A/C07-A/B09-A，关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §6/§9 T-02。
+- **归属** [OS-109](archive/109-m3-installed-system-acceptance.md)（J02）与交接项 D05-A/C04-A/C06-A/C07-A/B09-A，关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §6/§9 T-02。
 - **现状** D06 冻结候选（Phase 2 后为 `d06-r03`）完成安装态身份/菜单/启动/RQ 回位/config 后端等候选身份验证与路线图 W4 两条退出流程；D05-A 的 profile 安装/更新/卸载基本路径已走通，但 V-05（关窗后任务继续、缺源重登对账）与 V-07（热键不变）未执行；C04-A 的文件关联/中文目录/205 项比对/冲突取消/下载与缺服务/目录移交、C06-A 的增删刷新/二次聚焦/迟到回执/双用户重登/卸载失效、C07-A 的双根隔离/故障/系统生效与重启持久化、B09-A 的 RQ 媒体窗/`libmpv` H3 闭包/Video 端到端均为 OS-109 待核，未在 OS-108 执行，不得记为通过。
 - **关闭条件** OS-109 按冻结记录 `docs/reports/plan-108-freeze.json`（候选 `d06-r03`）逐项签收，或由 OS-109 范围裁定并同步交接表。
-- **OS-109 签收进度（2026-12-23，同版 `d06-r03` 空盘重装）**　已核：D05-A V-04（profile 安装/更新/卸载）、V-05（分离任务后台完成、崩溃后 `interrupted` 与重试）、V-07（菜单与命令同入口，菜单集合不变）、V-08（宿主桥同一 `task_id`，只读主体与错 schema 拒绝）；C03-A 中文预编辑/取消/提交、保存、搜索命中与无命中、两窗口重开回读；C05-A 目录参数链（`pwd`/`stty`/写出文件/Ctrl-C/`exit 37`/无残留）；B09-A 的 Counter 两窗口真实指针命中。**仍开放**：C07-A 首败见 `OS109-CONFIG-FRESH-USER-NO-DEFAULTS`；C04-A 的 205 项比对、冲突取消、链接保护、下载与缺服务、目录移交；C06-A 的二次聚焦、迟到回执、双用户重登、卸载失效；C03-A 附件/冲突拒写/写失败重试；B09-A 缩放与媒体。逐项见 [OS-109](109-m3-installed-system-acceptance.md) §9 T-02。
+- **OS-109 签收进度（2026-12-23，同版 `d06-r03` 空盘重装）**　已核：D05-A V-04（profile 安装/更新/卸载）、V-05（分离任务后台完成、崩溃后 `interrupted` 与重试）、V-07（菜单与命令同入口，菜单集合不变）、V-08（宿主桥同一 `task_id`，只读主体与错 schema 拒绝）；C03-A 中文预编辑/取消/提交、保存、搜索命中与无命中、两窗口重开回读；C05-A 目录参数链（`pwd`/`stty`/写出文件/Ctrl-C/`exit 37`/无残留）；B09-A 的 Counter 两窗口真实指针命中。**仍开放**：C07-A 首败见 `OS109-CONFIG-FRESH-USER-NO-DEFAULTS`；C04-A 的 205 项比对、冲突取消、链接保护、下载与缺服务、目录移交；C06-A 的二次聚焦、迟到回执、双用户重登、卸载失效；C03-A 附件/冲突拒写/写失败重试；B09-A 缩放与媒体。逐项见 [OS-109](archive/109-m3-installed-system-acceptance.md) §9 T-02。
+- **关闭记录（2026-12-23，OS-109 归档）** OS-109 经 `d06-r05` 重冻复验与八批补做收口（C07-A 原首败已闭环；B09-A 两档缩放、C04-A 符号链接删除保护/同名拒绝/重命名/受控下载与缺下载服务/205 项逐个比对与自身嵌套拒绝、AutoTerm/Notes/Launcher/设置 RQ 窗业务均已实测通过）。按 2026-12-23 用户具名裁定，所有剩余未验、本机不可测、契约/缺陷阻断与新记债项统一归口 `OS109-HANDOFF-OPEN-ITEMS` 并具名转交 PLAN-1419（均保持未验/受阻/开放，未记通过）。
 
 <a id="os108-launcher-api-comment"></a>
 
@@ -665,7 +666,7 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 ## OS108-INSTALL-UI-STATIC-GUI · 软件管理图形界面仍是静态视图，点选安装/卸载未实现（open）
 
-- **归属** `auto-man` `crates/auto-man-install-ui`（Man-007 交付范围），关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §9 Phase 2 T-08 口径注记与 [OS-109](109-m3-installed-system-acceptance.md) D05-A。
+- **归属** `auto-man` `crates/auto-man-install-ui`（Man-007 交付范围），关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §9 Phase 2 T-08 口径注记与 [OS-109](archive/109-m3-installed-system-acceptance.md) D05-A。
 - **现状** D06 候选内的软件管理入口是命令行 `autonix-install`（桌面菜单「软件」以终端方式打开其 `catalog`）与 HTTP 宿主桥 `auto-install-ui-host`（`:17851`）。`apps/install-ui` 的界面只改按钮状态文本，不调用宿主桥，图形点选安装/更新/卸载未实现；路线图流程 2 在本候选由命令行 + 宿主桥完成。
 - **关闭条件** 图形界面接上宿主桥的 `plan/submit/run/tasks`，普通用户在安装机仅用鼠标完成安装、更新、卸载并看到任务终态；菜单入口改为该界面。
 
@@ -681,7 +682,7 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 ## OS109-CONFIG-FRESH-USER-NO-DEFAULTS · 空白安装的新用户没有设置模块的 `config.at`，设置应用读不到也存不了（closed 2026-12-23）
 
-- **归属** `auto-os-config`（Config-018 交付范围）与发行包 `auto-os-config` 的安装段，关联 [OS-109](109-m3-installed-system-acceptance.md) §9 T-02 首败、交接项 C07-A。
+- **归属** `auto-os-config`（Config-018 交付范围）与发行包 `auto-os-config` 的安装段，关联 [OS-109](archive/109-m3-installed-system-acceptance.md) §9 T-02 首败、交接项 C07-A。
 - **复现** `d06-r03` 空盘安装、普通用户首登后启动「系统设置」（`ui-desktop --launch-installed config`，两种窗口同）。后端 `auto-os-config-back-server`（autostart，`:17701`）`/api/health` 正常、`/api/modules` 列 9 模块；`GET /api/config/desktop|autoterm|ai-daemon|ai-client|auto-musk` 均返回 404 `could not read apps/desktop/config.at (/home/<user>/.config/autoos/apps/desktop/config.at): No such file or directory`（各自路径类推），集合模块返回 400 `is a collection, not a single file`。界面点「浅色」主题后面板变空并显示 `Save failed`。`~/.config/autoos/{apps,*.at}` 在空白安装中不存在，`share/autoos/packages/config` 不带默认 `config.at`。Config-018 的 V-01～04 在已有配置文件的开发机上通过，未覆盖新用户。
 - **影响** 普通用户在全新安装上无法通过设置应用读写任何模块（C07-A 的切页编辑、复读、恢复、持久化均无法开始）；应用未误报成功。
 - **关闭条件** 发行包为每个单文件模块提供默认 `config.at` 并在首读缺失时落盘（或后端以默认内容应答），集合模块有可读的空集合；在 D06 同版空盘安装机上以普通用户完成切页编辑、复读、重开与重启持久化后复核 C07-A。
@@ -691,23 +692,28 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 ## OS109-BARE-ROLLBACK-HOSTNAME · 裸 `nixos-rebuild switch --rollback` 在安装机上退出 1（open，低，沿 D02）
 
-- **归属** `auto-os-distro` 安装后 flake 的属性名（`nixosConfigurations.autoos` 对主机名 `nixos`），关联 [OS-109](109-m3-installed-system-acceptance.md) §9 T-03 R01、发行仓 Distro-002 同名技术债。
+- **归属** `auto-os-distro` 安装后 flake 的属性名（`nixosConfigurations.autoos` 对主机名 `nixos`），关联 [OS-109](archive/109-m3-installed-system-acceptance.md) §9 T-03 R01、发行仓 Distro-002 同名技术债。
 - **复现** D06 空盘安装机：`sudo nixos-rebuild switch --rollback` → rc=1，`flake 'path:/etc/nixos' does not provide attribute 'nixosConfigurations."nixos"…'`；加 `--flake /etc/nixos#autoos` rc=0。`INSTALL.zh-CN.txt` L39 已写显式参数。
 - **关闭条件** 安装器生成的 flake 同时暴露按主机名命名的属性（或安装说明/包装脚本固定带 `--flake …#autoos`），在安装机上裸命令 rc=0。
 
 <a id="os109-handoff-open-items"></a>
 
-## OS109-HANDOFF-OPEN-ITEMS · OS-109 本轮未执行的集中验收交接项（open）
+## OS109-HANDOFF-OPEN-ITEMS · OS-109 具名转交 PLAN-1419 的未验/受阻交接项（open，2026-12-23 用户裁定）
 
-- **归属** [OS-109](109-m3-installed-system-acceptance.md)（J02）与 1419；承接 `OS108-HANDOFF-OS109-OPEN-ITEMS` 的未核部分。
-- **现状** 2026-12-23 同版 `d06-r03` 空盘安装机上已完成的键见计划 §9；本轮**未执行**、保持待验：C04-A（Explorer 205 项逐个比对、同名取消、拒写、符号链接删除保护、受控下载与缺 `AUTO_GET_DAEMON`、指定目录移交、关窗重开与进程清退）；C06-A（二次激活聚焦、空目录与冲突 ID、迟到回执与拒绝不入历史、双用户根重登、卸载后刷新）；C03-A（附件读回、陈旧修订拒写、写失败重试、服务缺失恢复）；C07-A（除首败外的双根/多 Store 隔离、备份与主写故障、系统生效与重启持久化、Config 内 PTY；首败已由 auto-os-config PLAN-020 修复并在 `d06-r05` 重验，重验中新发现界面复读缺陷 `OS109-CONFIG-THEME-READBACK`，**已补做**：新用户保存、切页编辑、重开与重启后文件/接口复读）；B08-A（`linux_pty`/`pty_lifecycle`/`autoterm-engine-ffi-tests` 全套，仅核到同版 `libautoterm_core.so` 随包与 AutoTerm 实开 PTY）；B09-A（两档缩放、视频/音频设备、`libmpv`，仅核到 Counter 两窗口指针命中与键盘）；AV 开发配置运行（目标机无 SDK，须在开发配置机另做）；Explorer/Term/Launcher/设置的 RQ 窗业务；B09-A 的视频设备与 `libmpv`（安装机无可验对象）。**已补做**：B09-A 两档缩放（通过）；C04-A 的符号链接删除保护、同名拒绝、空目录粘贴对照、关窗清退、重命名、受控下载与缺下载服务（通过）；AutoTerm 的 RQ 窗业务（通过，含关窗后进程清退）；Explorer、Launcher、设置的 RQ 窗启动与清退（通过；Launcher 与设置的 RQ 窗业务（通过，各有观察）；Notes 的 RQ 窗业务（通过）；C04-A 的 205 项逐个比对与自身嵌套粘贴拒绝（通过，r05）；C06-A 的二次激活（实测为开新实例，见 `OS109-SECOND-ACTIVATION-NEW-INSTANCE`）。详见计划 §9。零执行项不得以其他通过项抵扣。
-- **关闭条件** 上述各项在 `d06-r03` 同版安装机（AV 格在开发配置机）有可复算证据，或由 1419 具名范围裁定并同步交接表。
+- **归属** [OS-109](archive/109-m3-installed-system-acceptance.md)（J02，已归档）与 PLAN-1419；承接 `OS108-HANDOFF-OS109-OPEN-ITEMS` 的全部未决部分。
+- **已通过范围（`d06-r03` 基线 + `d06-r05` 重冻复验 + 八批补做）** 11 个安装/恢复键（I01～05、U01、R01～03、F01～02）；D05-A V-04/05/07/08；C03-A 中文预编辑/取消/提交、保存、搜索、两窗重开及 Notes RQ 窗业务；C04-A 中文目录列出、「在终端打开」、符号链接删除保护、同名拒绝、空目录粘贴对照、关窗清退、重命名、受控下载与缺下载服务、205 项逐个比对与自身嵌套粘贴拒绝；C05-A 目录参数链与 AutoTerm RQ 窗业务；C06-A Launcher RQ 窗业务；C07-A 原首败已由 auto-os-config PLAN-020 修复并于 `d06-r05` 新空盘重验保存/切页/重开/重启持久化及 RQ 窗业务；B09-A Counter 两窗口指针命中/键盘与 200%/150% 两档缩放。
+- **转交 PLAN-1419 的未决项（按 2026-12-23 用户裁定停止在 OS-109 补批，全部保持未验/受阻，不得记为通过）**：
+  1. **本机不可测（无 SDK/工具链/视频设备/libmpv）**：B08-A 三套 PTY 测试套（`linux_pty`/`pty_lifecycle`/`autoterm-engine-ffi-tests`；安装机仅核同版 `libautoterm_core.so` 22 导出与 AutoTerm 实开 PTY，同版库复用口径，非测试套通过）；AV 开发配置运行；B09-A 视频设备与 `libmpv`。
+  2. **契约待确认或产品缺陷阻断**：Explorer `--cwd`（`OS109-EXPLORER-CWD-IGNORED`）；Launcher 空目录与重复 ID（`OS109-LAUNCHER-LIST-IGNORES-PACKAGES-ROOT`）；二次激活开新实例（`OS109-SECOND-ACTIVATION-NEW-INSTANCE`）。
+  3. **其余本机未执行或被现象阻断**：C03-A 的 Notes 两窗冲突拒写（受 `OS109-OBS` ⑬ 独立窗内容区空白阻断）、附件读回、写失败重试与服务缺失恢复；C06-A 的迟到回执、拒绝不入历史、双用户重登与卸载失效；C07-A 的双根/多 Store 隔离、备份与主写故障、系统生效其余子项与 Config 内 PTY（受 `OS109-OBS` ⑥ 控件重叠阻断）；C04-A 的 Explorer RQ 窗内业务；C05-A 的 AutoTerm 缺库拒绝。
+  - 另两项 `d06-r05` 重验暴露的新设置缺陷（`OS109-CONFIG-THEME-READBACK`、`OS109-CONFIG-SYSTEM-INFO-EMPTY`）按同日裁定不出 `d06-r06`，一并记债转交 PLAN-1419 裁定。
+- **关闭条件** 由 PLAN-1419 在联签阶段逐项处置（补验通过、缺陷修复后重验或出具具名范围例外），并同步交接表。
 
 <a id="os109-launcher-list-ignores-packages-root"></a>
 
 ## OS109-LAUNCHER-LIST-IGNORES-PACKAGES-ROOT · 启动器的应用清单不随 `--packages-root` 变化（open，待确认契约）
 
-- **归属** auto-launcher 清单来源与 `ui-desktop --launch-installed` 的 `--packages-root` 参数，关联 [OS-109](109-m3-installed-system-acceptance.md) §9 第七批；Launcher-005 V-01 的「空目录和重复 ID 有不同结果」。
+- **归属** auto-launcher 清单来源与 `ui-desktop --launch-installed` 的 `--packages-root` 参数，关联 [OS-109](archive/109-m3-installed-system-acceptance.md) §9 第七批；Launcher-005 V-01 的「空目录和重复 ID 有不同结果」。
 - **复现** `d06-r05` 安装机：`--packages-root` 指向只含启动器一个包的目录，启动器列表仍是完整已装清单；指向把 `counter` 复制成两份的目录，列表无变化也无重复项；指向空目录则启动被拒（`package 'launcher' not found`）。证据 `c06-empty-02.png`、`c06-dup-01.png`。
 - **关闭条件** 明确启动器清单的事实源（发行清单还是包目录）；若应以包目录为准则修复，若以发行清单为准则更正 Launcher-005 V-01 的验法，并在安装机上验出空目录与重复 ID 的不同结果。
 
@@ -715,15 +721,16 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 ## OS109-CONFIG-SYSTEM-INFO-EMPTY · 安装机上设置后端的系统信息全为空值（open）
 
-- **归属** auto-os-config 后端 `system_info_json()`（`auto-os-config-back`），关联 [OS-109](109-m3-installed-system-acceptance.md) §9 第六批；Config-018 C07 的系统信息项。
+- **归属** auto-os-config 后端 `system_info_json()`（`auto-os-config-back`），关联 [OS-109](archive/109-m3-installed-system-acceptance.md) §9 第六批；Config-018 C07 的系统信息项。
 - **复现** `d06-r05` 安装机、普通用户：`curl 127.0.0.1:17701/api/system-info` 返回 `os_version/kernel/hostname/cpu_name` 均 `n/a`、`cpu_cores: 0`、`memory_*: 0`、`disks: []`、`gpus: []`，只有 `os_name: linux` 与 `arch: x86_64` 有值；设置应用的 System Overview 页相应显示 `n/a`、`0 logical cores`、`0 / 0 MB free`。证据 `c07a/rq-lc-r05.txt`、`rqc-02.png`。
 - **关闭条件** 定位采集在 NixOS 最小安装环境下失效的原因（依赖的外部命令缺失或读取路径不同），改为不依赖外部命令或补齐运行时依赖，并在安装机复验有真实值。
+- **裁定（2026-12-23）** 维持开放记债，不在 OS-109 重出 `d06-r06`，具名转交 PLAN-1419 联签阶段裁定处置。
 
 <a id="os109-rq-expand-closes-window"></a>
 
 ## OS109-RQ-EXPAND-CLOSES-WINDOW · RQ 窗标题栏的展开按钮点了是关窗（open）
 
-- **归属** `auto-ui-tool rqhost`（auto-lang RQ 宿主）的窗饰按钮映射，关联 [OS-109](109-m3-installed-system-acceptance.md) §9 第五批。
+- **归属** `auto-ui-tool rqhost`（auto-lang RQ 宿主）的窗饰按钮映射，关联 [OS-109](archive/109-m3-installed-system-acceptance.md) §9 第五批。
 - **复现** `d06-r05` 安装机：启动 Notes RQ 窗（`autonix-notes-rq.desktop`），点标题栏右侧的展开（双向箭头）图标——窗口立即关闭，宿主日志为「末窗关闭——daemon 退出」，应用日志 `exit=HostLost`；单击与双击各复现一次。因此 RQ 窗目前无法最大化，只能拖边框放大。证据 `notes-rq-03.png`、`notes-rq-04.png`、`c07a/notes-rq-r05.txt`。
 - **关闭条件** 展开按钮执行最大化/还原；关窗（×）时应用以正常退出而非 `HostLost` 收尾。修复后在安装机对 Notes、文件管理器各复验一次。
 
@@ -731,15 +738,16 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 ## OS109-CONFIG-THEME-READBACK · 设置应用重开后主题高亮不反映已保存值（open）
 
-- **归属** auto-os-config 前端（`auto/src/front/desktop_store.at`/`desktop_page.at`），关联 [OS-109](109-m3-installed-system-acceptance.md) §9 C07-A 重验。
+- **归属** auto-os-config 前端（`auto/src/front/desktop_store.at`/`desktop_page.at`），关联 [OS-109](archive/109-m3-installed-system-acceptance.md) §9 C07-A 重验。
 - **复现** `d06-r05` 空盘安装、普通用户：设置 → 显示 → 点「浅色」（保存成功，`apps/desktop/config.at` 为 `dark_theme : "false"`、`theme_source : "manual"`），关闭重开或重启后再开：主题按钮仍高亮「深色」。代码走查：`Init` 用 `cfgField(.body,"dark_theme")` 判定，`"false"` 应得 light，实机不符，原因待定位；同文件里布尔被写成字符串 `"false"`，是否相关待查。证据 `c07a-r05-08.png`、`c07a-r05-10.png`、`c07a/r05-save-1.txt`。
 - **关闭条件** 定位并修复（或说明读取契约），修复后在同版安装机复验「保存 → 重开 → 高亮与文件一致」。
+- **裁定（2026-12-23）** 维持开放记债，不在 OS-109 重出 `d06-r06`，具名转交 PLAN-1419 联签阶段裁定处置。
 
 <a id="os109-second-activation"></a>
 
 ## OS109-SECOND-ACTIVATION-NEW-INSTANCE · 已运行的应用再次启动会开第二个实例（open，待确认契约）
 
-- **归属** auto-ui（`ui-desktop --launch-installed` 启动链）与各应用，关联 [OS-109](109-m3-installed-system-acceptance.md) 交接项 C06-A「二次激活聚焦」。
+- **归属** auto-ui（`ui-desktop --launch-installed` 启动链）与各应用，关联 [OS-109](archive/109-m3-installed-system-acceptance.md) 交接项 C06-A「二次激活聚焦」。
 - **现状** 2026-12-23 `d06-r05` 安装机：Counter、Launcher 各在运行中再次经同一路径启动，进程数 1 → 2，各开新窗，未聚焦已有窗口；Launcher 第二实例的 MCP 端口 9247 被占后回退 9248。安装菜单与 Dock 图标走同一启动链，用户视角即「点两次图标出两个窗口」。
 - **关闭条件** 确认契约：承诺单实例聚焦则修复后同版复验；不承诺则记录依据后关闭。
 
@@ -747,7 +755,7 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 ## OS109-EXPLORER-CWD-IGNORED · Explorer 独立窗忽略 `--cwd`（open，待确认契约）
 
-- **归属** auto-explorer（`packages/explorer`），关联 [OS-109](109-m3-installed-system-acceptance.md) §9 交接项补做。
+- **归属** auto-explorer（`packages/explorer`），关联 [OS-109](archive/109-m3-installed-system-acceptance.md) §9 交接项补做。
 - **现状** 2026-12-23 `d06-r03` 安装机：`ui-desktop --launch-installed explorer -- --cwd /home/j02test/c04test/dst` 启动的 `autonix-explorer` 命令行带该参数，窗口却落在 `home/j02test`（`c04-42.png`）。同版 Explorer→AutoTerm 的 `--cwd` 目录移交正常，故缺口限于 Explorer 自身对启动参数的处理；是否属承诺行为需 auto-explorer 侧确认契约。
 - **关闭条件** 确认契约：承诺则修复后在同版安装机复验指定目录打开并关闭；不承诺则记录依据后关闭。
 
@@ -755,7 +763,7 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 ## OS109-OBS · OS-109 安装机观察（open，观察）
 
-- **归属** `auto-os-distro` 安装器与 `auto-ui` 宿主窗口标题，关联 [OS-109](109-m3-installed-system-acceptance.md) §9 T-01/T-02。
+- **归属** `auto-os-distro` 安装器与 `auto-ui` 宿主窗口标题，关联 [OS-109](archive/109-m3-installed-system-acceptance.md) §9 T-01/T-02。
 - **现状** ①安装器 Unfree software 页显示 “Unfree software Loading failed.”，不影响 Next（Live 联网状态下同样出现）；②经 Launcher→Explorer 链拉起的 **Explorer** 窗口标题也显示「启动器」（`OS108-TERM-TITLE-LAUNCHER` 同源，范围含 Explorer）；③首登向导 Accessibility 页 Screen reader 开关显示为开，但目标态无 `orca` 进程（仅显示层可疑）；④200% 缩放下 1280×800 的 COSMIC 设置窗内容被裁切，Scale 下拉不可达（2026-12-23 B09-A 补做时发现，改 `outputs.ron` 并重登绕过）；⑤Explorer 仅选中 1 项时状态栏显示「3 项已选 · 22 B」（含已删除的符号链接），计数口径可疑（2026-12-23 C04-A 补做）；⑥设置应用 AutoTerm 页控件重叠（标签压在输入框上、按钮无可见文字），点「New Session」无可见会话（2026-12-23 r05 C07-A 重验）；⑦Explorer 列表不随外部文件变化刷新，F5 无效，须重进目录（2026-12-23 r05 C04-A 补做）；⑧Explorer 未配置下载服务时点下载无针对该动作的即时提示，只有面板常驻警示，行为上未静默成功（2026-12-23 r05）；⑨设置应用 RQ 窗默认尺寸下卡片被压成竖排文字、内容裁切，须放大（2026-12-23 r05）；⑩Explorer 独立窗 Ctrl+V 无反应，粘贴只能点提示条上的「粘贴到此处」；⑪Explorer 的「已复制/已粘贴」提示条压在状态栏文字上（2026-12-23 r05）；⑫Launcher RQ 窗启动应用后内容变空白并留下不消失的「打开启动器」提示（2026-12-23 r05）；⑬Notes 独立窗（约 850×515）点「New note」后内容区空白，看不到笔记条目与编辑区，键入的文字不显示，而数据库里笔记确已建出；该窗也拖不动（2026-12-23 r05 两窗试验，RQ 窗无此现象）。
 - **关闭条件** 逐项确认是否缺陷并在下次镜像/宿主改动时修正、安装机复核；非缺陷则记录依据后关闭。
 
