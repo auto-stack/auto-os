@@ -206,6 +206,12 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 - **V-04 负控（`$G/v04-negatives.json`）**：`wrong_interp_host_elf`（`rc=1`, `leftover=False`）、`tampered_elf_sha`（`rc=1`, `leftover=False`）、`x86_64_target_verify`（`rc=1`, `unsupported arch aarch64`）**3/3 拒绝**。
 - **`nix-counter-01` 与 COSMIC 预热构建**：导出并 `--verify` 通过（38 文件，`source_sha256=6a877264…`，`experiment=a72897c`）；`sparkCosmic`/`sparkBranding`/`sparkCatalog`/`sparkInput` 四套配置均求值通过；`packages.aarch64-linux.cosmic` 构建完成（`4527s`）：`/nix/store/jf1ar3xl5fd3lssylp82ihxwsl2girm4-os103-cosmic`（`root.raw` `ae3b900384e35cbd0fd295ddd5c6a35e6b806481f7b6e5b3c4ed072da74cfec1`）。
 
+### 2026-12-24 · stage: work · PLAN-112 r1 · 独立 Counter COSMIC Wayland 来宾复验（`desktop-counter-02`）· outcome: pass · next: 等待 `PLAN-1445` T-05 候选以启动 T-04 / T-05
+
+- **来宾与基盘**：`bundle=/nix/store/jf1ar3xl5fd3lssylp82ihxwsl2girm4-os103-cosmic`，`source_sha256=6a87726414a96fefd7a0c81a7408dd6b69f8cbf7526cac52057f25c5028972df`，`profile=cosmic`，KVM `present=true, enabled=true`，witness `OS103 5e897c9c98dbbafbb38e8131`（`aarch64`, `Linux 6.18.57`, `0 loaded units listed.`）；无网络、无宿主目录共享。
+- **原生 Wayland 交互**：`cosmic-comp-1.2.0`、`wl_compositor v5`、`xdg_wm_base v7`、`wl_seat v9`；未封装目标件 `/etc/os111/raw/bin/autonix-counter`（`elf_sha256=3ca360501c59bc3172726fc0e29b7597db40eb7a1a4ee73607a8cbe0cd13373a`）经真实键盘交互核验 `Counter: 0`（`10-counter-live.png`）→ `Counter: 2`（`Up`×2，`11-counter-two.png`）→ `Counter: 0`（`Down`×2，`12-counter-zero.png`）→ `Super+Q` 关闭并重开 `Counter: 0`（`13-counter-reopen.png`），进程退出 `[1]+ Done`（`14-session-rc.png`）。
+- **关机与回收**：首次 `send-key` 丢键留证（`15-poweroff.png`），改用显式 QMP `input-send-event` 发送 `sync && systemctl poweroff` 后 2.5s 正常关机；`result.json`：`ok=true`、`exit=0`、`reason=guest-shutdown`（`boot_seconds=8.760s`, `seconds=657.356s`）；`root.raw` 基盘 `base_after=ae3b900384e35cbd0fd295ddd5c6a35e6b806481f7b6e5b3c4ed072da74cfec1` 与运行前及独立 `sha256sum` 一致，零残留 QEMU 进程。已将显式 `input-send-event` 与 `Super+Alt+S` 关闭首启 Orca 逻辑固化至 `$G/scripts/qmp_guest_driver.py` 供 T-05 复用。
+
 ## 10. 待澄清事项
 
 T-01 由 OS 负责人核候选、工具可用性与先前证据范围。VT 切换、greeter 登录或临时设密按实际场次确认权限，缺授权时可继续独立工作。应用负责人提供适用性依据，扩大或缩减承诺由用户裁定。仍未确认的项目保持未验。
