@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os/shell]
-current_step: 2
+current_step: 3
 total_steps: 7
 ---
 
@@ -78,7 +78,7 @@ SD-01 · 拟补 `docs/guides/aunix-arm64-kvm.md` 和 `docs/specs/release/m35-lin
 
 - [x] T-01 · work · 与 OS-110 并行，按指南复核来源、工具与 20 格范围，登记环境和交互授权状态。V-01，AC-01。
 - [x] T-02 · work · 接 T-01，在 `scripts/probe_arm64_guest.py` 及既有指南路径复现 KVM 与桌面基准。V-01～03，AC-01。
-- [ ] T-03 · work · 接 T-02，扩展 `scripts/prepare_arm64_guest.py`、实验配置和 `tests/test_arm64_guest.py`，完成目标制备、包拒绝和 来宾装载对照。V-02、03，AC-01。
+- [x] T-03 · work · 接 T-02，扩展 `scripts/prepare_arm64_guest.py`、实验配置和 `tests/test_arm64_guest.py`，完成目标制备、包拒绝和 来宾装载对照。V-02、03，AC-01。
 - [ ] T-04 · work · 接 T-03 与四份 Linux 交付，核候选变化并在获准场次完成真实多应用矩阵。V-03、04，AC-02。
 - [ ] T-05 · work · 接 T-04，演练坏件、断线与恢复，交 S5b-K 逐格结论。V-05，AC-03。
 - [ ] T-06 · review · 接 T-01～05，独立复核 AC-01～03 与 §6 全部正反例，查遗漏、告警、回收及规范影响，填写 §9 与影响字段。AC-04。
@@ -127,6 +127,24 @@ SD-01 · 拟补 `docs/guides/aunix-arm64-kvm.md` 和 `docs/specs/release/m35-lin
   - `desktop-counter-01`：`ok=true`、`exit=0`、`guest-shutdown`、`boot_s=7.260s`、`peak_rss=3561892 KiB`、`alloc=121249792 B`、原盘 `root.raw` 未变。VT8 匿名临时口令（未入日志/截图），VT1 greeter 登录真实 COSMIC Wayland，分辨率调至 `1280x768`。`0 loaded units listed.`、`Remote=no`、`Desktop=COSMIC`、`Type=wayland`、`Active=yes`、`cosmic-comp-1.2.0` PID `990`（`wayland-1` inode `13840`），EGL renderer `llvmpipe (LLVM 21.1.8, 128 bits)`（Mesa 26.1.8）。
   - 反控：`raw2` 无补库退出 `101`（`WaylandError(Connection(NoWaylandLib))`）；`wonly` 仅补 `wayland-1.25.0` 退出 `101`（`XKBNotFound`）。
   - 进程级闭包适配（`wayland-1.25.0` + `libxkbcommon-1.13.1`）：`c1`（PID `6218`）真实输入 `Counter: 0` → 点击 `+` 得 `1` → `ArrowUp` 得 `2` → 点击 `Reset` 得 `0`（逐帧 PNG 核验）；`c2` 重开（PID `7199`，截图见 `Counter: 0`）；`c3`（PID `9153`）经 `os103-session` 退出 `0`，双向 ESTAB socket inode `26662 ↔ 24759`、`AArch64`、SHA-256 `a14a3f4b...`、映射 `glibc-2.42-100`/`openssl-3.6.5`/`wayland-1.25.0`/`libxkbcommon-1.13.1`，终止后 `GONE` 无残留。`WAYLAND_DEBUG` 确认 `c1`/`c3` 均有 `get_toplevel`、`attach(wl_buffer)`、`damage_buffer(0, 0, 480, 680)`、`commit()`。第二次新写层冷启并入 T-04 多应用新层验证。
+
+### 2026-12-23 · stage: work · PLAN-111 r1 · T-03 完成 · outcome: pass · next: T-04
+
+- **Spark → Aunix/ARM64 目标交叉制备链路（`nixpkgs cd4ea8d57de1`）**：
+  - 在私有 Nix 实现目标工具链与 sysroot 描述 `/nix/store/wh305khcbl4qpis6dj1nj1lip5zwp0l9-os111-target-sdk.json`（增量下载 1.57 MiB / 14 paths，11s）：`gcc-wrapper-15.3.0`、`glibc-2.42-100`、`openssl-3.6.5`、`wayland-1.25.0`、`libxkbcommon-1.13.1`、`fontconfig-2.17.1`、`freetype-2.14.3`、`dbus-1.16.2`、`libglvnd-1.7.0`、`vulkan-loader-1.4.341.0`、`pkg-config-wrapper-0.29.2`。
+  - 通过 `$P/scripts/target_cargo.sh`（`bwrap` 只读挂载 `/nix`，显式设定 `CC`/`AR`/`PKG_CONFIG`/`OPENSSL_*` 与 `CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS=-C link-arg=-Wl,-rpath,$SDK_rpath`）完成真实目标编译：`002-counter` release（62 MiB，`339.936s`），SHA-256 `e5a05336274a951dfa59604d9e99e974150533884b9570b9310b3df3b18035ac`。C+OpenSSL 探针在 Nix `bwrap` 直接输出 `os111-target OpenSSL 3.6.5 29 Sep 2026`。
+- **三方制备对照**：
+
+| 构建形态 | 构建机与工具链 | `PT_INTERP` | 运行库绑定与装载结果 |
+|---|---|---|---|
+| 宿主原生开发包（`spark-arm64-dev`，T-02） | Spark Ubuntu `rustc 1.100.1` + 宿主 cc/glibc | `/lib/ld-linux-aarch64.so.1` | 无 Nix RUNPATH；来宾直启两次退出 `101`（`NoWaylandLib`），仅补 Wayland 退出 `101`（`XKBNotFound`），需进程级 `NIX_LD_LIBRARY_PATH` |
+| Spark → Aunix/ARM64 目标编译（T-03） | Spark `rustc 1.100.1` + 锁定 NixOS 26.05 `gcc-wrapper-15.3.0`/`glibc-2.42`/`openssl-3.6.5` | `/nix/store/y8g2m8zha8fdwd6klf3jngqndf9nv9j2-glibc-2.42-100/lib/ld-linux-aarch64.so.1` | `DT_RUNPATH` 指向锁定 10 个 Nix store 库；无需 `nix-ld` 或全局加载器修改，T-04 在来宾实测加载 |
+| 来宾内编译 | 无（来宾不安装 `rustc`/`cargo`） | — | 禁止且不可达 |
+
+- **白名单导出、来宾装配与 S5b-K 对账**：
+  - 实施提交 `2338135`：扩展 `scripts/prepare_arm64_guest.py`（`--app-bundle-manifest`，核验 lock/distro/ELF 架构/PT_INTERP/DT_NEEDED/硬链接/符号链接/侧车/跨应用凭据）、`experiments/aunix-arm64/guest.nix`（只读 `/etc/os111/raw/`、每包闭包包装 `/etc/os111/bin/` 不改全局加载器、保留未补库反控、新增 `python3`/`curl` 供脚本验证）、新增 `experiments/aunix-arm64/os111-session.sh` 与 `scripts/reconcile_s5bk.py`。
+  - 专测 `test_arm64_guest.py`：21/21 通过（`0.919s` 墙钟，单条最长 `0.303s` ≤10s，0 跳过）；`bash -n` 校验三份脚本通过。
+  - 真实样包导出与反控：`nix-t03-sample`（39 文件，`source_sha256` `0b353edb...`）`--verify` 通过；`sparkCosmic` 求值通过（`/nix/store/p45zw0g0639jihv1wqwz7fzcgkr3b6gp-nixos-system-spark-probe-26.05.19800101.dirty.drv`）；Cargo 硬链接（`st_nlink=2`）与篡改摘要反控（`t03-sample-bad.json`）均被拒绝且未留残留导出。
 
 ## 10. 待澄清事项
 
