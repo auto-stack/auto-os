@@ -834,3 +834,21 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **归属** auto-ui 的 iced/wgpu 后端与本机环境（桌面会话同时运行上百个 wgpu 客户端）。
 - **复现** 同一条 AV 独立窗命令连续运行，一次以 `RequestDeviceError … Core(Device(Lost))` 与 `GraphicsAdapterNotFound { backend: "tiny-skia", reason: DidNotMatch { preferred_backend: "wgpu" } }` 退出 1，下一次通过；带引擎库的 AutoTerm AV 窗另见 `In Surface::configure: Invalid surface` 后 panic。OS-110 试跑阶段见过上述失败，但当时格的输出未留存；登记材料 `run-attempts/` 与 `run-formal-attempt1-reparent-leak/` 里只有之后通过或因其他原因失败的记录，本条的原始输出待下次复现时保存。
 - **关闭条件** 稳定复现后定位设备丢失来源，或让回退后端按偏好生效；在相同负载下连续十格不出现该失败。
+
+## EXPLORER-015-COLWIDTH-UI-ENTRY · 大小列宽仅有模型入口无可见调节控件，浏览恢复为模型窗口锚点（open）
+
+- **归属** Auto Explorer PLAN-015（本版路线 E）尺寸列宽与位置恢复的交互入口边界。交付说明见[PLAN-015 报告](https://github.com/auto-stack/auto-explorer/blob/5b4ecb10ce01ed856cc04711ea33faaa133d0be4/docs/reports/plan-015.md)与[独立复审](https://github.com/auto-stack/auto-explorer/blob/5b4ecb10ce01ed856cc04711ea33faaa133d0be4/docs/reviews/plan-015.md)（`reviewed_commit` `f01356f009ad162265fb3bdb4fe07701d95ae292`，归档 merge 提交 `5b4ecb10ce01ed856cc04711ea33faaa133d0be4`）。
+- **复现** 在交付提交上查看列表大小列表头与行样式：列宽字段 `col_w_size`（56..200px，默认 80）和 `col_size_style` 已按目录持久化并经 `SetColWidth(int)` 消息与跨进程恢复验证（`test_ac02_*`），但表头只有排序按钮没有调用 `SetColWidth` 的可见 `-`/`+` 按钮或像素拖拽手柄（预览宽度已有 `-`/`+` 按钮，大小列宽没有 UI 控件）。另外 ACE checked 包面 `scroll` 不绑定 `controller`/`onscroll`（PLAN-013/SPEC §1.5 已证 `scroll_to` 返回 true 而 `scroll_state` 恒 0），历史位置恢复用模型 `view_win_start` 窗口偏移 + `scroll_anchor_path` 作滚动位置事实源，像素级垂直滚动偏移不可读。
+- **关闭条件** 为大小列宽提供可见表头调节按钮或等价可达入口绑定活动侧 `SetColWidth`（或正式产品裁决只保留模型接口并同步修订 `SPEC.md` §1.5/README 不暗示有 UI 控件），补真实 UI 入口点击/键盘测试验证活动侧修改与同目录两侧隔离；像素级滚动恢复须宿主开放包面 `scroll` 控制器/`onscroll` 后再补像素偏移核对。
+
+## EXPLORER-015-VM-A2R-VUE-LANES · VM 原生统计/图片分支、Linux A2R 与 Vue 预览/大小统计车道未实测（open）
+
+- **归属** Auto Explorer PLAN-015 多宿主验证覆盖缺口（Windows ACE 非 VM 包面车道已实测 24 例与独立 3 轮复验通过）。关联既有平台阻断/缺口债 `EXPLORER-013-A2R`、`EXPLORER-010-VUE`（本条只覆盖 PLAN-015 新增预览/按需大小统计逻辑在对应车道的专项验证，不重复裁定基线整体阻断状态）。
+- **复现** 在 Windows 非 VM 车道运行 `tests/test_navigation_preview.py` 全部命中非 VM 分支。`src/front/app.at` 中 `PreviewRun` 的 VM `image.thumb(pth, 512)` 图片大图分支、`PreviewSizeStep` 的 VM 每步 ≤8 目录 `fs.read_dir`/`file.is_dir`/`file.size` 同步分支未在 VM 轨（`auto run -r vm`/桌面装载）执行；Linux A2R 真窗与 Vue 生成/前端交互未在本计划验证。非 VM 后端 `fs_dir_size_page` 不跟随链接、1500 项截断与 ACL 拒绝部分失败逻辑已实测，但其他轨道的原生调用/渲染分支未获得通过证据。
+- **关闭条件** 在 VM、Linux A2R 可用构建与 Vue 可用生成链分别运行本计划导航锚点、目录偏好、预览类型/竞态与按需大小统计的等价用例（链接/拒绝目录用该平台可构造夹具，断言 `pv_dir_reads=0` 初始零递归与 `partial` 非总值标记），记录真实结果与失败/阻断原因；被平台发射器阻断的分支须如实保留未通过状态并链接具体阻断债。
+
+## EXPLORER-015-PHYS-KEYS-UTF8-8KB · 快速查看物理 F3/Alt+P 键鼠与 8192 多字节跨边界样本未实测（open）
+
+- **归属** Auto Explorer PLAN-015 真实物理输入与文本截断边界样本缺口。沿用共享桌面不抢前台纪律，本专项主用 MCP `autoui_fixture`/`autoui_state` 与场景驱动（PLAN-014 同车道先例），不将其等同于物理键鼠抓帧。
+- **复现** `F3` 快速查看键仅在 `bind { "F3" -> .QuickViewToggle }` 静态声明并经 `QuickViewToggle`/`QuickViewOpen` 消息车道验证（`test_ac03_quick_view_*`），`Alt+P` 沿用既有 `actions` 声明未在本计划注入物理 `SendInput` 按键核对前台命中、浮层像素渲染与关闭后物理焦点。文本 8192 上限测试 `test_ac03_types_text_binary_fallback_feedback` 的 `long.txt` 为 `"0123456789"*2000` 纯 ASCII（字节数=字符数），断言 `len(preview_text)<=8192` 对 ASCII 成立，但未构造多字节 UTF-8 字符跨第 8192 字节边界的样本核对宿主 `File.read_text_range`/`fs_text` 截断与解码行为。
+- **关闭条件** 在不影响用户工作的空闲会话用受控前台窗口补测物理 `F3`（开→下一项→关）与 `Alt+P` 的键鼠命中、高亮与焦点返回并保存截图/状态证据；新增含第 8192 字节附近多字节 UTF-8 字符的样本验证预览正文不产生非法截断乱码或按规格回退并展示明确注脚。
