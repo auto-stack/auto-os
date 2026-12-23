@@ -194,6 +194,8 @@ T-02 在 D06 冻结介质上空盘安装重放，T-03 按更新、两类回退�
   - **重验中发现的新缺陷（开放）**：重开或重启后，设置界面主题按钮高亮仍是「深色」，与已保存的 `dark_theme : "false"` 不一致（`c07a-r05-08.png`、`c07a-r05-10.png`）；文件里布尔被写成字符串 `"false"`。记 `OS109-CONFIG-THEME-READBACK`。另：AutoTerm 页控件重叠、「New Session」点击无可见会话（Config 内 PTY 仍待验，`OS109-OBS` ⑥）。
   - **B09-A 两档缩放与 C04-A 四项的补做证据取自 r03 安装机**；r05 相对 r03 只换后端，这两项不涉及设置后端，结论沿用。
 
+- **交接项补做 · 第二批（2026-12-23，`d06-r05` 安装机 `j02r05`）**。①**Explorer 重命名通过**：行末菜单「重命名」→ 对话框预填旧名 → 改为 `renamed-by-explorer.txt` → 盘上旧名消失、新文件 10 B 内容不变（`c04-r05-06..08.png`、`c07a/c04-rename.txt`）。②**AutoTerm RQ 窗业务通过**：经安装菜单 `autonix-term-rq.desktop` 的 Exec 启动，日志「采纳 rqhost daemon」、引擎库随包加载；窗内 `echo`、`stty size`（26 82）、`exit 5` → `[AutoTerm exit: 5]`；关窗后应用进程与 `auto-ui-tool rqhost` 均退出（`rq-term-01/02.png`、`c07a/rq-term-*.txt`）。③**二次激活不聚焦（发现）**：经 `ui-desktop --launch-installed` 再次启动已在运行的 Counter 或 Launcher，均新起第二个进程、第二个窗口（`c06-focus.txt`、`c06-focus-launcher.txt`），Launcher 第二实例的 MCP 端口回退到 9248；是否承诺单实例聚焦待 auto-ui/应用侧确认，记 `OS109-SECOND-ACTIVATION-NEW-INSTANCE`。④观察：Explorer 列表不随外部文件变化自动刷新，F5 也无效，须点侧栏重进目录（`OS109-OBS` ⑦）。
+
 next: T-06 挂起——交付报告记「归档挂起」，待 C07-A 修复/重冻/同版重验及 §10 裁定后归档。
 
 ## 10. 待澄清事项
