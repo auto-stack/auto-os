@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-112
-status: execution_done
+status: reviewed
 feature_name: "M3.5 S5b · Spark Linux 与 Aunix ARM64 首发应用集中复验"
 author: [Codex]
 created_at: 2026-12-23
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os/shell]
-current_step: 6
+current_step: 7
 total_steps: 8
 ---
 
@@ -145,7 +145,7 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 - [x] T-04 · work · 接 T-02 和 1445 T-05 候选，交 Linux 20 格与首发业务明细，补齐受影响的产品路径。V-01～03，AC-02。
 - [x] T-05 · work · 接 T-03 和同一候选，制备目标包，在授权场次交来宾 20 格、三项补证和恢复结果；与 T-04 依资源错峰。V-04、05，AC-03。
 - [x] T-06 · work · 接 T-04、05 和 1445 T-07 交付，核最终提交和差额，重验受影响项，逐格对账并试拒错误回执。V-01～06，AC-01～04。
-- [ ] T-07 · review · 接 T-06，独立追查两端证据、输入和反控，在 §9 写复审结论及适用限制。V-01～06，AC-05。
+- [x] T-07 · review · 接 T-06，独立追查两端证据、输入和反控，在 §9 写复审结论及适用限制。V-01～06，AC-05。
 - [ ] T-08 · merge · 接 T-07 通过，核冻结差额和必要并集，形成报告，交 1420 T-04 并归档至 `docs/plans/archive/`。核进程、挂载、写层、材料与保留登记，专树先过 wt-guard。V-06，AC-06。
 
 ## 9. 复审记录
@@ -258,6 +258,13 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 - **S5b-K 矩阵对账（`docs/reports/plan-112-s5bk-matrix.json`）**：`python3 -B scripts/reconcile_s5bk.py --matrix docs/reports/plan-112-s5bk-matrix.json --expected-tools "$G/expected-tools.json" --bundle-manifest "$G/nix-apps-01/os111-manifest.json"` → **`rc=0`**，`{"counts": {"blocked": 0, "excluded": 10, "fail": 0, "pass": 10, "unverified": 0}, "ok": true, "total_cells": 20}`；`counter_probe`、`v05_negative_controls`、`linux_s5b_cross_reference` 分列。
 - **V-06 反控（`$G/v06-negatives.json`）**：**7/7 拒绝 `rc=1`**（`missing_cell`、`duplicate_cell`、`swapped_tool_sha`、`swapped_elf_sha`、`swapped_sidecar_sha`、`swapped_host_xvfb_evidence`、`missing_business_summary`）。
 - **OS-105 台账核验（只读）**：`146 = 48 已验 + 9 首发 [64, 66, 70, 75, 77, 79, 141, 143, 145] + 89 M8 后（82 未验 + 6 失败 + 1 阻塞）`，**零交叉（`overlap=0`）**。
+
+### 2026-12-24 · stage: review · PLAN-112 r1 · `final` 独立终审 · outcome: pass · next: T-08（报告、归档、合入与受控清理）
+
+- **冻结 `reviewed_commit`**：`a25948ac81698c1c8466d1b3499fdf8545861362`（基线 `auto-os/main@9a1f76e6ccdb`）。
+- **复审者**：独立只读复审子代理 `c3a1bd73-2e40-4051-8d9e-bf6aee68b8f0`。
+- **结论**：**`pass`**（0 阻断 / 5 非阻断备注）；完整记录见 [plan-112-review.md](../reviews/plan-112-review.md)。
+- **影响项**：AC-01～05 通过，无 SD 项；2 项跨仓回归与 2 项来宾交互边界如实移交 `docs/reports/plan-112.md` 与 `PLAN-1420 T-04`。
 
 ## 10. 待澄清事项
 
