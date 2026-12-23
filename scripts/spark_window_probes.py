@@ -265,7 +265,9 @@ def term(display, pids, state, out):
         time.sleep(0.8)
         keys.chord(CTRL, ord("c"))
         time.sleep(0.4)
-        keys.type(f"echo INT_RC=$? > {files['int.txt']}")
+        is_fish = bool(shell and shell.get("exe") and Path(shell["exe"]).name == "fish")
+        rc_var = "$status" if is_fish else "$?"
+        keys.type(f"echo INT_RC={rc_var} > {files['int.txt']}")
         checks["interrupt_command_ran"] = wait_for(lambda: Path(files["int.txt"]).is_file()) is not None
         facts["interrupt"] = read(files["int.txt"])
         checks["ctrl_c_interrupts"] = facts["interrupt"] == "INT_RC=130"
