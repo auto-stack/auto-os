@@ -797,7 +797,6 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **复现/补测方式** 静态核对 `src/front/app.at` `RefreshView` `name` 分支、`fk==0` 过滤分支与测试 `ScenDualRight`/`test_ac03_select_all_cap_5000_refusal`/`_check_oracle` 源码；探针证据见 Review §8 与 `review-evidence/round2/`。
 - **关闭条件** 若产品规范要求数字段自然序则接入有界自然键索引或用户正式确认字典序并关闭子项 (a)；将 `total_bytes` 与平行数组取舍正式写入契约或补齐实现并更新 SPEC（子项 b）；为右搜索隔离与超 5000 上限补充 10s 预算内稳定真实消息级正式用例、收敛注入/外部探针依赖（子项 c）；既有平台/物理输入/统一回归项按各自台账与 ROADMAP 节点关闭后回填 Explorer 报告。
 
-
 ## OS110-RUST-UI-CODEGEN · rust-ui 发射器为 Notes 与 Explorer 生成的 A2R 代码无法编译（open）
 
 - **归属** auto-ui 的 `rust-ui` 代码生成（`crates/auto-ui-tools/src/a2r_linux_pkg.rs`），关联 [OS-110](archive/110-m35-spark-window-validation.md)、[UI-285](../../../auto-ui/docs/reports/plan-285.md)、[Explorer-018](../../../auto-explorer/docs/plans/018-m35-spark-window-file-operations.md)。
