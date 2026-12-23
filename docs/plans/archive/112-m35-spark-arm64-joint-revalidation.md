@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-112
-status: reviewed
+status: archived
 feature_name: "M3.5 S5b · Spark Linux 与 Aunix ARM64 首发应用集中复验"
 author: [Codex]
 created_at: 2026-12-23
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os/shell]
-current_step: 7
+current_step: 8
 total_steps: 8
 ---
 
@@ -146,7 +146,7 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 - [x] T-05 · work · 接 T-03 和同一候选，制备目标包，在授权场次交来宾 20 格、三项补证和恢复结果；与 T-04 依资源错峰。V-04、05，AC-03。
 - [x] T-06 · work · 接 T-04、05 和 1445 T-07 交付，核最终提交和差额，重验受影响项，逐格对账并试拒错误回执。V-01～06，AC-01～04。
 - [x] T-07 · review · 接 T-06，独立追查两端证据、输入和反控，在 §9 写复审结论及适用限制。V-01～06，AC-05。
-- [ ] T-08 · merge · 接 T-07 通过，核冻结差额和必要并集，形成报告，交 1420 T-04 并归档至 `docs/plans/archive/`。核进程、挂载、写层、材料与保留登记，专树先过 wt-guard。V-06，AC-06。
+- [x] T-08 · merge · 接 T-07 通过，核冻结差额和必要并集，形成报告，交 1420 T-04 并归档至 `docs/plans/archive/`。核进程、挂载、写层、材料与保留登记，专树先过 wt-guard。V-06，AC-06。
 
 ## 9. 复审记录
 
@@ -263,8 +263,13 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 
 - **冻结 `reviewed_commit`**：`a25948ac81698c1c8466d1b3499fdf8545861362`（基线 `auto-os/main@9a1f76e6ccdb`）。
 - **复审者**：独立只读复审子代理 `c3a1bd73-2e40-4051-8d9e-bf6aee68b8f0`。
-- **结论**：**`pass`**（0 阻断 / 5 非阻断备注）；完整记录见 [plan-112-review.md](../reviews/plan-112-review.md)。
+- **结论**：**`pass`**（0 阻断 / 5 非阻断备注）；完整记录见 [plan-112-review.md](../../reviews/plan-112-review.md)。
 - **影响项**：AC-01～05 通过，无 SD 项；2 项跨仓回归与 2 项来宾交互边界如实移交 `docs/reports/plan-112.md` 与 `PLAN-1420 T-04`。
+
+### 2026-12-24 · stage: merge · PLAN-112 r1 · 报告与归档 · outcome: pass · next: 合入 `auto-os/main` 并执行受控清理
+
+- 交付报告：[plan-112.md](../../reports/plan-112.md)（已折叠全部可复现版本、锁、工具/ELF/侧车/镜像摘要、两表 20 格、首败、5 条复审备注、2 项开放回归、2 项来宾边界与 `PLAN-1420 T-04` 交接清单）。
+- 本计划已 `git mv` 归档至 `docs/plans/archive/112-m35-spark-arm64-joint-revalidation.md`（`status: archived`, `8/8` 完成）。
 
 ## 10. 待澄清事项
 
