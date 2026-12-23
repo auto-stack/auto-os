@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os/shell]
-current_step: 1
+current_step: 2
 total_steps: 7
 ---
 
@@ -77,7 +77,7 @@ SD-01 · 拟补 `docs/guides/aunix-arm64-kvm.md` 和 `docs/specs/release/m35-lin
 仅获后续执行授权后，从 `auto-os/main` 建 `codex/os-111`，目录 `$HOME/.codex/worktrees/os-111/auto-os`。计划簿记留主线。 登记 `$HOME/autostack/plan-artifacts/plan-111/auto-os/<round>/`，按仓隔离。涉及其他仓先确认写入者与各仓规则。按下列编号跟踪，在 §9 记实际结果。
 
 - [x] T-01 · work · 与 OS-110 并行，按指南复核来源、工具与 20 格范围，登记环境和交互授权状态。V-01，AC-01。
-- [ ] T-02 · work · 接 T-01，在 `scripts/probe_arm64_guest.py` 及既有指南路径复现 KVM 与桌面基准。V-01～03，AC-01。
+- [x] T-02 · work · 接 T-01，在 `scripts/probe_arm64_guest.py` 及既有指南路径复现 KVM 与桌面基准。V-01～03，AC-01。
 - [ ] T-03 · work · 接 T-02，扩展 `scripts/prepare_arm64_guest.py`、实验配置和 `tests/test_arm64_guest.py`，完成目标制备、包拒绝和 来宾装载对照。V-02、03，AC-01。
 - [ ] T-04 · work · 接 T-03 与四份 Linux 交付，核候选变化并在获准场次完成真实多应用矩阵。V-03、04，AC-02。
 - [ ] T-05 · work · 接 T-04，演练坏件、断线与恢复，交 S5b-K 逐格结论。V-05，AC-03。
@@ -109,6 +109,24 @@ SD-01 · 拟补 `docs/guides/aunix-arm64-kvm.md` 和 `docs/specs/release/m35-lin
 | `auto-term`（C05） | 适用候选（待 T-04） | 适用候选（待 T-04） | 适用候选（待 T-04，含 `libautoterm_core.so`） | 适用候选（待 T-04，含 `libautoterm_core.so`） |
 | `028-launcher`（C06） | 适用候选（待 T-04） | 适用候选（待 T-04） | 适用候选（待 T-04，含 `launch_seq=1`） | 适用候选（待 T-04，含 `launch_seq=1`） |
 | `os-config`（C07） | 适用候选（待 T-04） | 适用候选（待 T-04） | 适用候选（待 T-04，含后端服务与 PTY） | 适用候选（待 T-04，含后端服务与 PTY） |
+
+### 2026-12-23 · stage: work · PLAN-111 r1 · T-02 完成 · outcome: pass · next: T-03
+
+- **实验工具与 Counter 宿主对照（`spark-arm64-dev`）**：
+  - 干净 `git archive` 导出（`$P/src-group/SOURCES.txt`）：`auto-ui@ab6284461d70`、`auto-lang@4cfe1e5ff8d1`、`auto-web@f5ea2536d59e`、`auto-down@c4c9e89cad5e`、`auto-parser@62b8d20c26d4`（`origin/main` 含 `decode_symbols`）、`auto-man@fab61ef855f3`。
+  - 纯 Wayland `emit-aunix-a2r-app`（`615c62f1b477...`）与 `auto-ui-tool`（`1f0c090dc89d...`）`--locked` 构建通过（43.02s）。
+  - `002-counter` release `spark-arm64-dev` 候选（62 MiB，构建 `368.509s`）：`counter.release.json` `27666d653ed3fbfc44db1e8abbc082020ed42436da9efa166e1fae72f9784678`，ELF `a14a3f4b11bfa1779592641f368db33cb1d4ac580c0c77ff7305de66e2aa4a5`，`source_sha256` `c1f155e256dc26a52322994d558421a71bf7d73378aaad137aeaf8d7b1780470`，`manifest` `a2bb8dd241e9200ec6ad7f164c8c0e01e679df14776f989da556a18bba81f8d5`。`ELF64 AArch64`，`PT_INTERP=/lib/ld-linux-aarch64.so.1`，`NEEDED=[libssl.so.3, libcrypto.so.3, libgcc_s.so.1, libm.so.6, libc.so.6, ld-linux-aarch64.so.1]`。反控：`verify --package-target aunix-x86_64` 退出 1（`unsupported arch aarch64`）。
+- **V-02 / V-03 `probe` 三启基准**：
+  - `nix-probe-01`（`334426f`，`source_sha256` `63c19e8e...`）构建输出 `/nix/store/l5ahc8wgl6mz8a1303m0ll27kgvb53jl-os103-probe`（首轮因 HTTP/2 代理流复位失败，改 `--option http2 false` 续下成功，剩余 `1272.341s`）。`originalTarget=x86_64-linux`、`sparkProbe=aarch64-linux`。
+  - `boot-probe-01`：`ok=true`，三启均 `0 loaded units listed.`、`aarch64`、`Linux 6.18.57`、`exit=0`、`guest-shutdown`，原盘 `root.raw` `114ae92a...` 未变。
+    - `cold`：`boot_s=6.342s`、`rss=831012 KiB`、`alloc=7081984 B`、`prev=empty`、`boot_id=b391e4e0-...`
+    - `reopen`：`boot_s=6.242s`、`rss=823048 KiB`、`alloc=8327168 B`、`prev=069c7580674fbdd64262c9f1`、`boot_id=824cf2fe-...`
+    - `fresh`：`boot_s=6.225s`、`rss=820076 KiB`、`alloc=7081984 B`、`prev=empty`、`boot_id=c5afcbbf-...`
+- **V-02 / V-03 `cosmic` 桌面与 Counter 基准**：
+  - `nix-counter-01`（`cd54838`，`source_sha256` `e692213046d24b733e1b1af09e711fb12870d4ec1d7235e39d9cf2cc695696dc`）。四套配置（`sparkCosmic`、`sparkBranding`、`sparkCatalog`、`sparkInput`）全部求值通过。`packages.aarch64-linux.cosmic` 构建（`1534.066s`）：`/nix/store/ppc7m6zhc23hy79h1alrf9h27jxpgwx7-os103-cosmic`（`root.raw` `9c287245936846f39d5df593598e1bbfdf88f4682ef76328082dd9f6b0129ae6`）。
+  - `desktop-counter-01`：`ok=true`、`exit=0`、`guest-shutdown`、`boot_s=7.260s`、`peak_rss=3561892 KiB`、`alloc=121249792 B`、原盘 `root.raw` 未变。VT8 匿名临时口令（未入日志/截图），VT1 greeter 登录真实 COSMIC Wayland，分辨率调至 `1280x768`。`0 loaded units listed.`、`Remote=no`、`Desktop=COSMIC`、`Type=wayland`、`Active=yes`、`cosmic-comp-1.2.0` PID `990`（`wayland-1` inode `13840`），EGL renderer `llvmpipe (LLVM 21.1.8, 128 bits)`（Mesa 26.1.8）。
+  - 反控：`raw2` 无补库退出 `101`（`WaylandError(Connection(NoWaylandLib))`）；`wonly` 仅补 `wayland-1.25.0` 退出 `101`（`XKBNotFound`）。
+  - 进程级闭包适配（`wayland-1.25.0` + `libxkbcommon-1.13.1`）：`c1`（PID `6218`）真实输入 `Counter: 0` → 点击 `+` 得 `1` → `ArrowUp` 得 `2` → 点击 `Reset` 得 `0`（逐帧 PNG 核验）；`c2` 重开（PID `7199`，截图见 `Counter: 0`）；`c3`（PID `9153`）经 `os103-session` 退出 `0`，双向 ESTAB socket inode `26662 ↔ 24759`、`AArch64`、SHA-256 `a14a3f4b...`、映射 `glibc-2.42-100`/`openssl-3.6.5`/`wayland-1.25.0`/`libxkbcommon-1.13.1`，终止后 `GONE` 无残留。`WAYLAND_DEBUG` 确认 `c1`/`c3` 均有 `get_toplevel`、`attach(wl_buffer)`、`damage_buffer(0, 0, 480, 680)`、`commit()`。第二次新写层冷启并入 T-04 多应用新层验证。
 
 ## 10. 待澄清事项
 
