@@ -684,6 +684,8 @@ def _execute(root, entry, mode, sources, tools, package=None, timeout=120.0, hol
                 argv, cwd = client_command(mode, tools, scene, sources, env, built and built["pkg"],
                                            built and built["release"])
                 env.update(extra_env)
+                if probe is not None and "AUTO_UI_SCRIPT" not in extra_env:
+                    env.pop("AUTO_UI_SCRIPT", None)
                 client = subprocess.Popen(argv, cwd=str(cwd), env=env, stdin=subprocess.DEVNULL, stdout=log,
                                           stderr=subprocess.STDOUT, start_new_session=True)
         started_at = now()
