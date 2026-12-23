@@ -1,41 +1,157 @@
 ---
 plan_id: PLAN-112
-status: drafting               # drafting → executing → execution_done → reviewed → archived
-feature_name: m35-spark-arm64-joint-revalidation
-author: []
+status: drafting
+feature_name: "M3.5 S5b · Spark Linux 与 Aunix ARM64 首发应用集中复验"
+author: [Codex]
 created_at: 2026-12-23
 updated_at: 2026-12-23
-
-# /auto-plan:review 结束时填写：
+plan_revision: 1
 supersedes_spec_components: []
 new_spec_components: []
-touched_goals: []             # 引用 docs/specs/goals.md 的 GOAL-NNN
-
-affects: []                   # 受影响的 specs 路径，如 [auto-lang/vm]
+touched_goals: []
+affects: [auto-os/release, auto-os/shell]
 current_step: 0
-total_steps: 0
+total_steps: 8
 ---
 
-# [PLAN-112] m35-spark-arm64-joint-revalidation
+# PLAN-112 · M3.5 S5b · Spark Linux 与 Aunix ARM64 首发应用集中复验
 
-## 变更摘要
+## 0. 变更摘要
 
-## 目标
+2026-12-23 用户指定将两项集中复验合为一案。本轮仅授权规划。按 S5b 与 S5b-K 分别记录 Linux/ARM64 与 Aunix/ARM64 的实际结论，交 Win 牵头的 [1420](../../../auto-lang/docs/plans/1420-m35-joint-milestone-signoff.md)。
 
-## 架构方案
+## 1. 目标
 
-## 需求分析与背景调查
-（从 docs/specs/overview.md 与相关 module spec 取材）
+按统一选定的产品和工具源码，核实五款应用在两种 ARM64 环境中的真实业务、错误拒绝、重开、退出与恢复。复验 [1445](../../../auto-lang/docs/plans/1445-m35-spark-explorer-aac-term-repairs.md) 的产品改动和历史缺口，识别可以复用的同版结果。AAC 固定组由 1445 交付，本案仅引用实际结果。
 
-## 详细设计
+## 2. 架构方案
 
-## 测试设计
+| 环境 | 执行方式 | 交接内容 |
+|---|---|---|
+| Spark Linux/ARM64 | 私有 Xvfb、AV 开发工具和 A2R 开发包，独立窗及 RQ 宿主 | 五款 × 四模式共 20 格，窗口与业务分列，关联 OS-105 原行 |
+| Spark → Aunix/ARM64 | 宿主目标编译、隔离 KVM/QEMU、COSMIC 原生 Wayland、目标包和配套服务 | 另列 20 格适用性、来宾交互及恢复，Counter 单列 |
 
-## 验收标准
+同版要求来源和行为预期可追溯。两种目标的解释器、库闭包、包与实际加载件各自登记。Win 负责 Windows/x86-64 和 Aunix/x86-64，含安装态与 H4。Spark 可以在本机完成本案和归档。本案不改 M3 冻结件，不制作正式 ARM64 发行镜像。
 
-## 执行步骤
-（原子任务：精确文件路径 + 确切操作 + 验证命令；每步完成后追加 [✅ 已完成] 一行证据）
+## 3. 技术栈
 
-## 复审记录
+Python 3、Git、AV、A2R、X11/Xvfb、RQ、QMP、KVM/QEMU、Nix、COSMIC/Wayland、ELF、PTY。复用 [窗口入口](../../scripts/verify_spark_windows.py)、[业务探针](../../scripts/spark_window_probes.py)、[来宾指南](../guides/aunix-arm64-kvm.md)和 [S5b-K 校验器](../../scripts/reconcile_s5bk.py)。
 
-## 待澄清事项
+## 4. 需求分析与背景调查
+
+- [Design 83](../../../auto-lang/docs/design/83-spark-native-linux-and-arm64.md)、[S5b](../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#s5b)、[联合排期](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#spark)、[首发范围](../specs/release/m3-release-app-scope.md)、[窗口回执](../specs/release/spark-window-validation.md)和[清单规范](../specs/release/m35-linux-product-inventory.md)限定范围。规划基面 `auto-os/main@a8b6597`。
+- [OS-105 原台账](../reports/plan-105-spark-ledger.json) 146 行中 48 已验。其余 98 行保留原判，首发 9 行逐一核对，非首发 89 行（6 失败、1 阻塞、82 未验）在 M8 完成后处理。Term、Notes 与来宾验收另外核对。
+- [OS-110](../reports/plan-110.md) 窗口层 16/20，Notes、Explorer 四个 A2R 格未启动，AutoTerm 三窗目录探针各缺两项。[UI-287](../../../auto-ui/docs/reports/plan-287.md) 已交离线发射和构建。按采用版补 Linux 实窗。对照 [Launcher-006](../../../auto-launcher/docs/reports/plan-006.md)、[Config-019](../../../auto-os-config/docs/reports/plan-019.md)、[Notes-010](../../../auto-notes/docs/reports/plan-010.md) 逐项判断复用。
+- [Explorer-018](../../../auto-explorer/docs/reports/plan-018.md) 第 64、66 行未闭，第 70 行有间歇失败。其实施版及 OS-111 的 `ab06af1` 与 `02d8886` 有双窗格、大目录等源码差异。复核 015～017 的实际采用范围。AutoTerm 在 `e9f63d0` 后有来宾目录正例，Linux 三窗和侧车替换由 1445 先定向验证。
+- [OS-111 §4～6](../reports/plan-111.md) 和[原矩阵](../reports/plan-111-s5bk-matrix.json)记载 10 个 A2R 格通过、10 个 AV 开发轨格排除。保留原结论。来宾 Notes 中文新增保存与重开、Explorer 双击打开与冲突、Config 页面内 PTY 证据不完整。窄窗换行和 `desktop_interaction: unverified` 需另核。原材料已清理，按指南重建。
+
+## 5. 详细设计
+
+### 5.1 选版与复用
+
+T-01 按仓、提交、锁、工具特性、输入、目标、模式和业务动作建立候选表，记录预期、程序与服务摘要、实际进程、变更影响、原始来源、责任方和回退。核 gitlink 与应用独立仓、auto-todo、auto-get、auto-parser、UI、语言与制包工具。可接收 1420 T-01 的初步清单，未收到时由 Spark 先建立并回传，避免互等。
+
+T-02、03 可先准备工具和基准。L、G 分别位于本轮独占目录的 linux、guest 子目录。收到 1445 T-05 候选后，两端分别执行 T-04、05。T-06 以 1445 T-07 交付版本复核。变基或换工具后须按消费路径证明等价，无依据则撤回对应格并重测。列原命令、输入、结果与复用理由。新增、旧失败、原未验与受影响业务必须实跑。共享键鼠、图形设备和高负载任务错峰，显示、端口、配置、写层与产物隔离。
+
+### 5.2 业务判据
+
+| 产品 | Linux 重点 | 每个适用环境分别验证 |
+|---|---|---|
+| Notes | 对照 NOTES-010，补 A2R 两窗 | 真实控件新建中文笔记、保存、退出重开读回，拒写保稿、恢复重试，核数据库与界面 |
+| Explorer | 64、66、70 行和 68 对照，重点 AV 真输入与 RQ 稳定性 | 中文路径，双击和 Enter 的关联接收，复制、同名拒绝、不可写保护、恢复重开，核参数及文件内容 |
+| AutoTerm | AV 独立与 A2R 两窗复验目录，另核 AV-RQ | 默认 shell、中文空格目录、输入回显、调整尺寸、中断、非零退出、库映射和 PTY 清退 |
+| Launcher | 75、77、79 行和 72 对照 | 回车启动、真实回执归属、再激活聚焦和去重、坏入口拒绝、断连恢复，区分开发目录与安装菜单 |
+| Config | 141、143、145 行和 139 对照 | 新用户保存读回、拒写、异常恢复和双根隔离，从设置页打开内嵌终端，核输入、回显、关闭与 PTY 回收，查窄窗可达性 |
+
+逐格记录适用性、窗口、业务子项、退出和恢复。首帧、脚本通道、后端 HTTP、独立 Term 和 Counter 仅证明各自观测到的动作。来宾无 AV 工具链，按 [B01](../../../auto-ui/docs/specs/runtime/linux-entry-and-packaging-decision.md) 核原排除依据，保留 10 格和分母。不得将 40 个候选组合写成 40 格通过。
+
+### 5.3 交付边界
+
+拟在 `docs/reports/plan-112.md` 分平台列版本、命令和退出码、预期与实测、覆盖、首败、恢复、资源和两表摘要，所需复建输入折入报告或 §9。原 105、110、111 记录只读。验证器可按现行合同修正观测和反控。产品问题交责任仓，1445 在途时回对应步骤，若已归档则登记新缺口，保留原案终态。
+
+### 规范增量
+
+本案只复核既有业务、窗口与来宾合同，未计划改变产品接口或证据格式，无 SD 项。如需改变合同，列明差额和责任人，先核范围再推进。报告、债务和排期更新分别交 OS 和路线维护人。
+
+## 6. 测试设计
+
+均为待执行项。命令从相应责任仓运行，参数取 T-01 的真实候选和本轮绝对路径。分别记录准备、构建、发现、执行、回收和总耗时、用例数、子项结果、首次失败及重放。脚本中若仍写死历史计划路径，先在本案专树提供等价隔离入口并验证约束，禁止把结果写回历史目录。
+
+### V-01 · 清单与版本
+
+按 [OS-110 §1](../reports/plan-110.md) 从 `scripts/spark_windows/scenes.json` 取应用与依赖。逐仓 `git diff --name-status "$BASE" "$CANDIDATE"`，核锁、工具二进制来源、gitlink 及实际消费路径。`python3 -B scripts/verify_spark_windows.py prepare --out "$L/sources" --repo "$NAME=$CLONE" --at "$NAME=$SHA"` 的最后两个参数按仓重复。仅凭同名包或主线新旧判断的复用应被拒绝。重复格、漏格、另一个目标的收据和不明脚本来源均为负例。
+
+### V-02 · Linux 制备与窗口
+
+`L` 为 Linux 轮次目录，`T` 含绑定版本的 auto、auto-ui-tool、emit-aunix-a2r-app。按 OS-110 的制备约定为每款使用独立工作区和 target。命令示例取 A2R；AV 模式去掉 `--package` 并按场景提供工具与环境。检查各应用实际 emitter，保留 auto 首败与显式 rust-ui 的差异。
+
+```bash
+python3 -B -m unittest discover -s scripts/tests -p 'test_verify_spark_windows.py' -v
+python3 -B scripts/verify_spark_windows.py package --sources "$L/sources" --tools "$T" --entry "$ID" --workspace "$WORK" --target-dir "$TARGET" --out "$L/packages"
+python3 -B scripts/verify_spark_windows.py run --root "$L/run" --entry "$ID" --mode "$MODE" --sources "$L/sources" --tools "$T" --package "$L/packages"
+python3 -B scripts/verify_spark_windows.py check --root "$L/run"
+```
+
+查真实 ELF、进程树、首帧、RQ 采纳、退出、私有监听和清退。错端点、错包、空执行、只留首帧或干扰无关监听必须被识别。程序实际退出与业务动作成功分栏。
+
+### V-03 · Linux 业务
+
+分别以 `python3 -B` 运行下列应用入口，专用磁盘根与显示按轮次隔离。核真实窗口动作和落盘证据，按 §5.2 逐项复算。
+
+- Notes 使用 `tests/basic/verify_spark_notes.py --out "$OUT" --mode xdg` 及 override 作对照，再按 [NOTES-010](../../../auto-notes/docs/reports/plan-010.md) 做真窗保存与拒写。旧目录、空白窗和仅数据库初始化均不得作正例。
+- Explorer 使用 `tests/verify_spark_files.py --root "$ROOT" --mode "$CASE" --track "$TRACK" --render-mode "$WINDOW"`，沿 1445 V-02 核四窗和错窗、断线、伪造接收记录。逐次保留原间歇用例结果。
+- AutoTerm 按 1445 V-04、05 复核，给 V-02 的 run 加 `--probe term --probe-arg "$OUT" --env "AUTOTERM_CWD=$OUT/中文 目录"`，事先建目录，核 `pwd`、Ctrl+C、退出 37 和实载库。良包、替换、删除、恢复分别记录。
+- Launcher 用 `tests/verify_spark_launcher.py --root "$ROOT" --catalog "$CATALOG" --mode all` 核回执、聚焦与拒绝。Config 用 `tests/verify_spark_settings.py --root "$ROOT" --mode "$MODE"` 核 backend-only 和四窗，错根写入、后端断连、恢复重开与页面内 PTY 分列。
+
+### V-04 · KVM 与目标制备
+
+按[指南](../guides/aunix-arm64-kvm.md)在独立的 0700 目录设置 `ARM64_GUEST_SCOPE="$G"` 并导出，准备 tools、home、root-nix、tmp、只读发行源和私有运行依赖。核 `scripts/probe_arm64_guest.py` 与 `scripts/reconcile_s5bk.py` 的发行提交 `1097f41c`、flake.lock 和 `experiments/aunix-arm64/`。基准变更需解释差异并重建相应证据。按 OS-111 §9 重建目标 SDK、服务、侧车及清单，核三元组、解释器、动态库闭包和 ELF 摘要。`F` 为 G 的直接子目录，`MANIFEST` 为本轮目标包清单。
+
+```bash
+export ARM64_GUEST_SCOPE="$G"
+python3 -B -m unittest discover -s tests -p 'test_arm64_guest.py' -v
+bash scripts/arm64_private.sh check --out "$G/check"
+bash scripts/arm64_private.sh kvm --out "$G/kvm"
+python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MANIFEST"
+python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MANIFEST" --verify
+```
+
+按指南用已核私有 Nix 环境构建来宾并保留导出的 `SOURCE_SHA` 和 `BUNDLE`。核 QMP 加速状态、Counter、原盘摘要与独立写层。错误架构、摘要、宿主开发 ELF 误作目标件、错配侧车均不得获准。禁止修改宿主服务、Nix 信任或原盘。
+
+### V-05 · Wayland 真实业务与恢复
+
+在获准的图形场次运行 `bash scripts/arm64_private.sh run --profile cosmic --bundle "$BUNDLE" --source-sha256 "$SOURCE_SHA" --out "$G/desktop-01"`。来宾无网络、无宿主目录共享。核 `os111-session.sh`、Wayland 连接、进程、实际加载包与服务，执行 §5.2。首轮和恢复轮用独立写层，演练拒绝、断开 RQ、重连、坏件撤换、应用重开及关机。保留观察到的输入和持久化值，宿主 X11 截图、仅 SSH、仅自动探针默认字段不得证明来宾交互。核回收与原盘不变，不记录登录凭据。
+
+### V-06 · 对账和反控
+
+用 `python3 -B scripts/reconcile_s5bk.py --matrix "$MATRIX" --expected-tools "$TOOLS_JSON" --bundle-manifest "$MANIFEST"` 核本轮来宾 20 格。校验器允许记录 fail、blocked 和 unverified，退出 0 仅说明表结构和来源校验成立。另核两表各 20 个唯一组合及每格子项。对副本逐一删除格、重复格、换工具和库摘要、调换宿主和来宾证据、将缺业务项写为通过，结构检查或逐项审计必须定位并拒绝。核首发 9 行与延期 89 行无交叉，不改写历史分母。
+
+## 7. 验收标准
+
+- AC-01 · work · 采用版和历史差异可复算，复用有依据，工具、实际包、服务、库与恢复版本均可对应。
+- AC-02 · work · Linux 20 格及首发 9 行逐项可追溯，Notes、Explorer、Term 的旧失败或未验项目已按选定版本核实，四窗业务与对照有独立依据。
+- AC-03 · work · 来宾 20 格适用性明确，所有适用业务均有原生 Wayland 证据，三项原遗漏有结果，坏件拒绝、重连、重开与回收成立。
+- AC-04 · work · 必验项具备同版通过证据或明确范围裁定。缺件、未执行、失败和排除分开。任何未决必验项保持待验并交责任方，禁止用计数抵扣。
+- AC-05 · review · 独立核验 V-01～06 与反控，追查首败和重放、误用其他平台及清理风险，记录影响字段。
+- AC-06 · merge · 冻结差额、复验并集、报告、交接和受控清理完成。无需等待 Win 的复验或 1420 签字。
+
+## 8. 执行步骤
+
+获授权后从 `auto-os/main` 建 `~/autostack/.wt/os-112/auto-os`、分支 `plan-112-dev`，主线留计划簿记。登记 `~/autostack/plan-artifacts/plan-112/auto-os/<round>/`，L 与 G 分目录。产品仓只读，尊重其他计划的专树和桌面适配现场。
+
+- [ ] T-01 · work · 对照 §4 和 `scripts/spark_windows/scenes.json` 建候选、适用性、授权和换版清单；可与 1445、1420 的准备并行。V-01，AC-01。
+- [ ] T-02 · work · 接 T-01，按 OS-110 准备 Linux 工具、负例和窗口环境，核产品驱动，先跑不受换版影响的基准。V-01～03，AC-01。
+- [ ] T-03 · work · 接 T-01，恢复私有工具与 KVM、Counter、发行源和装配链，与 T-02 并行。V-04，AC-01。
+- [ ] T-04 · work · 接 T-02 和 1445 T-05 候选，交 Linux 20 格与首发业务明细，补齐受影响的产品路径。V-01～03，AC-02。
+- [ ] T-05 · work · 接 T-03 和同一候选，制备目标包，在授权场次交来宾 20 格、三项补证和恢复结果；与 T-04 依资源错峰。V-04、05，AC-03。
+- [ ] T-06 · work · 接 T-04、05 和 1445 T-07 交付，核最终提交和差额，重验受影响项，逐格对账并试拒错误回执。V-01～06，AC-01～04。
+- [ ] T-07 · review · 接 T-06，独立追查两端证据、输入和反控，在 §9 写复审结论及适用限制。V-01～06，AC-05。
+- [ ] T-08 · merge · 接 T-07 通过，核冻结差额和必要并集，形成报告，交 1420 T-04 并归档至 `docs/plans/archive/`。核进程、挂载、写层、材料与保留登记，专树先过 wt-guard。V-06，AC-06。
+
+## 9. 复审记录
+
+2026-12-23 · stage: new · PLAN-112 r1 · outcome: pass · next: work（待实施授权）。取号提交 `b4cc90e`。以首次完整提交的 r1 §1～8 为规划基准。本次未制包、启动来宾、操作桌面或签收任何格。
+
+## 10. 待澄清事项
+
+T-01 由 OS 负责人核候选、工具可用性与先前证据范围。VT 切换、greeter 登录或临时设密按实际场次确认权限，缺授权时可继续独立工作。应用负责人提供适用性依据，扩大或缩减承诺由用户裁定。仍未确认的项目保持未验。

@@ -657,6 +657,8 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 ## OS108-EXPLORER-A2R-EMITTER-GAPS · PLAN-013 后的 Explorer 主线打不出 Aunix A2R 包；rust-ui 发射器与 A2R 运行时缺口（open）
 
+- **2026-12-23 排期（仍开放）**　[UI-287](../../../auto-ui/docs/reports/plan-287.md) 已提供离线修复。由 [OS-112](112-m35-spark-arm64-joint-revalidation.md) 核新候选 ARM64 业务，Win 在 [1420](../../../auto-lang/docs/plans/1420-m35-joint-milestone-signoff.md) 核 x86-64 差额，保留 D06 历史版本。
+
 - **归属** `auto-ui`（rust-ui 发射器 `crates/auto-ui-compiler/src/ui_gen/rust.rs` 与 A2R 运行时），按用户裁定（2026-12-22）**在 auto-ui 立计划处理，不在 auto-lang**；关联 [OS-108](archive/108-m3-release-candidate-freeze.md) §9 T-06、[PLAN-013](../../../auto-explorer/docs/plans/archive/013-dual-pane.md) 与 `OS108-HANDOFF-OS109-OPEN-ITEMS`。
 - **复现** `auto-explorer` 主线 `0b3152a`（已含 PLAN-013）用 `auto-ui@9263a5d1` 的 `emit-aunix-a2r-app`（`rust-ui` 发射器）打包 `explorer`：① `src/front/plan013_pure_probe.at`、`plan013_batch_probe.at` 各是一个 `widget App`，与主应用合并进同一 crate，183 个编译错误；② `json.stringify(...)` 在 A2R 运行时不存在（发射器只支持 `json.encode`）；③ `json.parse` 结果的动态字段直接比较/传参（`chunk.total >= 0`、`format_size(chunk.total)`）发射成 `String`；④ 窗格 `col` 上的 `onfocus` 被 A2R 以"事件不在已识别词表"拒绝；⑤ 地址栏/分栏输入框的事件绑定发射出 `on_change` 类型不匹配与 `String: From<i32>`（未定位到源行）。PLAN-013 仅在开发态 `auto-ui-tool` 验证，未出过 A2R 包。
 - **影响** `auto-explorer` 主线自 PLAN-013 起无法产出 Aunix 发行二进制；D06 冻结候选 `d06-r03` 的 Explorer 包（ELF `fa4f8266b371…`）源为 `dc4605ad…`（基于 013 之前的 `b88dcdd`，标签 `os-108-explorer-r03-source`），主线上的「在终端打开」与 013 双窗格均未进入发行候选。
@@ -799,17 +801,23 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 ## OS110-RUST-UI-CODEGEN · rust-ui 发射器为 Notes 与 Explorer 生成的 A2R 代码无法编译（open）
 
-- **归属** auto-ui 的 `rust-ui` 代码生成（`crates/auto-ui-tools/src/a2r_linux_pkg.rs`），关联 [OS-110](archive/110-m35-spark-window-validation.md)、[UI-285](../../../auto-ui/docs/reports/plan-285.md)、[Explorer-018](../../../auto-explorer/docs/plans/018-m35-spark-window-file-operations.md)。
+- **2026-12-23 排期（仍开放）**　[UI-287](../../../auto-ui/docs/reports/plan-287.md) 已完成离线发射与链接。[OS-112](112-m35-spark-arm64-joint-revalidation.md) 按最终候选复验 Linux 真窗及其他三款，来宾业务单列。
+
+- **归属** auto-ui 的 `rust-ui` 代码生成（`crates/auto-ui-tools/src/a2r_linux_pkg.rs`），关联 [OS-110](archive/110-m35-spark-window-validation.md)、[UI-285](../../../auto-ui/docs/reports/plan-285.md)、[Explorer-018](../../../auto-explorer/docs/plans/archive/018-m35-spark-window-file-operations.md)。
 - **复现** Spark ARM64，以 auto-ui `f68ca88e4bc42ed1c1d7827548397a1b6d16d25c` 构建 `emit-aunix-a2r-app`，`emit --package-target spark-arm64-dev --emitter auto`（回落 `rust-ui`）发射 `auto-notes@d58f3bcb68ef` 与 `auto-explorer@c99c24677e06` 后 `cargo build --locked --offline` 分别报 5 个与 3 个错误：Notes 四处 `&String == String`、一处 `&str` 无 `unwrap_or_default`；Explorer 两处 `&String` 传入 `&Value`、一处 `String` 传入 `i32`。改用 `a084f29692` 的工具，Notes 错误相同，Explorer 另有 12 处 `__at_idx` 的 E0605 转换错误，`f68ca88e` 已修掉这一类。材料见 OS-110 的 `packages/015-notes/build.json` 与 `packages/027-file-manager/build.json`。Launcher、Config、AutoTerm 在同一工具下 0 错误。
 - **关闭条件** 两款在采用提交上发射后 0 错误，`scripts/verify_spark_windows.py package` 产出包身份，各自两格 A2R 真窗通过；复验 Launcher、Config、AutoTerm 不回归。
 
 ## OS110-TERM-EXPLICIT-CWD · AutoTerm 真窗启动的默认标签页忽略 `AUTOTERM_CWD`（open）
+
+- **2026-12-23 排期（仍开放）**　已有 `auto-term@e9f63d0` 和 [OS-111](../reports/plan-111.md) 来宾证据。[1445](../../../auto-lang/docs/plans/1445-m35-spark-explorer-aac-term-repairs.md) 先核 Linux 原三窗，[OS-112](112-m35-spark-arm64-joint-revalidation.md) 核采用版本。
 
 - **归属** auto-term 启动路径（`app/term.rs` 的 `config_spawn_cwd` 已定义优先级，默认标签页却经不带目录的 `engine_spawn` 继承宿主目录），关联 [TERM-031](../../../auto-term/docs/reports/plan-031.md)、[OS-110](archive/110-m35-spark-window-validation.md)。
 - **复现** `auto-term@c6aeaafaba5a` 在 AV 独立窗、A2R 独立窗与 A2R RQ 窗内设置 `AUTOTERM_CWD` 指向已存在的“中文 目录”，探针键入 `pwd` 回报的是 AV 工具的 `src/front` 或 `launch-dev` 的工作目录。同一枚 `libautoterm_core.so`（`d8a187a3…`）经 `verify_term_031.py` V-02 直接以目录调用 `spawn_ex` 时目录正确。其余交互在三种真窗内通过：默认 shell、键入、可见输出、调整大小、Ctrl+C 得 130、`exit 37` 后 shell 退出且无残留 PTY 子进程。
 - **关闭条件** 默认标签页按 `--cwd`、`AUTOTERM_CWD`、配置 `starting_directory` 的顺序启动，三种窗口内探针的 `explicit_cwd` 与 `pwd_in_cwd` 通过。
 
 ## OS110-TERM-SIDECAR-UNBOUND · 包校验不覆盖附加动态库，应用静默加载被替换的引擎库（open）
+
+- **2026-12-23 排期（仍开放）**　[1445](../../../auto-lang/docs/plans/1445-m35-spark-explorer-aac-term-repairs.md) 负责产品入口绑定，[OS-112](112-m35-spark-arm64-joint-revalidation.md) 分别验 Linux 和 Aunix ARM64 的替换、缺件与恢复。
 
 - **归属** auto-ui 打包器与 auto-term 加载路径。[包规范 §7](../../../auto-ui/docs/specs/runtime/linux-a2r-app-package.md)已声明外部 release 身份不涵盖附加动态库，由产品另行绑定；目前只有 OS-110 的验证入口做了绑定。
 - **复现** 复制封装好的 AutoTerm 包，去掉只读位后把 `lib/libautoterm_core.so` 换成 `6d964c2dff` 构建的旧库（`6c52400c…`）：`emit-aunix-a2r-app verify` 退出 0，直接 `launch-dev` 开窗并加载旧库，无任何告警。删除该库时 `verify` 同样退出 0，应用报 `[term-engine] cannot load …`。只读位（0555）能挡住直接覆盖。`scripts/verify_spark_windows.py run` 在启动前核对侧车摘要，对替换与删除都具名拒绝，恢复后重试通过。
