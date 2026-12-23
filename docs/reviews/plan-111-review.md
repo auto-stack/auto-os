@@ -1,19 +1,20 @@
 # PLAN-111 r1 · Spark 到 Aunix ARM64 交叉制备与首发来宾集中验收最终复审
 
-2026-12-23 · `review_scope: final` · `outcome: needs_fix`
+2026-12-23 · `review_scope: final` · `outcome: pass`（定向复审关闭 F-1 / F-2；首轮 `36503fe` 为 `needs_fix`，见 §7）
 
 - **复审人身份与独立性**：独立复审会话（Antigravity subagent，只读核查代码、单测、对账脚本、原始证据目录与关键截图），未参与 T-01～T-05 实施。复审限制：未重启 KVM/COSMIC 来宾虚拟机，来宾图形行为基于原始日志、状态快照、QMP 记录与逐帧截图独立交叉核验。
 - **工作树与分支**：`/home/zpm/.codex/worktrees/os-111/auto-os`，分支 `codex/os-111`
 - **基线（base）**：`cb5f2459338b2b7ee1bcb0700e14e160f531ed66`（`auto-os/main`）
-- **冻结待审提交（`reviewed_commit`）**：`36503fe331851999c1c248fb02ce0c7d166c2a10`（`36503fe`）
+- **首轮冻结待审提交（历史）**：`36503fe331851999c1c248fb02ce0c7d166c2a10`（`36503fe`，裁定 `needs_fix`，记录提交 `7233e77`）
+- **最终通过提交（`reviewed_commit`）**：`14c5d2e0fbaf55cbefcdd75b05993bce9ba642a1`（`14c5d2e`，修复 F-1 / F-2）
 - **私有证据目录**：`/home/zpm/autostack/plan-artifacts/plan-111/auto-os/r1`（只读核查）
 - **计划基准**：`PLAN-111 r1`（`docs/plans/111-m35-aunix-arm64-first-apps.md` §5～§8），9 个变更文件（`+965 / -22`）。
 
 ## 1. 结论摘要
 
-**裁定：`needs_fix`（仅需轻量收口修复，无需重跑 KVM/COSMIC 来宾）。**
+**最终裁定：`pass`（绑定 `reviewed_commit` `14c5d2e`，保留 **S-1** 非阻断范围与交接注记）。**
 
-交叉制备链路、KVM/COSMIC Wayland 三轮实测、坏件拒绝、RQ 断连/重连、专测计时（21/21，最长 `0.3030s` ≤ 10s）及关键来宾截图均独立核实成立。但持久化 S5b-K 对账回执 `docs/reports/plan-111-s5bk-matrix.json` 存在一处明确的摘要转录错误（**F-1**）：`auto-term` 两格（`a2r-independent`、`a2r-rq`）的 `source_sha256` 与实际装配清单 `os111-manifest.json` / `t04-apps-manifest.json` / `package-manifest.json` 不一致。同时 `scripts/reconcile_s5bk.py` 存在可顺手收紧的校验缺口（**F-2**）。另有 3 项非阻断的 honest scope / 报告交接注记（**S-1**）需随 SD-01 与 `PLAN-1420` 交接保留。
+首轮（`36503fe`，记录于 `7233e77`）检出的 **F-1**（`auto-term` `source_sha256` 转录失配）与 **F-2**（`scripts/reconcile_s5bk.py` 校验缺口）已在 `14c5d2e` 中完整修复并独立复验通过。交叉制备链路、KVM/COSMIC Wayland 三轮实测、坏件拒绝、RQ 断连/重连、专测计时（21/21，最长 `0.3035s` ≤ 10s）、`--bundle-manifest` 全量摘要交叉校验及关键来宾截图均独立核实成立。以下 §2～§6 保留首轮核验记录与历史发现，§7 记录 `14c5d2e` 定向复审结果与最终通过结论。
 
 ## 2. 依赖与只读输入核对
 
@@ -97,5 +98,20 @@
 
 ## 6. 规范增量（SD-01）与待关闭门
 
-- **SD-01 核对**：待 T-06 复审通过后，由 T-07（merge）同步更新 `docs/guides/aunix-arm64-kvm.md`、`docs/specs/release/m35-linux-product-inventory.md`（扩展平台证据段并保留 ARM64 实验边界与 x86-64 安装验收合同）及 `docs/plans/DEBTS.md` 中 `OS103-ARM64-LOADER` 实际状态。本轮未修改任何规范正文或 `.autoos/specs.json`。
-- **下一步**：状态置为 `executing`，重开 T-05（修 F-1，建议顺带收紧 F-2）并保留 T-01～T-04 完成状态；修复提交后回到 T-06 做定向复审（核对修复 diff、重跑 `reconcile_s5bk.py` 与清单交叉核对），无需重跑 KVM/COSMIC 来宾。
+- **SD-01 核对**：由 T-07（merge）同步更新 `docs/guides/aunix-arm64-kvm.md`、`docs/specs/release/m35-linux-product-inventory.md`（扩展平台证据段并保留 ARM64 实验边界与 x86-64 安装验收合同）及 `docs/plans/DEBTS.md` 中 `OS103-ARM64-LOADER` 实际状态。本轮未修改任何规范正文或 `.autoos/specs.json`。
+- **首轮下一步（已完成）**：重开 T-05 修复 F-1 / F-2 → 已于 `14c5d2e` 完成，定向复审见 §7。
+
+## 7. 定向复审（`7233e77..14c5d2e`）· 最终通过
+
+- **复审范围与提交**：`git diff 7233e77..14c5d2e`（仅涉及 `docs/reports/plan-111-s5bk-matrix.json`、`scripts/reconcile_s5bk.py`、`tests/test_arm64_guest.py`、`docs/plans/111-m35-aunix-arm64-first-apps.md`）；0 符号链接，`.autoos/specs.json` 未改动，无临时口令泄漏。
+- **F-1 关闭核验**：矩阵 JSON L164、L182 的 `auto-term` `source_sha256` 均已精确修正为 `236c294ac5909541d79eb15317b9de024d57d183f91a276954998a1de929c5da`，与 `$P/nix-apps-01/os111-manifest.json` 逐字段对齐；未改动其余格与证据正文。
+- **F-2 关闭核验**：`scripts/reconcile_s5bk.py` 已清除死循环、对 `pass` 格强制显式校验 `platform`/`arch`/`session`、扩展 `FORBIDDEN_EVIDENCE_MARKERS`（含 `amd64`/`xvfb`/`weston`），并新增 `--bundle-manifest` 交叉校验 `elf_sha256`/`source_sha256`/`service_elf_sha256`/`sidecar_sha256`；`tests/test_arm64_guest.py` 新增相应断言。
+- **独立复跑命令与结果**：
+
+| 命令 / 检查范围 | 结果与计数 | 准备/构建 | 发现 | 执行 | 清理 | 总墙钟 |
+|---|---|---|---|---|---|---|
+| `python3 -B` 计时包装运行 `unittest discover -s tests -p test_arm64_guest.py` | 21/21 通过，0 失败 / 0 错误 / 0 跳过（`ReconcileS5bK.test_valid_and_rejections` `0.0025s`，最慢 `Handshake.test_stalled_peer` `0.3035s` ≤ 10s） | 0s | 未单列 | 0.9501s | 含于用例 | 0.9501s |
+| `reconcile_s5bk.py --expected-tools "$P/expected-tools.json" --bundle-manifest "$P/nix-apps-01/os111-manifest.json"` | 正例 `ok: true`, `total_cells: 20`, `pass: 10`, `excluded: 10`, `fail/blocked/unverified: 0` | 0s | — | <0.2s | — | <0.2s |
+| 负例 `$P/reconcile-neg/bad-src-sha.json` + 5 个独立临时反例 | 6/6 全被拒（`rc=1`）：`bad-src-sha.json` / `REPLAY_F1_OLD_SRC_SHA`（`source_sha256 mismatch vs bundle manifest`）、`OMIT_PLATFORM`（`substituted platform receipt`）、`BAD_SIDECAR_SHA`（`sidecar_sha256 mismatch vs bundle manifest`）、`BAD_SERVICE_SHA`（`service_elf_sha256 mismatch vs bundle manifest`）、`FOREIGN_AMD64_MARKER`（`foreign evidence marker amd64`） | 0s | — | <0.3s | 自动删除临时文件 | <0.5s |
+
+- **最终映射与下一步**：AC-01～AC-04 全部满足（`outcome: pass`，绑定 `14c5d2e`），`status: reviewed`、`current_step: 6`，交 **T-07（merge）** 完成冻结差额复核、SD-01 落地、`docs/reports/plan-111.md`（含 **S-1** 注记）、`PLAN-1420` 交接、归档与 `wt-guard` 清理。
