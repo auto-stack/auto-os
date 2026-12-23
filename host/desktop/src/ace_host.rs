@@ -314,6 +314,94 @@ fn configure_bundle(
     Ok(())
 }
 
+/// PLAN-113: Resolve the native `auto-scape` executable path for desktop launch.
+/// Precedence:
+/// 1. Explicit `AUTO_SCAPE_BIN` override (fails loudly if set to a missing file).
+/// 2. Sibling binary beside `ui-desktop`.
+/// 3. Repo root inferred from `entry` (`target/release`, then `target/debug`).
+/// 4. Sibling repo `../../../auto-scape/target/{release,debug}`.
+pub fn resolve_native_autoscape_bin(entry: Option<&Path>) -> Result<PathBuf, String> {
+    #[cfg(windows)]
+    let bin_name = "auto-scape.exe";
+    #[cfg(not(windows))]
+    let bin_name = "auto-scape";
+
+    if let Some(override_raw) = std::env::var_os("AUTO_SCAPE_BIN") {
+        let override_str = override_raw.to_string_lossy();
+        if !override_str.trim().is_empty() {
+            let path = PathBuf::from(&override_raw);
+            if path.is_file() {
+                return Ok(path);
+            }
+            return Err(format!(
+                "AUTO_SCAPE_BIN 指向的文件不存在：{}",
+                path.display()
+            ));
+        }
+    }
+
+    if let Ok(dir) = exe_dir() {
+        let sibling = dir.join(bin_name);
+        if sibling.is_file() {
+            return Ok(sibling);
+        }
+    }
+
+    if let Some(entry_path) = entry {
+        if let Some(root) = entry_path
+            .ancestors()
+            .find(|p| p.join("Cargo.toml").is_file() || p.join("pac.at").is_file())
+        {
+            for profile in ["release", "debug"] {
+                let candidate = root.join("target").join(profile).join(bin_name);
+                if candidate.is_file() {
+                    return Ok(candidate);
+                }
+            }
+        }
+    }
+
+    let workspace_sibling = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("..")
+        .join("auto-scape");
+    for profile in ["release", "debug"] {
+        let candidate = workspace_sibling.join("target").join(profile).join(bin_name);
+        if candidate.is_file() {
+            return Ok(candidate);
+        }
+    }
+
+    Err("auto-scape 原生二进制缺失：请先构建 auto-scape 或设置 AUTO_SCAPE_BIN".to_string())
+}
+
+/// PLAN-113: Build a `Command` launching native `auto-scape` inside `ui-desktop`.
+/// Does not pass `--render-mode=desktop` explicitly because `VirtualWindow::prepare`
+/// injects `AUTO_OS_RQ_ENDPOINT`/`AUTO_OS_RQ_ROUTE`/`AUTO_OS_RQ_APP` for shared-window
+/// mode while `--native-windows` strips `AUTO_OS_RQ_ENDPOINT` for independent fallback.
+pub fn build_native_autoscape_command(
+    launch: &auto_ui_runtime::ui::session::AceLaunch,
+) -> Result<std::process::Command, String> {
+    let bin = resolve_native_autoscape_bin(launch.entry.as_deref())?;
+    let mut cmd = std::process::Command::new(&bin);
+    cmd.env("AUTO_UI_IN_DESKTOP", "1")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(if std::env::var_os("AUTO_OUTPROC_STDERR").is_some() {
+            std::process::Stdio::inherit()
+        } else {
+            std::process::Stdio::null()
+        });
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    Ok(cmd)
+}
+
 /// 装入会话的启动器（显式引擎车道覆盖，None = 读 `AUTO_OS_ACE_ENGINE` 或缺省 `ace`）。
 /// 候选/引擎不可用时装入的启动器对每次启动都返回具名拒绝——桌面照常启动，
 /// `launch:"ace"` 的 App 逐个被拒，其余 App 不受影响。
@@ -323,16 +411,21 @@ pub fn launcher_with_engine(
 ) -> auto_ui_runtime::ui::session::AceLauncher {
     let host = AceHost::load_with_engine(cli_engine);
     Arc::new(
-        move |launch: &auto_ui_runtime::ui::session::AceLaunch| match &host {
-            Ok(host) => {
-                let mut command = host.command(&Launch::from_auto_ui(launch, &host.engine))?;
-                command.env_remove("AUTO_OS_PREPARED_BACKEND");
-                if let Some(root) = &bundle {
-                    configure_bundle(&mut command, root, &launch.app)?;
-                }
-                Ok(command)
+        move |launch: &auto_ui_runtime::ui::session::AceLaunch| {
+            if launch.app == "auto-scape" {
+                return build_native_autoscape_command(launch);
             }
-            Err(reason) => Err(reason.clone()),
+            match &host {
+                Ok(host) => {
+                    let mut command = host.command(&Launch::from_auto_ui(launch, &host.engine))?;
+                    command.env_remove("AUTO_OS_PREPARED_BACKEND");
+                    if let Some(root) = &bundle {
+                        configure_bundle(&mut command, root, &launch.app)?;
+                    }
+                    Ok(command)
+                }
+                Err(reason) => Err(reason.clone()),
+            }
         },
     )
 }
@@ -1350,6 +1443,55 @@ mod tests {
             );
         }
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn p113_native_autoscape_launcher_uses_env_override_without_ace_manifest() {
+        let dir = scratch("p113-ok");
+        let fake_bin = dir.join("fake-auto-scape.exe");
+        std::fs::write(&fake_bin, b"stub").unwrap();
+        let missing_manifest = dir.join("missing-ace-candidate.json");
+        let _guard = EnvGuard::acquire(&[
+            ("AUTO_SCAPE_BIN", Some(fake_bin.as_os_str())),
+            (
+                "AUTO_OS_ACE_CANDIDATE_MANIFEST",
+                Some(missing_manifest.as_os_str()),
+            ),
+        ]);
+
+        let launcher = launcher_with_engine(None, None);
+        let cmd = launcher(&auto_ui_runtime::ui::session::AceLaunch {
+            app: "auto-scape".into(),
+            child_name: "auto-scape".into(),
+            title: "AutoScape".into(),
+            entry: None,
+        })
+        .expect("native auto-scape launch must succeed without ace-candidate.json");
+        assert_eq!(Path::new(cmd.get_program()), fake_bin.as_path());
+        let in_desktop = cmd
+            .get_envs()
+            .find(|(k, _)| *k == "AUTO_UI_IN_DESKTOP")
+            .and_then(|(_, v)| v.and_then(|s| s.to_str()));
+        assert_eq!(in_desktop, Some("1"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn p113_native_autoscape_launcher_rejects_missing_explicit_override() {
+        let dir = scratch("p113-missing");
+        let missing_bin = dir.join("does-not-exist-auto-scape.exe");
+        let _guard = EnvGuard::acquire(&[("AUTO_SCAPE_BIN", Some(missing_bin.as_os_str()))]);
+
+        let launcher = launcher_with_engine(None, None);
+        let err = launcher(&auto_ui_runtime::ui::session::AceLaunch {
+            app: "auto-scape".into(),
+            child_name: "auto-scape".into(),
+            title: "AutoScape".into(),
+            entry: None,
+        })
+        .expect_err("explicit missing AUTO_SCAPE_BIN must fail loudly");
+        assert!(err.contains("AUTO_SCAPE_BIN"), "unexpected err: {err}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
