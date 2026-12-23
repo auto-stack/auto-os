@@ -700,8 +700,16 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 ## OS109-HANDOFF-OPEN-ITEMS · OS-109 本轮未执行的集中验收交接项（open）
 
 - **归属** [OS-109](109-m3-installed-system-acceptance.md)（J02）与 1419；承接 `OS108-HANDOFF-OS109-OPEN-ITEMS` 的未核部分。
-- **现状** 2026-12-23 同版 `d06-r03` 空盘安装机上已完成的键见计划 §9；本轮**未执行**、保持待验：C04-A（Explorer 205 项逐个比对、同名取消、拒写、符号链接删除保护、受控下载与缺 `AUTO_GET_DAEMON`、指定目录移交、关窗重开与进程清退）；C06-A（二次激活聚焦、空目录与冲突 ID、迟到回执与拒绝不入历史、双用户根重登、卸载后刷新）；C03-A（附件读回、陈旧修订拒写、写失败重试、服务缺失恢复）；C07-A（除首败外的双根/多 Store 隔离、备份与主写故障、系统生效与重启持久化、Config 内 PTY；首败已由 auto-os-config PLAN-020 修复并在 `d06-r05` 重验，重验中新发现界面复读缺陷 `OS109-CONFIG-THEME-READBACK`，**已补做**：新用户保存、切页编辑、重开与重启后文件/接口复读）；B08-A（`linux_pty`/`pty_lifecycle`/`autoterm-engine-ffi-tests` 全套，仅核到同版 `libautoterm_core.so` 随包与 AutoTerm 实开 PTY）；B09-A（两档缩放、视频/音频设备、`libmpv`，仅核到 Counter 两窗口指针命中与键盘）；AV 开发配置运行（目标机无 SDK，须在开发配置机另做）；Explorer/Term/Launcher/设置的 RQ 窗业务；B09-A 的视频设备与 `libmpv`（安装机无可验对象）。**已补做**：B09-A 两档缩放（通过）；C04-A 的符号链接删除保护、同名拒绝、空目录粘贴对照、关窗清退、重命名、受控下载与缺下载服务（通过）；AutoTerm 的 RQ 窗业务（通过，含关窗后进程清退）；Explorer、Launcher、设置的 RQ 窗启动与清退（通过；**Launcher 与设置的窗内业务仍未执行**）；Notes 的 RQ 窗业务（通过）；C04-A 的 205 项逐个比对与自身嵌套粘贴拒绝（通过，r05）；C06-A 的二次激活（实测为开新实例，见 `OS109-SECOND-ACTIVATION-NEW-INSTANCE`）。详见计划 §9。零执行项不得以其他通过项抵扣。
+- **现状** 2026-12-23 同版 `d06-r03` 空盘安装机上已完成的键见计划 §9；本轮**未执行**、保持待验：C04-A（Explorer 205 项逐个比对、同名取消、拒写、符号链接删除保护、受控下载与缺 `AUTO_GET_DAEMON`、指定目录移交、关窗重开与进程清退）；C06-A（二次激活聚焦、空目录与冲突 ID、迟到回执与拒绝不入历史、双用户根重登、卸载后刷新）；C03-A（附件读回、陈旧修订拒写、写失败重试、服务缺失恢复）；C07-A（除首败外的双根/多 Store 隔离、备份与主写故障、系统生效与重启持久化、Config 内 PTY；首败已由 auto-os-config PLAN-020 修复并在 `d06-r05` 重验，重验中新发现界面复读缺陷 `OS109-CONFIG-THEME-READBACK`，**已补做**：新用户保存、切页编辑、重开与重启后文件/接口复读）；B08-A（`linux_pty`/`pty_lifecycle`/`autoterm-engine-ffi-tests` 全套，仅核到同版 `libautoterm_core.so` 随包与 AutoTerm 实开 PTY）；B09-A（两档缩放、视频/音频设备、`libmpv`，仅核到 Counter 两窗口指针命中与键盘）；AV 开发配置运行（目标机无 SDK，须在开发配置机另做）；Explorer/Term/Launcher/设置的 RQ 窗业务；B09-A 的视频设备与 `libmpv`（安装机无可验对象）。**已补做**：B09-A 两档缩放（通过）；C04-A 的符号链接删除保护、同名拒绝、空目录粘贴对照、关窗清退、重命名、受控下载与缺下载服务（通过）；AutoTerm 的 RQ 窗业务（通过，含关窗后进程清退）；Explorer、Launcher、设置的 RQ 窗启动与清退（通过；Launcher 与设置的 RQ 窗业务（通过，各有观察）；Notes 的 RQ 窗业务（通过）；C04-A 的 205 项逐个比对与自身嵌套粘贴拒绝（通过，r05）；C06-A 的二次激活（实测为开新实例，见 `OS109-SECOND-ACTIVATION-NEW-INSTANCE`）。详见计划 §9。零执行项不得以其他通过项抵扣。
 - **关闭条件** 上述各项在 `d06-r03` 同版安装机（AV 格在开发配置机）有可复算证据，或由 1419 具名范围裁定并同步交接表。
+
+<a id="os109-config-system-info-empty"></a>
+
+## OS109-CONFIG-SYSTEM-INFO-EMPTY · 安装机上设置后端的系统信息全为空值（open）
+
+- **归属** auto-os-config 后端 `system_info_json()`（`auto-os-config-back`），关联 [OS-109](109-m3-installed-system-acceptance.md) §9 第六批；Config-018 C07 的系统信息项。
+- **复现** `d06-r05` 安装机、普通用户：`curl 127.0.0.1:17701/api/system-info` 返回 `os_version/kernel/hostname/cpu_name` 均 `n/a`、`cpu_cores: 0`、`memory_*: 0`、`disks: []`、`gpus: []`，只有 `os_name: linux` 与 `arch: x86_64` 有值；设置应用的 System Overview 页相应显示 `n/a`、`0 logical cores`、`0 / 0 MB free`。证据 `c07a/rq-lc-r05.txt`、`rqc-02.png`。
+- **关闭条件** 定位采集在 NixOS 最小安装环境下失效的原因（依赖的外部命令缺失或读取路径不同），改为不依赖外部命令或补齐运行时依赖，并在安装机复验有真实值。
 
 <a id="os109-rq-expand-closes-window"></a>
 
@@ -740,6 +748,6 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 ## OS109-OBS · OS-109 安装机观察（open，观察）
 
 - **归属** `auto-os-distro` 安装器与 `auto-ui` 宿主窗口标题，关联 [OS-109](109-m3-installed-system-acceptance.md) §9 T-01/T-02。
-- **现状** ①安装器 Unfree software 页显示 “Unfree software Loading failed.”，不影响 Next（Live 联网状态下同样出现）；②经 Launcher→Explorer 链拉起的 **Explorer** 窗口标题也显示「启动器」（`OS108-TERM-TITLE-LAUNCHER` 同源，范围含 Explorer）；③首登向导 Accessibility 页 Screen reader 开关显示为开，但目标态无 `orca` 进程（仅显示层可疑）；④200% 缩放下 1280×800 的 COSMIC 设置窗内容被裁切，Scale 下拉不可达（2026-12-23 B09-A 补做时发现，改 `outputs.ron` 并重登绕过）；⑤Explorer 仅选中 1 项时状态栏显示「3 项已选 · 22 B」（含已删除的符号链接），计数口径可疑（2026-12-23 C04-A 补做）；⑥设置应用 AutoTerm 页控件重叠（标签压在输入框上、按钮无可见文字），点「New Session」无可见会话（2026-12-23 r05 C07-A 重验）；⑦Explorer 列表不随外部文件变化刷新，F5 无效，须重进目录（2026-12-23 r05 C04-A 补做）；⑧Explorer 未配置下载服务时点下载无针对该动作的即时提示，只有面板常驻警示，行为上未静默成功（2026-12-23 r05）；⑨设置应用 RQ 窗默认尺寸下卡片被压成竖排文字、内容裁切，须放大（2026-12-23 r05）；⑩Explorer 独立窗 Ctrl+V 无反应，粘贴只能点提示条上的「粘贴到此处」；⑪Explorer 的「已复制/已粘贴」提示条压在状态栏文字上（2026-12-23 r05）。
+- **现状** ①安装器 Unfree software 页显示 “Unfree software Loading failed.”，不影响 Next（Live 联网状态下同样出现）；②经 Launcher→Explorer 链拉起的 **Explorer** 窗口标题也显示「启动器」（`OS108-TERM-TITLE-LAUNCHER` 同源，范围含 Explorer）；③首登向导 Accessibility 页 Screen reader 开关显示为开，但目标态无 `orca` 进程（仅显示层可疑）；④200% 缩放下 1280×800 的 COSMIC 设置窗内容被裁切，Scale 下拉不可达（2026-12-23 B09-A 补做时发现，改 `outputs.ron` 并重登绕过）；⑤Explorer 仅选中 1 项时状态栏显示「3 项已选 · 22 B」（含已删除的符号链接），计数口径可疑（2026-12-23 C04-A 补做）；⑥设置应用 AutoTerm 页控件重叠（标签压在输入框上、按钮无可见文字），点「New Session」无可见会话（2026-12-23 r05 C07-A 重验）；⑦Explorer 列表不随外部文件变化刷新，F5 无效，须重进目录（2026-12-23 r05 C04-A 补做）；⑧Explorer 未配置下载服务时点下载无针对该动作的即时提示，只有面板常驻警示，行为上未静默成功（2026-12-23 r05）；⑨设置应用 RQ 窗默认尺寸下卡片被压成竖排文字、内容裁切，须放大（2026-12-23 r05）；⑩Explorer 独立窗 Ctrl+V 无反应，粘贴只能点提示条上的「粘贴到此处」；⑪Explorer 的「已复制/已粘贴」提示条压在状态栏文字上（2026-12-23 r05）；⑫Launcher RQ 窗启动应用后内容变空白并留下不消失的「打开启动器」提示（2026-12-23 r05）。
 - **关闭条件** 逐项确认是否缺陷并在下次镜像/宿主改动时修正、安装机复核；非缺陷则记录依据后关闭。
 

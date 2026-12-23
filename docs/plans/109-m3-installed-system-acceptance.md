@@ -202,6 +202,8 @@ T-02 在 D06 冻结介质上空盘安装重放，T-03 按更新、两类回退�
 
 - **交接项补做 · 第五批（2026-12-23，`d06-r05` 安装机）**。①**Notes 的 RQ 窗业务通过**：经 `autonix-notes-rq.desktop` 启动，点「New note」建出 `n-1`，在编辑区键入正文，出现「Unsaved changes」，点「Save」与「Pin note」后 `inbox.db` 为 `revision 2`、正文与 `pinned=1` 一致；「Delete」为两步确认，落库 `state=trashed`（软删除）；关窗后重开列表显示「No notes yet」，与库一致；请求表留 `create`/`update` 两条（`notes-rq-05..14.png`、`c07a/notes-rq-r05.txt`、`c07a/r05-notes-inbox.db`）。②**Explorer 205 项逐个比对通过**：夹具 `~/c04bulk/big` 205 个文件（9572 B）经行末菜单「复制」→ 侧栏「桌面」→「粘贴到此处」，副本 `~/Desktop/c04bulk/big` 205 个文件，`sha256sum -c` 205/205 一致，逐文件清单摘要两端相同（`b2d8ba75…`；`c04bulk-02..08.png`、`c07a/c04-205-r05.txt`）。③对照通过：把目录粘贴到其自身子目录被拒，提示「不能将文件夹放入自身内部: c04bulk」，盘上无变化。④**发现**：RQ 窗标题栏的「展开/最大化」按钮点了不是放大而是关窗——宿主日志随即「末窗关闭——daemon 退出」，应用以 `HostLost` 退出，Notes 上两次复现（单击、双击各一），记 `OS109-RQ-EXPAND-CLOSES-WINDOW`；RQ 窗默认 480×320 下 Notes 列被压成约 30 px 竖条，拖边框放大后才可用。⑤观察：Explorer 独立窗里 Ctrl+V 无反应，粘贴只能点提示条上的「粘贴到此处」；提示条压在状态栏文字上（`OS109-OBS` ⑩⑪）。
 
+- **交接项补做 · 第六批（2026-12-23，`d06-r05` 安装机）**。①**Launcher 的 RQ 窗业务通过（附观察）**：搜索框键入 `counter` 回车，拉起 Counter 独立窗（进程 `autonix-counter --render-mode independent`），点 `+`×2 计数为 2，关 Counter 后进程退出（`rql-01..04.png`）。观察：启动完成后 Launcher RQ 窗内容变空白，并留下一块不消失的「打开启动器」提示（`rql-05.png`）。②**设置的 RQ 窗业务通过（附发现）**：拖边框放大后完整渲染，切页到 System Overview 正常，关窗后应用退出（`rqc-01/02.png`）；主题高亮仍为「深色」而文件是 `dark_theme : "false"`，与独立窗同一现象。点主色调红色后 `apps/desktop/config.at` 无变化（未追查主色调的存储位置）。③**发现**：安装机上 `GET /api/system-info` 全为空值——OS、内核、主机名、CPU 均 `n/a`，核心数与内存为 0，磁盘与 GPU 为空，设置应用的 System Overview 相应全显示 `n/a`/`0 / 0 MB free`（`c07a/rq-lc-r05.txt`），记 `OS109-CONFIG-SYSTEM-INFO-EMPTY`。
+
 next: T-06 挂起——交付报告记「归档挂起」，待 C07-A 修复/重冻/同版重验及 §10 裁定后归档。
 
 ## 10. 待澄清事项
