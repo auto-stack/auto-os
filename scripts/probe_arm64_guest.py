@@ -19,7 +19,8 @@ import subprocess
 import sys
 import time
 
-SCOPE = Path.home() / "autostack/plan-artifacts/plan-103/auto-os"
+ARTIFACTS_ROOT = Path.home() / "autostack/plan-artifacts"
+DEFAULT_SCOPE = ARTIFACTS_ROOT / "plan-103/auto-os"
 QEMU = "qemu-system-aarch64"
 START, STOP = 10, 5
 DEVICES = ("virtio-blk-pci", "virtio-gpu-pci", "virtio-keyboard-pci", "virtio-tablet-pci")
@@ -28,6 +29,24 @@ DEVICES = ("virtio-blk-pci", "virtio-gpu-pci", "virtio-keyboard-pci", "virtio-ta
 def require(condition, reason):
     if not condition:
         raise ValueError(reason)
+
+
+def resolve_scope(raw=None):
+    if raw is None:
+        raw = os.environ.get("ARM64_GUEST_SCOPE")
+    if not raw:
+        return DEFAULT_SCOPE
+    candidate = Path(raw)
+    require(candidate.is_absolute() and ".." not in candidate.parts, "scope must be absolute")
+    require(not any(p.is_symlink() for p in (candidate, *candidate.parents) if p != Path("/")),
+            "symlink in scope path")
+    root = ARTIFACTS_ROOT.resolve(strict=True)
+    require(candidate.resolve(strict=False).is_relative_to(root) and candidate != root,
+            "scope outside plan-artifacts")
+    return candidate
+
+
+SCOPE = resolve_scope()
 
 
 def digest(path):
@@ -44,7 +63,7 @@ def write_json(path, data):
 def new_round(out):
     require(out.parent == SCOPE and SCOPE.resolve(strict=True) == SCOPE
             and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", out.name),
-            "expected a new direct child of the registered OS-103 scope")
+            "expected a new direct child of the registered guest scope")
     meta = SCOPE.stat()
     require(meta.st_uid == os.getuid() and stat.S_IMODE(meta.st_mode) == 0o700,
             "scope must be private and owned by this user")

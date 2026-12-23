@@ -93,7 +93,7 @@ def inputs(counter):
 
 def verify(directory, source):
     require(directory.parent == SCOPE and directory.resolve(strict=True) == directory,
-            "outside OS-103")
+            "outside guest scope")
     expected = dict(source["sha256"])
     actual = {}
     for path in directory.rglob("*"):

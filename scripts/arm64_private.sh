@@ -2,8 +2,9 @@
 # OS-103 Spark runner for a verified, unpacked Ubuntu tool set.
 set -euo pipefail
 umask 077
-P="$HOME/autostack/plan-artifacts/plan-103/auto-os"
-[[ "$(realpath -e "$P")" == "$P" && -O $P && $(stat -c %a "$P") == 700 ]]
+P="${ARM64_GUEST_SCOPE:-$HOME/autostack/plan-artifacts/plan-103/auto-os}"
+ARTIFACTS_ROOT="$(realpath -e "$HOME/autostack/plan-artifacts")"
+[[ "$P" == "$ARTIFACTS_ROOT/"* && "$(realpath -e "$P")" == "$P" && -O $P && $(stat -c %a "$P") == 700 ]]
 [[ $PWD == "$(git rev-parse --show-toplevel)" && -f scripts/probe_arm64_guest.py ]]
 for dir in tools home root-nix tmp; do
     [[ "$(realpath -e "$P/$dir")" == "$P/$dir" && -O $P/$dir && -d $P/$dir ]]
@@ -39,6 +40,7 @@ case "${1:-}" in
         fi
         exec bwrap "${base[@]}" --dev-bind /dev/kvm /dev/kvm --ro-bind "$PWD" "$PWD" --chdir "$PWD" \
             --bind "$P" "$P" --ro-bind "$P/root-nix" /nix --ro-bind "$P/root-nix" "$P/root-nix" \
+            --setenv ARM64_GUEST_SCOPE "$P" \
             --tmpfs /tmp "${display[@]}" -- python3 -B scripts/probe_arm64_guest.py "$@"
         ;;
     *) echo "expected nix, check, kvm or run" >&2; exit 2 ;;

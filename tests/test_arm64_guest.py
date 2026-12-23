@@ -18,8 +18,11 @@ import prepare_arm64_guest as prepare
 
 class PrivateRound(unittest.TestCase):
     def setUp(self):
-        temp = self.enterContext(tempfile.TemporaryDirectory(dir=probe.SCOPE))
+        base = probe.ARTIFACTS_ROOT / "plan-111" / "_test_tmp"
+        base.mkdir(parents=True, exist_ok=True)
+        temp = self.enterContext(tempfile.TemporaryDirectory(dir=base))
         self.root = Path(temp)
+        self.root.chmod(0o700)
         self.enterContext(mock.patch.object(probe, "SCOPE", self.root))
         self.out = self.root / "one"
 
@@ -37,6 +40,18 @@ class Paths(PrivateRound):
         self.root.chmod(0o755)
         with self.assertRaisesRegex(ValueError, "private"):
             probe.new_round(self.out)
+
+    def test_custom_scope_validation(self):
+        self.assertEqual(probe.resolve_scope(str(self.root)), self.root)
+        for bad in ("relative/path", "/tmp/outside-scope",
+                    str(probe.ARTIFACTS_ROOT),
+                    str(probe.ARTIFACTS_ROOT / "../escape")):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                probe.resolve_scope(bad)
+        link = self.root / "sym"
+        link.symlink_to(self.root)
+        with self.assertRaisesRegex(ValueError, "symlink"):
+            probe.resolve_scope(str(link))
 
     def test_stale_socket(self):
         probe.new_round(self.out)

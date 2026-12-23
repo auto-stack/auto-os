@@ -1,16 +1,16 @@
 ---
 plan_id: PLAN-111
-status: drafting
+status: executing
 feature_name: "M3.5 S5b-K · Spark 到 Aunix ARM64 交叉制备与首发来宾集中验收"
 author: [Codex]
 created_at: 2026-12-22
-updated_at: 2026-12-22
+updated_at: 2026-12-23
 plan_revision: 1
 supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os/shell]
-current_step: 0
+current_step: 1
 total_steps: 7
 ---
 
@@ -76,7 +76,7 @@ SD-01 · 拟补 `docs/guides/aunix-arm64-kvm.md` 和 `docs/specs/release/m35-lin
 
 仅获后续执行授权后，从 `auto-os/main` 建 `codex/os-111`，目录 `$HOME/.codex/worktrees/os-111/auto-os`。计划簿记留主线。 登记 `$HOME/autostack/plan-artifacts/plan-111/auto-os/<round>/`，按仓隔离。涉及其他仓先确认写入者与各仓规则。按下列编号跟踪，在 §9 记实际结果。
 
-- [ ] T-01 · work · 与 OS-110 并行，按指南复核来源、工具与 20 格范围，登记环境和交互授权状态。V-01，AC-01。
+- [x] T-01 · work · 与 OS-110 并行，按指南复核来源、工具与 20 格范围，登记环境和交互授权状态。V-01，AC-01。
 - [ ] T-02 · work · 接 T-01，在 `scripts/probe_arm64_guest.py` 及既有指南路径复现 KVM 与桌面基准。V-01～03，AC-01。
 - [ ] T-03 · work · 接 T-02，扩展 `scripts/prepare_arm64_guest.py`、实验配置和 `tests/test_arm64_guest.py`，完成目标制备、包拒绝和 来宾装载对照。V-02、03，AC-01。
 - [ ] T-04 · work · 接 T-03 与四份 Linux 交付，核候选变化并在获准场次完成真实多应用矩阵。V-03、04，AC-02。
@@ -87,6 +87,28 @@ SD-01 · 拟补 `docs/guides/aunix-arm64-kvm.md` 和 `docs/specs/release/m35-lin
 ## 9. 复审记录
 
 2026-12-22 · stage: new · PLAN-111 r1 · outcome: pass · 仅规划 · next: work（待执行授权）。以首次提交本案完整 r1 正文的 auto-os 主线版本 §1～8 为规划基准。所有任务和实测均未启动，无复审或签收结论。
+
+### 2026-12-23 · stage: work · PLAN-111 r1 · T-01 完成 · outcome: pass · next: T-02
+
+- **工作树与材料登记**：专树 `/home/zpm/.codex/worktrees/os-111/auto-os`，分支 `codex/os-111`，基线 `auto-os/main` `cb5f2459338b2b7ee1bcb0700e14e160f531ed66`（含 OS-110 归档与清理回执）。主检出 `/home/zpm/autostack/auto-os`（`spark-desktop-parity` 4 个未提交文件）与 `/home/zpm/autostack/auto-ui`（`spark-desktop-parity` 在途改动）均未触碰。私有材料登记于 `plan-artifacts/.retention/policy.json`，路径 `P=/home/zpm/autostack/plan-artifacts/plan-111/auto-os/r1`（0700，zpm 持有）。
+- **只读发行输入**：`git clone --depth 1` 官方 `auto-os-distro` 至 `$P/auto-os-distro`，detached `1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee`，status 干净，0 符号链接。`flake.nix` `f3f05634382076d9ab8735a59f75f3207c0604e444a839d99a16740b8a064317`，`flake.lock` `aef717f9cd42bf03f57c9479f27b21108fce2a5e9e2ef4e62d718695c8fcd7ba`，`modules/desktop-cosmic.nix` `72ffa04ee1f41c405c43a5f33814f69b41b0862e24b1ff1b7b7d1c1c5b353ef8`（与 OS-103 锁定值完全一致）。
+- **私有工具制备（无 sudo、未改系统）**：`gpgv` 验证 Ubuntu Noble `noble`/`noble-updates`/`noble-security` 三份 `InRelease` 签名（RSA `F6ECB3762474EDA9D21B7022871920D1991BC93C`），下载 24 个 ARM64 包（22 MiB 压缩 / 112 MiB 解包）并逐包通过 APT `SHA512SUMS` 校验后 `dpkg-deb -x` 至 `$P/tools`。
+- **范围参数化**：在 `scripts/probe_arm64_guest.py`、`scripts/prepare_arm64_guest.py`、`scripts/arm64_private.sh` 中支持 `ARM64_GUEST_SCOPE`（默认保持 OS-103 兼容，强制限制在 `plan-artifacts/` 下、无符号链接、0700、属主一致）。
+- **V-01 实测**：
+  - `test_arm64_guest.py`：19/19 通过，0 失败 / 0 跳过，总墙钟 `1.113s`，单条最长 `0.307s`（≤10s）。
+  - `arm64_private.sh check --out "$P/tools-check"`：`ok=true`，QEMU `8.2.2`（`819ec102...`）、`qemu-img` `8.2.2`（`a264dc2f...`）、Nix `2.18.1`（`65e2c7e9...`），`kvm_access=true`，`gtk=true`，四项 virtio 设备全部 `true`，磁盘可用 `2.9 TiB`。
+  - `arm64_private.sh kvm --out "$P/kvm-check"`：`ok=true`，PID `232110`，`query-kvm` `present=true, enabled=true`，`prelaunch` 校验后 `quit`，退出 0，总 `0.106s`，无残留。
+- **环境与交互授权**：Spark 本机 `aarch64` / `6.11.0-1014-nvidia`，`/dev/kvm` 可读写，活动 X11 登录 `DISPLAY=:1`、`XAUTHORITY=/run/user/1001/gdm/Xauthority`（GTK 仅用于本地 QEMU 控制台，不注入来宾）。用户已以 `/goal 完成计划OS-111` 授权全流程执行，来宾内 VT8 临时口令不落日志或截图。
+- **20 格候选适用性表（+ Counter 探针单列）**：依据 `m3-release-app-scope.md`（C01）与 `linux-entry-and-packaging-decision.md`（B01）。AV 为开发轨（`auto` + `auto-ui-tool` + 只读 `.at` 源），A2R 为目标包（预编译 ELF64）；当前不预先排除任何格，实测时按真实证据决定通过、失败、受阻或排除。
+
+| 应用 | AV 独立窗（开发轨） | AV RQ（开发轨） | A2R 独立窗（目标包） | A2R RQ（目标包） |
+|---|---|---|---|---|
+| Counter（探针单列） | — | — | 待 T-02 基准复现 | 待 T-03/04 实测 |
+| `015-notes`（C03） | 适用候选（待 T-04） | 适用候选（待 T-04） | 适用候选（待 T-04，注 OS110-RUST-UI-CODEGEN） | 适用候选（待 T-04，注 OS110-RUST-UI-CODEGEN） |
+| `027-file-manager`（C04） | 适用候选（待 T-04） | 适用候选（待 T-04） | 适用候选（待 T-04，注 Explorer-018 进度） | 适用候选（待 T-04，注 Explorer-018 进度） |
+| `auto-term`（C05） | 适用候选（待 T-04） | 适用候选（待 T-04） | 适用候选（待 T-04，含 `libautoterm_core.so`） | 适用候选（待 T-04，含 `libautoterm_core.so`） |
+| `028-launcher`（C06） | 适用候选（待 T-04） | 适用候选（待 T-04） | 适用候选（待 T-04，含 `launch_seq=1`） | 适用候选（待 T-04，含 `launch_seq=1`） |
+| `os-config`（C07） | 适用候选（待 T-04） | 适用候选（待 T-04） | 适用候选（待 T-04，含后端服务与 PTY） | 适用候选（待 T-04，含后端服务与 PTY） |
 
 ## 10. 待澄清事项
 
