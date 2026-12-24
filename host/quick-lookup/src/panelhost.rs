@@ -344,9 +344,12 @@ fn handle_control(sh: &Arc<Shared>, stream: &mut TcpStream) {
                 return;
             }
             let hwnd = sh.window_hwnd.load(Ordering::Relaxed);
+            let accepting = !sh.shutdown.load(Ordering::Relaxed)
+                && !sh.state.lock().map(|g| g.closing).unwrap_or(true);
             let resp = jsonmini::encode(&jsonmini::obj(vec![
                 ("ok", J::Bool(true)),
                 ("pid", J::Num(std::process::id() as f64)),
+                ("accepting", J::Bool(accepting)),
                 ("hwnd", J::Str(hwnd.to_string())),
                 ("window_ready", J::Bool(hwnd != 0 && win32::is_window(hwnd))),
             ]));
@@ -403,6 +406,12 @@ fn handle_control(sh: &Arc<Shared>, stream: &mut TcpStream) {
             let caller = j.s("caller").to_string();
             if install::policy_cred_for(&sh.inst, &caller, "lookup").is_none() {
                 let _ = http::write_control_response(stream, 200, "{\"ok\":false,\"status\":\"unauthorized\"}");
+                return;
+            }
+            let closing_now = sh.shutdown.load(Ordering::Relaxed)
+                || sh.state.lock().map(|g| g.closing).unwrap_or(true);
+            if closing_now {
+                let _ = http::write_control_response(stream, 409, "{\"ok\":false,\"status\":\"closing\"}");
                 return;
             }
             let text = j.s("text").to_string();

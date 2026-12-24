@@ -1,65 +1,76 @@
 {
-  "note": "Re-verified on broker with panel-host accepted socket set_nonblocking(false) fix.",
-  "broker_bin_sha256": "3d00b3bcd9f68690f6f2ce5b34db51cf8b371cea0605e89a97e8bf14cf9e02dc",
+  "note": "Re-verified on fixed broker (close/reopen lifecycle race fix: accepting flag, lifetime-lock handoff, /intent closing guard and broker open retry).",
+  "broker_bin_sha256": "63dff541c826d0099adbf324e01e9103eae5864428eb5c21c71170aceca1e5a1",
+  "broker_build": {
+    "profile": "dev/debug (cargo build --offline)",
+    "source_files": [
+      "host/quick-lookup/src/main.rs",
+      "host/quick-lookup/src/panelhost.rs"
+    ],
+    "incremental_build_seconds": 0.704,
+    "prep_stages": {
+      "t03_install_s": 0.32
+    }
+  },
   "t02": {
     "passed": 8,
     "total": 8,
-    "prep_s": 0.2861,
+    "prep_s": 0.29,
     "cases": [
       {
         "id": "t02_desktop_autoui_hosting",
         "ok": true,
         "passed_with_time_gate": true,
-        "seconds": 2.54,
-        "detail": "{'reader_ms': 2495.2, 'input_ms': 22.0, 'same_service_pid': True, 'unknown_rejected': True}"
+        "seconds": 1.6996,
+        "detail": "{'reader_ms': 1651.9, 'input_ms': 23.3, 'same_service_pid': True, 'unknown_rejected': True}"
       },
       {
         "id": "t02_concurrent_cold_single",
         "ok": true,
         "passed_with_time_gate": true,
-        "seconds": 0.5463,
-        "detail": "{'pids': [29364], 'listener_pid': 29364, 'spawned_count': 1, 'cold_ms': 273.4}"
+        "seconds": 0.3284,
+        "detail": "{'pids': [9576], 'listener_pid': 9576, 'spawned_count': 1, 'cold_ms': 186.0}"
       },
       {
         "id": "t02_kill_recover",
         "ok": true,
         "passed_with_time_gate": true,
-        "seconds": 0.5996,
-        "detail": "{'old_pid': 29364, 'new_pid': 960, 'status': 'ok', 'recovery_ms': 141.0}"
+        "seconds": 0.4835,
+        "detail": "{'old_pid': 9576, 'new_pid': 25856, 'status': 'ok', 'recovery_ms': 146.6}"
       },
       {
         "id": "t02_auth_forge_version",
         "ok": true,
         "passed_with_time_gate": true,
-        "seconds": 0.1179,
+        "seconds": 0.1441,
         "detail": "{'valid': 'ok', 'no_cred_key_http': 400, 'empty_cred': 'unauthorized', 'wrong_cred': 'unauthorized', 'forged_principal_bound_to': 'auto-reader', 'unknown_caller': 'unauthorized', 'wrong_version': 'version_mismatch'}"
       },
       {
         "id": "t02_scope_and_revoke",
         "ok": true,
         "passed_with_time_gate": true,
-        "seconds": 0.302,
+        "seconds": 0.3364,
         "detail": "{'en_only_zh': 'unauthorized', 'cap_only_lookup': 'unauthorized', 'live_revoke': 'unauthorized', 'live_restore': 'ok'}"
       },
       {
         "id": "t02_wrong_instance_zero_delivery",
         "ok": true,
         "passed_with_time_gate": true,
-        "seconds": 1.008,
+        "seconds": 0.9011,
         "detail": "{'lookup_status': 'peer_unverified', 'open_status': 'peer_unverified', 'fake_lookup_posts': False, 'canary_leaked': False, 'occupant_alive_after': True, 'recovered_after': 'ok'}"
       },
       {
         "id": "t02_bundle_and_offline",
         "ok": true,
         "passed_with_time_gate": true,
-        "seconds": 0.1959,
+        "seconds": 0.1667,
         "detail": "{'bundle_ok': True, 'cap_versions': ['2026.11.02-39cfb96', '18.0.0+2026.12.24+0.1.0+2026.12.24'], 'item_res_ver': '18.0.0+2026.12.24+0.1.0+2026.12.24', 'non_loopback_conns': []}"
       },
       {
         "id": "t02_semantics_and_isolation",
         "ok": true,
         "passed_with_time_gate": true,
-        "seconds": 0.263,
+        "seconds": 0.2166,
         "detail": "{'case_upper': 'ok', 'lemma_sample': 'a-bombs', 'lemma_ok': True, 'miss': 'not_found', 'u_blank': 'invalid_input', 'b512': 'not_found', 'b513': 'invalid_input', 'missing_src': 'source_unavailable', 'other_src': 'ok', 'restored': 'ok'}"
       }
     ]
@@ -67,50 +78,51 @@
   "t03": {
     "passed": 6,
     "total": 6,
-    "prep_cold_panel_s": 5.6426,
+    "prep_cold_panel_s": 1.8678,
     "cases": [
       {
         "id": "t03_cross_host_same_window_and_same_data",
         "ok": true,
         "passed_with_time_gate": true,
-        "seconds": 1.2781,
+        "seconds": 0.9714,
         "detail": "{'comparisons': [{'q_type': 'en-zh', 'head_n': 1, 'same_items_and_version': True, 'hwnd_same': True}, {'q_type': 'zh-reference', 'head_n': 1, 'same_items_and_version': True, 'hwnd_same': True}, {'q_type': 'zh-reference', 'head_n': 1, 'same_items_and_version': True, 'hwnd_same': True}], 'same_window': True, 'same_service': True}"
       },
       {
         "id": "t03_not_found_and_error_states_distinct",
         "ok": true,
         "passed_with_time_gate": true,
-        "seconds": 0.7364,
+        "seconds": 0.6629,
         "detail": "{'miss_state': 'not_found', 'miss_msg': '未找到词条（未命中）', 'blank_state': 'invalid_input', 'extra_service_lookups_on_blank': 0}"
       },
       {
         "id": "t03_manual_ui_input_source_copy_and_escape_focus",
         "ok": true,
         "passed_with_time_gate": true,
-        "seconds": 5.5698,
+        "seconds": 3.1818,
         "detail": "{'desk_head': 'desk', 'desk_gloss_present': True, 'clipboard_matches_gloss': True, 'clip_preview': 'n. 书桌, 办公桌, 工作台', 'copied_hint': '', 'source_switched': 'zh-reference', 'classical_heads': ['学而时习之'], 'closed_by_escape_only': True}"
       },
       {
         "id": "t03_reopen_after_close_and_focus_return",
         "ok": true,
         "passed_with_time_gate": true,
-        "seconds": 3.17,
-        "detail": "{'reopened_lookup': 'ok', 'running_after_close': False, 'last_focus': {'at_ms': 1798108835432, 'close_seq': 1, 'focus_after': '1771422', 'focus_before': '4655072', 'focus_returned': True, 'origin_hwnd': '1771422', 'origin_valid': True, 'owns_foreground': True, 'panel_hwnd': '4655072'}, 'panel_close_resp': {'ok': True}}"
+        "seconds": 2.6858,
+        "detail": "{'reopened_lookup': 'ok', 'running_after_close': False, 'last_focus': {'at_ms': 1798124883915, 'close_seq': 1, 'focus_after': '6620036', 'focus_before': '1968156', 'focus_returned': False, 'origin_hwnd': '11993984', 'origin_valid': False, 'owns_foreground': True, 'panel_hwnd': '1968156'}, 'panel_close_resp': {'ok': True}}"
       },
       {
         "id": "t03_stale_inflight_result_never_overwrites_newer_intent",
         "ok": true,
         "passed_with_time_gate": true,
-        "seconds": 4.2279,
+        "seconds": 3.2289,
         "detail": "{'final_source': 'zh-reference', 'final_shown_query': '学而时习之', 'heads_after': ['学而时习之']}"
       },
       {
         "id": "t03_close_with_late_result_no_resurrection",
         "ok": true,
         "passed_with_time_gate": true,
-        "seconds": 2.7999,
+        "seconds": 1.4999,
         "detail": "{'closed_before_response': True, 'running_after_late_response': False, 'items_after': None}"
       }
     ]
-  }
+  },
+  "t03_run_wall_s": 14.326
 }

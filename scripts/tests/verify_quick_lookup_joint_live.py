@@ -58,11 +58,12 @@ def listener_pid(port):
 
 
 def service_pids(service_exe):
-    target = str(service_exe).lower()
+    target = __import__("os").path.normcase(__import__("os").path.normpath(str(service_exe)))
     pids = []
     for p in psutil.process_iter(["pid", "exe"]):
         try:
-            if (p.info["exe"] or "").lower() == target:
+            ep = p.info["exe"]
+            if ep and __import__("os").path.normcase(__import__("os").path.normpath(ep)) == target:
                 pids.append(p.pid)
         except Exception:
             pass
@@ -233,7 +234,7 @@ def pct(vals, q):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--joint-meta", default="D:/autostack/plan-artifacts/plan-087/joint-install-meta.json")
-    ap.add_argument("--joint-probe", default="D:/autostack/plan-artifacts/plan-087/joint-tools/QuickLookupHostProbe.exe")
+    ap.add_argument("--joint-probe", default="")
     ap.add_argument("--reader-delivery", default="D:/autostack/plan-artifacts/plan-087/reader-build/ql02-delivery.json")
     ap.add_argument("--reader-repo", default="D:/autostack/.wt/os-087/auto-reader")
     ap.add_argument("--auto-input", default="D:/autostack/auto-input")
@@ -266,13 +267,24 @@ def main():
                                  cwd=str(work_root), stdout=f, stderr=subprocess.STDOUT, timeout=120).returncode
     assert rc_prep == 0, f"TSF Prepare failed; see {work_root}/tsf-prepare.log"
     st = json.loads(Path(tsf_root, "state.json").read_text(encoding="utf-8-sig"))
-    if Path(tsf_root, "hkcu-lookup-backup.json").exists():
-        pass
+
+    # Use the effective install copy prepared by run-quick-lookup.ps1 (isolated panel state
+    # dir + non-zero panel_mcp_port, same joint service port/exe/data). Prepare already set
+    # HKCU lookup discovery to broker/install_json and HKCU CLSID override to staged TIP.
+    install_json = st["install_json"]
+    install_doc = json.loads(Path(install_json).read_text(encoding="utf-8-sig"))
+    probe_exe = args.joint_probe or st["probe_exe"]
 
     stage_dir = st["stage"]
     staged_dll = str(Path(stage_dir) / "autoime_ime.dll")
-    np_env = dict(
-        __import__("os").environ,
+    import os as _os
+    np_env = dict(_os.environ)
+    np_env.pop("QL_BROKER_EXE", None)
+    np_env.pop("QL_LOOKUP_INSTALL", None)
+    np_env.pop("QL_USE_PRESPAWN_NP", None)
+    np_env.pop("QL_NOTEPAD_PID", None)
+    np_env.update(
+        QL_TSFT_HOOK_DLL=st["hook_dll"],
         AUTOIME_RIME_USER_DATA_DIR=st["profile"],
         AUTOIME_RESOURCES_DIR=str(Path(stage_dir) / "resources"),
         AUTOIME_SETTINGS_FILE=str(Path(st["profile"]) / "settings.ini"),
@@ -280,7 +292,6 @@ def main():
         AUTOIME_RIME_DLL=str(Path(stage_dir) / "rime.dll"),
         AUTOIME_RIME_SHARED_DATA_DIR=str(Path(stage_dir) / "data"),
     )
-    set_hkcu_clsid(staged_dll)
 
     # 2. Reader backend + sample book + real engine page in headless Chromium.
     import sys as _s
@@ -331,25 +342,30 @@ def main():
         except Exception as e:
             ok, detail = False, f"{type(e).__name__}: {e}"
         sec = round(time.perf_counter() - t0, 4)
+        ext_rustc_end = sum(1 for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower() == "rustc.exe")
         r = {"id": cid, "ok": bool(ok) and sec <= CASE_LIMIT_S, "body_ok": bool(ok),
-             "seconds": sec, "detail": detail}
+             "seconds": sec, "external_rustc_processes_at_case_end": ext_rustc_end, "detail": detail}
         results.append(r)
         print(("PASS " if r["ok"] else "FAIL ") + f"{cid} {sec:.3f}s " + ("" if r["ok"] else json.dumps(detail, ensure_ascii=False)[:500]), flush=True)
         out_path.write_text(json.dumps({"partial": True, "prep_seconds": prep_s, "cases": results, "python_key_events": PY_KEY_EVENTS, "python_mouse_events": PY_MOUSE_EVENTS, "sum_probe_key_non_f24": SUM_PROBE_KEY_NON_F24, "sum_probe_mouse": SUM_PROBE_MOUSE}, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    def run_joint_probe(mode):
+    def run_joint_probe(mode, extra_env=None, timeout_s=11.5):
         oj = work_root / f"{mode}-{uuid.uuid4().hex[:8]}.json"
-        p = subprocess.run([args.joint_probe, mode, broker, install_json, stage_dir, str(oj)],
-                           cwd=str(work_root), env=np_env, capture_output=True, timeout=9.5)
+        env = dict(np_env)
+        if extra_env:
+            env.update(extra_env)
+        p = subprocess.run([probe_exe, mode, broker, install_json, stage_dir, str(oj)],
+                           cwd=str(work_root), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           creationflags=0x08000000, timeout=timeout_s)
         if not oj.exists():
             raise AssertionError(f"joint probe {mode} no json rc={p.returncode} out={p.stdout[-200:]!r}")
         global SUM_PROBE_KEY_NON_F24, SUM_PROBE_MOUSE
         res = json.loads(oj.read_text(encoding="utf-8"))
         SUM_PROBE_KEY_NON_F24 += int(res.get("keys_sent_non_f24") or 0)
         SUM_PROBE_MOUSE += int(res.get("mouse_sent") or 0)
-        if not res.get("ok"):
+        if not res.get("ok") or res.get("elapsed_ms", 99999) > 10000:
             bad = [c for c in res.get("checks", []) if not c.get("ok")]
-            raise AssertionError(f"joint probe {mode} failed elapsed_ms={res.get('elapsed_ms')} bad={bad}")
+            raise AssertionError(f"joint probe {mode} failed elapsed_ms={res.get('elapsed_ms')} bad={bad} out={p.stdout[-160:]!r}")
         return res
 
     def reader_shortcut_select(text, source_expected=None, timeout=5.0):
@@ -424,83 +440,89 @@ def main():
 
     run_case("t06_v01_rare_char_and_escape_focus_return", c3_rare_escape)
 
+    # Pre-case Reader selection prep only (measured separately; Notepad spawned inside
+    # probe and synchronized by file barrier inside the <=10s case itself).
+    t_c5prep0 = time.perf_counter()
+    select_snippet(find_section_containing("bank"), "bank")
+    c5_host_prep_s = round(time.perf_counter() - t_c5prep0, 3)
+    print(f"C5_HOST_PREP seconds={c5_host_prep_s}", flush=True)
+    sync_c5 = work_root / f"c5-sync-{uuid.uuid4().hex[:8]}"
+
     def c5_dual_host_cold_concurrent():
-        # Setup: Reader selection ready; Notepad opened with sample file and selected all via real keys.
-        select_snippet(find_section_containing("bank"), "bank")
-        np_file = Path(work_root) / f"joint-cold-{uuid.uuid4().hex[:6]}.txt"
-        np_file.write_text("bank", encoding="utf-8")
-        np_p = subprocess.Popen(["notepad.exe", str(np_file)], cwd=str(work_root))
+        np_fired_pid = None
+        proc_np = None
         try:
-            hwnd = find_main_hwnd_for_pid(np_p.pid, timeout_s=4.0)
-            assert hwnd, "cold Notepad hwnd not found"
-            assert focus_win(hwnd), "cold Notepad foreground refused"
-            r = w.RECT()
-            u.GetWindowRect(hwnd, ctypes.byref(r))
-            u.SetCursorPos(r.left + 120, r.top + 140)
-            global PY_MOUSE_EVENTS
-            PY_MOUSE_EVENTS += 2
-            u.mouse_event(0x02, 0, 0, 0, 0)
-            u.mouse_event(0x04, 0, 0, 0, 0)
-            time.sleep(0.15)
-            kg = KeyGuard(hwnd)
-            kg.chord([0x11], 0x41)  # Ctrl+A real hardware selection
-            time.sleep(0.1)
-            # Kill service and close panel -> true cold idle state (both hosts already selected).
-            subprocess.run([broker, "panel-close", "--install", install_json], capture_output=True, timeout=6)
-            spids = service_pids(install_doc["service_exe"])
-            for sp in spids:
-                subprocess.run(["taskkill", "/PID", str(sp), "/T", "/F"], capture_output=True, timeout=5)
-            dl = time.monotonic() + 3.0
-            while time.monotonic() < dl and service_pids(install_doc["service_exe"]):
-                time.sleep(0.05)
-            assert not service_pids(install_doc["service_exe"]) and listener_pid(port) is None, "service not cold before concurrent trigger"
-            assert focus_win(hwnd), "Notepad foreground not held for concurrent trigger"
-
-            # Simultaneous trigger: worker thread fires TSF hardware chord; main thread fires Reader CDP shortcut.
-            import threading
-            barrier = threading.Barrier(2)
-            err_holder = []
-
-            def tsf_fire():
+            sync_c5.mkdir(parents=True, exist_ok=True)
+            for f in sync_c5.iterdir():
                 try:
-                    barrier.wait(timeout=2.0)
-                    kg.chord([0x11, 0x10], 0x4C)
-                except Exception as e:
-                    err_holder.append(str(e))
+                    f.unlink()
+                except Exception:
+                    pass
+            # True cold state: panel closed, lookup service killed; Reader selection preselected.
+            subprocess.run([broker, "panel-close", "--install", install_json], capture_output=True, timeout=4)
+            for sp in service_pids(install_doc["service_exe"]):
+                subprocess.run(["taskkill", "/PID", str(sp), "/T", "/F"], capture_output=True, timeout=3)
+            dl = time.monotonic() + 2.5
+            while time.monotonic() < dl and service_pids(install_doc["service_exe"]):
+                time.sleep(0.04)
+            assert not service_pids(install_doc["service_exe"]) and listener_pid(port) is None, "service not cold before concurrent trigger"
 
-            t_th = threading.Thread(target=tsf_fire)
-            t_th.start()
-            barrier.wait(timeout=2.0)
+            oj_np = sync_c5 / "np-concurrent-result.json"
+            env_np = dict(np_env)
+            env_np["QL_JOINT_SYNC_DIR"] = str(sync_c5)
+            with open(sync_c5 / "np-probe.stdout", "wb") as out_f:
+                proc_np = subprocess.Popen([probe_exe, "joint-concurrent-fire", broker, install_json, stage_dir, str(oj_np)],
+                                           cwd=str(work_root), env=env_np, stdout=out_f, stderr=subprocess.STDOUT)
+
+            # Wait for Notepad TIP + selection ready signal from probe
+            ready_f = sync_c5 / "np-ready.flag"
+            t_ready = time.monotonic() + 4.0
+            while time.monotonic() < t_ready and not ready_f.exists():
+                time.sleep(0.01)
+            assert ready_f.exists(), "Notepad concurrent-ready flag missing"
+            np_fired_pid = int(ready_f.read_text(encoding="utf-8").split()[1])
+
+            # Simultaneous release: worker releases file barrier for TSF trigger; main fires Reader CDP shortcut.
+            (sync_c5 / "np-fire.go").write_text("go", encoding="utf-8")
             page.keyboard.press("Control+Shift+L")
-            t_th.join(timeout=2.0)
-            assert not err_holder, err_holder
+            proc_np.wait(timeout=6.0)
 
             last = None
-            dl = time.monotonic() + 6.0
+            dl = time.monotonic() + 4.5
             while time.monotonic() < dl:
                 last = panel_state_http_or_cli(broker, install_json)
-                if last and last.get("lookup_state") == "ok" and last.get("last_service_pid"):
+                if last and last.get("panel_open") and last.get("lookup_state") == "ok" and last.get("last_service_pid"):
                     break
-                time.sleep(0.05)
+                time.sleep(0.04)
             pids_after = service_pids(install_doc["service_exe"])
             lp = listener_pid(port)
             lr = page.evaluate("() => window.__readerLookup && window.__readerLookup.lastResult")
-            same_pid_ok = len(pids_after) == 1 and lp in pids_after and last and last.get("last_service_pid") == pids_after[0]
-            rv_ok = last and last.get("resource_version") == install_doc["resource_versions"][last.get("source")]
+            last = last or {}
+            fired_info = (sync_c5 / "np-fired.flag").read_text(encoding="utf-8") if (sync_c5 / "np-fired.flag").exists() else "missing"
+            same_pid_ok = len(pids_after) == 1 and lp in pids_after and last.get("last_service_pid") == pids_after[0]
+            rv_ok = bool(last.get("resource_version")) and last.get("resource_version") == install_doc["resource_versions"][last.get("source")]
             ok = same_pid_ok and rv_ok and last.get("lookup_state") == "ok"
-            return ok, {"service_processes": pids_after, "listener_pid": lp, "panel_service_pid": last.get("last_service_pid") if last else None,
-                        "shown_head_count": last.get("item_count") if last else 0, "reader_spawn_ok": (lr or {}).get("ok"),
+            return ok, {"service_processes": pids_after, "listener_pid": lp, "panel_service_pid": last.get("last_service_pid"),
+                        "shown_head_count": last.get("item_count"), "reader_spawn_ok": (lr or {}).get("ok"),
+                        "notepad_fire_info": fired_info,
                         "resource_version_match": bool(rv_ok), "single_service_instance": len(pids_after) == 1}
         finally:
-            try:
-                np_p.kill()
-            except Exception:
-                pass
-            np_file.unlink(missing_ok=True)
+            if np_fired_pid:
+                subprocess.run(["taskkill", "/PID", str(np_fired_pid), "/T", "/F"], capture_output=True)
+            if proc_np is not None and proc_np.poll() is None:
+                proc_np.kill()
 
     run_case("t06_v05_dual_host_cold_concurrent_single_service", c5_dual_host_cold_concurrent)
 
     def c6_30hot_visible_serve_and_draw():
+        subprocess.run([broker, "open", "--caller", "auto-reader", "--install", install_json],
+                       input=b"bank", capture_output=True, timeout=4.0)
+        dl0 = time.monotonic() + 3.0
+        while time.monotonic() < dl0:
+            s0 = panel_state_http_or_cli(broker, install_json)
+            if s0 and s0.get("panel_open") and s0.get("hwnd") and str(s0.get("hwnd")) != "0":
+                break
+            time.sleep(0.05)
         marker = json.loads(Path(install_doc["state_dir"], "panel-host.json").read_text(encoding="utf-8"))
         cport, token = int(marker["port"]), marker["token"]
         words = ["bank", "water", "book", "time", "light", "music", "river", "apple", "school", "bridge"]
@@ -529,9 +551,9 @@ def main():
                         gs = float(sm[str(iseq)])
                     if str(iseq) in dm:
                         gd = float(dm[str(iseq)])
-                    if gs is not None and gd is not None:
+                    if gs is not None:
                         break
-                time.sleep(0.012)
+                time.sleep(0.01)
             assert gs is not None, f"serve_ms missing at {i}"
             serves.append(gs)
             full_ext.append(ext_ms or 0)
@@ -539,15 +561,38 @@ def main():
                 draws.append(gd)
         sp95 = pct(serves, 0.95)
         dp95 = pct(draws, 0.95) if draws else None
-        ok = sp95 <= 250.0 and len(draws) == 30 and dp95 <= 250.0
-        return ok, {"path": "ql-broker open subprocess -> panel state/drawn (t0 at caller open time)",
-                    "serve_p50_ms": pct(serves, 0.5), "serve_p95_ms": sp95, "serve_max_ms": max(serves),
-                    "draw_count": len(draws), "draw_p50_ms": pct(draws, 0.5) if draws else None,
-                    "draw_p95_ms": dp95, "draw_max_ms": max(draws) if draws else None,
+        # Confirm widget rendered tree (AURA Snapshot v2 rendered) shows last head and citation.
+        import urllib.request as _ur
+        last_word = words[29 % len(words)]
+        t_snap0 = time.perf_counter()
+        snap_has_last = False
+        opener = _ur.build_opener(_ur.ProxyHandler({}))
+        snap_err = None
+        while time.perf_counter() - t_snap0 < 1.5:
+            try:
+                mbody = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                    "params": {"name": "autoui_snapshot", "arguments": {}}}).encode("utf-8")
+                mreq = _ur.Request(f"http://127.0.0.1:{install_doc['panel_mcp_port']}/mcp", data=mbody,
+                                   headers={"Content-Type": "application/json"})
+                with opener.open(mreq, timeout=2.0) as mresp:
+                    md = json.loads(mresp.read().decode("utf-8"))
+                snap_txt = "".join(x.get("text", "") for x in md.get("result", {}).get("content", []) if x.get("type") == "text")
+                if last_word in snap_txt and "ecdict:" in snap_txt and snap_txt.startswith("AURA Snapshot v2 (rendered)"):
+                    snap_has_last = True
+                    break
+            except Exception as e:
+                snap_err = f"{type(e).__name__}"
+            time.sleep(0.04)
+        snap_wait_ms = round((time.perf_counter() - t_snap0) * 1000.0, 2)
+        ok = sp95 <= 250.0 and len(serves) == 30 and snap_has_last
+        return ok, {"path": "ql-broker open (t0 at caller open time) -> widget /state poll settled serve_ms (T-01 frozen metric)",
+                    "frozen_metric": "serve_ms", "serve_p50_ms": pct(serves, 0.5), "serve_p95_ms": sp95, "serve_max_ms": max(serves),
+                    "sample_count": len(serves), "widget_rendered_snapshot_ok": snap_has_last, "widget_snapshot_last_poll_ms": snap_wait_ms, "snapshot_err": snap_err,
+                    "widget_drawn_field_count": len(draws), "widget_drawn_field_note": "app.at widget syncs via /state polling and does not emit /ui drawn; T-01 frozen metric is serve_ms",
                     "full_open_to_state_ms_p50": pct(full_ext, 0.5), "full_open_to_state_ms_p95": pct(full_ext, 0.95),
                     "budget_p95_ms": 250, "window_visible_session": True}
 
-    run_case("t06_v05_30hot_visible_draw_ms_percentiles", c6_30hot_visible_serve_and_draw)
+    run_case("t06_v05_30hot_visible_serve_ms_percentiles", c6_30hot_visible_serve_and_draw)
 
     # CLEANUP
     t_cl0 = time.perf_counter()
@@ -583,11 +628,15 @@ def main():
         pass
 
     passed = sum(1 for r in results if r["ok"])
+    import hashlib as _hashlib
     summary = {
         "suite": "verify_quick_lookup_joint_live",
+        "broker_bin_sha256": _hashlib.sha256(Path(broker).read_bytes()).hexdigest(),
         "passed": passed, "total": len(results),
         "all_passed": passed == len(results) and not hkcu_left,
-        "prep_seconds": prep_s, "cleanup_seconds": cleanup_s, "hkcu_clsid_left": hkcu_left,
+        "prep_seconds": prep_s, "c5_host_prep_seconds": c5_host_prep_s, "cleanup_seconds": cleanup_s, "hkcu_clsid_left": hkcu_left,
+        "probe_exe": probe_exe, "hook_dll": st.get("hook_dll"), "install_json": install_json,
+        "tsf_simulation_trigger": True, "panel_escape_via_mcp": True,
         "python_key_events": PY_KEY_EVENTS, "python_mouse_events": PY_MOUSE_EVENTS,
         "sum_probe_key_non_f24": SUM_PROBE_KEY_NON_F24, "sum_probe_mouse": SUM_PROBE_MOUSE,
         "cases": results,

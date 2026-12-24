@@ -152,7 +152,7 @@ fn panel_host_alive(inst: &Install) -> Option<(u16, String, u32)> {
         return None;
     }
     let rj = jsonmini::parse(resp.trim()).ok()?;
-    if !rj.b("ok") || rj.i("pid") as u32 != pid {
+    if !rj.b("ok") || !rj.b("accepting") || rj.i("pid") as u32 != pid {
         return None;
     }
     Some((port as u16, token, pid))
@@ -174,6 +174,22 @@ fn ensure_panel_host(inst: &Install, mcp_port: u16) -> Result<(u16, String, u32,
     if let Some((p, t, pid)) = panel_host_alive(inst) {
         drop(lock);
         return Ok((p, t, pid, true));
+    }
+
+    // Previous panel-host may be tearing down after close; wait until it releases its
+    // lifetime lock before spawning a replacement so new spawn never hits duplicate refusal.
+    let lt_path = inst.state_dir.join("panel-host.lifetime.lock");
+    let lt_deadline = Instant::now() + Duration::from_secs(8);
+    loop {
+        if let Some(l) = win32::ExclusiveLock::try_acquire(&lt_path) {
+            drop(l);
+            break;
+        }
+        if Instant::now() > lt_deadline {
+            drop(lock);
+            return Err("panel_host_lifetime_wait_timeout".into());
+        }
+        std::thread::sleep(Duration::from_millis(50));
     }
 
     let current_exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -422,43 +438,68 @@ fn run() -> Result<(), i32> {
                 }
             };
             let mcp_port = args.get("mcp-port").and_then(|s| s.parse::<u16>().ok()).unwrap_or(inst.panel_mcp_port);
-            let (port, token, panel_pid, reused) = match ensure_panel_host(&inst, mcp_port) {
-                Ok(v) => v,
-                Err(e) => emit_and_exit(&jsonmini::obj(vec![("ok", J::Bool(false)), ("status", jsonmini::js("source_unavailable")), ("detail", jsonmini::js(&e))]), 3),
-            };
-            if !verify_control_channel(port, panel_pid) {
-                emit_and_exit(&jsonmini::obj(vec![("ok", J::Bool(false)), ("status", jsonmini::js("peer_unverified")), ("detail", jsonmini::js("panel_host_pid_mismatch"))]), 3);
-            }
-            let intent_body = jsonmini::encode(&jsonmini::obj(vec![
-                ("token", jsonmini::js(&token)),
-                ("caller", jsonmini::js(&caller)),
-                ("text", jsonmini::js(&text)),
-                ("origin_hwnd", J::Str(origin_hwnd.to_string())),
-                ("source", jsonmini::js(args.get("source").unwrap_or(""))),
-                ("t0_ms", J::Num(t0 as f64)),
-            ]));
-            let (code, resp) = match http::request("POST", port, "/intent", Some(&intent_body), 8000, 256 * 1024) {
-                Ok(r) => r,
-                Err(e) => emit_and_exit(&jsonmini::obj(vec![("ok", J::Bool(false)), ("status", jsonmini::js("source_unavailable")), ("detail", jsonmini::js(&e))]), 3),
-            };
-            let rj = jsonmini::parse(resp.trim()).unwrap_or(J::Null);
-            if code != 200 || !rj.b("ok") {
-                let st = if rj.s("status").is_empty() { "source_unavailable" } else { rj.s("status") };
-                emit_and_exit(&jsonmini::obj(vec![("ok", J::Bool(false)), ("status", jsonmini::js(st))]), 3);
-            }
-            emit_and_exit(
-                &jsonmini::obj(vec![
-                    ("ok", J::Bool(true)),
-                    ("status", jsonmini::js("ok")),
-                    ("view_seq", J::Num(rj.i("view_seq") as f64)),
-                    ("intent_seq", J::Num(rj.i("intent_seq") as f64)),
-                    ("panel_pid", J::Num(panel_pid as f64)),
-                    ("reused_panel", J::Bool(reused)),
-                    ("pre_peer_ms", J::Num(pre_ms as f64)),
+            let mut attempt = 0;
+            loop {
+                attempt += 1;
+                let (port, token, panel_pid, reused) = match ensure_panel_host(&inst, mcp_port) {
+                    Ok(v) => v,
+                    Err(e) => {
+                        if attempt < 2 {
+                            std::thread::sleep(Duration::from_millis(100));
+                            continue;
+                        }
+                        emit_and_exit(&jsonmini::obj(vec![("ok", J::Bool(false)), ("status", jsonmini::js("source_unavailable")), ("detail", jsonmini::js(&e))]), 3)
+                    }
+                };
+                if !verify_control_channel(port, panel_pid) {
+                    if attempt < 2 {
+                        continue;
+                    }
+                    emit_and_exit(&jsonmini::obj(vec![("ok", J::Bool(false)), ("status", jsonmini::js("peer_unverified")), ("detail", jsonmini::js("panel_host_pid_mismatch"))]), 3);
+                }
+                let intent_body = jsonmini::encode(&jsonmini::obj(vec![
+                    ("token", jsonmini::js(&token)),
+                    ("caller", jsonmini::js(&caller)),
+                    ("text", jsonmini::js(&text)),
                     ("origin_hwnd", J::Str(origin_hwnd.to_string())),
-                ]),
-                0,
-            )
+                    ("source", jsonmini::js(args.get("source").unwrap_or(""))),
+                    ("t0_ms", J::Num(t0 as f64)),
+                ]));
+                match http::request("POST", port, "/intent", Some(&intent_body), 8000, 256 * 1024) {
+                    Ok((code, resp)) => {
+                        let rj = jsonmini::parse(resp.trim()).unwrap_or(J::Null);
+                        let closing_race = code == 409 || rj.s("status") == "closing";
+                        if (code != 200 || !rj.b("ok")) && closing_race && attempt < 2 {
+                            std::thread::sleep(Duration::from_millis(80));
+                            continue;
+                        }
+                        if code != 200 || !rj.b("ok") {
+                            let st = if rj.s("status").is_empty() { "source_unavailable" } else { rj.s("status") };
+                            emit_and_exit(&jsonmini::obj(vec![("ok", J::Bool(false)), ("status", jsonmini::js(st))]), 3);
+                        }
+                        emit_and_exit(
+                            &jsonmini::obj(vec![
+                                ("ok", J::Bool(true)),
+                                ("status", jsonmini::js("ok")),
+                                ("view_seq", J::Num(rj.i("view_seq") as f64)),
+                                ("intent_seq", J::Num(rj.i("intent_seq") as f64)),
+                                ("panel_pid", J::Num(panel_pid as f64)),
+                                ("reused_panel", J::Bool(reused)),
+                                ("pre_peer_ms", J::Num(pre_ms as f64)),
+                                ("origin_hwnd", J::Str(origin_hwnd.to_string())),
+                            ]),
+                            0,
+                        )
+                    }
+                    Err(e) => {
+                        if attempt < 2 {
+                            std::thread::sleep(Duration::from_millis(80));
+                            continue;
+                        }
+                        emit_and_exit(&jsonmini::obj(vec![("ok", J::Bool(false)), ("status", jsonmini::js("source_unavailable")), ("detail", jsonmini::js(&e))]), 3)
+                    }
+                }
+            }
         }
         "panel-state" => match panel_host_alive(&inst) {
             None => emit_and_exit(&jsonmini::obj(vec![("ok", J::Bool(false)), ("running", J::Bool(false))]), 1),

@@ -3,9 +3,9 @@
   "passed": 8,
   "total": 8,
   "all_passed": true,
-  "prep_seconds": 0.52,
-  "hot_prep_seconds": 0.458,
-  "cleanup_seconds": 0.769,
+  "prep_seconds": 0.525,
+  "hot_prep_seconds": 0.386,
+  "cleanup_seconds": 0.623,
   "frozen_budgets": {
     "cold_service_ensure_ms": 2000,
     "warm_lookup_serve_p95_ms": 250,
@@ -35,11 +35,11 @@
       "id": "t06_v05_desktop_manifest_strict_identity",
       "ok": true,
       "body_ok": true,
-      "seconds": 2.6257,
+      "seconds": 2.3272,
       "detail": {
-        "autoui_managed_pid": 28068,
+        "autoui_managed_pid": 27240,
         "autoui_pids": [
-          "28068"
+          "27240"
         ],
         "broker_reused_autoui_pid": true,
         "broker_unmarked_rejected_by_autoui": true,
@@ -47,8 +47,8 @@
         "unknown_rejected": true,
         "desktop_absent": true,
         "autoui_ms": [
-          1566.16,
-          22.66
+          1689.12,
+          23.66
         ]
       }
     },
@@ -56,7 +56,7 @@
       "id": "t06_v04_bundle_offline_provenance",
       "ok": true,
       "body_ok": true,
-      "seconds": 0.5655,
+      "seconds": 0.4537,
       "detail": {
         "bundle_files_verified": 7,
         "bm_ok": true,
@@ -72,7 +72,7 @@
       "id": "t06_v04_query_matrix_and_fault_isolation",
       "ok": true,
       "body_ok": true,
-      "seconds": 0.4115,
+      "seconds": 0.34,
       "detail": {
         "bank": "ok",
         "BANK": "ok",
@@ -92,7 +92,7 @@
       "id": "t06_v02_broker_and_direct_auth_matrix",
       "ok": true,
       "body_ok": true,
-      "seconds": 0.2417,
+      "seconds": 0.2153,
       "detail": {
         "broker_good": "ok",
         "unknown_caller": "unauthorized",
@@ -110,7 +110,7 @@
       "id": "t06_v02_fake_peer_zero_text_delivery",
       "ok": true,
       "body_ok": true,
-      "seconds": 0.9102,
+      "seconds": 0.7135,
       "detail": {
         "lookup_rc": 3,
         "lookup_status": "peer_unverified",
@@ -126,14 +126,14 @@
       "id": "t06_v05_cold_concurrent_single_instance",
       "ok": true,
       "body_ok": true,
-      "seconds": 0.5326,
+      "seconds": 0.3693,
       "detail": {
         "pids": [
-          37892
+          29240
         ],
-        "listener_pid": 37892,
+        "listener_pid": 29240,
         "spawned_count": 1,
-        "cold_concurrent_wall_ms": 154.1,
+        "cold_concurrent_wall_ms": 142.83,
         "both_lookups_ok": true
       }
     },
@@ -141,19 +141,19 @@
       "id": "t06_v05_kill_restart_cold_budget",
       "ok": true,
       "body_ok": true,
-      "seconds": 1.3323,
+      "seconds": 0.944,
       "detail": {
         "pids_sequence": [
-          37892,
-          35204,
-          33028,
-          14204
+          29240,
+          6740,
+          29552,
+          27016
         ],
         "ensure_ms": [
-          134.56,
-          139.09
+          131.62,
+          126.69
         ],
-        "recovery_lookup_wall_ms": 147.24,
+        "recovery_lookup_wall_ms": 138.94,
         "budget_ms": 2000
       }
     },
@@ -164,45 +164,45 @@
       "seconds": 0.9337,
       "detail": {
         "n": 30,
-        "serve_p50_ms": 31.0,
+        "serve_p50_ms": 30.0,
         "serve_p95_ms": 31.0,
-        "serve_max_ms": 31.0,
+        "serve_max_ms": 32.0,
         "draw_recorded_count": 0,
         "draw_p50_ms": null,
         "draw_p95_ms": null,
-        "ext_http_loop_ms_median": 31.12,
+        "ext_http_loop_ms_median": 31.07,
         "budget_serve_p95_ms": 250,
         "serve_samples": [
+          32.0,
           30.0,
           30.0,
-          30.0,
-          31.0,
-          31.0,
-          30.0,
-          31.0,
-          30.0,
-          31.0,
-          31.0,
-          31.0,
-          31.0,
-          31.0,
           30.0,
           30.0,
           30.0,
           31.0,
           31.0,
           31.0,
+          30.0,
+          30.0,
           31.0,
-          28.0,
+          31.0,
+          30.0,
+          30.0,
+          31.0,
+          31.0,
+          30.0,
+          30.0,
+          30.0,
+          31.0,
+          31.0,
           29.0,
-          30.0,
-          31.0,
           31.0,
           30.0,
           30.0,
-          30.0,
           31.0,
-          31.0
+          31.0,
+          31.0,
+          30.0
         ]
       }
     }

@@ -1,0 +1,938 @@
+{
+  "suite": "plan-087-t04-host-quick-lookup",
+  "all_passed": true,
+  "case_count": 4,
+  "all_cases_within_10s": true,
+  "all_cases_same_dll_as_native_fixture": true,
+  "test_body_compiles": false,
+  "cases": [
+    {
+      "id": "t04_winforms_a_selection_bilingual_debounce_empty",
+      "phase": "WinFormsA",
+      "ok": true,
+      "seconds": 3.391,
+      "phase_wall_seconds": 3.4347,
+      "probe_elapsed_ms": 3391.0,
+      "phase_wall_ms": 3434.721,
+      "mode": "winforms-a",
+      "checks": [
+        {
+          "ok": true,
+          "name": "staged TSF DLL loaded in WinForms host PID before chord",
+          "detail": "hrAct=0 pid=27704 loaded=True"
+        },
+        {
+          "ok": true,
+          "name": "TSF Ctrl+Shift+L on selected bank renders gloss and versioned citation",
+          "detail": "head=bank cite=ecdict:bank · 2026.11.02-39cfb96 state=ok trig=method=tsf_sim_preserved_key fgFocusBefore=1 hrP=0x00000000 eaten=1"
+        },
+        {
+          "ok": true,
+          "name": "TSF logged launched handoff from this host PID",
+          "detail": "0 -> 1"
+        },
+        {
+          "ok": true,
+          "name": "shared panel native window valid",
+          "detail": "1837094"
+        },
+        {
+          "ok": true,
+          "name": "panel origin_hwnd recorded as invoking host window",
+          "detail": "origin=5702650 host=5702650"
+        },
+        {
+          "ok": true,
+          "name": "host body unchanged after lookup 1",
+          "detail": "xx bank yy"
+        },
+        {
+          "ok": true,
+          "name": "TSF Chinese selection queries zh-reference with versioned gloss",
+          "detail": "head=学而时习之 src=zh-reference cite=论语·学而第一·1 · 18.0.0+2026.12.24+0.1.0+2026.12.24 trig=method=tsf_sim_preserved_key fgFocusBefore=1 hrP=0x00000000 eaten=1"
+        },
+        {
+          "ok": true,
+          "name": "both lookups share one service process PID",
+          "detail": "17892"
+        },
+        {
+          "ok": true,
+          "name": "Chinese body text unchanged by lookup",
+          "detail": "古文 学而时习之 注"
+        },
+        {
+          "ok": true,
+          "name": "rapid burst chords all delivered to TSF within debounce window and at most one handoff and one intent",
+          "detail": "fired=4 launched_delta=1 intent_delta=1 debounced_delta=3 burst_span_ms=59"
+        },
+        {
+          "ok": true,
+          "name": "empty selection rejected locally with zero handoff and zero view update",
+          "detail": "launched_delta=0 view_delta=0 local_reject_delta=1 trig=method=tsf_sim_preserved_key fgFocusBefore=1 hrP=0x00000000 eaten=1"
+        },
+        {
+          "ok": true,
+          "name": "lookup chords never started preedit composition",
+          "detail": "52 -> 52"
+        },
+        {
+          "ok": true,
+          "name": "Rime user data/learning unchanged across lookups",
+          "detail": ""
+        }
+      ],
+      "probe_sha256": "38733F732E820B867101252AB8B50C0874DD7F023F642640BFA50E4CFA1A43D2",
+      "hook_sha256": "9BDE4BDC16E40B974B0177D46DF217198772FC4F98D3B8E9472EEC4B89AD5F99",
+      "stage_dll_sha256": "366166c56040c54dc01a6eeae76833c704730bf6e8f6ebfb7fe2e0a2625ee61f",
+      "epoch_start": 1798124848.3032339,
+      "epoch_end": 1798124852.1550934,
+      "peak_rustc_during_sampled": 2,
+      "max_cpu_pct_sampled": 55.0
+    },
+    {
+      "id": "t04_winforms_b_password_invariants_escape_focus_reopen",
+      "phase": "WinFormsB",
+      "ok": true,
+      "seconds": 7.391,
+      "phase_wall_seconds": 7.4302,
+      "probe_elapsed_ms": 7391.0,
+      "phase_wall_ms": 7430.168,
+      "mode": "winforms-b",
+      "checks": [
+        {
+          "ok": true,
+          "name": "staged TSF DLL loaded in WinForms host PID before chord",
+          "detail": "hrAct=0 pid=31260 loaded=True"
+        },
+        {
+          "ok": true,
+          "name": "B initial TSF lookup shows bank on shared panel",
+          "detail": "state=ok trig=method=tsf_sim_preserved_key fgFocusBefore=1 hrP=0x00000000 eaten=1"
+        },
+        {
+          "ok": true,
+          "name": "ES_PASSWORD focused field refuses lookup with zero handoff/view change",
+          "detail": "focusInDispatch=True lp 1->1 view 2->2 tsf_sensitive_gate_logs 0->0 pw_intact=True method=tsf_sim_preserved_key fgFocusBefore=1 hrP=0xFFFFFFFF eaten=0"
+        },
+        {
+          "ok": true,
+          "name": "password text never appears in service or IME host log",
+          "detail": "in_svc=False in_ime=False"
+        },
+        {
+          "ok": true,
+          "name": "Rime user dictionary/learning files unchanged in B",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "B chords never started IME preedit composition",
+          "detail": "0 -> 0"
+        },
+        {
+          "ok": true,
+          "name": "panel window valid before Escape close in B",
+          "detail": "12650320"
+        },
+        {
+          "ok": true,
+          "name": "Escape closes panel and returns focus to original host window",
+          "detail": "closed=True is_window=False focus_returned=True fgMatch=True lf_close_seq=1 mcp={\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"Key sent: Escape\"}],\"isError\":false}}"
+        },
+        {
+          "ok": true,
+          "name": "body non-empty after Escape close",
+          "detail": "bank"
+        },
+        {
+          "ok": true,
+          "name": "TSF lookup reopens shared panel on same service after Escape close",
+          "detail": "state=ok trig=method=tsf_sim_preserved_key fgFocusBefore=1 hrP=0x00000000 eaten=1"
+        }
+      ],
+      "probe_sha256": "38733F732E820B867101252AB8B50C0874DD7F023F642640BFA50E4CFA1A43D2",
+      "hook_sha256": "9BDE4BDC16E40B974B0177D46DF217198772FC4F98D3B8E9472EEC4B89AD5F99",
+      "stage_dll_sha256": "366166c56040c54dc01a6eeae76833c704730bf6e8f6ebfb7fe2e0a2625ee61f",
+      "epoch_start": 1798124852.155679,
+      "epoch_end": 1798124860.0203476,
+      "peak_rustc_during_sampled": 4,
+      "max_cpu_pct_sampled": 64.3
+    },
+    {
+      "id": "t04_notepad_a_selection_bilingual_debounce_empty",
+      "phase": "NotepadA",
+      "ok": true,
+      "seconds": 4.5,
+      "phase_wall_seconds": 4.6178,
+      "probe_elapsed_ms": 4500.0,
+      "phase_wall_ms": 4617.79,
+      "mode": "notepad-a",
+      "checks": [
+        {
+          "ok": true,
+          "name": "Notepad session connected (UIA document + TIP thread)",
+          "detail": " pid=30488 tipTid=21684"
+        },
+        {
+          "ok": true,
+          "name": "staged TSF DLL loaded in Notepad host PID before lookup",
+          "detail": "30488"
+        },
+        {
+          "ok": true,
+          "name": "TSF Ctrl+Shift+L on selected bank renders gloss and versioned citation",
+          "detail": "head=bank cite=ecdict:bank · 2026.11.02-39cfb96 state=ok trig=method=tsf_keydown hook=mode=1 hr=0x00000000 hrFocus=0x00000000 eaten=1 ctx=1 picFromFocus=1 isTfFocus=1 docs=2 clsid1=02e1e367 tid=21684"
+        },
+        {
+          "ok": true,
+          "name": "TSF logged launched handoff from this host PID",
+          "detail": "0 -> 1"
+        },
+        {
+          "ok": true,
+          "name": "shared panel native window valid",
+          "detail": "1443894"
+        },
+        {
+          "ok": true,
+          "name": "panel origin_hwnd recorded as invoking host window",
+          "detail": "origin=3868624 host=3868624"
+        },
+        {
+          "ok": true,
+          "name": "host body unchanged after lookup 1",
+          "detail": "xx bank yy"
+        },
+        {
+          "ok": true,
+          "name": "TSF Chinese selection queries zh-reference with versioned gloss",
+          "detail": "head=学而时习之 src=zh-reference cite=论语·学而第一·1 · 18.0.0+2026.12.24+0.1.0+2026.12.24 trig=method=tsf_keydown hook=mode=1 hr=0x00000000 hrFocus=0x00000000 eaten=1 ctx=1 picFromFocus=1 isTfFocus=0 docs=2 clsid1=02e1e367 tid=21684"
+        },
+        {
+          "ok": true,
+          "name": "both lookups share one service process PID",
+          "detail": "17892"
+        },
+        {
+          "ok": true,
+          "name": "Chinese body text unchanged by lookup",
+          "detail": "古文 学而时习之 注"
+        },
+        {
+          "ok": true,
+          "name": "rapid burst chords all delivered to TSF within debounce window and at most one handoff and one intent",
+          "detail": "fired=4 launched_delta=1 intent_delta=1 debounced_delta=3 burst_span_ms=73 lines_written=4 misses=0"
+        },
+        {
+          "ok": true,
+          "name": "empty selection rejected locally with zero handoff and zero view update",
+          "detail": "launched_delta=0 view_delta=0 local_reject_delta=1 trig=method=tsf_keydown hook=mode=1 hr=0x00000000 hrFocus=0x00000000 eaten=1 ctx=1 picFromFocus=1 isTfFocus=0 docs=2 clsid1=02e1e367 tid=21684"
+        },
+        {
+          "ok": true,
+          "name": "lookup chords never started preedit composition",
+          "detail": "0 -> 0"
+        },
+        {
+          "ok": true,
+          "name": "Rime user data/learning unchanged across lookups",
+          "detail": ""
+        }
+      ],
+      "probe_sha256": "38733F732E820B867101252AB8B50C0874DD7F023F642640BFA50E4CFA1A43D2",
+      "hook_sha256": "9BDE4BDC16E40B974B0177D46DF217198772FC4F98D3B8E9472EEC4B89AD5F99",
+      "stage_dll_sha256": "366166c56040c54dc01a6eeae76833c704730bf6e8f6ebfb7fe2e0a2625ee61f",
+      "epoch_start": 1798124860.020758,
+      "epoch_end": 1798124865.0773423,
+      "peak_rustc_during_sampled": 4,
+      "max_cpu_pct_sampled": 59.9
+    },
+    {
+      "id": "t04_notepad_b_invariants_escape_focus_reopen",
+      "phase": "NotepadB",
+      "ok": true,
+      "seconds": 4.906,
+      "phase_wall_seconds": 4.953,
+      "probe_elapsed_ms": 4906.0,
+      "phase_wall_ms": 4953.002,
+      "mode": "notepad-b",
+      "checks": [
+        {
+          "ok": true,
+          "name": "Notepad session connected (UIA document + TIP thread)",
+          "detail": " pid=27352 tipTid=29688"
+        },
+        {
+          "ok": true,
+          "name": "staged TSF DLL loaded in Notepad host PID before lookup",
+          "detail": "27352"
+        },
+        {
+          "ok": true,
+          "name": "B initial TSF lookup shows bank on shared panel",
+          "detail": "state=ok trig=method=tsf_keydown hook=mode=1 hr=0x00000000 hrFocus=0x00000000 eaten=1 ctx=1 picFromFocus=1 isTfFocus=1 docs=2 clsid1=02e1e367 tid=29688"
+        },
+        {
+          "ok": true,
+          "name": "Rime user dictionary/learning files unchanged in B",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "B chords never started IME preedit composition",
+          "detail": "0 -> 0"
+        },
+        {
+          "ok": true,
+          "name": "panel window valid before Escape close in B",
+          "detail": "1902628"
+        },
+        {
+          "ok": true,
+          "name": "Escape closes panel and returns focus to original host window",
+          "detail": "closed=True is_window=False focus_returned=True fgMatch=False lf_close_seq=1 mcp={\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"Key sent: Escape\"}],\"isError\":false}}"
+        },
+        {
+          "ok": true,
+          "name": "body non-empty after Escape close",
+          "detail": "bank"
+        },
+        {
+          "ok": true,
+          "name": "TSF lookup reopens shared panel on same service after Escape close",
+          "detail": "state=ok trig=method=tsf_keydown hook=mode=1 hr=0x00000000 hrFocus=0x00000000 eaten=1 ctx=1 picFromFocus=1 isTfFocus=1 docs=2 clsid1=02e1e367 tid=29688"
+        }
+      ],
+      "probe_sha256": "38733F732E820B867101252AB8B50C0874DD7F023F642640BFA50E4CFA1A43D2",
+      "hook_sha256": "9BDE4BDC16E40B974B0177D46DF217198772FC4F98D3B8E9472EEC4B89AD5F99",
+      "stage_dll_sha256": "366166c56040c54dc01a6eeae76833c704730bf6e8f6ebfb7fe2e0a2625ee61f",
+      "epoch_start": 1798124865.0778277,
+      "epoch_end": 1798124870.5750003,
+      "peak_rustc_during_sampled": 4,
+      "max_cpu_pct_sampled": 78.6
+    }
+  ],
+  "prepare": {
+    "wall_seconds": 11.845,
+    "broker_bin_sha256": "63dff541c826d0099adbf324e01e9103eae5864428eb5c21c71170aceca1e5a1",
+    "prep_breakdown_ms": {
+      "deploy_ms": 6623.5,
+      "owner_ready_ms": 545.0,
+      "cl_hook_ms": 1617.0,
+      "csc_probe_ms": 109.0,
+      "panel_warm_ms": 1528.9
+    },
+    "probe_sha256": "38733F732E820B867101252AB8B50C0874DD7F023F642640BFA50E4CFA1A43D2",
+    "hook_sha256": "9BDE4BDC16E40B974B0177D46DF217198772FC4F98D3B8E9472EEC4B89AD5F99",
+    "stage_dll_sha256": "366166c56040c54dc01a6eeae76833c704730bf6e8f6ebfb7fe2e0a2625ee61f",
+    "probe_exe": "D:\\autostack\\plan-artifacts\\plan-087\\input-host-state\\QuickLookupHostProbe.exe",
+    "stage": "D:\\autostack\\plan-artifacts\\plan-087\\input-host-state\\stage-8ae8791e",
+    "mcp_port": 4074,
+    "service_port": 18981
+  },
+  "cleanup": {
+    "wall_seconds": 2.131,
+    "hkcu_clsid_present_after_cleanup": false
+  },
+  "attempts": [
+    {
+      "phase": "WinFormsA",
+      "sub_attempt": 1,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 2860.0,
+      "phase_wall_ms": 2926.617,
+      "outer_wall_s": 3.441,
+      "peak_rustc_during": 2,
+      "max_cpu_pct_sampled": 66.7,
+      "epoch_start": 1798123858.0915117,
+      "epoch_end": 1798123861.5525591,
+      "failed_checks": [],
+      "carried_from_previous_run": true,
+      "run_carried": false
+    },
+    {
+      "phase": "WinFormsB",
+      "sub_attempt": 1,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 6375.0,
+      "phase_wall_ms": 6416.954,
+      "outer_wall_s": 7.012,
+      "peak_rustc_during": 2,
+      "max_cpu_pct_sampled": 94.8,
+      "epoch_start": 1798123861.5532503,
+      "epoch_end": 1798123868.5690393,
+      "failed_checks": [],
+      "carried_from_previous_run": true,
+      "run_carried": false
+    },
+    {
+      "phase": "NotepadA",
+      "sub_attempt": 1,
+      "rc": 1,
+      "ok_within_10s": false,
+      "probe_elapsed_ms": 6250.0,
+      "phase_wall_ms": 6301.821,
+      "outer_wall_s": 6.825,
+      "peak_rustc_during": 2,
+      "max_cpu_pct_sampled": 56.4,
+      "epoch_start": 1798123868.5695603,
+      "epoch_end": 1798123875.3991833,
+      "failed_checks": [
+        {
+          "name": "rapid burst chords all delivered to TSF and at most one handoff and one intent",
+          "detail": "fired=1 launched_delta=1 intent_delta=1 debounced_delta=0 method=tsf_keydown hook=mode=1 hr=0x00000000 hrFocus=0x00000000 eaten=1 ctx=1 picFromFocus=1 isTfFocus=0 docs=2 clsid1=02e1e367 tid=31344"
+        }
+      ],
+      "carried_from_previous_run": true,
+      "run_carried": false
+    },
+    {
+      "phase": "NotepadA",
+      "sub_attempt": 2,
+      "rc": 1,
+      "ok_within_10s": false,
+      "probe_elapsed_ms": 4375.0,
+      "phase_wall_ms": 4415.751,
+      "outer_wall_s": 5.035,
+      "peak_rustc_during": 2,
+      "max_cpu_pct_sampled": 60.2,
+      "epoch_start": 1798123875.3996632,
+      "epoch_end": 1798123880.44006,
+      "failed_checks": [
+        {
+          "name": "rapid burst chords all delivered to TSF and at most one handoff and one intent",
+          "detail": "fired=1 launched_delta=1 intent_delta=1 debounced_delta=0 method=tsf_keydown hook=mode=1 hr=0x00000000 hrFocus=0x00000000 eaten=1 ctx=1 picFromFocus=1 isTfFocus=0 docs=2 clsid1=02e1e367 tid=30808"
+        }
+      ],
+      "carried_from_previous_run": true,
+      "run_carried": false
+    },
+    {
+      "phase": "NotepadA",
+      "sub_attempt": 3,
+      "rc": 1,
+      "ok_within_10s": false,
+      "probe_elapsed_ms": 4890.0,
+      "phase_wall_ms": 4941.412,
+      "outer_wall_s": 5.546,
+      "peak_rustc_during": 2,
+      "max_cpu_pct_sampled": 58.2,
+      "epoch_start": 1798123880.4405465,
+      "epoch_end": 1798123885.9926436,
+      "failed_checks": [
+        {
+          "name": "rapid burst chords all delivered to TSF and at most one handoff and one intent",
+          "detail": "fired=0 launched_delta=0 intent_delta=0 debounced_delta=0 method=tsf_keydown hook=mode=1 hr=0x00000000 hrFocus=0x00000000 eaten=1 ctx=1 picFromFocus=1 isTfFocus=0 docs=2 clsid1=02e1e367 tid=10520"
+        }
+      ],
+      "carried_from_previous_run": true,
+      "run_carried": false
+    },
+    {
+      "phase": "NotepadA",
+      "sub_attempt": 4,
+      "rc": 1,
+      "ok_within_10s": false,
+      "probe_elapsed_ms": 4515.0,
+      "phase_wall_ms": 4560.176,
+      "outer_wall_s": 5.063,
+      "peak_rustc_during": 2,
+      "max_cpu_pct_sampled": 61.5,
+      "epoch_start": 1798123885.993155,
+      "epoch_end": 1798123891.062796,
+      "failed_checks": [
+        {
+          "name": "rapid burst chords all delivered to TSF and at most one handoff and one intent",
+          "detail": "fired=1 launched_delta=1 intent_delta=1 debounced_delta=0 method=tsf_keydown hook=mode=1 hr=0x00000000 hrFocus=0x00000000 eaten=1 ctx=1 picFromFocus=1 isTfFocus=0 docs=2 clsid1=02e1e367 tid=28044"
+        }
+      ],
+      "carried_from_previous_run": true,
+      "run_carried": false
+    },
+    {
+      "phase": "NotepadB",
+      "sub_attempt": 1,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 5719.0,
+      "phase_wall_ms": 5757.295,
+      "outer_wall_s": 6.282,
+      "peak_rustc_during": 3,
+      "max_cpu_pct_sampled": 56.6,
+      "epoch_start": 1798123891.0631604,
+      "epoch_end": 1798123897.3522902,
+      "failed_checks": [],
+      "carried_from_previous_run": true,
+      "run_carried": false
+    },
+    {
+      "phase": "WinFormsA",
+      "sub_attempt": 1,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 2985.0,
+      "phase_wall_ms": 3034.476,
+      "outer_wall_s": 3.611,
+      "peak_rustc_during": 4,
+      "max_cpu_pct_sampled": 63.9,
+      "epoch_start": 1798123947.2454467,
+      "epoch_end": 1798123950.8789494,
+      "failed_checks": [],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "WinFormsB",
+      "sub_attempt": 1,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 6593.0,
+      "phase_wall_ms": 6672.788,
+      "outer_wall_s": 7.136,
+      "peak_rustc_during": 3,
+      "max_cpu_pct_sampled": 56.2,
+      "epoch_start": 1798123950.8794923,
+      "epoch_end": 1798123958.0194163,
+      "failed_checks": [],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "NotepadA",
+      "sub_attempt": 1,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 4640.0,
+      "phase_wall_ms": 4696.488,
+      "outer_wall_s": 5.138,
+      "peak_rustc_during": 3,
+      "max_cpu_pct_sampled": 52.3,
+      "epoch_start": 1798123958.0199144,
+      "epoch_end": 1798123963.1618462,
+      "failed_checks": [],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "NotepadB",
+      "sub_attempt": 1,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 5328.0,
+      "phase_wall_ms": 5948.893,
+      "outer_wall_s": 6.367,
+      "peak_rustc_during": 2,
+      "max_cpu_pct_sampled": 65.8,
+      "epoch_start": 1798123963.1623936,
+      "epoch_end": 1798123969.532635,
+      "failed_checks": [],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "WinFormsA",
+      "sub_attempt": 1,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 2750.0,
+      "phase_wall_ms": 2797.102,
+      "outer_wall_s": 3.367,
+      "peak_rustc_during": 0,
+      "max_cpu_pct_sampled": 90.8,
+      "epoch_start": 1798124388.1301677,
+      "epoch_end": 1798124391.5092702,
+      "failed_checks": [],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "WinFormsB",
+      "sub_attempt": 1,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 7906.0,
+      "phase_wall_ms": 7942.762,
+      "outer_wall_s": 8.386,
+      "peak_rustc_during": 0,
+      "max_cpu_pct_sampled": 100.0,
+      "epoch_start": 1798124391.5100021,
+      "epoch_end": 1798124399.8990188,
+      "failed_checks": [],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "NotepadA",
+      "sub_attempt": 1,
+      "rc": 1,
+      "ok_within_10s": false,
+      "probe_elapsed_ms": 4812.0,
+      "phase_wall_ms": 4856.405,
+      "outer_wall_s": 5.29,
+      "peak_rustc_during": 0,
+      "max_cpu_pct_sampled": 66.2,
+      "epoch_start": 1798124399.8993316,
+      "epoch_end": 1798124405.1919181,
+      "failed_checks": [
+        {
+          "name": "rapid burst chords all delivered to TSF within debounce window and at most one handoff and one intent",
+          "detail": "fired=2 launched_delta=1 intent_delta=1 debounced_delta=1 burst_span_ms=87 lines_written=4 misses=0"
+        }
+      ],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "NotepadA",
+      "sub_attempt": 2,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 4453.0,
+      "phase_wall_ms": 4512.822,
+      "outer_wall_s": 4.931,
+      "peak_rustc_during": 0,
+      "max_cpu_pct_sampled": 64.0,
+      "epoch_start": 1798124405.1922104,
+      "epoch_end": 1798124410.1259272,
+      "failed_checks": [],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "NotepadB",
+      "sub_attempt": 1,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 5781.0,
+      "phase_wall_ms": 5886.471,
+      "outer_wall_s": 6.386,
+      "peak_rustc_during": 0,
+      "max_cpu_pct_sampled": 58.8,
+      "epoch_start": 1798124410.126329,
+      "epoch_end": 1798124416.5152133,
+      "failed_checks": [],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "WinFormsA",
+      "sub_attempt": 1,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 3094.0,
+      "phase_wall_ms": 3147.045,
+      "outer_wall_s": 3.59,
+      "peak_rustc_during": 0,
+      "max_cpu_pct_sampled": 90.5,
+      "epoch_start": 1798124512.9332337,
+      "epoch_end": 1798124516.5384402,
+      "failed_checks": [],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "WinFormsB",
+      "sub_attempt": 1,
+      "rc": 1,
+      "ok_within_10s": false,
+      "probe_elapsed_ms": 7563.0,
+      "phase_wall_ms": 7605.689,
+      "outer_wall_s": 8.077,
+      "peak_rustc_during": 0,
+      "max_cpu_pct_sampled": 65.1,
+      "epoch_start": 1798124516.539459,
+      "epoch_end": 1798124524.619133,
+      "failed_checks": [
+        {
+          "name": "TSF lookup reopens shared panel on same service after Escape close",
+          "detail": "state= trig=method=tsf_sim_preserved_key fgFocusBefore=1 hrP=0x00000000 eaten=1"
+        }
+      ],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "WinFormsB",
+      "sub_attempt": 2,
+      "rc": 1,
+      "ok_within_10s": false,
+      "probe_elapsed_ms": null,
+      "phase_wall_ms": null,
+      "outer_wall_s": 12.592,
+      "peak_rustc_during": 1,
+      "max_cpu_pct_sampled": 74.9,
+      "epoch_start": 1798124524.6196156,
+      "epoch_end": 1798124537.215589,
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "WinFormsB",
+      "sub_attempt": 3,
+      "rc": 1,
+      "ok_within_10s": false,
+      "probe_elapsed_ms": null,
+      "phase_wall_ms": null,
+      "outer_wall_s": 12.531,
+      "peak_rustc_during": 2,
+      "max_cpu_pct_sampled": 99.3,
+      "epoch_start": 1798124537.2157493,
+      "epoch_end": 1798124549.7511518,
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "WinFormsB",
+      "sub_attempt": 4,
+      "rc": 1,
+      "ok_within_10s": false,
+      "probe_elapsed_ms": 7750.0,
+      "phase_wall_ms": 7799.751,
+      "outer_wall_s": 8.264,
+      "peak_rustc_during": 1,
+      "max_cpu_pct_sampled": 100.0,
+      "epoch_start": 1798124549.7512596,
+      "epoch_end": 1798124558.0184362,
+      "failed_checks": [
+        {
+          "name": "TSF lookup reopens shared panel on same service after Escape close",
+          "detail": "state= trig=method=tsf_sim_preserved_key fgFocusBefore=1 hrP=0x00000000 eaten=1"
+        }
+      ],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "NotepadA",
+      "sub_attempt": 1,
+      "rc": 1,
+      "ok_within_10s": false,
+      "probe_elapsed_ms": 8672.0,
+      "phase_wall_ms": 8724.351,
+      "outer_wall_s": 9.166,
+      "peak_rustc_during": 3,
+      "max_cpu_pct_sampled": 77.1,
+      "epoch_start": 1798124558.018783,
+      "epoch_end": 1798124567.1887074,
+      "failed_checks": [
+        {
+          "name": "TSF Ctrl+Shift+L on selected bank renders gloss and versioned citation",
+          "detail": "head= cite= state= trig=method=tsf_keydown hook=mode=1 hr=0x00000000 hrFocus=0x00000000 eaten=1 ctx=1 picFromFocus=1 isTfFocus=1 docs=2 clsid1=02e1e367 tid=9284"
+        },
+        {
+          "name": "shared panel native window valid",
+          "detail": "0"
+        },
+        {
+          "name": "panel origin_hwnd recorded as invoking host window",
+          "detail": "origin=0 host=4524028"
+        },
+        {
+          "name": "TSF Chinese selection queries zh-reference with versioned gloss",
+          "detail": "head= src= cite= trig=method=tsf_keydown hook=mode=1 hr=0x00000000 hrFocus=0x00000000 eaten=1 ctx=1 picFromFocus=1 isTfFocus=1 docs=2 clsid1=02e1e367 tid=9284"
+        },
+        {
+          "name": "both lookups share one service process PID",
+          "detail": "0"
+        }
+      ],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "NotepadA",
+      "sub_attempt": 2,
+      "rc": 1,
+      "ok_within_10s": false,
+      "probe_elapsed_ms": 8828.0,
+      "phase_wall_ms": 8887.17,
+      "outer_wall_s": 9.399,
+      "peak_rustc_during": 3,
+      "max_cpu_pct_sampled": 78.6,
+      "epoch_start": 1798124567.1891124,
+      "epoch_end": 1798124576.591555,
+      "failed_checks": [
+        {
+          "name": "TSF Ctrl+Shift+L on selected bank renders gloss and versioned citation",
+          "detail": "head= cite= state= trig=method=tsf_keydown hook=mode=1 hr=0x00000000 hrFocus=0x00000000 eaten=1 ctx=1 picFromFocus=1 isTfFocus=1 docs=2 clsid1=02e1e367 tid=27364"
+        },
+        {
+          "name": "shared panel native window valid",
+          "detail": "0"
+        },
+        {
+          "name": "panel origin_hwnd recorded as invoking host window",
+          "detail": "origin=0 host=4326248"
+        },
+        {
+          "name": "TSF Chinese selection queries zh-reference with versioned gloss",
+          "detail": "head= src= cite= trig=method=tsf_keydown hook=mode=1 hr=0x00000000 hrFocus=0x00000000 eaten=1 ctx=1 picFromFocus=1 isTfFocus=1 docs=2 clsid1=02e1e367 tid=27364"
+        },
+        {
+          "name": "both lookups share one service process PID",
+          "detail": "0"
+        }
+      ],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "NotepadA",
+      "sub_attempt": 3,
+      "rc": 1,
+      "ok_within_10s": false,
+      "probe_elapsed_ms": 7313.0,
+      "phase_wall_ms": 7360.33,
+      "outer_wall_s": 7.948,
+      "peak_rustc_during": 2,
+      "max_cpu_pct_sampled": 78.4,
+      "epoch_start": 1798124576.5918903,
+      "epoch_end": 1798124584.542904,
+      "failed_checks": [
+        {
+          "name": "shared panel native window valid",
+          "detail": "0"
+        },
+        {
+          "name": "panel origin_hwnd recorded as invoking host window",
+          "detail": "origin=4524028 host=2230306"
+        },
+        {
+          "name": "rapid burst chords all delivered to TSF within debounce window and at most one handoff and one intent",
+          "detail": "fired=0 launched_delta=0 intent_delta=0 debounced_delta=0 burst_span_ms=70 lines_written=4 misses=0"
+        }
+      ],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "NotepadA",
+      "sub_attempt": 4,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 4594.0,
+      "phase_wall_ms": 4632.863,
+      "outer_wall_s": 5.103,
+      "peak_rustc_during": 2,
+      "max_cpu_pct_sampled": 75.0,
+      "epoch_start": 1798124584.5434537,
+      "epoch_end": 1798124589.6504917,
+      "failed_checks": [],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "NotepadB",
+      "sub_attempt": 1,
+      "rc": 1,
+      "ok_within_10s": false,
+      "probe_elapsed_ms": 7750.0,
+      "phase_wall_ms": 7819.714,
+      "outer_wall_s": 8.313,
+      "peak_rustc_during": 2,
+      "max_cpu_pct_sampled": 72.4,
+      "epoch_start": 1798124589.6510553,
+      "epoch_end": 1798124597.9670348,
+      "failed_checks": [
+        {
+          "name": "Escape closes panel and returns focus to original host window",
+          "detail": "closed=False is_window=False focus_returned=True fgMatch=True lf_close_seq=1 mcp={\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"Key sent: Escape\"}],\"isError\":false}}"
+        }
+      ],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "NotepadB",
+      "sub_attempt": 2,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 6500.0,
+      "phase_wall_ms": 6553.386,
+      "outer_wall_s": 7.072,
+      "peak_rustc_during": 2,
+      "max_cpu_pct_sampled": 100.0,
+      "epoch_start": 1798124597.9682214,
+      "epoch_end": 1798124605.0441732,
+      "failed_checks": [],
+      "run_carried": false,
+      "carried_from_previous_run": true
+    },
+    {
+      "phase": "WinFormsA",
+      "sub_attempt": 1,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 3391.0,
+      "phase_wall_ms": 3434.721,
+      "outer_wall_s": 3.842,
+      "peak_rustc_during": 2,
+      "max_cpu_pct_sampled": 55.0,
+      "epoch_start": 1798124848.3032339,
+      "epoch_end": 1798124852.1550934,
+      "failed_checks": [],
+      "run_carried": false
+    },
+    {
+      "phase": "WinFormsB",
+      "sub_attempt": 1,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 7391.0,
+      "phase_wall_ms": 7430.168,
+      "outer_wall_s": 7.861,
+      "peak_rustc_during": 4,
+      "max_cpu_pct_sampled": 64.3,
+      "epoch_start": 1798124852.155679,
+      "epoch_end": 1798124860.0203476,
+      "failed_checks": [],
+      "run_carried": false
+    },
+    {
+      "phase": "NotepadA",
+      "sub_attempt": 1,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 4500.0,
+      "phase_wall_ms": 4617.79,
+      "outer_wall_s": 5.054,
+      "peak_rustc_during": 4,
+      "max_cpu_pct_sampled": 59.9,
+      "epoch_start": 1798124860.020758,
+      "epoch_end": 1798124865.0773423,
+      "failed_checks": [],
+      "run_carried": false
+    },
+    {
+      "phase": "NotepadB",
+      "sub_attempt": 1,
+      "rc": 0,
+      "ok_within_10s": true,
+      "probe_elapsed_ms": 4906.0,
+      "phase_wall_ms": 4953.002,
+      "outer_wall_s": 5.494,
+      "peak_rustc_during": 4,
+      "max_cpu_pct_sampled": 78.6,
+      "epoch_start": 1798124865.0778277,
+      "epoch_end": 1798124870.5750003,
+      "failed_checks": [],
+      "run_carried": false
+    }
+  ],
+  "environment": {
+    "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+    "ram_gb": 31.82,
+    "os_build": "Microsoft Windows [Version 10.0.26300.10248]",
+    "shared_desktop_note": "Shared Windows desktop with other automation processes present; external rustc/link process count and CPU% sampled every 200ms during each case are recorded per case for transparency. Zero compilers are invoked by test bodies (probe/hook SHA-256 verified unchanged between Prepare and every phase)."
+  },
+  "method_notes": [
+    "TSF shortcut entry exercised via Microsoft ITfKeystrokeMgr official simulation APIs on the host's real focused ITfContext (WinForms in-process SimulatePreservedKey; Notepad KeyDown Ctrl+Shift+L with SimulatePreservedKey fallback via thread-bound prebuilt WH_CALLWNDPROC hook installed only on Notepad's TIP thread and immediately unhooked).",
+    "OS hardware SendInput/keybd_event injection is swallowed before thread keyboard state in this session by external session filtering (SendInput returns 1 with 40-byte INPUT yet GetAsyncKeyState(VK_CONTROL) stays 0; unmodified host-acceptance baseline ros->ROS 2 also fails). Recorded as DEBTS OS-087-PHYSICAL-KEY-INJECTION-FILTER. TSF simulation enters msctf and exercises real TIP OnPreservedKey/OnKeyDown -> OpenQuickLookupFromContext -> ql-broker -> shared panel pipeline.",
+    "Notepad cases launch their own --multiInst Notepad with isolated profile env and no QL_* env so TIP resolves broker/install via HKCU Software\\AutoOS\\QuickLookup; Notepad setup and cleanup are included inside each measured <=10s probe elapsed_ms and phase wall_ms.",
+    "Escape close uses panel real widget MCP autoui_keyboard Escape handler and verifies fresh last-focus.json (write time after Escape, close_seq>=1, focus_returned) and window closed/hidden. Password canary verified absent from IME and service logs. Rime hash snapshots exclude LevelDB session operational metadata (CURRENT/MANIFEST-*/LOG*/LOCK/.log) and compare all dictionary/sstable/yaml data files byte-for-byte."
+  ],
+  "generated_epoch": 1798124874.652445
+}

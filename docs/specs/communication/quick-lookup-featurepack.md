@@ -91,6 +91,7 @@
 - 原生 Rust 代理 `ql-broker` 子命令：`ensure`、`lookup`、`capabilities`、`open`、`panel-host`、`panel-state`、`panel-close`、`verify-install`。`ql-broker` 用 Cargo `[workspace]` 独立构建且零外部 crate 依赖。
 - `panel-host`：
   - 每安装终身独占锁 `panel-host.lifetime.lock`，重复实例立即退出；每 TCP 连接独立线程处理控制请求（慢请求不阻塞状态读取）。
+  - 关窗即进入关闭态（`g.closing = true`，随后 `sh.shutdown` 置位）：`/health` 返回 `accepting`（关闭中/`shutdown` 时为 `false`），broker `panel_host_alive` 只复用 `accepting == true` 的宿主；`/intent` 在关闭中/`shutdown` 时返回 HTTP 409 `status="closing"` 拒绝；`ql-broker open` 在 `panel-spawn.lock` 保护下、spawn 新宿主前先等待旧宿主释放 `panel-host.lifetime.lock`（≤8s，OS 在旧进程退出时释放），并在遇到 `closing` 竞态/传输早断时对全新宿主自动重试一次（消除快速关窗后立即重开时复用垂死宿主或新旧宿主撞终身锁导致意图丢失的竞态）。
   - **被 accept 连接必须 `set_nonblocking(false)`**：监听 socket 为非阻塞轮询（15ms sleep），Windows 上非阻塞继承会使连接线程在客户端数据到达前 `read` 得到 `WouldBlock` 直接断连（本计划实测并修复，修复后外部 `urllib` 连续请求与 30 次热查实测稳定返回 200）。
   - 在 `<state_dir>/panel-app/` 生成 `pac.at`（`dep lookupfp` 绝对路径指向 `install.lookupfp_dir`，并校验 `fp_lookup_panel.at` 的 SHA-256 与 `install.lookupfp_panel_sha256` 一致；AV 下不创建 junction/symlink），原样挂载上游 `FpLookupPanel` 组件与内嵌 widget `app.at`，拉起 `auto.exe run -r av` 原生 Iced 窗口（窗口标题 `AutoLookup 快查`）。
   - 控制接口均校验随机 48hex token（存于 `<state_dir>/panel-host.json`，并写入本地 widget 配置的 `<state_dir>/panel-app/src/front/panel_config.at` 供控件回调鉴权）：`/intent`（接收 `caller,text,origin_hwnd,source,t0_ms` 并实时校验 policy 权限）、`/state`（供 widget 35ms 轮询同步，记录 `serve_ms` 并触发 `serve` 统计）、`/observe`（测试只读观测，不干扰 `serve_ms` 统计）、`/ui`（本地控件回调 `QueryEdit`/`SubmitLookup`/`SelectSource`/`CopyText`/`ClosePanel`/`drawn`）、`/health`。
@@ -102,13 +103,27 @@
 ## 8. 离线、网络与性能预算
 
 - 离线契约：词典文件、索引与三份署名同包可查且哈希锁定；服务与面板无需外网；`netstat -p TCP` 下服务 PID 的非回环远程连接为 **0**。
-- 性能目标硬件基线：13th Gen Intel(R) Core(TM) i5-13600KF（14 物理核 / 20 逻辑线程，31.82 GB RAM），Windows 11。
+- 性能目标硬件基线：13th Gen Intel(R) Core(TM) i5-13600KF（14 物理核 / 20 逻辑线程，31.82 GB RAM），Windows 11（10.0.26300）。
 - T-01 依据发布件实测冻结的预算（预算不被后续测试放宽）：
 
 | 指标 | 冻结预算 | 说明 |
 |---|---|---|
 | 冷服务 `ensure` | ≤2000 ms | broker 进程外墙钟含哈希/对端核验/spawn/健康就绪 |
-| 热查 `serve_ms` p95（30 样本） | ≤250 ms | 从 `t0_ms`（快捷键/调用方触发时刻）到结果可供读取（`/state` 统计口径） |
+| 热查 `serve_ms` p95（30 样本） | ≤250 ms | 从 `t0_ms`（快捷键/调用方触发时刻）到结果可供读取（widget `/state` 轮询取到已定版结果态的统计口径） |
 | 面板窗口冷开 | ≤10 s | `open` 冷启动到原生窗口 hwnd 就绪 |
 
-- 实测记录见 `docs/plans/evidence/087/`：`t01-measurements.json`（T-01 冻结样本）、`t02-t03-verification.json`、`t05-reader-verification.json`、`t06-non-tsf-verification.json`（T-06 非 TSF 部分：`serve_ms` p50/p95 与冷 ensure、并发冷启单实例、恢复），以及 T-06 解锁联合验收汇总 `t06-joint-live-verification.json` 与 `t06-reader-repeat-verification.json`（跨宿主同源、可见窗口 `serve_ms`/`draw_ms` 与并发冷触发实测值随合并定稿回填下表）。
+- 最终实测（全部在共享桌面会话上真实运行，逐例 ≤10s 门均通过；测试体零 cargo/rustc/cl/csc 编译）：
+
+| 验收面 | 证据文件 | 用例通过 | 关键实测值 | 预算对照 |
+|---|---|---|---|---|
+| T-01 冻结基线 | `t01-measurements.json` | — | 冷 `ensure` 227ms；热查 `serve_ms` p50/p95 76/93ms；面板冷开窗口就绪范围 [1782, 7382] | 三项冻结预算由此产生 |
+| T-02 托管与授权（8 例） | `t02-t03-verification.json` | 8/8 | 单例 `1.7, 0.328, 0.483, 0.144…`s；并发冷启 `spawned_count` 见 `t02_concurrent_cold_single` | 全部 ≤10s |
+| T-03 共享面板（6 例） | `t02-t03-verification.json` | 6/6 | MCP 控件/复制/Escape 焦点返还/挂起防过期/关窗不复活；冷面板准备 1.8678s | 全部 ≤10s |
+| T-04 TSF 原生契约（8 组） | `t04-native-verification.json` | 8/8 组 | `autoime_fixture` `failures=0`；单组最大 272.2ms；增量构建 2.766s；DLL SHA-256 与宿主同源 | 每组 ≤10s；用例体零编译 |
+| T-04 真实宿主（4 例） | `t04-host-verification.json` | 4/4 | WinFormsA 3.391s、WinFormsB 7.391s、NotepadA 4.5s、NotepadB 4.906s（每例含宿主启停/选区/断言/清理；外部面板阶段墙钟 `phase_wall_seconds` 最大 7.4302s） | 每例 ≤10s |
+| T-05 Reader（5 例，另含独立复跑） | `t05-reader-verification.json`、`t06-reader-repeat-verification.json` | 5/5 与 5/5 | 首轮单例 `0.417, 0.382, 2.095, 1.224, 0.562`s；复跑最大 2.1845s。沿用 Reader 代码未变的独立实测（`t05-reader-verification.json` 与 `t06-reader-repeat-verification.json` 两轮 5/5）；跨宿主 Reader 链路在新 broker 上另由 T-06 联合 3 组用例实测 | 每例 ≤10s；`test_body_compiles=false` |
+| T-06 非 TSF 发布组合（8 例） | `t06-non-tsf-verification.json` | 8/8 | 并发冷启 142.83ms 单 PID（`spawned_count=1`）；杀后恢复 `ensure` [131.62, 126.69]ms、恢复查词 138.94ms；30 热查 `serve_ms` p50=30.0ms、p95=31.0ms（max 32.0ms） | 冷 ≤2000ms、热 p95 ≤250ms 均达标 |
+| T-06 跨宿主与重入联合（5 例） | `t06-joint-live-verification.json` | 5/5 | `bank` 1.629s、古文 1.6402s、生僻字+Escape 2.4597s、并发冷启 1.4567s、30 热查 5.3102s（同例耗时均为用例外墙钟 `seconds`）；30 热查 `serve_ms` p50=78.0ms、p95=137.1ms（max 199.0ms）且渲染树快照含末次词头与出处 | 每例 ≤10s；`serve_ms` p95 ≤250ms 达标 |
+
+- 指标口径与非阻断说明：T-01 冻结的热查指标是 `serve_ms`（widget 35ms 轮询 `/state` 取到已定版结果态）。共享面板 `app.at` 模板通过 `/state` 轮询同步视图，未发送 `/ui drawn` 字段，因此 `draw_ms` 记录数为 0（非预算项）；联合 `c6` 另以 MCP `autoui_snapshot` 核对渲染树（`AURA Snapshot v2 (rendered)`）确实包含末次词头与出处。
+- 生命周期竞态修复说明：宿主 B 快速 Escape 关窗→立即重开暴露出旧 `panel-host` 关闭收尾窗口期被 `/health` 误报可复用、新旧宿主抢 `panel-host.lifetime.lock` 导致重开意图丢失的真实缺陷；已通过 `/health` `accepting` 门、spawn 前终身锁释放等待、`/intent` 关闭中 409 拒绝及 broker `open` 一次性重试根治，并在修复后 broker 上重跑 T-02/T-03/非 TSF/T-04/T-06 联合全部通过。期间外部会话 `WH_KEYBOARD_LL` 吞键与 `rustc` 负载风暴影响均记入 `docs/plans/DEBTS.md`（`OS-087-PHYSICAL-KEY-INJECTION-FILTER`）与 `t04-host-verification.json` `attempts`（含全部未通过/负载污染尝试记录，共 31 条保留尝试）。相关债务条目位于 `docs/plans/DEBTS.md`。

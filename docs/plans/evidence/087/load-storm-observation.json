@@ -1,0 +1,21 @@
+{
+  "observed_at_epoch_s": 1798123058.2109208,
+  "compiler_process_count": 3,
+  "compiler_processes": [
+    {
+      "pid": 18676,
+      "name": "rustc.exe"
+    },
+    {
+      "pid": 25776,
+      "name": "cargo.exe"
+    },
+    {
+      "pid": 26564,
+      "name": "cargo.exe"
+    }
+  ],
+  "cpu_percent_sample": 39.3,
+  "panel_host_log_tail": "dow_ready hwnd=198568 window_ms=1277\nlookup_serve_metric intent_seq=1 serve_ms=1494 state=ok svc_pid=17892\npanel_intent_recv caller=auto-input src=en-zh t0_ms=1798122903487 now_ms=1798122903584\nlookup_panel_metric source=en-zh status=ok count=1 http_ms=2 ensure_ms=13 service_pid=17892 applied=true\npanel_window_ready hwnd=3540956 window_ms=1278\nlookup_serve_metric intent_seq=1 serve_ms=1562 state=ok svc_pid=17892\npanel_intent_recv caller=auto-input src=en-zh t0_ms=1798122964345 now_ms=1798122964439\nlookup_panel_metric source=en-zh status=ok count=1 http_ms=5 ensure_ms=20 service_pid=17892 applied=true\npanel_window_ready hwnd=788428 window_ms=2152\nlookup_serve_metric intent_seq=1 serve_ms=2475 state=ok svc_pid=17892\npanel_intent_recv caller=auto-input src=en-zh t0_ms=1798122968830 now_ms=1798122968897\nlookup_panel_metric source=en-zh status=ok count=1 http_ms=4 ensure_ms=6 service_pid=17892 applied=true\nlookup_serve_metric intent_seq=2 serve_ms=82 state=ok svc_pid=17892\npanel_intent_recv caller=auto-input src=zh-reference t0_ms=1798122969422 now_ms=1798122969515\nlookup_panel_metric source=zh-reference status=ok count=1 http_ms=4 ensure_ms=5 service_pid=17892 applied=true\nlookup_serve_metric intent_seq=3 serve_ms=219 state=ok svc_pid=17892\npanel_intent_recv caller=auto-input src=en-zh t0_ms=1798122972676 now_ms=1798122972814\nlookup_panel_metric source=en-zh status=ok count=1 http_ms=7 ensure_ms=27 service_pid=17892 applied=true\npanel_window_ready hwnd=3344340 window_ms=2727\nlookup_serve_metric intent_seq=1 serve_ms=3162 state=ok svc_pid=17892\npanel-host duplicate instance refused\npanel_intent_recv caller=auto-input src=en-zh t0_ms=1798122984882 now_ms=1798123003944\nlookup_panel_metric source=en-zh status=ok count=1 http_ms=4 ensure_ms=15 service_pid=17892 applied=true\npanel_intent_recv caller=auto-input src=en-zh t0_ms=1798122996927 now_ms=1798123003975\nlookup_panel_metric source=en-zh status=ok count=1 http_ms=4 ensure_ms=2 service_pid=17892 applied=true\npanel_intent_recv caller=auto-input src=zh-reference t0_ms=1798122988252 now_ms=1798123004021\nlookup_panel_metric source=zh-reference status=ok count=1 http_ms=4 ensure_ms=3 service_pid=17892 applied=true\npanel_intent_recv caller=auto-input src=en-zh t0_ms=1798122991612 now_ms=1798123004068\nlookup_panel_metric source=en-zh status=ok count=1 http_ms=4 ensure_ms=3 service_pid=17892 applied=true\npanel_window_ready hwnd=918382 window_ms=1530\nlookup_serve_metric intent_seq=4 serve_ms=14086 state=ok svc_pid=17892\n",
+  "note": "External cargo/rustc build storm during timed run; bridge-to-panel-host intent latency exceeded 15s and serve_ms reached 14086ms, invalidating 10s case timings. Discarded as load-contaminated attempt and retained here for audit."
+}
