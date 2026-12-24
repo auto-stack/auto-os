@@ -1,0 +1,23 @@
+{
+  "verify_app_links_rc": 1,
+  "verify_app_links_stderr_tail": "Traceback (most recent call last):\n  File \"D:\\autostack\\auto-os\\scripts\\verify-app-links.py\", line 59, in <module>\n    assert gitlinks[path]==entry['commit'],f'Incorrect gitlink {path}'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: Incorrect gitlink apps/auto-explorer\n",
+  "pre_existing_upstream_auto_explorer_mismatch": {
+    "introduced_by_commit": "85233622ee9b731e85771e7ed40269fdc16493ae",
+    "gitlink_in_main": "faa2ad62b7f809bd7b0eb38f81ac330ba2a8e5dc",
+    "pins_json_commit": "0afd1d5b93d35a4d8c59ec5e8194425cd3862d15",
+    "submodule_head": "0afd1d5b93d35a4d8c59ec5e8194425cd3862d15",
+    "note": "Upstream commit 8523362 on origin/main bumped apps/auto-explorer gitlink without updating apps.pins.json (and main checkout still at old submodule HEAD). Left untouched (not our pin); all other 24 submodule gitlink==pin==HEAD triples match including auto-reader. Pre-existing untracked content inside non-ours submodules (e.g. apps/auto-scape) left untouched.",
+    "pre_existing_non_ours_untracked_submodules": [
+      "auto-scape"
+    ]
+  },
+  "all_other_submodules_pin_gitlink_head_match": true,
+  "auto_reader_triple": {
+    "gitlink": "7025a784e7cc379ad6ccc95713b1585af5055e77",
+    "pin": "7025a784e7cc379ad6ccc95713b1585af5055e77",
+    "checkout_head": "7025a784e7cc379ad6ccc95713b1585af5055e77",
+    "clean": true
+  },
+  "check_app_submodules_rc": 1,
+  "check_app_submodules_tail": "[app-submodules] MISMATCH: +0afd1d5b93d35a4d8c59ec5e8194425cd3862d15 apps/auto-explorer (0afd1d5)\n[app-submodules] manifest_repo_entries=29 missing_pac_at=0\n[app-submodules] 修复建议：git submodule update --init --recursive\n  （若某模块索引已成批删除而文件不在：先在模块内 git reset --hard HEAD，再 recheck）\n"
+}
