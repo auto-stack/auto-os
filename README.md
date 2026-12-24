@@ -138,7 +138,7 @@ AutoTodo 的多视图工作台、两类看板迁移和嵌入面板已进入产�
 
 ### 文件浏览器优化计划
 
-[auto-explorer 路线与计划文件](https://github.com/auto-stack/auto-explorer/blob/main/docs/ROADMAP.md) 中，PLAN-011 至 016 覆盖本版性能、布局、双文件面板、预览、搜索与文件任务。[PLAN-013 双文件面板](https://github.com/auto-stack/auto-explorer/blob/main/docs/plans/013-dual-pane.md) 为本版 P0。PLAN-017 仅评估后续版本方向。产品验收在应用仓，AutoOS 负责组合版本与桌面集成验证。
+截至 2026-12-25，[auto-explorer 的 PLAN-011 至 017](https://github.com/auto-stack/auto-explorer/blob/main/docs/ROADMAP.md) 已全部归档。[PLAN-013 双文件面板](https://github.com/auto-stack/auto-explorer/blob/main/docs/plans/archive/013-dual-pane.md) 已交付，PLAN-017 完成了后续方向评估。应用仓的[独立全套回归](https://github.com/auto-stack/auto-explorer/blob/main/docs/ROADMAP.md#独立全套回归)已满足执行条件，结果待确认。AutoOS 负责组合版本与桌面集成验证。
 
 ### 下载中心装配
 
