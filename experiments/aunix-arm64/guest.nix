@@ -21,15 +21,44 @@ let
       mode = "0555";
     }
   ) os111.artifacts;
+  os111SealedPkg = name: art:
+    let
+      manifest = pkgs.writeText "os111-pkg-manifest-${name}.json" (builtins.toJSON {
+        schema = "auto.app/1";
+        app_id = name;
+        entry = art.entry;
+        arch = art.arch;
+        abi = art.abi;
+        elf_sha256 = art.elf_sha256;
+        native_libs = map (s: {
+          path = s.entry;
+          arch = art.arch;
+          abi = art.abi;
+          sha256 = s.elf_sha256;
+        }) (art.sidecars or []);
+      });
+      copySidecars = lib.concatMapStringsSep "\n" (s: ''
+        mkdir -p "$out/$(dirname "${s.entry}")"
+        cp "${./os111/raw/${s.entry}}" "$out/${s.entry}"
+        chmod 0555 "$out/${s.entry}"
+      '') (art.sidecars or []);
+    in pkgs.runCommand "os111-pkg-${name}" {} ''
+      mkdir -p "$out/$(dirname "${art.entry}")"
+      cp "${./os111/raw/${art.entry}}" "$out/${art.entry}"
+      chmod 0555 "$out/${art.entry}"
+      ${copySidecars}
+      cp "${manifest}" "$out/package-manifest.json"
+      chmod 0444 "$out/package-manifest.json"
+    '';
   os111Wrapper = name: art:
     let
-      sidecarDirs = map (s: "/etc/os111/raw/" + dirOf s.entry) (art.sidecars or []);
-      extraLib = lib.concatStringsSep ":" sidecarDirs;
-      fullLib = if extraLib == "" then os111LibPath else "${extraLib}:${os111LibPath}";
-      rawBin = "/etc/os111/raw/${art.entry}";
+      hasSidecars = (art.sidecars or []) != [];
+      rawBin = if hasSidecars
+        then "${os111SealedPkg name art}/${art.entry}"
+        else "/etc/os111/raw/${art.entry}";
       envVar = if art.build_kind == "spark-arm64-dev"
-        then ''NIX_LD_LIBRARY_PATH="''${NIX_LD_LIBRARY_PATH:-}:${fullLib}"''
-        else ''LD_LIBRARY_PATH="${fullLib}''${LD_LIBRARY_PATH:+:''${LD_LIBRARY_PATH}}"'';
+        then ''NIX_LD_LIBRARY_PATH="''${NIX_LD_LIBRARY_PATH:-}:${os111LibPath}"''
+        else ''LD_LIBRARY_PATH="${os111LibPath}''${LD_LIBRARY_PATH:+:''${LD_LIBRARY_PATH}}"'';
     in pkgs.writeText "os111-wrap-${name}" ''
       #!/bin/sh
       set -eu
@@ -67,7 +96,7 @@ in {
   };
   environment.systemPackages = lib.optionals desktop ([
     pkgs.wayland-utils pkgs.mesa-demos pkgs.binutils pkgs.pciutils pkgs.iproute2
-    pkgs.python3 pkgs.curl
+    pkgs.python3 pkgs.curl pkgs.xdg-utils pkgs.sqlite
     (pkgs.writeShellScriptBin "os103-session" (builtins.readFile ./session.sh))
   ] ++ lib.optionals (builtins.pathExists ./os111-session.sh) [
     (pkgs.writeShellScriptBin "os111-session" (builtins.readFile ./os111-session.sh))
