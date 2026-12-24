@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-113
-status: execution_done
+status: reviewed
 feature_name: "M3.5 · Spark 首发应用最终修复与 ARM64 复验"
 author: [Codex]
 created_at: 2026-12-24
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-launcher/launcher, auto-os-config/settings]
-current_step: 5
+current_step: 6
 total_steps: 8
 ---
 
@@ -162,7 +162,7 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 - [x] T-03 · work · 接 T-01。Config 负责人修 `tests/verify_spark_settings.py`，OS 负责人补 `scripts/spark_windows/scenes.json`、`scripts/verify_spark_windows.py` 及对应测试。V-03，AC-03。
 - [x] T-04 · work · 接 T-01。来宾负责人按 §5.2 和 V-04 补真实交互驱动，在隔离来宾重验 Notes 与冻结版 Explorer。V-04，AC-04。
 - [x] T-05 · work · T-02～04 汇合。OS 负责人核两张表、原 9 行和所有换版差异，按需重放 A/B 最终件，提交候选与未决清单。V-01～05，AC-01～04。
-- [ ] T-06 · review · 接 T-05。独立复核源树、真实加载、子项、负控、恢复、排除及遗漏，记录受影响组选择与规范影响。V-01～05，AC-05。
+- [x] T-06 · review · 接 T-05。独立复核源树、真实加载、子项、负控、恢复、排除及遗漏，记录受影响组选择与规范影响。V-01～05，AC-05。
 - [ ] T-07 · merge · 接 T-06 通过。按冻结版核必要验证并集，逐仓核交付提交及应更新的组合指针，保持 Explorer 现有主线指针，另列实测源。更新 `docs/reports/plan-113.md`、`docs/plans/DEBTS.md` 和路线，交 1420 T-04。V-05，AC-06。
 - [ ] T-08 · merge · 接 T-07。核交付身份及恢复记录，归档本案，按仓规完成材料对账、守卫检查和清理。V-05，AC-06。
 
@@ -217,6 +217,11 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 - **ARM64 矩阵与 V-05 反控（`docs/reports/plan-113-s5bk-matrix.json`）**：`reconcile_s5bk.py rc=0`（`20 = 10 pass + 10 excluded`）；`verify_arm64_guest_business.py audit-matrix rc=0`（`{"ok": true, "errors": []}`）；5/5 V-05 隔离副本负控全 `rc=1` 拒绝（删格 / 重复格 / 替换平台 / 删接收器证据 / `first_frame_only: true`）。
 - **只读与洁净检查**：`docs/reports/plan-105-spark-ledger.json` 未改（`146 = 48 + 9 + 89`）；无 `.autoos/specs.json`；三专树（`auto-os`、`auto-launcher`、`auto-os-config`）均 0 符号链接。
 - **本案新增单测单用例耗时表（全部 ≤ 10.000s）**：`auto-os-config/tests/test_verify_spark_settings.py` 10/10 OK（`0.000008s–0.000096s`）；`auto-os/scripts/tests/test_verify_spark_windows.py` 17/17 OK（新增 4 项 `0.0003s–0.0008s`）；`auto-os/scripts/tests/test_verify_arm64_guest_business.py` 6/6 OK（均 `<= 0.000055s`）；`auto-os/tests/test_arm64_guest.py` 21/21 OK（总 `0.756s`）。
+
+### 2026-12-24 · stage: review · PLAN-113 r1 · review_scope: final · outcome: final pass · next: T-07 / T-08 交付、报告、归档与受控清理
+
+- **正式复审**：[plan-113-review.md](../reviews/plan-113-review.md)（独立只读子代理 `9f4f8c91-2ec6-47ab-9c56-752f69cbdf53`）。
+- **冻结提交（`reviewed_commit`）**：`auto-os@1e2ac23335712f487fb2880caadf72288f7c71e9`、`auto-launcher@49a4b79d847885bd7c4c06eb3012de47d827e548`、`auto-os-config@30ca3d95b20a93820271a9ab30817b476147df47`；0 阻断项，4 条非阻断备注（行 64 AV 瞬态重放、`desktop-biz-rq-01` 超时退出及实名截图、`desktop-c4-01` 剪贴板种子路径、回执可追溯明细）转入 T-07 报告；无 SD 增量，无 `.autoos/specs.json` 写入。
 
 
 ## 10. 待澄清事项
