@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-113
-status: executing
+status: execution_done
 feature_name: "M3.5 · Spark 首发应用最终修复与 ARM64 复验"
 author: [Codex]
 created_at: 2026-12-24
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-launcher/launcher, auto-os-config/settings]
-current_step: 0
+current_step: 5
 total_steps: 8
 ---
 
@@ -160,8 +160,8 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 - [x] T-01 · work · OS 负责人按 §5.1 和 `scripts/spark_windows/scenes.json` 核选版、锁、工具及原始失败，锁定 Explorer，向 1420 提供候选表。V-01，AC-01。
 - [x] T-02 · work · 接 T-01。Launcher 负责人修 `src/front/app.at` 的 AV 检查与实际启动接线，补 `tests/verify_spark_launcher.py` 回归。V-02，AC-02。
 - [x] T-03 · work · 接 T-01。Config 负责人修 `tests/verify_spark_settings.py`，OS 负责人补 `scripts/spark_windows/scenes.json`、`scripts/verify_spark_windows.py` 及对应测试。V-03，AC-03。
-- [ ] T-04 · work · 接 T-01。来宾负责人按 §5.2 和 V-04 补真实交互驱动，在隔离来宾重验 Notes 与冻结版 Explorer。V-04，AC-04。
-- [ ] T-05 · work · T-02～04 汇合。OS 负责人核两张表、原 9 行和所有换版差异，按需重放 A/B 最终件，提交候选与未决清单。V-01～05，AC-01～04。
+- [x] T-04 · work · 接 T-01。来宾负责人按 §5.2 和 V-04 补真实交互驱动，在隔离来宾重验 Notes 与冻结版 Explorer。V-04，AC-04。
+- [x] T-05 · work · T-02～04 汇合。OS 负责人核两张表、原 9 行和所有换版差异，按需重放 A/B 最终件，提交候选与未决清单。V-01～05，AC-01～04。
 - [ ] T-06 · review · 接 T-05。独立复核源树、真实加载、子项、负控、恢复、排除及遗漏，记录受影响组选择与规范影响。V-01～05，AC-05。
 - [ ] T-07 · merge · 接 T-06 通过。按冻结版核必要验证并集，逐仓核交付提交及应更新的组合指针，保持 Explorer 现有主线指针，另列实测源。更新 `docs/reports/plan-113.md`、`docs/plans/DEBTS.md` 和路线，交 1420 T-04。V-05，AC-06。
 - [ ] T-08 · merge · 接 T-07。核交付身份及恢复记录，归档本案，按仓规完成材料对账、守卫检查和清理。V-05，AC-06。
@@ -197,6 +197,27 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 - **基线首败复现（`ca9de3b`）**：行 72（`av-independent`）与行 75（`av-rq`）均 `rc=1` 报 `source.undefined: app::app:1861:20: no local named 'process' in scope`。
 - **修复后全量实测（`--mode all` `292.694s` + `--mode negative-controls` `21.537s`，全部 `rc=0`）**：`av-independent`（行 72）`39854.5ms`、`av-rq`（行 75）`49661.8ms`、`a2r-independent`（行 77）`56363.2ms`、`a2r-rq`（行 79）`57745.0ms`（ELF `18d38e3612e9a3061c35d7b078b6846119dfc11fe4faf40ece8e90bf11ee2914`，`source_sha256=d14974168397…`），以及 `v01`、`v03`、`v04_negatives`、`v05_installed` 与独立 `negative-controls` 全通过。
 - **首败留痕**：首跑 `task-285` 并发下 `v01` case 6 瞬态失败、`task-301`/`task-386` 中 `av-rq` Phase 2 因残留 `"m"` 与 debug AV+RQ 往返丢字符（`"mcnfg"`）失败，均已按根因修复并通过；`test_v05_installed_launch_contract` 修正 `_X11Input` → `X11InputDriver` 拼写。
+
+### 2026-12-24 · stage: work · PLAN-113 r1 · T-04 完成 · outcome: pass · next: T-05 汇合对账
+
+- **目标构建与工具（`auto-os@236f52af681386c864c2b910df1c59d4bfe165ee`）**：9 件纯 Wayland AArch64 来宾件（`glibc-2.42-100` `PT_INTERP`、0 X11 `NEEDED`、`emit verify` OK、`guest.nix` 新增 `os111SealedPkg`）；`flake-02` = `/nix/store/6rjmnd1nbv66483s6csdmxair3hh3dwh-os103-cosmic`（`source_sha256=29e6fdcaaf3e…`, `root.raw=ff6ec1aec990be621a96a8527c67aaed73e1b324c1a3535fd43bdba37b7fda16`）。
+- **单测耗时（全 ≤ 10.000s）**：`test_verify_arm64_guest_business.py` 6/6 OK（单用例均 `<= 0.000055s`）；`test_arm64_guest.py` 21/21 OK（总 `0.756s`）。
+- **六轮来宾基盘 `root.raw` 全部不变（`ff6ec1aec990…`）**：
+  - `desktop-notes-01`（`ok=true, exit=0, boot=16.90s, nonce=f16e3f825e5b0e849e43219e`）：`015-notes` `a2r-independent` 全流程通过（`中文笔记OS113独立_RO|真实来宾独立内容|3`, `COUNT=1`, `SHA=e8ac4eaba80a…`, RO 拒写保稿保 SHA、恢复重试 0 重复、新 PID 重开、`OS111_RC=0`）；`a2r-rq` 另验直接 ASCII 创建 `OS113_RQ_NOTE` 与 `HostLost rc=0`。
+  - `desktop-explorer-01`（`ok=true, exit=0, boot=16.52s, nonce=4770b94b5d57d71ea76875e7`）：冻结 `027-file-manager@73807229`（tree `7d3ba5c1…`）`a2r-independent`（`EP=5131, EO1=0`）：双击与 `Enter` 均调真实 `~/r.sh` 写入 `/home/observer/中文 目录/目标 文件.txt`（2 条，`SHA=eb61cb928b2d…`）；同名冲突弹 `目标已存在同名项目` 并跳过（`已完成 0 项，跳过 1 项`，`CF_SHA=4976a0342013…` 未变）；`只读 目录` 为空（`RO_ITEMS=[]`），`ORPH=NONE`。
+  - `desktop-biz-rq-01`（`nonce=1d01ba7a07dfb4ecdfdf7994, boot=12.06s`, 末后因 wakeup 间隙触发 20m 超时 `ok=false`，`base_after` 不变）：冻结 `027-file-manager@73807229` `a2r-rq`（`RP=4697, EP=5048, OEB1=0`）：双击与 `Enter` 写入 `~/recv-rq.log` 2 条（`SHA=40c283323380…`），冲突弹窗 `跳过此项`（`已完成 0 项，跳过 1 项`）、只读拒写（`已完成 0 项，失败 1 项`、`RO_ITEMS=[]`）、`CF_SHA=fb346377509c…` 未变、`HL1=0`、新 `RP2=7042/EP2=7409` 重连（`OEB2=0, HL2=0, ORPH=NONE`）。
+  - `desktop-apps-01`（`ok=true, exit=0, boot=8.82s, nonce=43d216b576e96cf5b58e70d7`）：密封 `auto-term` 零 `AUTOTERM_ENGINE_DLL`（`T_IND=0` 映射 `/nix/store/gql2fcxlzh5fasnrpvprz4vzym3q6jl0-os111-pkg-auto-term/lib/libautoterm_core.so`, `T_RQ=0, T_HL=0`）；密封 `os-config`（`C_IND=0, C_RQ=0, C_HL=0`, 盘上侧车 `68dd52cead01…`）；`counter`（`K_IND=0, K_RQ=0, K_HL=0, ORPH=NONE`）。
+  - `desktop-final-01`（`ok=true, exit=0, boot=9.64s, nonce=744ff636c4b1104655e57693`）：更新版 `028-launcher@49a4b79d`（`L_IND=0, L_RQ=0, L_HL=0, LP=7497/LP2=8617`）；V-05 `X86_RC=126`、缺侧车 `TM_REFUSED/TM_RC=1`、篡改侧车 `C_TAMP_RC=1`、`AUTOTERM_ENGINE_DLL` 覆盖 `T_ENV_RC=1`、原件恢复 `T_REC_RC=0`；`015-notes` `a2r-rq` ASCII RO 可见错误（`Save failed. Retry or discard.`）。
+  - `desktop-c4-01`（`ok=true, exit=0, boot=8.26s, nonce=57c4013baac1a0ade5ec9358`）：密封 `os-config`（零 `AUTOTERM_ENGINE_DLL` + `AUTOOS_DAEMON=http://127.0.0.1:17901`）进入 AutoTerm 页点 `New Session` 弹出实时 PTY shell 并映射 `/nix/store/l7ln93lraqg52wcpq849pcryacmxhywx-os111-pkg-os-config/lib/libautoterm_core.so`（`68dd52cead01…`, `OC1_RC=0, OC_CLEAN=1`）；`015-notes` `a2r-rq` 中文笔记 `中文笔记OS113RQ_RO`（因 `cosmic-term` 划选复制得空 `CLIP=`，故经真实 `a2r-independent` UI MCP 建档而非直接写库）在 `a2r-rq` 下实测 RO 拒写保稿保 `S2==S0`（`0e49a51308b7…`）、恢复重试 `R3 N=1`（`56b3f8e26075…`）、`HL_N7=0`、新 PID `16240` 重开 UI 吻合 SQLite、`ON8=0, HL_N8=0, ORPH=NONE`。
+
+### 2026-12-24 · stage: work · PLAN-113 r1 · T-05 完成 · outcome: pass · next: T-06 独立终审
+
+- **Linux 20/20 窗口矩阵（`$L/win-20`）**：首跑缺 `AUTO_LANG_ROOT` 致 `auto-web-contract` 冲突、次跑 120s 冷编译超时，补 `--env AUTO_LANG_ROOT=$L/tool-src/auto-lang --env AUTO_UI_ROOT=$L/tool-src/auto-ui --env CARGO_NET_OFFLINE=true --timeout 360` 并按最终 `auto-os-config@30ca3d95b20a` 重打 `os-config` 包（`elf=760f3e2df89a…`, `68.39s`）后，`verify_spark_windows.py check` → **`{"receipts": 20, "pass": 20, "fail": 0, "business": {}}`**。
+- **冻结版 Explorer `73807229` Linux 业务与接收器**：`a2r-prepare` PASS（`elf=7e75104681dc…`, `verify rc=0`）；行 66（`av-rq-open` `42.99s`）、行 68 对照（`a2r-ind` `3.21s` + `25.73s`）、行 70（`a2r-rq` `5.77s` + `29.84s`）全 PASS。行 64（`a2r-open-receiver --track av --render-mode independent`）4 次实测均如实留痕（冷启动 `87.76s` / 热缓存 `16.66s` 未入目录；去外层 `DISPLAY`/`XAUTHORITY` 后 `35.31s` 入目录且 3 条记录证实两文件均达接收器、末次 `40.16s` 双文件通过并删档后停于第 1930 行 `toast_kind` 瞬态；`a2r-copy --track av` `15.59s` 停于 `toast_msg` 断言）；未改冻结 `73807229`，对照 OS-112 同源 `73807229/78868e88/ec3e7987` 行 64 `pass`（`41.328s`）。
+- **ARM64 矩阵与 V-05 反控（`docs/reports/plan-113-s5bk-matrix.json`）**：`reconcile_s5bk.py rc=0`（`20 = 10 pass + 10 excluded`）；`verify_arm64_guest_business.py audit-matrix rc=0`（`{"ok": true, "errors": []}`）；5/5 V-05 隔离副本负控全 `rc=1` 拒绝（删格 / 重复格 / 替换平台 / 删接收器证据 / `first_frame_only: true`）。
+- **只读与洁净检查**：`docs/reports/plan-105-spark-ledger.json` 未改（`146 = 48 + 9 + 89`）；无 `.autoos/specs.json`；三专树（`auto-os`、`auto-launcher`、`auto-os-config`）均 0 符号链接。
+- **本案新增单测单用例耗时表（全部 ≤ 10.000s）**：`auto-os-config/tests/test_verify_spark_settings.py` 10/10 OK（`0.000008s–0.000096s`）；`auto-os/scripts/tests/test_verify_spark_windows.py` 17/17 OK（新增 4 项 `0.0003s–0.0008s`）；`auto-os/scripts/tests/test_verify_arm64_guest_business.py` 6/6 OK（均 `<= 0.000055s`）；`auto-os/tests/test_arm64_guest.py` 21/21 OK（总 `0.756s`）。
+
 
 ## 10. 待澄清事项
 
