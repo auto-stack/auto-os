@@ -127,3 +127,8 @@
 ## 8. 落地与推送回执补充
 
 - `main` 归档/报告提交：`051e28b5fa66705aa735014490e06f8d2ed5376a`；`git push origin main` 返回码 `0`（stderr 摘要：`To github.com:auto-stack/auto-os.git    8523362..051e28b  main -> main`）。
+
+### Guarded cleanup 回执
+
+- 三个自有 worktree（`.wt/os-087/auto-os`、`auto-reader`、`auto-lookup`）均经 `wt-guard.ps1` 扫描 0 reparse point 后用 `git worktree remove` 移除；已合并分支 `codex/plan-087-dev` 与 `codex/plan-087-reader` 经 `git branch -d` 删除；组目录删除 `True`。
+- 自有暂存区 `D:/autostack/plan-artifacts/plan-087` 删除 `False`（释放文件 `33063` 个、逻辑字节 `4772032220`），无保留 holds；`.retention/policy.json` 以唯一键 `auto-os/PLAN-087`（`id=os-087`）登记并保留 `auto-down` 旧 `plan-087` 键不动。
