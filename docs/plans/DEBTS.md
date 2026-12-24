@@ -690,7 +690,7 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **影响** 普通用户在全新安装上无法通过设置应用读写任何模块（C07-A 的切页编辑、复读、恢复、持久化均无法开始）；应用未误报成功。
 - **关闭条件** 发行包为每个单文件模块提供默认 `config.at` 并在首读缺失时落盘（或后端以默认内容应答），集合模块有可读的空集合；在 D06 同版空盘安装机上以普通用户完成切页编辑、复读、重开与重启持久化后复核 C07-A。
 
-- **关闭记录（2026-12-23）** 修复 auto-os-config [PLAN-020](../../../auto-os-config/docs/plans/020-fresh-user-config-defaults.md)（`36ca54f` 默认模板回落 + `a94390e` 不要求 `Content-Type`——首败第二层：原生轨 `http.put` 不带该头，后端 415）。重冻为 `d06-r05`（[plan-109-freeze.json](../reports/plan-109-freeze.json)，门禁 rc=0），新空盘安装机 36/36 身份一致，普通用户在设置应用点主题保存成功、切页编辑成功、重开与重启后文件与接口读回一致。遗留的界面复读问题另记 `OS109-CONFIG-THEME-READBACK`。
+- **关闭记录（2026-12-23）** 修复 auto-os-config [PLAN-020](../../../auto-os-config/docs/plans/archive/020-fresh-user-config-defaults.md)（`36ca54f` 默认模板回落 + `a94390e` 不要求 `Content-Type`——首败第二层：原生轨 `http.put` 不带该头，后端 415）。重冻为 `d06-r05`（[plan-109-freeze.json](../reports/plan-109-freeze.json)，门禁 rc=0），新空盘安装机 36/36 身份一致，普通用户在设置应用点主题保存成功、切页编辑成功、重开与重启后文件与接口读回一致。遗留的界面复读问题另记 `OS109-CONFIG-THEME-READBACK`。
 <a id="os109-bare-rollback-hostname"></a>
 
 ## OS109-BARE-ROLLBACK-HOSTNAME · 裸 `nixos-rebuild switch --rollback` 在安装机上退出 1（open，低，沿 D02）
@@ -806,26 +806,27 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **2026-12-24 闭环**　[OS-113](archive/113-m35-spark-final-repairs-and-revalidation.md)（r1，`8/8` 已归档）、[交付报告](../reports/plan-113.md)、[独立终审](../reviews/plan-113-review.md)（`final pass`）与 [S5b-K 矩阵](../reports/plan-113-s5bk-matrix.json) 已完成。
 - **处置结果**　(1) Launcher AV 第 72、75 行及 77/79/负控/`v05_installed` 由 `auto-launcher@49a4b79d8478` 修复并复验通过；(2) Config A2R 第 143、145 行及 139/141/5 侧车负控/V-03 扩展对照由 `auto-os-config@30ca3d95b20a` + `auto-os@00ffb145bd80` 修复并复验通过；(3) Aunix/ARM64 来宾 `015-notes` 与冻结 `027-file-manager@73807229`（tree `7d3ba5c1`，`apps/auto-explorer` gitlink 保持 `0afd1d5`）在 `a2r-independent` / `a2r-rq` 四窗完成真实中文交互、拒写保旧保稿、冲突跳过、接收器实参、断连与重开验收，密封 `os-config` 完成实时 PTY 映射，Linux `win-20` 20/20、ARM64 `s5bk` `10 pass + 10 excluded`（`reconcile_s5bk.py rc=0`、`audit-matrix rc=0`、5/5 反控 `rc=1`）。
 - **保留的非阻断注记**　冻结 `73807229` Linux 行 64 debug-AV 4 次 harness 瞬态重放如实留痕（OS-112 同源已验 `pass` `41.328s`）、`desktop-biz-rq-01` 外层 20 分钟超时（全部断言/截图在超时前完成且 `root.raw` 不变）、`desktop-c4-01` `cosmic-term` 空剪贴板致 `015-notes` 中文种子改经 `a2r-independent` UI MCP 建档。已交 `1420 T-04`（不改写历史签收）。
+- **联合收尾**　`v0.6-M3.5` 采用 `a1b0c78` 的应用组合，Config 交付提交为 `0b9445f5`。Explorer 标签按第 2.2 节复建为 `95b196f8d0`，与实测树完全相同，组合指针保持 `0afd1d5`。Windows 同号的 [AutoScape 共享窗口](archive/113-autoscape-desktop-shared-window-launch.md) 从 `f57d9ea` 变基至 `9bb3799`，与 Spark 首发修复分别追溯。见[跨仓清单](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#joint-tag)。
 
-## OS110-RUST-UI-CODEGEN · rust-ui 发射器为 Notes 与 Explorer 生成的 A2R 代码无法编译（open）
+## OS110-RUST-UI-CODEGEN · rust-ui 发射器为 Notes 与 Explorer 生成的 A2R 代码无法编译（closed，Spark）
 
-- **2026-12-23 排期（仍开放）**　[UI-287](../../../auto-ui/docs/reports/plan-287.md) 已完成离线发射与链接。[OS-112](archive/112-m35-spark-arm64-joint-revalidation.md) 按最终候选复验 Linux 真窗及其他三款，来宾业务单列。
+- **2026-12-24 复核关闭**　[UI-287](../../../auto-ui/docs/reports/plan-287.md) 两款离线发射与链接零编译错误。[OS-112 第 3 节](../reports/plan-112.md) 和 [OS-113 第 2～4 节](../reports/plan-113.md) 给出包身份及五款真窗 20/20，Notes 与冻结 Explorer（树 `7d3ba5c1`）各自两格 A2R 通过。Launcher、Config 回归在 OS-113 复验通过，AutoTerm 原任务保留。仅覆盖上述 Spark 候选。
 
 - **归属** auto-ui 的 `rust-ui` 代码生成（`crates/auto-ui-tools/src/a2r_linux_pkg.rs`），关联 [OS-110](archive/110-m35-spark-window-validation.md)、[UI-285](../../../auto-ui/docs/reports/plan-285.md)、[Explorer-018](../../../auto-explorer/docs/plans/archive/018-m35-spark-window-file-operations.md)。
 - **复现** Spark ARM64，以 auto-ui `f68ca88e4bc42ed1c1d7827548397a1b6d16d25c` 构建 `emit-aunix-a2r-app`，`emit --package-target spark-arm64-dev --emitter auto`（回落 `rust-ui`）发射 `auto-notes@d58f3bcb68ef` 与 `auto-explorer@c99c24677e06` 后 `cargo build --locked --offline` 分别报 5 个与 3 个错误：Notes 四处 `&String == String`、一处 `&str` 无 `unwrap_or_default`；Explorer 两处 `&String` 传入 `&Value`、一处 `String` 传入 `i32`。改用 `a084f29692` 的工具，Notes 错误相同，Explorer 另有 12 处 `__at_idx` 的 E0605 转换错误，`f68ca88e` 已修掉这一类。材料见 OS-110 的 `packages/015-notes/build.json` 与 `packages/027-file-manager/build.json`。Launcher、Config、AutoTerm 在同一工具下 0 错误。
 - **关闭条件** 两款在采用提交上发射后 0 错误，`scripts/verify_spark_windows.py package` 产出包身份，各自两格 A2R 真窗通过；复验 Launcher、Config、AutoTerm 不回归。
 
-## OS110-TERM-EXPLICIT-CWD · AutoTerm 真窗启动的默认标签页忽略 `AUTOTERM_CWD`（open）
+## OS110-TERM-EXPLICIT-CWD · AutoTerm 真窗启动的默认标签页忽略 `AUTOTERM_CWD`（closed，Spark）
 
-- **2026-12-23 排期（仍开放）**　已有 `auto-term@e9f63d0` 和 [OS-111](../reports/plan-111.md) 来宾证据。[1445](../../../auto-lang/docs/plans/archive/1445-m35-spark-explorer-aac-term-repairs.md) 先核 Linux 原三窗，[OS-112](archive/112-m35-spark-arm64-joint-revalidation.md) 核采用版本。
+- **2026-12-24 复核关闭**　[1445](../../../auto-lang/docs/reports/plan-1445.md) 核实 `--cwd` 优先及三种窗口各 13/13，包含 `explicit_cwd` 和 `pwd_in_cwd`。[OS-112](../reports/plan-112.md) 在 `auto-term@65a115a9` 复验三窗，保留原首败。
 
 - **归属** auto-term 启动路径（`app/term.rs` 的 `config_spawn_cwd` 已定义优先级，默认标签页却经不带目录的 `engine_spawn` 继承宿主目录），关联 [TERM-031](../../../auto-term/docs/reports/plan-031.md)、[OS-110](archive/110-m35-spark-window-validation.md)。
 - **复现** `auto-term@c6aeaafaba5a` 在 AV 独立窗、A2R 独立窗与 A2R RQ 窗内设置 `AUTOTERM_CWD` 指向已存在的“中文 目录”，探针键入 `pwd` 回报的是 AV 工具的 `src/front` 或 `launch-dev` 的工作目录。同一枚 `libautoterm_core.so`（`d8a187a3…`）经 `verify_term_031.py` V-02 直接以目录调用 `spawn_ex` 时目录正确。其余交互在三种真窗内通过：默认 shell、键入、可见输出、调整大小、Ctrl+C 得 130、`exit 37` 后 shell 退出且无残留 PTY 子进程。
 - **关闭条件** 默认标签页按 `--cwd`、`AUTOTERM_CWD`、配置 `starting_directory` 的顺序启动，三种窗口内探针的 `explicit_cwd` 与 `pwd_in_cwd` 通过。
 
-## OS110-TERM-SIDECAR-UNBOUND · 包校验不覆盖附加动态库，应用静默加载被替换的引擎库（open）
+## OS110-TERM-SIDECAR-UNBOUND · 包校验不覆盖附加动态库，应用静默加载被替换的引擎库（closed，Spark）
 
-- **2026-12-23 排期（仍开放）**　[1445](../../../auto-lang/docs/plans/archive/1445-m35-spark-explorer-aac-term-repairs.md) 负责产品入口绑定，[OS-112](archive/112-m35-spark-arm64-joint-revalidation.md) 分别验 Linux 和 Aunix ARM64 的替换、缺件与恢复。
+- **2026-12-24 复核关闭**　[1445](../../../auto-lang/docs/reports/plan-1445.md) 将引擎库纳入包身份。[OS-112](../reports/plan-112.md) 和 [OS-113](../reports/plan-113.md) 已核正常加载、篡改拒绝、删除拒绝、覆盖变量拒绝、恢复后加载，保留各轮拒绝证据。
 
 - **归属** auto-ui 打包器与 auto-term 加载路径。[包规范 §7](../../../auto-ui/docs/specs/runtime/linux-a2r-app-package.md)已声明外部 release 身份不涵盖附加动态库，由产品另行绑定；目前只有 OS-110 的验证入口做了绑定。
 - **复现** 复制封装好的 AutoTerm 包，去掉只读位后把 `lib/libautoterm_core.so` 换成 `6d964c2dff` 构建的旧库（`6c52400c…`）：`emit-aunix-a2r-app verify` 退出 0，直接 `launch-dev` 开窗并加载旧库，无任何告警。删除该库时 `verify` 同样退出 0，应用报 `[term-engine] cannot load …`。只读位（0555）能挡住直接覆盖。`scripts/verify_spark_windows.py run` 在启动前核对侧车摘要，对替换与删除都具名拒绝，恢复后重试通过。
