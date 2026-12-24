@@ -1,13 +1,13 @@
 ---
 plan_id: PLAN-087
-status: execution_done
+status: reviewed
 feature_name: AutoOS 系统级快查服务与 Lookup Brick
 author: [Codex]
 created_at: 2026-12-01
 updated_at: 2026-12-24
 plan_revision: 2
 depends_on: ["auto-lookup/PLAN-001"]
-current_step: 6
+current_step: 7
 total_steps: 8
 supersedes_spec_components: []
 new_spec_components: [docs/specs/communication/quick-lookup-featurepack.md]
@@ -138,7 +138,7 @@ AutoInput TSF / Reader / 知识库 / 其他应用
   - owner_stage: work。依赖 T-03。在真实阅读选区加入快捷键和菜单入口，把当前选区交给共用面板。用现有 Reader 选区 smoke 入口扩展 Vue、VM 和 Notes 回归。对应 AC-01、AC-03、AC-04。
 - [x] T-06 验证发布组合
   - owner_stage: work。依赖 T-04、T-05。通过独立安装和桌面装配运行 V-01 至 V-05，记录包与词典身份和性能样本。对应 AC-01 至 AC-06。
-- [ ] T-07 复审双入口与规范增量
+- [x] T-07 复审双入口与规范增量
   - owner_stage: review。以同一实施检出及固定产物复验并绑定修订。对应 AC-07。
 - [ ] T-08 沉淀规范与归档
   - owner_stage: merge。按已交付事实写入 SD-01，校验组合 pin 与子模块健康，归档计划和回执。对应 AC-08。
@@ -202,11 +202,11 @@ AutoInput TSF / Reader / 知识库 / 其他应用
 | `t04_winforms_b_password_invariants_escape_focus_reopen`（T-04 host） | probe 7391.0ms; 10/10 断言通过（选区/正文/密码或去重/焦点/学习） | staged Debug TSF（`run-quick-lookup.ps1` 预编译探针+钩子） | `7.4302s`（外层阶段墙钟；探针内 `7.391s`） | Pass / ≤10s |
 | `t04_notepad_a_selection_bilingual_debounce_empty`（T-04 host） | probe 4500.0ms; 14/14 断言通过（选区/正文/密码或去重/焦点/学习） | staged Debug TSF（`run-quick-lookup.ps1` 预编译探针+钩子） | `4.6178s`（外层阶段墙钟；探针内 `4.5s`） | Pass / ≤10s |
 | `t04_notepad_b_invariants_escape_focus_reopen`（T-04 host） | probe 4906.0ms; 9/9 断言通过（选区/正文/密码或去重/焦点/学习） | staged Debug TSF（`run-quick-lookup.ps1` 预编译探针+钩子） | `4.953s`（外层阶段墙钟；探针内 `4.906s`） | Pass / ≤10s |
-| `t05_endpoint_guards_zero_handoff`（T-05） | whitespace/req_id/oversize guards rejected with zero file or broker handoff | Reader ql02 dev/Vite/AV 预构建 | `0.4172s` | Pass / ≤10s |
-| `t05_endpoint_open_matches_headless`（T-05） | ok view_seq advanced, items/version match headless /api/fp/v1/lookup (items=1) | Reader ql02 dev/Vite/AV 预构建 | `0.3818s` | Pass / ≤10s |
-| `t05_vue_menu_bubble_shortcut`（T-05） | Vue menu lookup bank, single-char bubble 'a', Ctrl+Shift+L 学而时习之 all match headless | Reader ql02 dev/Vite/AV 预构建 | `2.0946s` | Pass / ≤10s |
-| `t05_av_webview2_menu_shortcut_empty`（T-05） | AV WebView2 menu bank + Ctrl+Shift+L 学而时习之 + whitespace zero-request all pass (av_prep=2.716s) | Reader ql02 dev/Vite/AV 预构建 | `1.2239s` | Pass / ≤10s |
-| `t05_notes_selection_capture_regression`（T-05） | real selection -> locator_select -> locator -> fp_note_capture -> Notes list verified | Reader ql02 dev/Vite/AV 预构建 | `0.5622s` | Pass / ≤10s |
+| `t05_endpoint_guards_zero_handoff`（T-05） | whitespace/req_id/oversize guards rejected with zero file or broker handoff | Reader ql02 dev/Vite/AV 预构建 | `0.3481s` | Pass / ≤10s |
+| `t05_endpoint_open_matches_headless`（T-05） | ok view_seq advanced, items/version match headless /api/fp/v1/lookup (items=1) | Reader ql02 dev/Vite/AV 预构建 | `0.389s` | Pass / ≤10s |
+| `t05_vue_menu_bubble_shortcut`（T-05） | Vue menu lookup bank, single-char bubble 'a', Ctrl+Shift+L 学而时习之 all match headless | Reader ql02 dev/Vite/AV 预构建 | `1.8349s` | Pass / ≤10s |
+| `t05_av_webview2_menu_shortcut_empty`（T-05） | AV WebView2 menu bank + Ctrl+Shift+L 学而时习之 + whitespace zero-request all pass (av_prep=2.716s) | Reader ql02 dev/Vite/AV 预构建 | `1.1534s` | Pass / ≤10s |
+| `t05_notes_selection_capture_regression`（T-05） | real selection -> locator_select -> locator -> fp_note_capture -> Notes list verified | Reader ql02 dev/Vite/AV 预构建 | `0.4794s` | Pass / ≤10s |
 | `t06_v05_desktop_manifest_strict_identity`（T-06 non-TSF） | {'autoui_managed_pid': 27240, 'autoui_pids': ['27240'], 'broker_reused_autoui_pid': True, 'brok… | debug broker / 独立安装 | `2.3272s` | Pass / ≤10s |
 | `t06_v04_bundle_offline_provenance`（T-06 non-TSF） | {'bundle_files_verified': 7, 'bm_ok': True, 'licenses': True, 'data_sha_ok': True, 'cap_version… | debug broker / 独立安装 | `0.4537s` | Pass / ≤10s |
 | `t06_v04_query_matrix_and_fault_isolation`（T-06 non-TSF） | {'bank': 'ok', 'BANK': 'ok', 'classic': 'ok', 'rare': 'ok', 'miss': 'not_found', 'blank': 'inva… | debug broker / 独立安装 | `0.34s` | Pass / ≤10s |
@@ -226,3 +226,5 @@ AutoInput TSF / Reader / 知识库 / 其他应用
 | `native:lookup_stale`（T-04 原生） | 原生 fixture 断言选区/契约/桥接/迟到边界（`failures=0`） | C++ Debug Ninja 增量构建 | `1.4e-05s`（`0.014ms`） | Pass / ≤10s |
 
 - stage: work/review-closeout evidence-only addendum · outcome: 独立复审在 `aa5fef2` 给出 final pass 且 0 阻断（独立复跑 T-02 8/8、非 TSF 8/8、原生 8 组 `failures=0` 与 20 次立即关窗重开压测 21/21 open 成功）；同期后台 T-05 编译静默门控在第 7 次尝试对修复后 broker 完成 5/5 新实测，本提交仅更新 `t05-reader-verification.json` 为最新实测并保留历史两轮证据、新增复审独立复跑 JSON 存档，并修正 §9 表中由生成脚本漏填 `ok` 导致的四处 `FAIL` 标签（改为 `Pass / ≤10s` 并同时列外层/探针秒数）与 T-05 来源表述，产品代码（`9fc2322`）零改动。复审绑定提交见正式 Review。
+
+- stage: review · PLAN-087 r2 · outcome: **`final pass`** · review_scope: `final` · reviewed_commit: `c50865cfc8e3c12c04eca921b113d82d079bc3b5` · code_commit: `9fc2322a026d6fa11ee48c73e12a605906d23b09` · base: `c748e1d06635e6b4f5a32c5c86277da59d2955c1` | status: `reviewed` · reviewer: 独立只读复审子代理（独立上下文 `agent-0`，未改文件/未构建/未提交；两轮核验绑定） | task_ids: T-07 done（T-08 未勾选归 merge）；AC-01～AC-07 pass，AC-08 待 merge | review: [plan-087-review.md](../reviews/plan-087-review.md)（0 阻断 findings；5 条非阻断披露说明；复审独立复跑 T-02 8/8、非 TSF 8/8、原生 8 组 `failures=0`、立即关窗重开压测 21/21 open 成功） | 本提交为复审后的纯文档提交（`docs/reviews/plan-087-review.md` + 本 Plan 回执/status/勾选及将 5 个 T-05 逐例行秒数同步为已审 `t05` JSON 值 `0.3481s` / `0.389s` / `1.8349s` / `1.1534s` / `0.4794s`，产品代码与脚本零改动，`reviewed_commit` 保持固定） | next: merge（T-08：Reader/AutoOS 默认分支 `--ff-only` 落地、组合 gitlink 与 `apps.pins.json` 同步、子模块健康检查、报告与归档链接核验、Guarded cleanup）
