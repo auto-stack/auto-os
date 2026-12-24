@@ -1,0 +1,210 @@
+{
+  "suite": "verify_quick_lookup_release_non_tsf",
+  "passed": 8,
+  "total": 8,
+  "all_passed": true,
+  "prep_seconds": 0.52,
+  "hot_prep_seconds": 0.458,
+  "cleanup_seconds": 0.769,
+  "frozen_budgets": {
+    "cold_service_ensure_ms": 2000,
+    "warm_lookup_serve_p95_ms": 250,
+    "cold_panel_window_open_ms": 10000
+  },
+  "hardware": {
+    "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+    "logical_cpus": 20,
+    "physical_cores": 14,
+    "mem_gb": 31.82,
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "install": {
+    "service_sha256": "2e96c9592f4e51e05fc642ac59ebae8d765d8043a1d8520e9418128311b64a3b",
+    "data_sha256": {
+      "en-zh": "d329db538a15c34da50bec3aee6031e0458ef1d935eb197b186bf13f03b01a59",
+      "zh-reference": "598b1347a09a036f0bd8d686f6d3ef942817413f73a1a677458ff6d12a58d214"
+    },
+    "resource_versions": {
+      "en-zh": "2026.11.02-39cfb96",
+      "zh-reference": "18.0.0+2026.12.24+0.1.0+2026.12.24"
+    },
+    "port": 18993
+  },
+  "cases": [
+    {
+      "id": "t06_v05_desktop_manifest_strict_identity",
+      "ok": true,
+      "body_ok": true,
+      "seconds": 2.6257,
+      "detail": {
+        "autoui_managed_pid": 28068,
+        "autoui_pids": [
+          "28068"
+        ],
+        "broker_reused_autoui_pid": true,
+        "broker_unmarked_rejected_by_autoui": true,
+        "broker_occupant_preserved": true,
+        "unknown_rejected": true,
+        "desktop_absent": true,
+        "autoui_ms": [
+          1566.16,
+          22.66
+        ]
+      }
+    },
+    {
+      "id": "t06_v04_bundle_offline_provenance",
+      "ok": true,
+      "body_ok": true,
+      "seconds": 0.5655,
+      "detail": {
+        "bundle_files_verified": 7,
+        "bm_ok": true,
+        "licenses": true,
+        "data_sha_ok": true,
+        "cap_versions_match": true,
+        "non_loopback_conns": [],
+        "panel_resource_version": "2026.11.02-39cfb96",
+        "provenance_ok": true
+      }
+    },
+    {
+      "id": "t06_v04_query_matrix_and_fault_isolation",
+      "ok": true,
+      "body_ok": true,
+      "seconds": 0.4115,
+      "detail": {
+        "bank": "ok",
+        "BANK": "ok",
+        "classic": "ok",
+        "rare": "ok",
+        "miss": "not_found",
+        "blank": "invalid_input",
+        "b512": "not_found",
+        "b513": "invalid_input",
+        "lemma_ok": true,
+        "zh_missing": "source_unavailable",
+        "en_during_zh_missing": "ok",
+        "zh_restored": "ok"
+      }
+    },
+    {
+      "id": "t06_v02_broker_and_direct_auth_matrix",
+      "ok": true,
+      "body_ok": true,
+      "seconds": 0.2417,
+      "detail": {
+        "broker_good": "ok",
+        "unknown_caller": "unauthorized",
+        "cap_only_lookup": "unauthorized",
+        "scope_deny": "unauthorized",
+        "broker_ver": "version_mismatch",
+        "direct_no_cred_code": 400,
+        "direct_empty_cred": "unauthorized",
+        "direct_wrong_ver": "version_mismatch",
+        "forged_body_principal_resolved_to": "auto-reader",
+        "direct_cap_only_lookup": "unauthorized"
+      }
+    },
+    {
+      "id": "t06_v02_fake_peer_zero_text_delivery",
+      "ok": true,
+      "body_ok": true,
+      "seconds": 0.9102,
+      "detail": {
+        "lookup_rc": 3,
+        "lookup_status": "peer_unverified",
+        "open_rc": 3,
+        "open_status": "peer_unverified",
+        "fake_lookup_posts": 0,
+        "canary_leaked": false,
+        "fake_alive": true,
+        "infile_removed": true
+      }
+    },
+    {
+      "id": "t06_v05_cold_concurrent_single_instance",
+      "ok": true,
+      "body_ok": true,
+      "seconds": 0.5326,
+      "detail": {
+        "pids": [
+          37892
+        ],
+        "listener_pid": 37892,
+        "spawned_count": 1,
+        "cold_concurrent_wall_ms": 154.1,
+        "both_lookups_ok": true
+      }
+    },
+    {
+      "id": "t06_v05_kill_restart_cold_budget",
+      "ok": true,
+      "body_ok": true,
+      "seconds": 1.3323,
+      "detail": {
+        "pids_sequence": [
+          37892,
+          35204,
+          33028,
+          14204
+        ],
+        "ensure_ms": [
+          134.56,
+          139.09
+        ],
+        "recovery_lookup_wall_ms": 147.24,
+        "budget_ms": 2000
+      }
+    },
+    {
+      "id": "t06_v05_30hot_panel_serve_percentiles",
+      "ok": true,
+      "body_ok": true,
+      "seconds": 0.9337,
+      "detail": {
+        "n": 30,
+        "serve_p50_ms": 31.0,
+        "serve_p95_ms": 31.0,
+        "serve_max_ms": 31.0,
+        "draw_recorded_count": 0,
+        "draw_p50_ms": null,
+        "draw_p95_ms": null,
+        "ext_http_loop_ms_median": 31.12,
+        "budget_serve_p95_ms": 250,
+        "serve_samples": [
+          30.0,
+          30.0,
+          30.0,
+          31.0,
+          31.0,
+          30.0,
+          31.0,
+          30.0,
+          31.0,
+          31.0,
+          31.0,
+          31.0,
+          31.0,
+          30.0,
+          30.0,
+          30.0,
+          31.0,
+          31.0,
+          31.0,
+          31.0,
+          28.0,
+          29.0,
+          30.0,
+          31.0,
+          31.0,
+          30.0,
+          30.0,
+          30.0,
+          31.0,
+          31.0
+        ]
+      }
+    }
+  ]
+}

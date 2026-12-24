@@ -410,6 +410,7 @@ fn handle_control(sh: &Arc<Shared>, stream: &mut TcpStream) {
             let src = if valid_source(source_in) { source_in.to_string() } else { install::preferred_source(&text).to_string() };
             let origin_hwnd = j.s("origin_hwnd").parse::<isize>().unwrap_or(0);
             let t0 = if j.i("t0_ms") > 0 { j.i("t0_ms") as u64 } else { win32::now_ms() };
+            println!("panel_intent_recv caller={} src={} t0_ms={} now_ms={}", caller, src, t0, win32::now_ms());
             let (gen, vs, intent_seq) = {
                 let mut g = sh.state.lock().unwrap();
                 g.panel_open = true;
@@ -762,6 +763,7 @@ pub fn run_panel_host(install_path: &Path) -> Result<(), String> {
         }
         match listener.accept() {
             Ok((mut stream, _)) => {
+                let _ = stream.set_nonblocking(false);
                 let sh_conn = Arc::clone(&shared);
                 std::thread::spawn(move || {
                     handle_control(&sh_conn, &mut stream);
