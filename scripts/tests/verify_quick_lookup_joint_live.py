@@ -25,6 +25,10 @@ k = ctypes.windll.kernel32
 
 CLS_GUID = "{02E1E367-4389-429E-B13C-483EB5555D37}"
 CASE_LIMIT_S = 10.0
+PY_KEY_EVENTS = 0
+PY_MOUSE_EVENTS = 0
+SUM_PROBE_KEY_NON_F24 = 0
+SUM_PROBE_MOUSE = 0
 
 
 def is_unlocked():
@@ -74,10 +78,14 @@ class KeyGuard:
             raise RuntimeError("foreground target lost; key emission aborted")
 
     def down(self, vk):
+        global PY_KEY_EVENTS
         self.guard()
+        PY_KEY_EVENTS += 1
         u.keybd_event(vk, 0, 0, 0)
 
     def up(self, vk):
+        global PY_KEY_EVENTS
+        PY_KEY_EVENTS += 1
         u.keybd_event(vk, 0, 2, 0)
 
     def release_mods(self):
@@ -327,7 +335,7 @@ def main():
              "seconds": sec, "detail": detail}
         results.append(r)
         print(("PASS " if r["ok"] else "FAIL ") + f"{cid} {sec:.3f}s " + ("" if r["ok"] else json.dumps(detail, ensure_ascii=False)[:500]), flush=True)
-        out_path.write_text(json.dumps({"partial": True, "prep_seconds": prep_s, "cases": results}, ensure_ascii=False, indent=2), encoding="utf-8")
+        out_path.write_text(json.dumps({"partial": True, "prep_seconds": prep_s, "cases": results, "python_key_events": PY_KEY_EVENTS, "python_mouse_events": PY_MOUSE_EVENTS, "sum_probe_key_non_f24": SUM_PROBE_KEY_NON_F24, "sum_probe_mouse": SUM_PROBE_MOUSE}, ensure_ascii=False, indent=2), encoding="utf-8")
 
     def run_joint_probe(mode):
         oj = work_root / f"{mode}-{uuid.uuid4().hex[:8]}.json"
@@ -335,7 +343,10 @@ def main():
                            cwd=str(work_root), env=np_env, capture_output=True, timeout=9.5)
         if not oj.exists():
             raise AssertionError(f"joint probe {mode} no json rc={p.returncode} out={p.stdout[-200:]!r}")
+        global SUM_PROBE_KEY_NON_F24, SUM_PROBE_MOUSE
         res = json.loads(oj.read_text(encoding="utf-8"))
+        SUM_PROBE_KEY_NON_F24 += int(res.get("keys_sent_non_f24") or 0)
+        SUM_PROBE_MOUSE += int(res.get("mouse_sent") or 0)
         if not res.get("ok"):
             bad = [c for c in res.get("checks", []) if not c.get("ok")]
             raise AssertionError(f"joint probe {mode} failed elapsed_ms={res.get('elapsed_ms')} bad={bad}")
@@ -426,6 +437,8 @@ def main():
             r = w.RECT()
             u.GetWindowRect(hwnd, ctypes.byref(r))
             u.SetCursorPos(r.left + 120, r.top + 140)
+            global PY_MOUSE_EVENTS
+            PY_MOUSE_EVENTS += 2
             u.mouse_event(0x02, 0, 0, 0, 0)
             u.mouse_event(0x04, 0, 0, 0, 0)
             time.sleep(0.15)
@@ -575,6 +588,8 @@ def main():
         "passed": passed, "total": len(results),
         "all_passed": passed == len(results) and not hkcu_left,
         "prep_seconds": prep_s, "cleanup_seconds": cleanup_s, "hkcu_clsid_left": hkcu_left,
+        "python_key_events": PY_KEY_EVENTS, "python_mouse_events": PY_MOUSE_EVENTS,
+        "sum_probe_key_non_f24": SUM_PROBE_KEY_NON_F24, "sum_probe_mouse": SUM_PROBE_MOUSE,
         "cases": results,
     }
     out_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
