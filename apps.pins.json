@@ -86,7 +86,7 @@
       "path": "apps/auto-launcher",
       "repo": "apps/auto-launcher",
       "url": "https://github.com/auto-stack/auto-launcher.git",
-      "commit": "7d20c1e88695e70d51382507754e8831cdc14dcf"
+      "commit": "49a4b79d847885bd7c4c06eb3012de47d827e548"
     },
     {
       "name": "auto-minesweeper",
@@ -126,7 +126,7 @@
       "path": "apps/auto-os-config",
       "repo": "apps/auto-os-config/auto",
       "url": "https://github.com/auto-stack/auto-os-config.git",
-      "commit": "1afc7198ae9dde4185414144d76501faadc2e8a8"
+      "commit": "0b9445f599cac54754c3c8ccd09300ccac1472b9"
     },
     {
       "name": "auto-paint",
