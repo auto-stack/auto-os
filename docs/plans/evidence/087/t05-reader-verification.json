@@ -3,8 +3,8 @@
   "delivery": "D:\\autostack\\plan-artifacts\\plan-087\\reader-build\\ql02-delivery.json",
   "inputs_sha_verified": true,
   "test_body_compiles": false,
-  "prep_seconds": 2.122,
-  "av_prep_seconds": 2.298,
+  "prep_seconds": 2.12,
+  "av_prep_seconds": 2.716,
   "passed": 5,
   "total": 5,
   "all_passed_with_time_gate": true,
@@ -13,35 +13,35 @@
       "id": "t05_endpoint_guards_zero_handoff",
       "ok": true,
       "body_ok": true,
-      "seconds": 0.3768,
+      "seconds": 0.4172,
       "detail": "whitespace/req_id/oversize guards rejected with zero file or broker handoff"
     },
     {
       "id": "t05_endpoint_open_matches_headless",
       "ok": true,
       "body_ok": true,
-      "seconds": 0.4088,
+      "seconds": 0.3818,
       "detail": "ok view_seq advanced, items/version match headless /api/fp/v1/lookup (items=1)"
     },
     {
       "id": "t05_vue_menu_bubble_shortcut",
       "ok": true,
       "body_ok": true,
-      "seconds": 2.4438,
+      "seconds": 2.0946,
       "detail": "Vue menu lookup bank, single-char bubble 'a', Ctrl+Shift+L 学而时习之 all match headless"
     },
     {
       "id": "t05_av_webview2_menu_shortcut_empty",
       "ok": true,
       "body_ok": true,
-      "seconds": 1.5756,
-      "detail": "AV WebView2 menu bank + Ctrl+Shift+L 学而时习之 + whitespace zero-request all pass (av_prep=2.298s)"
+      "seconds": 1.2239,
+      "detail": "AV WebView2 menu bank + Ctrl+Shift+L 学而时习之 + whitespace zero-request all pass (av_prep=2.716s)"
     },
     {
       "id": "t05_notes_selection_capture_regression",
       "ok": true,
       "body_ok": true,
-      "seconds": 0.6237,
+      "seconds": 0.5622,
       "detail": "real selection -> locator_select -> locator -> fp_note_capture -> Notes list verified"
     }
   ]
