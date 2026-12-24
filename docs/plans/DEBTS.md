@@ -879,3 +879,8 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **归属** Auto Explorer PLAN-016 SD-02 重启恢复的已知边界，已在[报告](https://github.com/auto-stack/auto-explorer/blob/faa2ad62b7f809bd7b0eb38f81ac330ba2a8e5dc/docs/reports/plan-016.md)「剩余限制」如实声明；PLAN-016 明示不承诺进程退出后自动续传。
 - **复现** 移动任务进行中、某项的 `fs_transfer_item` 已在磁盘完成改名而日志尚未保存时结束进程；重启后 `JobRestoreVerify` 把该项标为 `cancelled` 并计入 `job_cut_src_miss`，不误报成功，也不自动改判为已完成。对应用例 `test_ac04_restart_midway_move_journal_sources_kept_no_auto_resume` 改为在「无在途且日志已落盘」的静止点结束进程。
 - **关闭条件** 若产品决定对这类项做磁盘对账改判（目标存在且源缺失时记为已完成）或改为逐项即时落日志，需同步修订 SPEC §4 重启恢复语义并补在途被杀的专项用例；否则在统一回归中保持此边界的显式声明。
+## OS-087-AUTOUI-INSTANCE-MARKER-COEXIST · broker 先行启动的无 AutoUI 实例标记快查服务会被 AutoUI `strict_identity` 拒接（open，观察）
+
+- **归属** AutoOS `ql-broker` 独立按需启动与 AutoUI `resolve_manifest_host_shared_for_app`（`apps.manifest` `daemon.strict_identity: true`）的受管实例标记所有权边界，关联 [PLAN-087](archived/087-system-quick-lookup-featurepack.md) 与 [quick-lookup 规范 §4](../specs/communication/quick-lookup-featurepack.md)。
+- **复现** 在无服务监听时先运行 `ql-broker ensure`（独立安装路径 spawn，无 AutoUI 受管实例标记），再运行预构建 `autoui_daemon_driver.exe` 调用 `resolve_manifest_host_shared_for_app(..., "auto-lookup", "auto-input")`：返回 `INVALID|…端口 <p> 缺少受管实例标记…占用者存活，未 spawn`；broker 占用的服务进程与监听 PID 不变。反向顺序（AutoUI 先启动受管实例，再跑 broker `ensure`）则 broker 核验映像与数据哈希后复用同一 PID（`spawned=false`）。TSF 与 Reader 选区快查不依赖 AutoUI session launch 凭据注入，两条顺序均工作；仅「其他 App 依赖 AutoUI `consumer_credentials` 会话注入，而服务已被 broker 无标记先行启动」这一组合受影响。
+- **关闭条件** 统一由同一受管入口先托管该服务，或由 AutoUI 严格身份机制在不伪造其私有实例标记的前提下增加可验证的同源安装实例标识；补充先 broker 后 AutoUI 顺序下两个消费方 App ID 仍获得 `verified=1` 与各自凭据的测试。
