@@ -70,7 +70,7 @@
       "path": "apps/auto-explorer",
       "repo": "apps/auto-explorer",
       "url": "https://github.com/auto-stack/auto-explorer.git",
-      "commit": "47d26b49ebda806f83a6e63fabba76e8dec1f275"
+      "commit": "0afd1d5b93d35a4d8c59ec5e8194425cd3862d15"
     },
     {
       "name": "auto-get",
@@ -118,7 +118,7 @@
       "path": "apps/auto-notes",
       "repo": "apps/auto-notes",
       "url": "https://github.com/auto-stack/auto-notes.git",
-      "commit": "78d2b4a77a9a604708bd6cd4eeda03ebf69538b2"
+      "commit": "4e3d47e302b674379be4f42e65fd67621f7ecc0d"
     },
     {
       "name": "auto-os-config",
@@ -174,7 +174,7 @@
       "path": "apps/auto-term",
       "repo": "apps/auto-term/app",
       "url": "https://github.com/auto-stack/auto-term.git",
-      "commit": "a6a554bbc18b632db2fcdad2ff30608bd1303d34"
+      "commit": "65a115a994ef5a5a55e8d1c25320a3b2ad55e6d8"
     },
     {
       "name": "auto-tetris",
