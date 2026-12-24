@@ -1,0 +1,13 @@
+{
+  "recorded_at": "2026-12-24 21:31:42 +0800",
+  "foreground_hwnd": 17699910,
+  "foreground_is_hung": true,
+  "foreground_wm_null_500ms_responded": false,
+  "foreground_owner": {
+    "pid": 32464,
+    "name": "auto-ui-tool-baseline-865b8c97b.exe",
+    "exe": "D:\\autostack\\plan-artifacts\\plan-036\\auto-ui-tool-baseline-865b8c97b.exe",
+    "ppid": 29832
+  },
+  "note": "硬件 TSF 键路由验收需 OS 前台窗口属于响应正常的线程；此前观测到注入键被下游 LL 钩子/输入队列滞留吞掉（F24 测试键也不入线程队列），导致 TSF OnTestKeyDown 入口零触发。按测试纪律未停止任何其他 agent 进程。"
+}

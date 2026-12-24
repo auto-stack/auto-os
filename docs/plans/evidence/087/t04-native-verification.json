@@ -2,63 +2,57 @@
   "build": {
     "profile": "Debug (Ninja CMake, MSVC vcvars64)",
     "build_rc": 0,
-    "build_seconds": 1.315
+    "build_seconds": 2.766
   },
-  "dll_sha256": "bca9076f44f1405ae4ade1bfd0ee7535b1aa6efa1669a8b2786112d9b66c4bfd",
+  "dll_sha256": "366166c56040c54dc01a6eeae76833c704730bf6e8f6ebfb7fe2e0a2625ee61f",
   "native_fixture_process": {
     "rc": 0,
-    "process_wall_seconds": 12.2204,
-    "prepare_compiled_profile_base_ms": 10855.118,
-    "fixture_summary_line": {
-      "fixture": "key_router",
-      "cases": 77,
-      "checks": 136,
-      "failures": 0,
-      "total_ms": 1270.022
-    },
+    "process_wall_seconds": 7.2638,
+    "prepare_compiled_profile_base_ms": 6934.202,
     "cases": [
       {
         "case": "stale_focus",
-        "ms": 0.01,
+        "ms": 0.011,
         "failures": 0
       },
       {
         "case": "shortcuts",
-        "ms": 0.001,
+        "ms": 0.003,
         "failures": 0
       },
       {
         "case": "sensitive_unready",
-        "ms": 0.002,
+        "ms": 0.011,
         "failures": 0
       },
       {
         "case": "tsf_segment_commit",
-        "ms": 1250.523,
+        "ms": 272.169,
         "failures": 0
       },
       {
         "case": "lookup_selection",
-        "ms": 0.36,
+        "ms": 1.733,
         "failures": 0
       },
       {
         "case": "lookup_contract",
-        "ms": 18.896,
+        "ms": 16.32,
         "failures": 0
       },
       {
         "case": "lookup_bridge",
-        "ms": 0.215,
+        "ms": 0.203,
         "failures": 0
       },
       {
         "case": "lookup_stale",
-        "ms": 0.015,
+        "ms": 0.014,
         "failures": 0
       }
     ],
-    "sum_case_ms": 1270.022,
-    "all_case_times_le_10s": true
+    "sum_case_ms": 290.464,
+    "all_case_times_le_10s": true,
+    "failures_total": 0
   }
 }
