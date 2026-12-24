@@ -2,53 +2,54 @@
   "build": {
     "profile": "Debug (Ninja CMake, MSVC vcvars64)",
     "build_rc": 0,
-    "build_seconds": 3.043
+    "build_seconds": 1.315
   },
+  "dll_sha256": "bca9076f44f1405ae4ade1bfd0ee7535b1aa6efa1669a8b2786112d9b66c4bfd",
   "native_fixture_process": {
     "rc": 0,
-    "process_wall_seconds": 7.4474,
-    "prepare_compiled_profile_base_ms": 7080.79,
+    "process_wall_seconds": 12.2204,
+    "prepare_compiled_profile_base_ms": 10855.118,
     "fixture_summary_line": {
       "fixture": "key_router",
       "cases": 77,
       "checks": 136,
       "failures": 0,
-      "total_ms": 319.341
+      "total_ms": 1270.022
     },
     "cases": [
       {
         "case": "stale_focus",
-        "ms": 0.011,
+        "ms": 0.01,
         "failures": 0
       },
       {
         "case": "shortcuts",
-        "ms": 0.002,
+        "ms": 0.001,
         "failures": 0
       },
       {
         "case": "sensitive_unready",
-        "ms": 0.008,
+        "ms": 0.002,
         "failures": 0
       },
       {
         "case": "tsf_segment_commit",
-        "ms": 300.57,
+        "ms": 1250.523,
         "failures": 0
       },
       {
         "case": "lookup_selection",
-        "ms": 0.973,
+        "ms": 0.36,
         "failures": 0
       },
       {
         "case": "lookup_contract",
-        "ms": 17.509,
+        "ms": 18.896,
         "failures": 0
       },
       {
         "case": "lookup_bridge",
-        "ms": 0.253,
+        "ms": 0.215,
         "failures": 0
       },
       {
@@ -57,33 +58,7 @@
         "failures": 0
       }
     ],
+    "sum_case_ms": 1270.022,
     "all_case_times_le_10s": true
-  },
-  "bound_manifest": {
-    "dll": "D:\\autostack\\plan-artifacts\\plan-087\\input-build\\autoime_ime.dll",
-    "dll_sha256": "86abde1f43b9d938e2480d2f3707be2f88dac0117367e1b46f51a2e2bd938085",
-    "sources": [
-      {
-        "path": "D:/autostack/auto-input/windows/ime/textservice.cpp",
-        "sha256": "b40eba925b3f73ca53b969f7bbcb0d8bbce32a9bb8f97fabb6984b20568505a6"
-      },
-      {
-        "path": "D:/autostack/auto-input/windows/engine/lookup_bridge.cpp",
-        "sha256": "844cccd3b9b4df26e6ba1f81b7a267d1d97c96c9bb2063e5aab8bf2a038e1a1c"
-      },
-      {
-        "path": "D:/autostack/auto-input/windows/engine/lookup_bridge.h",
-        "sha256": "9741f6f82d62da183722a377e906c1d73ec8d85eb139422b20edcc2399eebb59"
-      },
-      {
-        "path": "D:/autostack/auto-input/windows/ime/ime.h",
-        "sha256": "47bba48c9bc226614a2159926c6a390a9a4fd8191252efe1175ee0feae2447b1"
-      },
-      {
-        "path": "D:/autostack/auto-input/windows/ime/tests/lookup_bridge_test.cpp",
-        "sha256": "438a846c9a5f06f454a935bf3bea710999a2332e0cbd73fd2ed6f7a2c2888574"
-      }
-    ],
-    "time": 1798109648.046686
   }
 }
