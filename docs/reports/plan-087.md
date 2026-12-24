@@ -128,7 +128,7 @@
 
 - `main` 归档/报告提交：`051e28b5fa66705aa735014490e06f8d2ed5376a`；`git push origin main` 返回码 `0`（stderr 摘要：`To github.com:auto-stack/auto-os.git    8523362..051e28b  main -> main`）。
 
-### Guarded cleanup 回执
+### Guarded cleanup 回执（精确核验版）
 
-- 三个自有 worktree（`.wt/os-087/auto-os`、`auto-reader`、`auto-lookup`）均经 `wt-guard.ps1` 扫描 0 reparse point 后用 `git worktree remove` 移除；已合并分支 `codex/plan-087-dev` 与 `codex/plan-087-reader` 经 `git branch -d` 删除；组目录删除 `True`。
-- 自有暂存区 `D:/autostack/plan-artifacts/plan-087` 删除 `False`（释放文件 `33063` 个、逻辑字节 `4772032220`），无保留 holds；`.retention/policy.json` 以唯一键 `auto-os/PLAN-087`（`id=os-087`）登记并保留 `auto-down` 旧 `plan-087` 键不动。
+- 三个自有 worktree（`.wt/os-087/auto-os`、`auto-reader`、`auto-lookup`）均经 `wt-guard.ps1` 扫描 0 reparse point 后用 `git worktree remove` 移除；已合并分支 `codex/plan-087-dev` 与 `codex/plan-087-reader` 经 `git branch -d` 删除；`.wt/os-087` 空组目录已删除。
+- 自有暂存区 `D:/autostack/plan-artifacts/plan-087` 在追加清理我们遗留的 2 个测试服务进程与 3 个 `ql02` 测试后端进程后，累计删除 **`33061` 个文件、`4767876828` 逻辑字节**（初始 `33063` 文件 / `4772032220` 字节）。仅余 **2 个**被外部桌面 TIP 宿主进程映射锁定（WinError 5，无法删除映射中的 DLL 副本）的 staged `autoime_ime.dll` 测试文件（合计 `4155392` 字节）以**具名 hold** 保留在 `.retention/policy.json`（owner=外部桌面 TIP 宿主/本案 closeout，释放条件：宿主卸载或退出后删除这 2 个文件与空目录并更新 retention 为 `active_scope_removed=true`）。HKCU TIP CLSID 覆盖注册表与 HKCU `QuickLookup` 测试键均已清理为不存在，机器上无任何映像或命令行指向 `plan-087` 的残留进程。
