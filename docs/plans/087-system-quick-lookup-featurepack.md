@@ -19,7 +19,7 @@ affects: [docs/specs/communication/quick-lookup-featurepack.md]
 
 ## 0. 变更摘要
 
-为系统知识库增加跨应用的轻量查询出口。AutoLookup 提供独立应用、Lookup Brick、版本化查询服务和离线数据。AutoOS 负责装配、托管和授权，用同一发布件跑通 Windows AutoInput 和 Reader 的真实入口。 [AutoLookup PLAN-001](../../../auto-lookup/docs/plans/001-offline-english-chinese-and-classical-lookup.md)
+为系统知识库增加跨应用的轻量查询出口。AutoLookup 提供独立应用、Lookup Brick、版本化查询服务和离线数据。AutoOS 负责装配、托管和授权，用同一发布件跑通 Windows AutoInput 和 Reader 的真实入口。 [AutoLookup PLAN-001](../../../auto-lookup/docs/plans/archived/001-offline-english-chinese-and-classical-lookup.md)
 
 ## 1. 目标
 
@@ -147,6 +147,7 @@ AutoInput TSF / Reader / 知识库 / 其他应用
 
 - stage: new · PLAN-087 r1 · outcome: pass · next: work。T-01 可从第 4 节的基线和第 6 节的真实入口开始，AC-01 至 AC-08 均待产品验证。
 - stage: new · PLAN-087 r2 · outcome: blocked · next: 消费 AutoLookup PLAN-001 的稳定发布件后进入 T-01。根据用户裁定，将 App、服务、UI 和词典资源归 AutoLookup，并为 AC-01、AC-02 加入汉字古文来源的跨宿主核验。T-01 至 T-03 调整为托管与接线，当前为计划依赖，待交付后验收。
+- backlink (2026-12-24): 上游依赖 [AutoLookup PLAN-001](../../../auto-lookup/docs/plans/archived/001-offline-english-chinese-and-classical-lookup.md) 已交付并归档（`D:/autostack/auto-lookup` `main` 代码提交 `e2d2afa9de4ece3b598dfef4f4004618fd5142c9`，复审 `70ebe04` pass，归档提交 `dd30e84`；协同 `D:/autostack/auto-ui` 提交 `f0efb6908`）。可消费产物：契约 [quick-lookup-offline.md](../../../auto-lookup/docs/specs/quick-lookup-offline.md)（`quick-lookup.fpack/1`：`/api/health`、`/api/fp/v1/capabilities`、`/api/fp/v1/lookup`），共享 UI 包 `D:/autostack/auto-lookup/src/front/components/`（`lookupfp` / `FpLookupPanel`），离线发行构建入口 `tools/build_release_bundle.py`（`auto-lookup-service.exe` + `en-zh.sqlite` `2026.11.02-39cfb96` SHA-256 `d329db53...` + `zh-reference.sqlite` `18.0.0+2026.12.24+0.1.0+2026.12.24` SHA-256 `598b1347...` + `data/licenses/*`，整包 `109.18 MB`）。PLAN-087 仍保持 `drafting`，待另行立项/授权后从 T-01 开始系统装配与真机联合验收。
 
 ## 10. 待澄清事项
 
