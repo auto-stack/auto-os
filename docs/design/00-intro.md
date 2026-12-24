@@ -7,6 +7,8 @@
 > auto-lang `docs/design/autoui/`（成文地与 specs 沉淀地），本仓以跨仓
 > 相对路径引用——裁定见 01 §1/§2。
 
+**2026-12-24 · [AACE 与 Aunix 交接路线](strategy/aace-m85-delivery.md)**　M4～M8 只在 Spark 原生开发签收，M8.5-B、D 分别验证 KVM ARM64 和 VMware x64 来宾，E 统一替换。
+
 | 编号 | 文档 | 主题 | 状态 |
 |---|---|---|---|
 | 11 | [ACS · AutoOS 系统能力体系](11-autoos-capability-system.md) | OS Service、Brick 与 APE 分工，[v0.6 能力清单与建设路线](../roadmaps/autoos-capability-system.md#v06-acs)，[官网与本机目录](11-autoos-capability-system.md#capability-directory) | r5 · v0.6 范围提案，2026-12-13 |
