@@ -229,6 +229,17 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 - **冻结指针守卫**：`apps/auto-explorer` gitlink 保持 `0afd1d5b93d35a4d8c59ec5e8194425cd3862d15`，实测源 `73807229fa264ab7dd716a8212fb9543d1f07e24`（tree `7d3ba5c1a02163273057ecbefe93c50e91dc83dc`）单列记账；`docs/reports/plan-105-spark-ledger.json` 只读保持 `146 = 48 + 9 + 89`；无 `.autoos/specs.json` 写入。
 - **报告、台账与归档**：新增 [plan-113.md](../../reports/plan-113.md)（完整纳入两张 20 格表、首发 9 行 + 3 对照、来宾业务与实名截图、候选摘要与 4 条终审非阻断备注）；`docs/plans/DEBTS.md` `#os113-final` 标记 `closed`；本案移入 `docs/plans/archive/113-m35-spark-final-repairs-and-revalidation.md`（`status: archived`）；交接 `1420 T-04` 并同步 `auto-lang` 路线与执行表。
 
+### 2026-12-24 · stage: merge · PLAN-113 r1 · T-08 完成 · outcome: pass · 归档与受控清理完成
+
+- **守卫核对**：回收 1 个残留 `auto-ui-tool` 进程（PID `354328`，路径 `/home/zpm/autostack/plan-artifacts/plan-113/auto-os/L/tools/auto-ui-tool`）；复核零相关进程（`ZERO_MATCHING_PROCS`）、零相关 Xvfb（`ZERO_PLAN_XVFB`）、零挂载（`ZERO_PLAN_MOUNTS`）、4 个工作树均为 0 符号链接。
+- **材料受控删除（`plan-artifacts/plan-113`）**：`2026-12-24T15:49:27.401180+08:00` 先仅对非符号链接目录补写权限，再执行 `rm -rf` 删除 `365,889` 文件、`175,724,420,431` 字节、`32,310` 符号链接，耗时 `15.4031s`；已同步更新 `plan-artifacts/.retention/policy.json`（`status: "deleted"`, `holds: []`）。
+- **交付文档摘要（清理前快照 SHA-256）**：
+  - `docs/reports/plan-113.md`: `23fe5971c6692b2479b9b3d718e660c8a63c9b4eed98e499a16afbebf9f27569`
+  - `docs/reports/plan-113-s5bk-matrix.json`: `978c1c8f2419a8e1360245fc8092cfe192dd389c350b7416861023434551c293`
+  - `docs/reviews/plan-113-review.md`: `9a3c8e891ec450f24cb2df7d9da3e5ec088454be94804b1321183a15361de70f`
+  - `docs/plans/archive/113-m35-spark-final-repairs-and-revalidation.md`（回执前）: `ab20652ba8afec18a44241af0fbf5192390124c1bcf4c505e300f8063802acc3`
+- **最终合入与专树回收**：`auto-launcher/main@49a4b79d847885bd7c4c06eb3012de47d827e548`、`auto-os-config/main@30ca3d95b20a93820271a9ab30817b476147df47`、`auto-lang/master@da7fd50537968aacae2f88b3c36d9ede3a66d892`、`auto-os/main@ef588b3e348191d6db1c1affec6f8ec9c9e90559`（加本回执提交）；`apps/auto-explorer` gitlink 保持 `0afd1d5b93d35a4d8c59ec5e8194425cd3862d15`。`.wt/os-113/{auto-os,auto-launcher,auto-os-config}`、空目录 `.wt/os-113` 与三仓 `plan-113-dev` 分支已全部安全移除（`-d`），`.wt/os-113-land` 于本提交后随即移除。
+
 
 ## 10. 待澄清事项
 
