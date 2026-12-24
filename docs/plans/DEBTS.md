@@ -861,3 +861,21 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 - **归属** Auto Explorer PLAN-015 真实物理输入与文本截断边界样本缺口。沿用共享桌面不抢前台纪律，本专项主用 MCP `autoui_fixture`/`autoui_state` 与场景驱动（PLAN-014 同车道先例），不将其等同于物理键鼠抓帧。
 - **复现** `F3` 快速查看键仅在 `bind { "F3" -> .QuickViewToggle }` 静态声明并经 `QuickViewToggle`/`QuickViewOpen` 消息车道验证（`test_ac03_quick_view_*`），`Alt+P` 沿用既有 `actions` 声明未在本计划注入物理 `SendInput` 按键核对前台命中、浮层像素渲染与关闭后物理焦点。文本 8192 上限测试 `test_ac03_types_text_binary_fallback_feedback` 的 `long.txt` 为 `"0123456789"*2000` 纯 ASCII（字节数=字符数），断言 `len(preview_text)<=8192` 对 ASCII 成立，但未构造多字节 UTF-8 字符跨第 8192 字节边界的样本核对宿主 `File.read_text_range`/`fs_text` 截断与解码行为。
 - **关闭条件** 在不影响用户工作的空闲会话用受控前台窗口补测物理 `F3`（开→下一项→关）与 `Alt+P` 的键鼠命中、高亮与焦点返回并保存截图/状态证据；新增含第 8192 字节附近多字节 UTF-8 字符的样本验证预览正文不产生非法截断乱码或按规格回退并展示明确注脚。
+
+## EXPLORER-016-DUALPANE-PREPARE-BUDGET · PLAN-013 双面板套件因 `ClearSelFilter` 惰性闭包超宿主缓存落盘预算无法预热（open）
+
+- **归属** Auto Explorer PLAN-016（本版路线图 F 项）引入的跨计划回归，用户 2026-12-24 裁决登记为债务、并入 011–017 统一全套回归，不作为 PLAN-016 合并门槛。交付说明见 [PLAN-016 报告](https://github.com/auto-stack/auto-explorer/blob/faa2ad62b7f809bd7b0eb38f81ac330ba2a8e5dc/docs/reports/plan-016.md)与[独立复审](https://github.com/auto-stack/auto-explorer/blob/faa2ad62b7f809bd7b0eb38f81ac330ba2a8e5dc/docs/reviews/plan-016.md)（`reviewed_commit` `b232b6b11ac1f91d6c44fa7d31dd585f97c16b75`）。
+- **复现** 在含 PLAN-016 的 Explorer 提交上以全新缓存目录运行 `python -B tests/test_dual_pane.py --prepare`：`ClearSelFilter` 每趟重编（约 14 秒/进程），缓存保存报 `batch transient (staged 4289250 + CAS tmp 4289250) exceeds budget 8388608`，即单 handler 批 4,289,250 字节超过 4,194,304 的有效上限；预热 8 趟不收敛，套件 24 例 12 败 1 跳。机理：PLAN-016 的流式搜索实现经 `ClearSelFilter → ResetFilters → SearchEnsureSide/ExitTreeSearch → TsLoadSession/TsSaveSession` 等静态调用链进入该入口的惰性闭包。已做的缓解是把 `ResetFilters` 改走等价的空查询路径（不再经 `SetSearch → RunTreeSearch → SearchStep → TsApplyPage`），闭包由 5,725,248 降到 4,289,250 字节。另有其既有缓存目录命名空间写满（约 267MB/256MiB）一层，换新目录即消除。PLAN-014/015 套件在同一代码上未跑。
+- **关闭条件** 收缩 `ClearSelFilter` 闭包至落盘预算内（例如把 `ExitTreeSearch → SearchEnsureSide → TsLoadSession/TsSaveSession` 链路拆出该入口，或压缩会话存取函数体积），使 `tests/test_dual_pane.py --prepare` 在全新缓存目录下 8 趟内收敛到 `lazy=0`，并随后在 011–017 统一回归中记录 `test_dual_pane.py`、`test_large_directory.py`、`test_navigation_preview.py` 的实际结果。
+
+## EXPLORER-016-VM-A2R-VUE-LANES · 流式搜索与后台文件任务的 VM 内联分支、Linux A2R 与 Vue 车道未实测（open）
+
+- **归属** Auto Explorer PLAN-016 多宿主验证覆盖缺口（Windows ACE 非 VM 包面车道已实测 28 例与独立复审 3 例定向复现）。既有平台阻断值 `EXPLORER-013-A2R`、`EXPLORER-010-VUE`；本条只覆盖 PLAN-016 新增的流式搜索页引擎与后台任务步进逻辑在对应车道的专项验证，不重复裁定基线整体阻断状态。
+- **复现** 在 Windows 非 VM 车道运行 `tests/test_search_transfers.py` 全部命中后端 `fs_search_page`/`fs_transfer_item`/`fs_verify_paths` 与 `.wait` 挂起语义；`src/front/app.at` 的 `SearchStep`/`JobExecItem` VM 内联分支（单层 `fs.read_dir` 切片与内联 `fs.copy_recursive`/`fs.rename`）、Linux A2R 真窗口与 Vue 生成/前端交互未在本计划验证。Vue 轨按 SPEC 降级为仅本目录过滤并提示。
+- **关闭条件** 在 VM、Linux A2R 可用构建与 Vue 可用生成链分别运行本计划对等键点（首批早于全量、改词/换根/取消零旧回写、在途取消、冲突三选、失败项重试、重启核验），记录真实结果与失败/阻断原因。
+
+## EXPLORER-016-INFLIGHT-KILL-JOURNAL · 后端调用在途时进程被杀，已落盘未记日志的移动项仅被检测不改判（open）
+
+- **归属** Auto Explorer PLAN-016 SD-02 重启恢复的已知边界，已在[报告](https://github.com/auto-stack/auto-explorer/blob/faa2ad62b7f809bd7b0eb38f81ac330ba2a8e5dc/docs/reports/plan-016.md)「剩余限制」如实声明；PLAN-016 明示不承诺进程退出后自动续传。
+- **复现** 移动任务进行中、某项的 `fs_transfer_item` 已在磁盘完成改名而日志尚未保存时结束进程；重启后 `JobRestoreVerify` 把该项标为 `cancelled` 并计入 `job_cut_src_miss`，不误报成功，也不自动改判为已完成。对应用例 `test_ac04_restart_midway_move_journal_sources_kept_no_auto_resume` 改为在「无在途且日志已落盘」的静止点结束进程。
+- **关闭条件** 若产品决定对这类项做磁盘对账改判（目标存在且源缺失时记为已完成）或改为逐项即时落日志，需同步修订 SPEC §4 重启恢复语义并补在途被杀的专项用例；否则在统一回归中保持此边界的显式声明。
