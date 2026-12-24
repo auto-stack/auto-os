@@ -801,11 +801,11 @@ PLAN-078 交付的管道 DACL 修复使普通权限（Medium/Low IL）的同用�
 
 <a id="os113-final"></a>
 
-## OS113-SPARK-FINAL · 首发应用的两项 Linux 回归和两款来宾交互缺口（open）
+## OS113-SPARK-FINAL · 首发应用的两项 Linux 回归和两款来宾交互缺口（closed）
 
-- **2026-12-24 登记**　[OS-112 §3、§4、§6](../reports/plan-112.md) 已交两张窗口表。后续集中在 [OS-113](113-m35-spark-final-repairs-and-revalidation.md)（草案 0/8）。[1445](../../../auto-lang/docs/reports/plan-1445.md) 与 OS-112 保持归档。此前排期仅用于追溯。
-- **复现与归属**　Launcher AV 第 72、75 行在安装态调用处缺少 `process.spawn`。Config A2R 第 143、145 行的测试覆盖变量与随包核心库绑定冲突。Aunix/ARM64 来宾 Notes 的新增控件被裁切，Explorer 行操作未触发关联打开。72 为原已验的对照，不扩大原首发 9 行。已验 AutoTerm 目录及侧车按原报告复核，Config 的诊断正例单列。
-- **版本与关闭条件**　只采用 Explorer `7380722` 对应源码树，复建方法见 OS-113 §5.1。保留组合指针与 Win 主线，不引入新功能。按 §6 核两类回归的修复与恢复、四个来宾 A2R 窗口的业务子项、同版和错件负控。独立复审后逐项登记处置依据并交 1420 T-04。不得用窗口级通过或非首发延期替代。
+- **2026-12-24 闭环**　[OS-113](archive/113-m35-spark-final-repairs-and-revalidation.md)（r1，`8/8` 已归档）、[交付报告](../reports/plan-113.md)、[独立终审](../reviews/plan-113-review.md)（`final pass`）与 [S5b-K 矩阵](../reports/plan-113-s5bk-matrix.json) 已完成。
+- **处置结果**　(1) Launcher AV 第 72、75 行及 77/79/负控/`v05_installed` 由 `auto-launcher@49a4b79d8478` 修复并复验通过；(2) Config A2R 第 143、145 行及 139/141/5 侧车负控/V-03 扩展对照由 `auto-os-config@30ca3d95b20a` + `auto-os@00ffb145bd80` 修复并复验通过；(3) Aunix/ARM64 来宾 `015-notes` 与冻结 `027-file-manager@73807229`（tree `7d3ba5c1`，`apps/auto-explorer` gitlink 保持 `0afd1d5`）在 `a2r-independent` / `a2r-rq` 四窗完成真实中文交互、拒写保旧保稿、冲突跳过、接收器实参、断连与重开验收，密封 `os-config` 完成实时 PTY 映射，Linux `win-20` 20/20、ARM64 `s5bk` `10 pass + 10 excluded`（`reconcile_s5bk.py rc=0`、`audit-matrix rc=0`、5/5 反控 `rc=1`）。
+- **保留的非阻断注记**　冻结 `73807229` Linux 行 64 debug-AV 4 次 harness 瞬态重放如实留痕（OS-112 同源已验 `pass` `41.328s`）、`desktop-biz-rq-01` 外层 20 分钟超时（全部断言/截图在超时前完成且 `root.raw` 不变）、`desktop-c4-01` `cosmic-term` 空剪贴板致 `015-notes` 中文种子改经 `a2r-independent` UI MCP 建档。已交 `1420 T-04`（不改写历史签收）。
 
 ## OS110-RUST-UI-CODEGEN · rust-ui 发射器为 Notes 与 Explorer 生成的 A2R 代码无法编译（open）
 

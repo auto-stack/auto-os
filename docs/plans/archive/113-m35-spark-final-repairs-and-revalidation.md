@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-113
-status: reviewed
+status: archived
 feature_name: "M3.5 · Spark 首发应用最终修复与 ARM64 复验"
 author: [Codex]
 created_at: 2026-12-24
@@ -10,7 +10,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-launcher/launcher, auto-os-config/settings]
-current_step: 6
+current_step: 8
 total_steps: 8
 ---
 
@@ -18,7 +18,7 @@ total_steps: 8
 
 ## 0. 变更摘要
 
-r1 将 [OS-112 §6](../reports/plan-112.md) 遗留的 Launcher AV、Config A2R 和来宾业务补验合为一案。首发 Explorer 固定使用 OS-112 实测源码，不跟随 Win 后续开发。只获准规划，未开始实施。归属 S5b，Win 由 [1420 T-04](../../../auto-lang/docs/plans/1420-m35-joint-milestone-signoff.md) 收件。
+r1 将 [OS-112 §6](../../reports/plan-112.md) 遗留的 Launcher AV、Config A2R 和来宾业务补验合为一案。首发 Explorer 固定使用 OS-112 实测源码，不跟随 Win 后续开发。已获授权完成实施、终审、交付与归档。归属 S5b，Win 由 [1420 T-04](../../../../auto-lang/docs/plans/archive/1420-m35-joint-milestone-signoff.md) 收件。
 
 ## 1. 目标
 
@@ -32,26 +32,26 @@ r1 将 [OS-112 §6](../reports/plan-112.md) 遗留的 Launcher AV、Config A2R �
 | B · Config | auto-os-config 负责 A2R 验证入口，auto-os 负责随包构建和组合核对 | T-05 核 Linux 第 143、145 行及 139、141 对照 |
 | C · Notes 与 Explorer | auto-os 负责来宾场景、输入、观察及版本锁定。两款应用按选定源只读 | T-05 分列两个应用的独立窗与 RQ、业务、恢复和限制 |
 
-[未决项登记](DEBTS.md#os113-final)由 OS 负责人跟踪。T-01 给出来源后，T-02、03、04 可并行。T-04 可先用冻结件建立基准，T-05 核 A/B 变化对目标包与共用工具的影响并补测。共享文件由 OS 负责人汇总。Win 可同时做 1420 的候选核查、x86-64 验证和 Config-020 收尾。OS-113 的本端验收、复审和归档不等待 Win 实跑或回签。
+[未决项登记](../DEBTS.md#os113-final)由 OS 负责人跟踪。T-01 给出来源后，T-02、03、04 可并行。T-04 可先用冻结件建立基准，T-05 核 A/B 变化对目标包与共用工具的影响并补测。共享文件由 OS 负责人汇总。Win 可同时做 1420 的候选核查、x86-64 验证和 Config-020 收尾。OS-113 的本端验收、复审和归档不等待 Win 实跑或回签。
 
 ## 3. 技术栈
 
-Git、Python 3、AV、A2R、私有 Xvfb/XTEST、RQHost、ELF、PTY、SQLite、Nix、KVM/QEMU、QMP、COSMIC 原生 Wayland。沿用 [窗口回执](../specs/release/spark-window-validation.md)、[来宾指南](../guides/aunix-arm64-kvm.md) 和 [ARM64 矩阵](../reports/plan-112-s5bk-matrix.json)。
+Git、Python 3、AV、A2R、私有 Xvfb/XTEST、RQHost、ELF、PTY、SQLite、Nix、KVM/QEMU、QMP、COSMIC 原生 Wayland。沿用 [窗口回执](../../specs/release/spark-window-validation.md)、[来宾指南](../../guides/aunix-arm64-kvm.md) 和 [ARM64 矩阵](../../reports/plan-112-s5bk-matrix.json)。
 
 ## 4. 需求分析与背景调查
 
-- [Design 83 §1.1、§5.0、§5.3](../../../auto-lang/docs/design/83-spark-native-linux-and-arm64.md)、[S5b](../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#s5b)、[并行顺序](../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#sequence) 规定两台主机、四个目标的分工。M3 的 `d06-r05`、D04 回退、1419 有条件签收及既有失败原样保留。
-- [OS-105 逐行台账](../reports/plan-105-spark-ledger.json) 共 146 行，48 已验、9 首发待验、89 非首发。其中 89 行（6 失败、1 阻塞、82 未验）在 [M8 完成后](DEBTS.md#os105-after-m8) 处理。原台账只读。本案不重开 105、110～112 或 [1445](../../../auto-lang/docs/reports/plan-1445.md)。
-- [OS-112 §2～6](../reports/plan-112.md) 的 Linux 窗口 20/20。首发 9 行中 64、66、70、77、79、141 有通过记录，75、143、145 仍失败。72 为原已验行的新回归，68、139 为另外的对照。来宾 10 格 A2R 通过、10 格 AV 按 B01 排除。Config 页面内 PTY 已补齐，不能据此推断 Linux 两个 A2R 模式通过。
-- [Launcher-006](../../../auto-launcher/docs/reports/plan-006.md) 和[宿主回执合同](../../../auto-launcher/docs/specs/launcher/spark-desktop-activation.md) 有旧版通过记录。实测 `ca9de3b` 的 `src/front/app.at` 在已安装分支调用 `process.spawn`，AV 检查整个前端时缺少该绑定。运行时未进入此分支也会阻断开发窗。
-- [Config-019](../../../auto-os-config/docs/reports/plan-019.md) 与[设置合同](../../../auto-os-config/docs/specs/spark-settings-persistence.md)要求保存、隔离和缺库拒绝可辨识。`ebdc161` 的 `tests/verify_spark_settings.py` 中 `prepare_a2r_package` 验已制备包，`WindowSession` 又写入 `AUTOTERM_ENGINE_DLL`。这与 [SD-03](../../../auto-ui/docs/specs/runtime/linux-a2r-app-package.md) 和 `auto-lang/crates/auto-terminal-core/src/engine.rs` 的随包规则冲突。密封包无覆盖变量的单次正例只用于诊断。
-- [Notes-010](../../../auto-notes/docs/reports/plan-010.md)、[Explorer-018](../../../auto-explorer/docs/reports/plan-018.md)、[OS-112 复审](../reviews/plan-112-review.md) 界定业务判据。来宾 480×320 时 Notes 新增按钮被裁切，Explorer 行节点操作未触发 `xdg-open`。已有 Linux 成功记录只供对照。还需区分应用限制、输入路径和观测工具问题。
+- [Design 83 §1.1、§5.0、§5.3](../../../../auto-lang/docs/design/83-spark-native-linux-and-arm64.md)、[S5b](../../../../auto-lang/docs/design/strategy/v06-m35-delivery-roadmap.md#s5b)、[并行顺序](../../../../auto-lang/docs/design/strategy/v06-m3-m35-execution.md#sequence) 规定两台主机、四个目标的分工。M3 的 `d06-r05`、D04 回退、1419 有条件签收及既有失败原样保留。
+- [OS-105 逐行台账](../../reports/plan-105-spark-ledger.json) 共 146 行，48 已验、9 首发待验、89 非首发。其中 89 行（6 失败、1 阻塞、82 未验）在 [M8 完成后](../DEBTS.md#os105-after-m8) 处理。原台账只读。本案不重开 105、110～112 或 [1445](../../../../auto-lang/docs/reports/plan-1445.md)。
+- [OS-112 §2～6](../../reports/plan-112.md) 的 Linux 窗口 20/20。首发 9 行中 64、66、70、77、79、141 有通过记录，75、143、145 仍失败。72 为原已验行的新回归，68、139 为另外的对照。来宾 10 格 A2R 通过、10 格 AV 按 B01 排除。Config 页面内 PTY 已补齐，不能据此推断 Linux 两个 A2R 模式通过。
+- [Launcher-006](../../../../auto-launcher/docs/reports/plan-006.md) 和[宿主回执合同](../../../../auto-launcher/docs/specs/launcher/spark-desktop-activation.md) 有旧版通过记录。实测 `ca9de3b` 的 `src/front/app.at` 在已安装分支调用 `process.spawn`，AV 检查整个前端时缺少该绑定。运行时未进入此分支也会阻断开发窗。
+- [Config-019](../../../../auto-os-config/docs/reports/plan-019.md) 与[设置合同](../../../../auto-os-config/docs/specs/spark-settings-persistence.md)要求保存、隔离和缺库拒绝可辨识。`ebdc161` 的 `tests/verify_spark_settings.py` 中 `prepare_a2r_package` 验已制备包，`WindowSession` 又写入 `AUTOTERM_ENGINE_DLL`。这与 [SD-03](../../../../auto-ui/docs/specs/runtime/linux-a2r-app-package.md) 和 `auto-lang/crates/auto-terminal-core/src/engine.rs` 的随包规则冲突。密封包无覆盖变量的单次正例只用于诊断。
+- [Notes-010](../../../../auto-notes/docs/reports/plan-010.md)、[Explorer-018](../../../../auto-explorer/docs/reports/plan-018.md)、[OS-112 复审](../../reviews/plan-112-review.md) 界定业务判据。来宾 480×320 时 Notes 新增按钮被裁切，Explorer 行节点操作未触发 `xdg-open`。已有 Linux 成功记录只供对照。还需区分应用限制、输入路径和观测工具问题。
 
 ## 5. 详细设计
 
 ### 5.1 冻结 Explorer 与候选清单
 
-沿用 [OS-112 §2](../reports/plan-112.md) 的工具、源码、锁及已验证范围作为比较基准。OS-112 交付 `auto-os@bed56a4`，规划前 `main@7daa180`。逐仓记录完整提交、树、锁文件、构建特性、工具摘要、输入、包、实际进程与库、回退和差异。特别列出独立 Launcher、Config 与交接版组合指针 `7d20c1e`、`1afc719` 的差额。T-02/03 合入后以最终修复版重核。
+沿用 [OS-112 §2](../../reports/plan-112.md) 的工具、源码、锁及已验证范围作为比较基准。OS-112 交付 `auto-os@bed56a4`，规划前 `main@7daa180`。逐仓记录完整提交、树、锁文件、构建特性、工具摘要、输入、包、实际进程与库、回退和差异。特别列出独立 Launcher、Config 与交接版组合指针 `7d20c1e`、`1afc719` 的差额。T-02/03 合入后以最终修复版重核。
 
 **M3.5 的 Explorer 选版以源码树为准。** 两端使用下表第一行的源码。Win 可以照常推进主线。不得切换 Win 开发树、回退主分支、改写现有 Explorer gitlink，或把后续改进混入本轮。产品正式切换另行评估。
 
@@ -71,7 +71,7 @@ Git、Python 3、AV、A2R、私有 Xvfb/XTEST、RQHost、ELF、PTY、SQLite、Ni
 
 ### 5.3 交付与复核
 
-在拟新增的 `docs/reports/plan-113.md` 分列两张 20 格表的沿用、换版重测、排除与子项。附 9 行加对照、两项来宾业务、版本映射、修复差额、复现命令、失败重放、清退和回退。按需新增同格式 `docs/reports/plan-113-s5bk-matrix.json`。Win 接收 Windows 与 Aunix/x86-64 影响范围及复建说明。更新 [DEBTS](DEBTS.md) 与两端排期，保留旧报告和首次失败。
+在拟新增的 `docs/reports/plan-113.md` 分列两张 20 格表的沿用、换版重测、排除与子项。附 9 行加对照、两项来宾业务、版本映射、修复差额、复现命令、失败重放、清退和回退。按需新增同格式 `docs/reports/plan-113-s5bk-matrix.json`。Win 接收 Windows 与 Aunix/x86-64 影响范围及复建说明。更新 [DEBTS](../DEBTS.md) 与两端排期，保留旧报告和首次失败。
 
 ### 规范增量
 
@@ -97,7 +97,7 @@ test "$(git -C "$E" write-tree)" = 7d3ba5c1a02163273057ecbefe93c50e91dc83dc
 
 ### V-02 · Launcher 四模式
 
-在 auto-launcher 按 [006 的输入](../../../auto-launcher/docs/reports/plan-006.md) 准备隔离目录、真实双目标包和目录清单。复现 AV 独立窗与 RQ 首败后，运行 `python3 -B tests/verify_spark_launcher.py --root "$ROOT" --catalog "$CATALOG" --mode all`，另在新目录跑 `--mode negative-controls`。逐项核 72、75、77、79 和 host-integration。Enter 实际启动，重复激活聚焦同一目标 PID，匹配 ID 与序号的成功回执才提交托管历史。旧序号、坏包、无宿主、仅日志聚焦和断连不得冒充成功。恢复后能再次启动，无遗留进程。保留 `--launch-installed` 真实参数和失败分支对照，x86-64 安装实测交 1420。
+在 auto-launcher 按 [006 的输入](../../../../auto-launcher/docs/reports/plan-006.md) 准备隔离目录、真实双目标包和目录清单。复现 AV 独立窗与 RQ 首败后，运行 `python3 -B tests/verify_spark_launcher.py --root "$ROOT" --catalog "$CATALOG" --mode all`，另在新目录跑 `--mode negative-controls`。逐项核 72、75、77、79 和 host-integration。Enter 实际启动，重复激活聚焦同一目标 PID，匹配 ID 与序号的成功回执才提交托管历史。旧序号、坏包、无宿主、仅日志聚焦和断连不得冒充成功。恢复后能再次启动，无遗留进程。保留 `--launch-installed` 真实参数和失败分支对照，x86-64 安装实测交 1420。
 
 ### V-03 · Config 制包、保存与终端
 
@@ -107,14 +107,14 @@ test "$(git -C "$E" write-tree)" = 7d3ba5c1a02163273057ecbefe93c50e91dc83dc
 python3 -B scripts/verify_spark_windows.py package --sources "$L/sources" --tools "$T" --entry os-config --workspace "$WORK" --target-dir "$TARGET" --out "$L/packages"
 ```
 
-从实际产物取 `AUTO_OS_CONFIG_A2R_PKG`、`AUTO_OS_CONFIG_A2R_RELEASE`、`AUTO_EMIT_A2R_BIN`，按 [019](../../../auto-os-config/docs/reports/plan-019.md) 准备后端与工具。在 auto-os-config 分别运行 `python3 -B tests/verify_spark_settings.py --root "$ROOT" --mode "$MODE"`，覆盖 `backend-only`、`av-independent`、`av-rq`、`a2r-independent`、`a2r-rq`。
+从实际产物取 `AUTO_OS_CONFIG_A2R_PKG`、`AUTO_OS_CONFIG_A2R_RELEASE`、`AUTO_EMIT_A2R_BIN`，按 [019](../../../../auto-os-config/docs/reports/plan-019.md) 准备后端与工具。在 auto-os-config 分别运行 `python3 -B tests/verify_spark_settings.py --root "$ROOT" --mode "$MODE"`，覆盖 `backend-only`、`av-independent`、`av-rq`、`a2r-independent`、`a2r-rq`。
 
 - 139、141、143、145 和后端分别核新用户保存、重开读回、双根隔离、拒写、损坏与断连恢复。在设置页新建会话，核实际进程映射的库路径与摘要、PTY 输入回显、关闭及回收。
 - 以合法原件为对照，在独立坏件副本检查缺库、替换库、错架构、连同清单篡改及显式覆盖。核清单校验、启动及实际加载各自拒绝点，错误可定位，未加载错误库、无新 PTY。保留原缺库交互的可达路径及 `error: engine unavailable`、无 shell 和 PTY 的断言，不能只清掉环境变量后继续沿用失效的缺库注入。恢复原件后再验。共用打包入口有变更时补 AutoTerm 密封包及无侧车应用的通过与拒绝对照。
 
 ### V-04 · 来宾两款应用
 
-按 [OS-112 §6 V-04～05](archive/112-m35-spark-arm64-joint-revalidation.md) 在 0700 私有目录准备固定发行源、工具、目标 SDK 与应用清单。使用独立写层，不改基盘、宿主服务或活动桌面。
+按 [OS-112 §6 V-04～05](112-m35-spark-arm64-joint-revalidation.md) 在 0700 私有目录准备固定发行源、工具、目标 SDK 与应用清单。使用独立写层，不改基盘、宿主服务或活动桌面。
 
 ```bash
 export ARM64_GUEST_SCOPE="$G"
@@ -163,8 +163,8 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 - [x] T-04 · work · 接 T-01。来宾负责人按 §5.2 和 V-04 补真实交互驱动，在隔离来宾重验 Notes 与冻结版 Explorer。V-04，AC-04。
 - [x] T-05 · work · T-02～04 汇合。OS 负责人核两张表、原 9 行和所有换版差异，按需重放 A/B 最终件，提交候选与未决清单。V-01～05，AC-01～04。
 - [x] T-06 · review · 接 T-05。独立复核源树、真实加载、子项、负控、恢复、排除及遗漏，记录受影响组选择与规范影响。V-01～05，AC-05。
-- [ ] T-07 · merge · 接 T-06 通过。按冻结版核必要验证并集，逐仓核交付提交及应更新的组合指针，保持 Explorer 现有主线指针，另列实测源。更新 `docs/reports/plan-113.md`、`docs/plans/DEBTS.md` 和路线，交 1420 T-04。V-05，AC-06。
-- [ ] T-08 · merge · 接 T-07。核交付身份及恢复记录，归档本案，按仓规完成材料对账、守卫检查和清理。V-05，AC-06。
+- [x] T-07 · merge · 接 T-06 通过。按冻结版核必要验证并集，逐仓核交付提交及应更新的组合指针，保持 Explorer 现有主线指针，另列实测源。更新 `docs/reports/plan-113.md`、`docs/plans/DEBTS.md` 和路线，交 1420 T-04。V-05，AC-06。
+- [x] T-08 · merge · 接 T-07。核交付身份及恢复记录，归档本案，按仓规完成材料对账、守卫检查和清理。V-05，AC-06。
 
 ## 9. 复审记录
 
@@ -220,8 +220,14 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 
 ### 2026-12-24 · stage: review · PLAN-113 r1 · review_scope: final · outcome: final pass · next: T-07 / T-08 交付、报告、归档与受控清理
 
-- **正式复审**：[plan-113-review.md](../reviews/plan-113-review.md)（独立只读子代理 `9f4f8c91-2ec6-47ab-9c56-752f69cbdf53`）。
+- **正式复审**：[plan-113-review.md](../../reviews/plan-113-review.md)（独立只读子代理 `9f4f8c91-2ec6-47ab-9c56-752f69cbdf53`）。
 - **冻结提交（`reviewed_commit`）**：`auto-os@1e2ac23335712f487fb2880caadf72288f7c71e9`、`auto-launcher@49a4b79d847885bd7c4c06eb3012de47d827e548`、`auto-os-config@30ca3d95b20a93820271a9ab30817b476147df47`；0 阻断项，4 条非阻断备注（行 64 AV 瞬态重放、`desktop-biz-rq-01` 超时退出及实名截图、`desktop-c4-01` 剪贴板种子路径、回执可追溯明细）转入 T-07 报告；无 SD 增量，无 `.autoos/specs.json` 写入。
+
+### 2026-12-24 · stage: merge · PLAN-113 r1 · T-07 完成 · outcome: pass · next: T-08 受控清理与终账回执
+
+- **跨仓合入（`--ff-only`）**：`auto-launcher/main` → `49a4b79d847885bd7c4c06eb3012de47d827e548`；`auto-os-config/main` → `30ca3d95b20a93820271a9ab30817b476147df47`（脏 `auto-os-config-back/Cargo.lock` 与差异不相交，SHA-256 `a1b279c6873e0759245c72cb866bc622dd8e2c508827d6f64bb99d3aeedd934d` 保持不变）；`auto-os` 经干净临时工作树 `.wt/os-113-land` fast-forward 合入 `main`（不触碰脏 `spark-desktop-parity` 主检出）。
+- **冻结指针守卫**：`apps/auto-explorer` gitlink 保持 `0afd1d5b93d35a4d8c59ec5e8194425cd3862d15`，实测源 `73807229fa264ab7dd716a8212fb9543d1f07e24`（tree `7d3ba5c1a02163273057ecbefe93c50e91dc83dc`）单列记账；`docs/reports/plan-105-spark-ledger.json` 只读保持 `146 = 48 + 9 + 89`；无 `.autoos/specs.json` 写入。
+- **报告、台账与归档**：新增 [plan-113.md](../../reports/plan-113.md)（完整纳入两张 20 格表、首发 9 行 + 3 对照、来宾业务与实名截图、候选摘要与 4 条终审非阻断备注）；`docs/plans/DEBTS.md` `#os113-final` 标记 `closed`；本案移入 `docs/plans/archive/113-m35-spark-final-repairs-and-revalidation.md`（`status: archived`）；交接 `1420 T-04` 并同步 `auto-lang` 路线与执行表。
 
 
 ## 10. 待澄清事项
