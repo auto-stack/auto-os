@@ -150,7 +150,7 @@
       "path": "apps/auto-reader",
       "repo": "apps/auto-reader",
       "url": "https://github.com/auto-stack/auto-reader.git",
-      "commit": "970d04edc2a0a5d2a693f5365220899ef5e5b00d"
+      "commit": "7025a784e7cc379ad6ccc95713b1585af5055e77"
     },
     {
       "name": "auto-scape",
