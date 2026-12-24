@@ -1,0 +1,63 @@
+{
+  "passed": 8,
+  "total": 8,
+  "prep_s": 0.5352,
+  "cases": [
+    {
+      "id": "t02_desktop_autoui_hosting",
+      "ok": true,
+      "passed_with_time_gate": true,
+      "seconds": 1.6804,
+      "detail": "{'reader_ms': 1634.5, 'input_ms': 22.8, 'same_service_pid': True, 'unknown_rejected': True}"
+    },
+    {
+      "id": "t02_concurrent_cold_single",
+      "ok": true,
+      "passed_with_time_gate": true,
+      "seconds": 0.3105,
+      "detail": "{'pids': [28984], 'listener_pid': 28984, 'spawned_count': 1, 'cold_ms': 178.3}"
+    },
+    {
+      "id": "t02_kill_recover",
+      "ok": true,
+      "passed_with_time_gate": true,
+      "seconds": 0.4566,
+      "detail": "{'old_pid': 28984, 'new_pid': 26208, 'status': 'ok', 'recovery_ms': 136.2}"
+    },
+    {
+      "id": "t02_auth_forge_version",
+      "ok": true,
+      "passed_with_time_gate": true,
+      "seconds": 0.0901,
+      "detail": "{'valid': 'ok', 'no_cred_key_http': 400, 'empty_cred': 'unauthorized', 'wrong_cred': 'unauthorized', 'forged_principal_bound_to': 'auto-reader', 'unknown_caller': 'unauthorized', 'wrong_version': 'version_mismatch'}"
+    },
+    {
+      "id": "t02_scope_and_revoke",
+      "ok": true,
+      "passed_with_time_gate": true,
+      "seconds": 0.2816,
+      "detail": "{'en_only_zh': 'unauthorized', 'cap_only_lookup': 'unauthorized', 'live_revoke': 'unauthorized', 'live_restore': 'ok'}"
+    },
+    {
+      "id": "t02_wrong_instance_zero_delivery",
+      "ok": true,
+      "passed_with_time_gate": true,
+      "seconds": 0.8328,
+      "detail": "{'lookup_status': 'peer_unverified', 'open_status': 'peer_unverified', 'fake_lookup_posts': False, 'canary_leaked': False, 'occupant_alive_after': True, 'recovered_after': 'ok'}"
+    },
+    {
+      "id": "t02_bundle_and_offline",
+      "ok": true,
+      "passed_with_time_gate": true,
+      "seconds": 0.1563,
+      "detail": "{'bundle_ok': True, 'cap_versions': ['2026.11.02-39cfb96', '18.0.0+2026.12.24+0.1.0+2026.12.24'], 'item_res_ver': '18.0.0+2026.12.24+0.1.0+2026.12.24', 'non_loopback_conns': []}"
+    },
+    {
+      "id": "t02_semantics_and_isolation",
+      "ok": true,
+      "passed_with_time_gate": true,
+      "seconds": 0.1936,
+      "detail": "{'case_upper': 'ok', 'lemma_sample': 'a-bombs', 'lemma_ok': True, 'miss': 'not_found', 'u_blank': 'invalid_input', 'b512': 'not_found', 'b513': 'invalid_input', 'missing_src': 'source_unavailable', 'other_src': 'ok', 'restored': 'ok'}"
+    }
+  ]
+}

@@ -121,7 +121,7 @@
 | T-03 共享面板（6 例） | `t02-t03-verification.json` | 6/6 | MCP 控件/复制/Escape 焦点返还/挂起防过期/关窗不复活；冷面板准备 1.8678s | 全部 ≤10s |
 | T-04 TSF 原生契约（8 组） | `t04-native-verification.json` | 8/8 组 | `autoime_fixture` `failures=0`；单组最大 272.2ms；增量构建 2.766s；DLL SHA-256 与宿主同源 | 每组 ≤10s；用例体零编译 |
 | T-04 真实宿主（4 例） | `t04-host-verification.json` | 4/4 | WinFormsA 3.391s、WinFormsB 7.391s、NotepadA 4.5s、NotepadB 4.906s（每例含宿主启停/选区/断言/清理；外部面板阶段墙钟 `phase_wall_seconds` 最大 7.4302s） | 每例 ≤10s |
-| T-05 Reader（5 例，另含独立复跑） | `t05-reader-verification.json`、`t06-reader-repeat-verification.json` | 5/5 与 5/5 | 首轮单例 `0.417, 0.382, 2.095, 1.224, 0.562`s；复跑最大 2.1845s。沿用 Reader 代码未变的独立实测（`t05-reader-verification.json` 与 `t06-reader-repeat-verification.json` 两轮 5/5）；跨宿主 Reader 链路在新 broker 上另由 T-06 联合 3 组用例实测 | 每例 ≤10s；`test_body_compiles=false` |
+| T-05 Reader（5 例，另含两轮历史独立实测） | `t05-reader-verification.json`、`t05-reader-pre-lifecycle-fix-verification.json`、`t06-reader-repeat-verification.json` | 5/5 与 5/5 | 首轮单例 `0.348, 0.389, 1.835, 1.153, 0.479`s；复跑最大 2.1845s。在修复后 broker `63dff541c826…` 上经编译静默门控（脚本 `COMPILE_OCCUPIED` 检查通过）实测 5/5；另保留修复前同 Reader 代码两轮独立 5/5 证据（`t05-reader-pre-lifecycle-fix-verification.json`、`t06-reader-repeat-verification.json`） | 每例 ≤10s；`test_body_compiles=false` |
 | T-06 非 TSF 发布组合（8 例） | `t06-non-tsf-verification.json` | 8/8 | 并发冷启 142.83ms 单 PID（`spawned_count=1`）；杀后恢复 `ensure` [131.62, 126.69]ms、恢复查词 138.94ms；30 热查 `serve_ms` p50=30.0ms、p95=31.0ms（max 32.0ms） | 冷 ≤2000ms、热 p95 ≤250ms 均达标 |
 | T-06 跨宿主与重入联合（5 例） | `t06-joint-live-verification.json` | 5/5 | `bank` 1.629s、古文 1.6402s、生僻字+Escape 2.4597s、并发冷启 1.4567s、30 热查 5.3102s（同例耗时均为用例外墙钟 `seconds`）；30 热查 `serve_ms` p50=78.0ms、p95=137.1ms（max 199.0ms）且渲染树快照含末次词头与出处 | 每例 ≤10s；`serve_ms` p95 ≤250ms 达标 |
 
