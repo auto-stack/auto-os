@@ -1,0 +1,122 @@
+{
+  "suite": "verify_quick_lookup",
+  "delivery": "D:\\autostack\\plan-artifacts\\plan-087\\reader-build\\ql03-delivery.json",
+  "inputs_sha_verified": true,
+  "test_body_compiles": false,
+  "prep_seconds": 2.159,
+  "av_prep_seconds": 3.391,
+  "passed": 5,
+  "total": 5,
+  "all_passed_with_time_gate": true,
+  "cases": [
+    {
+      "id": "t05_endpoint_guards_zero_handoff",
+      "ok": true,
+      "body_ok": true,
+      "seconds": 0.3718,
+      "detail": "whitespace/req_id/oversize guards rejected with zero file or broker handoff"
+    },
+    {
+      "id": "t05_endpoint_open_matches_headless",
+      "ok": true,
+      "body_ok": true,
+      "seconds": 0.4158,
+      "detail": "ok view_seq advanced, items/version match headless /api/fp/v1/lookup (items=1)"
+    },
+    {
+      "id": "t05_vue_menu_bubble_shortcut",
+      "ok": true,
+      "body_ok": true,
+      "seconds": 2.3477,
+      "detail": "Vue menu lookup bank, single-char bubble 'a', Ctrl+Shift+L 学而时习之 all match headless"
+    },
+    {
+      "id": "t05_av_webview2_menu_shortcut_empty",
+      "ok": true,
+      "body_ok": true,
+      "seconds": 1.1103,
+      "detail": "AV WebView2 menu bank + Ctrl+Shift+L 学而时习之 + whitespace zero-request all pass (av_prep=3.391s)"
+    },
+    {
+      "id": "t05_notes_selection_capture_regression",
+      "ok": true,
+      "body_ok": true,
+      "seconds": 0.5226,
+      "detail": "real selection -> locator_select -> locator -> fp_note_capture -> Notes list verified"
+    }
+  ],
+  "delivery_name": "ql03",
+  "delivery_source_revision": "81d737188905710d6445bc21952708c63518090e",
+  "rebased_reader_commit": "81d737188905710d6445bc21952708c63518090e",
+  "ql03_build_timings_seconds": {
+    "copy_s": 0.257,
+    "gen_vue": 209.747617,
+    "cargo_metadata_offline": 1.977,
+    "cargo_dev": 28.272645,
+    "vite_dev": 14.308994,
+    "fixtures17_gen": 0.178
+  },
+  "occupancy_gate": {
+    "attempts": [
+      {
+        "attempt": 1,
+        "executed": false,
+        "cargo_rustc_remaining": 4,
+        "wait_s": 90.09
+      },
+      {
+        "attempt": 2,
+        "executed": false,
+        "cargo_rustc_remaining": 4,
+        "wait_s": 90.07
+      },
+      {
+        "attempt": 3,
+        "executed": false,
+        "cargo_rustc_remaining": 4,
+        "wait_s": 90.07
+      },
+      {
+        "attempt": 4,
+        "executed": false,
+        "cargo_rustc_remaining": 3,
+        "wait_s": 90.08
+      },
+      {
+        "attempt": 5,
+        "executed": false,
+        "cargo_rustc_remaining": 3,
+        "wait_s": 90.08
+      },
+      {
+        "attempt": 6,
+        "executed": false,
+        "cargo_rustc_remaining": 6,
+        "wait_s": 90.1
+      },
+      {
+        "attempt": 7,
+        "executed": false,
+        "cargo_rustc_remaining": 5,
+        "wait_s": 90.14
+      },
+      {
+        "attempt": 8,
+        "executed": false,
+        "cargo_rustc_remaining": 5,
+        "wait_s": 90.15
+      },
+      {
+        "attempt": 9,
+        "executed": true,
+        "rc": 0,
+        "occupied_refusal": false,
+        "passed": 5,
+        "total": 5,
+        "cargo_rustc_at_end": 0
+      }
+    ],
+    "total_wait_and_attempt_s": 773.46
+  },
+  "note": "Re-verified on Reader code rebased onto main (with READER-017 union) and rebuilt via explicit prepare_assisted_build.py ql03 pre-test stage; broker is fixed broker 63dff541…"
+}
