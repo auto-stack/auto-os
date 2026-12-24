@@ -158,7 +158,7 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 获准后才从 Spark `auto-os/main` 建 `~/autostack/.wt/os-113/auto-os`、`plan-113-dev`。跨仓依各仓纪律使用独立产品检出或专树，禁止占用桌面适配、Win Explorer、Config-020 在途工作区。材料按仓登记于 `~/autostack/plan-artifacts/plan-113/<repo>/<round>/`，Linux 用 L、来宾用 G。受控清理前核路径、链接、进程和挂载。各步记录在 §9。
 
 - [x] T-01 · work · OS 负责人按 §5.1 和 `scripts/spark_windows/scenes.json` 核选版、锁、工具及原始失败，锁定 Explorer，向 1420 提供候选表。V-01，AC-01。
-- [ ] T-02 · work · 接 T-01。Launcher 负责人修 `src/front/app.at` 的 AV 检查与实际启动接线，补 `tests/verify_spark_launcher.py` 回归。V-02，AC-02。
+- [x] T-02 · work · 接 T-01。Launcher 负责人修 `src/front/app.at` 的 AV 检查与实际启动接线，补 `tests/verify_spark_launcher.py` 回归。V-02，AC-02。
 - [x] T-03 · work · 接 T-01。Config 负责人修 `tests/verify_spark_settings.py`，OS 负责人补 `scripts/spark_windows/scenes.json`、`scripts/verify_spark_windows.py` 及对应测试。V-03，AC-03。
 - [ ] T-04 · work · 接 T-01。来宾负责人按 §5.2 和 V-04 补真实交互驱动，在隔离来宾重验 Notes 与冻结版 Explorer。V-04，AC-04。
 - [ ] T-05 · work · T-02～04 汇合。OS 负责人核两张表、原 9 行和所有换版差异，按需重放 A/B 最终件，提交候选与未决清单。V-01～05，AC-01～04。
@@ -189,6 +189,14 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 - **Config 五模式全过（私有 Xvfb `:154`）**：`backend-only` `rc=0`（`0.737s`）；`av-independent`（行 139）`rc=0`（`139.200s`，保留缺库交互拒绝 `error: engine unavailable`/无子进程/恢复）；`av-rq`（行 141）`rc=0`（`172.927s`）；`a2r-independent`（行 143）`rc=0`（`59.845s`, `elapsed_ms=53436.5`）；`a2r-rq`（行 145）`rc=0`（`100.068s`, `elapsed_ms=93841.4`）。两个 A2R 正例剥离 `AUTOTERM_ENGINE_DLL`，实测映射精确密封路径与摘要 `fb677c8b6df6…`，5 项侧车负控（`missing`/`tampered`/`wrong_arch`/`forged_manifest`/`env_override`）均在隔离副件拒绝且 `spawned_child=false`。
 - **首败修复留痕**：首跑 `run_a2r_sidecar_negative_controls` 写密封只读副件 `so2` 报 `PermissionError`；修复为复制副件后补用户写权限再篡改/清理，原件摘要未变。
 - **V-03 扩展对照（`--package-target spark-arm64-dev`）**：`auto-term` 合法通过，`missing`/`tampered`/`env_override` 均 `rc=1` 拒绝；`015-notes` 无侧车合法通过，伪造 `native_libs` 副件 `rc=1` 拒绝。
+
+### 2026-12-24 · stage: work · PLAN-113 r1 · T-02 完成 · outcome: pass · next: T-04 来宾制备与真实交互
+
+- **提交**：`auto-launcher` `plan-113-dev@49a4b79d847885bd7c4c06eb30817b47d827e548`。
+- **修复**：`src/front/app.at` 在 `process.spawn`（已安装入口）外包 `if Env.track() == "vm"`，保持 A2R 安装态路径与失败反馈、隔离 AV 前端检查；同时 `.Open` 清空 `.q = ""`、`.SetQ` 增加 `if .visible != "1" { return }`，修复 `av-rq` 隐藏态迟到按键残留（`p2_before.png` `"m"`）。`tests/verify_spark_launcher.py` 新增 `test_v05_installed_launch_contract` 并在 `av-rq` 使用 `char_delay=0.18, enter_delay=0.5` 及 Phase 2/3 `wait_for_palette_open`。
+- **基线首败复现（`ca9de3b`）**：行 72（`av-independent`）与行 75（`av-rq`）均 `rc=1` 报 `source.undefined: app::app:1861:20: no local named 'process' in scope`。
+- **修复后全量实测（`--mode all` `292.694s` + `--mode negative-controls` `21.537s`，全部 `rc=0`）**：`av-independent`（行 72）`39854.5ms`、`av-rq`（行 75）`49661.8ms`、`a2r-independent`（行 77）`56363.2ms`、`a2r-rq`（行 79）`57745.0ms`（ELF `18d38e3612e9a3061c35d7b078b6846119dfc11fe4faf40ece8e90bf11ee2914`，`source_sha256=d14974168397…`），以及 `v01`、`v03`、`v04_negatives`、`v05_installed` 与独立 `negative-controls` 全通过。
+- **首败留痕**：首跑 `task-285` 并发下 `v01` case 6 瞬态失败、`task-301`/`task-386` 中 `av-rq` Phase 2 因残留 `"m"` 与 debug AV+RQ 往返丢字符（`"mcnfg"`）失败，均已按根因修复并通过；`test_v05_installed_launch_contract` 修正 `_X11Input` → `X11InputDriver` 拼写。
 
 ## 10. 待澄清事项
 
