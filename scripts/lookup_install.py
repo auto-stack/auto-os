@@ -168,6 +168,12 @@ def write_manifest_root(install_root: Path, manifest_entry: dict, install_root_d
         "AUTO_LOOKUP_DATA": fwd(Path(install_root_data["data_dir"])),
         "AUTO_LOOKUP_FP_POLICY": fwd(Path(install_root_data["policy_path"])),
     }
+    if "host" in dm and "consumer_credentials" in dm["host"]:
+        pol_fwd = fwd(Path(install_root_data["policy_path"]))
+        for cid in dm["host"]["consumer_credentials"]:
+            cc = dict(dm["host"]["consumer_credentials"][cid])
+            cc["path"] = pol_fwd
+            dm["host"]["consumer_credentials"][cid] = cc
     entry["daemon"] = dm
     mf = worktree_manifest
     doc = json.loads(mf.read_text(encoding="utf-8")) if mf.is_file() else {"apps": []}

@@ -147,7 +147,7 @@ fn panel_host_alive(inst: &Install) -> Option<(u16, String, u32)> {
         return None;
     }
     let body = jsonmini::encode(&jsonmini::obj(vec![("token", jsonmini::js(&token))]));
-    let (code, resp) = http::request("POST", port as u16, "/health", Some(&body), 500, 8192).ok()?;
+    let (code, resp) = http::request("POST", port as u16, "/health", Some(&body), 1500, 8192).ok()?;
     if code != 200 {
         return None;
     }
@@ -198,16 +198,14 @@ fn ensure_panel_host(inst: &Install, mcp_port: u16) -> Result<(u16, String, u32,
     #[cfg(windows)]
     cmd.creation_flags(0x00000008 | 0x00000200 | 0x08000000);
     let child = cmd.spawn().map_err(|e| format!("spawn panel-host: {e}"))?;
-    let spawned_pid = child.id();
+    let _spawned_pid = child.id();
     drop(child);
 
     let ready_deadline = Instant::now() + Duration::from_secs(25);
     while Instant::now() < ready_deadline {
         if let Some((p, t, pid)) = panel_host_alive(inst) {
-            if pid == spawned_pid {
-                drop(lock);
-                return Ok((p, t, pid, false));
-            }
+            drop(lock);
+            return Ok((p, t, pid, false));
         }
 
         std::thread::sleep(Duration::from_millis(40));
@@ -400,14 +398,27 @@ fn run() -> Result<(), i32> {
             if install::policy_cred_for(&inst, &caller, "lookup").is_none() {
                 emit_and_exit(&jsonmini::obj(vec![("ok", J::Bool(false)), ("status", jsonmini::js("unauthorized")), ("items", J::Arr(Vec::new()))]), 3);
             }
-            let outcome = match install::ensure_service(&inst) {
-                Ok(o) => o,
-                Err(e) => {
-                    let st = peer_fail_status(&e);
-                    emit_and_exit(
-                        &jsonmini::obj(vec![("ok", J::Bool(false)), ("status", jsonmini::js(st)), ("detail", jsonmini::js(&e)), ("items", J::Arr(Vec::new()))]),
-                        3,
-                    );
+            let pre_ms = {
+                let t_pre = Instant::now();
+                match install::verify_peer_identity(&inst) {
+                    Ok(_) => t_pre.elapsed().as_millis() as u64,
+                    Err(e) if e == "no_listener" => match install::ensure_service(&inst) {
+                        Ok(_) => t_pre.elapsed().as_millis() as u64,
+                        Err(e2) => {
+                            let st = peer_fail_status(&e2);
+                            emit_and_exit(
+                                &jsonmini::obj(vec![("ok", J::Bool(false)), ("status", jsonmini::js(st)), ("detail", jsonmini::js(&e2)), ("items", J::Arr(Vec::new()))]),
+                                3,
+                            );
+                        }
+                    },
+                    Err(e) => {
+                        let st = peer_fail_status(&e);
+                        emit_and_exit(
+                            &jsonmini::obj(vec![("ok", J::Bool(false)), ("status", jsonmini::js(st)), ("detail", jsonmini::js(&e)), ("items", J::Arr(Vec::new()))]),
+                            3,
+                        );
+                    }
                 }
             };
             let mcp_port = args.get("mcp-port").and_then(|s| s.parse::<u16>().ok()).unwrap_or(inst.panel_mcp_port);
@@ -443,8 +454,7 @@ fn run() -> Result<(), i32> {
                     ("intent_seq", J::Num(rj.i("intent_seq") as f64)),
                     ("panel_pid", J::Num(panel_pid as f64)),
                     ("reused_panel", J::Bool(reused)),
-                    ("service_pid", J::Num(outcome.identity.pid as f64)),
-                    ("ensure_ms", J::Num(outcome.ensure_ms as f64)),
+                    ("pre_peer_ms", J::Num(pre_ms as f64)),
                     ("origin_hwnd", J::Str(origin_hwnd.to_string())),
                 ]),
                 0,
@@ -454,7 +464,7 @@ fn run() -> Result<(), i32> {
             None => emit_and_exit(&jsonmini::obj(vec![("ok", J::Bool(false)), ("running", J::Bool(false))]), 1),
             Some((port, token, _pid)) => {
                 let body = jsonmini::encode(&jsonmini::obj(vec![("token", jsonmini::js(&token))]));
-                match http::request("POST", port, "/state", Some(&body), 3000, 4 * 1024 * 1024) {
+                match http::request("POST", port, "/observe", Some(&body), 3000, 4 * 1024 * 1024) {
                     Ok((code, resp)) if code == 200 => {
                         let mut j = jsonmini::parse(resp.trim()).unwrap_or(J::Null);
                         if let J::Obj(ref mut m) = j {

@@ -510,8 +510,9 @@ pub fn set_clipboard_text(text: &str, owner: HWND) -> Result<(), String> {
     let wide_text: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
     unsafe {
         let mut opened = false;
+        let _ = owner;
         for _ in 0..15 {
-            if OpenClipboard(owner) != 0 {
+            if OpenClipboard(0) != 0 {
                 opened = true;
                 break;
             }

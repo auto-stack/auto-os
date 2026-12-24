@@ -80,7 +80,7 @@ fn exe_hash_cache() -> &'static Mutex<HashMap<(u32, u64), (u64, String)>> {
     C.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-pub fn verify_peer(inst: &Install, http_timeout_ms: u64) -> Result<PeerIdentity, String> {
+pub fn verify_peer_identity(inst: &Install) -> Result<PeerIdentity, String> {
     let (loop_pids, wild_pids) = win32::listener_pids_on_port(inst.port);
     if !wild_pids.is_empty() {
         return Err(format!("wildcard_conflict:{:?}", wild_pids));
@@ -112,6 +112,12 @@ pub fn verify_peer(inst: &Install, http_timeout_ms: u64) -> Result<PeerIdentity,
     if exe_sha.to_ascii_lowercase() != inst.service_sha256 {
         return Err("exe_sha256_mismatch".into());
     }
+    Ok(PeerIdentity { pid, creation_time: pi.creation_time, image_path: pi.image_path })
+}
+
+pub fn verify_peer(inst: &Install, http_timeout_ms: u64) -> Result<PeerIdentity, String> {
+    let id0 = verify_peer_identity(inst)?;
+    let pid = id0.pid;
     let (code, body) = http::get_health(inst.port, http_timeout_ms).map_err(|e| format!("health_failed:{e}"))?;
     if code != 200 || body.s("status") != "ok" || body.s("interface") != INTERFACE_VERSION {
         return Err("health_interface_mismatch".into());
@@ -124,9 +130,9 @@ pub fn verify_peer(inst: &Install, http_timeout_ms: u64) -> Result<PeerIdentity,
         return Err("process_exited".into());
     }
     Ok(PeerIdentity {
-        pid,
-        creation_time: pi.creation_time,
-        image_path: pi.image_path,
+        pid: id0.pid,
+        creation_time: id0.creation_time,
+        image_path: id0.image_path,
     })
 }
 

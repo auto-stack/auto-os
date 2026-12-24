@@ -352,6 +352,19 @@ fn handle_control(sh: &Arc<Shared>, stream: &mut TcpStream) {
             ]));
             let _ = http::write_control_response(stream, 200, &resp);
         }
+        "/observe" => {
+            if !control_auth(sh, body) {
+                let _ = http::write_control_response(stream, 403, "{\"ok\":false}");
+                return;
+            }
+            let hwnd = sh.window_hwnd.load(Ordering::Relaxed);
+            let snap = {
+                let g = sh.state.lock().unwrap();
+                g.snapshot(hwnd)
+            };
+            let resp = jsonmini::encode(&snap);
+            let _ = http::write_control_response(stream, 200, &resp);
+        }
         "/state" => {
             if !control_auth(sh, body) {
                 let _ = http::write_control_response(stream, 403, "{\"ok\":false}");
@@ -599,15 +612,12 @@ fn focus_panel_window(sh: &Shared) {
 pub fn run_panel_host(install_path: &Path) -> Result<(), String> {
     let inst = Install::load(install_path)?;
     std::fs::create_dir_all(&inst.state_dir).map_err(|e| e.to_string())?;
-    let lock_deadline = Instant::now() + Duration::from_secs(20);
-    let _lifetime_lock = loop {
-        if let Some(l) = win32::ExclusiveLock::try_acquire(&inst.state_dir.join("panel-host.lifetime.lock")) {
-            break l;
+    let _lifetime_lock = match win32::ExclusiveLock::try_acquire(&inst.state_dir.join("panel-host.lifetime.lock")) {
+        Some(l) => l,
+        None => {
+            println!("panel-host duplicate instance refused");
+            return Ok(());
         }
-        if Instant::now() > lock_deadline {
-            return Err("panel_host_lifetime_lock_timeout".into());
-        }
-        std::thread::sleep(Duration::from_millis(50));
     };
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("bind control port: {e}"))?;
     let ctl_port = listener.local_addr().map_err(|e| e.to_string())?.port();
@@ -752,9 +762,12 @@ pub fn run_panel_host(install_path: &Path) -> Result<(), String> {
         }
         match listener.accept() {
             Ok((mut stream, _)) => {
-                handle_control(&shared, &mut stream);
-                use std::io::Write;
-                let _ = stream.flush();
+                let sh_conn = Arc::clone(&shared);
+                std::thread::spawn(move || {
+                    handle_control(&sh_conn, &mut stream);
+                    use std::io::Write;
+                    let _ = stream.flush();
+                });
             }
             Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                 std::thread::sleep(Duration::from_millis(15));

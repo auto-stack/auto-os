@@ -7,7 +7,7 @@ created_at: 2026-12-01
 updated_at: 2026-12-24
 plan_revision: 2
 depends_on: ["auto-lookup/PLAN-001"]
-current_step: 1
+current_step: 3
 total_steps: 8
 supersedes_spec_components: []
 new_spec_components: [docs/specs/communication/quick-lookup-featurepack.md]
@@ -128,9 +128,9 @@ AutoInput TSF / Reader / 知识库 / 其他应用
 
 - [x] T-01 验证真实入口与独立托管
   - owner_stage: work。消费 AutoLookup PLAN-001 交付的稳定发布件。用 Windows TSF 与 Reader 选区桥接通最小真实查词样本，记录启动及对端核验、焦点、键冲突、Reader 双轨与现有 Notes 合用情况。冻结装配与复验命令、接口样例和端到端时间预算。证据存入 `docs/plans/evidence/087/`（新）。对应 AC-01、AC-03、AC-05、AC-06。
-- [ ] T-02 装配共享快查服务
+- [x] T-02 装配共享快查服务
   - owner_stage: work。依赖 T-01。注册固定发布件及数据摘要，接通发现、健康验证、按需启动和按应用授权，验证无 UI 调用入口。对应 AC-02、AC-03、AC-05、AC-06。
-- [ ] T-03 接线共享面板启动入口
+- [x] T-03 接线共享面板启动入口
   - owner_stage: work。依赖 T-01 与 T-02。接通 AutoLookup 共享面板的系统打开路径，验证跨进程意图、焦点返回、关闭及迟到结果。对应 AC-01、AC-04。
 - [ ] T-04 接通 Windows AutoInput
   - owner_stage: work。依赖 T-03。接入真实快捷键、只读选区和受限字段规则，从独立 Windows 发行包走查 TSF 输入、快查和焦点返还。扩展现有宿主验证。对应 AC-01、AC-03、AC-04。
@@ -155,3 +155,4 @@ AutoInput TSF / Reader / 知识库 / 其他应用
 - 知识库首个来源、网页搜索服务、AutoAI 独立 Windows 授权和词典独立发行方式，在对应阶段根据真实集成证据确定。
 
 - stage: work (T-01 phase progress) · PLAN-087 r2 · outcome: T-01 pass / Plan executing · next: T-02 装配共享快查服务 · worktree: `D:/autostack/.wt/os-087/auto-os` (`codex/plan-087-dev`) · upstream AutoLookup `dd30e84` 发布包 SHA-256 全核对。已冻结 `Ctrl+Shift+L`、正式 `quick-lookup.fpack/1` 字段/状态闭集、独立安装 `install.json` + HKCU `Software\AutoOS\QuickLookup` 发现序、`peer_unverified` 零文本递送对端核验协议、`lookupfp` 原生 AV 共享面板宿主与焦点/代次门禁。工具链 `auto.exe run -r vm` 实测 rc=2 `ace.ui/vm-retired`，Reader 第二轨映射为 `-r av`（官方替代轨）并保留退役证据。性能预算按实测冻结：冷服务 ensure ≤2000ms（实测 227ms）、热查 `serve_ms` p95 ≤250ms（30 样本实测 p95=93ms）、面板窗口冷开 ≤10s。详见 [T-01 冻结记录](evidence/087/t01-decisions.md) 与 [实测摘要](evidence/087/t01-measurements.json)。
+- stage: work (T-02/T-03 phase progress) · PLAN-087 r2 · outcome: T-02 pass / T-03 pass / Plan executing · next: T-04 AutoInput TSF 接入 · worktree `D:/autostack/.wt/os-087/auto-os`（提交随本回执）。`apps.manifest` 新增 `auto-lookup` daemon（`quick-lookup.fpack/1`、`strict_identity: true`、`consumer_credentials` 按 `auto-input`/`018-book-reader` 分凭据）；`lookup_install.py` 自包含安装与策略签发；`ql-broker`（零外部 crate 原生 Rust）实现发现、严格对端身份（监听 PID/创建时刻/映像路径/exe+数据 SHA-256/health）核验后才递送文本、跨进程锁单实例、按调用方 principal 从 policy 实时取凭据、panel-host 终身锁单实例与线程级非阻塞控制服务；面板挂载原样 `FpLookupPanel`（验证无 junction），焦点返还与代次防过期实测通过。验证入口：`scripts/tests/verify_quick_lookup_host.py`（8/8，单例 0.178–1.247s）与 `scripts/tests/verify_quick_lookup_panel.py`（6/6，单例 0.618–3.313s），预构建驱动由 `scripts/build_lookup_autoui_driver.py` 显式预构建。汇总见 [t02-t03-verification.json](evidence/087/t02-t03-verification.json)。
