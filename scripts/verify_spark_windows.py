@@ -362,7 +362,7 @@ def package(args):
     seal_in_progress.update(record=record, out=out, entry=args.entry, step="sidecar" if sidecar else "emit")
     t0 = time.monotonic()
     if sidecar:
-        sidecar_meta, sidecar_image = build_sidecar_lib(args, scene, sidecar)
+        sidecar_meta, sidecar_image = build_sidecar_lib(args, scene, sidecar, sources)
         record["sidecar"] = sidecar_meta
         native_lib_args = ["--native-lib", f"{sidecar['install']}={sidecar_image}"]
     seal_in_progress["step"] = "emit"
@@ -435,18 +435,27 @@ def package(args):
     return 0
 
 
-def build_sidecar_lib(args, scene, sidecar):
-    """Build the product's native library from the same adopted source before emit/finalize."""
-    source = Path(args.sources).resolve() / scene["dir"]
+def build_sidecar_lib(args, scene, sidecar, sources=None):
+    """Build the native sidecar library from its explicit adopted source repo before emit/finalize."""
+    source_repo = sidecar.get("source_repo") or scene["dir"]
+    sidecar_pac = sidecar.get("pac", scene.get("pac", "") if source_repo == scene["dir"] else "")
+    if sources is not None:
+        sidecar_identity = source_identity(sources, source_repo, sidecar_pac)
+        source = Path(sources[source_repo]["path"]).resolve()
+    else:
+        sidecar_identity = {"repo": source_repo, "commit": None}
+        source = Path(args.sources).resolve() / source_repo
+    require(source.is_dir(), f"sidecar source directory missing: {source}")
     target_dir = Path(args.out).resolve() / "work" / ("target-" + sidecar["crate"])
     env = dict(os.environ, CARGO_TARGET_DIR=str(target_dir), CARGO_INCREMENTAL="0")
     built = run(["cargo", "build", "--locked", "--offline", "-p", sidecar["crate"]], cwd=source, env=env)
     require(built["rc"] == 0, f"sidecar build failed: {built['stderr_tail'][-1500:]}")
     image = target_dir / "debug" / Path(sidecar["artifact"]).name
-    require(image.is_file(), f"sidecar artifact missing: {image}")
+    require(image.is_file() and not image.is_symlink(), f"sidecar artifact missing: {image}")
     header = elf(image)
     require(header and header["machine"] == AArch64, "sidecar library is not an aarch64 ELF")
-    meta = {"crate": sidecar["crate"], "install": sidecar["install"], "sha256": file_sha(image),
+    meta = {"source_repo": source_repo, "source_commit": sidecar_identity["commit"],
+            "crate": sidecar["crate"], "install": sidecar["install"], "sha256": file_sha(image),
             "machine": header["machine"], "mode": oct(image.stat().st_mode & 0o777),
             "build": {key: built[key] for key in ("argv", "rc", "elapsed_ms")}}
     return meta, image

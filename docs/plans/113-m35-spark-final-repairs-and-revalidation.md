@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-113
-status: drafting
+status: executing
 feature_name: "M3.5 · Spark 首发应用最终修复与 ARM64 复验"
 author: [Codex]
 created_at: 2026-12-24
@@ -157,9 +157,9 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 
 获准后才从 Spark `auto-os/main` 建 `~/autostack/.wt/os-113/auto-os`、`plan-113-dev`。跨仓依各仓纪律使用独立产品检出或专树，禁止占用桌面适配、Win Explorer、Config-020 在途工作区。材料按仓登记于 `~/autostack/plan-artifacts/plan-113/<repo>/<round>/`，Linux 用 L、来宾用 G。受控清理前核路径、链接、进程和挂载。各步记录在 §9。
 
-- [ ] T-01 · work · OS 负责人按 §5.1 和 `scripts/spark_windows/scenes.json` 核选版、锁、工具及原始失败，锁定 Explorer，向 1420 提供候选表。V-01，AC-01。
+- [x] T-01 · work · OS 负责人按 §5.1 和 `scripts/spark_windows/scenes.json` 核选版、锁、工具及原始失败，锁定 Explorer，向 1420 提供候选表。V-01，AC-01。
 - [ ] T-02 · work · 接 T-01。Launcher 负责人修 `src/front/app.at` 的 AV 检查与实际启动接线，补 `tests/verify_spark_launcher.py` 回归。V-02，AC-02。
-- [ ] T-03 · work · 接 T-01。Config 负责人修 `tests/verify_spark_settings.py`，OS 负责人补 `scripts/spark_windows/scenes.json`、`scripts/verify_spark_windows.py` 及对应测试。V-03，AC-03。
+- [x] T-03 · work · 接 T-01。Config 负责人修 `tests/verify_spark_settings.py`，OS 负责人补 `scripts/spark_windows/scenes.json`、`scripts/verify_spark_windows.py` 及对应测试。V-03，AC-03。
 - [ ] T-04 · work · 接 T-01。来宾负责人按 §5.2 和 V-04 补真实交互驱动，在隔离来宾重验 Notes 与冻结版 Explorer。V-04，AC-04。
 - [ ] T-05 · work · T-02～04 汇合。OS 负责人核两张表、原 9 行和所有换版差异，按需重放 A/B 最终件，提交候选与未决清单。V-01～05，AC-01～04。
 - [ ] T-06 · review · 接 T-05。独立复核源树、真实加载、子项、负控、恢复、排除及遗漏，记录受影响组选择与规范影响。V-01～05，AC-05。
@@ -171,6 +171,24 @@ python3 -B scripts/prepare_arm64_guest.py --out "$F" --app-bundle-manifest "$MAN
 2026-12-24 · stage: new · PLAN-113 r1 · outcome: pass（仅规划静态核对） · next: work（待用户授权 T-01）。
 
 取号提交 `auto-os@adc344f`。以首次填完整的 r1 §1～8 为待实施基线。已核对来源、入口、版本映射和分工。尚未建实施树、改产品、制作候选或执行任何验收。所有历史结果属于来源计划。
+
+### 2026-12-24 · stage: work · PLAN-113 r1 · T-01 完成 · outcome: pass · next: T-02 / T-03 / T-04 并行
+
+- **隔离专树与登记（0 符号链接）**：`/home/zpm/autostack/.wt/os-113/{auto-os,auto-launcher,auto-os-config}`，分支 `plan-113-dev`，基线分别为 `auto-os/main@12e64890354a`、`auto-launcher/main@ca9de3b285b4`、`auto-os-config/main@ebdc161c348c`。脏主检出（`auto-os`/`auto-ui` `spark-desktop-parity`、`auto-os-config` `Cargo.lock` +47 行、`auto-lang` `Cargo.lock`）未触碰。材料登记于 `plan-artifacts/.retention/policy.json`，目录 `R=/home/zpm/autostack/plan-artifacts/plan-113`（`L` 与 `0700 G` 分离）。
+- **冻结 Explorer 与 V-01 复建**：`73807229fa264ab7dd716a8212fb9543d1f07e24^{tree} == 7d3ba5c1a02163273057ecbefe93c50e91dc83dc`。隔离副本 `L/explorer-reconstruct` 自 `02d8886b3f6b` 应用 `43ec914d56e2..0afd1d5b93d3` 二进制补丁（`36435 B`, SHA-256 `fd8a5beec17207bca6eef2581f6bb29b14cb8944f0399d299911f471ccccfe0e`），`write-tree` 精确匹配 `7d3ba5c1a02163273057ecbefe93c50e91dc83dc`。
+- **组合差额与候选表（`L/candidate-manifest.json`）**：`bed56a4` 中 `apps/auto-explorer` 为 `0afd1d5`（含 `b704293` 前端差异，本期不采用）；`apps/auto-launcher` 为 `7d20c1e`（落后独立仓 `ca9de3b` 23 提交）；`apps/auto-os-config` 为 `1afc719`（落后独立仓 `ebdc161` 25 提交）；`auto-notes@4e3d47e`、`auto-term@65a115a` 同版。已按 `verify_spark_windows.py prepare` 导出 7 仓至 `L/sources`（含 `auto-get@0b49579e97f08d701b21f1f3b40519bd17c5209c`）。
+- **V-01 负控（`L/v01-negatives.json`）**：混入 `0afd1d5`（`app.at` SHA 失配）、省略兄弟仓 `auto-get`、仅替换清单（字节失配）、错包缺 `pac.at` 4/4 检出并拒绝。
+- **干净 debug 工具（`L/tools`，`--features linux-x11`，`149.506s`，全部 `ELF64 AArch64`）**：`auto` `64277fd3d92e…`（注：`--offline` 下 `auto-man/Cargo.lock` 自 `34462364…` 更新至 `f744720a…`）、`auto-ui-tool` `ccf49e7cf1a9…`、`emit-aunix-a2r-app` `e8752297dd4f…`（`auto-ui/Cargo.lock` 未变 `517efa18…`）。
+
+### 2026-12-24 · stage: work · PLAN-113 r1 · T-03 完成 · outcome: pass · next: T-02 收口 & T-04
+
+- **提交**：`auto-os-config` `plan-113-dev@30ca3d95b20a93820271a9ab30817b476147df47`；`auto-os` 随本步提交 `scripts/spark_windows/scenes.json`、`scripts/verify_spark_windows.py`、`scripts/tests/test_verify_spark_windows.py`。
+- **随包侧车与打包**：`scenes.json` 为 `auto-term.a2r` 与 `os-config.a2r` 显式声明 `source_repo: "auto-term"`、`pac: "app"`、`lib/libautoterm_core.so`；`os-config`（`elf=76baf89ff5c8…`, `src=fd847522455b…`）与 `auto-term`（`elf=9ec0ea028214…`, `src=b2327e17e94d…`）均密封同一 `auto-term@65a115a994ef` 的 `libautoterm_core.so`（`fb677c8b6df66c097c539902e9c698889fd7619b0ad2916dcc1ec06bdaea7be7`）。
+- **单测（全 ≤ 10.000s）**：`test_verify_spark_windows.py` 17/17 OK（`18.928s`，新增 4 项侧车用例各 `0.0003s–0.0008s`）；`test_verify_spark_settings.py` 10/10 OK（总 `0.000s`，单用例 `0.000008s–0.000096s`）。
+- **基线首败复现（`ebdc161`）**：原脚本与直接带 `AUTOTERM_ENGINE_DLL` 启动均 `rc=1` 报 `[package-verify] rejecting AUTOTERM_ENGINE_DLL override in packaged mode`。
+- **Config 五模式全过（私有 Xvfb `:154`）**：`backend-only` `rc=0`（`0.737s`）；`av-independent`（行 139）`rc=0`（`139.200s`，保留缺库交互拒绝 `error: engine unavailable`/无子进程/恢复）；`av-rq`（行 141）`rc=0`（`172.927s`）；`a2r-independent`（行 143）`rc=0`（`59.845s`, `elapsed_ms=53436.5`）；`a2r-rq`（行 145）`rc=0`（`100.068s`, `elapsed_ms=93841.4`）。两个 A2R 正例剥离 `AUTOTERM_ENGINE_DLL`，实测映射精确密封路径与摘要 `fb677c8b6df6…`，5 项侧车负控（`missing`/`tampered`/`wrong_arch`/`forged_manifest`/`env_override`）均在隔离副件拒绝且 `spawned_child=false`。
+- **首败修复留痕**：首跑 `run_a2r_sidecar_negative_controls` 写密封只读副件 `so2` 报 `PermissionError`；修复为复制副件后补用户写权限再篡改/清理，原件摘要未变。
+- **V-03 扩展对照（`--package-target spark-arm64-dev`）**：`auto-term` 合法通过，`missing`/`tampered`/`env_override` 均 `rc=1` 拒绝；`015-notes` 无侧车合法通过，伪造 `native_libs` 副件 `rc=1` 拒绝。
 
 ## 10. 待澄清事项
 

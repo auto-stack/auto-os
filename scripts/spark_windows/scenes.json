@@ -38,6 +38,8 @@
       "crate_layout": "app/rust-workspace/autoterm",
       "crate_needs": ["crates/autoterm-config"],
       "sidecar_lib": {
+        "source_repo": "auto-term",
+        "pac": "app",
         "crate": "autoterm-core",
         "artifact": "target/debug/libautoterm_core.so",
         "install": "lib/libautoterm_core.so"
@@ -63,7 +65,14 @@
       "cwd": "auto-os-config/auto"
     },
     "a2r": {
-      "project": "auto-os-config/auto"
+      "project": "auto-os-config/auto",
+      "sidecar_lib": {
+        "source_repo": "auto-term",
+        "pac": "app",
+        "crate": "autoterm-core",
+        "artifact": "target/debug/libautoterm_core.so",
+        "install": "lib/libautoterm_core.so"
+      }
     },
     "pac": "auto"
   }

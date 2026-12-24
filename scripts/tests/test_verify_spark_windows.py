@@ -241,6 +241,104 @@ class Prepare(unittest.TestCase):
         self.assertIn("launcher-two", (out / "auto-launcher" / "pac.at").read_text())
 
 
+class SidecarPackaging(unittest.TestCase):
+    def setUp(self):
+        self._t0 = time.monotonic()
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.work = Path(temp.name)
+        self.out = self.work / "out"
+        self.sources_dir = self.work / "sources"
+        self.term_dir = self.sources_dir / "auto-term"
+        self.cfg_dir = self.sources_dir / "auto-os-config" / "auto"
+        write(self.term_dir / "app" / "pac.at", 'name: "auto-term"\n')
+        write(self.cfg_dir / "pac.at", 'name: "os-config"\n')
+        self.sources = {
+            "auto-term": {"repo": "auto-term", "commit": COMMIT, "path": str(self.term_dir)},
+            "auto-os-config": {"repo": "auto-os-config", "commit": "b" * 40, "path": str(self.cfg_dir.parent)},
+        }
+        self.orig_run = spark.run
+        self.orig_elf = spark.elf
+        self.addCleanup(self.restore)
+
+    def tearDown(self):
+        elapsed = time.monotonic() - self._t0
+        self.assertLessEqual(elapsed, 10.0, f"case exceeded 10s gate: {elapsed:.3f}s")
+
+    def restore(self):
+        spark.run = self.orig_run
+        spark.elf = self.orig_elf
+
+    def test_os_config_scene_declares_auto_term_sidecar(self):
+        scene = spark.load_scene("os-config")
+        sc = scene["a2r"]["sidecar_lib"]
+        self.assertEqual(sc["source_repo"], "auto-term")
+        self.assertEqual(sc["crate"], "autoterm-core")
+        self.assertEqual(sc["install"], "lib/libautoterm_core.so")
+        # Non-sidecar app control must not carry sidecar_lib
+        notes = spark.load_scene("015-notes")
+        self.assertNotIn("sidecar_lib", notes["a2r"])
+
+    def test_cross_repo_sidecar_builds_from_explicit_source_repo(self):
+        captured = {}
+        sidecar = spark.load_scene("os-config")["a2r"]["sidecar_lib"]
+        target_so = self.out / "work" / "target-autoterm-core" / "debug" / "libautoterm_core.so"
+
+        def fake_run(argv, cwd=None, env=None, full=False):
+            captured["argv"] = argv
+            captured["cwd"] = Path(cwd)
+            write(target_so, b"\x7fELF-fake-aarch64-so")
+            return {"argv": argv, "rc": 0, "elapsed_ms": 1, "stdout_tail": "", "stderr_tail": ""}
+
+        spark.run = fake_run
+        spark.elf = lambda path: {"machine": spark.AArch64}
+        args = type("Args", (), {"sources": self.sources_dir, "out": self.out})()
+        meta, image = spark.build_sidecar_lib(args, spark.load_scene("os-config"), sidecar, self.sources)
+        self.assertEqual(captured["cwd"].resolve(), self.term_dir.resolve())
+        self.assertEqual(meta["source_repo"], "auto-term")
+        self.assertEqual(meta["source_commit"], COMMIT)
+        self.assertEqual(image, target_so)
+        self.assertEqual(meta["sha256"], hashlib.sha256(b"\x7fELF-fake-aarch64-so").hexdigest())
+
+    def test_sidecar_rejects_missing_source_repo_and_wrong_arch(self):
+        sidecar = spark.load_scene("os-config")["a2r"]["sidecar_lib"]
+        args = type("Args", (), {"sources": self.sources_dir, "out": self.out})()
+        only_cfg = {"auto-os-config": self.sources["auto-os-config"]}
+        with self.assertRaisesRegex(ValueError, "source auto-term is not exported"):
+            spark.build_sidecar_lib(args, spark.load_scene("os-config"), sidecar, only_cfg)
+
+        target_so = self.out / "work" / "target-autoterm-core" / "debug" / "libautoterm_core.so"
+        spark.run = lambda argv, cwd=None, env=None, full=False: (
+            write(target_so, b"\x7fELF-fake-x86"),
+            {"argv": argv, "rc": 0, "elapsed_ms": 1, "stdout_tail": "", "stderr_tail": ""},
+        )[1]
+        spark.elf = lambda path: {"machine": 62}  # EM_X86_64
+        with self.assertRaisesRegex(ValueError, "not an aarch64 ELF"):
+            spark.build_sidecar_lib(args, spark.load_scene("os-config"), sidecar, self.sources)
+
+    def test_load_package_rejects_tampered_sidecar(self):
+        pkg_dir = self.out / "os-config" / "pkg"
+        lib = pkg_dir / "lib" / "libautoterm_core.so"
+        rel = self.out / "os-config.release.json"
+        write(lib, b"good-lib")
+        write(rel, b'{"ok":true}')
+        identity = {"repo": "auto-os-config", "commit": "b" * 40}
+        rec = {
+            "format": "auto-os/spark-a2r-package/1",
+            "entry": "os-config",
+            "product": identity,
+            "release": str(rel),
+            "release_sha256": hashlib.sha256(b'{"ok":true}').hexdigest(),
+            "pkg": str(pkg_dir),
+            "sidecar": {"install": "lib/libautoterm_core.so", "sha256": hashlib.sha256(b"good-lib").hexdigest()},
+        }
+        write(self.out / "os-config" / "build.json", spark.encode(rec))
+        self.assertEqual(spark.load_package(self.out, "os-config", identity)["entry"], "os-config")
+        write(lib, b"tampered-lib")
+        with self.assertRaisesRegex(ValueError, "sidecar library changed after sealing"):
+            spark.load_package(self.out, "os-config", identity)
+
+
 def source(sources):
     return spark.source_identity(sources, "auto-launcher")
 
