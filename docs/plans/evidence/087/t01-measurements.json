@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-24",
+  "upstream_lookup_commit": "dd30e84",
+  "bundle_sha256_service_exe": "2e96c9592f4e51e05fc642ac59ebae8d765d8043a1d8520e9418128311b64a3b",
+  "bundle_sha256_en_zh": "d329db538a15c34da50bec3aee6031e0458ef1d935eb197b186bf13f03b01a59",
+  "bundle_sha256_zh_reference": "598b1347a09a036f0bd8d686f6d3ef942817413f73a1a677458ff6d12a58d214",
+  "bundle_bytes": 114481206,
+  "profile": "debug broker (opt-level 0), release auto-lookup-service.exe, concurrent third-party build load on host",
+  "headless_status_matrix": [
+    {"case": "en-hit", "caller": "auto-input", "source": "en-zh", "status": "ok", "principal": "auto-input", "wall_ms": 44.0},
+    {"case": "en-miss", "caller": "auto-reader", "source": "en-zh", "status": "not_found", "principal": "auto-reader", "wall_ms": 129.2},
+    {"case": "zh-rare-U+20BB7", "caller": "auto-reader", "source": "zh-reference", "status": "ok", "principal": "auto-reader", "wall_ms": 151.8},
+    {"case": "zh-classic-学而时习之", "caller": "auto-input", "source": "zh-reference", "status": "ok", "principal": "auto-input", "wall_ms": 85.1},
+    {"case": "blank", "caller": "auto-input", "source": "en-zh", "status": "invalid_input", "wall_ms": 50.4},
+    {"case": "over512", "caller": "auto-input", "source": "en-zh", "status": "invalid_input", "wall_ms": 33.1},
+    {"case": "unknown-caller", "caller": "nobody", "source": "en-zh", "status": "unauthorized", "wall_ms": 12.7},
+    {"case": "en-only-allowed", "caller": "lookup-en-only", "source": "en-zh", "status": "ok", "wall_ms": 55.5},
+    {"case": "en-only-denied-zh", "caller": "lookup-en-only", "source": "zh-reference", "status": "unauthorized", "wall_ms": 31.0},
+    {"case": "cap-only-denied-lookup", "caller": "lookup-cap-only", "source": "en-zh", "status": "unauthorized", "wall_ms": 8.7},
+    {"case": "wrong-version", "caller": "auto-reader", "source": "en-zh", "status": "version_mismatch", "wall_ms": 49.6}
+  ],
+  "cold_service_ensure_ms": 227,
+  "cold_service_first_open_broker_total_ms": 361.6,
+  "warm_30_serve_ms_samples": [74, 91, 87, 75, 76, 76, 75, 91, 76, 76, 92, 75, 93, 93, 90, 76, 77, 76, 78, 75, 92, 76, 91, 75, 91, 60, 88, 60, 76, 75],
+  "warm_serve_p50_ms": 76,
+  "warm_serve_p95_ms": 93,
+  "warm_serve_max_ms": 93,
+  "shared_service_pid_set_across_hosts": [34620],
+  "panel_window_ready_ms_range_observed": [1782, 7382],
+  "frozen_budgets": {
+    "cold_service_ensure_ms": 2000,
+    "warm_lookup_serve_p95_ms": 250,
+    "cold_panel_window_open_ms": 10000
+  },
+  "focus_return_close_button": {"focus_returned": true, "focus_after_equals_origin": true},
+  "focus_return_escape": {"close_seq": 1, "last_observed_focus_returned": true, "last_observed_fg_after_equals_origin": true},
+  "vm_track_retired_probe": {
+    "command": "D:/autostack/auto-man/target/debug/auto.exe run -r vm",
+    "exit_code": 2,
+    "stderr_line": "error: invalid value 'vm' for '--render <RENDER>': ace.ui/vm-retired: use -r av on Windows"
+  },
+  "lookupfp_junction_free_verified": true
+}

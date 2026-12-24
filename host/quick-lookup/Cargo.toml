@@ -1,0 +1,12 @@
+[package]
+name = "quick-lookup-broker"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+
+[[bin]]
+name = "ql-broker"
+path = "src/main.rs"
+
+[dependencies]

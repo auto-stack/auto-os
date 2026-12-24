@@ -1,0 +1,10 @@
+// Default placeholder for local IDE/compiler checks; panel-host stages a
+// per-launch `panel_config.at` with the verified loopback control URL/token.
+
+pub fn ctl_url() str {
+    return "http://127.0.0.1:0"
+}
+
+pub fn ctl_token() str {
+    return ""
+}

@@ -1,0 +1,175 @@
+// Shared quick-lookup panel window (AutoOS PLAN-087 T-03).
+// Mounts AutoLookup's `lookupfp` FpLookupPanel unchanged. All network, policy,
+// peer-identity verification, credential lookup and query execution live in
+// `ql-broker` / panel-host over the verified loopback control channel; widget
+// state carries only view fields (never cred or policy contents).
+
+use lookupfp.fp_lookup_panel: FpLookupPanel
+use panel_config: ctl_url, ctl_token
+use std.json: json_parse_str, json_parse_int, json_kind_at, json_str
+
+type PanelRow {
+    eid str
+    category str
+    head str
+    pos str
+    gloss str
+    codepoint str
+    reading str
+    variants str
+    sentence str
+    cite str
+    lemma_tag str
+}
+
+fn ui_payload(action str, value str) str {
+    return "{\"token\":" + json_str(ctl_token()) + ",\"action\":" + json_str(action) + ",\"value\":" + json_str(value) + "}"
+}
+
+widget App {
+    msg {
+        QueryEdit(str), SubmitLookup(str), SelectSource(str), CopyText(str),
+        OpenSelection(str), ClosePanel, Tick, Init
+    }
+
+    model {
+        var interval int = 35
+        var panel_open bool = false
+        var last_view_seq int = -1
+        var last_hint_seq int = -1
+        var query_text str = ""
+        var shown_query str = ""
+        var source str = "en-zh"
+        var lookup_state str = "idle"
+        var status_message str = "初始化…"
+        var resource_version str = "quick-lookup.fpack/1"
+        var items []PanelRow = []
+        var copied_hint str = ""
+    }
+
+    design {
+        theme: "Auto"
+        mode: "dark"
+    }
+
+    view {
+        col {
+            style: "w-full h-full bg-background text-foreground"
+            if .panel_open {
+                FpLookupPanel (
+                    query_text: .query_text,
+                    shown_query: .shown_query,
+                    source: .source,
+                    lookup_state: .lookup_state,
+                    status_message: .status_message,
+                    resource_version: .resource_version,
+                    items: .items,
+                    copied_hint: .copied_hint,
+                    show_close: true,
+                    on_query_edit: .QueryEdit,
+                    on_submit_lookup: .SubmitLookup,
+                    on_select_source: .SelectSource,
+                    on_copy_text: .CopyText,
+                    on_close: .ClosePanel
+                ) {}
+            } else {
+                col {
+                    style: "w-full h-full items-center justify-center p-6"
+                    text "快查面板已关闭" { style: "text-sm text-muted-foreground" }
+                }
+            }
+        }
+    }
+
+    bind {
+        "Escape" -> .ClosePanel
+    }
+
+    on {
+        .Init -> {
+            .status_message = "正在连接快查…"
+        }
+
+        .Tick -> {
+            let body = Http.post_json(ctl_url() + "/state", "{\"token\":" + json_str(ctl_token()) + "}")
+            if body != "" {
+                let vs int = json_parse_int(body, "view_seq")
+                if vs > .last_view_seq {
+                    .last_view_seq = vs
+                    .panel_open = json_parse_int(body, "panel_open_int") == 1
+                    .query_text = json_parse_str(body, "query_text")
+                    .shown_query = json_parse_str(body, "shown_query")
+                    .source = json_parse_str(body, "source")
+                    let st str = json_parse_str(body, "lookup_state")
+                    .lookup_state = st
+                    .status_message = json_parse_str(body, "status_message")
+                    let rv str = json_parse_str(body, "resource_version")
+                    if rv != "" {
+                        .resource_version = rv
+                    }
+                    var rows []PanelRow = []
+                    var k int = 0
+                    while k < 10 && json_kind_at(body, "items." + k.to_string() + ".head") == 4 {
+                        let p str = "items." + k.to_string()
+                        rows.push(PanelRow {
+                            eid: json_parse_str(body, p + ".entry_id"),
+                            category: json_parse_str(body, p + ".category"),
+                            head: json_parse_str(body, p + ".head"),
+                            pos: json_parse_str(body, p + ".pos"),
+                            gloss: json_parse_str(body, p + ".gloss"),
+                            codepoint: json_parse_str(body, p + ".codepoint"),
+                            reading: json_parse_str(body, p + ".reading"),
+                            variants: json_parse_str(body, p + ".variants"),
+                            sentence: json_parse_str(body, p + ".sentence"),
+                            cite: json_parse_str(body, p + ".cite"),
+                            lemma_tag: json_parse_str(body, p + ".lemma_tag")
+                        })
+                        k = k + 1
+                    }
+                    .items = rows
+                }
+                let hs int = json_parse_int(body, "hint_seq")
+                if hs > .last_hint_seq {
+                    .last_hint_seq = hs
+                    .copied_hint = json_parse_str(body, "copied_hint")
+                }
+
+            }
+        }
+
+        .QueryEdit(q) -> {
+            .query_text = q
+            let r = Http.post_json(ctl_url() + "/ui", ui_payload("edit", q))
+        }
+
+        .SubmitLookup(q) -> {
+            .query_text = q
+            .lookup_state = "loading"
+            .status_message = "正在查询…"
+            let r = Http.post_json(ctl_url() + "/ui", ui_payload("submit", q))
+        }
+
+        .SelectSource(s) -> {
+            .source = s
+            let r = Http.post_json(ctl_url() + "/ui", ui_payload("source", s))
+        }
+
+        .CopyText(t) -> {
+            let r = Http.post_json(ctl_url() + "/ui", ui_payload("copy", t))
+        }
+
+        .OpenSelection(sel) -> {
+            let r = Http.post_json(ctl_url() + "/ui", ui_payload("submit", sel))
+        }
+
+        .ClosePanel -> {
+            .panel_open = false
+            .query_text = ""
+            .shown_query = ""
+            .items = []
+            .copied_hint = ""
+            .lookup_state = "idle"
+            let r = Http.post_json(ctl_url() + "/ui", ui_payload("close", ""))
+        }
+    }
+}

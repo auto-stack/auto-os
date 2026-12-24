@@ -1,0 +1,14 @@
+name: "quick-lookup-panel"
+version: "1.0.0"
+scene: "ui"
+render: "av"
+title: "AutoLookup 快查"
+window: "720x600"
+front_port: 17858
+back_port: 17859
+
+# Build-time pinned component from AutoLookup; staged launcher writes an
+# absolute verified path (host/quick-lookup/panelhost.rs).
+dep lookupfp {
+    path: "D:/autostack/auto-lookup/src/front/components"
+}

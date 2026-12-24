@@ -129,6 +129,7 @@ Rust 的原生编译路径。应用可按接入方式以子树嵌入或通过 Re
 | 下载中心 | [auto-get](https://github.com/auto-stack/auto-get) | `apps/auto-get` | 17852 / 17853 / 17854 |
 | 图表工坊 | [auto-charts](https://github.com/auto-stack/auto-charts) | `apps/auto-charts` | 17850 |
 | AutoScape 浏览器 | [auto-scape](https://github.com/auto-stack/auto-scape) | `apps/auto-scape` | — |
+| 快查 | [auto-lookup](https://github.com/auto-stack/auto-lookup) | `../auto-lookup` | 17856 / 17857 |
 
 ### AutoTodo 工作项工作台
 
