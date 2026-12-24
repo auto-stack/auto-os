@@ -20,7 +20,7 @@
 
 | 仓库 | 交付分支 / 远端状态 | 关键提交 | 说明 |
 |---|---|---|---|
-| `auto-os` | `main`（本地已落地；push 结果见下方记录） | 落地合并前 HEAD `11d0e21f716784952ae4539464393a5419747f53`；组合 pin 提交 `dabb13401e3f39501c75bcd57212bebd3475b10e`；产品代码主提交 `cc4243c175285905d44630677b0a1823c884ab1c`（原 `9fc2322` rebase 后） | `apps/auto-reader` gitlink 与 `apps.pins.json` `auto-reader` commit 同步至 `7025a784e7cc379ad6ccc95713b1585af5055e77`；子模块检出 detached 且干净 |
+| `auto-os` | `main`（本地已落地；`git push origin main` rc=0，已同步远端） | 落地合并前 HEAD `11d0e21f716784952ae4539464393a5419747f53`；组合 pin 提交 `dabb13401e3f39501c75bcd57212bebd3475b10e`；产品代码主提交 `cc4243c175285905d44630677b0a1823c884ab1c`（原 `9fc2322` rebase 后） | `apps/auto-reader` gitlink 与 `apps.pins.json` `auto-reader` commit 同步至 `7025a784e7cc379ad6ccc95713b1585af5055e77`；子模块检出 detached 且干净 |
 | `auto-reader` | `main`（`--ff-only` 落地；`origin/main` push rc=`0`） | 合并代码提交 `81d737188905710d6445bc21952708c63518090e`；归档与报告后 `main` HEAD `7025a784e7cc379ad6ccc95713b1585af5055e77` | rebase 到当时 `main@8c6a351`（含 `READER-017`）后 `--ff-only`；组合 pin 指向含归档的 `main` HEAD `7025a784e7cc379ad6ccc95713b1585af5055e77` |
 | `auto-input` | `main`（已 push `origin main`，`origin/main` == `1ec46f6`） | `1ec46f6f62c66d80cab0539bd4e830939a590ee2`（含 `928a32f`/`b2000c7`/`7e72094`/`148b475`/`7c4bfd2`） | 独立 clone 上开发；用户 `docs/plans/DEBTS.md` WIP 全程未触碰；`PLAN-028` T-03 已勾选、整体 `executing` |
 | `auto-lookup` | `main` `dd30e84`（上游已交付 PLAN-001） | `dd30e841e50972f98b111edb2ed61340f6883f9a` | 仅消费其发布件与组件源码，未修改上游仓 |
@@ -123,3 +123,7 @@
 - `OS-087-PHYSICAL-KEY-INJECTION-FILTER`（open，环境/验证通道）：如上节所述。
 - **上游 `apps/auto-explorer` pin 不一致（非本案引入、未改动）**：合并 `origin/main@8523362` 后，`main` 的 `apps/auto-explorer` gitlink 为 `faa2ad62…` 而 `apps.pins.json` 仍为 `0afd1d5b…`（上游提交 `8523362` 未同步 `apps.pins.json`），导致全量 `scripts/verify-app-links.py` 报 `AssertionError: Incorrect gitlink apps/auto-explorer`。本案未擅自改动他人 `auto-explorer` pin；机读核验见 [merge-link-health-checks.json](../plans/evidence/087/merge-link-health-checks.json)，其中 `auto-reader` 的 gitlink==`apps.pins.json`==子模块 HEAD 且子模块干净三元组严格验证通过，且除 `auto-explorer` 外其余全部 24 个子模块的 gitlink==pin==checkout HEAD 提交一致（部分非本案子模块如 `auto-scape` 内部原有未跟踪文件保持未动，已记录在机读 JSON 中）；`check-app-submodules.ps1` 报 `missing_pac_at=0` 且 `MISMATCH` 仅出现在上述 `apps/auto-explorer` 一项。
 - `apps/auto-reader` 组合 pin 已更新至 Reader 交付 `main` HEAD `7025a784e7cc379ad6ccc95713b1585af5055e77`；未写 `.autoos/specs.json` 或旧规格索引。
+
+## 8. 落地与推送回执补充
+
+- `main` 归档/报告提交：`051e28b5fa66705aa735014490e06f8d2ed5376a`；`git push origin main` 返回码 `0`（stderr 摘要：`To github.com:auto-stack/auto-os.git    8523362..051e28b  main -> main`）。
