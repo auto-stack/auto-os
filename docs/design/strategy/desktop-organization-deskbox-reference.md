@@ -1,6 +1,6 @@
 # 桌面组织演进：DeskBox 参考分析（战略候选）
 
-> 2026-12-25 更新　[桌面体验设计 §4](../13-desktop-experience.md)沿用本文 §5 的入口与资料边界，细化统一网格、橱窗和组件迁移。实施候选见 [UX-02](../../roadmaps/autoos-desktop-experience.md#ux-02)。下文现状取自 2026 年 10 月的旧桌面。
+> 2026-12-26 更新　[桌面体验设计 §4](../13-desktop-experience.md)沿用本文 §5 的入口与资料边界，细化统一网格、橱窗和组件迁移。[UX-02](../../roadmaps/autoos-desktop-experience.md#ux-02) 已登记为 [PLAN-118](../../plans/118-desktop-ux-02-grid-migration.md)。下文现状取自 2026 年 10 月的旧桌面。
 
 状态：参考分析，不占用全局 Plan 编号，不宣称实现，不冻结接口；
 日期：2026-10-15（同日两次用户裁定：桌面心智与盒子模型见 §5；

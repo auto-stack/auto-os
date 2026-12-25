@@ -169,6 +169,8 @@ r9 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-s
 
 ACS-01 先对照 [OS 签发脚本](../../scripts/fp_provision_downloads_policy.ps1)、[浏览器用例](../../../auto-scape/tests/autoscape_downloads_view.rs)和服务任务回执，确认哪些结果需修改代码。ACS-02 可独立核查[工作项装配检查](../../scripts/tests/verify_autotodo_assembly.py)覆盖的启动方式与真实桌面路径。
 
+<a id="acs-07"></a>
+
 ### 第二批 · 增加真实消费者
 
 | 路线项 · 状态 | 责任与前置 | 完成时应看到 |
@@ -176,7 +178,7 @@ ACS-01 先对照 [OS 签发脚本](../../scripts/fp_provision_downloads_policy.p
 | **ACS-04 安装入口** · 在途 | AutoMan 006/007/008 主导，OS 发行组合沿 [088](../plans/archive/088-autonix-software-baseline.md) 和 [Design 08](../design/08-software-installation.md) | CLI、管理窗、嵌入入口读取同一计划与任务。用户确认绑定目标。关闭窗口后可重查，失败与取消不显示为已安装。系统安装器另计 |
 | **ACS-05 快查双宿主** · 已接入 | AutoLookup-001 → [OS-087](../specs/communication/quick-lookup-featurepack.md)，Windows 接线已交付 | 复验离线来源、选区切换和故障隔离。保留原规格所列验证边界 |
 | **ACS-06 文件与分享** · 候选 | AutoOS 和 Explorer 先接平台选择器，Reader 与浏览器验证。分享另验 Chat、Notes | 选择、另存、取消、打开方式、权限过期均有结果。只给选中对象的引用。分享先进入目标草稿，用户确认后才发出 |
-| **ACS-07 任务、通知与提醒** · 候选 | 先由 AutoGet 和 AutoMan 暴露只读摘要，再接 Shell 通知。Clock、Calendar、Todo 另做定时触发 | 任务中心以“提供方 + 任务 ID”回到原任务，取消经提供方授权。重启不重复通知，免打扰生效。跨时区、睡眠唤醒、改期和删除后无重复或失效提醒 |
+| **ACS-07 任务、通知与提醒** · [Shell 接入已立项](../plans/121-desktop-ux-05-notifications-acs.md)，提供方仍按原路线 | [PLAN-119](../plans/119-desktop-ux-03-widgets-island.md) 提供活动视图。PLAN-121 先恢复基础通知，再消费 AutoGet 和 AutoMan 的只读摘要。Clock、Calendar、Todo 另做定时触发 | 任务中心以“提供方 + 任务 ID”回到原任务，取消经提供方授权。重启不重复通知，免打扰生效。跨时区、睡眠唤醒、改期和删除后无重复或失效提醒 |
 
 ### 第三批 · 可替换扩展与更多领域
 

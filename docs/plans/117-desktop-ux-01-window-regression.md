@@ -1,0 +1,99 @@
+---
+roadmap_id: UX-01
+plan_id: PLAN-117
+status: drafting
+feature_name: desktop-ux-01-window-regression
+author: [Codex]
+created_at: 2026-12-26
+updated_at: 2026-12-26
+plan_revision: 1
+lead_repo: auto-os
+depends_on: []
+supersedes_spec_components: []
+new_spec_components: []
+touched_goals: []
+affects: [auto-os/shell]
+current_step: 0
+total_steps: 6
+---
+
+# [PLAN-117] UX-01 · 两窗两区与桌面交互回归修复
+
+## 0. 变更摘要
+
+先在 Windows x64 的一个共享窗口内，让便笺与计算器可靠往返两个工作区。用真实键入和应用回读建立基线，给后续网格、通知与托盘提供可信的窗口身份、焦点和面板路由。
+
+## 1. 目标
+
+**范围**　恢复新建、移窗、切区、最近窗口顺序（MRU）、最小化再激活和临时显示桌面。复核图标、任务栏、主题、壁纸、启动器、平铺及重开，记录现版四张卡和空通知的实况。
+
+**非目标**　不在这里实现完整总览、布局算法与动效（[PLAN-120](120-desktop-ux-04-workspaces-motion.md)）、活卡（[PLAN-119](119-desktop-ux-03-widgets-island.md)）或通知存储（[PLAN-121](121-desktop-ux-05-notifications-acs.md)）。不接管 Windows 自身的虚拟桌面，不恢复 AutoVM。
+
+## 2. 架构方案
+
+物理指针或键盘 → 五个编译面的意图 → 宿主解析与身份检查 → 一次提交可见集、层序、输入归属与每区 MRU → 同版投影及 RQ 合成 → 目标应用实际收到事件。区 ID 不随排序变，窗口用槽位和代次标识，应用 ID 只用于发现。保留 Shell 与应用进程边界。
+
+## 3. 技术栈
+
+Auto、AutoUI 编译 Shell、生产 Rust ACE（RACE）、Iced、RenderQueue、共享 wgpu。沿用 [OS-075 设备和回收合同](../specs/shell/rqhost-assembly-and-fidelity.md)与[候选校验](../specs/shell/ace-desktop-and-app-compatibility.md)。不增加 AGE 混合视口或 AACE 切换。
+
+## 4. 需求分析与背景调查
+
+立项依据为 auto-os `4862b01` 的[设计 13 §2、3、6、10](../design/13-desktop-experience.md)、[UX-01 路线](../roadmaps/autoos-desktop-experience.md#ux-01)和[交互原型](../design/prototypes/desktop/index.html)。HTML 仅供评审。用户本轮授权在 auto-os 主检出登记、校验并推送计划与路线，未授权启动实施或变更外仓。
+
+- AutoLang `167dd0a4c0` 的 `crates/auto-ui-runtime/src/ui/session.rs` 有 `set_workspace`、`mru_in_workspace`、`show_desktop` 与 `showdesk_return`。旧 [P041](../specs/shell/showdesk-ux-polish.md)要求立即重投影。[OS-075 实测](../reports/plan-075-delivery.md)证明单窗合成、遮挡与回收，未证明两区收键。
+- `shell/shell.at` 会发 `workspace_add`、`workspace`。`shell/switcher.at` 的 `RebuildMru` 消费平行表。AutoUI `1940ef376b` 的 `crates/auto-ui-runtime/src/ui/iced/renderer/desktop_host.rs` 中 `parse_desktop_bus_cmd` 未接这些分区动词，`pump_shell` 忽略 `Other`。`sync_shell_projection` 固定区 1、空 MRU、`showdesk: false`，按 app 判焦点。`LayoutToggle` 更新布局名，不能据此判定矩形已变化。`desktop_rq.rs` 的 `workspace(view)` 是可用矩形。`attach_shell_incubation` 分配了 `SWITCHER_WID`，但 `view_desktop` 未绘制该层，`shell_routes` 也未路由到它。
+- [组合债](DEBTS.md#ace-desktop-interactions)的 UI-278 T-11 有 175% 实测。`scripts/tests/test_v_shell_age.py` 检查发出的命令及首帧，缺真实消费端。立项检出有[来源缺口](DEBTS.md#ux-composition-inputs)，先由装配负责人核清，不能按开发目录代跑。
+
+**交付前置**　系列起点，无其他 UX 前置。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
+
+## 5. 详细设计
+
+1. **首败与装配。** 从 `scripts/desktop.ps1`、`host/desktop/src/main.rs`、`ace_host.rs` 核 `ace-candidate.json`、`auto-ui-tool` 同源和注册 ID。记录 `015-notes`、`011-calculator` 的进程、窗口、槽位、代次和提交。区分候选拒绝、控件未发、宿主漏收、投影未变、呈现或焦点错位。未复现时保留当次轨迹，用受控旧投影验证检查是否灵敏。
+2. **恢复交互。** 在 `shell/shell.at` 提供可见且键盘可达的移窗入口，接 `send_to`。`shell/desktop.at` 继续单击选择、双击打开。AutoUI 负责上述解析、`pump_shell`、`sync_shell_projection` 与 `desktop_rq.rs` 中 `focus_slot/raise_slot/minimize_slot` 等通用行为。移动保留进程与编辑实例，原区选下一有效窗或清空焦点，进入目标区恢复前台。任务栏顺序按启动稳定，窗口项与固定入口分别派生。
+3. **同一提交。** 接通切换器的投影、绘制、指针与键盘路由。将区、窗、代次、可见性和 MRU 修订纳入投影变化判定，即使窗口总数未变也推送。`live/pointer/hit_window/window_layers` 与 IME、拖放、辅助焦点使用同一可见集。切换前取消捕获和组合，失焦窗不收键。外点仅收最上层面板，Esc 退一层并还焦。显示桌面保留返回区及焦点，不入常规区列表，打开应用先返回。壁纸选择遵守[谁进入谁带回](../specs/shell/showdesk-wallpaper.md)。
+4. **风险与回退。** 旧代回调、重入与焦点双写可造成串键。拒绝过期目标，保留上个完整投影，失去宿主明确报错。回退整组已验 Shell、工具与宿主，复开原配置核双槽、固定项和文档。禁用跨区入口时保留单区启动与重开，禁止悄悄拉起独立窗。
+
+### 规范增量
+
+- SD-01 · 修改 `docs/specs/shell/rqhost-assembly-and-fidelity.md` §4，从单窗内遮挡与槽位管理扩到工作区归属、移窗、输入与可见集的一致提交。AC-01、AC-02、AC-03。
+- SD-02 · 修改 `docs/specs/shell/showdesk-ux-polish.md` P041，把旧 VM 刷新约定落实为编译宿主的分区、MRU、面板还焦与显示桌面往返。AC-02、AC-03、AC-04。
+
+**文档交接**　交付后按实测更新[本项路线](../roadmaps/autoos-desktop-experience.md#ux-01)的状态、版本、限制及报告链接。行为调整另核设计 13，复审时据实填写规范字段。
+
+## 6. 测试设计
+
+以下均待执行。work 保留候选摘要、隔离数据、操作、原始结果与首败重放，review 独立复验。按[共同验证要求](../roadmaps/autoos-desktop-experience.md#ux-checks)体检组合、分列宿主和引擎，未跑项不得判通过。
+
+先运行 `python3 -B scripts/tests/test_v_shell_age.py --candidate-dir <已核目录> --strict-shell`，再在隔离 Windows 账户运行 `pwsh -File scripts/desktop.ps1 -Track iced -CandidateDir <已核目录>`。T-02 起补 `python3 -B scripts/tests/test_desktop_ux_01.py -v`（拟新增，解析真实轨迹并用夹具反控）。
+
+- V-01 · AC-01。125%、175% 各录修前与修后。图标双击开便笺输入“甲乙”并置光标于中间，开计算器算 2+3，点栏回便笺插入“中”。同时核顶层窗、子 PID、键事件与“甲中乙”、5。错工具摘要应在孵化前拒绝。
+- V-02 · AC-02。先以两窗同区召唤切换器，核第二项预选、Enter 切到前一窗、Esc 取消与实际收键。建二区，移计算器，一区→二区→一区两轮。每步记录窗口矩形、可见帧、栏、MRU、前台与实际收键对象。最小化后点栏恢复，临时露桌两次。空区按键不落回隐藏窗。关闭再开，旧槽事件不得命中新代。
+- V-03 · AC-03。按住鼠标或拼音预编辑中换区，取消后向新窗输入。外点收板不能点击穿透。故意保持窗口数相同而换区，回放旧投影、双焦点与旧回调，检查器必须判失败。
+- V-04 · AC-04。缩放、重开、深浅热切与自选图，打开启动器、设置、网格及主从平铺，记真实矩形。按债务步骤记录四个 mini 与空曲库通知。失败分别移交 [PLAN-118](118-desktop-ux-02-grid-migration.md)、[PLAN-119](119-desktop-ux-03-widgets-island.md)、[PLAN-120](120-desktop-ux-04-workspaces-motion.md)、[PLAN-121](121-desktop-ux-05-notifications-acs.md)，关联原始记录。图标、双击开窗、壁纸或任务栏若较 UI-278 退化，在本案修复并同版重放。
+
+## 7. 验收标准
+
+- AC-01　同一合格候选仅一个可见桌面顶层窗，两个应用各有真实业务结果。重激活不增进程，错候选拒绝。
+- AC-02　两轮逐步核对全相符，文档、光标、计算结果和窗口身份保留。显示桌面不产生可切入的额外区。
+- AC-03　错投键、旧代误激活、残影、点击穿透和双重焦点均为零。空区、关闭与恢复均有明确归属。
+- AC-04　已工作的图标、壁纸、双主题、任务栏和缩放重开无回归。按设计 §6.3 留存同机热态与冷态数据供 [PLAN-120](120-desktop-ux-04-workspaces-motion.md) 比较。既有未恢复项逐条有首次失败、责任和复验入口，组合债保持 open。
+
+## 8. 执行步骤
+
+获准实施后从复核过的 main 建 `.wt/os-117/auto-os`，分支 `plan-117-dev`。主检出维护本计划，实施与复审顺序复用同一专树。按 T 编号登记任务、依赖与证据，T-01 至 T-04 归 work。后两项分别归 review 和 merge。
+
+- [ ] T-01 先核 `apps.manifest`、`apps.pins.json`、gitlink 和 `ace_host.rs`，绑定工具、版本与隔离配置，录 V-01～V-04 现状及响应基线。来源不符时停在装配核对，AC-01、AC-04。
+- [ ] T-02 接 T-01，在 `shell/shell.at` 补移窗操作，与 AutoUI 对齐 `parse_desktop_bus_cmd` 及目标身份，新增 §6 轨迹测试，验 V-01、V-02 / AC-01、AC-02。
+- [ ] T-03 接 T-02，消费 AutoUI 可见集与投影修订，在 `shell/switcher.at`、`shell/desktop.at` 联调 MRU、还焦与返回，验 V-02、V-03 / AC-02、AC-03。
+- [ ] T-04 接 T-03，在 Windows 重放 V-01～V-04，拟写 `docs/reports/plan-117.md`，将受影响路径、首败及回放清单交后续计划，核 AC-01～AC-04。
+- [ ] T-05 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
+- [ ] T-06 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
+
+## 9. 复审记录
+
+- 2026-12-26 · `stage: new` · `PLAN-117` · `plan_revision: 1` · `outcome: pass` · `next: work`（待用户启动，前置按 §4、§8 核验）。仅完成立项自检，执行进度 0/6，无产品验收或独立复审结论。
+
+## 10. 待澄清事项
+
+装配负责人在 T-01 给出 Explorer 两个版本的授权交付依据及完整组合体检记录。AutoUI 负责人确认编译轨的移窗与代次传递方式后再接线。均为技术核对，无需用户预先决定手势或默认布局。
