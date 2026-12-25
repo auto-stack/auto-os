@@ -60,7 +60,7 @@ r8 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-s
 
 ### ACS Studio · v0.6 交付与实施计划
 
-**ACS-16、ACS-17、ACS-18 已纳入 [v0.6 联合路线](https://github.com/auto-stack/auto-lang/blob/master/docs/roadmap-v0.6.md#v06-joint-acceptance)**，AutoOS 与官网已登记 4 份正式计划，Studio 产品仓的 4 份草案待取号。八项均未执行。独立系统应用 **[ACS Studio](../design/12-acs-capability-center.md)** 由 AutoUI 实现，随系统安装，可从 Launcher 单独打开。[离线原型](../design/prototypes/acs.html) 的 12 个样本只用来走查交互，正式目录逐项对账实际发行组合。
+**ACS-16、ACS-17、ACS-18 已纳入 [v0.6 联合路线](https://github.com/auto-stack/auto-lang/blob/master/docs/roadmap-v0.6.md#v06-joint-acceptance)**，AutoOS 与官网已登记 4 份正式计划，[Studio 产品仓](https://github.com/auto-stack/auto-acs-studio) 已建立，4 份应用草案待 Spark 取号。八项均未执行。独立系统应用 **[ACS Studio](../design/12-acs-capability-center.md)** 由 AutoUI 实现，随系统安装，可从 Launcher 单独打开。[离线原型](../design/prototypes/acs.html) 的 12 个样本只用来走查交互，正式目录逐项对账实际发行组合。
 
 | 路线 | v0.6 须交付 | 验收界限 |
 |---|---|---|
@@ -77,7 +77,7 @@ r8 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-s
 | ACS-16A 版本目录与发行快照 | auto-os | [PLAN-114](../plans/114-acs-release-catalog.md) | 无 | drafting | [a79f28ed8b](https://github.com/auto-stack/auto-os/commit/a79f28ed8bc6dfc0810729c214466717aff0e028) | 可重建的快照、校验器及双版本样本 |
 | ACS-16B 本机可用性、设置与启动定位 | auto-os | [PLAN-115](../plans/115-acs-local-discovery.md) | [ACS-16A · PLAN-114](../plans/114-acs-release-catalog.md) | drafting | [a79f28ed8b](https://github.com/auto-stack/auto-os/commit/a79f28ed8bc6dfc0810729c214466717aff0e028) | 只读查询与按能力定位的启动、激活协议 |
 | ACS-16C 中英文官网能力目录 | auto-lang | [PLAN-1465](https://github.com/auto-stack/auto-lang/blob/master/docs/plans/1465-acs-website.md) | [ACS-16A · PLAN-114](../plans/114-acs-release-catalog.md) | drafting | [42c6bbcdbb](https://github.com/auto-stack/auto-lang/commit/42c6bbcdbb5618478c9d86666090f3f75cabee07) | 按版本、平台检索的独立页面和一致性检查 |
-| ACS-17A 独立 AutoUI 应用与离线图鉴 | auto-acs-studio | [未取号 · 草案](../plans/acs-studio/ACS-17A-app.md) | [ACS-16A · PLAN-114](../plans/114-acs-release-catalog.md) | 草案待取号 | — | 真实独立产品仓、AutoUI 窗口和离线图鉴 |
+| ACS-17A 独立 AutoUI 应用与离线图鉴 | auto-acs-studio | [未取号 · 草案](../plans/acs-studio/ACS-17A-app.md) | [ACS-16A · PLAN-114](../plans/114-acs-release-catalog.md) | 草案待取号 | — | [独立 AutoUI 窗口和离线图鉴](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/design/01-acs-studio.md) |
 | ACS-17B 五种接入指南与可验证示例 | auto-acs-studio | [未取号 · 草案](../plans/acs-studio/ACS-17B-guides.md) | [ACS-17A（待取号）](../plans/acs-studio/ACS-17A-app.md) | 草案待取号 | — | 逐方式验证的示例和适用范围 |
 | ACS-18A 真实 Brick 预览与页面拼装 | auto-acs-studio | [未取号 · 草案](../plans/acs-studio/ACS-18A-bricks.md) | [ACS-17B（待取号）](../plans/acs-studio/ACS-17B-guides.md) | 草案待取号 | — | 下载与快查组件同窗、变体切换、键盘拼装 |
 | ACS-18B 事件连线、模拟试跑与草稿交换 | auto-acs-studio | [未取号 · 草案](../plans/acs-studio/ACS-18B-flows.md) | [ACS-18A（待取号）](../plans/acs-studio/ACS-18A-bricks.md) | 草案待取号 | — | 类型检查、样本执行、失败停止、草稿往返 |

@@ -34,10 +34,10 @@ flowchart LR
 
 ## 独立产品仓与取号条件
 
-2026-12-25 在 Spark 未发现独立检出，GitHub API 对 `auto-stack/auto-acs-studio` 返回 404，Git 也报告仓库不可见。四项未预占编号。建议稳定应用 ID 为 `acs-studio`，本次不登记运行入口、不分配端口、不修改发行组合。
+2026-12-26 已确认独立产品仓 [auto-stack/auto-acs-studio](https://github.com/auto-stack/auto-acs-studio) 和默认分支 `main`，Windows 独立检出位于 `D:/autostack/auto-acs-studio`。此前仓库不可见的问题已解除。[应用设计](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/design/01-acs-studio.md)与本表互链。四项尚未预占编号，应用 ID 和端口待 ACS-17A 核对，系统装配归 OS-116。
 
-1. 组织管理员确认现有仓库地址及读写权限。若尚未建仓，需授权新建并确定可见性，以 `main` 为默认分支。初始化 README、仓规、正式取号脚本与本仓取号簿。
-2. 在 Spark 建立独立的 `~/autostack/auto-acs-studio` 主检出。核对真实远端、主分支、活动与归档计划，在该仓按顺序运行正式脚本。四个 slug 依次为 `acs-studio-app`、`acs-studio-guides`、`acs-studio-bricks`、`acs-studio-flows`。
+1. 在 Spark 复用或克隆 `git@github.com:auto-stack/auto-acs-studio.git` 到 `~/autostack/auto-acs-studio`。核对 `origin`、`main`、读写权限和现有计划，避免覆盖并行工作。
+2. 在 Spark 的独立主检出核对并补齐仓规、取号脚本与本仓取号簿。确认活动和归档目录没有冲突后按顺序取号。四个 slug 依次为 `acs-studio-app`、`acs-studio-guides`、`acs-studio-bricks`、`acs-studio-flows`。
 3. 逐份转入完整正文，提交计划及取号簿，替换草案为指针。补齐产品仓 README、两张登记表和 RC 的 `depends_on`，把 `auto-acs-studio/ACS-18B` 换成正式引用。三路未齐前不得签收 RC。
 
 ## 跨计划验收

@@ -21,7 +21,7 @@ total_steps: 3
 
 ## 0. 变更摘要
 
-v0.6 实施草案 r1 · ACS Studio。待产品仓就绪后在 Spark 取号。本稿仅保留范围，不记录执行进度。[登记与交接](README.md) · [交付范围](../../roadmaps/autoos-capability-system.md#acs-18)
+v0.6 实施草案 r1 · ACS Studio。由 Spark 在[独立产品仓](https://github.com/auto-stack/auto-acs-studio)取号。本稿仅保留范围，不记录执行进度。[登记与交接](README.md) · [交付范围](../../roadmaps/autoos-capability-system.md#acs-18)
 
 ## 1. 目标
 
@@ -41,7 +41,7 @@ AutoUI 编辑器、Auto 的类型和版本检查、内存样本解释器、受�
 
 依据 [设计 11 r7](../../design/11-autoos-capability-system.md#capability-directory) 和 [设计 12 r2](../../design/12-acs-capability-center.md)。AutoOS 调研基线为 `c08acdf`。用户已确认 ACS Studio 采用 AutoUI、独立交付和 ACS-16～18 的版本范围。当前只做计划，未实施。
 
-前置为[ACS-18A](ACS-18A-bricks.md)。产品仓的独立 clone 在 main 上单写者执行和复审。Windows 拟用 `D:/autostack/auto-acs-studio`，以建仓核定的实际路径为准。禁止在组合子模块内开发。
+前置为[ACS-18A](ACS-18A-bricks.md)。产品仓的独立 clone 在 main 上单写者执行和复审。Windows 独立检出为 `D:/autostack/auto-acs-studio`。禁止在组合子模块内开发。
 
 ## 5. 详细设计
 

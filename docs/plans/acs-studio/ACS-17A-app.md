@@ -21,7 +21,7 @@ total_steps: 3
 
 ## 0. 变更摘要
 
-v0.6 实施草案 r1 · ACS Studio 产品仓。待产品仓就绪后在 Spark 取号。本稿仅保留范围，不记录执行进度。[登记与交接](README.md) · [交付范围](../../roadmaps/autoos-capability-system.md#acs-17)
+v0.6 实施草案 r1 · ACS Studio 产品仓。由 Spark 在[独立产品仓](https://github.com/auto-stack/auto-acs-studio)取号。本稿仅保留范围，不记录执行进度。[登记与交接](README.md) · [交付范围](../../roadmaps/autoos-capability-system.md#acs-17)
 
 ## 1. 目标
 
@@ -41,11 +41,11 @@ AutoOS 基线未登记 Studio。[设计 12 §1](../../design/12-acs-capability-c
 
 依据 [设计 11 r7](../../design/11-autoos-capability-system.md#capability-directory) 和 [设计 12 r2](../../design/12-acs-capability-center.md)。AutoOS 调研基线为 `c08acdf`。用户已确认 ACS Studio 采用 AutoUI、独立交付和 ACS-16～18 的版本范围。当前只做计划，未实施。
 
-前置为[ACS-16A · auto-os/PLAN-114](../114-acs-release-catalog.md)。产品仓的独立 clone 在 main 上单写者执行和复审。Windows 拟用 `D:/autostack/auto-acs-studio`，以建仓核定的实际路径为准。禁止在组合子模块内开发。
+前置为[ACS-16A · auto-os/PLAN-114](../114-acs-release-catalog.md)。产品仓的独立 clone 在 main 上单写者执行和复审。Windows 独立检出为 `D:/autostack/auto-acs-studio`。禁止在组合子模块内开发。
 
 ## 5. 详细设计
 
-1. 建议产品名与仓名分别为 ACS Studio、`auto-acs-studio`，注册 ID `acs-studio`。核验真实远端及未占用的 17xxx 端口，在 `pac.at` 设 `scene: "ui"`、`category: "system"`、`desktop: "true"` 与一致的 `title`、`title_zh`。新应用不声明 AutoGet 等业务 daemon。
+1. 产品名为 ACS Studio，仓名为 `auto-acs-studio`，建议注册 ID 为 `acs-studio`。核验 ID 和未占用的 17xxx 端口，在 `pac.at` 设 `scene: "ui"`、`category: "system"`、`desktop: "true"` 与一致的 `title`、`title_zh`。新应用不声明 AutoGet 等业务 daemon。
 2. 首页显示版本、平台与目录来源。按用户动作、产品、接口、旧名和包名检索，涵盖无独立 App 的项目。切换平台时不将本机状态投射到另一平台。窄窗保留返回路径，宽窗并排，主题、键盘焦点和筛选随导航恢复。
 3. 与 ACS-16B 共定目标键和视图的样本。无宿主时只呈现公开支持和本机未知，失效键回到搜索。目录损坏、空、缺失和版本不符各给出可恢复说明，不能回退到内置的十二个设计样本。
 
@@ -83,4 +83,4 @@ AutoOS 基线未登记 Studio。[设计 12 §1](../../design/12-acs-capability-c
 
 ## 10. 待澄清事项
 
-取号前由应用负责人确认真实远端和独立产品仓。缺仓时先落实建仓与初始化。T-01 确认 ID 和端口，将结果写入 README 与交接表。禁止在 AutoOS 的 apps/ 内代建产品。
+产品仓及主分支已确认。T-01 由应用负责人核对 ID 和端口，将结果写入 README 与交接表。禁止在 AutoOS 的 apps/ 内代建产品。
