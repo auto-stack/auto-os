@@ -1,6 +1,6 @@
 # 12 · ACS Studio
 
-产品设计 r3 · v0.6 范围已确定，应用待实施 · [产品仓应用设计](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/design/01-acs-studio.md)　|　[打开交互原型](prototypes/acs.html)　|　[体系设计](11-autoos-capability-system.md)　|　[交付路线](../roadmaps/autoos-capability-system.md#acs-center) · [跨仓登记表](../plans/acs-studio/README.md) · [ACS-RC 联合验收](../plans/116-acs-studio-delivery.md)
+产品设计 r4 · v0.6 八项计划已登记，应用待实施 · [产品仓应用设计](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/design/01-acs-studio.md)　|　[打开交互原型](prototypes/acs.html)　|　[体系设计](11-autoos-capability-system.md)　|　[交付路线](../roadmaps/autoos-capability-system.md#acs-center) · [跨仓登记表](../plans/acs-studio/README.md) · [ACS-RC 联合验收](../plans/116-acs-studio-delivery.md)
 
 ## 1. 一个面向用户和应用作者的系统应用
 
@@ -20,11 +20,13 @@
 
 中英文展示名均为 **ACS Studio**。“系统能力中心”保留为中文说明和搜索别名。独立产品仓 [auto-stack/auto-acs-studio](https://github.com/auto-stack/auto-acs-studio) 已建立，主分支为 `main`。建议稳定应用 ID 为 `acs-studio`，由 ACS-17A 在实现时核对 ID 和端口。标题由 `pac.at` 提供，AutoOS 负责启动注册、组合版本与随包资源。Studio 作为能力的普通消费者按需打开，关闭窗口不会中断系统下载等已接受的任务。
 
-[产品仓设计](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/design/01-acs-studio.md)维护窗口导航、组件实例、样本运行和草稿读写。AutoOS 在本文维护系统入口、能力契约和版本边界。四项应用计划由 Spark 在产品仓取号，系统预装与真实桌面联验归 [OS-116](../plans/116-acs-studio-delivery.md)。
+[产品仓设计](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/design/01-acs-studio.md)维护窗口导航、组件实例、样本运行和草稿读写。AutoOS 在本文维护系统入口、能力契约和版本边界。四项应用计划已在产品仓登记，系统预装与真实桌面联验归 [OS-116 r2](../plans/116-acs-studio-delivery.md)。
+
+[OS-114](../plans/114-acs-release-catalog.md) 交付快照后，产品仓按 [ACS-17A · PLAN-001](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/001-acs-studio-app.md) 图鉴 → [ACS-17B · PLAN-002](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/002-acs-studio-guides.md) 指南 → [ACS-18A · PLAN-003](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/003-acs-studio-bricks.md) 组件与布局 → [ACS-18B · PLAN-004](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/004-acs-studio-flows.md) 连线与草稿推进。[OS-115](../plans/115-acs-local-discovery.md) 与 PLAN-001 先交换导航样本，真实联验须汇合 OS-115、[官网 PLAN-1465](https://github.com/auto-stack/auto-lang/blob/master/docs/plans/1465-acs-website.md) 和产品仓 PLAN-004。
 
 - **ACS-16** 提供版本快照、本机只读状态、设置和官网入口。设置或 Launcher 以能力键和目标视图定位。首次启动和已打开时均能跳转，未知键保留可搜索的目录。
 - **ACS-17** 用同一套 AutoUI 源码实现独立窗口、离线图鉴和开发指南。小窗按列表 → 详情逐层返回，宽窗并排浏览。切换能力、返回与切换视图时保留筛选、焦点和未保存草稿。
-- **ACS-18** 提供真实 Brick 的样本预览、布局与事件连线、模拟运行和草稿交换。浏览不加载第三方可执行代码。实机安装、升级、回滚和断网使用由三项联合验收。
+- **ACS-18** 提供真实 Brick 的样本预览、布局与事件连线、模拟运行和草稿交换。浏览不加载第三方可执行代码。实机安装、升级、回滚和断网使用由 OS-116 联合验收。
 - **ACS-19** 另行评估生成新工程、向已有工程应用补丁和真实业务执行。v0.6 的导出物为可检查的组合数据。
 
 正式入口使用 `pac.at`、`src/front/app.at` 与 AutoUI 页面及状态，必要的本地读写经 `src/back/api.at` 限定。示意 HTML 只用于交互走查。系统不引入新的 ACS 常驻进程。
