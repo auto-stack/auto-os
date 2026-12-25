@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>ACS Studio · 系统能力中心 · 离线原型</title>
+<style>
+*{box-sizing:border-box} :root{--ink:#202336;--muted:#667085;--ln:#e2e4ed;--accent:#5945d7;--light:#eeebff}
+body{margin:0;background:#fff;color:var(--ink);font:14px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}button,a,select{transition:background .14s,color .14s}button{border:0;background:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:7px 11px;border-radius:8px;font-weight:550;white-space:nowrap}button:hover,select:hover{background:#f0eff8}button:disabled{opacity:.4;cursor:default}a{color:var(--accent);text-underline-offset:4px}svg{width:18px;height:18px;flex-shrink:0;vertical-align:middle} :focus-visible{outline:3px solid #a397ff;outline-offset:2px}h1,h2,h3,p{margin:0}h1{font-size:28px;line-height:1.25;letter-spacing:-.6px}h2{font-size:17px}h3{font-size:14px}small,.small{font-size:12px;color:var(--muted)}.row,.between,.brand,header,.section,.nav,.seg,.flowrow{display:flex;align-items:center;gap:10px}.between,header{justify-content:space-between}.wrap{flex-wrap:wrap}.primary{background:var(--accent);color:#fff;padding:10px 17px}.primary:hover{background:#4735b7}.outline,select{border:1px solid var(--ln);border-radius:8px;background:white;padding:7px 11px}.ico{display:inline-grid;place-items:center;background:var(--shade);color:var(--tone);width:32px;height:32px;border-radius:9px;flex-shrink:0}.ico.big{width:58px;height:58px;border-radius:16px}.big svg{width:31px;height:31px}
+header{height:68px;border-bottom:1px solid var(--ln);padding:0 26px;background:white;position:sticky;top:0;z-index:4}.brand{font-size:21px;font-weight:750;letter-spacing:-.6px;gap:9px}.brand svg{height:34px;width:34px}.brand span{border-left:1px solid var(--ln);padding-left:13px;margin-left:4px;font-size:14px;font-weight:600;letter-spacing:0}.nav{height:100%;gap:22px}.nav button{height:100%;border-radius:0;border-bottom:3px solid transparent;padding:4px 9px 1px;color:var(--muted)}.nav .on{border-color:var(--accent);color:var(--accent)}.pill{font-size:12px;background:var(--light);color:var(--accent);padding:1px 7px;border-radius:6px}.offline{font-size:12px;color:#6a7187;gap:6px}.offline:before{content:"";background:#798395;width:6px;height:6px;border-radius:10px}
+.layout{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:calc(100vh - 68px)}aside{background:#f8f9fc;border-right:1px solid var(--ln);position:sticky;top:68px;height:calc(100vh - 68px);overflow:auto;padding:23px 15px}.search{border:1px solid #dedfea;background:#fff;display:flex;gap:7px;align-items:center;border-radius:9px;padding:8px 10px;color:var(--muted);margin:0 2px 18px}.search input{width:100%;min-width:0;border:none;outline:none;background:none;color:var(--ink)}.search:focus-within{border-color:var(--accent)}.group{margin:17px 10px 7px;color:#70798d;font-size:12px;font-weight:600}.item{justify-content:flex-start;width:100%;padding:7px 10px;gap:10px;margin:1px 0;text-align:left}.item .ico{width:28px;height:28px;border-radius:7px}.item .ico svg{width:17px}.item.on{background:#eae7ff;color:#4c36ce}.item .trail{margin-left:auto;color:#858ba2}.item.on .trail{color:var(--accent)}.tip{font-size:12px;color:var(--muted);margin:15px 10px 0;line-height:1.7}
+main{padding:29px clamp(19px,3vw,60px) 45px;min-width:0;max-width:1480px;width:100%;margin:auto;align-self:start;margin-top:0}.breadcrumb{color:var(--muted);font-size:13px;margin-bottom:21px}.breadcrumb b{font-weight:450;padding:0 8px;color:#abb2c2}.hero{margin-bottom:25px;gap:14px}.hero .row{gap:15px}.desc{margin-top:5px;color:var(--muted)}.en{color:var(--muted);font-weight:450;font-size:15px;margin-left:10px;letter-spacing:0}.grid{display:grid;grid-template-columns:1.04fr 1fr;gap:20px;align-items:start}.box{border:1px solid var(--ln);border-radius:15px;background:white;min-width:0;overflow:hidden}.pad{padding:19px 21px}.section{gap:8px}.section svg{color:var(--accent)}.seg{padding:3px;border-radius:9px;background:#f3f4f8;gap:2px;flex-wrap:wrap}.seg button{flex:1;font-size:13px;padding:6px 8px;color:#5e657a}.seg button.on{background:#fff;color:var(--accent);box-shadow:0 1px 4px #252a501a}.stage{background-color:#f5f5fc;background-image:radial-gradient(#dadbef .8px,transparent 1px);background-size:15px 15px;display:grid;place-items:center;padding:38px 24px;min-height:280px;border-block:1px solid var(--ln);position:relative}.stage:after{content:"模拟数据";font-size:11px;color:#787f96;position:absolute;bottom:8px;right:12px}.demo{background:#fff;padding:20px;width:100%;max-width:410px;border:1px solid #e3e3f1;box-shadow:0 10px 28px #22245110,0 2px 6px #16173a06;border-radius:14px;overflow-wrap:anywhere}.demo b{font-size:15px}.demo .small{margin-top:2px}.demo>p{margin-top:13px}.demo button{font-size:12px;padding:6px 10px}.bar{height:7px;border-radius:8px;background:#e9eafa;margin:18px 0 8px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#5545da,#8775ff);border-radius:8px}.caption{padding:13px 19px;font-size:12px;display:flex;justify-content:space-between;gap:10px;color:var(--muted)}.caption code{color:#55469b}code,pre{font-family:Consolas,monospace;font-size:13px}.badge{color:#146b56;background:#e6f6ef;font-size:12px;padding:3px 9px;border-radius:6px}.badge.idea{color:#92541f;background:#fff3dd}.modes{margin:17px 0 18px}.code{background:#202338;color:#eeedff;border-radius:11px;overflow:hidden;margin:16px 0}.code .between{padding:5px 9px 5px 15px;border-bottom:1px solid #373a50;color:#c2c5de;font-size:12px}.code button{font-size:12px}.code button:hover{background:#3f4259}.code pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:15px;margin:0;line-height:1.75;color:#e4e5ff}.key{color:#b7a4ff}.str{color:#9ae6c8}.sub{font-size:13px;color:#5d657b;line-height:1.8;overflow-wrap:anywhere;margin-top:7px}.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}.meta{padding-top:20px;margin-top:21px;border-top:1px solid var(--ln)}.meta p{margin-top:8px;overflow-wrap:anywhere}.meta .small{display:flex;align-items:center;gap:6px}.meta svg{width:16px}.route{margin-top:22px;display:flex;align-items:center;gap:10px;background:#f7f7fc;border-radius:11px;padding:14px 16px;font-size:13px;flex-wrap:wrap}.route button{padding:2px 6px;color:var(--accent);margin-left:auto}.entry{padding:18px 0 5px}.entry a{font-size:13px}.entry code{overflow-wrap:anywhere}.flowrow{padding:13px;background:white;border:1px solid #daddeb;border-radius:12px;gap:10px;box-shadow:0 3px 6px #26295a05}.flowrow select{font-size:12px;max-width:125px;padding:5px}.flowrow button{padding:4px;color:var(--muted)}.flowrow button:hover{color:var(--accent)}.flowrow .grow{flex:1;min-width:0}.flowrow b{font-size:14px}.flowrow[draggable]{cursor:grab}.flowrow.dragover{border-top:3px solid var(--accent)}.canvas{display:block;place-items:normal;min-height:200px;padding:20px}.canvas:after{content:none}.join{margin:0 0 0 29px;padding:6px 10px;border-left:2px solid #c0baf1;color:#6e65b3;font-size:12px}.bad{color:#b4412f;border-color:#e19a87}.issue{padding:12px 15px;color:#99392c;background:#fff3ef;border-radius:8px;font-size:13px;margin-top:12px}.ready{color:#26765d;font-size:13px}.empty{text-align:center;color:var(--muted);padding:26px 10px}.actions{display:flex;gap:8px;flex-wrap:wrap}.stack.dual{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px;align-items:start}.stack.dual .demo+.demo{margin:0}.stack.dual .demo{padding:12px;font-size:12px}.dual .demo .between{flex-wrap:wrap}.stack{padding:18px;background:#f8f9fc}.stack .demo{max-width:none;box-shadow:none}.stack .demo+.demo{margin-top:10px}.stack .demo p{font-size:13px}.mini{height:52px;border-radius:8px;background:linear-gradient(155deg,#bce6fb 0 45%,#99b5e8 45% 68%,#626ec5 68%);position:relative;margin:8px 0}.mini:before{content:"";position:absolute;inset:6px 20%;border:1px dashed white;box-shadow:0 0 0 20px #ffffff10}.result{border-left:2px solid #9ed8c3;font-size:13px;padding:6px 12px;margin:6px 0;overflow-wrap:anywhere}#toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#22253b;color:white;border-radius:10px;padding:11px 18px;box-shadow:0 8px 30px #1014421c;z-index:10}#toast:empty{display:none}.hidden{display:none!important}
+@media(min-width:1500px){.stage{min-height:322px}}@media(max-width:1190px){.layout{grid-template-columns:211px minmax(0,1fr)}.seg button{padding-inline:6px;font-size:12px}.grid{gap:13px}.pad{padding:16px}.flowrow{flex-wrap:wrap}.hero .desc{font-size:13px}.stage{padding-inline:16px}}@media(max-width:1000px){.grid{grid-template-columns:1fr}.cols{gap:11px}.offline{display:none}.hero{flex-wrap:wrap}.stage{min-height:222px}}@media(max-width:720px){header{height:59px;padding:0 13px}.brand span{display:none}.layout{display:block}aside{position:static;border:0;border-bottom:1px solid var(--ln);padding:11px 13px;height:auto}.search{margin:0 0 8px}#items{display:flex;overflow:auto;gap:5px}.group,.tip,.item .trail{display:none}.item{font-size:13px;width:auto;padding:5px 7px}.nav{gap:7px}.nav button{font-size:13px;padding:3px 5px}main{padding:17px 14px 45px}.breadcrumb{margin-bottom:13px}.hero .row{align-items:start}.hero h1{font-size:23px}.hero .primary{width:100%}.hero{margin-bottom:16px}.cols{grid-template-columns:1fr}.pad{padding:14px}.stage{padding:30px 12px}.flowrow .actions{gap:4px}.canvas{padding:12px}.demo{padding:14px}.en{font-size:13px}.caption{flex-wrap:wrap}.brand svg{width:29px}.brand{gap:4px}.actions button{font-size:13px}.item .ico{width:23px;height:23px}.entry{flex-wrap:wrap}.modes button{font-size:12px}.seg button{padding-inline:5px}}
+@media(max-width:420px){.brand{font-size:17px;white-space:nowrap}.brand svg{width:24px}.nav button{white-space:nowrap;gap:4px}}
+@media(max-width:380px){.nav svg{display:none}.nav{gap:3px}header{padding:0 9px}}
+</style></head><body>
+<header><div class="brand"><svg viewBox="0 0 36 36" fill="none"><path fill="#a49aff" d="M2 9 18 1l16 8-16 8z"/><path fill="#7865f1" d="m2 14 16 8 16-8v7l-16 8-16-8z"/><path fill="#543dd5" d="m2 23 16 8 16-8v5l-16 8-16-8z"/></svg>ACS Studio<span>系统能力中心</span></div><nav class="nav" id="nav"></nav><div class="row offline">离线原型 · v0.6</div></header>
+<div class="layout"><aside><label class="search" id="search"><input type="search" aria-label="查找能力" placeholder="查找能力或提供方" id="q"></label><div id="items"></div><p class="tip" id="tip"></p></aside><main id="main"></main></div><input type="file" id="openFile" accept=".json,application/json" hidden><div id="toast" role="status"></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const glyphs={
+downloads:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+notes:'M5 3h11l3 3v15H5zM9 10h6m-6 4h5M9 6h2',
+todo:'M17 4h3v17H4V4h3m1-2h8v5H8zM8 14l3 3 5-6',
+lookup:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1zm0 0v14',
+settings:'M3 6h11m4 0h3M3 18h3m4 0h11M16 4a2 2 0 1 1 0 4 2 2 0 1 1 0-4M8 16a2 2 0 1 1 0 4 2 2 0 1 1 0-4',
+input:'M2 5h20v14H2zM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8',
+clipboard:'M8 5H5v16h14V5h-3M8 3h8v5H8zM9 12h6m-6 4h5',
+screenshot:'M9 3H4v5m11-5h5v5M4 16v5h5m11-5v5h-5M8 9h8v6H8z',
+files:'M2 6V4h7l3 3h10v13H2zM2 10h20',
+notify:'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 3 4 0',
+syslog:'M3 4h18v16H3zM7 9l3 3-3 3m6 0h4',
+install:'M12 2 2 7v10l10 5 10-5V7zm0 20V12M2 7l10 5 10-5M7 4.5l10 5',
+plus:'M12 4v16M4 12h16',search:'M17 10A7 7 0 1 1 3 10a7 7 0 0 1 14 0m-2 5 6 6',
+gallery:'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',
+flow:'M3 3h7v6H3zm11 12h7v6h-7zM7 9v8h7M4 12h6',
+copy:'M8 8h12v13H8zM15 5V3H4v13h1',code:'M8 6l-6 6 6 6m8-12 6 6-6 6M14 3l-4 18',
+right:'M9 5l7 7-7 7',play:'M6 4l13 8-13 8z',up:'M5 14l7-7 7 7',down:'M5 9l7 7 7-7',x:'M5 5l14 14M19 5 5 19',
+eye:'M2 12q10-15 20 0-10 15-20 0M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0',lock:'M4 10h16v11H4zm3 0V7a5 5 0 0 1 10 0v3',link:'M7 17 18 6M8 6h10v10',check:'M4 12l5 5L20 6',pause:'M9 5v14m6-14v14'
+};
+const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+glyphs[k]+'"/></svg>';
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const cap=(id,name,en,owner,tone,summary,variants,accept,out,scope,path,api,pack,component)=>({id,name,en,owner,tone,summary,variants:variants.split(' '),accept:accept.split(' '),out,scope,path,api,pack,component});
+const data=[
+cap('downloads','下载','Download','AutoGet','#505fe8','提交下载任务，查看进度，在应用间接续同一任务。','任务卡片 紧凑列表 下载按钮','URL','文件','仅限本应用的任务和授权保存目录','auto-get/docs/specs/downloads-service.md','downloads.fpack/1','downloadsfp','FpDownloadList'),
+cap('notes','笔记','Notes','AutoNotes','#d08021','保存摘录与来源，在阅读器中编辑同一篇笔记。','编辑器 摘录卡片','文本 图片 文件','笔记','按书籍范围授权。附件收存另走 Notes 本地接口','auto-os/docs/specs/communication/featurepack-v0.md','notes.fpack/1','notesfp','FpNoteEditor'),
+cap('todo','待办与日程','Todo','AutoTodo','#0d9989','在笔记中添加行动项，或在日历中管理日程。','行动项 日程面板','笔记 文本','待办','笔记文档和日历日程分别授权','auto-todo/docs/specs/todo/work-items-featurepack.md','work-items.fpack/1','workitemsfp','FpWorkItemsPanel'),
+cap('lookup','快查','Lookup','AutoLookup','#9254c7','查询选词释义与出处，复用离线词典面板。','词典卡片 选词浮窗','文本','文本','仅查询授权来源，单次最多 512 字节','auto-os/docs/specs/communication/quick-lookup-featurepack.md','quick-lookup.fpack/1','lookupfp','FpLookupPanel'),
+cap('clipboard','剪贴板','Clipboard','AutoUI','#2284c9','在应用之间传递一段文字、图片或文件引用。','粘贴预览 格式选择','图片 文本 文件 URL','原类型','只交接选定条目，历史记录单独授权','auto-ui/crates/auto-ui-runtime/src/ui/clipboard_media_provider.rs'),
+cap('screenshot','截图','Screenshot','AutoOS','#ae50ac','选择屏幕区域，复制或保存最终图像。','区域预览 工具条','手势','图片','仅限本次用户选区，取消时释放临时数据','auto-os/docs/design/11-autoos-capability-system.md'),
+cap('files','文件选择','Files','AutoUI','#ca8420','选择文件或定位已经保存的文件。','文件卡片 选择按钮','手势 文件','文件','仅返回用户选定的文件引用','auto-ui/docs/specs/ui/file-dialog.md'),
+cap('notify','通知','Notification','Shell','#e26541','展示任务结果，点击通知返回来源应用。','横幅 消息行','文件 笔记 待办 文本 任务','事件','来源由宿主标识，不展示私密正文','auto-os/docs/specs/shell/showdesk-ux-polish.md'),
+cap('input','文本输入','Input','AutoInput','#417fd1','使用中文候选与符号选择，向焦点控件提交文本。','候选条 紧凑模式','手势','文本','遵守焦点、只读和密码输入限制','auto-input/docs/specs/autoime/windows-daily-use.md'),
+cap('settings','系统设置','Settings','OS Config','#667491','查看配置模块，修改偏好并在重开后读回。','设置项 详情','手势','事件','限制到授权配置模块，敏感字段不外传','auto-os-config/auto-os-config-back/Cargo.toml'),
+cap('syslog','系统日志','Syslog','AutoOS','#278974','按来源和级别定位操作结果与故障。','事件列表 单行摘要','事件 任务 文件 待办 笔记 图片 文本','事件','只记录操作元数据，禁止记录正文和图像','auto-ui/crates/auto-ui-runtime/src/ui/syslog.rs'),
+cap('install','软件安装','Install','AutoMan','#6957d8','搜索可用软件，预览安装计划并查看任务。','软件卡片 搜索框','手势 文本','任务','计划与提交分别授权，真实变更须用户确认','auto-man/docs/specs/software/install-ui.md','auto.install/1','installfp','FpInstallSearch')
+];
+
+const get=id=>data.find(c=>c.id===id);
+const samples={
+ downloads:['POST /api/list','"interface_version": "downloads.fpack/1",\n  "cred": "<由受管代理注入>",\n  "cursor": 0, "limit": 20','tasks[]、next_cursor。用返回的游标续读，按 task_id 更新视图。'],
+ notes:['POST /api/fp/v1/list','"interface_version": "notes.fpack/1",\n  "cred": "<由受管代理注入>",\n  "book_id": "demo", "cursor": 0, "limit": 10','返回该书的笔记列表。该入口不传输截图附件。'],
+ lookup:['POST /api/fp/v1/lookup','"version": "quick-lookup.fpack/1",\n  "cred": "<由受管代理注入>",\n  "request_id": "demo-01",\n  "source": "en-zh", "text": "window"','读取 status 和 items[]。not_found 与 source_unavailable 分开呈现。'],
+ todo:['POST /api/fp/v1/query','"interface_version": "work-items.fpack/1",\n  "cred": "<由受管代理注入>",\n  "scope": "note:n-1"','items[] 为已关联工作项，candidates[] 为可关联项。日历使用单独的日程接口。']
+};
+const guidance={
+ clipboard:'文本可参考 AutoUI 的 clipboard_get / clipboard_set。图片和文件依赖 Windows 宿主媒体适配器。区分空内容和格式不可用。',
+ input:'将候选确认交给文本宿主。焦点变更时取消旧输入上下文，应用只接收确认后的文本。',
+ files:'先选打开或保存模式，等待平台选择器返回。取消时不创建文件，使用前核验返回引用。',
+ notify:'通过桌面通知入口投递标题和消息。跳转目标从可信来源解析，来源已卸载时保留提示。',
+ settings:'先选择已登记的模块，再交给宿主后端读写。可查看动态库一栏的现有宿主装配。',
+ screenshot:'建议由可信桌面执行一次区域选择，确认后交付临时图片引用。尚未确认通用截图 API。',
+ syslog:'使用宿主日志入口按级别写入，查看器只展示有权查看的记录。运行时日志环容量为 1,000 条。',
+ install:'通过受管宿主先取得目录和计划。真实提交需绑定 plan_id 和幂等键，查询任务后再次回读安装状态。'
+};
+const modes=['Service','静态库','动态库','APE 插件','Brick'];
+function example(c,m,v){
+ const a=samples[c.id], packagePath=c.id==='install'?'auto-man/apps/install-ui':'auto-'+({downloads:'get',lookup:'lookup',notes:'notes',todo:'todo'}[c.id]);
+ const component=c.id==='downloads'?['FpDownloadProgress','FpDownloadList','FpDownloadButton'][v]:c.id==='todo'&&v?'FpScheduleTasksPanel':c.component;
+ if(m===0&&a)return ['已定义','查询'+({downloads:'下载列表',notes:'书内笔记',lookup:'离线词典',todo:'关联任务'}[c.id]),'在应用后端通过受管代理调用。新应用需要单独登记身份和操作权限。',a[0]+'\n{\n  '+a[1]+'\n}',a[2],'HTTP · 请求示意'];
+ if(m===0&&c.id==='install')return ['已定义','预览安装目录',guidance.install,'auto install catalog','命令行示例，不会在此页面执行。','CLI'];
+ if(m===0)return [c.id==='screenshot'?'方案':'宿主路径',c.name+'接入',guidance[c.id],'','请核对目标平台与宿主版本，尚未确认独立的公共服务接口。'];
+ if(m===4&&c.pack)return ['现有组件',component,'将同级检出的组件包加入应用的 pac.at，按包导出绑定参数和事件。预览仅演示交互形态。','dep '+c.pack+' {\n    path: "../'+packagePath+'/src/front/components"\n}',c.id==='downloads'?['绑定 state、progress_pct、indeterminate、bytes_label 和 speed_label。暂停动作由宿主提供。','绑定 items、compact、on_select 和 on_action。','绑定 label、disabled 和 on_submit。'][v]:'从 '+c.pack+' 引入 '+component+'，状态与服务调用由宿主管理。','pac.at · 路径示例'];
+ if(m===4)return ['方案',c.en+' Brick','此处展示“'+c.variants[v]+'”的组合设计。暂未核实可直接依赖的独立 Brick 包。','','可在拼装台试用示意界面，接入时保留平台原生入口。'];
+ if(m===1&&['install','settings'].includes(c.id))return ['已有库','构建期链接','在 Rust 宿主工程中添加本地依赖，核对工具链与锁文件。这是宿主侧库，未承诺跨语言静态 ABI。','[dependencies]\n'+(c.id==='install'?'auto-man-install = { path = "../auto-man/crates/auto-man-install" }':'auto-os-config-back = { path = "../auto-os-config/auto-os-config-back" }'),'示例假定工程与产品仓同级。接入前核查产品依赖及授权范围。','Cargo.toml'];
+ if(m===2&&c.id==='settings')return ['宿主路径','加载配置后端','桌面按既有后端 ABI 加载，加载前核对架构、ABI 与制品版本。','[lib]\nname = "auto_os_config_back"\ncrate-type = ["cdylib", "rlib"]','提供方构建定义。Windows 产物为 auto_os_config_back.dll，宿主管理初始化与释放。','Cargo.toml · 节选'];
+ if(m===3)return ['方案','按需添加'+c.name+'入口','在支持 APE 的宿主中声明贡献点。由宿主校验权限并调用客户端，插件只接收裁剪后的展示数据。','扩展点   '+(c.id==='downloads'?'ui.status/v1':'ui.panel/v1')+'\n呈现权限 ui.render\n业务权限 需另行授权','这是可选扩展的设计草图。尚未验证 '+c.name+' 的专用插件，禁用时应保留内置能力。','APE · 设计示例'];
+ return ['未核实','暂无独立'+modes[m]+'接入证据',m===1?'UI 组件的源码依赖与静态链接分开判断。可先查看已有的服务或宿主路径。':'先确认有版本化 ABI、平台制品、符号和释放约定，再提供加载示例。','','可切到「系统设置」查看现有宿主库的装配方式。'];
+}
+const badge=(c,big=false)=>'<span class="ico '+(big?'big':'')+'" style="--tone:'+c.tone+';--shade:'+c.tone+'16">'+icon(c.id)+'</span>';
+const btn=(txt,action,arg='',cl='',title='')=>'<button type="button" class="'+cl+'" data-action="'+action+'" data-value="'+arg+'" '+(title?'aria-label="'+title+'" title="'+title+'"':'')+'>'+txt+'</button>';
+const options=(list,sel)=>list.map((v,i)=>'<option value="'+i+'" '+(i===sel?'selected':'')+'>'+esc(v)+'</option>').join('');
+const seg=(list,sel,act)=>'<div class="seg">'+list.map((v,i)=>btn(v,act,i,i===sel?'on':'')).join('')+'</div>';
+const title=(i,s)=>'<h2 class="section">'+icon(i)+s+'</h2>';
+const templates=[
+ ['截图收存','screenshot','clipboard','notes','notify'],
+ ['下载并定位','downloads','files','notify'],
+ ['查词做笔记','input','lookup','notes','todo'],
+ ['修改设置并记录','settings','syslog'],
+ ['安装进度通知','install','notify']
+];
+let dual=false,page=0,current=data[0],mode=0,variant=0,plan=[],run=false,paused=false,progress=64,drag='',timer,activeSource='';
+const sampleText={
+ notes:[['我的阅读笔记','今天读到的片段','已保存到示例笔记'],['摘录 · 第 12 页','“好工具应当容易组合。”']],
+ lookup:[['window   /ˈwɪndəʊ/','n. 窗户，窗口','英汉词典 · 离线'],['window','窗口 · 名词']],
+ todo:[['关联行动项','☑  整理参考资料','☐  核对发布说明'],['周五   14:30','核对发布说明']],
+ settings:[['外观偏好','显示模式　 跟随系统'],['系统偏好','语言　 简体中文','主题　 浅色']],
+ files:[['项目资料.pdf','文档 / 资料　·　2.4 MB'],['选择文件 …']],
+ input:[['chuang kou','1 窗口　 2 创口　 3 窗'],['1 窗口　 2 创口']],
+ syslog:[['最近的事件','INFO　操作已完成','WARN　未选择目标文件'],['INFO　操作已完成']],
+ install:[['AutoScape','桌面浏览器　·　查看安装计划'],['搜索软件　 AutoScape']],
+ clipboard:[['当前内容','选区图片　·　PNG'],['粘贴格式','图片　　文件引用']],
+ notify:[['任务已完成','点击可返回来源应用'],['任务已完成']],
+ screenshot:[['区域截图','640 × 360　·　PNG'],['复制　　另存　　取消']]
+};
+function preview(c,v,live=false,step=null){
+ let head=badge(c),extra='',sub='';
+ if(c.id==='downloads'){
+  const lab=progress===100?'重新演示':paused?'继续':'暂停';
+  const ctrl=live?btn(icon(progress===100?'downloads':paused?'play':'pause')+lab,'pause','','outline'):'';
+  if(v===2)return '<div class="row">'+(live?btn(icon('downloads')+' 新建下载','start','','primary'):'<b>新建下载</b>')+'</div>';
+  return '<div class="demo"><div class="between"><div class="row">'+head+'<div><b>AutoUI-Icons.zip</b><div class="small">'+(progress===100?'下载完成':paused?'已暂停':'正在下载')+' · 128 MB</div></div></div>'+ctrl+'</div><div class="bar"><i style="width:'+progress+'%"></i></div><div class="between small"><span>'+(progress===100?'已保存到下载目录':paused?'等待继续':'8.4 MB/s')+'</span><strong>'+progress+'%</strong></div>'+(v===1?'<div class="row meta">'+badge(get('files'))+'<b>使用指南.pdf</b><small>已完成</small></div>':'')+'</div>';
+ }
+ const t=sampleText[c.id][v].slice();
+ if(step&&!step.bad){
+  if(c.id==='notes')t.splice(1,2,step.input==='图片'||step.input==='文件'?'已附加 '+step.before:step.before,'已保存到示例笔记');
+  if(c.id==='clipboard')t[1]=step.input+' · '+step.before;
+  if(c.id==='files'&&step.input==='文件')t[0]=step.before;
+  if(c.id==='todo')t.splice(1,2,'☐ '+step.value);
+  if(c.id==='notify')t[0]=step.value;
+  if(c.id==='syslog')t.splice(1,2,step.value);
+ }
+ if(c.id==='screenshot'&&!v)extra='<div class="mini"></div>';
+ if(c.id==='notes'&&live&&!v)sub='<textarea aria-label="示例笔记" style="width:100%;border:1px solid #dddfee;border-radius:8px;margin-top:12px;padding:11px;resize:vertical;font:inherit">今天读到的片段</textarea><small>仅供试写，切换后清空</small>';
+ else sub=t.slice(1).map(x=>'<p>'+x+'</p>').join('');
+ return '<div class="demo"><div class="row">'+head+'<b>'+t[0]+'</b></div>'+extra+sub+'</div>';
+}
+function sidebar(){
+ const q=$('#q').value.toLowerCase().trim();let html='';
+ for(let n=0;n<2;n++){
+  let items=(n?data.slice(4):data.slice(0,4)).filter(c=>[c.name,c.en,c.id,c.owner,c.api,c.pack,c.summary,c.scope,...c.variants,({lookup:"划词 词典",downloads:"下载器",screenshot:"截屏 抓图",clipboard:"复制粘贴",todo:"任务 日历",syslog:"错误 诊断",files:"打开 另存",install:"更新 升级"})[c.id]].join(' ').toLowerCase().includes(q));
+  if(!items.length)continue;
+  html+='<div class="between group"><span>'+(n?'基础能力':'应用能力')+'</span>'+items.length+'</div>';
+  for(const c of items)html+=btn(badge(c)+c.name+'<span class="trail">'+icon(page?'plus':'right')+'</span>','item',c.id,!page&&current===c?'item on':'item').replace('<button ','<button draggable="true" ');
+ }
+ $('#items').innerHTML=html||'<p class="empty">没有匹配的能力</p>';
+ $('#tip').textContent=page?'点击或拖动能力到拼装台。每一步接收上一步的输出。':'12 项设计样本 · 非本机探测结果';
+}
+function access(){
+ const c=current;
+ const [status,head,desc,code,foot,lang]=example(current,mode,variant);
+ activeSource=code;
+ const path=mode===1&&c.id==='install'?'auto-man/crates/auto-man-install/Cargo.toml':mode===3?'auto-lang/docs/specs/ace-migration/ape-host.md':mode===4&&current.pack?(current.id==='install'?'auto-man/apps/install-ui':'auto-'+({downloads:'get',lookup:'lookup',notes:'notes',todo:'todo'}[current.id]))+'/src/front/components/pac.at':current.path;
+ return '<div class="between">'+title('code','接入指南')+'<span class="badge '+(['方案','未核实'].includes(status)?'idea':'')+'">'+status+'</span></div><div class="modes">'+seg(modes,mode,'mode')+'</div><h3>'+head+'</h3><p class="sub">'+desc+'</p>'+(code?'<div class="code"><div class="between">'+lang+btn(icon('copy')+'复制','copy')+'</div><pre>'+esc(code).replace(/&quot;.*?&quot;/g,s=>'<span class="str">'+s+'</span>').replace(/^(POST|dep) /,'<span class="key">$1</span> ')+'</pre></div>':'')+'<p class="sub">'+foot+'</p><div class="entry"><a href="../../../../'+path+'" target="_blank" rel="noopener">查看本地参考 '+icon('link')+'</a><div class="small" style="overflow-wrap:anywhere">'+path+'</div></div>';
+}
+function detail(){
+ const c=current,idx=['screenshot','clipboard','notes'].includes(c.id)?0:['downloads','files','notify'].includes(c.id)?1:['input','lookup','todo'].includes(c.id)?2:c.id==='install'?4:3;
+ return '<div class="breadcrumb">系统能力 <b>/</b> '+(data.indexOf(c)<4?'应用能力':'基础能力')+' <b>/</b> '+c.name+'</div><div class="between hero"><div class="row">'+badge(c,true)+'<div><h1>'+c.name+'<span class="en">'+c.en+'</span></h1><div class="desc">'+c.summary+'</div></div></div>'+btn(icon('plus')+'加入拼装台','add','','primary')+'</div><div class="grid"><section><div class="box"><div class="pad"><div class="between">'+title('eye','Brick 预览')+'<small>'+c.en+' Brick</small></div><div style="margin-top:16px">'+seg(c.variants,variant,'variant')+'</div></div><div class="stage" id="stage">'+preview(c,variant,true)+'</div><div class="caption"><span>交互示意 · '+c.variants[variant]+'</span>'+btn('查看 Brick 接入 '+icon('right'),'mode',4)+'</div></div><div class="route">'+icon('flow')+'<span>示例 · '+templates[idx][0]+'</span>'+btn('打开组合 '+icon('right'),'template',idx)+'</div></section><section class="box pad" id="guide">'+access()+'</section></div><div class="cols meta">'+[['install','提供方',c.owner],['code','接口标识',c.api||'平台或宿主提供'],['lock','访问范围',c.scope]].map(r=>'<div><div class="small">'+icon(r[0])+r[1]+'</div><p>'+r[2]+'</p></div>').join('')+'</div>';
+}
+
+function evaluate(){
+ let type='',value='',bad=false;
+ const args={文本:'window',图片:'选区.png',文件:'项目资料.pdf',手势:'用户确认',笔记:'示例笔记',URL:'https://example.invalid/AutoUI-Icons.zip',事件:'示例操作'};
+ return plan.map(({id,v},i)=>{
+  const c=get(id),input=i?type:c.accept[0];
+  if(!i)value=args[input]||input;
+  const error=!c.accept.includes(input),before=value;
+  bad=bad||error;
+  type=c.out==='原类型'?input:c.out;
+  value=({input:'window',downloads:'AutoUI-Icons.zip',settings:'偏好已更改',lookup:'window · 窗口',clipboard:value,screenshot:'选区.png',files:input==='文件'?value:'项目资料.pdf',notes:'笔记「'+value.slice(0,26)+'」',todo:'跟进 '+value.slice(0,30),syslog:'INFO · 第 '+(i+1)+' 步已完成',notify:'通知 · '+(plan[i-1]?get(plan[i-1].id).name:'操作')+'完成',install:'待确认的安装计划'})[id];
+  return {c,v,input,output:type,error,bad,before,value};
+ });
+}
+function studio(){
+ const steps=evaluate(),err=steps.findIndex(s=>s.error),ok=steps.length&&err<0;
+ let list=steps.map(({c,v,input,output,error},i)=>
+ (i?'<div class="join '+(error?'bad':'')+'">↓ '+input+(error?' 不能接到'+c.name+'，需要 '+c.accept.join(' / '):'')+'</div>':'')+
+ '<div class="flowrow" draggable="true" data-step="'+i+'">'+badge(c)+'<div class="grow"><b>'+(i+1)+' · '+c.name+'</b><div class="small">'+output+' 输出</div></div><select aria-label="'+c.name+' 变体" data-option="'+i+'">'+options(c.variants,v)+'</select><div class="actions">'+(i?btn(icon('up'),'up',i,'','上移'+c.name):'')+(i<steps.length-1?btn(icon('down'),'down',i,'','下移'+c.name):'')+btn(icon('x'),'remove',i,'','移除'+c.name)+'</div></div>').join('');
+ const choose=steps.length?data.filter(c=>c.accept.includes(steps.at(-1).output)):data.slice(0,4);
+ return '<div class="between hero wrap"><div><h1>拼装台</h1><div class="desc">从目录添加能力，调整顺序和 Brick 形态。试跑仅使用样本。</div></div><div class="actions">'+btn('导入','import','','outline')+btn(icon('downloads')+'导出 JSON','export','','outline').replace('<button','<button '+(steps.length?'':'disabled'))+btn(icon('play')+'模拟运行','run','','primary').replace('<button','<button '+(ok?'':'disabled'))+'</div></div><div class="row wrap" style="margin-bottom:19px"><small>载入示例</small>'+templates.map((t,i)=>btn(t[0],'template',i,'outline')).join('')+'</div><div class="grid"><section class="box"><div class="pad between">'+title('flow','能力流程 · '+steps.length)+btn('清空','clear')+'</div><div id="canvas" class="stage canvas">'+(list||'<div class="empty">从左侧或上方选择能力，或打开一个示例</div>')+'</div><div class="pad">'+(err>=0?'<p class="issue">第 '+(err+1)+' 步输入不匹配，请调整顺序或移除该步骤。</p>':ok?'<p class="ready">✓ 样本类型匹配 · 尚未验证真实宿主权限</p>':'')+(choose.length&&err<0?'<div class="sub">可接入的下一步</div><div class="row wrap">'+choose.map(c=>btn('+ '+c.name,'item',c.id)).join('')+'</div>':'')+'<div class="sub">首步自动使用示例输入。切换示例会替换当前草稿。导出仅保存结构与接口引用，不能直接执行。</div></div></section><section class="box"><div class="pad between">'+title(run?'play':'eye',run?'模拟运行记录':'组合预览')+(run?btn('返回预览','back'):btn(dual?'切换单列':'自动分栏','layout','','outline'))+'</div><div class="stack '+(dual&&!run?'dual':'')+'">'+(run?steps.map(({c,before,value},i)=>'<div class="result"><b>'+(i+1)+' · '+c.name+'</b><br>'+esc(before)+' → '+esc(value)+'</div>').join('')+'<p class="sub">模拟完成。没有写入设备、发起网络请求或获得权限。</p>':steps.map(step=>preview(step.c,step.v,false,step)).join('')||'<p class="empty">添加 Brick 后在这里预览</p>')+'</div></section></div>';
+}
+function toast(s){clearTimeout(timer);$('#toast').textContent=s;timer=setTimeout(()=>$('#toast').textContent='',2600)}
+function render(){
+ $('#nav').innerHTML=btn(icon('gallery')+'能力图鉴','page',0,page?'':'on')+btn(icon('flow')+'拼装台 <span class="pill">'+plan.length+'</span>','page',1,page?'on':'');
+ sidebar();$('#main').innerHTML=page?studio():detail();
+ document.querySelectorAll('.seg button,.nav button').forEach(b=>b.setAttribute('aria-pressed',b.classList.contains('on')));
+}
+const keyFor=c=>c.id==='todo'?'work-items':c.id==='lookup'?'quick-lookup':c.id;
+$('#openFile').addEventListener('change',async e=>{
+ const file=e.target.files[0];if(!file)return;e.target.value='';
+ try{
+  if(file.size>262144)throw Error();
+  const d=JSON.parse(await file.text());
+  if(d.format!=='acs-design-sample/1'||d.simulationOnly!==true||!Array.isArray(d.steps)||d.steps.length>128)throw Error();
+  const next=d.steps.map(s=>{
+   const c=data.find(x=>keyFor(x)===s.capability);
+   const v=c.variants.indexOf(s.variant);
+   if(v<0||s.contract!==(c.api||null)||s.package!==(c.pack||null))throw Error();
+   return {id:c.id,v};
+  });
+  plan=next;dual=d.layout==='auto';run=false;changePage(1);render();toast('已载入组合并重新检查类型');
+ }catch{toast('无法导入，请核对格式、能力版本和变体。原草稿已保留。')}
+});
+function save(){
+ const d={format:'acs-design-sample/1',simulationOnly:true,layout:dual?'auto':'column',validSampleTypes:!evaluate().some(s=>s.error),steps:evaluate().map(({c,v,input,output,error},i)=>({step:i+1,capability:keyFor(c),variant:c.variants[v],contract:c.api||null,package:c.pack||null,input,accepts:c.accept,output,compatible:!error,scope:c.scope}))};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));a.download='acs-composition.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+}
+function changePage(n){page=n;window.scrollTo(0,0)}
+function append(id,v=0,at=plan.length){if(plan.length>=128){toast("原型最多支持 128 个步骤");return}plan.splice(at,0,{id,v});run=false}
+document.addEventListener('click',async ev=>{
+ const b=ev.target.closest('[data-action]');if(!b)return;
+ const {action:a,value:x}=b.dataset,n=Number(x);let refocus=false;
+ switch(a){
+ case 'page':changePage(n);break;
+ case 'item':if(page)append(x);else{current=get(x);mode=variant=0;window.scrollTo(0,0)}break;
+ case 'mode':mode=n;refocus=true;break;
+ case 'variant':variant=n;refocus=true;break;
+ case 'copy':try{await navigator.clipboard.writeText(activeSource);toast('示例已复制')}catch{const r=document.createRange();r.selectNodeContents($('.code pre'));getSelection().removeAllRanges();getSelection().addRange(r);toast('示例已选中，请按 Ctrl+C')}return;
+ case 'pause':if(progress===100){progress=0;paused=false}else paused=!paused;refocus=true;break;
+ case 'start':progress=0;variant=0;paused=false;break;
+ case 'add':append(current.id,variant);changePage(1);break;
+ case 'template':plan=templates[n].slice(1).map(id=>({id,v:0}));run=false;changePage(1);break;
+ case 'clear':plan=[];run=false;break;
+ case 'remove':plan.splice(n,1);run=false;break;
+ case 'up':case 'down':plan.splice(n+(a==='up'?-1:1),0,plan.splice(n,1)[0]);run=false;break;
+ case 'run':run=true;break;
+ case 'back':run=false;break;
+ case 'export':save();return;
+ case 'import':$('#openFile').click();return;
+ case 'layout':dual=!dual;break;
+ }
+ render();
+ if(refocus)document.querySelector('[data-action="'+a+'"][data-value="'+x+'"]')?.focus({preventScroll:true});
+ if(a==='mode'&&n===4&&innerWidth<1001)$('#guide').scrollIntoView({block:'center'});
+});
+document.addEventListener('change',ev=>{if(ev.target.hasAttribute('data-option')){plan[+ev.target.dataset.option].v=+ev.target.value;run=false;render()}});
+document.addEventListener('dragstart',ev=>{let el=ev.target.closest('[draggable]');if(!el||!page)return;drag=el.dataset.step??el.dataset.value;ev.dataTransfer.setData('text/plain',drag)});
+function resetDrop(){document.querySelectorAll('.dragover').forEach(e=>e.classList.remove('dragover'))}
+document.addEventListener('dragover',ev=>{if(!drag||!ev.target.closest('#canvas'))return;ev.preventDefault();resetDrop();ev.target.closest('[data-step]')?.classList.add('dragover')});
+document.addEventListener('dragend',()=>{drag='';resetDrop()});
+document.addEventListener('drop',ev=>{if(!drag||!ev.target.closest('#canvas'))return;ev.preventDefault();let i=+(ev.target.closest('[data-step]')?.dataset.step??plan.length);
+ if(get(drag))append(drag,0,i);else{let [t]=plan.splice(+drag,1);plan.splice(i>+drag?i-1:i,0,t)}
+ drag='';run=false;render()
+});
+$('#q').addEventListener('input',sidebar);
+$('#search').insertAdjacentHTML('afterbegin',icon('search'));
+document.addEventListener('keydown',ev=>{if(ev.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(ev.target.tagName)){ev.preventDefault();$('#q').focus()}});
+setInterval(()=>{if(page||current.id!=='downloads'||paused||variant===2||progress>=100)return;progress=Math.min(100,progress+1);let b=$('#stage .bar');if(!b)return;b.firstChild.style.width=progress+'%';$('#stage strong').textContent=progress+'%';if(progress===100)$('#stage').innerHTML=preview(current,variant,true)},1600);
+render();
+</script></body></html>

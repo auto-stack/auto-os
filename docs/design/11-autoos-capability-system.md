@@ -1,8 +1,8 @@
 # 11 · ACS 体系设计
 
-**AutoOS Capability System · AutoOS 系统能力体系**　|　2026-12-13 · r5 · 沿用 OS Service，Brick 名称已定，能力目录为提案
+**AutoOS Capability System · AutoOS 系统能力体系**　|　r7 · [ACS Studio 设计](12-acs-capability-center.md) · [交互原型](prototypes/acs.html)
 
-[能力清单与建设路线](../roadmaps/autoos-capability-system.md)跟踪进度。[v0.6 建议范围](../roadmaps/autoos-capability-system.md#v06-acs)列出交付目标，[能力目录](#capability-directory)说明用户如何在官网和本机查找。现行行为以产品和 AutoOS 的交付规格为准。ACS 是建议采用的路线名，本稿没有发布新 API、改动已发布的标识或改变默认装配。
+[能力清单与建设路线](../roadmaps/autoos-capability-system.md)跟踪进度。[v0.6 范围](../roadmaps/autoos-capability-system.md#v06-acs)区分已确定的交付项与能力提案。ACS-16～18 涵盖[版本目录](#capability-directory)和独立系统应用 ACS Studio。现行行为以产品和 AutoOS 的交付规格为准，设计本身不改变已发布的接口、标识与装配。
 
 ## 1. 一个直接的判断
 
@@ -91,8 +91,8 @@ AutoOS 选择提供方与签发策略 · AutoUI 管组件及受管启动 · APE 
 | `downloads` | auto-get · `auto-get` | `downloads-service` · `downloads.fpack/1` | Download Brick（现包 `downloadsfp`）供 Explorer，AutoScape 用原生快速面板，AutoGet 提供下载中心 |
 | `notes` | auto-notes · `015-notes` | `notes-service` · `notes.fpack/1` | Notes Brick（现包 `notesfp`），Reader 嵌入 `FpNoteEditor` |
 | `work-items` | auto-todo · `013-todo` | `work-items-service` · `work-items.fpack/1` | Todo Brick（现包 `workitemsfp`）供 Notes、Calendar。日程是该能力的一部分 |
-| `install` | auto-man · 当前清单无独立入口 | `auto-man-install` · `auto.install/1` | CLI 已有，Install Brick 与图形 App 在途，拟接 Launcher 与设置 |
-| `quick-lookup` | auto-lookup · 当前清单无独立入口 | OS-087 草案暂用 `quick-lookup.fpack/1`，发布前复核 | 拟提供查询 API 与 Lookup Brick，首选 AutoInput 和 Reader |
+| `install` | auto-man · 当前清单无独立入口 | `auto-man-install` · `auto.install/1` | 已有 CLI、[Install Brick 与图形入口](../../../auto-man/docs/specs/software/install-ui.md)。独立 Auto Store 另行推进 |
+| `quick-lookup` | auto-lookup · `auto-lookup` | `quick-lookup.fpack/1` | [OS-087](../specs/communication/quick-lookup-featurepack.md) 已交付快查服务、Lookup Brick 与选区桥接 |
 | `clipboard` | AutoUI 平台桥 · AutoOS 拟管会话策略 | 已有文本、部分平台图片与文件接口 | 拟提供格式选择和历史面板。普通复制粘贴可独立用 |
 | `screenshot` | AutoOS 桌面与平台适配器（拟） | 用户发起的单次图像采集（拟） | 框选、预览、标注和去向选择。AutoLens 可作为消费入口 |
 | `syslog` | AutoUI 宿主 · `039-syslog` 查看器 | 已有日志环和应用写入路径 | 保留系统日志窗口，拟提供按任务过滤的嵌入视图 |
@@ -149,7 +149,7 @@ AutoOS 选择提供方与签发策略 · AutoUI 管组件及受管启动 · APE 
 | 观察 | 查询快照或接收进度。断线后按任务 ID 重连，过期实例的结果丢弃。区分隐藏面板、取消请求和撤销已接受任务。诊断仅含必要标识、耗时与原因 |
 | 升级和退出 | 旧客户端接新服务、新客户端接旧服务分别测试。撤权阻止新操作。明确在途任务归属、完成或暂停策略。升级失败保留可用版本，卸载软件与删除用户数据分开 |
 
-**多依赖是近期最值得验证的接缝。** [Reader](../../../auto-reader/pac.at) 已依赖 Notes，拟再接快查。[Notes](../../../auto-notes/pac.at) 自己提供笔记，也消费工作项。[Calendar](../../../auto-calendar/pac.at) 导入同一工作项组件。一个 `daemon` 键不足以表达全部依赖、是否必需与启用时机。先复核当前宿主如何发现每条依赖，保留单键兼容，再按证据提出多依赖声明。不能根据 UI 依赖自动授予服务权限。
+**多依赖是近期最值得验证的接缝。** [Reader](../../../auto-reader/pac.at) 已依赖 Notes，并通过 [OS-087](../specs/communication/quick-lookup-featurepack.md) 接入快查。[Notes](../../../auto-notes/pac.at) 自己提供笔记，也消费工作项。[Calendar](../../../auto-calendar/pac.at) 导入同一工作项组件。一个 `daemon` 键不足以表达全部依赖、是否必需与启用时机。先复核当前宿主如何发现每条依赖，保留单键兼容，再按证据提出多依赖声明。不能根据 UI 依赖自动授予服务权限。
 
 以 Reader 为例，以下是拟验证的消费关系，未引入新的 pac 语法。
 
@@ -207,24 +207,24 @@ AutoOS 选择提供方与签发策略 · AutoUI 管组件及受管启动 · APE 
 
 ## 9. 用户在哪里查看系统能力
 
-建议将 **系统能力 / OS Capabilities** 作为面向用户的栏目名。用户可以搜“截图”“下载”“复制粘贴”，无需先知道 ACS、提供方、进程名或包名。
+v0.6 将 [ACS Studio](12-acs-capability-center.md) 作为可从桌面直接打开的独立 AutoUI 系统应用，集中提供能力图鉴、API 参考、交互预览和拼装台。用户可以搜“截图”“下载”“复制粘贴”，无需先知道 ACS、提供方、进程名或包名。
 
-| 用户想了解什么 | 建议入口 | 展示范围 |
+| 用户想了解什么 | v0.6 入口 | 展示范围 |
 |---|---|---|
 | 这个版本在我的平台能做什么 | 官网 → OS → 系统能力 | 某版本公开支持的能力、限制、示例和使用入口 |
 | 这台电脑能不能用，怎么开启或修复 | 系统设置 → 系统能力，Launcher 可直达 | 本机版本的能力、安装与权限状态、可执行操作，离线可查 |
-| 我的 App 如何接入 | 官网能力详情 → 开发者文档 | Service 接口版本、可选 Brick、支持宿主、授权范围和最小示例 |
+| 我的 App 如何接入和组合 | Launcher → ACS Studio → 能力图鉴 / 拼装台 | 五种接入路径、Brick 变体、示例、组合预览和导出 |
 | 哪些还在建设 | [ACS 路线](../roadmaps/autoos-capability-system.md) | 候选、在途、已交付及验证缺口，按领域跟踪 |
 
 ### 9.1 官网列出版本能力
 
-建议从现有[官网 OS 页](../../../auto-lang/website/zh/os.md)进入独立的 `/os/capabilities` 和 `/zh/os/capabilities` 页面，首版用一页加稳定锚点。沿用[官网导航](../../../auto-lang/website/.vitepress/theme/data/navigation.ts)的 OS 一级入口。应用页按产品组织，能力页按用户动作组织，二者互链。软件安装链接指向 [AutoPacs 目录](../../../auto-pacs/docs/roadmaps/auto-pacs-roadmap.md)中已发布的对应产品。
+从现有[官网 OS 页](../../../auto-lang/website/zh/os.md)进入独立的 `/os/capabilities` 和 `/zh/os/capabilities` 页面，首版用一页加稳定锚点。沿用[官网导航](../../../auto-lang/website/.vitepress/theme/data/navigation.ts)的 OS 一级入口。应用页按产品组织，能力页按用户动作组织，二者互链。软件安装链接指向 [AutoPacs 目录](../../../auto-pacs/docs/roadmaps/auto-pacs-roadmap.md)中已发布的对应产品。
 
 页面先展示“截图后粘贴到笔记”“浏览器关闭后继续下载”等用例，再给出可按版本、平台和类别筛选的完整列表。每项列明能做什么、从哪里打开、哪些应用使用、是否需另装、支持范围和限制。区分系统提供、平台代办与需安装的提供方。开发者信息按需展开。公开支持表只引用已验收的组合，预览单列，计划项只链接路线。官网不探测访客电脑。
 
 ### 9.2 桌面显示本机可用性
 
-在 [auto-os-config 侧栏](../../../auto-os-config/auto/src/front/sidebar.at)的“系统概要”旁增加“系统能力”。默认显示本机支持的全部项目，包含可选但未安装的能力。可筛选“可用”“需处理”“全部”，并允许查看本版在其他平台的支持差异。Launcher 搜索动作直接打开使用入口或对应的设置详情。v0.6 无需独立管理应用或另一个常驻进程。
+在 [auto-os-config 侧栏](../../../auto-os-config/auto/src/front/sidebar.at)的“系统概要”旁增加“系统能力”。默认显示本机支持的全部项目，包含可选但未安装的能力。可筛选“可用”“需处理”“全部”，并允许查看本版在其他平台的支持差异。Launcher 搜索动作直接打开使用入口或对应的设置详情。查看用法与组合示例时跳转到 ACS Studio 对应详情。两处共用目录，Studio 无需常驻。
 
 | 示例状态（拟） | 用户看到的解释 | 可执行操作 |
 |---|---|---|

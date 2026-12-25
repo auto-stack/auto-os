@@ -1,6 +1,6 @@
 # ACS · AutoOS 系统能力清单与建设路线
 
-2026-12-13 · r5 · [v0.6 建议范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-system.md)　|　[设计入口](../design/00-intro.md)
+r7 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-system.md)　|　[ACS Studio 实施计划](#acs-center)　|　[打开原型](../design/prototypes/acs.html)
 
 本页按 **OS Capabilities** 跟踪系统能力。每项分别记录后台 **Service**、可嵌入 UI **Brick** 和实际宿主。服务的部署与调用方式按需选择，详见[术语约定](../design/11-autoos-capability-system.md#os-service)。
 
@@ -10,7 +10,7 @@
 
 ## 1. 基线与读法
 
-2026-12-13 核对 [apps.manifest](../../apps.manifest)（AutoOS `84d43ee`）、各产品 pac、代码、规格和计划。当前 **29 个 active 注册入口，5 个显式 daemon 对象，其中 3 个声明了版本化的 `.fpack/1` 服务接口**。另两个是 Musk、Jade Garden 的产品后端。设置保留独立的历史入口。应用数、daemon 数和系统能力数没有一一对应关系。
+以 [apps.manifest](../../apps.manifest)（AutoOS `c08acdf`）核对产品、接口与宿主。当前 **30 个 active 注册入口，6 个显式 daemon 对象，其中 4 个声明了版本化的 `.fpack/1` 服务接口**。另两个是 Musk、Jade Garden 的产品后端。设置保留独立的历史入口。应用数、daemon 数和系统能力数没有一一对应关系。
 
 | 状态 | 本页采用的证据 |
 |---|---|
@@ -20,13 +20,15 @@
 | 候选 | 有具体场景和最小试验，未承诺实现 |
 | 保留 | 继续由产品、库或平台维护，出现新的共享需求再评估 |
 
-本次为静态核对。组合 gitlink、独立 clone 和已安装制品分别记录，不用本地最新源码替代发行验收。基线举例为 AutoGet `d601ef9`、AutoScape `c53af8d`、Notes `78d2b4a`、Todo `6333ada`、设置 `1afc719`。Windows 本地交付不自动覆盖 Linux、Web 或所有 Vue、VM、原生组合。
+本次为静态核对。组合 gitlink、独立 clone 和已安装制品分别记录，不用本地最新源码替代发行验收。基线举例为 AutoGet `d601ef9`、AutoScape `c53af8d`、Notes `4e3d47e`、Todo `6333ada`、设置 `0b9445f`。Windows 本地交付不自动覆盖 Linux、Web 或所有 Vue、VM、原生组合。
 
 <a id="v06-acs"></a>
 
-### v0.6 建议交付范围
+### v0.6 交付范围
 
-建议交付 **8 项基础能力、3 项跨应用能力和一份可在官网与桌面查看的目录**。按用户能完成的动作验收。这里是产品范围提案，未追加到 [v0.6 联合发布条件](../../../auto-lang/docs/roadmap-v0.6.md)。以下目标不代表当前已通过，现状见 §2。
+**确定交付 [ACS-16～18](#acs-center)**，包括版本能力目录、ACS Studio 的图鉴与开发指南、Brick 预览与拼装台。已列入[联合路线](../../../auto-lang/docs/roadmap-v0.6.md#v06-joint-acceptance)，尚待实施与验收。
+
+下表的 **8 项基础能力、3 项跨应用能力** 继续按各自路线提议或既有承诺推进。收录到 Studio 不改变其交付状态，模拟试跑也不能证明对应系统接口已发布。现状见 §2。
 
 | 层次 | 系统能力 | v0.6 最小可验收结果 | 责任方与依赖 |
 |---|---|---|---|
@@ -44,19 +46,46 @@
 
 **平台和取舍。** 8 项基础能力以 Windows 桌面与 Aunix 安装后会话为目标，允许复用平台设施。平台工具可用、应用能调用 Service、宿主能嵌入 Brick 分栏签收。例如通过 COSMIC 工具截图，只能证明相应用户动作，尚不足以发布 AutoOS 截图 API。3 项跨应用能力先按 Windows 确认完整链路，Aunix 随入选应用逐项验收，保留已有 Notes 承诺。资源不足时优先保证基础操作、截图到笔记及出错可诊断，缩小扩展入口范围。
 
-快查优先作为可选预览。AI、贴图、全局知识搜索、媒体会话、第三方 APE 动态替换和全量 Brick 改名继续各自路线。窗口合成、受管启动、授权、恢复和通信按实际依赖验证，不另计入用户可见的 11 项。
+已交付的快查可作为额外示例，保留平台范围。AI、贴图、全局知识搜索、媒体会话、第三方 APE 动态替换和全量 Brick 改名继续各自路线。窗口合成、受管启动、授权、恢复和通信按实际依赖验证，不另计入用户可见的 11 项。
 
-**交付时点。** M3-B 验平台输入、剪贴板、文件对话框等，M3-C 验实际应用与设置入口，M3-D 对照 Aunix 安装态和软件生命周期。M8 在新工具链上复验已选组合。M13 后随正式候选核定最终支持表，不用 Windows 的结果替代 Aunix 实测。
+**交付时点。** 沿用 M3/M3.5 已签收范围。[AACE 与 Aunix 交接](../design/strategy/aace-m85-delivery.md)规定 M4～M8 在 Spark 上验证候选，M8.5 再做生产替换。ACS Studio 按目标宿主逐项验收，不能从既有阶段反推新应用已交付。M13 后随正式候选核定支持表。
 
-### ACS-16 版本能力目录
+<a id="acs-16"></a>
 
-**ACS-16 官网与本机查询** · 建议纳入 v0.6，待立项。交互与数据归属见[设计 11 §9](../design/11-autoos-capability-system.md#capability-directory)。
+### ACS-16 · 版本能力目录
 
-| 顺序 | 责任方 | 完成条件 |
+由 AutoOS 生成**逐版本、逐平台**的公开快照。官网展示可交付范围，设置和 ACS Studio 从随包副本读取同样的事实，再叠加当前机器的安装、权限与运行状态。设计依据见[设计 11 §9](../design/11-autoos-capability-system.md#capability-directory)。
+
+<a id="acs-center"></a>
+
+### ACS Studio · v0.6 交付与实施计划
+
+**ACS-16、ACS-17、ACS-18 已纳入 [v0.6 联合路线](../../../auto-lang/docs/roadmap-v0.6.md#v06-joint-acceptance)**，当前为实施计划草案。独立系统应用 **[ACS Studio](../design/12-acs-capability-center.md)** 由 AutoUI 实现，随系统安装，可从 Launcher 单独打开。[离线原型](../design/prototypes/acs.html) 的 12 个样本只用来走查交互，正式目录逐项对账实际发行组合。
+
+| 路线 | v0.6 须交付 | 验收界限 |
 |---|---|---|
-| 1. 发行快照 | AutoOS 会同各提供方 | 逐项绑定版本、平台、操作、提供方与验收证据。首批用截图、下载、日志覆盖平台代办、按需服务和宿主内置三种情况 |
-| 2. 本机入口 | auto-os-config、AutoOS、Launcher | 离线可查，未安装、按需待机、单应用缺权、实例故障和未知状态可区分。打开列表不会启动全部服务。升级与回滚后版本匹配 |
-| 3. 官网入口 | auto-lang 官网与 AutoOS | 从中英文 OS 页面进入独立目录，按版本和平台查支持范围，与应用页互链。抽查同一快照中的全部项目，官网与桌面的差异都能由本机状态解释 |
+| ACS-16 版本能力目录 | 发行快照、设置 → 系统能力、Launcher 搜索和中英文官网独立目录 | 随包离线可查，升级回滚跟随本机。区分平台、安装、权限和健康，浏览不批量启动服务。官网与本机逐项核对 |
+| <a id="acs-17"></a>ACS-17 图鉴与接入指南 | 独立应用、按名称或动作搜索、应用和能力互查、API 参考与示例 | 对 Service、静态链接、动态链接、APE、UI Brick 分别展示适用版本与限制。首批核对下载、设置、快查和安装，缺失路径给出原因 |
+| <a id="acs-18"></a>ACS-18 Brick 预览与拼装台 | 真实组件的多形态预览、页面排布、事件连线、样本试跑和组合草稿导入导出 | 截图收存、查词写笔记、下载后定位三条样本可重放。错误类型不可运行，取消或撤权中止，试跑不产生真实业务操作 |
+
+#### 实施顺序
+
+| 计划草案 | 主办仓 | 依赖 | 本案交付给下一步的结果 |
+|---|---|---|---|
+| [ACS-16A](../plans/acs-studio/ACS-16A-release-catalog.md) 发行快照 | AutoOS | 可先启动 | 可重建的快照、校验器及双版本样本 |
+| [ACS-16B](../plans/acs-studio/ACS-16B-local-discovery.md) 本机查询 | AutoOS 联合设置、Launcher | 16A | 只读查询与按能力定位的启动、激活协议 |
+| [ACS-16C](../plans/acs-studio/ACS-16C-website.md) 双语官网 | auto-lang 官网 | 16A | 按版本、平台检索的独立页面和一致性检查 |
+| [ACS-17A](../plans/acs-studio/ACS-17A-app.md) 独立应用 | ACS Studio | 16A | 真实独立产品仓、AutoUI 窗口和离线图鉴 |
+| [ACS-17B](../plans/acs-studio/ACS-17B-guides.md) 接入指南 | ACS Studio 与提供方 | 17A | 逐方式验证的示例和适用范围 |
+| [ACS-18A](../plans/acs-studio/ACS-18A-bricks.md) 预览与布局 | ACS Studio 与组件提供方 | 17B | 下载与快查组件同窗、变体切换、键盘拼装 |
+| [ACS-18B](../plans/acs-studio/ACS-18B-flows.md) 连线与试跑 | ACS Studio | 18A | 类型检查、样本执行、失败停止、草稿往返 |
+| [ACS-RC](../plans/acs-studio/ACS-RC-delivery.md) 系统装配与联验 | AutoOS 联合发行仓 | 16B、16C、18B | 同版预装、桌面入口、断网、升级回滚与发布证据 |
+
+**并行与交接。** 16A 冻结测试输入后，16B、16C、17A 并行。16B 与 17A 先交换导航样本，开发时可用测试接收端，RC 必须换成已安装的真实窗口。应用仓按 17A → 17B → 18A → 18B 单写者顺序推进。RC 是三条路线的共同验收，纳入 M13 后冻结版本复验。缺任何一条分支均不得标记完成。按[平台路线](../design/strategy/aace-m85-delivery.md)分别记录 Spark、Windows、Aunix 的实际结果。
+
+**登记约定。** 上表使用路线编号，正式 Plan 由 Spark 在各主办仓的主检出按本仓取号簿分配，保留对应关系、实际文件与提交。见[草案交接清单](../plans/acs-studio/README.md)。草案、产品实现、装配通过、联合签收分开记录。
+
+**ACS-19 新项目与已有工程接入**仍为候选，排在 v0.6 范围之外。后续再验证生成可构建工程、预览合并差异、授权真实操作和保护用户修改。
 
 ## 2. 已有能力与已规划能力
 
@@ -68,8 +97,8 @@
 | 笔记、摘录与回执 · AutoNotes | **已接入**。[Notes v0](../specs/communication/featurepack-v0.md) 与[产品契约](../../../auto-notes/docs/specs/notes/featurepack-service-and-editor.md)支持 Reader 按书捕获、编辑和回读 | ACS-02 在增加第二项依赖后复测摘录与跳回。旧 `host.credential` 在扩大消费方前核对授权粒度 |
 | 工作项、关联与日程 · AutoTodo | **已接入**。[OS-092/094](../specs/communication/work-items-featurepack-hosting.md)、[Notes 行动项](../../../auto-notes/docs/specs/notes/work-items-panel.md)、[Calendar 日程](../../../auto-calendar/docs/specs/calendar/work-items-panel.md) | ACS-02 复测两种作用域、宿主冷启动和断线恢复。提醒只引用工作项，不建另一份待办 |
 | 系统设置 · auto-os-config | **部分**。[历史入口](../../../auto-os-config/auto/pac.at)与[OS-096 设置编辑和保存](../plans/archive/096-os-apps-source-cleanup-and-config-backend.md)有依据。通用编辑器已存在，未确认对外通用设置 Brick | ACS-03 先验证模块级读写、变更通知和嵌入设置页。维护设置不以目标应用在线为前提 |
-| 安装、更新与卸载 · AutoMan | **部分**。[核心与 CLI](../../../auto-man/docs/specs/software/install-provider.md)已有 `auto.install/1`。[008](../../../auto-man/docs/plans/008-install-windows-winget.md)记录 WinGet 实机安装、卸载及更新复验边界。[007](../../../auto-man/docs/plans/007-install-app-and-featurepack.md)的 Install Brick 与独立图形入口仍在途 | ACS-04 按[产品路线](../../../auto-man/docs/roadmaps/auto-install-roadmap.md)和[发行路线](autonix-software-install.md)接 Launcher、设置。真实安装、版本回读及回滚按平台分别签收 |
-| 离线快查 · AutoLookup | **在途，草案**。[AutoLookup-001](../../../auto-lookup/docs/plans/001-offline-english-chinese-and-classical-lookup.md)和 [OS-087](../plans/087-system-quick-lookup-featurepack.md)拟提供结构化查询与面板 | ACS-05 在 AutoInput、Reader 查同一条目，出处一致。服务缺席时原输入、阅读和笔记可用 |
+| 安装、更新与卸载 · AutoMan | **部分**。[核心与 CLI](../../../auto-man/docs/specs/software/install-provider.md)已有 `auto.install/1`。[安装界面](../../../auto-man/docs/specs/software/install-ui.md)交付了独立窗口和 `installfp`。独立 [Auto Store](../../../auto-store/docs/designs/auto-store.md)另行立项 | ACS-04 按[产品路线](../../../auto-man/docs/roadmaps/auto-install-roadmap.md)和[发行路线](autonix-software-install.md)核对真实安装与回读，平台分别签收 |
+| 离线快查 · AutoLookup | **已接入**。[OS-087](../plans/archived/087-system-quick-lookup-featurepack.md)已交付 Windows [快查服务和面板](../specs/communication/quick-lookup-featurepack.md) | ACS-05 随目标组合复测 AutoInput、Reader，目录注明词典来源与平台 |
 | 贴图、动图与素材引用 · 提供方待定 | **候选，有[设计 09](../design/09-sticker-featurepack.md)**。Windows [Emoji 文本面板](../../../auto-input/docs/specs/autoime/emoji-panel.md)已有产品证据，媒体库另计 | ACS-09 由 AutoInput 与 Chat 验证同一素材原件、离线联想、草稿与接收端播放。插入不自动发送 |
 | AI 推理与预算 · AutoAI | **部分**。[客户端、aaid 与管理工具](../../../auto-ai/README.md)已有独立体系。认证材料、预算和模型选择归提供方 | ACS-10 验证编辑器和对话宿主的并发、取消与用量隔离。业务 Agent 编排留在产品内 |
 
@@ -92,7 +121,7 @@
 
 ## 3. 从现有应用提取什么
 
-按注册 ID 逐一审视 29 个入口。下表按建议职责分组，每个入口出现一次。产品仓和启动方式仍以 manifest 为准。候选的前提是有两个真实消费场景，或必须由系统仲裁的资源。
+按注册 ID 逐一审视 30 个入口。下表按建议职责分组，每个入口出现一次。产品仓和启动方式仍以 manifest 为准。候选的前提是有两个真实消费场景，或必须由系统仲裁的资源。
 
 | 当前注册入口 | 建议共享的最小职责 | 留在产品内的部分 |
 |---|---|---|
@@ -108,8 +137,9 @@
 | `auto-term`、`026-database` | 可嵌入终端、数据预览与只读查询视图。跨应用任务执行只考虑具名、受控动作 | 不开放任意命令、任意 SQL 或用户连接资料作为通用服务 |
 | `011-calculator`、`024-charts`、`014-weather` | 表达式求值、图表组件、天气小组件供 Launcher、Dashboard 组合。天气跨应用请求确有重复再讨论缓存 | 优先保留库、数据提供方与 UI，暂不新增常驻服务 |
 | `036-tetris`、`037-klondike`、`038-minesweeper` | 作为主题、输入与窗口兼容性消费者 | 游戏状态和规则保留在应用内 |
+| `auto-lookup` | 离线查询 API、释义面板和选区入口，首批由 Reader 与 AutoInput 消费 | 词典资源发布、来源标注和版本管理 |
 
-清单外的 AutoMan、AutoInput、AutoLookup、AutoAI 见 §2。AutoEdit 的编辑、差异比较可按 [Design 38](../../../auto-lang/docs/design/38-autoui-features-and-system-services.md) 走跨宿主复用，独立于 OS 服务化。原看板能力沿 AutoTodo 工作项追踪，避免恢复第二个任务主库。
+清单外的 AutoMan、AutoInput、AutoAI 见 §2。AutoEdit 的编辑、差异比较可按 [Design 38](../../../auto-lang/docs/design/38-autoui-features-and-system-services.md) 走跨宿主复用，独立于 OS 服务化。原看板能力沿 AutoTodo 工作项追踪，避免恢复第二个任务主库。
 
 ## 4. 建设顺序与退出条件
 
@@ -142,7 +172,7 @@ ACS-01 先对照 [OS 签发脚本](../../scripts/fp_provision_downloads_policy.p
 | 路线项 · 状态 | 责任与前置 | 完成时应看到 |
 |---|---|---|
 | **ACS-04 安装入口** · 在途 | AutoMan 006/007/008 主导，OS 发行组合沿 [088](../plans/archive/088-autonix-software-baseline.md) 和 [Design 08](../design/08-software-installation.md) | CLI、管理窗、嵌入入口读取同一计划与任务。用户确认绑定目标。关闭窗口后可重查，失败与取消不显示为已安装。系统安装器另计 |
-| **ACS-05 快查双宿主** · 草案 | AutoLookup-001 → OS-087。消费 ACS-02 的可选依赖结论，原计划负责验收 | 本地数据断网可查，版本和出处一致，切换选区不显示旧结果。停用快查不影响 Reader 笔记及 AutoInput 正常提交 |
+| **ACS-05 快查双宿主** · 已接入 | AutoLookup-001 → [OS-087](../specs/communication/quick-lookup-featurepack.md)，Windows 接线已交付 | 复验离线来源、选区切换和故障隔离。保留原规格所列验证边界 |
 | **ACS-06 文件与分享** · 候选 | AutoOS 和 Explorer 先接平台选择器，Reader 与浏览器验证。分享另验 Chat、Notes | 选择、另存、取消、打开方式、权限过期均有结果。只给选中对象的引用。分享先进入目标草稿，用户确认后才发出 |
 | **ACS-07 任务、通知与提醒** · 候选 | 先由 AutoGet 和 AutoMan 暴露只读摘要，再接 Shell 通知。Clock、Calendar、Todo 另做定时触发 | 任务中心以“提供方 + 任务 ID”回到原任务，取消经提供方授权。重启不重复通知，免打扰生效。跨时区、睡眠唤醒、改期和删除后无重复或失效提醒 |
 
@@ -168,10 +198,12 @@ ACS-01 先对照 [OS 签发脚本](../../scripts/fp_provision_downloads_policy.p
 | [notesfp](../../../auto-notes/src/front/components/package.at) | Notes Brick · `notes-brick` | AutoNotes → Reader | 编辑、保存与按书回读，同一摘录不重复创建 |
 | [downloadsfp](../../../auto-get/src/front/components/package.at) | Download Brick · `download-brick` | AutoGet → Explorer | 提交、进度和定位文件。AutoScape 原生客户端继续访问同一任务 |
 | [workitemsfp](../../../auto-todo/src/front/components/package.at) | Todo Brick · `todo-brick` | AutoTodo → Notes、Calendar | 行动项和日程两种视图均可用，权限范围不变 |
+| [installfp](../../../auto-man/apps/install-ui/src/front/components/pac.at) | Install Brick · `install-brick` | AutoMan → 嵌入宿主 | 搜索、只读权限和安装确认不变 |
+| [lookupfp](../../../auto-lookup/src/front/components/package.at) | Lookup Brick · `lookup-brick` | AutoLookup → Reader、AutoInput | 选区、释义和来源一致，面板关闭后恢复焦点 |
 
-1. **术语与入口。** 本仓设计、路线及快查草案采用 Brick。后续由 AutoUI、AutoLang 同步框架术语，各产品仓更新在用文档、示例和显示文案。未发布的 Install Brick、Lookup Brick、Sticker Brick 优先在首次发行前统一。既有路径迁移时同步修订入链，保留归档原文与旧名检索。
-2. **包和导出。** 先用 Reader 验证 pac 包名、依赖别名、组件导入、锁文件与生成代码，再推广到另外两组。表中包名尚未发布。替换 `Fp*` 时按实际职责命名，保留按钮、行等 Widget 的粒度。优先让新旧入口引用同一实现。若工具链无法兼容别名，按成组固定版本切换并保留上一组合的回退路径。
-3. **服务与工具。** 盘点 `*.fpack/1`、`notes-fpack`、`/api/fp/`、环境键、签发脚本、托管检查和测试夹具。现行协议继续兼容，服务接口独立演进，不引入 `.brick/1`。未发布的快查接口在 AutoLookup 与 OS-087 同步定稿时避免引入旧缩写。脚本更名先保留旧调用入口。
+1. **术语与入口。** 本仓设计、路线及 ACS Studio 原型采用 Brick。后续由 AutoUI、AutoLang 同步框架术语，各产品仓更新在用文档、示例和显示文案。Sticker Brick 优先在首次发行前统一。既有路径迁移时同步修订入链，保留归档原文与旧名检索。
+2. **包和导出。** 先用 Reader 验证 pac 包名、依赖别名、组件导入、锁文件与生成代码，再推广到其他组合。表中包名尚未发布。替换 `Fp*` 时按实际职责命名，保留按钮、行等 Widget 的粒度。优先让新旧入口引用同一实现。若工具链无法兼容别名，按成组固定版本切换并保留上一组合的回退路径。
+3. **服务与工具。** 盘点 `*.fpack/1`、`notes-fpack`、`/api/fp/`、环境键、签发脚本、托管检查和测试夹具。现行协议继续兼容，服务接口独立演进，不引入 `.brick/1`。快查继续识别已交付的 `quick-lookup.fpack/1`。脚本更名先保留旧调用入口。
 4. **验收与退场。** 各产品按独立 clone 流程交付，AutoOS 最后更新组合 pin。逐组核对旧版和新版宿主、Vue 与 VM 以及适用的原生路径，验证权限拒绝、升级与回滚。全仓复查旧词及缩写，每个残留都能归入兼容接口或历史记录。活跃 UI 名称与示例均完成迁移后关闭该项。
 
 ## 5. 维护办法
@@ -179,5 +211,5 @@ ACS-01 先对照 [OS 签发脚本](../../scripts/fp_provision_downloads_policy.p
 1. **发生变化时更新。** 新消费者、版本拒绝策略、平台准入、提供方更换或退役时，由对应 Plan 更新本页状态与证据。每轮发行复核未覆盖平台，按“能力 × 宿主 × 平台 × 版本”记录，避免一个入口通过就整域标绿。
 2. **只跟踪跨仓结果。** 领域接口、组件版本、测试和制品在所属仓维护。组合按 [App 工作流程](../design/strategy/app-submodule-workflow.md)消费固定提交。已知缺陷与验证缺口进入 [DEBTS](../plans/DEBTS.md)。候选落地时再按主改面仓取号。
 3. **共同验收。** 每条交付附调用方、版本或摘要、授权范围、冷启动与恢复、负例和可复跑入口。读写类核对真实存储与回执，纯 UI 核对焦点、卸载与实例隔离。至少记录冷启动和首次结果耗时、空闲资源、失败与重复副作用数。性能阈值由首批对照实测确定。
-4. **与版本路线衔接。** 按 [v0.6 跨仓影响表](../../../auto-lang/docs/v06-plan-impact-2026-12-13.md)和[版本路线](../../../auto-lang/docs/roadmap-v0.6.md)交接实际宿主、原生依赖和调用样本。M6 关注互操作，M8 按入选产品复验，M13 再对接 IPC。ACS 不重排其里程碑。
+4. **与版本路线衔接。** 按 [v0.6 跨仓影响表](../../../auto-lang/docs/v06-plan-impact-2026-12-13.md)和[版本路线](../../../auto-lang/docs/roadmap-v0.6.md)交接实际宿主、原生依赖和调用样本。M6 关注互操作，M8 在 Spark 复验候选、M8.5 验生产替换，M13 再对接 IPC。ACS 不重排其里程碑。
 5. **停止或降级。** 试验证明只有静态复用价值时保留组件或库。平台服务已满足需求时保留薄适配器。替换旧服务前确认数据迁移、旧调用兼容、任务交接和回滚。没有可验证收益时不扩展到更多宿主。

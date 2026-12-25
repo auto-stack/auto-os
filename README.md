@@ -19,6 +19,8 @@ AutoOS 是 [Auto](https://github.com/auto-stack/auto-lang) 语言生态的桌面
 [`docs/reports/v0.6-app-import.json`](docs/reports/v0.6-app-import.json)。教学 Demo 保留在
 auto-lang，独立产品组合不要求与展示 Demo 一一对应。
 
+**v0.6 系统能力**　[ACS Studio](docs/design/12-acs-capability-center.md) 将作为独立 AutoUI 系统应用交付。通过版本目录查找能力、了解接入方式、预览和拼装 Brick。实施范围与验收见 [ACS-16～18](docs/roadmaps/autoos-capability-system.md#acs-center)。
+
 *真实虚拟桌面截图，2026-10-01。截图中的应用内容为演示状态；[截图来源](docs/images/readme/SOURCES.md)。*
 
 ## 虚拟桌面
