@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AutoOS · Aunix 桌面交互原型</title>
+<link rel="stylesheet" href="desktop.css">
+</head>
+<body>
+<main id="screen" aria-label="AutoOS 桌面交互原型，按问号查看操作">
+  <div id="wall"></div>
+  <div id="space">
+    <section id="grid" aria-label="桌面"></section>
+    <section id="windows" aria-label="窗口"></section>
+  </div>
+  <aside id="activity" aria-label="活动岛"></aside>
+  <nav id="bar" aria-label="任务栏"></nav>
+  <div id="editbar"></div>
+  <div id="overlay" hidden></div>
+  <output id="toast" role="status" aria-live="polite"></output>
+</main>
+<script src="icons.js"></script>
+<script src="desktop.js"></script>
+</body>
+</html>

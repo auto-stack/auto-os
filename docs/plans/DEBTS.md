@@ -1,5 +1,15 @@
 # Known debt and verification limits
 
+<a id="ace-desktop-interactions"></a>
+
+## ACE 桌面交互回归与组合验证缺口（open）
+
+- **归属** AutoOS 组合验收，关联 [PLAN-075](archive/075-ace-age-single-window-desktop-composition.md) 的 Windows 单窗合成、[UI DEBT-024、025](../../../auto-ui/docs/plans/DEBTS.md) 和 [UX-01](../roadmaps/autoos-desktop-experience.md#ux-01)。
+- **历史证据** [UI-278 T-11](../../../auto-ui/docs/plans/archive/278-m35-windows-ui-desktop-acceptance.md) 在 Windows 验证了四张状态卡和点卡开窗，记录了通知列表为空、面板自关后铃铛仍高亮。
+- **现状** [宿主源码](../../../auto-ui/crates/auto-ui-runtime/src/ui/iced/renderer/desktop_host.rs)（`6cc5cf6e6`）仍绘制状态卡，只投影工作区 1，最近窗口和通知列表均为空。本轮未实机复测。
+- **复现步骤** 子模块体检通过后在隔离账户运行 `pwsh -File scripts/desktop.ps1 -Track iced`，检查时钟卡是否走时，开便笺和计算器尝试新建工作区并切窗，用空曲库触发音乐应用的 `notify`，核对通知及 Esc、关闭按钮后的铃铛高亮。
+- **关闭条件** 同一固定组合留存真窗录像和事件日志，证明四个 mini 随状态更新、跨区切换与最近窗口焦点正确、通知可收可清且所有关闭路径均复位高亮。
+
 <a id="acs-downloads-contract"></a>
 
 ## ACS-DOWNLOADS-CONTRACT · 浏览器默认下载路径与托管规格不一致（open）

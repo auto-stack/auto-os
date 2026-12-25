@@ -11,6 +11,7 @@
 
 | 编号 | 文档 | 主题 | 状态 |
 |---|---|---|---|
+| 13 | [AutoOS 与 Aunix 桌面体验](13-desktop-experience.md) | 统一网格、橱窗与活动岛、工作区、切窗、系统托盘、通知和 Auto 定制 · [交互原型](prototypes/desktop/index.html) | r1 提案 · [候选路线](../roadmaps/autoos-desktop-experience.md) |
 | 12 | [ACS Studio](12-acs-capability-center.md) | 独立 AutoUI 系统应用 · 能力图鉴、五种接入指南、Brick 预览与拼装台 · [交互原型](prototypes/acs.html) | r3 · [产品仓设计](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/design/01-acs-studio.md) · [交付路线](../roadmaps/autoos-capability-system.md#acs-center) · [计划登记](../plans/acs-studio/README.md) |
 | 11 | [ACS · AutoOS 系统能力体系](11-autoos-capability-system.md) | OS Service、Brick 与 APE 分工，[v0.6 能力清单与建设路线](../roadmaps/autoos-capability-system.md#v06-acs)，[官网与本机目录](11-autoos-capability-system.md#capability-directory) | r7 · [ACS-16～18 联合验收](https://github.com/auto-stack/auto-lang/blob/master/docs/roadmap-v0.6.md#v06-joint-acceptance) |
 | 10 | [AGE × AutoUI 生产融合、桌面共享合成与 WebGPU 跨仓路线](10-v0.6-age-autoui-desktop-web-roadmap.md) | Track A（生产 UI+2D/3D 视口融合）、Track B（PLAN-075 桌面共享合成 + AGE 接入）、Track C（WebGPU-first + WASM 闭环 + A2Vue）及四项冻结裁定 D-01～D-04 | target-state r1，2026-12-10，L2 定案，未取新 Plan 号 |
@@ -29,7 +30,7 @@
 | 应用通信 / AutoAI | [通信协议](strategy/auto-app-communication-v0.6.md) | Draft RFC 2026-10-04 |
 | 系统级 DevTools | [观察、操作和诊断协议](strategy/system-devtools-v0.6.md) | Draft RFC 2026-10-04 |
 | 两项共同分期 | [最小交付、应用依赖与容量](strategy/v0.6-foundations-roadmap.md) | 规划建议 2026-10-04 |
-| 桌面组织演进 | [DeskBox 参考分析](strategy/desktop-organization-deskbox-reference.md) | 参考分析+用户裁定 2026-10-15：桌面=app 入口组织面+资料盒子（背书实际目录）；功能细化暂缓，待桌面整理窗口按文启动 plan |
+| 桌面组织演进 | [DeskBox 参考分析](strategy/desktop-organization-deskbox-reference.md) | 保留入口和资料目录分离的裁定，网格与橱窗细化见 [设计 13](13-desktop-experience.md) |
 
 本轮没有分配不可见主力机的全局Plan编号；本文注册提案，不修改既有current-state Specs。
 
