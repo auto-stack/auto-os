@@ -11,8 +11,8 @@
 
 | 编号 | 文档 | 主题 | 状态 |
 |---|---|---|---|
-| 12 | [ACS Studio](12-acs-capability-center.md) | 独立 AutoUI 系统应用 · 能力图鉴、五种接入指南、Brick 预览与拼装台 · [交互原型](prototypes/acs.html) | r2 · [v0.6 实施计划](../roadmaps/autoos-capability-system.md#acs-center) |
-| 11 | [ACS · AutoOS 系统能力体系](11-autoos-capability-system.md) | OS Service、Brick 与 APE 分工，[v0.6 能力清单与建设路线](../roadmaps/autoos-capability-system.md#v06-acs)，[官网与本机目录](11-autoos-capability-system.md#capability-directory) | r7 · ACS-16～18 已纳入 v0.6 |
+| 12 | [ACS Studio](12-acs-capability-center.md) | 独立 AutoUI 系统应用 · 能力图鉴、五种接入指南、Brick 预览与拼装台 · [交互原型](prototypes/acs.html) | r2 · [交付路线](../roadmaps/autoos-capability-system.md#acs-center) · [计划登记](../plans/acs-studio/README.md) |
+| 11 | [ACS · AutoOS 系统能力体系](11-autoos-capability-system.md) | OS Service、Brick 与 APE 分工，[v0.6 能力清单与建设路线](../roadmaps/autoos-capability-system.md#v06-acs)，[官网与本机目录](11-autoos-capability-system.md#capability-directory) | r7 · [ACS-16～18 联合验收](https://github.com/auto-stack/auto-lang/blob/master/docs/roadmap-v0.6.md#v06-joint-acceptance) |
 | 10 | [AGE × AutoUI 生产融合、桌面共享合成与 WebGPU 跨仓路线](10-v0.6-age-autoui-desktop-web-roadmap.md) | Track A（生产 UI+2D/3D 视口融合）、Track B（PLAN-075 桌面共享合成 + AGE 接入）、Track C（WebGPU-first + WASM 闭环 + A2Vue）及四项冻结裁定 D-01～D-04 | target-state r1，2026-12-10，L2 定案，未取新 Plan 号 |
 | 08 | [Autonix 默认软件与 Install 接入](08-software-installation.md) | [Autonix 发行路线](../roadmaps/autonix-software-install.md) · [AutoMan 安装产品](../../../auto-man/docs/design/auto-install-product.md) | 发行基线由 AutoOS PLAN-088 跟踪 |
 | 06 | [AutoOS 低功耗设备与内核路线](06-low-power-devices-and-kernel-roadmap.md) | Aunix 设备发行、Wayland／RQHost 图层直出、嵌入式图形和自研内核演进 | 目标设计 r1，2026-11-24，长期规划 |

@@ -1,12 +1,25 @@
-# ACS Studio · v0.6 实施计划与 Spark 交接
+# ACS Studio · v0.6 跨仓计划登记与验收交接
 
-[版本范围](../../roadmaps/autoos-capability-system.md#acs-center) · [产品设计](../../design/12-acs-capability-center.md) · [目录契约](../../design/11-autoos-capability-system.md#capability-directory) · [联合发布路线](../../../../auto-lang/docs/roadmap-v0.6.md#v06-joint-acceptance)
+[版本范围](../../roadmaps/autoos-capability-system.md#acs-center) · [产品设计](../../design/12-acs-capability-center.md) · [目录契约](../../design/11-autoos-capability-system.md#capability-directory) · [联合发布路线](https://github.com/auto-stack/auto-lang/blob/master/docs/roadmap-v0.6.md#v06-joint-acceptance)
 
-**当前为 8 份实施草案，共 25 项执行任务。** 以 ACS 路线号检索。用户已确认纳入 v0.6，正式 Plan 由 Spark 统一取号。此处 `plan_id` 留空，`depends_on` 使用路线号，未占用任何仓的数字编号。
+**v0.6 共 8 项，25 个执行任务。** AutoOS 与官网已登记 4 份正式计划，Studio 产品仓的 4 份草案待取号。正式计划初始状态为 `drafting`，完成数均为 0。此表记录登记时点，执行进度只写在主办仓正式正文。原稿按 [AutoOS 6954e49](https://github.com/auto-stack/auto-os/tree/6954e4909f99ecd58504c6b84e98fceae88d5820/docs/plans/acs-studio) 固定范围，已取号的旧路径只保留指针。
 
-## 从哪里开始
+## 跨仓登记表
 
-先做 **[ACS-16A](ACS-16A-release-catalog.md) 的 T-01**，核定发行输入，制作两版、两平台的独立测试数据与预期结果。随后本机、官网和应用可以并行推进。应用建仓和两端导航样本的对接可提前准备。
+| 路线与范围 | 主办仓 | 正式 Plan / 正文 | 直接前置 | 登记状态 | 登记提交 |
+|---|---|---|---|---|---|
+| ACS-16A 版本目录与发行快照 | auto-os | [PLAN-114](../114-acs-release-catalog.md) | 无 | drafting | [a79f28ed8b](https://github.com/auto-stack/auto-os/commit/a79f28ed8bc6dfc0810729c214466717aff0e028) |
+| ACS-16B 本机可用性、设置与启动定位 | auto-os | [PLAN-115](../115-acs-local-discovery.md) | [ACS-16A · PLAN-114](../114-acs-release-catalog.md) | drafting | [a79f28ed8b](https://github.com/auto-stack/auto-os/commit/a79f28ed8bc6dfc0810729c214466717aff0e028) |
+| ACS-16C 中英文官网能力目录 | auto-lang | [PLAN-1465](https://github.com/auto-stack/auto-lang/blob/master/docs/plans/1465-acs-website.md) | [ACS-16A · PLAN-114](../114-acs-release-catalog.md) | drafting | [42c6bbcdbb](https://github.com/auto-stack/auto-lang/commit/42c6bbcdbb5618478c9d86666090f3f75cabee07) |
+| ACS-17A 独立 AutoUI 应用与离线图鉴 | auto-acs-studio | [未取号 · 草案](../acs-studio/ACS-17A-app.md) | [ACS-16A · PLAN-114](../114-acs-release-catalog.md) | 草案待取号 | — |
+| ACS-17B 五种接入指南与可验证示例 | auto-acs-studio | [未取号 · 草案](../acs-studio/ACS-17B-guides.md) | [ACS-17A（待取号）](../acs-studio/ACS-17A-app.md) | 草案待取号 | — |
+| ACS-18A 真实 Brick 预览与页面拼装 | auto-acs-studio | [未取号 · 草案](../acs-studio/ACS-18A-bricks.md) | [ACS-17B（待取号）](../acs-studio/ACS-17B-guides.md) | 草案待取号 | — |
+| ACS-18B 事件连线、模拟试跑与草稿交换 | auto-acs-studio | [未取号 · 草案](../acs-studio/ACS-18B-flows.md) | [ACS-18A（待取号）](../acs-studio/ACS-18A-bricks.md) | 草案待取号 | — |
+| ACS-RC 系统预装与 v0.6 联合验收 | auto-os | [PLAN-116](../116-acs-studio-delivery.md) | [ACS-16B · PLAN-115](../115-acs-local-discovery.md)、[ACS-16C · PLAN-1465](https://github.com/auto-stack/auto-lang/blob/master/docs/plans/1465-acs-website.md)、[ACS-18B（待取号）](../acs-studio/ACS-18B-flows.md) | drafting | [ad338c4173](https://github.com/auto-stack/auto-os/commit/ad338c4173d89a7edb5942519c5e51999c7d4a9e) |
+
+## 实施顺序
+
+实施启动后先由 [ACS-16A · PLAN-114](../114-acs-release-catalog.md) 的 T-01 核定发行输入，制作两版、两平台的独立测试数据与预期结果。待基础契约和样本交付后，本机、官网和应用三路并行。16B 与 17A 先交换导航样本，无需互相等待。RC 需要三路全部交付。
 
 ```mermaid
 flowchart LR
@@ -19,22 +32,13 @@ flowchart LR
   G --> H
 ```
 
-## 取号清单
+## 独立产品仓与取号条件
 
-| 计划正文 | 主办仓 | 建议 slug | 前置 | 正式 Plan 与提交 |
-|---|---|---|---|---|
-| [ACS-16A](ACS-16A-release-catalog.md) 版本目录与发行快照 | auto-os | `acs-release-catalog` | 无 | 待取号 |
-| [ACS-16B](ACS-16B-local-discovery.md) 本机可用性、设置与启动定位 | auto-os | `acs-local-discovery` | 16A | 待取号 |
-| [ACS-16C](ACS-16C-website.md) 中英文官网能力目录 | auto-lang | `acs-website` | 16A | 待取号 |
-| [ACS-17A](ACS-17A-app.md) 独立 AutoUI 应用与离线图鉴 | auto-acs-studio（拟） | `acs-studio-app` | 16A | 待取号 |
-| [ACS-17B](ACS-17B-guides.md) 五种接入指南与可验证示例 | auto-acs-studio（拟） | `acs-studio-guides` | 17A | 待取号 |
-| [ACS-18A](ACS-18A-bricks.md) 真实 Brick 预览与页面拼装 | auto-acs-studio（拟） | `acs-studio-bricks` | 17B | 待取号 |
-| [ACS-18B](ACS-18B-flows.md) 事件连线、模拟试跑与草稿交换 | auto-acs-studio（拟） | `acs-studio-flows` | 18A | 待取号 |
-| [ACS-RC](ACS-RC-delivery.md) 系统预装与 v0.6 联合验收 | auto-os | `acs-studio-delivery` | 16B、16C、18B | 待取号 |
+2026-12-25 在 Spark 未发现独立检出，GitHub API 对 `auto-stack/auto-acs-studio` 返回 404，Git 也报告仓库不可见。四项未预占编号。建议稳定应用 ID 为 `acs-studio`，本次不登记运行入口、不分配端口、不修改发行组合。
 
-1. Spark 核对主办仓、主检出、现有计划和同名工作。AutoOS 在 main 用 `bash scripts/new-plan.sh <slug>`，其他仓依各自脚本。先落实 Studio 产品仓的真实远端、主分支和仓内计划约定，再为产品部分取号。
-2. 将对应草案转入主办仓正式计划，保留路线号、任务、验收标准和版本。按实际位置重算相对链接、依赖、执行路径和登记日期。主办仓拥有执行正文，协作仓 README 或计划保留反链和验收分工。
-3. 记录实际编号、路径、登记提交和后续证据。取号后用正式文件跟踪执行，草案留作范围基线。各仓的编号、状态和执行记录分别管理，避免维护两套进度。
+1. 组织管理员确认现有仓库地址及读写权限。若尚未建仓，需授权新建并确定可见性，以 `main` 为默认分支。初始化 README、仓规、正式取号脚本与本仓取号簿。
+2. 在 Spark 建立独立的 `~/autostack/auto-acs-studio` 主检出。核对真实远端、主分支、活动与归档计划，在该仓按顺序运行正式脚本。四个 slug 依次为 `acs-studio-app`、`acs-studio-guides`、`acs-studio-bricks`、`acs-studio-flows`。
+3. 逐份转入完整正文，提交计划及取号簿，替换草案为指针。补齐产品仓 README、两张登记表和 RC 的 `depends_on`，把 `auto-acs-studio/ACS-18B` 换成正式引用。三路未齐前不得签收 RC。
 
 ## 跨计划验收
 
@@ -46,5 +50,7 @@ flowchart LR
 | RC → 联合验收 | 同版发行输入、产品与框架提交、测试命令、安装物、平台、实际执行路径、业务断言、失败与恢复记录。缺失的目标逐项列出 |
 
 **验证口径。** §6 中新增的命令是各案要实现的测试入口。按[应用工作流程](../../design/strategy/app-submodule-workflow.md)使用独立产品检出。AutoUI 页面用同源用例核验仓规要求的 Vue、VM 行为，另在目标宿主复核实际采用的 AV、A2R、独立窗口或 RQ 路径。核对执行的实际后端，已退役或目标不支持的路径注明依据和缺口。浏览器演示、编译成功或看到首帧均不足以通过业务验收。
+
+**交付时点。** [平台路线](https://github.com/auto-stack/auto-lang/blob/master/docs/design/strategy/v06-m4-m13-platforms.md#stage)保持 M4～M8 在 Spark 验证 AACE、M8.5 按 A → B → C → D → E 验证及切换、M9～M13 按期验收。RC 汇总同版证据，进入 [M13 后联合验收](https://github.com/auto-stack/auto-lang/blob/master/docs/roadmap-v0.6.md#v06-joint-acceptance)。
 
 **发行边界。** Studio 使用真实组件配合虚构样本。用户主动复制代码片段与保存草稿可以写入指定目标。预览和试跑不读取个人剪贴板、不写真实笔记、不下载、不安装。ACS-19 的工程生成、工程改写与真实业务执行另案安排。

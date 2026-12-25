@@ -1,6 +1,6 @@
 # 12 · ACS Studio
 
-产品设计 r2 · v0.6 交付范围已确定，实施待执行 · 基线 AutoOS `c08acdf`　|　[打开交互原型](prototypes/acs.html)　|　[体系设计](11-autoos-capability-system.md)　|　[交付路线](../roadmaps/autoos-capability-system.md#acs-center)
+产品设计 r2 · v0.6 交付范围已确定，实施待执行 · 基线 AutoOS `c08acdf`　|　[打开交互原型](prototypes/acs.html)　|　[体系设计](11-autoos-capability-system.md)　|　[交付路线](../roadmaps/autoos-capability-system.md#acs-center) · [跨仓登记表](../plans/acs-studio/README.md) · [ACS-RC 联合验收](../plans/116-acs-studio-delivery.md)
 
 ## 1. 一个面向用户和应用作者的系统应用
 
@@ -18,7 +18,7 @@
 
 ### 1.1 应用边界与发行身份
 
-中英文展示名均为 **ACS Studio**。“系统能力中心”保留为中文说明和搜索别名。建议独立产品仓 `auto-acs-studio`，稳定应用 ID `acs-studio`，由应用建仓步骤核对名称、真实远端与端口。标题由 `pac.at` 提供，AutoOS 负责启动注册、组合版本与随包资源。Studio 作为能力的普通消费者按需打开，关闭窗口不会中断系统下载等已接受的任务。
+中英文展示名均为 **ACS Studio**。“系统能力中心”保留为中文说明和搜索别名。采用独立产品仓 `auto-acs-studio`，建议稳定应用 ID 为 `acs-studio`。在建仓与 ACS-17A 中核对真实远端、名称和端口。标题由 `pac.at` 提供，AutoOS 负责启动注册、组合版本与随包资源。Studio 作为能力的普通消费者按需打开，关闭窗口不会中断系统下载等已接受的任务。
 
 - **ACS-16** 提供版本快照、本机只读状态、设置和官网入口。设置或 Launcher 以能力键和目标视图定位。首次启动和已打开时均能跳转，未知键保留可搜索的目录。
 - **ACS-17** 用同一套 AutoUI 源码实现独立窗口、离线图鉴和开发指南。小窗按列表 → 详情逐层返回，宽窗并排浏览。切换能力、返回与切换视图时保留筛选、焦点和未保存草稿。

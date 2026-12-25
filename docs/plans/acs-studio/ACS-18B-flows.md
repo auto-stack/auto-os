@@ -8,7 +8,7 @@ created_at: 2026-12-25
 updated_at: 2026-12-25
 plan_revision: 1
 lead_repo: auto-acs-studio
-depends_on: [ACS-18A]
+depends_on: ["auto-acs-studio/ACS-18A"]
 supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
@@ -21,7 +21,7 @@ total_steps: 3
 
 ## 0. 变更摘要
 
-v0.6 实施草案 r1 · ACS Studio。正式编号由 Spark 分配。[登记与交接](README.md) · [交付范围](../../roadmaps/autoos-capability-system.md#acs-18)
+v0.6 实施草案 r1 · ACS Studio。待产品仓就绪后在 Spark 取号。本稿仅保留范围，不记录执行进度。[登记与交接](README.md) · [交付范围](../../roadmaps/autoos-capability-system.md#acs-18)
 
 ## 1. 目标
 
@@ -59,9 +59,9 @@ AutoUI 编辑器、Auto 的类型和版本检查、内存样本解释器、受�
 
 以下测试入口为拟新增的产品仓脚本。使用合成数据和可恢复目录，分别记录实际 AutoUI 执行路径、工具版本、输入事件和业务断言。**均未执行。**
 
-- V-01 · `python tests/studio_flows.py --case graph`。真实交互连接、断开、重接并重排布局。图片接 URL、同为文本但作用域不同、环、缺字段、失效文件引用均定位到端点并禁止运行。
-- V-02 · `python tests/studio_flows.py --case simulate`。在未安装真实提供方的会话中逐步比对三条模板的固定输入输出，同时核对真实可用性不变。注入查词未命中、下载失败、取消、撤权、迟到回调和重复点击。核对步骤计数，真实网络、服务、剪贴板、截图、通知及业务文件的操作均为零。
-- V-03 · `python tests/studio_flows.py --case exchange`。分别将纯布局、纯操作、混合草稿导出、清空、重启、导入，比较规范化布局与字段映射。用缺样本契约、旧版本、原型格式、超限、损坏文件和夹带授权的样本验证错误定位、原稿保护和零自动执行。
+- V-01 · `python3 tests/studio_flows.py --case graph`。真实交互连接、断开、重接并重排布局。图片接 URL、同为文本但作用域不同、环、缺字段、失效文件引用均定位到端点并禁止运行。
+- V-02 · `python3 tests/studio_flows.py --case simulate`。在未安装真实提供方的会话中逐步比对三条模板的固定输入输出，同时核对真实可用性不变。注入查词未命中、下载失败、取消、撤权、迟到回调和重复点击。核对步骤计数，真实网络、服务、剪贴板、截图、通知及业务文件的操作均为零。
+- V-03 · `python3 tests/studio_flows.py --case exchange`。分别将纯布局、纯操作、混合草稿导出、清空、重启、导入，比较规范化布局与字段映射。用缺样本契约、旧版本、原型格式、超限、损坏文件和夹带授权的样本验证错误定位、原稿保护和零自动执行。
 
 ## 7. 验收标准
 

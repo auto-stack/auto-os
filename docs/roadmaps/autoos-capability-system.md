@@ -1,6 +1,6 @@
 # ACS · AutoOS 系统能力清单与建设路线
 
-r7 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-system.md)　|　[ACS Studio 实施计划](#acs-center)　|　[打开原型](../design/prototypes/acs.html)
+r8 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-system.md)　|　[ACS Studio 实施计划](#acs-center)　|　[打开原型](../design/prototypes/acs.html)
 
 本页按 **OS Capabilities** 跟踪系统能力。每项分别记录后台 **Service**、可嵌入 UI **Brick** 和实际宿主。服务的部署与调用方式按需选择，详见[术语约定](../design/11-autoos-capability-system.md#os-service)。
 
@@ -26,7 +26,7 @@ r7 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-s
 
 ### v0.6 交付范围
 
-**确定交付 [ACS-16～18](#acs-center)**，包括版本能力目录、ACS Studio 的图鉴与开发指南、Brick 预览与拼装台。已列入[联合路线](../../../auto-lang/docs/roadmap-v0.6.md#v06-joint-acceptance)，尚待实施与验收。
+**确定交付 [ACS-16～18](#acs-center)**，包括版本能力目录、ACS Studio 的图鉴与开发指南、Brick 预览与拼装台。已列入[联合路线](https://github.com/auto-stack/auto-lang/blob/master/docs/roadmap-v0.6.md#v06-joint-acceptance)，尚待实施与验收。
 
 下表的 **8 项基础能力、3 项跨应用能力** 继续按各自路线提议或既有承诺推进。收录到 Studio 不改变其交付状态，模拟试跑也不能证明对应系统接口已发布。现状见 §2。
 
@@ -60,7 +60,7 @@ r7 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-s
 
 ### ACS Studio · v0.6 交付与实施计划
 
-**ACS-16、ACS-17、ACS-18 已纳入 [v0.6 联合路线](../../../auto-lang/docs/roadmap-v0.6.md#v06-joint-acceptance)**，当前为实施计划草案。独立系统应用 **[ACS Studio](../design/12-acs-capability-center.md)** 由 AutoUI 实现，随系统安装，可从 Launcher 单独打开。[离线原型](../design/prototypes/acs.html) 的 12 个样本只用来走查交互，正式目录逐项对账实际发行组合。
+**ACS-16、ACS-17、ACS-18 已纳入 [v0.6 联合路线](https://github.com/auto-stack/auto-lang/blob/master/docs/roadmap-v0.6.md#v06-joint-acceptance)**，AutoOS 与官网已登记 4 份正式计划，Studio 产品仓的 4 份草案待取号。八项均未执行。独立系统应用 **[ACS Studio](../design/12-acs-capability-center.md)** 由 AutoUI 实现，随系统安装，可从 Launcher 单独打开。[离线原型](../design/prototypes/acs.html) 的 12 个样本只用来走查交互，正式目录逐项对账实际发行组合。
 
 | 路线 | v0.6 须交付 | 验收界限 |
 |---|---|---|
@@ -68,22 +68,24 @@ r7 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-s
 | <a id="acs-17"></a>ACS-17 图鉴与接入指南 | 独立应用、按名称或动作搜索、应用和能力互查、API 参考与示例 | 对 Service、静态链接、动态链接、APE、UI Brick 分别展示适用版本与限制。首批核对下载、设置、快查和安装，缺失路径给出原因 |
 | <a id="acs-18"></a>ACS-18 Brick 预览与拼装台 | 真实组件的多形态预览、页面排布、事件连线、样本试跑和组合草稿导入导出 | 截图收存、查词写笔记、下载后定位三条样本可重放。错误类型不可运行，取消或撤权中止，试跑不产生真实业务操作 |
 
-#### 实施顺序
+<a id="acs-register"></a>
 
-| 计划草案 | 主办仓 | 依赖 | 本案交付给下一步的结果 |
-|---|---|---|---|
-| [ACS-16A](../plans/acs-studio/ACS-16A-release-catalog.md) 发行快照 | AutoOS | 可先启动 | 可重建的快照、校验器及双版本样本 |
-| [ACS-16B](../plans/acs-studio/ACS-16B-local-discovery.md) 本机查询 | AutoOS 联合设置、Launcher | 16A | 只读查询与按能力定位的启动、激活协议 |
-| [ACS-16C](../plans/acs-studio/ACS-16C-website.md) 双语官网 | auto-lang 官网 | 16A | 按版本、平台检索的独立页面和一致性检查 |
-| [ACS-17A](../plans/acs-studio/ACS-17A-app.md) 独立应用 | ACS Studio | 16A | 真实独立产品仓、AutoUI 窗口和离线图鉴 |
-| [ACS-17B](../plans/acs-studio/ACS-17B-guides.md) 接入指南 | ACS Studio 与提供方 | 17A | 逐方式验证的示例和适用范围 |
-| [ACS-18A](../plans/acs-studio/ACS-18A-bricks.md) 预览与布局 | ACS Studio 与组件提供方 | 17B | 下载与快查组件同窗、变体切换、键盘拼装 |
-| [ACS-18B](../plans/acs-studio/ACS-18B-flows.md) 连线与试跑 | ACS Studio | 18A | 类型检查、样本执行、失败停止、草稿往返 |
-| [ACS-RC](../plans/acs-studio/ACS-RC-delivery.md) 系统装配与联验 | AutoOS 联合发行仓 | 16B、16C、18B | 同版预装、桌面入口、断网、升级回滚与发布证据 |
+#### 计划登记与实施顺序
 
-**并行与交接。** 16A 冻结测试输入后，16B、16C、17A 并行。16B 与 17A 先交换导航样本，开发时可用测试接收端，RC 必须换成已安装的真实窗口。应用仓按 17A → 17B → 18A → 18B 单写者顺序推进。RC 是三条路线的共同验收，纳入 M13 后冻结版本复验。缺任何一条分支均不得标记完成。按[平台路线](../design/strategy/aace-m85-delivery.md)分别记录 Spark、Windows、Aunix 的实际结果。
+| 路线与范围 | 主办仓 | 正式 Plan / 正文 | 直接前置 | 登记状态 | 登记提交 | 下游交付物 |
+|---|---|---|---|---|---|---|
+| ACS-16A 版本目录与发行快照 | auto-os | [PLAN-114](../plans/114-acs-release-catalog.md) | 无 | drafting | [a79f28ed8b](https://github.com/auto-stack/auto-os/commit/a79f28ed8bc6dfc0810729c214466717aff0e028) | 可重建的快照、校验器及双版本样本 |
+| ACS-16B 本机可用性、设置与启动定位 | auto-os | [PLAN-115](../plans/115-acs-local-discovery.md) | [ACS-16A · PLAN-114](../plans/114-acs-release-catalog.md) | drafting | [a79f28ed8b](https://github.com/auto-stack/auto-os/commit/a79f28ed8bc6dfc0810729c214466717aff0e028) | 只读查询与按能力定位的启动、激活协议 |
+| ACS-16C 中英文官网能力目录 | auto-lang | [PLAN-1465](https://github.com/auto-stack/auto-lang/blob/master/docs/plans/1465-acs-website.md) | [ACS-16A · PLAN-114](../plans/114-acs-release-catalog.md) | drafting | [42c6bbcdbb](https://github.com/auto-stack/auto-lang/commit/42c6bbcdbb5618478c9d86666090f3f75cabee07) | 按版本、平台检索的独立页面和一致性检查 |
+| ACS-17A 独立 AutoUI 应用与离线图鉴 | auto-acs-studio | [未取号 · 草案](../plans/acs-studio/ACS-17A-app.md) | [ACS-16A · PLAN-114](../plans/114-acs-release-catalog.md) | 草案待取号 | — | 真实独立产品仓、AutoUI 窗口和离线图鉴 |
+| ACS-17B 五种接入指南与可验证示例 | auto-acs-studio | [未取号 · 草案](../plans/acs-studio/ACS-17B-guides.md) | [ACS-17A（待取号）](../plans/acs-studio/ACS-17A-app.md) | 草案待取号 | — | 逐方式验证的示例和适用范围 |
+| ACS-18A 真实 Brick 预览与页面拼装 | auto-acs-studio | [未取号 · 草案](../plans/acs-studio/ACS-18A-bricks.md) | [ACS-17B（待取号）](../plans/acs-studio/ACS-17B-guides.md) | 草案待取号 | — | 下载与快查组件同窗、变体切换、键盘拼装 |
+| ACS-18B 事件连线、模拟试跑与草稿交换 | auto-acs-studio | [未取号 · 草案](../plans/acs-studio/ACS-18B-flows.md) | [ACS-18A（待取号）](../plans/acs-studio/ACS-18A-bricks.md) | 草案待取号 | — | 类型检查、样本执行、失败停止、草稿往返 |
+| ACS-RC 系统预装与 v0.6 联合验收 | auto-os | [PLAN-116](../plans/116-acs-studio-delivery.md) | [ACS-16B · PLAN-115](../plans/115-acs-local-discovery.md)、[ACS-16C · PLAN-1465](https://github.com/auto-stack/auto-lang/blob/master/docs/plans/1465-acs-website.md)、[ACS-18B（待取号）](../plans/acs-studio/ACS-18B-flows.md) | drafting | [ad338c4173](https://github.com/auto-stack/auto-os/commit/ad338c4173d89a7edb5942519c5e51999c7d4a9e) | 同版预装、桌面入口、断网、升级回滚与发布证据 |
 
-**登记约定。** 上表使用路线编号，正式 Plan 由 Spark 在各主办仓的主检出按本仓取号簿分配，保留对应关系、实际文件与提交。见[草案交接清单](../plans/acs-studio/README.md)。草案、产品实现、装配通过、联合签收分开记录。
+**并行与交接。** 16A 交付基础契约、测试输入和独立预期后，16B、16C、17A 并行。16B 与 17A 先交换导航样本，开发时可用测试接收端，RC 必须换成已安装的真实窗口。应用仓按 17A → 17B → 18A → 18B 单写者顺序推进。RC 是三条路线的共同验收，纳入 M13 后冻结版本复验。缺任何一条分支均不得标记完成。按[平台路线](../design/strategy/aace-m85-delivery.md)分别记录 Spark、Windows、Aunix 的实际结果。
+
+**登记约定。** 以主办仓和计划号共同定位。上表记录立项时的状态和主办仓登记提交，进度只更新正式正文。详见[跨仓登记表与验收分工](../plans/acs-studio/README.md)。Studio 的四项仍在本版范围内，未分配正式编号。RC 暂按 `auto-acs-studio/ACS-18B` 保留第三项前置，取号后须改为正式 Plan。
 
 **ACS-19 新项目与已有工程接入**仍为候选，排在 v0.6 范围之外。后续再验证生成可构建工程、预览合并差异、授权真实操作和保护用户修改。
 
@@ -211,5 +213,5 @@ ACS-01 先对照 [OS 签发脚本](../../scripts/fp_provision_downloads_policy.p
 1. **发生变化时更新。** 新消费者、版本拒绝策略、平台准入、提供方更换或退役时，由对应 Plan 更新本页状态与证据。每轮发行复核未覆盖平台，按“能力 × 宿主 × 平台 × 版本”记录，避免一个入口通过就整域标绿。
 2. **只跟踪跨仓结果。** 领域接口、组件版本、测试和制品在所属仓维护。组合按 [App 工作流程](../design/strategy/app-submodule-workflow.md)消费固定提交。已知缺陷与验证缺口进入 [DEBTS](../plans/DEBTS.md)。候选落地时再按主改面仓取号。
 3. **共同验收。** 每条交付附调用方、版本或摘要、授权范围、冷启动与恢复、负例和可复跑入口。读写类核对真实存储与回执，纯 UI 核对焦点、卸载与实例隔离。至少记录冷启动和首次结果耗时、空闲资源、失败与重复副作用数。性能阈值由首批对照实测确定。
-4. **与版本路线衔接。** 按 [v0.6 跨仓影响表](../../../auto-lang/docs/v06-plan-impact-2026-12-13.md)和[版本路线](../../../auto-lang/docs/roadmap-v0.6.md)交接实际宿主、原生依赖和调用样本。M6 关注互操作，M8 在 Spark 复验候选、M8.5 验生产替换，M13 再对接 IPC。ACS 不重排其里程碑。
+4. **与版本路线衔接。** 按 [v0.6 跨仓影响表](../../../auto-lang/docs/v06-plan-impact-2026-12-13.md)和[版本路线](https://github.com/auto-stack/auto-lang/blob/master/docs/roadmap-v0.6.md)交接实际宿主、原生依赖和调用样本。M6 关注互操作，M8 在 Spark 复验候选、M8.5 验生产替换，M13 再对接 IPC。ACS 不重排其里程碑。
 5. **停止或降级。** 试验证明只有静态复用价值时保留组件或库。平台服务已满足需求时保留薄适配器。替换旧服务前确认数据迁移、旧调用兼容、任务交接和回滚。没有可验证收益时不扩展到更多宿主。

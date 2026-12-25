@@ -8,7 +8,7 @@ created_at: 2026-12-25
 updated_at: 2026-12-25
 plan_revision: 1
 lead_repo: auto-acs-studio
-depends_on: [ACS-17B]
+depends_on: ["auto-acs-studio/ACS-17B"]
 supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
@@ -21,7 +21,7 @@ total_steps: 3
 
 ## 0. 变更摘要
 
-v0.6 实施草案 r1 · ACS Studio、AutoUI、AutoGet、AutoLookup。正式编号由 Spark 分配。[登记与交接](README.md) · [交付范围](../../roadmaps/autoos-capability-system.md#acs-18)
+v0.6 实施草案 r1 · ACS Studio、AutoUI、AutoGet、AutoLookup。待产品仓就绪后在 Spark 取号。本稿仅保留范围，不记录执行进度。[登记与交接](README.md) · [交付范围](../../roadmaps/autoos-capability-system.md#acs-18)
 
 ## 1. 目标
 
@@ -59,9 +59,9 @@ AutoUI 原生页面、产品 `package.at` 和 `pac.at` 依赖别名、前端实�
 
 以下测试入口为拟新增的产品仓脚本。使用合成数据和可恢复目录，分别记录实际 AutoUI 执行路径、工具版本、输入事件和业务断言。**均未执行。**
 
-- V-01 · `python tests/studio_bricks.py --case packages`。用干净锁定的包构建真实窗口，核对实际符号与组件事件。同名包不可相互遮盖，故意缺少 `FpTaskView`、缺包或锁错版本必须明确失败，不能以效果图顶替。
-- V-02 · `python tests/studio_bricks.py --case lifecycle`。放两份相同组件，切换下载按钮、进度、列表和快查状态，删除后回放迟到事件。比对实例计数、订阅和回调，关闭后恢复基线。网络和业务提交增量为零。
-- V-03 · `python tests/studio_bricks.py --case layout`。键盘独立完成加入、换区、上移、撤销和删除，再以指针复现。窄窗和错误槽位保持可操作，重排前后实例标识和已有绑定相同。
+- V-01 · `python3 tests/studio_bricks.py --case packages`。用干净锁定的包构建真实窗口，核对实际符号与组件事件。同名包不可相互遮盖，故意缺少 `FpTaskView`、缺包或锁错版本必须明确失败，不能以效果图顶替。
+- V-02 · `python3 tests/studio_bricks.py --case lifecycle`。放两份相同组件，切换下载按钮、进度、列表和快查状态，删除后回放迟到事件。比对实例计数、订阅和回调，关闭后恢复基线。网络和业务提交增量为零。
+- V-03 · `python3 tests/studio_bricks.py --case layout`。键盘独立完成加入、换区、上移、撤销和删除，再以指针复现。窄窗和错误槽位保持可操作，重排前后实例标识和已有绑定相同。
 
 ## 7. 验收标准
 

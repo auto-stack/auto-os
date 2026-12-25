@@ -8,7 +8,7 @@ created_at: 2026-12-25
 updated_at: 2026-12-25
 plan_revision: 1
 lead_repo: auto-acs-studio
-depends_on: [ACS-17A]
+depends_on: ["auto-acs-studio/ACS-17A"]
 supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
@@ -21,7 +21,7 @@ total_steps: 3
 
 ## 0. 变更摘要
 
-v0.6 实施草案 r1 · ACS Studio 与各能力提供方。正式编号由 Spark 分配。[登记与交接](README.md) · [交付范围](../../roadmaps/autoos-capability-system.md#acs-17)
+v0.6 实施草案 r1 · ACS Studio 与各能力提供方。待产品仓就绪后在 Spark 取号。本稿仅保留范围，不记录执行进度。[登记与交接](README.md) · [交付范围](../../roadmaps/autoos-capability-system.md#acs-17)
 
 ## 1. 目标
 
@@ -59,9 +59,9 @@ AutoUI 详情页、离线示例资源、各提供方已有构建与测试入口�
 
 以下测试入口为拟新增的产品仓脚本。使用合成数据和可恢复目录，分别记录实际 AutoUI 执行路径、工具版本、输入事件和业务断言。**均未执行。**
 
-- V-01 · `python tests/studio_guides.py --case matrix`。逐项枚举五栏，核对下载、快查、设置、安装和一项已交付 APE 扩展。切换目标后禁用跨平台或宿主不匹配的入口。
-- V-02 · `python tests/studio_guides.py --case examples`。在隔离环境按示例记录的命令从干净依赖构建、加载或调用，至少验证一次只读 Service 与一次真实 Brick。另验不兼容 ABI、拒绝权限、缺扩展点与旧版本，不能误标可运行。
-- V-03 · `python tests/studio_guides.py --case offline`。断网从图鉴进入资料并复制，逐字段检查版本、出处、参数和错误。篡改样例摘要、混入本地路径与凭据占位测试值，必须撤下验证标识或拒绝打包。
+- V-01 · `python3 tests/studio_guides.py --case matrix`。逐项枚举五栏，核对下载、快查、设置、安装和一项已交付 APE 扩展。切换目标后禁用跨平台或宿主不匹配的入口。
+- V-02 · `python3 tests/studio_guides.py --case examples`。在隔离环境按示例记录的命令从干净依赖构建、加载或调用，至少验证一次只读 Service 与一次真实 Brick。另验不兼容 ABI、拒绝权限、缺扩展点与旧版本，不能误标可运行。
+- V-03 · `python3 tests/studio_guides.py --case offline`。断网从图鉴进入资料并复制，逐字段检查版本、出处、参数和错误。篡改样例摘要、混入本地路径与凭据占位测试值，必须撤下验证标识或拒绝打包。
 
 ## 7. 验收标准
 

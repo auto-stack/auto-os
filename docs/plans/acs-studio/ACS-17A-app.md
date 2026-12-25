@@ -8,7 +8,7 @@ created_at: 2026-12-25
 updated_at: 2026-12-25
 plan_revision: 1
 lead_repo: auto-acs-studio
-depends_on: [ACS-16A]
+depends_on: ["auto-os/PLAN-114"]
 supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
@@ -21,7 +21,7 @@ total_steps: 3
 
 ## 0. 变更摘要
 
-v0.6 实施草案 r1 · ACS Studio 产品仓。正式编号由 Spark 分配。[登记与交接](README.md) · [交付范围](../../roadmaps/autoos-capability-system.md#acs-17)
+v0.6 实施草案 r1 · ACS Studio 产品仓。待产品仓就绪后在 Spark 取号。本稿仅保留范围，不记录执行进度。[登记与交接](README.md) · [交付范围](../../roadmaps/autoos-capability-system.md#acs-17)
 
 ## 1. 目标
 
@@ -41,7 +41,7 @@ AutoOS 基线未登记 Studio。[设计 12 §1](../../design/12-acs-capability-c
 
 依据 [设计 11 r7](../../design/11-autoos-capability-system.md#capability-directory) 和 [设计 12 r2](../../design/12-acs-capability-center.md)。AutoOS 调研基线为 `c08acdf`。用户已确认 ACS Studio 采用 AutoUI、独立交付和 ACS-16～18 的版本范围。当前只做计划，未实施。
 
-前置为[ACS-16A](ACS-16A-release-catalog.md)。产品仓的独立 clone 在 main 上单写者执行和复审。Windows 拟用 `D:/autostack/auto-acs-studio`，以建仓核定的实际路径为准。禁止在组合子模块内开发。
+前置为[ACS-16A · auto-os/PLAN-114](../114-acs-release-catalog.md)。产品仓的独立 clone 在 main 上单写者执行和复审。Windows 拟用 `D:/autostack/auto-acs-studio`，以建仓核定的实际路径为准。禁止在组合子模块内开发。
 
 ## 5. 详细设计
 
@@ -59,9 +59,9 @@ AutoOS 基线未登记 Studio。[设计 12 §1](../../design/12-acs-capability-c
 
 以下测试入口为拟新增的产品仓脚本。使用合成数据和可恢复目录，分别记录实际 AutoUI 执行路径、工具版本、输入事件和业务断言。**均未执行。**
 
-- V-01 · 在产品仓执行 `python tests/studio_window.py --case boot`。从清洁检出制包并断网启动真实窗口，记录加载的包和入口，核对标题、图标、主题、重启和零业务进程唤醒。安装环境不带原型或设计目录，图鉴仍须正常显示。
-- V-02 · `python tests/studio_window.py --case gallery`。分别使用两种长度的目录，逐一与快照键对照。搜索“复制粘贴”、`todo` 和旧接口，切换平台、缩窄、键盘返回，确认选中项、焦点与状态恢复。
-- V-03 · `python tests/studio_window.py --case navigation`。无宿主与模拟受管激活各试一次，覆盖旧键、目标不在本版、首次与重复请求，损坏目录不能显示伪造成功。真实桌面回路归 RC。
+- V-01 · 在产品仓执行 `python3 tests/studio_window.py --case boot`。从清洁检出制包并断网启动真实窗口，记录加载的包和入口，核对标题、图标、主题、重启和零业务进程唤醒。安装环境不带原型或设计目录，图鉴仍须正常显示。
+- V-02 · `python3 tests/studio_window.py --case gallery`。分别使用两种长度的目录，逐一与快照键对照。搜索“复制粘贴”、`todo` 和旧接口，切换平台、缩窄、键盘返回，确认选中项、焦点与状态恢复。
+- V-03 · `python3 tests/studio_window.py --case navigation`。无宿主与模拟受管激活各试一次，覆盖旧键、目标不在本版、首次与重复请求，损坏目录不能显示伪造成功。真实桌面回路归 RC。
 
 ## 7. 验收标准
 
