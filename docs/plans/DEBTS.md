@@ -20,6 +20,22 @@
 - **环境** 立项主检出另有 25 个子模块未初始化，`bash scripts/check-app-submodules.sh` 退出 1。环境仅有 python3，脚本报告的 0 个 repo 不可信，按 manifest 实数为 29 个 active repo。嵌套和兄弟入口另核，见 OS101-SOURCES。未启动桌面或改 pin。
 - **关闭条件** 先按交付依据核定目标版本，同步登记与实际 gitlink，在最新同版组合重跑元数据和完整来源校验并保留错 pin 反控。把实际子模块体检结果与 OS101-SOURCES 的计数限制分列，不能用本次原型测试代替。
 
+<a id="acs-text-selection"></a>
+
+## ACS-TEXT-SELECTION · 原生选区命中、刷新与跨端复制范围（open）
+
+- **归属** [AutoUI PLAN-293](../../../auto-ui/docs/plans/293-default-display-text-selection.md) 修正选区、渲染和块内全选，AutoOS 复核装配。跨块选择由 ACS-20B 接续，分项关闭。关联 [AutoLang 481](../../../auto-lang/docs/plans/archive/481-autoui-text-selection-copy.md)、[ACS-20](../roadmaps/autoos-capability-system.md#acs-20) 与[定向复现](../reports/autolens-selection-audit.md)。
+- **复现** AutoUI `6cc5cf6e6` 的 Iced 模拟器中，160×24 的 SelectableText 位于 (100,80)，从 (110,90) 拖至 (168,90)，按下和复制均被忽略，原点对照可选。选中 `hello` 后保留控件缓存原位换成 `a` 或 `中文`，再次 Ctrl+C 在 `selection.rs:62` 触发 panic，换成 `other` 则错拷新内容。部分组件路径不传递显式可选设置。Vue 011 样本在禁选父级下无法选中普通文字，Ctrl+A 越过当前文字块。
+- **关闭条件** 先把偏移、换文和等长复用放入原生回归。单独验证缺省与显式设置、Ctrl+A 范围、跨节点、窗口切换、受保护文字及编辑器优先权。在 Vue、原生独立窗和共享桌面核对真实跨应用粘贴内容、次数与取消行为。分平台记录未覆盖项。
+
+<a id="acs-lens-notes"></a>
+
+## ACS-LENS-NOTES · 浏览器区域采集与 Notes 的联验缺口（open）
+
+- **归属** AutoScape 与 AutoNotes 核对实现，AutoOS 负责组合验收。关联 [AutoScape 044](../../../auto-scape/docs/plans/archive/044-autolens-and-hybrid-vector-memory.md)、[048](../../../auto-scape/docs/plans/archive/048-live-web-page-loops.md) 和 [ACS-21](../roadmaps/autoos-capability-system.md#acs-21)。
+- **复现** 对照[源码与替身](../reports/autolens-selection-audit.md#notes)。AutoScape `8020c14` 的区域 SVG 路径先写文件再处理记忆，选文隐私测试未覆盖该路径。测试替身返回顶层数字 ID，Notes `4e3d47e` 用嵌套回执，正文与附件分步提交。此为静态核对，当前组合的浏览器 `c53af8d` 尚无该模块。
+- **关闭条件** 在隔离数据根分别验证隐私选区和区域采集的文件、索引、网络请求。普通会话对真实 Notes 核对正文和附件回执、空批注、格式、拒绝、超时与同 ID 重试，重开后只存在一份有效记录。未验证路径不登记为已接入。
+
 <a id="acs-downloads-contract"></a>
 
 ## ACS-DOWNLOADS-CONTRACT · 浏览器默认下载路径与托管规格不一致（open）

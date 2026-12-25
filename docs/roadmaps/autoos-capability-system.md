@@ -1,12 +1,14 @@
 # ACS · AutoOS 系统能力清单与建设路线
 
-r9 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-system.md)　|　[ACS Studio 实施计划](#acs-center)　|　[打开原型](../design/prototypes/acs.html)
+r10 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-system.md)　|　[AutoLens 与文字选择](#acs-lens)　|　[ACS Studio 实施计划](#acs-center)　|　[打开原型](../design/prototypes/acs.html)
 
 本页按 **OS Capabilities** 跟踪系统能力。每项分别记录后台 **Service**、可嵌入 UI **Brick** 和实际宿主。服务的部署与调用方式按需选择，详见[术语约定](../design/11-autoos-capability-system.md#os-service)。
 
 **首批 P0 重点为剪贴板、截图和系统日志。** 先让用户能框选截图、复制、粘贴到笔记，并在出错时直接查到原因。三项独立交付，再做[联合验收](../design/11-autoos-capability-system.md#acs-capture-log)。既有下载对账与多依赖验证可并行。文件选择、任务视图、通知和提醒列入第二批。
 
-本页记录跨应用接入与优先级。产品仓的路线继续负责产品功能，AutoOS 的计划负责装配与联合验收。ACS 编号仅作路线引用，不占用 Plan 号。没有排期的项目均为建议。
+**[AutoLens 路线](#acs-lens)已确定三层分工。** ACS-13 提供截图，ACS-21 从 AutoScape 抽取 Lens Cap，ACS-22 交付独立应用。先做 [AutoUI PLAN-293](../../../auto-ui/docs/plans/293-default-display-text-selection.md)，让普通显示文字默认可选、可全选、可复制。新增路线不改变下方 v0.6 已承诺范围。
+
+本页记录跨应用接入与优先级。产品仓的路线继续负责产品功能，AutoOS 的计划负责装配与联合验收。ACS 编号仅作路线引用，不占用 Plan 号。未明确决定的项目均为建议。
 
 ## 1. 基线与读法
 
@@ -101,6 +103,7 @@ r9 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-s
 | 系统设置 · auto-os-config | **部分**。[历史入口](../../../auto-os-config/auto/pac.at)与[OS-096 设置编辑和保存](../plans/archive/096-os-apps-source-cleanup-and-config-backend.md)有依据。通用编辑器已存在，未确认对外通用设置 Brick | ACS-03 先验证模块级读写、变更通知和嵌入设置页。维护设置不以目标应用在线为前提 |
 | 安装、更新与卸载 · AutoMan | **部分**。[核心与 CLI](../../../auto-man/docs/specs/software/install-provider.md)已有 `auto.install/1`。[安装界面](../../../auto-man/docs/specs/software/install-ui.md)交付了独立窗口和 `installfp`。独立 [Auto Store](../../../auto-store/docs/designs/auto-store.md)另行立项 | ACS-04 按[产品路线](../../../auto-man/docs/roadmaps/auto-install-roadmap.md)和[发行路线](autonix-software-install.md)核对真实安装与回读，平台分别签收 |
 | 离线快查 · AutoLookup | **已接入**。[OS-087](../plans/archived/087-system-quick-lookup-featurepack.md)已交付 Windows [快查服务和面板](../specs/communication/quick-lookup-featurepack.md) | ACS-05 随目标组合复测 AutoInput、Reader，目录注明词典来源与平台 |
+| 文字与图像采集 · Lens | **部分，仅产品仓**。[AutoScape 044](../../../auto-scape/docs/plans/archive/044-autolens-and-hybrid-vector-memory.md) 已有结构提取和区域 SVG 信息卡，组合 pin 尚未包含。系统 Cap、图像文字识别和独立应用待交付 | [ACS-21、22](#acs-lens) 先验两处消费者和来源隔离，再验浏览器关闭时的独立采集 |
 | 贴图、动图与素材引用 · 提供方待定 | **候选，有[设计 09](../design/09-sticker-featurepack.md)**。Windows [Emoji 文本面板](../../../auto-input/docs/specs/autoime/emoji-panel.md)已有产品证据，媒体库另计 | ACS-09 由 AutoInput 与 Chat 验证同一素材原件、离线联想、草稿与接收端播放。插入不自动发送 |
 | AI 推理与预算 · AutoAI | **部分**。[客户端、aaid 与管理工具](../../../auto-ai/README.md)已有独立体系。认证材料、预算和模型选择归提供方 | ACS-10 验证编辑器和对话宿主的并发、取消与用量隔离。业务 Agent 编排留在产品内 |
 
@@ -115,6 +118,7 @@ r9 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-s
 | 输入法、候选、符号与个人词库 | AutoInput 独立维护 [Windows](../../../auto-input/docs/specs/autoime/windows-daily-use.md) 与 [Linux Fcitx 5](../../../auto-input/docs/specs/autoime/linux-fcitx5-cosmic.md)。[OS-080](../plans/080-windows-desktop-autoinput-direct.md) 直连为草案 | 独立输入不依赖桌面在线。快查与贴图仅接获准宿主，原始按键与未提交文本不成为通用数据源 |
 | 主题、偏好与状态持久化 | AutoUI 正式主题包、[宿主主题策略](../specs/shell/host-theme-policy-and-delivery.md)、[状态文件约定](../specs/shell/state-files.md) | 设置变更应刷新各宿主的组件与插件贡献，保留显式覆盖。独立应用可用本地默认 |
 | 剪贴板 · 部分 | AutoUI 已有[文本与控件路径](../../../auto-ui/docs/specs/runtime/rq-execution-input-and-host-services.md)和 [Windows 图片、文件桥](../../../auto-ui/crates/auto-ui-runtime/src/ui/clipboard_native.rs)。Notes 已有[收存与样例导入](../../../auto-notes/docs/specs/notes/quick-card-assets.md) | ACS-12 核对真实跨应用粘贴、格式选择与临时资源。历史面板单独准入 |
+| 显示文字选择 · 部分 | [AutoUI 检查报告](../reports/autolens-selection-audit.md)记录了原生非原点命中、旧选区失效、Vue 禁选和全选越界。编辑器和 Reader 有专用路径 | [ACS-20](#acs-20) 统一默认选择、跨节点范围和复制，复用 ACS-12。普通复制只由活动宿主处理 |
 | 截图 · 候选 | [发行基线](../design/08-software-installation.md)列有平台截图工具，Notes 可收存附件。两者尚不足以证明 AutoOS 已能从桌面框选并交付原图 | ACS-13 先验用户主动框选与复制、另存、收存，再扩展到窗口和多屏 |
 | 系统日志 · 部分 | [宿主日志环](../../../auto-ui/crates/auto-ui-runtime/src/ui/syslog.rs)容量 1,000 条，[系统日志查看器](../specs/apps/syslog-app.md)有独立入口。现有[宿主规格](../specs/shell/syslog.md)仍标为提案 | ACS-14 补跨服务关联、按任务过滤与受控导出。资源采样归 Monitor，[系统 DevTools](../design/strategy/system-devtools-v0.6.md)另行跟踪 |
 | 应用通信与自动化 | [通信 RFC](../design/strategy/auto-app-communication-v0.6.md)、[broker 实验](../specs/communication/broker-session.md)和[捕获探针](../specs/communication/capture-inbox-probe.md) | 探针验证的回执语义可参考。产品数据仍由产品持有。CLI、自动化与 Agent 均按实际主体授权 |
@@ -128,7 +132,7 @@ r9 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-s
 | 当前注册入口 | 建议共享的最小职责 | 留在产品内的部分 |
 |---|---|---|
 | `os-config`、`028-launcher` | 设置模块与打开设置项、查找并激活应用、默认打开方式。供安装页和文件管理器调用 | 桌面入口布局、设置中心导航与排序 |
-| `auto-get`、`auto-scape`、`027-file-manager` | 复用下载服务。优先从 Explorer 提取选择、保存、打开所在目录与授权文件引用，供浏览器和 Reader 使用 | 浏览器会话、文件树、历史与下载任务管理各归原主 |
+| `auto-get`、`auto-scape`、`027-file-manager` | 复用下载服务。从 AutoScape 抽取结构提取与来源描述到 Lens Cap。从 Explorer 提取选择、保存、打开所在目录与授权文件引用 | 浏览器会话、网页选区适配、混合记忆、文件树、历史与下载任务管理各归原主 |
 | `015-notes`、`018-book-reader`、`023-realworld` | 笔记接收摘录，Reader 提供可回跳的书内定位，Blog 提供用户确认的草稿或导出动作 | 书库、阅读进度、发布流程和正文存储 |
 | `013-todo`、`016-calendar`、`012-clock` | 优先从 Clock 提取定时触发。任务、日程、闹钟都可请求提醒，系统负责时区、休眠补偿和去重 | 待办修订、日历布局、闹钟与计时器界面 |
 | `039-syslog`、`025-sys-monitor` | 提取只读诊断摘要和资源采样，为设置与任务详情提供失败原因 | 日志全文、诊断工作台与进程控制 |
@@ -156,6 +160,23 @@ r9 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-s
 | **ACS-14 系统日志** · P0 | AutoUI 与 AutoOS 维护写入与查看。先接截图、剪贴板和 Notes，再接下载与安装 | 在失败提示打开对应事件并定位责任步骤。跨主体读取被拒，导出不含测试正文、图像或凭据。刷屏有丢弃统计，关闭查看器不妨碍业务 |
 
 先定 ACS-14 的最小事件字段，与 ACS-12 的真实图文往返并行。ACS-13 同步验证选区和取消，再接复制出口。三个基础入口通过后，另验历史面板、截图标注与日志轮转，避免增强功能拖延基础使用。
+
+<a id="acs-lens"></a>
+
+### AutoLens · 先让看得见的文字可以复制
+
+依据[设计 14](../design/14-autolens.md)。**ACS-20A 已在 AutoUI 立项，尚未实施。** [框架路线](../../../auto-ui/docs/design/autoui/display-text-selection-roadmap.md)维护默认选择与跨块取字的分工。本页负责系统组合验收。20B、21、22 待立项，发行版本未定。图像入口复用 ACS-13，普通复制不需要截图或 Lens。
+
+| 路线与顺序 | 主办仓、前置 | 最小可验收结果 |
+|---|---|---|
+| <a id="acs-20"></a>**ACS-20A 显示文字选择** | [AutoUI PLAN-293](../../../auto-ui/docs/plans/293-default-display-text-selection.md) · drafting。沿用 ACS-12 平台写入路径 | 先重放[已复现问题](../plans/DEBTS.md#acs-text-selection)。未标属性的 Label、Text、标题、说明、只读单元格和单段代码在 Vue 与原生端都可拖选、全选和复制。非原点、缩放、换文、中文与 emoji 正确，实际粘到另一应用 |
+| **ACS-20B 复合表面与范围** | AutoUI 接 20A，AutoOS 负责共享桌面。Reader、终端、编辑器各自提供适配 | 跨节点按阅读顺序复制。表头、按钮、菜单、弹窗、通知和自绘文字有取字入口。正确处理编辑焦点、IME、受限字段、虚拟化和窗口切换。检查矩阵逐类签收 |
+| <a id="acs-21"></a>**ACS-21A 抽取 Lens Cap** | AutoScape 固定 044/048 行为与兼容样例，Lens 提供方抽纯解析。AutoOS 明确授权与发现 | 同一输入在旧工具和新接口得到可核对的结构与来源。浏览器改用共享实现，保留菜单和 MCP 调用。解析可离线、无 UI、无索引写入。旧 SVG 明示为派生卡片 |
+| **ACS-21B 跨应用文字交接** | 20A 与 21A 后接普通选区，20B 后扩大表面。AutoUI、Lens、AutoScape、Notes 联验 | AutoUI 和网页两个真实来源各只交付指定选区。空选区、对象过期、跨主体、撤权和隐私场景有负例。与 Notes 确认无附件来源合同，纯文字收存重开可核对 |
+| **ACS-21C 图像与识别** | ACS-13 与 21A。平台提供原图，Lens 提供可选 OCR | 用户确认范围、跨屏缩放和遮盖后，图像与识别框一致。按[回执对账](../plans/DEBTS.md#acs-lens-notes)联验真实截图与 Notes 附件。识别缺席可继续用图。真实 OCR 须另交语言、离线能力、准确率样本与拒绝上传的证据 |
+| <a id="acs-22"></a>**ACS-22 独立 AutoLens** | 产品仓先用 21A 建独立窗口，按 21B、21C 分别接文字和图像。AutoOS 最后固定组合与注册 | Launcher 可独立启动。关闭 AutoScape 后可选字、预览、校对、标注、复制、另存或收存。Notes 重开核对来源、正文和附件，重试不重复。撤销、退出清理、升级及回滚通过 |
+
+**启动与交接。** 先做 20A。AutoUI 修复旧区间错拷、panic 和坐标命中，统一默认选择。AutoOS 用[设置页字段名](../../apps/auto-os-config/auto/src/front/config_editor.at)和[通知正文](../../shell/notification_center.at)验证真实组合，核对实际加载的视图、焦点、换文及跨应用粘贴。21A 可在独立仓冻结兼容样例，21C 不阻塞文字路径。版本目录按 ACS-16 分别核对截图、文字提取、OCR 可用性和应用安装状态，Studio 示例只使用合成输入。
 
 <a id="acs-01"></a>
 
@@ -189,7 +210,7 @@ ACS-01 先对照 [OS 签发脚本](../../scripts/fp_provision_downloads_policy.p
 | **ACS-10 AI 与授权搜索** · 候选 | AutoAI、Launcher、Notes、Jade 与各数据提供方。先做分来源查询，再评估共享索引 | 各来源只返回当前调用者可访问条目，撤权移除缓存结果。默认本地查询不上传内容。AI 显式启用，流可取消、配额可核对 |
 | **ACS-11 媒体与文档输出** · 候选 | Music、Video 先试媒体焦点。Reader、编辑器另试平台打印队列，图片与文档预览先走库 | 播放键只控制当前会话，设备变化能恢复。打印预览与作业归属明确，未知结果不自动二次打印。分两项独立验收 |
 
-**后备需求**包括跨应用拖放、OCR、归档解压、备份恢复与同步、受管账号和凭据、离线资源及无障碍辅助。先验证平台接口、敏感数据范围和第二个真实调用者。只需系统选择器或进程内算法时直接复用。跨设备同步须另有冲突与删除恢复设计，不能从本地共享直接推导。
+**后备需求**包括跨应用拖放、归档解压、备份恢复与同步、受管账号和凭据、离线资源及无障碍辅助。先验证平台接口、敏感数据范围和第二个真实调用者。只需系统选择器或进程内算法时直接复用。跨设备同步须另有冲突与删除恢复设计，不能从本地共享直接推导。
 
 <a id="acs-15"></a>
 

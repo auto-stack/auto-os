@@ -1,6 +1,6 @@
 # 11 · ACS 体系设计
 
-**AutoOS Capability System · AutoOS 系统能力体系**　|　r7 · [ACS Studio 设计](12-acs-capability-center.md) · [交互原型](prototypes/acs.html)
+**AutoOS Capability System · AutoOS 系统能力体系**　|　r8 · [AutoLens 设计](14-autolens.md) · [ACS Studio 设计](12-acs-capability-center.md) · [交互原型](prototypes/acs.html)
 
 [能力清单与建设路线](../roadmaps/autoos-capability-system.md)跟踪进度。[v0.6 范围](../roadmaps/autoos-capability-system.md#v06-acs)区分已确定的交付项与能力提案。ACS-16～18 涵盖[版本目录](#capability-directory)和独立系统应用 ACS Studio。现行行为以产品和 AutoOS 的交付规格为准，设计本身不改变已发布的接口、标识与装配。
 
@@ -94,7 +94,8 @@ AutoOS 选择提供方与签发策略 · AutoUI 管组件及受管启动 · APE 
 | `install` | auto-man · 当前清单无独立入口 | `auto-man-install` · `auto.install/1` | 已有 CLI、[Install Brick 与图形入口](../../../auto-man/docs/specs/software/install-ui.md)。独立 Auto Store 另行推进 |
 | `quick-lookup` | auto-lookup · `auto-lookup` | `quick-lookup.fpack/1` | [OS-087](../specs/communication/quick-lookup-featurepack.md) 已交付快查服务、Lookup Brick 与选区桥接 |
 | `clipboard` | AutoUI 平台桥 · AutoOS 拟管会话策略 | 已有文本、部分平台图片与文件接口 | 拟提供格式选择和历史面板。普通复制粘贴可独立用 |
-| `screenshot` | AutoOS 桌面与平台适配器（拟） | 用户发起的单次图像采集（拟） | 框选、预览、标注和去向选择。AutoLens 可作为消费入口 |
+| `screenshot` | AutoOS 桌面与平台适配器（拟） | 用户发起的单次图像采集（拟） | 框选、预览、标注和去向选择。独立 AutoLens 应用按需请求图像 |
+| `lens` | 拟由 AutoLens 无界面提供方实现，独立应用 ID 待登记 | 从 AutoScape 提取结构解析和来源描述，增加获准选区交接、可选 OCR | [AutoLens](14-autolens.md) 与 AutoScape 共用。普通文字选择和复制由 AutoUI 直接提供 |
 | `syslog` | AutoUI 宿主 · `039-syslog` 查看器 | 已有日志环和应用写入路径 | 保留系统日志窗口，拟提供按任务过滤的嵌入视图 |
 
 新增能力建议用稳定小写短横线领域名。新服务程序可沿用 `<key>-service`，新 UI 包使用完整的 `brick` 词根，包名和导入名按 pac 实际支持的语法分别验证。**不得靠拼接名字寻找服务或推导权限。** 新接口先选所属领域既有版本约定，避免仅为改后缀发布同义接口。
@@ -171,6 +172,8 @@ AutoOS 选择提供方与签发策略 · AutoUI 管组件及受管启动 · APE 
 
 ### 8.1 剪贴板 clipboard
 
+[ACS-20](../roadmaps/autoos-capability-system.md#acs-20) 将显示文字选择统一到 AutoUI。普通 Label、Text 默认支持拖选、全选与复制。控件标题和复杂表面提供[取字模式](14-autolens.md#selection)。选区留在活动窗口，只有复制动作才写入剪贴板，预览和采集不借用剪贴板传递数据。
+
 **普通粘贴只取用户此刻选择的内容。** 编辑器继续走平台读写，面板负责“粘贴为纯文本”、格式预览、从历史选择和清空。Windows 已有[文本桥](../../../auto-ui/crates/auto-ui-runtime/src/ui/clipboard.rs)和[图片、文件适配器](../../../auto-ui/crates/auto-ui-runtime/src/ui/clipboard_media_provider.rs)。新接口要能区别空内容、格式不支持、权限拒绝与平台暂不可用。旧调用保留原有返回方式。
 
 - 一次复制可含同一条目的多种格式，目标按支持的格式选择。先做文本、图片和文件引用。复制文件引用不授予对所在目录的访问权。粘贴到 Notes 后由 Notes 接管附件，剪贴板清空不能使已保存笔记失效。
@@ -185,7 +188,7 @@ AutoOS 选择提供方与签发策略 · AutoUI 管组件及受管启动 · APE 
 2. 返回预览，允许裁剪、箭头、文字和遮盖。首版可复用 Paint 工具。确认遮盖后，复制、保存和分享只交付合成结果，不能附带可还原原图的图层。
 3. 用户选择复制、另存、送至 Notes 或添加到聊天草稿。直接保存与收存不必改写剪贴板，取消时保持原剪贴板、释放临时数据并恢复焦点。目标失败可重选去向，不自动发送。
 
-[AutoLens](../../../auto-lang/docs/design/strategy/knowledge-learning-v06.md)可在用户选择后附加上下文，OCR 作为后续可选处理。截图动作本身不授予持续录屏、读取窗口语义树、后台识别或上传的权限。
+[AutoLens 三层设计](14-autolens.md)延续[知识采集入口](../../../auto-lang/docs/design/strategy/knowledge-learning-v06.md)的定位。Screenshot Cap 交付像素，Lens Cap 从获准的文字或图像提取结构和来源，独立 AutoLens App 负责预览、校对与去向。文字优先取自宿主的真实选区，无需截图。OCR 是 Lens 的可选处理。截图动作本身不授予持续录屏、读取窗口语义树、后台识别或上传的权限。
 
 ### 8.3 系统日志 syslog
 

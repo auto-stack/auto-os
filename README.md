@@ -21,6 +21,8 @@ auto-lang，独立产品组合不要求与展示 Demo 一一对应。
 
 **v0.6 系统能力**　[ACS Studio](docs/design/12-acs-capability-center.md) 将作为独立 AutoUI 系统应用交付。通过版本目录查找能力、了解接入方式、预览和拼装 Brick。实施范围与验收见 [ACS-16～18](docs/roadmaps/autoos-capability-system.md#acs-center)。
 
+**AutoLens 建设路线**　[三层架构设计](docs/design/14-autolens.md)将系统截图、Lens 采集能力与独立应用分开。AutoUI 先统一显示文字的选择与复制。见 [ACS-20～22](docs/roadmaps/autoos-capability-system.md#acs-lens) 和[选区检查报告](docs/reports/autolens-selection-audit.md)。
+
 *真实虚拟桌面截图，2026-10-01。截图中的应用内容为演示状态；[截图来源](docs/images/readme/SOURCES.md)。*
 
 ## 虚拟桌面
