@@ -31,16 +31,19 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::io::{Read, Write};
+use std::fs::{File, OpenOptions, TryLockError};
+use std::io::{ErrorKind, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub const ACS_DISCOVERY_CONTRACT: &str = "acs.discovery/1";
 const MAX_HEALTH_BYTES: usize = 8192;
+const MAX_CONTROL_FILE_BYTES: u64 = 64 * 1024;
 const DEFAULT_READY_TIMEOUT_MS: u64 = 5_000;
-const STALE_LOCK_AGE_SECS: u64 = 30;
+static TMP_MARKER_SEQ: AtomicU64 = AtomicU64::new(1);
 
 // ---------------------------------------------------------------------------
 // Manifest Schema (`apps.manifest` subset + `daemon_deps`)
@@ -217,6 +220,8 @@ pub struct InstanceMarker {
     pub data_root: String,
     pub port: u16,
     pub pid: u32,
+    #[serde(default)]
+    pub process_start_time: Option<u64>,
     pub generation: u64,
     pub health_interface: Option<String>,
     pub executable_path: Option<String>,
@@ -251,8 +256,9 @@ pub enum DependencyResolution {
 }
 
 /// Resolved launch plan for a desktop app. Raw credentials live strictly in
-/// `secret_env` (skipped from JSON serialization so logs/reports never leak them).
-#[derive(Clone, Debug, Serialize)]
+/// `secret_env` (skipped from JSON serialization and redacted in `Debug` so
+/// logs/reports never leak them).
+#[derive(Clone, Serialize)]
 pub struct AppLaunchPlan {
     pub contract: String,
     pub app_id: String,
@@ -266,6 +272,24 @@ pub struct AppLaunchPlan {
     pub credential_fingerprints: BTreeMap<String, String>,
     #[serde(skip_serializing)]
     pub secret_env: BTreeMap<String, String>,
+}
+
+impl fmt::Debug for AppLaunchPlan {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AppLaunchPlan")
+            .field("contract", &self.contract)
+            .field("app_id", &self.app_id)
+            .field("launched", &self.launched)
+            .field("mode", &self.mode)
+            .field("refusal_error_code", &self.refusal_error_code)
+            .field("refusal_reason", &self.refusal_reason)
+            .field("dependencies", &self.dependencies)
+            .field("strip_env_keys", &self.strip_env_keys)
+            .field("public_env", &self.public_env)
+            .field("credential_fingerprints", &self.credential_fingerprints)
+            .field("secret_env", &format!("[REDACTED {} keys]", self.secret_env.len()))
+            .finish()
+    }
 }
 
 impl AppLaunchPlan {
@@ -332,9 +356,13 @@ pub fn expand_env_vars(raw: &str) -> String {
                 {
                     if let Ok(val) = std::env::var(name) {
                         out.push_str(&val);
-                        i += end + 2;
-                        continue;
+                    } else {
+                        // Consume entire `%NAME%` token so closing `%` is never
+                        // re-parsed as the opening `%` of an adjacent token.
+                        out.push_str(&rest[..end + 2]);
                     }
+                    i += end + 2;
+                    continue;
                 }
             }
         }
@@ -528,9 +556,29 @@ pub fn validate_daemon_def(daemon_id: &str, def: &ManifestDaemonDef) -> Result<(
             });
         }
     }
+    let resolved_env_port_key = def
+        .env_port
+        .clone()
+        .unwrap_or_else(|| format!("{}_BACK_PORT", daemon_env_prefix(daemon_id)));
+    if def.env.contains_key(&resolved_env_port_key) {
+        return Err(DiscoveryError::InvalidManifest {
+            detail: format!(
+                "daemon '{daemon_id}' daemon.env must not override port key '{resolved_env_port_key}'"
+            ),
+        });
+    }
     validate_public_env_map("daemon.env", &def.env)?;
+    let reserved_url_key = daemon_env_key(daemon_id);
+    let reserved_pid_key = daemon_pid_env_key(daemon_id);
     if let Some(ref host) = def.host {
         validate_public_env_map("daemon.host.env", &host.env)?;
+        if host.env.contains_key(&reserved_url_key) || host.env.contains_key(&reserved_pid_key) {
+            return Err(DiscoveryError::InvalidManifest {
+                detail: format!(
+                    "daemon '{daemon_id}' host.env must not override reserved keys '{reserved_url_key}' / '{reserved_pid_key}'"
+                ),
+            });
+        }
         if host.credential.is_some() && host.consumer_credentials.is_some() {
             return Err(DiscoveryError::InvalidManifest {
                 detail: format!(
@@ -570,6 +618,14 @@ fn validate_cred_ref(
             detail: format!("daemon '{daemon_id}' invalid credential env key '{}'", c.env),
         });
     }
+    if c.env == daemon_env_key(daemon_id) || c.env == daemon_pid_env_key(daemon_id) {
+        return Err(DiscoveryError::InvalidManifest {
+            detail: format!(
+                "daemon '{daemon_id}' credential env '{}' collides with reserved daemon key",
+                c.env
+            ),
+        });
+    }
     if host_env.contains_key(&c.env) {
         return Err(DiscoveryError::InvalidManifest {
             detail: format!(
@@ -584,7 +640,12 @@ fn validate_cred_ref(
         });
     }
     if let Some(ref path) = c.path {
-        if path.trim().is_empty() || path.chars().any(|ch| ch.is_control()) {
+        if path.trim().is_empty()
+            || path.chars().any(|ch| ch.is_control())
+            || Path::new(path)
+                .components()
+                .any(|comp| matches!(comp, Component::ParentDir))
+        {
             return Err(DiscoveryError::InvalidManifest {
                 detail: format!("daemon '{daemon_id}' invalid credential policy path"),
             });
@@ -606,18 +667,50 @@ pub enum HealthVerdict {
     BadBody { detail: String },
 }
 
+fn decode_chunked_body(raw: &[u8], max_bytes: usize) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut pos = 0;
+    loop {
+        let crlf = raw[pos..].windows(2).position(|w| w == b"\r\n")?;
+        let size_line = std::str::from_utf8(&raw[pos..pos + crlf]).ok()?;
+        let size_hex = size_line.split(';').next()?.trim();
+        let chunk_len = usize::from_str_radix(size_hex, 16).ok()?;
+        pos += crlf + 2;
+        if chunk_len == 0 {
+            return Some(out);
+        }
+        if out.len().saturating_add(chunk_len) > max_bytes {
+            return None;
+        }
+        if pos + chunk_len + 2 > raw.len() {
+            return None;
+        }
+        out.extend_from_slice(&raw[pos..pos + chunk_len]);
+        pos += chunk_len;
+        if &raw[pos..pos + 2] != b"\r\n" {
+            return None;
+        }
+        pos += 2;
+    }
+}
+
 pub fn probe_health(
     port: u16,
     expected_interface: Option<&str>,
     timeout: Duration,
 ) -> HealthVerdict {
+    let deadline = Instant::now() + timeout;
     let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
     let mut stream = match TcpStream::connect_timeout(&addr, timeout) {
         Ok(s) => s,
         Err(_) => return HealthVerdict::NoListener,
     };
-    let _ = stream.set_read_timeout(Some(timeout));
-    let _ = stream.set_write_timeout(Some(timeout));
+    let Some(rem_write) = deadline.checked_duration_since(Instant::now()) else {
+        return HealthVerdict::NotReady {
+            detail: "health_timeout".to_string(),
+        };
+    };
+    let _ = stream.set_write_timeout(Some(rem_write));
     let req = format!(
         "GET /api/health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
     );
@@ -626,9 +719,21 @@ pub fn probe_health(
             detail: "health_write_failed".to_string(),
         };
     }
+
     let mut buf = Vec::new();
     let mut chunk = [0u8; 1024];
+    let mut header_end: Option<usize> = None;
+    let mut content_length: Option<usize> = None;
+    let mut is_chunked = false;
+
     loop {
+        let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
+            break;
+        };
+        if remaining.is_zero() {
+            break;
+        }
+        let _ = stream.set_read_timeout(Some(remaining));
         match stream.read(&mut chunk) {
             Ok(0) => break,
             Ok(n) => {
@@ -638,11 +743,41 @@ pub fn probe_health(
                     };
                 }
                 buf.extend_from_slice(&chunk[..n]);
+                if header_end.is_none() {
+                    if let Some(split) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                        header_end = Some(split);
+                        let head_str = String::from_utf8_lossy(&buf[..split]);
+                        for line in head_str.lines().skip(1) {
+                            if let Some((k, v)) = line.split_once(':') {
+                                let k_low = k.trim().to_ascii_lowercase();
+                                let v_low = v.trim().to_ascii_lowercase();
+                                if k_low == "content-length" {
+                                    content_length = v.trim().parse::<usize>().ok();
+                                } else if k_low == "transfer-encoding" && v_low.contains("chunked") {
+                                    is_chunked = true;
+                                }
+                            }
+                        }
+                    }
+                }
+                if let Some(split) = header_end {
+                    let body_slice = &buf[split + 4..];
+                    if let Some(cl) = content_length {
+                        if body_slice.len() >= cl {
+                            break;
+                        }
+                    } else if is_chunked
+                        && decode_chunked_body(body_slice, MAX_HEALTH_BYTES).is_some()
+                    {
+                        break;
+                    }
+                }
             }
+            Err(ref e) if e.kind() == ErrorKind::Interrupted => continue,
             Err(_) => break,
         }
     }
-    let Some(split) = buf.windows(4).position(|w| w == b"\r\n\r\n") else {
+    let Some(split) = header_end.or_else(|| buf.windows(4).position(|w| w == b"\r\n\r\n")) else {
         return HealthVerdict::BadBody {
             detail: "malformed_http_response".to_string(),
         };
@@ -659,16 +794,36 @@ pub fn probe_health(
             detail: format!("http_status_{status_code}"),
         };
     }
-    let body_bytes = &buf[split + 4..];
-    if body_bytes.len() > MAX_HEALTH_BYTES {
-        return HealthVerdict::BadBody {
-            detail: "health_body_too_large".to_string(),
-        };
-    }
+    let raw_body = &buf[split + 4..];
+    let decoded_body: Vec<u8> = if is_chunked {
+        match decode_chunked_body(raw_body, MAX_HEALTH_BYTES) {
+            Some(b) => b,
+            None => {
+                return HealthVerdict::BadBody {
+                    detail: "invalid_chunked_health_body".to_string(),
+                };
+            }
+        }
+    } else if let Some(cl) = content_length {
+        if cl > MAX_HEALTH_BYTES || raw_body.len() < cl {
+            return HealthVerdict::BadBody {
+                detail: "health_body_length_mismatch".to_string(),
+            };
+        }
+        raw_body[..cl].to_vec()
+    } else {
+        if raw_body.len() > MAX_HEALTH_BYTES {
+            return HealthVerdict::BadBody {
+                detail: "health_body_too_large".to_string(),
+            };
+        }
+        raw_body.to_vec()
+    };
+
     let Some(want_iface) = expected_interface else {
         return HealthVerdict::Ready;
     };
-    let mut val: serde_json::Value = match serde_json::from_slice(body_bytes) {
+    let mut val: serde_json::Value = match serde_json::from_slice(&decoded_body) {
         Ok(v) => v,
         Err(_) => {
             return HealthVerdict::BadBody {
@@ -691,10 +846,16 @@ pub fn probe_health(
             detail: "health_json_not_object".to_string(),
         };
     };
-    if let Some(status) = obj.get("status").and_then(|v| v.as_str()) {
-        if status != "ok" {
+    match obj.get("status").and_then(|v| v.as_str()) {
+        Some("ok") => {}
+        Some(other) => {
             return HealthVerdict::NotReady {
-                detail: format!("health_status_{status}"),
+                detail: format!("health_status_{other}"),
+            };
+        }
+        None => {
+            return HealthVerdict::NotReady {
+                detail: "health_status_missing_or_non_string".to_string(),
             };
         }
     }
@@ -712,8 +873,46 @@ pub fn probe_health(
 }
 
 // ---------------------------------------------------------------------------
-// Policy Credential Lookup & Process Liveness
+// Safe Bounded File Reads, Policy Credential Lookup & Process Identity
 // ---------------------------------------------------------------------------
+
+fn validate_safe_scope_dir(scope_dir: &Path) -> Result<(), DiscoveryError> {
+    if scope_dir
+        .components()
+        .any(|c| matches!(c, Component::ParentDir))
+    {
+        return Err(DiscoveryError::InvalidManifest {
+            detail: "scope_dir must not contain '..'".to_string(),
+        });
+    }
+    if let Ok(meta) = std::fs::symlink_metadata(scope_dir) {
+        if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
+            return Err(DiscoveryError::InvalidManifest {
+                detail: "scope_dir must be a regular directory (not a symlink)".to_string(),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn read_regular_file_bounded(path: &Path, max_bytes: u64) -> Result<Vec<u8>, String> {
+    let meta = std::fs::symlink_metadata(path).map_err(|_| "file_unreadable".to_string())?;
+    if !meta.file_type().is_file() {
+        return Err("file_not_regular_or_symlink".to_string());
+    }
+    if meta.len() > max_bytes {
+        return Err("file_exceeds_size_limit".to_string());
+    }
+    let f = File::open(path).map_err(|_| "file_unreadable".to_string())?;
+    let mut out = Vec::with_capacity(meta.len().min(max_bytes) as usize);
+    f.take(max_bytes + 1)
+        .read_to_end(&mut out)
+        .map_err(|_| "file_read_failed".to_string())?;
+    if out.len() as u64 > max_bytes {
+        return Err("file_exceeds_size_limit".to_string());
+    }
+    Ok(out)
+}
 
 fn read_policy_credential(
     daemon_id: &str,
@@ -721,13 +920,27 @@ fn read_policy_credential(
     base_dir: &Path,
 ) -> Result<String, DiscoveryError> {
     let policy_path = match &cred_ref.path {
-        Some(raw) => PathBuf::from(expand_env_vars(raw)),
+        Some(raw) => {
+            let expanded = PathBuf::from(expand_env_vars(raw));
+            if expanded
+                .components()
+                .any(|c| matches!(c, Component::ParentDir))
+            {
+                return Err(DiscoveryError::CredentialUnavailable {
+                    daemon: daemon_id.to_string(),
+                    detail: "policy_path_parent_traversal".to_string(),
+                });
+            }
+            expanded
+        }
         None => base_dir.join("fp-policy.json"),
     };
-    let raw_bytes = std::fs::read(&policy_path).map_err(|_| DiscoveryError::CredentialUnavailable {
-        daemon: daemon_id.to_string(),
-        detail: "policy_file_unreadable".to_string(),
-    })?;
+    let raw_bytes = read_regular_file_bounded(&policy_path, MAX_CONTROL_FILE_BYTES).map_err(
+        |detail| DiscoveryError::CredentialUnavailable {
+            daemon: daemon_id.to_string(),
+            detail: format!("policy_{detail}"),
+        },
+    )?;
     if raw_bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
         return Err(DiscoveryError::CredentialUnavailable {
             daemon: daemon_id.to_string(),
@@ -777,102 +990,115 @@ fn read_policy_credential(
     })
 }
 
-fn is_pid_alive(pid: u32) -> bool {
+/// Returns Linux `/proc/<pid>/stat` process start time (field 22) if the PID
+/// is alive and NOT a zombie/dead (`Z`/`X`/`x`). Returns `None` if dead,
+/// zombie, or on non-Linux hosts.
+fn linux_process_start_time(pid: u32) -> Option<u64> {
     if pid == 0 {
-        return false;
+        return None;
     }
     #[cfg(target_os = "linux")]
     {
         let stat_path = format!("/proc/{pid}/stat");
-        let Ok(stat) = std::fs::read_to_string(&stat_path) else {
-            return false;
-        };
-        // Format: "<pid> (<comm>) <state> ..." — find last ')' so spaces/parens in comm are safe
-        if let Some(rparen) = stat.rfind(')') {
-            if let Some(state) = stat[rparen + 1..].trim_start().chars().next() {
-                return !matches!(state, 'Z' | 'X' | 'x');
-            }
+        let stat = std::fs::read_to_string(&stat_path).ok()?;
+        let rparen = stat.rfind(')')?;
+        let mut fields = stat[rparen + 1..].split_whitespace();
+        // Field 3 (index 0 after ')') is process state
+        let state = fields.next()?.chars().next()?;
+        if matches!(state, 'Z' | 'X' | 'x') {
+            return None;
         }
-        true
+        // Field 22 is index 19 after ')' -> 18 more skips after state
+        fields.nth(18)?.parse::<u64>().ok()
     }
     #[cfg(not(target_os = "linux"))]
     {
         let _ = pid;
-        true
+        None
     }
 }
 
-fn parse_lock_pid(path: &Path) -> Option<u32> {
-    let raw = std::fs::read_to_string(path).ok()?;
-    for tok in raw.split_whitespace() {
-        if let Some(pid_str) = tok.strip_prefix("pid=") {
-            return pid_str.parse::<u32>().ok();
+fn verify_marker_process_alive(marker: &InstanceMarker, strict_identity: bool) -> Result<(), String> {
+    if marker.pid == 0 {
+        return Err("marker pid is 0".to_string());
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let Some(live_start) = linux_process_start_time(marker.pid) else {
+            return Err(format!(
+                "marker pid {} is not alive while port {} is occupied",
+                marker.pid, marker.port
+            ));
+        };
+        match marker.process_start_time {
+            Some(recorded) if recorded != live_start => {
+                return Err(format!(
+                    "marker pid {} start_time mismatch (PID reused)",
+                    marker.pid
+                ));
+            }
+            None if strict_identity => {
+                return Err("strict_identity marker missing process_start_time".to_string());
+            }
+            _ => Ok(()),
         }
     }
-    None
+    #[cfg(not(target_os = "linux"))]
+    {
+        if strict_identity {
+            return Err("strict_identity process liveness verification requires OS PID probe".to_string());
+        }
+        Ok(())
+    }
 }
 
 // ---------------------------------------------------------------------------
-// Per-Port Exclusive Lock Guard & Atomic Instance Marker
+// Per-Port Exclusive OS Advisory Lock Guard & Atomic Instance Marker
 // ---------------------------------------------------------------------------
 
 struct PortLockGuard {
-    path: PathBuf,
+    _file: File,
 }
 
 impl PortLockGuard {
     fn acquire(scope_dir: &Path, port: u16, wait_budget: Duration) -> Result<Self, DiscoveryError> {
+        validate_safe_scope_dir(scope_dir).map_err(|_| DiscoveryError::LockTimeout { port })?;
         std::fs::create_dir_all(scope_dir).map_err(|_| DiscoveryError::LockTimeout { port })?;
         let path = scope_dir.join(format!("port-{port}.lock"));
+        if let Ok(meta) = std::fs::symlink_metadata(&path) {
+            if !meta.file_type().is_file() {
+                return Err(DiscoveryError::LockTimeout { port });
+            }
+        }
+        let mut file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .open(&path)
+            .map_err(|_| DiscoveryError::LockTimeout { port })?;
+        // Post-open symlink check
+        if let Ok(meta) = std::fs::symlink_metadata(&path) {
+            if !meta.file_type().is_file() {
+                return Err(DiscoveryError::LockTimeout { port });
+            }
+        }
         let deadline = Instant::now() + wait_budget;
         loop {
-            match std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&path)
-            {
-                Ok(mut f) => {
-                    let _ = writeln!(f, "pid={} ts={}", std::process::id(), now_epoch_ms());
-                    return Ok(Self { path });
+            match file.try_lock() {
+                Ok(()) => {
+                    let _ = file.set_len(0);
+                    let _ = writeln!(file, "pid={} ts={}", std::process::id(), now_epoch_ms());
+                    return Ok(Self { _file: file });
                 }
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                    // Reclaim only provably stale locks (aged past threshold or dead Linux holder PID)
-                    let mut stale = false;
-                    if let Ok(meta) = std::fs::metadata(&path) {
-                        if let Ok(modified) = meta.modified() {
-                            if modified.elapsed().unwrap_or_default()
-                                > Duration::from_secs(STALE_LOCK_AGE_SECS)
-                            {
-                                stale = true;
-                            }
-                        }
-                    }
-                    #[cfg(target_os = "linux")]
-                    if !stale {
-                        if let Some(holder_pid) = parse_lock_pid(&path) {
-                            if !is_pid_alive(holder_pid) {
-                                stale = true;
-                            }
-                        }
-                    }
-                    if stale {
-                        let _ = std::fs::remove_file(&path);
-                        continue;
-                    }
+                Err(TryLockError::WouldBlock) => {
                     if Instant::now() >= deadline {
                         return Err(DiscoveryError::LockTimeout { port });
                     }
-                    std::thread::sleep(Duration::from_millis(25));
+                    std::thread::sleep(Duration::from_millis(15));
                 }
-                Err(_) => return Err(DiscoveryError::LockTimeout { port }),
+                Err(TryLockError::Error(_)) => return Err(DiscoveryError::LockTimeout { port }),
             }
         }
-    }
-}
-
-impl Drop for PortLockGuard {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
     }
 }
 
@@ -881,21 +1107,39 @@ fn marker_path(scope_dir: &Path, port: u16) -> PathBuf {
 }
 
 fn read_marker(scope_dir: &Path, port: u16) -> Option<InstanceMarker> {
-    let raw = std::fs::read_to_string(marker_path(scope_dir, port)).ok()?;
-    serde_json::from_str(&raw).ok()
+    let bytes = read_regular_file_bounded(&marker_path(scope_dir, port), MAX_CONTROL_FILE_BYTES).ok()?;
+    serde_json::from_slice(&bytes).ok()
 }
 
 fn write_marker_atomic(scope_dir: &Path, marker: &InstanceMarker) -> Result<(), String> {
+    validate_safe_scope_dir(scope_dir).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(scope_dir).map_err(|e| format!("mkdir scope_dir: {e}"))?;
     let final_path = marker_path(scope_dir, marker.port);
+    if let Ok(meta) = std::fs::symlink_metadata(&final_path) {
+        if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+            return Err("marker target is a symlink or non-regular file".to_string());
+        }
+    }
+    let seq = TMP_MARKER_SEQ.fetch_add(1, Ordering::Relaxed);
     let tmp_path = scope_dir.join(format!(
-        ".port-{}.{}.{}.tmp",
+        ".port-{}.{}.{}.{}.tmp",
         marker.port,
         std::process::id(),
-        now_epoch_ms()
+        now_epoch_ms(),
+        seq
     ));
     let payload = serde_json::to_string_pretty(marker).map_err(|e| e.to_string())?;
-    std::fs::write(&tmp_path, payload).map_err(|e| format!("write tmp marker: {e}"))?;
+    let mut tmp_file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp_path)
+        .map_err(|e| format!("create tmp marker: {e}"))?;
+    if let Err(e) = tmp_file.write_all(payload.as_bytes()) {
+        drop(tmp_file);
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(format!("write tmp marker: {e}"));
+    }
+    drop(tmp_file);
     if let Err(e) = std::fs::rename(&tmp_path, &final_path) {
         let _ = std::fs::remove_file(&tmp_path);
         return Err(format!("rename marker: {e}"));
@@ -920,6 +1164,7 @@ impl DiscoveryCoordinator {
         scope_dir: PathBuf,
         user: impl Into<String>,
     ) -> Result<Self, DiscoveryError> {
+        validate_safe_scope_dir(&scope_dir)?;
         let raw =
             std::fs::read_to_string(manifest_path).map_err(|e| DiscoveryError::InvalidManifest {
                 detail: format!("failed to read manifest: {e}"),
@@ -968,14 +1213,23 @@ impl DiscoveryCoordinator {
             return None;
         }
         let bin_path = PathBuf::from(expand_env_vars(bin_raw));
-        if bin_path.is_absolute() {
-            return Some(bin_path);
-        }
-        let repo_base = match app.repo.as_deref() {
-            Some(r) => self.os_root.join(r),
-            None => self.os_root.clone(),
+        let candidate = if bin_path.is_absolute() {
+            bin_path
+        } else {
+            let repo_base = match app.repo.as_deref() {
+                Some(r) => self.os_root.join(r),
+                None => self.os_root.clone(),
+            };
+            repo_base.join(bin_path)
         };
-        Some(repo_base.join(bin_path))
+        #[cfg(windows)]
+        if !candidate.is_file() && candidate.extension().is_none() {
+            let with_exe = candidate.with_extension("exe");
+            if with_exe.is_file() {
+                return Some(with_exe);
+            }
+        }
+        Some(candidate)
     }
 
     /// Cold-starts or reuses a single declared daemon with strict scope,
@@ -1045,6 +1299,15 @@ impl DiscoveryCoordinator {
                 // Verify live instance belongs to THIS scope and is not an unmanaged/stale alien!
                 match read_marker(&self.scope_dir, def.port) {
                     Some(marker) => {
+                        if marker.port != def.port {
+                            return Err(DiscoveryError::StaleOrUnmanagedInstance {
+                                port: def.port,
+                                detail: format!(
+                                    "marker port {} mismatches manifest port {}",
+                                    marker.port, def.port
+                                ),
+                            });
+                        }
                         if marker.scope_hash != scope.scope_hash {
                             return Err(DiscoveryError::InstanceScopeMismatch {
                                 port: def.port,
@@ -1052,13 +1315,10 @@ impl DiscoveryCoordinator {
                                 actual_hash: marker.scope_hash,
                             });
                         }
-                        if !is_pid_alive(marker.pid) {
+                        if let Err(detail) = verify_marker_process_alive(&marker, def.strict_identity) {
                             return Err(DiscoveryError::StaleOrUnmanagedInstance {
                                 port: def.port,
-                                detail: format!(
-                                    "marker pid {} is not alive while port {} is occupied",
-                                    marker.pid, def.port
-                                ),
+                                detail,
                             });
                         }
                         if def.strict_identity {
@@ -1069,21 +1329,25 @@ impl DiscoveryCoordinator {
                                         .to_string(),
                                 });
                             }
-                            if let Some(expected_bin) = self.resolve_daemon_bin(provider_app, def) {
-                                let want_norm =
-                                    normalize_path_str(&expected_bin.to_string_lossy());
-                                let got_norm = marker
-                                    .executable_path
-                                    .as_deref()
-                                    .map(normalize_path_str)
-                                    .unwrap_or_default();
-                                if !got_norm.is_empty() && got_norm != want_norm {
-                                    return Err(DiscoveryError::StaleOrUnmanagedInstance {
-                                        port: def.port,
-                                        detail: "marker executable_path mismatches manifest bin"
-                                            .to_string(),
-                                    });
-                                }
+                            let Some(expected_bin) = self.resolve_daemon_bin(provider_app, def) else {
+                                return Err(DiscoveryError::StaleOrUnmanagedInstance {
+                                    port: def.port,
+                                    detail: "strict_identity requires manifest bin".to_string(),
+                                });
+                            };
+                            let want_norm = normalize_path_str(&expected_bin.to_string_lossy());
+                            let got_norm = marker
+                                .executable_path
+                                .as_deref()
+                                .map(str::trim)
+                                .map(normalize_path_str)
+                                .unwrap_or_default();
+                            if got_norm.is_empty() || got_norm != want_norm {
+                                return Err(DiscoveryError::StaleOrUnmanagedInstance {
+                                    port: def.port,
+                                    detail: "marker executable_path missing or mismatches manifest bin"
+                                        .to_string(),
+                                });
                             }
                         }
                         (Some(marker.pid), marker.generation, true)
@@ -1135,10 +1399,11 @@ impl DiscoveryCoordinator {
                     .clone()
                     .unwrap_or_else(|| format!("{}_BACK_PORT", daemon_env_prefix(&dep.daemon)));
                 let mut cmd = Command::new(&bin);
-                cmd.env(&env_port_key, def.port.to_string());
                 for (k, v) in &def.env {
                     cmd.env(k, expand_env_vars(v));
                 }
+                // Authoritative port env set after def.env
+                cmd.env(&env_port_key, def.port.to_string());
                 cmd.stdin(Stdio::null())
                     .stdout(Stdio::null())
                     .stderr(Stdio::null());
@@ -1187,17 +1452,28 @@ impl DiscoveryCoordinator {
                     data_root: scope.data_root.clone(),
                     port: def.port,
                     pid: child_pid,
+                    process_start_time: linux_process_start_time(child_pid),
                     generation: next_gen,
                     health_interface: def.health_interface.clone(),
                     executable_path: Some(bin.to_string_lossy().to_string()),
                     updated_at_ms: now_epoch_ms(),
                 };
-                write_marker_atomic(&self.scope_dir, &marker).map_err(|detail| {
-                    DiscoveryError::SpawnFailed {
+                if let Err(detail) = write_marker_atomic(&self.scope_dir, &marker) {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(DiscoveryError::SpawnFailed {
                         daemon: dep.daemon.clone(),
                         detail,
-                    }
-                })?;
+                    });
+                }
+                // Reap daemon asynchronously in long-lived host processes so exited daemons
+                // never linger as zombies; short-lived CLI processes exit immediately and
+                // reparent the daemon cleanly.
+                let _ = std::thread::Builder::new()
+                    .name(format!("acs-reap-{}", dep.daemon))
+                    .spawn(move || {
+                        let _ = child.wait();
+                    });
                 (Some(child_pid), next_gen, false)
             }
         };
@@ -1333,6 +1609,145 @@ impl DiscoveryCoordinator {
             }
         }
 
+        // Static pre-flight before spawning ANY daemon:
+        // 1. Check cross-dependency env-key collisions across all declared deps
+        //    (even if an optional dep is later offline);
+        // 2. Check static declaration / manifest / principal authorization for
+        //    required dependencies so a later required refusal never spawns an
+        //    earlier daemon unnecessarily.
+        let mut static_key_owners: BTreeMap<String, String> = BTreeMap::new();
+        for d in &deps {
+            let Some(p_app) = self.find_app(&d.daemon) else {
+                if d.required {
+                    let err = DiscoveryError::NotDeclared {
+                        daemon: d.daemon.clone(),
+                    };
+                    return AppLaunchPlan {
+                        contract: ACS_DISCOVERY_CONTRACT.to_string(),
+                        app_id: app_id.to_string(),
+                        launched: false,
+                        mode: mode.to_string(),
+                        refusal_error_code: Some(err.error_code().to_string()),
+                        refusal_reason: Some(err.to_string()),
+                        dependencies: vec![DependencyResolution::RequiredFailed {
+                            daemon: d.daemon.clone(),
+                            error_code: err.error_code().to_string(),
+                            reason: err.to_string(),
+                        }],
+                        strip_env_keys: strip_keys.into_iter().collect(),
+                        public_env: BTreeMap::new(),
+                        credential_fingerprints: BTreeMap::new(),
+                        secret_env: BTreeMap::new(),
+                    };
+                }
+                continue;
+            };
+            let Some(ref def) = p_app.daemon else {
+                if d.required {
+                    let err = DiscoveryError::NotDeclared {
+                        daemon: d.daemon.clone(),
+                    };
+                    return AppLaunchPlan {
+                        contract: ACS_DISCOVERY_CONTRACT.to_string(),
+                        app_id: app_id.to_string(),
+                        launched: false,
+                        mode: mode.to_string(),
+                        refusal_error_code: Some(err.error_code().to_string()),
+                        refusal_reason: Some(err.to_string()),
+                        dependencies: vec![DependencyResolution::RequiredFailed {
+                            daemon: d.daemon.clone(),
+                            error_code: err.error_code().to_string(),
+                            reason: err.to_string(),
+                        }],
+                        strip_env_keys: strip_keys.into_iter().collect(),
+                        public_env: BTreeMap::new(),
+                        credential_fingerprints: BTreeMap::new(),
+                        secret_env: BTreeMap::new(),
+                    };
+                }
+                continue;
+            };
+            if let Err(err) = validate_daemon_def(&d.daemon, def) {
+                if d.required {
+                    return AppLaunchPlan {
+                        contract: ACS_DISCOVERY_CONTRACT.to_string(),
+                        app_id: app_id.to_string(),
+                        launched: false,
+                        mode: mode.to_string(),
+                        refusal_error_code: Some(err.error_code().to_string()),
+                        refusal_reason: Some(err.to_string()),
+                        dependencies: vec![DependencyResolution::RequiredFailed {
+                            daemon: d.daemon.clone(),
+                            error_code: err.error_code().to_string(),
+                            reason: err.to_string(),
+                        }],
+                        strip_env_keys: strip_keys.into_iter().collect(),
+                        public_env: BTreeMap::new(),
+                        credential_fingerprints: BTreeMap::new(),
+                        secret_env: BTreeMap::new(),
+                    };
+                }
+                continue;
+            }
+            let mut dep_keys = vec![daemon_env_key(&d.daemon), daemon_pid_env_key(&d.daemon)];
+            if let Some(ref host) = def.host {
+                dep_keys.extend(host.env.keys().cloned());
+                if let Some(ref map) = host.consumer_credentials {
+                    match map.get(app_id) {
+                        Some(cref) => dep_keys.push(cref.env.clone()),
+                        None if d.required => {
+                            let err = DiscoveryError::PrincipalDenied {
+                                daemon: d.daemon.clone(),
+                                consumer: app_id.to_string(),
+                            };
+                            return AppLaunchPlan {
+                                contract: ACS_DISCOVERY_CONTRACT.to_string(),
+                                app_id: app_id.to_string(),
+                                launched: false,
+                                mode: mode.to_string(),
+                                refusal_error_code: Some(err.error_code().to_string()),
+                                refusal_reason: Some(err.to_string()),
+                                dependencies: vec![DependencyResolution::RequiredFailed {
+                                    daemon: d.daemon.clone(),
+                                    error_code: err.error_code().to_string(),
+                                    reason: err.to_string(),
+                                }],
+                                strip_env_keys: strip_keys.into_iter().collect(),
+                                public_env: BTreeMap::new(),
+                                credential_fingerprints: BTreeMap::new(),
+                                secret_env: BTreeMap::new(),
+                            };
+                        }
+                        None => {}
+                    }
+                } else if let Some(ref cref) = host.credential {
+                    dep_keys.push(cref.env.clone());
+                }
+            }
+            for k in dep_keys {
+                if let Some(prev_owner) = static_key_owners.insert(k.clone(), d.daemon.clone()) {
+                    let err = DiscoveryError::EnvKeyCollision {
+                        key: k,
+                        first_daemon: prev_owner,
+                        second_daemon: d.daemon.clone(),
+                    };
+                    return AppLaunchPlan {
+                        contract: ACS_DISCOVERY_CONTRACT.to_string(),
+                        app_id: app_id.to_string(),
+                        launched: false,
+                        mode: mode.to_string(),
+                        refusal_error_code: Some(err.error_code().to_string()),
+                        refusal_reason: Some(err.to_string()),
+                        dependencies: Vec::new(),
+                        strip_env_keys: strip_keys.into_iter().collect(),
+                        public_env: BTreeMap::new(),
+                        credential_fingerprints: BTreeMap::new(),
+                        secret_env: BTreeMap::new(),
+                    };
+                }
+            }
+        }
+
         let mut dep_results = Vec::new();
         let mut merged_pub: BTreeMap<String, String> = BTreeMap::new();
         let mut merged_sec: BTreeMap<String, String> = BTreeMap::new();
@@ -1430,8 +1845,12 @@ impl DiscoveryCoordinator {
         let mut providers = Vec::new();
         let mut multi_dep_apps = Vec::new();
         let mut used_ports: BTreeMap<u16, String> = BTreeMap::new();
+        let mut seen_app_ids: BTreeSet<&str> = BTreeSet::new();
 
         for app in &self.manifest.apps {
+            if !seen_app_ids.insert(app.id.as_str()) {
+                errors.push(format!("{}: duplicate app id in manifest", app.id));
+            }
             if let Some(ref def) = app.daemon {
                 if let Some(prev_id) = used_ports.insert(def.port, app.id.clone()) {
                     errors.push(format!(
@@ -1482,12 +1901,10 @@ impl DiscoveryCoordinator {
                             }
                             for k in dep_keys {
                                 if let Some(prev) = key_owners.insert(k.clone(), dep.daemon.clone()) {
-                                    if prev != dep.daemon {
-                                        errors.push(format!(
-                                            "{}: env key '{}' collides between '{}' and '{}'",
-                                            app.id, k, prev, dep.daemon
-                                        ));
-                                    }
+                                    errors.push(format!(
+                                        "{}: env key '{}' collides between '{}' and '{}'",
+                                        app.id, k, prev, dep.daemon
+                                    ));
                                 }
                             }
                         }
@@ -1811,6 +2228,7 @@ mod tests {
             data_root: "/other/root".to_string(),
             port: p1,
             pid: std::process::id(),
+            process_start_time: linux_process_start_time(std::process::id()),
             generation: 1,
             health_interface: Some("svc-a.fpack/1".to_string()),
             executable_path: Some("/bin/true".to_string()),
@@ -1824,16 +2242,17 @@ mod tests {
             Some("instance_scope_mismatch")
         );
 
-        // 4. Matching marker on svc-a, then app-collide hits EnvKeyCollision with svc-b
+        // 4. Matching marker on svc-a, then app-collide hits static EnvKeyCollision with svc-b
         let svc_a_def: ManifestDaemonDef =
             serde_json::from_value(manifest["apps"][0]["daemon"].clone()).unwrap();
         let good_scope = ScopeIdentity::build("u1", "svc-a", &svc_a_def);
         let good_marker = InstanceMarker {
-            scope_hash: good_scope.scope_hash,
-            instance_key: good_scope.instance_key,
-            data_root: good_scope.data_root,
+            scope_hash: good_scope.scope_hash.clone(),
+            instance_key: good_scope.instance_key.clone(),
+            data_root: good_scope.data_root.clone(),
             port: p1,
             pid: std::process::id(),
+            process_start_time: linux_process_start_time(std::process::id()),
             generation: 1,
             health_interface: Some("svc-a.fpack/1".to_string()),
             executable_path: Some("/bin/true".to_string()),
@@ -1858,6 +2277,264 @@ mod tests {
 
         stop1.store(true, std::sync::atomic::Ordering::Relaxed);
         stop2.store(true, std::sync::atomic::Ordering::Relaxed);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    fn spawn_raw_http_server(raw_response: String) -> (u16, std::sync::Arc<std::sync::atomic::AtomicBool>) {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        listener.set_nonblocking(true).unwrap();
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stop_bg = stop.clone();
+        std::thread::spawn(move || {
+            while !stop_bg.load(std::sync::atomic::Ordering::Relaxed) {
+                match listener.accept() {
+                    Ok((mut stream, _)) => {
+                        let mut buf = [0u8; 512];
+                        let _ = stream.read(&mut buf);
+                        let _ = stream.write_all(raw_response.as_bytes());
+                    }
+                    Err(ref e) if e.kind() == ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(10));
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+        (port, stop)
+    }
+
+    #[test]
+    fn acs02_review_hardening_chunked_status_strict_marker_lock_and_redaction() {
+        let root = temp_dir("review-hardening");
+        let scope_dir = root.join("scopes");
+
+        // 1. Chunked HTTP/1.1 health response must decode cleanly -> Ready
+        let body = r#"{"status":"ok","interface":"chunked.fpack/1"}"#;
+        let half = body.len() / 2;
+        let chunked_resp = format!(
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: application/json\r\n\r\n{:x}\r\n{}\r\n{:x}\r\n{}\r\n0\r\n\r\n",
+            half,
+            &body[..half],
+            body.len() - half,
+            &body[half..]
+        );
+        let (p_chunked, s_chunked) = spawn_raw_http_server(chunked_resp);
+        assert_eq!(
+            probe_health(p_chunked, Some("chunked.fpack/1"), Duration::from_millis(500)),
+            HealthVerdict::Ready
+        );
+        s_chunked.store(true, Ordering::Relaxed);
+
+        // 2. Missing or non-string "status" must be rejected as NotReady
+        let bad_status_body = r#"{"status":500,"interface":"chunked.fpack/1"}"#;
+        let bad_status_resp = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            bad_status_body.len(),
+            bad_status_body
+        );
+        let (p_bad_st, s_bad_st) = spawn_raw_http_server(bad_status_resp);
+        assert!(matches!(
+            probe_health(p_bad_st, Some("chunked.fpack/1"), Duration::from_millis(500)),
+            HealthVerdict::NotReady { .. }
+        ));
+        s_bad_st.store(true, Ordering::Relaxed);
+
+        // 3. strict_identity rejects empty executable_path, wrong marker.port, and PID-reuse start_time mismatch
+        let (p_strict, s_strict) = spawn_stub_health_server("strict.fpack/1", "ok");
+        let manifest_path = root.join("apps.manifest");
+        let manifest = serde_json::json!({
+            "apps": [
+                {
+                    "id": "svc-s",
+                    "daemon": {
+                        "port": p_strict,
+                        "bin": "/bin/true",
+                        "health_interface": "strict.fpack/1",
+                        "strict_identity": true,
+                        "data_root": root.join("data-s").to_string_lossy()
+                    }
+                },
+                {
+                    "id": "svc-offline-collide",
+                    "daemon": {
+                        "port": 1,
+                        "bin": "/nonexistent/offline-bin",
+                        "health_interface": "off.fpack/1",
+                        "strict_identity": true,
+                        "host": { "env": { "COMMON_ENV": "x" } }
+                    }
+                },
+                {
+                    "id": "svc-online-collide",
+                    "daemon": {
+                        "port": p_strict,
+                        "bin": "/bin/true",
+                        "health_interface": "strict.fpack/1",
+                        "strict_identity": false,
+                        "host": { "env": { "COMMON_ENV": "y" } }
+                    }
+                },
+                {
+                    "id": "app-s",
+                    "daemon_deps": [{ "daemon": "svc-s", "required": true }]
+                },
+                {
+                    "id": "app-static-collide",
+                    "daemon_deps": [
+                        { "daemon": "svc-online-collide", "required": true },
+                        { "daemon": "svc-offline-collide", "required": false }
+                    ]
+                }
+            ]
+        });
+        std::fs::write(&manifest_path, serde_json::to_string_pretty(&manifest).unwrap()).unwrap();
+        let coord =
+            DiscoveryCoordinator::from_manifest_path(&manifest_path, scope_dir.clone(), "u1")
+                .unwrap();
+        let def_s: ManifestDaemonDef =
+            serde_json::from_value(manifest["apps"][0]["daemon"].clone()).unwrap();
+        let scope_s = ScopeIdentity::build("u1", "svc-s", &def_s);
+
+        // 3a. Empty executable_path -> rejected
+        let empty_exe_marker = InstanceMarker {
+            scope_hash: scope_s.scope_hash.clone(),
+            instance_key: scope_s.instance_key.clone(),
+            data_root: scope_s.data_root.clone(),
+            port: p_strict,
+            pid: std::process::id(),
+            process_start_time: linux_process_start_time(std::process::id()),
+            generation: 1,
+            health_interface: Some("strict.fpack/1".to_string()),
+            executable_path: None,
+            updated_at_ms: now_epoch_ms(),
+        };
+        write_marker_atomic(&scope_dir, &empty_exe_marker).unwrap();
+        assert_eq!(
+            coord.resolve_app_launch("app-s", None).refusal_error_code.as_deref(),
+            Some("stale_or_unmanaged_instance")
+        );
+
+        // 3b. Wrong marker.port -> rejected
+        let mut wrong_port_marker = empty_exe_marker.clone();
+        wrong_port_marker.executable_path = Some("/bin/true".to_string());
+        wrong_port_marker.port = p_strict.wrapping_add(1);
+        std::fs::write(
+            marker_path(&scope_dir, p_strict),
+            serde_json::to_string(&wrong_port_marker).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            coord.resolve_app_launch("app-s", None).refusal_error_code.as_deref(),
+            Some("stale_or_unmanaged_instance")
+        );
+
+        // 3c. PID-reuse start_time mismatch (Linux) -> rejected
+        #[cfg(target_os = "linux")]
+        {
+            let mut reused_pid_marker = empty_exe_marker.clone();
+            reused_pid_marker.executable_path = Some("/bin/true".to_string());
+            reused_pid_marker.process_start_time =
+                Some(linux_process_start_time(std::process::id()).unwrap().wrapping_add(999));
+            write_marker_atomic(&scope_dir, &reused_pid_marker).unwrap();
+            assert_eq!(
+                coord.resolve_app_launch("app-s", None).refusal_error_code.as_deref(),
+                Some("stale_or_unmanaged_instance")
+            );
+        }
+
+        // 4. Static cross-dep env_key_collision refused even when optional dep is offline!
+        let static_col = coord.resolve_app_launch("app-static-collide", None);
+        assert!(!static_col.launched);
+        assert_eq!(static_col.refusal_error_code.as_deref(), Some("env_key_collision"));
+
+        // 5. Reserved key override in host.env, cred.env, and def.env rejected
+        let mut bad_port_override = def_s.clone();
+        bad_port_override.env_port = Some("AUTO_HTTP_PORT".to_string());
+        bad_port_override.env.insert("AUTO_HTTP_PORT".to_string(), "9999".to_string());
+        assert!(matches!(
+            validate_daemon_def("svc-s", &bad_port_override),
+            Err(DiscoveryError::InvalidManifest { .. })
+        ));
+        let mut bad_host_reserved = def_s.clone();
+        bad_host_reserved.host = Some(ManifestDaemonHost {
+            env: BTreeMap::from([(daemon_env_key("svc-s"), "http://evil".to_string())]),
+            credential: None,
+            consumer_credentials: None,
+        });
+        assert!(matches!(
+            validate_daemon_def("svc-s", &bad_host_reserved),
+            Err(DiscoveryError::InvalidManifest { .. })
+        ));
+
+        // 6. Path traversal in scope_dir and cred_ref.path rejected
+        assert!(DiscoveryCoordinator::from_manifest_path(
+            &manifest_path,
+            root.join("..").join("escape"),
+            "u1"
+        )
+        .is_err());
+        let mut bad_cred_path = def_s.clone();
+        bad_cred_path.host = Some(ManifestDaemonHost {
+            env: BTreeMap::new(),
+            credential: Some(ManifestCredentialRef {
+                env: "MY_CRED".to_string(),
+                path: Some("/tmp/../etc/passwd".to_string()),
+                principal: "p".to_string(),
+                field: "cred".to_string(),
+            }),
+            consumer_credentials: None,
+        });
+        assert!(validate_daemon_def("svc-s", &bad_cred_path).is_err());
+
+        // 7. OS advisory File::try_lock blocks second contender on same port until dropped
+        let lock_dir = root.join("locks");
+        let guard1 = PortLockGuard::acquire(&lock_dir, 19999, Duration::from_millis(200)).unwrap();
+        assert!(matches!(
+            PortLockGuard::acquire(&lock_dir, 19999, Duration::from_millis(60)),
+            Err(DiscoveryError::LockTimeout { port: 19999 })
+        ));
+        drop(guard1);
+        assert!(PortLockGuard::acquire(&lock_dir, 19999, Duration::from_millis(200)).is_ok());
+
+        // 8. Debug formatting redacts secret_env values
+        let plan_with_secret = AppLaunchPlan {
+            contract: ACS_DISCOVERY_CONTRACT.to_string(),
+            app_id: "t".to_string(),
+            launched: true,
+            mode: "multi_dep".to_string(),
+            refusal_error_code: None,
+            refusal_reason: None,
+            dependencies: Vec::new(),
+            strip_env_keys: Vec::new(),
+            public_env: BTreeMap::new(),
+            credential_fingerprints: BTreeMap::new(),
+            secret_env: BTreeMap::from([("SECRET_KEY".to_string(), "9".repeat(64))]),
+        };
+        let dbg = format!("{plan_with_secret:?}");
+        assert!(!dbg.contains(&"9".repeat(64)));
+        assert!(dbg.contains("[REDACTED 1 keys]"));
+
+        // 9. expand_env_vars adjacent %UNSET%SET% does not bleed closing '%'
+        std::env::set_var("ACS02_TEST_SET_VAR", "VAL");
+        assert_eq!(
+            expand_env_vars("%ACS02_TEST_UNSET_VAR%ACS02_TEST_SET_VAR%"),
+            "%ACS02_TEST_UNSET_VAR%ACS02_TEST_SET_VAR%"
+        );
+        std::env::remove_var("ACS02_TEST_SET_VAR");
+
+        // 10. audit_manifest rejects duplicate app ids
+        let dup_manifest = root.join("dup.manifest");
+        std::fs::write(
+            &dup_manifest,
+            serde_json::json!({ "apps": [{ "id": "dup" }, { "id": "dup" }] }).to_string(),
+        )
+        .unwrap();
+        let dup_coord =
+            DiscoveryCoordinator::from_manifest_path(&dup_manifest, scope_dir, "u1").unwrap();
+        assert_eq!(dup_coord.audit_manifest()["ok"], serde_json::Value::Bool(false));
+
+        s_strict.store(true, Ordering::Relaxed);
         let _ = std::fs::remove_dir_all(&root);
     }
 }

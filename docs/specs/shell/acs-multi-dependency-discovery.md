@@ -70,22 +70,23 @@ scope_hash = sha256("user=...|key=...|port=...|root=...")[..16]
 
 协调器对目标端口执行以下串行化协议（位于 `scope_dir`）：
 
-1. **主体授权与凭据预检**：在碰端口或拉起子进程前，先校验 `validate_daemon_def`、`consumer_credentials[consumer_app_id]` 与 `fp-policy.json`（拒 UTF-8 BOM、拒非法 JSON、拒重复主体、拒非 64-hex 凭据），未授权调用方在进入端口锁前即快速拒绝（`principal_denied` / `credential_unavailable`）。
-2. **获取端口独占锁**：以 `O_CREAT | O_EXCL`（`create_new(true)`）创建 `port-<p>.lock`（写入 `pid=<pid> ts=<ms>`）。遇到锁竞争时轮询等待（上限 `ready_timeout_ms`）；仅在锁超时（`> 30s`）或 Linux 下持锁 PID 已非存活进程时回收陈旧锁。
-3. **锁内健康探活**：通过同步 `TcpStream` 请求 `GET /api/health`（上限 8 KiB，兼容双层 JSON 字符串信封，校验 `status == "ok"` 与 `interface == expected`）：
-   - `Ready`：读取 `port-<p>.instance.json` 核验：
+1. **主体授权与凭据预检**：在碰端口或拉起子进程前，先执行静态预检（全量依赖跨键冲突校验、必填依赖清单合法性与主体登记校验），再核验 `consumer_credentials[consumer_app_id]` 与 `fp-policy.json`（拒 `..` 路径穿越、拒符号链接/非常规文件、64 KiB 上限、拒 UTF-8 BOM、拒非法 JSON、拒重复主体、拒非 64-hex 凭据），未授权或静态冲突调用在进入端口锁与任何子进程 spawn 前即快速拒绝（`principal_denied` / `credential_unavailable` / `env_key_collision`）。
+2. **获取端口内核独占锁**：在校验 `scope_dir` 无 `..` 且非符号链接后，对 `port-<p>.lock`（拒绝符号链接）使用操作系统内核独占锁（`std::fs::File::try_lock`，即 Linux `flock` / Windows `LockFileEx`），在 `ready_timeout_ms` 内轮询获取；进程退出或崩溃时由内核自动释放锁，彻底消除删锁竞态与陈旧锁误删。
+3. **锁内健康探活**：通过同步 `TcpStream` 请求 `GET /api/health`（全流程硬超时、重试 `EINTR`、支持 `Content-Length` 提前结束与 HTTP/1.1 `Transfer-Encoding: chunked` 解码、上限 8 KiB、兼容双层 JSON 字符串信封、严格要求 `status == "ok"` 且 `interface == expected`）：
+   - `Ready`：以非常规/符号链接拒绝与 64 KiB 上限读取 `port-<p>.instance.json` 核验：
+     - `marker.port != def.port` → 拒绝 `stale_or_unmanaged_instance`；
      - `marker.scope_hash != scope.scope_hash` → 拒绝 `instance_scope_mismatch`；
-     - `!is_pid_alive(marker.pid)`（Linux 下校验 `/proc/<pid>/stat`，将 `Z`/`X` 僵尸态视作已死）→ 拒绝 `stale_or_unmanaged_instance`；
-     - 若 `strict_identity == true`：缺标记、标记 `health_interface` 不一致、或标记 `executable_path` 与清单 `bin` 不一致 → 拒绝 `stale_or_unmanaged_instance`；
+     - 进程存活与 PID 复用防线：Linux 下读取 `/proc/<pid>/stat` 校验非 `Z`/`X` 态且第 22 字段 `process_start_time` 与标记一致，失配或非存活 → 拒绝 `stale_or_unmanaged_instance`；
+     - 若 `strict_identity == true`：缺标记、缺 `process_start_time`、标记 `health_interface` 不一致、或标记 `executable_path` 为空/与清单 `bin` 不一致 → 拒绝 `stale_or_unmanaged_instance`；
      - 校验全部通过 → 复用该活跃实例（`reused = true`，`generation` 不变）。
    - `WrongInterface` → 拒绝 `wrong_interface`（绝不复用、绝不重启覆写、绝不投递凭据）。
    - `NotReady` / `BadBody` → 拒绝 `occupied_elsewhere`。
    - `NoListener`：
      - 读取旧标记的 `generation`（若有），删除残留陈旧标记；
-     - 校验 `bin` 存在且为普通文件，注入端口变量（`env_port` 或 `<DAEMON_PREFIX>_BACK_PORT`）与经环境变量展开的 `daemon.env` 后冷启动子进程；
-     - 在 `ready_timeout_ms` 内轮询子进程存活与 `/api/health`；若提前退出报 `spawn_failed`，若返回错误接口立即终止子进程并报 `wrong_interface`，若超时立即终止子进程并报 `ready_timeout`；
-     - 就绪后原子写入（同目录 `.tmp` + `rename`）新的 `port-<p>.instance.json`，`generation = prev_gen + 1`，`reused = false`。
-4. **释放独占锁**：`PortLockGuard::drop` 自动移除 `port-<p>.lock`。
+     - 校验 `bin` 存在且为普通文件（Windows 下无后缀自动回退 `.exe`），先注入 `daemon.env` 再以权威顺序注入端口变量（`env_port` 或 `<DAEMON_PREFIX>_BACK_PORT`，清单禁止在 `daemon.env` 中覆写端口键）后冷启动子进程；
+     - 在 `ready_timeout_ms` 内轮询子进程存活与 `/api/health`；若提前退出报 `spawn_failed`，若返回错误接口立即终止并回收子进程报 `wrong_interface`，若超时立即终止并回收子进程报 `ready_timeout`；
+     - 就绪后以 `create_new(true)` + 原子序号写同目录 `.tmp` 并 `rename` 至非符号链接目标 `port-<p>.instance.json`（记录 `process_start_time` 与 `generation = prev_gen + 1`）；若写标记失败立即 `kill + wait` 终止并回收子进程，杜绝孤儿监听；成功后启动轻量回收线程防止长驻宿主产生僵尸进程。
+4. **释放独占锁**：`PortLockGuard` 释放持有的 `File` 句柄，由内核自动解锁（不 unlink 锁文件）。
 
 ---
 
