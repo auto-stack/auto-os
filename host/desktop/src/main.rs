@@ -27,6 +27,7 @@ pub mod acs;
 pub mod acs_clipboard;
 pub mod acs_discovery;
 pub mod acs_screenshot;
+pub mod acs_settings;
 pub mod acs_syslog;
 mod entry_migration;
 mod health;
@@ -125,6 +126,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-discovery-resolve") {
         acs_discovery::run_discovery_resolve_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-132 (ACS-03): Reusable scoped settings service CLI & verifier
+    if args.iter().any(|a| a == "--acs-settings-op") {
+        acs_settings::run_settings_op_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-settings-verify") {
+        acs_settings::run_settings_verify_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
