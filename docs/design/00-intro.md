@@ -11,6 +11,7 @@
 
 | 编号 | 文档 | 主题 | 状态 |
 |---|---|---|---|
+| 15 | [AutoCalc 跨平台日常计算器产品与架构设计](15-auto-calc-product-design.md) | 聚焦 Standard/Scientific/Programmer 三模式商用旗舰跨平台计算器（任意精度 BigDecimal、64-bit 程序员 + IEEE-754 F32/F64 + Bit Grid、出版级排版、零网络）、`auto-tools` 与 `auto-math` 边界定案（D-01～D-04）及 [演进路线](../roadmaps/auto-calc.md) | v2.1 (M1–M6) 已在 `auto-calc` `98f1233` 交付并推进 OS pin（37/37 PASS） |
 | 14 | [AutoLens 与 AutoUI 全局文字选择](14-autolens.md) | Screenshot Cap、Lens Cap、独立应用与[选区检查](../reports/autolens-selection-audit.md) | r1 · [ACS-20～22](../roadmaps/autoos-capability-system.md#acs-lens) 首项已立 [UI-293](../../../auto-ui/docs/plans/293-default-display-text-selection.md) |
 | 13 | [AutoOS 与 Aunix 桌面体验](13-desktop-experience.md) | 统一网格、橱窗与活动岛、工作区、切窗、系统托盘、通知和 Auto 定制 · [交互原型](prototypes/desktop/index.html) | r1 提案 · [PLAN-117～124 已立项](../roadmaps/autoos-desktop-experience.md) |
 | 12 | [ACS Studio](12-acs-capability-center.md) | 独立 AutoUI 系统应用 · 能力图鉴、五种接入指南、Brick 预览与拼装台 · [交互原型](prototypes/acs.html) | r4 · [产品仓设计](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/design/01-acs-studio.md) · [交付路线](../roadmaps/autoos-capability-system.md#acs-center) · [计划登记](../plans/acs-studio/README.md) |
