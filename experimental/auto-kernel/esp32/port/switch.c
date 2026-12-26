@@ -1,86 +1,27 @@
-#include <stddef.h>
-#include "kernel.h"
-#include "machine.h"
+/* Retain the original 39-IRQ workload as a regression for timer-driven
+ * switching. The primary blocking workload lives in blocking.c. */
+#include "context.h"
 
-/* Layout shared with entry.S. call0 has no live register windows. */
-typedef struct {
-    uint32_t a[16], pc, ps, sar, lbeg, lend, lcount;
-    uint32_t scompare1, br, acclo, acchi, m[4], threadptr, pad;
-} Frame;
-_Static_assert(sizeof(Frame) == 128 && offsetof(Frame, pc) == 64 &&
-               offsetof(Frame, threadptr) == 120, "entry.S frame");
+void observe_yield(uint32_t id, Frame *frame)
+{
+    (void)id;
+    (void)frame;
+    fail("UNEXPECTED SOFTWARE SWITCH");
+}
 
-typedef struct {
-    volatile uint32_t guard;
-    uint32_t words[991];
-    Frame initial;
-} Stack;
-_Static_assert(sizeof(Stack) == 4096, "task stack");
-#define GUARD 0xace12655u
-static _Alignas(16) Stack stacks[2];
-static Frame *frames[2];
 #define ROUNDS 8u
 /* High blocks for two ticks waiting for a message, then sleeps for
  * three. Stop one tick before the final sleep deadline, on the low task. */
 #define CYCLE 5u
 #define TICKS (ROUNDS * CYCLE - 1)
 #define TAG(n) ((n) + 8u)
-static volatile uint32_t running, irq_count, progress[2], resumed[2];
-static volatile uint32_t lock_depth, deferred, ack_count;
-extern uint32_t irq_stack_bottom[], irq_stack_top[];
-extern char low_spin_begin[], low_spin_end[], high_spin_begin[], high_spin_end[];
-extern char unlock_begin[], unlock_end[];
-extern int low_spin(volatile uint32_t *, volatile uint32_t *, uint32_t);
-extern int high_spin(volatile uint32_t *, volatile uint32_t *, uint32_t);
-extern _Noreturn void os126_launch(Frame *first);
-
+static volatile uint32_t irq_count, progress[2], resumed[2];
+static volatile uint32_t deferred, ack_count;
 typedef struct {
     uint32_t pc, sp, isr_sp, from, to, iterations;
     uint32_t tick, wakes, depth, result, counter;
 } Sample;
 static volatile Sample samples[TICKS];
-
-static uint32_t enter(void)
-{
-    uint32_t prior = lock_irq();
-    ++lock_depth;
-    return prior;
-}
-
-static void leave(uint32_t prior)
-{
-    if (!lock_depth || ps_read() != 2) fail("LOCK");
-    --lock_depth;
-    unlock_irq(prior);
-}
-
-static inline uint32_t stack_pointer(void)
-{
-    uint32_t sp;
-    __asm__ volatile("mov %0, a1" : "=a"(sp));
-    return sp;
-}
-
-static void guards(void)
-{
-    if (stacks[0].guard != GUARD || stacks[1].guard != GUARD ||
-        *(volatile uint32_t *)irq_stack_bottom != GUARD) fail("GUARD");
-}
-
-static int32_t checked(a2x_result r)
-{
-    if (r.trap || port_fault) fail("KERNEL");
-    return r.value;
-}
-
-/* A frame address is a port resource. Only Auto selects the next task. */
-static Frame *dispatch_frame(void)
-{
-    int32_t next = checked(fn_dispatch());
-    if (next < 1 || next > 2) fail("DISPATCH");
-    running = next;
-    return frames[next - 1];
-}
 
 /* One uninterrupted counter. Only ALARM_EN is re-armed, never LOAD or
  * the counter enable. Keep the stop outside the measured interval. */
@@ -113,12 +54,7 @@ static void acknowledge(uint32_t n)
 
 static void check_frame(Frame *f, uint32_t id, uint32_t n, uint32_t isr_sp)
 {
-    guards();
-    Stack *stack = &stacks[id - 1];
-    if ((uint32_t)f < (uint32_t)stack + 16 || (uint32_t)(f + 1) > (uint32_t)(stack + 1) ||
-        f->a[1] != (uint32_t)(f + 1) || ((f->a[1] | isr_sp) & 15) ||
-        isr_sp <= (uint32_t)irq_stack_bottom || isr_sp > (uint32_t)irq_stack_top || f->ps != 0)
-        fail("STACK");
+    check_stack(f, id, isr_sp);
     if (n % CYCLE == 1) {
         if (id != 2 || f->pc < (uint32_t)unlock_begin || f->pc >= (uint32_t)unlock_end ||
             deferred != n / CYCLE + 1 || checked(fn_depth()) != 0 || checked(fn_result(2)) != -2)
@@ -238,7 +174,7 @@ static void context(int rc, uint32_t id, uint32_t n, uint32_t returned)
     if (rc) reject_run("CONTEXT");
 }
 
-static _Noreturn void low_task(void)
+_Noreturn void low_task(void)
 {
     volatile uint32_t local = 0x11223344;
     uint32_t sp = stack_pointer();
@@ -281,7 +217,7 @@ static void wait_pending(uint32_t round)
     uint32_t inner = enter();
     if (outer || inner != 2 || lock_depth != 2 || irq_count != CYCLE * round ||
         checked(fn_send(99, 0)) != 0) reject_run("NEST");
-    if (!round) timer_start();
+    if (!round) timer_start(PERIODIC, PERIOD);
     uint32_t budget = 0x100000;
     while (!(TIMER(0x78) & 1) && --budget) {}
     if (!budget || !(TIMER(0x74) & 1) || irq_count != CYCLE * round) reject_run("PENDING");
@@ -302,7 +238,7 @@ static void wait_pending(uint32_t round)
     }
 }
 
-static _Noreturn void high_task(void)
+_Noreturn void high_task(void)
 {
     volatile uint32_t local = 0x55667788;
     uint32_t sp = stack_pointer();
@@ -335,19 +271,4 @@ static _Noreturn void high_task(void)
         leave(prior);
     }
     reject_run("HIGH END");
-}
-
-_Noreturn void os126_run(void)
-{
-    *irq_stack_bottom = GUARD;
-    for (int i = 0; i < 2; ++i) {
-        stacks[i].guard = GUARD;
-        Frame *f = &stacks[i].initial;  /* BSS was cleared at reset */
-        f->a[1] = (uint32_t)(&stacks[i] + 1);
-        f->pc = (uint32_t)(i ? high_task : low_task);
-        frames[i] = f;
-    }
-    if (checked(fn_reset(65534)) != 0)
-        fail("INIT");
-    os126_launch(dispatch_frame());
 }

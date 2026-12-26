@@ -34,7 +34,8 @@ gcc "${flags[@]}" "${replay[@]}" -DOS126_BAD_DISPATCH -Wl,--wrap=fn_dispatch -o 
 target=(-mabi=call0 -ffreestanding -fno-stack-protector)
 "$x-gcc" "${target[@]}" -c "$p/entry.S" -o entry.o
 "$x-gcc" "${target[@]}" -c "$p/spin.S" -o spin.o
-for src in "$p/boot.c" "$p/switch.c" "$p/schedule.c" "$p/observe.c" "$g/generated.c"; do
+for src in "$p/boot.c" "$p/context.c" "$p/blocking.c" "$p/switch.c" \
+           "$p/schedule.c" "$p/observe.c" "$g/generated.c"; do
     "$x-gcc" "${flags[@]}" "${target[@]}" -c "$src" -o "$(basename "$src" .c).o"
 done
 # Real wrong-ABI object, and a statically resolved forbidden dependency.
@@ -44,28 +45,34 @@ echo 'void vTaskStartScheduler(void) {}' | "$x-gcc" "${target[@]}" -x c -c - -o 
 "$x-gcc" "${flags[@]}" "${target[@]}" -DOS126_MASK_IRQ -c "$p/boot.c" -o masked.o
 
 link() {
-    local name=$1 boot=$2 switch=$3
+    local name=$1 boot=$2 scenario=$3
     shift 3
     "$x-gcc" -mabi=call0 -nostdlib -Wl,-Map,"$name.map" -T "$p/boot.ld" \
-        entry.o spin.o "$boot" "$switch" schedule.o observe.o generated.o "$@" -o "$name.elf"
+        entry.o spin.o "$boot" context.o "$scenario" schedule.o observe.o generated.o "$@" -o "$name.elf"
     "$x-readelf" -h -l -s -W "$name.elf" >"$name.readelf"
     "$x-objdump" -d "$name.elf" >"$name.dis"
 }
-link own boot.o switch.o
-link forbidden boot.o switch.o -Wl,-u,vTaskStartScheduler injected.a
+link own boot.o blocking.o
+link forbidden boot.o blocking.o -Wl,-u,vTaskStartScheduler injected.a
+link periodic boot.o switch.o
 link masked masked.o switch.o
-images=(own masked)
-switch_variant() {
-    local name=$1 macro=$2
-    "$x-gcc" "${flags[@]}" "${target[@]}" "-D$macro" -c "$p/switch.c" -o "$name.o"
+images=(own periodic masked)
+variant() {
+    local source=$1 name=$2 macro=$3
+    "$x-gcc" "${flags[@]}" "${target[@]}" "-D$macro" -c "$p/$source.c" -o "$name.o"
     link "$name" boot.o "$name.o"
     images+=("$name")
 }
-switch_variant lowbad OS126_BREAK_LOW
-switch_variant corrupt OS126_BREAK_FRAME
-switch_variant early OS126_BREAK_CRITICAL
-switch_variant lost OS126_NO_REARM
-switch_variant late OS126_LATE_SEND
+variant switch lowbad OS126_BREAK_LOW
+variant switch corrupt OS126_BREAK_FRAME
+variant switch early OS126_BREAK_CRITICAL
+variant switch lost OS126_NO_REARM
+variant switch late OS126_LATE_SEND
+variant blocking noyield OS126_NO_YIELD
+variant blocking softbad OS126_BAD_SOFT
+variant blocking skip OS126_SKIP_TICK
+variant blocking duplicate OS126_DOUBLE_TICK
+variant blocking stale OS126_STALE_SEND
 for name in "${images[@]}"; do
     esptool.py --chip esp32s3 elf2image --elf-sha256-offset 0x20 --flash_size 8MB \
         --flash_mode dio --flash_freq 40m --pad-to-size 8MB -o "$name.bin" "$name.elf"

@@ -16,9 +16,10 @@ _Noreturn void fail(const char *reason);
 _Noreturn void os126_run(void);
 /* Up counter, automatic reload from zero. Alarm enable is self-clearing. */
 #define PERIOD 10000u
-#define PERIODIC (BIT(31) | BIT(30) | BIT(29) | (40u << 13))
+#define FREE_RUNNING (BIT(31) | BIT(30) | (40u << 13))
+#define PERIODIC (FREE_RUNNING | BIT(29))
 #define ALARM BIT(10)
-void timer_start(void);
+void timer_start(uint32_t mode, uint32_t period);
 
 /* CPU0, only level 2 enabled. Save the full task PS for nested sections. */
 static inline uint32_t lock_irq(void)

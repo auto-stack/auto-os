@@ -1,5 +1,6 @@
 """Check a prepared Linux host / QEMU run. The log directory must be new."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import platform
@@ -9,6 +10,7 @@ import sys
 import time
 
 import audit
+import blocking
 import periodic
 import replay
 from identity import check, digest, require, rom
@@ -34,6 +36,9 @@ def qemu(out, logs, name, shift):
            "-d", "in_asm" if base else "in_asm,int,exec", "-D", str(trace)]
     if not base:
         # Keep the reset block and own IRAM, excluding the parked CPU1 ROM loop.
+        if name not in audit.PERIODIC:
+            # The long-mask workload uses a larger hardware period.
+            shift += 2
         cmd += ["-dfilter", "0x40000400+1,0x40378000+0x8000",
                 "-icount", f"shift={shift},align=off,sleep=off", "-trace", "enable=memory_region_ops_write"]
     with (logs / f"{name}.log").open("wb") as log:
@@ -74,7 +79,8 @@ def qemu(out, logs, name, shift):
         addresses = audit.closure(out / "port", name)
         require(f'entry 0x{addresses["os126_start"]:x}' in text and "app_main" not in text, "wrong entry")
         require(events[:2] == expected, f"wrong boot UART {events[:2]}")
-        evidence = periodic.check(name, events[2:], trace.read_text(), addresses)
+        oracle = periodic if name in audit.PERIODIC else blocking
+        evidence = oracle.check(name, events[2:], trace.read_text(), addresses)
     return {"command": cmd, "flash": digest(image), "exit_after_marker": proc.returncode, "events": events, **evidence}
 
 
@@ -83,7 +89,7 @@ def main():
     parser.add_argument("artifacts", type=Path)
     parser.add_argument("round", help="new result name (e.g. r01)")
     parser.add_argument("--icount-shift", type=int, choices=(4, 5), default=5,
-                        help="QEMU virtual time per instruction for own images, 2^shift ns")
+                        help="QEMU icount shift, periodic images use this value, blocking images add 2")
     args = parser.parse_args()
     out = args.artifacts.resolve()
     if not re.fullmatch(r"r[0-9]+", args.round):
@@ -109,8 +115,16 @@ def main():
         "N-archive": lambda: audit.reject(lambda: audit.closure(port, "forbidden"),
                                          "unexpected symbols ['vTaskStartScheduler']"),
         "N-abi": lambda: audit.reject(lambda: audit.call0(port / "windowed.o"), "not call0: windowed.o"),
+    }
+    images = {
         "Q-base": lambda: run_image("base"),
         "Q-own": lambda: run_image("own"),
+        "N-yield": lambda: run_image("noyield"),
+        "N-soft-frame": lambda: run_image("softbad"),
+        "N-loss": lambda: run_image("skip"),
+        "N-double": lambda: run_image("duplicate"),
+        "N-stale": lambda: run_image("stale"),
+        "Q-periodic": lambda: run_image("periodic"),
         "N-irq": lambda: run_image("masked"),
         "N-period": lambda: run_image("lost"),
         "N-critical": lambda: run_image("early"),
@@ -119,8 +133,9 @@ def main():
         "N-frame-high": lambda: run_image("corrupt"),
     }
     report = {"prepared": prepared, "generator": json.loads((out / "generator/receipt.json").read_bytes()),
-              "discovery_ns": time.perf_counter_ns() - start, "tests": {}}
-    for key, test in tests.items():
+              "discovery_ns": time.perf_counter_ns() - start, "qemu_workers": 3}
+
+    def measure(test):
         now = time.perf_counter_ns()
         try:
             result = {"status": "PASS", "observed": test()}
@@ -129,7 +144,15 @@ def main():
         result["ns"] = time.perf_counter_ns() - now
         if result["ns"] > 10_000_000_000:
             result["status"] = "FAIL"
-        report["tests"][key] = result
+        return result
+
+    # Keep host and closure checks first. Every simulator owns its UART,
+    # trace and process log and opens its own flash image read-only.
+    report["tests"] = {key: measure(test) for key, test in tests.items()}
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        jobs = {key: pool.submit(measure, test) for key, test in images.items()}
+        report["tests"].update((key, job.result()) for key, job in jobs.items())
+    for key, result in report["tests"].items():
         print(key, result["status"], result["ns"], "ns", result.get("error", ""))
     report["total_ns"] = time.perf_counter_ns() - start
     passed = (all(r["status"] == "PASS" for r in report["tests"].values())

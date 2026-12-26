@@ -35,7 +35,7 @@ _Noreturn void fail(const char *reason)
     for (;;) __asm__ volatile("nop");
 }
 
-void timer_start(void)
+void timer_start(uint32_t mode, uint32_t period)
 {
     /* CPU0 TG0/T0: configure and load once for the entire run. No timing claim for the ROM clock. */
     REG(0x600c0018) |= BIT(13);
@@ -45,14 +45,14 @@ void timer_start(void)
     TIMER(0) |= BIT(12); /* reset divider phase, timer_ll_set_clock_prescale */
     TIMER(0x18) = TIMER(0x1c) = 0;
     TIMER(0x20) = 1;
-    TIMER(0x10) = PERIOD;
+    TIMER(0x10) = period;
     TIMER(0x14) = 0;
     TIMER(0x7c) = 1;
     TIMER(0x70) = 1;
 #ifndef OS126_MASK_IRQ
     interrupts(BIT(19));
 #endif
-    TIMER(0) = PERIODIC | ALARM;
+    TIMER(0) = mode | ALARM;
     __asm__ volatile("memw" ::: "memory");
 }
 

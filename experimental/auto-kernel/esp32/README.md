@@ -1,6 +1,6 @@
 # ESP32-S3 单核 RTOS 诊断
 
-[PLAN-126](../../../docs/plans/126-esp32-rtos-phase1.md) 的 T-01～04 入口。Linux 先确定性重放 [Auto 核心](../core/kernel.at)，随后在 Espressif QEMU 的 ESP32-S3 模型中分别冷启单核 FreeRTOS 和自研镜像。自研镜像连续运行 TG0/T0 周期时钟，验证 8 轮抢占、两个任务从原栈恢复、嵌套临界区以及消息与超时竞争。Windows 原生、实体板和量测仍待验。
+[PLAN-126](../../../docs/plans/126-esp32-rtos-phase1.md) 的 T-01～04 入口。Linux 先确定性重放 [Auto 核心](../core/kernel.at)，随后在 Espressif QEMU 的 ESP32-S3 模型中分别冷启单核 FreeRTOS 和自研镜像。主镜像验证阻塞时同步换栈、长临界区的计时补偿和消息竞争。周期回归镜像保留 39 个定时中断及原有负控。Windows 原生、实体板和量测仍待验。
 
 ## 目标与工具
 
@@ -11,7 +11,7 @@
 | ESP-IDF | [v5.5.2](https://github.com/espressif/esp-idf/releases/tag/v5.5.2) · `30aaf64524299d3bde422ca9a2848090d1bc5d0f`，包含子模块 |
 | Xtensa GCC、[Espressif QEMU](https://docs.espressif.com/projects/esp-idf/en/v5.5.2/esp32s3/api-guides/tools/qemu.html) | 按 IDF 的 `tools/tools.json` 校验工具包，GCC 14.2.0，QEMU 9.2.2 的 `esp32s3` 机型和随包 rev0 ROM |
 | 构建宿主 | Linux AArch64，GCC 13.3，Python 3.12，ESP-IDF Python 环境含 pyelftools 0.33、esptool 4.14.0，CMake 3.28、Ninja 1.13.2 |
-| Auto → C | auto-lang `7dccb8caa3e83a9369fe4687ed05681e8d044e80` 的 source-query、foreign-contract、a2x-core、a2x-c。Rust/Cargo 1.100.1，dev 模式，离线 Cargo 依赖须已缓存。使用[优先级选择](port/generator/choose.at)、[内核主体](../core/kernel.at) 和[外部发码器](port/generator/emit.rs)，不改语言仓。 |
+| Auto → C | auto-lang `1675ec11f6888258e429f03bea7b424b97291d2d` 的 source-query、foreign-contract、a2x-core、a2x-c。Rust/Cargo 1.100.1，dev 模式，离线 Cargo 依赖须已缓存。使用[优先级选择](port/generator/choose.at)、[内核主体](../core/kernel.at) 和[外部发码器](port/generator/emit.rs)，不改语言仓。 |
 
 ## 准备与复验
 
@@ -34,7 +34,7 @@ python3 -B scripts/verify.py "$OUT" r01
 python3 -B scripts/verify.py "$OUT" r02 --icount-shift 4
 ```
 
-已有制备目录可跳过构建，轮次须未占用。检查 `prepared.json` 中的源、工具、ROM 与制品身份以及 `generator/receipt.json` 的发码输入输出。每轮保留 `summary.json`、串口 `*.uart`、执行轨迹 `*.trace` 和进程日志。模拟器用只读 Flash 冷启，收到末标再终止并等待退出，超时和异常退出均失败。自研镜像用 QEMU `-icount` 驱动虚拟时钟，默认 shift 5，换用 4 可改变报警落在忙循环中的指令位置。对照镜像沿用原时钟参数。
+已有制备目录可跳过构建，轮次须未占用。检查 `prepared.json` 中的源、工具、ROM 与制品身份以及 `generator/receipt.json` 的发码输入输出。每轮保留 `summary.json`、串口 `*.uart`、执行轨迹 `*.trace` 和进程日志。模拟器用只读 Flash 冷启，收到末标再终止并等待退出，超时和异常退出均失败。自研镜像用 QEMU `-icount` 驱动虚拟时钟。`--icount-shift` 默认 5，可换用 4。周期回归镜像直接使用该值，较长周期的主镜像和配套负控分别使用 7、6。对照镜像沿用原时钟参数。宿主及链接检查结束后，最多并行 3 个模拟器，各用独立进程和输出文件。单例与整组都检查 10 秒上限。
 
 | 检查 | 条件 |
 |---|---|
@@ -42,7 +42,10 @@ python3 -B scripts/verify.py "$OUT" r02 --icount-shift 4
 | H-i32、N-return | Linux 宿主对同一生成物验证 6 组优先级、回调次数与返回结构。保持 C 回调副作用，仅将其返回值加一，首例必须退出 1。 |
 | H-replay、N-dispatch | [宿主重放](host/replay.c) 固定 8 个场景，逐字节比对两次结果。强制把高任务选择改成低任务时，首个优先级断言必须失败。 |
 | L-closure、N-archive、N-abi | 检查小端 ELF32、输入对象和最终 ELF 的 call0 标记、未定义与已定义符号、map 来源、入口和调用边。静态归档注入已解析的 `vTaskStartScheduler`，另把真实的 `windowed` 对象送入同一对象检查，两者必须拒绝。 |
-| Q-own | 复位、ELF 全摘要、CPU0、16 字节栈对齐、39 个二级 IRQ 和应答、31 次跨任务切换、8 次原任务继续运行、两种竞争顺序各 4 次。 |
+| Q-own | 同步让出 10 次，物理 IRQ 和 ACK 各 8 次，累计逻辑 tick 19 次，8 次等待均只唤醒一次。 |
+| N-yield、N-soft-frame | 首次阻塞跳过让出，或破坏高任务软件帧的 a13，分别要求 `FAIL NO YIELD`、`FAIL SOFT FRAME`，两次均在启动计时器前被捕获。 |
+| N-loss、N-double、N-stale | 首批漏补一个 tick、重复结算已由发送路径消费的边界、把过期消息先于历史超时发送。分别核对首次错误位置及 `FAIL TICK LOSS`、`FAIL TICK DUP`、`FAIL RACE`。 |
+| Q-periodic | 复位、ELF 全摘要、CPU0、16 字节栈对齐、39 个二级 IRQ 和应答、31 次跨任务切换、8 次原任务继续运行、两种竞争顺序各 4 次。 |
 | N-irq | 屏蔽 IRQ19。定时器请求挂起，ISR 未执行，计数为零且输出 `FAIL IRQ`。 |
 | N-period | 首次应答后漏置报警使能。计数器仍开，只有 1 次 IRQ，忙循环超时报 `FAIL PERIOD`。 |
 | N-critical | 内层退出时错误恢复外层 PS。ISR 检出未结束的队列事务，在应答前报 `FAIL EARLY IRQ`。 |
@@ -57,16 +60,33 @@ Linux 重放覆盖优先级、FIFO 首尾回绕、计时回绕时消息先到和
 
 ## 独立镜像边界
 
-[芯片 ROM](https://docs.espressif.com/projects/esp-idf/en/v5.5.2/esp32s3/api-guides/startup.html) 从 Flash 0 加载自研的两个 RAM 段，直接跳到 `os126_start`。镜像自带向量表，设置栈、PS 和 VECBASE，禁用协处理器，清零 BSS，接管启动看门狗。采用 ROM 的初始时钟与 UART 配置。链接清单限 `entry.o spin.o boot.o switch.o schedule.o observe.o generated.o`，无外部库、ROM 函数调用、IDF 应用入口或宿主运行时。esptool 在首个数据段写入 ELF 摘要，串口与校验器逐字节比对。
+[芯片 ROM](https://docs.espressif.com/projects/esp-idf/en/v5.5.2/esp32s3/api-guides/startup.html) 从 Flash 0 加载自研的两个 RAM 段，直接跳到 `os126_start`。镜像自带向量表，设置栈、PS 和 VECBASE，禁用协处理器，清零 BSS，接管启动看门狗。采用 ROM 的初始时钟与 UART 配置。主镜像链接清单限 `entry.o spin.o boot.o context.o blocking.o schedule.o observe.o generated.o`，周期回归用 `switch.o` 替换 `blocking.o`，无外部库、ROM 函数调用、IDF 应用入口或宿主运行时。esptool 在首个数据段写入 ELF 摘要，串口与校验器逐字节比对。
 
-- 启动先跑 T-02 双向 ABI 自检，`DISPATCH=2,1,idle` 仅为该自检标记。[os126_run](port/switch.c) 建立两个 4 KiB 任务栈，初始 tick 65534，由 Auto 选择高任务启动。IRAM 自 0x40378000 起 32 KiB，DRAM 自 0x3fc90000 起 64 KiB，另保留至少 8 KiB 启动栈。
-- [定时器](port/boot.c) 仅在首轮配置一次，分频 40、从零向上计数、阈值 10000、自动重载，路由到 CPU0 IRQ19、二级向量 +0x180。报警使能位由硬件清零。ISR 锁存当前计数，检查已进入下一周期，写 1 应答并回读，再置报警使能。第 39 次应答后才停表并输出结果。
+- 启动先跑 T-02 双向 ABI 自检，`DISPATCH=2,1,idle` 仅为该自检标记。[os126_run](port/context.c) 建立两个 4 KiB 任务栈，初始 tick 65534，由 Auto 选择高任务启动。IRAM 自 0x40378000 起 32 KiB，DRAM 自 0x3fc90000 起 64 KiB，另保留至少 8 KiB 启动栈。
+- [定时器](port/boot.c) 使用 TG0/T0，分频 40、从零向上计数，路由到 CPU0 IRQ19、二级向量 +0x180。报警使能位由硬件清零。ISR 写 1 应答并回读。
 - [汇编入口](port/entry.S) 在当前任务栈保存 128 B call0 帧，转至 8 KiB IRQ 栈。Auto 处理计时、唤醒、消息和派发，ISR 经 `rfi 2` 恢复选定帧。[忙循环](port/spin.S) 不访问定时器，无调用、让出或等待指令。每次使用随 tick 改变的寄存器值，核验 a0、a8、a12～a15、PS、SAR、SCOMPARE1、循环寄存器、栈及进度连续性。
-- 任务态的内核操作保存 PS 并用 `rsil` 将中断等级提高到 2，逐层恢复。支持嵌套临界区，未启用中断嵌套或任务 FPU/DSP。诊断在下次 IRQ 退出时换栈，高任务登记睡眠后仅运行寄存器探针。未实现同步软件让出，也未验证屏蔽跨多个周期时的补偿。
+- 任务态的内核操作保存 PS 并用 `rsil` 将中断等级提高到 2，逐层恢复。支持嵌套临界区，未启用中断嵌套或任务 FPU/DSP。
 
-### 周期测试的观测顺序
+### 同步让出与跨周期补偿
 
-每轮从高任务开始。最后一轮在第 4 步完成队列检查后停表。
+[主镜像](port/blocking.c) 的接收、睡眠和发送在 PS 等级 2 内提交。若接收或睡眠返回阻塞，当前任务在解屏蔽前直接调用 `os126_yield`。软件帧保存原 PS、`yield_resume`、原返回地址、栈和寄存器。共用的 [context.c](port/context.c) 在 IRQ 栈上调用 Auto 派发，再经 `rfi 2` 进入选中任务。软件路径不清硬件中断，也不推进时钟。恢复后检查 a0、a3、a13、PS、本地哨兵和原 SP，再取最终唤醒结果。嵌套发送将派发延至最外层，已有待决定时 IRQ 时由该 IRQ 统一派发。
+
+主镜像使用 54 位自由运行计数器，逻辑周期 240000 个计数。首次使能后只更新绝对报警边界。任务发布等待或发送前以及 IRQ 内共用 `settle`，按锁存时刻逐个调用 Auto 的 `fn_tick`，跨过的每个边界仅结算一次，到期边界上的发送先处理超时。下一报警沿用原相位。场景保证低任务始终可运行，限 CPU0 两个静态任务。单次补偿超过 64 tick 或连续 4 次编程赶不上下一边界会明确失败。未验证 54 位硬件回绕、任意长度屏蔽或实物时延。
+
+| 累计逻辑 tick | 主镜像观测 |
+|---|---|
+| 0 | 定时器尚未启动。高任务两次等待，低任务直接发送 41、嵌套发送 45，高任务收到后继续阻塞，最后睡眠。5 次软件切换后低任务从原上下文恢复。 |
+| 3 | 跨 65535 → 0 的长临界区退出，第一次 IRQ 补 3 tick，睡眠仅唤醒一次。 |
+| 5、7 | 消息 42 在截止点 6 之前直接投递，退出时已过原截止点。补到 7 仍仅唤醒一次，队列无副本。 |
+| 10 | 消息 43 晚于截止点 9，先超时后入队。IRQ 应答时无需再补，取回 43 后队列为空。 |
+| 12、13 | 高任务仍阻塞，低任务原地继续。下一次绝对报警到 13 时抢占低任务。 |
+| 16、18、19 | 消息 44 取消截止点 17。新的等待跨过旧截止点仍阻塞，至 19 才唤醒。 |
+
+[主镜像验证器](scripts/blocking.py) 独立比对各阶段的硬件计数、TG0/T0 写入、实际 Auto 调用顺序、软件与硬件返回目标、结果码、唤醒次数及队列深度。UART 的 `Y` 记录实际软件保存帧，`M` 记录任务发送，`I` 记录硬件中断。具体调度分工与机器码映射见每轮 `summary.json` 和 `own.trace`。
+
+### 周期回归镜像
+
+[周期回归](port/switch.c) 继续使用阈值 10000 的自动重载和定时中断退出派发，保留高任务在忙循环中被打断的原观测点。第 39 次应答才停表。每轮从高任务开始。最后一轮在第 4 步完成队列检查后停表。
 
 | 轮内 tick | 要求 |
 |---|---|

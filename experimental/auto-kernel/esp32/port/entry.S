@@ -44,10 +44,7 @@ os126_start:
     wsr a0, \reg
 .endm
 
-.align 4
-.global os126_timer_irq
-.type os126_timer_irq,@function
-os126_timer_irq:
+.macro snapshot software
     addi a1, a1, -128
     s32i a0, a1, 0
     movi a0, 128
@@ -56,8 +53,14 @@ os126_timer_irq:
     .irp n,2,3,4,5,6,7,8,9,10,11,12,13,14,15
     s32i a\n, a1, (4 * \n)
     .endr
+    .if \software
+    movi a0, yield_resume
+    s32i a0, a1, 64
+    s32i a2, a1, 68         /* PS from before the outer rsil */
+    .else
     save_sr epc2,64
     save_sr eps2,68
+    .endif
     save_sr sar,72
     save_sr lbeg,76
     save_sr lend,80
@@ -79,8 +82,45 @@ os126_timer_irq:
     movi a0, 2
     wsr a0, ps
     rsync
+.endm
+
+.align 4
+.global os126_timer_irq
+.type os126_timer_irq,@function
+os126_timer_irq:
+    snapshot 0
     call0 os126_on_timer
     j os126_restore
+
+/* Synchronous call0 switch under PS=2, before unmasking. No timer
+ * acknowledge, no logical tick and no fabricated hardware exception. */
+.align 4
+.global os126_yield
+.type os126_yield,@function
+os126_yield:
+    addi a1, a1, -16
+    s32i a0, a1, 0
+    s32i a13, a1, 4
+    s32i a3, a1, 8
+    mov a13, a3
+    snapshot 1
+    call0 os126_on_yield
+    j os126_restore
+.align 4
+.global yield_resume
+yield_resume:
+    l32i a9, a1, 8
+    movi a2, 1
+    bne a13, a9, .Ldone
+    bne a3, a9, .Ldone
+    l32i a9, a1, 0
+    bne a0, a9, .Ldone
+    rsr a2, ps
+.Ldone:
+    l32i a13, a1, 4
+    l32i a0, a1, 0
+    addi a1, a1, 16
+    ret
 
 /* Launch a synthesized frame with the very same restore as interrupt exit. */
 .align 4

@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = json.loads((ROOT / "baseline/target.json").read_bytes())
-OBJECTS = ["entry.o", "spin.o", "boot.o", "switch.o", "schedule.o", "observe.o", "generated.o"]
+OBJECTS = ["entry.o", "spin.o", "boot.o", "context.o", "blocking.o", "schedule.o", "observe.o", "generated.o"]
 
 
 def digest(path):
@@ -53,9 +53,10 @@ def artifacts(out):
     paths += [out / "baseline/build" / f for f in ("config/sdkconfig.json", "project_description.json",
               "flash_args", "os126_freertos.elf", "os126_freertos.bin", "os126_freertos.map",
               "bootloader/bootloader.bin", "partition_table/partition-table.bin")]
-    variants = ("masked", "corrupt", "lowbad", "early", "lost", "late")
-    images = ("own", *variants)
-    paths += [out / "port" / f for f in OBJECTS + ["replay", "bad_dispatch", "injected.a",
+    variants = ("masked", "corrupt", "lowbad", "early", "lost", "late",
+                "noyield", "softbad", "skip", "duplicate", "stale")
+    images = ("own", "periodic", *variants)
+    paths += [out / "port" / f for f in OBJECTS + ["switch.o", "replay", "bad_dispatch", "injected.a",
               "injected.o", "windowed.o", "host", "wrong_return"]]
     paths += [out / "port" / f"{name}.o" for name in variants]
     paths += [out / "port" / f"{name}.bin" for name in images]

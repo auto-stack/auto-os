@@ -42,6 +42,9 @@ def call0(path):
         require(re.findall(rb"\nABI=(\d+)\n", info) == [b"1"], f"not call0: {path.name}")
 
 
+PERIODIC = {"periodic", "masked", "corrupt", "lowbad", "lost", "early", "late"}
+
+
 def closure(port, name):
     binary = port / f"{name}.elf"
     call0(binary)
@@ -62,9 +65,15 @@ def closure(port, name):
             os126_launch os126_restore os126_rfi os126_run os126_on_timer
             low_task low_spin low_spin_begin low_spin_end low_spin_resume
             high_task high_spin high_spin_begin high_spin_end high_spin_resume
-            guards checked dispatch_frame print_sample resumed samples deferred lock_depth ack_count
-            unlock_irq unlock_begin unlock_end enter leave acknowledge check_frame
-            context reject_run report wait_pending progress running frames stacks""".split())
+            guards checked dispatch_frame lock_depth ack_count check_stack
+            unlock_irq unlock_begin unlock_end enter leave soft_count os126_yield yield_resume
+            os126_on_yield observe_yield reject_run report progress running frames stacks""".split())
+        if name in PERIODIC:
+            expected.update("print_sample resumed samples deferred acknowledge check_frame context wait_pending".split())
+        else:
+            expected.update("""capture settle hold_until boundary ticks used clock_on events expect
+                long_section rearm record send_returned spin_done spin_to_alarm switch_locked
+                task_send task_wait task_exit request""".split())
         require(set(symbols) == expected, f"unexpected symbols {sorted(set(symbols) ^ expected)}")
         addresses = {k: s["st_value"] for k, s in symbols.items()}
         require(elf["e_entry"] == addresses["os126_start"], "wrong reset entry")
@@ -74,24 +83,35 @@ def closure(port, name):
 
     link_map = (port / f"{name}.map").read_text()
     loads = re.findall(r"^LOAD (.+)$", link_map, re.M)
-    variants = {v: {"switch.o": v + ".o"} for v in ("corrupt", "lowbad", "lost", "early", "late")}
-    variants["masked"] = {"boot.o": "masked.o"}
-    allowed = [variants.get(name, {}).get(o, o) for o in OBJECTS]
+    variants = {"periodic": "switch.o", "masked": "switch.o", "own": "blocking.o",
+                "forbidden": "blocking.o"}
+    substitutions = {"blocking.o": variants.get(name, name + ".o")}
+    if name == "masked":
+        substitutions["boot.o"] = "masked.o"
+    allowed = [substitutions.get(o, o) for o in OBJECTS]
     require(loads == allowed and ".a(" not in link_map, f"unexpected link inputs {loads}")
     for obj in loads:
         call0(port / obj)
     dis = (port / f"{name}.dis").read_text()
     require(not re.search(r"\b(?:entry|retw|callx?4|callx?8|callx?12)\b", dis), "windowed instruction")
-    for caller, callee in [("os126_start", "os126_boot"), ("os126_boot", "os126_schedule"),
-                           ("os126_boot", "os126_run"), ("os126_run", "os126_launch"),
-                           ("os126_on_timer", "acknowledge"), ("os126_on_timer", "check_frame"),
-                           ("high_task", "wait_pending"), ("wait_pending", "timer_start"),
-                           ("wait_pending", "fn_wait"), ("leave", "unlock_irq"),
-                           ("os126_timer_irq", "os126_on_timer"), ("os126_on_timer", "fn_tick"),
-                           ("os126_on_timer", "fn_send"), ("os126_on_timer", "dispatch_frame"),
-                           ("dispatch_frame", "fn_dispatch"), ("fn_dispatch", "fn_choose"),
-                           ("low_task", "low_spin"), ("high_task", "high_spin"),
-                           ("os126_schedule", "fn_choose"), ("fn_choose", "port_observe")]:
+    calls = [("os126_start", "os126_boot"), ("os126_boot", "os126_schedule"),
+             ("os126_boot", "os126_run"), ("os126_run", "os126_launch"),
+             ("os126_yield", "os126_on_yield"), ("os126_on_yield", "dispatch_frame"),
+             ("os126_on_yield", "observe_yield"),
+             ("os126_timer_irq", "os126_on_timer"), ("os126_on_timer", "dispatch_frame"),
+             ("dispatch_frame", "fn_dispatch"), ("fn_dispatch", "fn_choose"),
+             ("leave", "unlock_irq"), ("os126_schedule", "fn_choose"), ("fn_choose", "port_observe")]
+    if name in PERIODIC:
+        calls += [("os126_on_timer", "acknowledge"), ("os126_on_timer", "check_frame"),
+                  ("high_task", "wait_pending"), ("wait_pending", "timer_start"),
+                  ("wait_pending", "fn_wait"), ("os126_on_timer", "fn_tick"),
+                  ("os126_on_timer", "fn_send"), ("low_task", "low_spin"), ("high_task", "high_spin")]
+    else:
+        calls += [("low_task", "timer_start"), ("task_wait", "fn_wait"), ("task_wait", "fn_sleep"),
+                  ("task_wait", "switch_locked"), ("switch_locked", "os126_yield"),
+                  ("os126_on_timer", "settle"), ("settle", "fn_tick"), ("task_send", "fn_send"),
+                  ("task_send", "settle"), ("task_exit", "switch_locked"), ("spin_to_alarm", "low_spin")]
+    for caller, callee in calls:
         body = dis.split(f"<{caller}>:\n")[1].split("\n\n")[0]
         require(re.search(rf"\bcall0\s+\w+ <{callee}>", body), f"missing {caller} -> {callee}")
     require(re.search(r"<enter>:\n[^<]*\brsil\s+a\d+, 2\b", dis)

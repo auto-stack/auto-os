@@ -5,7 +5,7 @@ from identity import require
 
 
 # The normal run stops on the low task after the eighth receive race.
-LIMITS = {"own": 39, "masked": 0, "early": 1, "lost": 1, "late": 7, "lowbad": 3, "corrupt": 15}
+LIMITS = {"periodic": 39, "masked": 0, "early": 1, "lost": 1, "late": 7, "lowbad": 3, "corrupt": 15}
 IRQ = "xtensa_cpu_do_interrupt(EXC_IRQ)"
 FIELDS = "pc sp isr spins from to tick wakes result depth counter".split()
 FRAME = re.compile("OS126 OWN FRAME" + "".join(rf" {k}=([0-9a-f]{{8}})" for k in FIELDS))
@@ -100,7 +100,7 @@ def check(name, events, blocks, addr):
                 break
             expected = [(0x0c, 1 << 31), (0x7c, 1)]
             if name != "lost":
-                expected.append((0, 0 if n == LIMITS["own"] else enable))
+                expected.append((0, 0 if n == LIMITS["periodic"] else enable))
             require(begin in pcs, f"IRQ {n}: no return")
             before_rfi = section[:matches[pcs.index(begin)].start()]
             require(mmio == expected and writes(before_rfi) == mmio,
@@ -133,7 +133,7 @@ def check(name, events, blocks, addr):
     else:
         deferred = (count + 4) // 5
         tail = [f"OS126 OWN TG0_T0={count:08x} ACK={acks:08x} DEFERRED={deferred:08x}"]
-        if name == "own":
+        if name == "periodic":
             tail += ["OS126 OWN CONTEXT=OK FIFO=OK RACES=OK", "OS126 OWN PASS"]
         else:
             reason = {"lost": "PERIOD", "late": "RACE", "lowbad": "CONTEXT LOW A13",
