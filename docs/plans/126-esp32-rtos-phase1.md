@@ -114,7 +114,7 @@ Spark 使用 `/home/zpm/autostack/.wt/os-126/auto-os`、`plan-126-dev`，执行�
 - [ ] T-03 实现 Auto 核心和 Windows 入口。新增 `experimental/auto-kernel/core/` 与 `esp32/host/`，共用应用事件样本，接好 Windows 原生 LVGL，运行 `verify.ps1 -Target Host`。交 AC-03，可与 T-02 并行。
   - Linux 宿主已验证 Auto 核心和错误派发负控。Windows 原生及 LVGL 待验。
 - [ ] T-04 打通 Xtensa 抢占。连接真实向量、定时 IRQ 和上下文帧，先用无屏镜像在 QEMU 运行 `verify.ps1 -Target Qemu`，随后在真机做最小抢占见证。交 AC-04。依赖 T-02、T-03。
-  - AC-04 在 Espressif QEMU 通过，Linux 复验入口为 `scripts/verify.py`。同板最小抢占见证及 Windows 入口待验。
+  - AC-04 在 Espressif QEMU 通过，覆盖 8 轮周期抢占、临界区与超时竞争。Linux 复验入口为 `scripts/verify.py`，同板最小抢占见证及 Windows 入口待验。
 - [ ] T-05 完成真机应用与量测。接入面板、触控和固定记录，实施 Light-sleep 与定时恢复。运行 `verify.ps1 -Target Board`，对照两镜像并保留资源与能量统计。交 AC-05。依赖 T-04。
 - [ ] T-06 独立复审和交付。逐条核验 AC-01～05，按冻结身份重放受影响检验，记录应用生成路径及测量边界，完成 SD-01 沉淀和计划收尾。交 AC-06。依赖 T-05。
 
@@ -197,6 +197,41 @@ Linux AArch64 GCC 13.3，Rust dev，Xtensa GCC 14.2.0 `-Og -mabi=call0`，IDF、
 | N-frame | 0.131414550 | 0.128649665 |
 
 **待验**　`windows.json`、`board.json` 均为 NOT_RUN，0 例。按用户要求保留 Windows 原生 LVGL、设置恢复与原生重放，以及 ESP32-S3 实物抢占、双镜像同板验证、量测和休眠待验。未刷写。T-01 库存和仪器、[OS126-A2C](DEBTS.md#os126-a2c) 生成头问题仍开放，后续复审、合入和 SD-01 未启动。
+
+### 2026-12-26 · Spark T-04 连续周期 tick
+
+`stage: work` · `PLAN-126 r1` · `status: executing` · `current_step: 1/6`。依用户要求在 §8 的 `plan-126-dev` 从 `20bacde` 继续。实现与验证入口提交 `d61ef4c7e95b5776070abdac91997f291d326086`。AC-04 的 Espressif QEMU 周期抢占检查通过。Windows 原生与真机仍待验，本轮只推实施分支。
+
+**实测**　[自研镜像](../../experimental/auto-kernel/esp32/port/switch.c) 从模拟复位启动，CPU0 的 TG0/T0 分频 40、报警阈值 10000、自动重载。QEMU 的 MMIO 写入轨迹显示一次装载，39 次 IRQ19 二级中断、39 次计数快照与应答、38 次重新使能报警，最后一次应答才停表。低任务无主动让出，被高任务抢占 15 次。高转低 16 次，低任务原地继续 8 次。两个合成入口以外，38 次 `rfi 2` 返回后的 CPU0 首块全部匹配所选任务上次保存的 PC。r01 首次抢占保存低任务 `403787bd`，IRQ3 恢复同一地址。两任务栈、IRQ 栈、寄存器、哨兵与进度检查均通过。
+
+- **临界区**　8 轮都在嵌套临界区内暂存消息 99，等真实报警挂起，内层退出保持 PS 等级 2。外层取回 99、登记接收等待并还原 PS，ISR 进入位置均在外层解锁窗口，队列为空、等待已生效。此处验证单个待处理中断，未验证屏蔽超过多个周期时的补偿。
+- **消息与超时**　[检查器](../../experimental/auto-kernel/esp32/scripts/periodic.py) 分别核对每次 ISR 内生成函数的实际执行顺序和 UART。IRQ 2、12、22、32 先 tick 后发送，首次跨 65535 → 0。高任务收到 −3，迟到消息入队，填满后拒绝第三条，低任务按序取出。IRQ 7、17、27、37 先发送再 tick，高任务直接取得消息且队列无副本。每次等待仅唤醒一次。高任务登记睡眠后运行寄存器探针，换栈发生在中断退出，未实现同步软件让出。
+- **负控**　屏蔽 IRQ、首次应答后漏开报警、内层过早解锁、IRQ7 颠倒竞争顺序分别触发 `FAIL IRQ`、`FAIL PERIOD`、`FAIL EARLY IRQ`、`FAIL RACE`。IRQ3 破坏低任务、IRQ15 破坏高任务保存的 a13，分别报 `FAIL CONTEXT LOW A13` 和 `FAIL CONTEXT HIGH A13`。留住原始 UART，在内存中单改 CPU0 返回入口、发送调用、提前停表三处轨迹，各自被拒绝。
+
+**复跑**　按 [README](../../experimental/auto-kernel/esp32/README.md) 设置 Spark 环境，`OUT=$A/t04/periodic/verified`。执行 `bash scripts/prepare.sh "$OUT"`，再执行 `python3 -B scripts/verify.py "$OUT" r01`、相同命令换 `r02`，以及 `python3 -B scripts/verify.py "$OUT" r03 --icount-shift 4`。在该目录继续复验须用新轮次。每轮保存 `summary.json`、UART、QEMU 进程日志与执行轨迹。两次默认 shift 5 的自研串口输出一致；shift 4 改变了 23 个 IRQ 的 PC，39 帧各自的派发、tick、唤醒数、返回值和队列深度均一致。含上述三处轨迹负控的跨轮复核耗时 0.496 s，见 `crosscheck.json`。
+
+**输入与边界**　沿用 Linux AArch64、IDF v5.5.2、Xtensa GCC 14.2.0 `-Og -mabi=call0`、QEMU esp_develop_9.2.2_20250817 和 Rust dev。auto-lang `7dccb8caa3e83a9369fe4687ed05681e8d044e80`，生成 C `f4698f1613c0` 与单发诊断一致。对照 / 自研 ELF 分别为 `4c466ee23033` / `80216c72409a`，自研镜像 `837fad12963e`，.text/.data/.bss 为 10460/880/18304 B。完整身份见 `prepared.json`、`generator/receipt.json`。虚拟时钟仅用于制造可重复的交错，不用于估计实机周期或延迟。`windows.json`、`board.json` 均为 NOT_RUN，0 例、未刷写。T-04 保留同板见证待验，T-03 原生、T-01 库存与设备、T-05 量测和 T-06 复审未在本轮签收。
+
+**耗时与首败**　空目录制备 41.557487952 s，其中 IDF 6.964 s，发码器及发码 32.363 s。三轮专项各 16/16、无跳过。外部墙钟 2.853710665 / 2.864054628 / 4.144912405 s，身份检查 0.199379200 / 0.204411834 / 0.189893987 s。进程清理计入单例，未另跑统一回归或排队等待。迭代记录见 `$A/t04/periodic/build/`。其中 r02 开启全内存读跟踪，产生约 703 MiB 日志，15 个子检查通过但总计 11.311287013 s（外部 11.366 s），超时记失败。改为锁存计数、固件回读和 QEMU 写入轨迹核对，保留 39 次 IRQ 和全部样本，r03 降至 2.720 s，随后追加两端寄存器损坏分项。
+
+| 检查 | r01 秒 | r02 秒 | r03 秒 |
+|---|---:|---:|---:|
+| B-config | 0.011473292 | 0.012668485 | 0.012311049 |
+| H-i32 | 0.001500104 | 0.001789622 | 0.002022663 |
+| N-return | 0.000583840 | 0.000590355 | 0.000798475 |
+| H-replay | 0.002416223 | 0.003630896 | 0.001326189 |
+| N-dispatch | 0.000398857 | 0.001666129 | 0.000633774 |
+| L-closure | 0.013586768 | 0.013978170 | 0.014563367 |
+| N-archive | 0.002192216 | 0.002059380 | 0.002097797 |
+| N-abi | 0.000471109 | 0.000406164 | 0.000409842 |
+| Q-base | 0.237851327 | 0.265474936 | 0.256628206 |
+| Q-own | 0.656676873 | 0.643039624 | 1.078850088 |
+| N-irq | 0.205440763 | 0.196722203 | 0.269675819 |
+| N-period | 0.423569016 | 0.430932156 | 0.502655802 |
+| N-critical | 0.176719967 | 0.178540685 | 0.330225674 |
+| N-race | 0.274546638 | 0.276783972 | 0.467800822 |
+| N-frame | 0.222912041 | 0.223228986 | 0.360602615 |
+| N-frame-high | 0.354622928 | 0.351724809 | 0.599250936 |
 
 ## 10. 待澄清事项
 
