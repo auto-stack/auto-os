@@ -9,6 +9,12 @@
 - **首帧和输入** 运行[实验](../../experiments/starryos/README.md)，在 `OS125_READY` 后立即取图。RQ 偶见“窗口未登记”，`trial` 移入鼠标后显示计数，`a3`、`a4` 也观察到画面晚于进程就绪。另在 `a1` 首次点独立窗关闭钮后窗口仍可见，再次点按正常退出。尚未定位至应用、合成器或虚拟设备。现有检查等待真实数字、正常退出和窗口消失。AutoOS 联合 AutoUI 跟踪，在同版来宾重复冷启无需鼠标唤醒且首次关窗稳定生效，并保留输入、首帧和回收时序后关闭此项。
 - **最小 init 的孤儿进程回收** 不使用 supervise.c 时，a6 的自动宿主 281 关窗后未显示在 ps，/proc/281/status 也已消失，kill -0 仍持续成功超过 5 秒。缺少 wait 状态，不能据此认定回收成功或定性为内核错误。复现可在实施分支的无托管路径直接运行 ui-desktop 启动 RQ 再关窗。首期用 PR_SET_CHILD_SUBREAPER 托管并核实 waitpid，保留启动器自动拉起行为。后续在产品会话管理器验证同等回收保证，或由上游解释并修复最小 init 下的差异，重复关窗确认宿主 wait 状态、PID 消失且能重新接管后关闭。
 
+<a id="auto-tools-manifest-coverage"></a>
+
+## AutoTools 独立检出与清单覆盖（open）
+
+2026-12-26，PLAN-125 合入体检发现，远端 `bfedf5c` 在 `apps.manifest` 新增 active 的 `../auto-tools`，而[产品路线](../roadmaps/auto-tools.md)记录源仓待发布。在没有该独立检出的机器运行 `pwsh -NoProfile -File scripts/check-app-submodules.ps1`，30 项中缺 `auto-tools/pac.at`，退出 1。该项尚无 gitlink，初始化现有子模块无法补齐。AutoTools 维护者发布原仓后，在兄弟目录检出真实仓库，核对 `pac.at` 及两端口后重跑体检，入口齐全且退出 0 时关闭。见[PLAN-125 集成记录](../reports/plan-125.md#集成基线与合入检查)。
+
 <a id="ace-desktop-interactions"></a>
 
 ## ACE 桌面交互回归与组合验证缺口（open）
