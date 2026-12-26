@@ -22,6 +22,7 @@ use std::path::PathBuf;
 mod ace_host;
 mod ace_min;
 pub mod acs;
+pub mod acs_clipboard;
 mod entry_migration;
 mod health;
 mod linux_pkg;
@@ -67,6 +68,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-route-replay") {
         acs::run_route_replay_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-127 (ACS-12): Session clipboard policy & cross-app verification CLI
+    // (zero GUI/daemon side effects; isolated to `--work-dir`).
+    if args.iter().any(|a| a == "--acs-clipboard-verify") {
+        acs_clipboard::run_clipboard_verify_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
