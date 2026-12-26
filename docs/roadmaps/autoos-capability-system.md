@@ -76,7 +76,7 @@ r10 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-
 
 | 路线与范围 | 主办仓 | 正式 Plan / 正文 | 直接前置 | 登记状态 | 登记提交 | 任务数 | 下游交付 |
 |---|---|---|---|---|---|---:|---|
-| ACS-16A 版本目录与发行快照 | auto-os | [PLAN-114](../plans/114-acs-release-catalog.md) | 无 | drafting | [a79f28ed8b](https://github.com/auto-stack/auto-os/commit/a79f28ed8bc6dfc0810729c214466717aff0e028) | 3 | 16B、16C、17A 共用快照、校验器、双版本样本和独立预期 |
+| ACS-16A 版本目录与发行快照 | auto-os | [PLAN-114](../plans/archive/114-acs-release-catalog.md) | 无 | archived · [报告](../reports/plan-114.md) | [a79f28ed8b](https://github.com/auto-stack/auto-os/commit/a79f28ed8bc6dfc0810729c214466717aff0e028) | 3/3 | 16B、16C、17A 共用快照、校验器、双版本样本和独立预期（已交付） |
 | ACS-16B 本机可用性、设置与启动定位 | auto-os | [PLAN-115](../plans/115-acs-local-discovery.md) | [ACS-16A · PLAN-114](../plans/114-acs-release-catalog.md) | drafting | [a79f28ed8b](https://github.com/auto-stack/auto-os/commit/a79f28ed8bc6dfc0810729c214466717aff0e028) | 3 | 与 17A 交换导航样本，向 RC 交付只读状态、启动与激活协议 |
 | ACS-16C 中英文官网能力目录 | auto-lang | [PLAN-1465](https://github.com/auto-stack/auto-lang/blob/master/docs/plans/1465-acs-website.md) | [ACS-16A · PLAN-114](../plans/114-acs-release-catalog.md) | drafting | [42c6bbcdbb](https://github.com/auto-stack/auto-lang/commit/42c6bbcdbb5618478c9d86666090f3f75cabee07) | 3 | 向 RC 交付按版本、平台检索的双语页面和快照一致性检查 |
 | ACS-17A 独立 AutoUI 应用与离线图鉴 | auto-acs-studio | [PLAN-001](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/001-acs-studio-app.md) | [ACS-16A · PLAN-114](../plans/114-acs-release-catalog.md) | drafting | [5bbbb993ff](https://github.com/auto-stack/auto-acs-studio/commit/5bbbb993ff530edce21e0723adb90ab18d722965) | 3 | 向 17B 交付独立窗口、离线图鉴与详情入口 |
