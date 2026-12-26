@@ -1,6 +1,6 @@
 # Spec: ACS 系统日志统一接入与首批 P0 联合验收（`acs.syslog/1`）
 
-状态：已实现待复审（[PLAN-129](../../plans/129-acs-syslog-and-p0-joint.md) · ACS-14）
+状态：已交付（[PLAN-129](../../plans/archive/129-acs-syslog-and-p0-joint.md) · ACS-14）
 适用对象：AutoOS 桌面宿主（`host/desktop/src/acs_syslog.rs`、`main.rs`）、ACS-12 剪贴板、ACS-13 截图、Notes、`auto-syslog` 查看器与系统设置
 设计依据：[ACS 设计 11 §8.3 / §8.4](../../design/11-autoos-capability-system.md#83-系统日志-syslog)
 

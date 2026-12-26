@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-129
-status: execution_done          # drafting → executing → execution_done → reviewed → archived
+status: archived                # drafting → executing → execution_done → reviewed → archived
 feature_name: acs-syslog-and-p0-joint
 author: [antigravity]
 created_at: 2026-12-26
@@ -12,7 +12,7 @@ new_spec_components: [shell/acs-syslog]
 touched_goals: [ACS-14]
 
 affects: [docs/specs/shell/acs-syslog.md, host/desktop/src/acs_syslog.rs, host/desktop/src/main.rs]
-current_step: 4
+current_step: 5
 total_steps: 5
 ---
 
@@ -44,7 +44,7 @@ total_steps: 5
 - [x] **T-02**: 实现 Design 11 §8.4 联合验收执行器（`run_p0_joint_verify_cli`）并在 `host/desktop/src/main.rs` 接入 `--acs-syslog-verify` 与 `--acs-p0-joint-verify`。
 - [x] **T-03**: 落盘规范 `docs/specs/shell/acs-syslog.md` 与端到端验收脚本 `scripts/tests/verify_acs_syslog.py`（覆盖 V-01..V-08 与 §8.4 联合验收）。
 - [x] **T-04**: 执行全量 `os-desktop -- acs` 单测、`verify_acs_syslog.py`、`verify_acs_screenshot.py`、`verify_acs_clipboard.py`、`verify_acs_discovery.py` 与 `verify_acs_release.py` 回归。
-- [ ] **T-05**: 独立只读 Review、修复全部发现、合并归档、更新 `docs/roadmaps/autoos-capability-system.md`、推送并彻底清理工作树与临时产物。
+- [x] **T-05**: 独立只读 Review、修复全部发现、合并归档、更新 `docs/roadmaps/autoos-capability-system.md`、推送并彻底清理工作树与临时产物。
 
 ## 验证矩阵
 
