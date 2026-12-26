@@ -1,6 +1,25 @@
-# ESP32 自研 RTOS 第一阶段实施计划
+---
+plan_id: PLAN-126
+status: drafting               # drafting → executing → execution_done → reviewed → archived
+feature_name: esp32-rtos-phase1
+author: [Codex]
+plan_revision: 1
+lead_repo: auto-os
+depends_on: []
+created_at: 2026-12-26
+updated_at: 2026-12-26
 
-**r1 · 待 Spark 取号。** 用户已确认「一个自研内核代码家族、两种内核形态」并要求制定本阶段计划。AutoOS 主办，编号分配、实施基面与 worktree 随正式 Plan 登记。当前交付是实施合同，所有构建、仿真和实机验收均待执行。
+# /auto-plan:review 结束时填写：
+supersedes_spec_components: []
+new_spec_components: []
+touched_goals: []             # 引用 docs/specs/goals.md 的 GOAL-NNN
+
+affects: [auto-os/kernel]
+current_step: 0
+total_steps: 6
+---
+
+# [PLAN-126] ESP32 自研 RTOS 第一阶段实施计划
 
 ## 0. 变更摘要
 
@@ -25,6 +44,8 @@ Auto 应用和用例向下调用任务、时间、消息、面板和设置接口
 首选 ESP32-S3 开发板、板卡文档明确的 SPI 屏和 I²C 触摸，CPU0 工作。T-01 固定实际库存板号、屏与触控型号、接线、Flash／PSRAM 配置和内核内存区。工具使用 Auto/a2c、Xtensa C 工具链、C／汇编薄层、LVGL、Windows 原生 C 工具链及 Espressif ESP32-S3 QEMU。冻结编译器、SDK、QEMU、LVGL、板卡配置、ELF／镜像及输入样本身份。实机使用串口、逻辑分析仪和电流／能量量测设备。与同板基线共用屏幕、应用场景和观测点。
 
 ## 4. 需求分析与背景调查
+
+- 立项基线 `auto-stack/auto-os@117a1b1`。主仓尚无 `experimental/auto-kernel/` 或 MCU 现行规范。用户已授权登记推送，并在专用树启动 T-01、T-02。无板时先做可独立复跑的构建与 QEMU，Windows、真机和仪器分别留缺口。[PLAN-125](125-starryos-x86-64-native-counter.md) 独立负责 StarryOS，双方无前置依赖。
 
 - [设计 06 §4.2～4.3](../design/06-low-power-devices-and-kernel-roadmap.md#42-源码构建形态与兼容边界) 确定 MCU 与 MMU 分形态装配。首期由 AutoOS 持有固件和用户验收，auto-lang 持有 a2c 生成合同及工具改动，AutoUI／LVGL 接入以实际使用的应用切片验收。
 - [a2c 标量认证](../../../auto-lang/docs/specs/auto-test-case/a2c-hir-scalar-certification.md) 证明指定 C11 生成路径可由宿主 `cl` 编译并与手写 C 对照。Xtensa ABI、裸机链接、外部可变内存及 ISR 环境须由本计划的新证据覆盖。[a2c freestanding 策略](../../../auto-lang/docs/design/strategy/c-ecosystem-strategy.md)
@@ -84,7 +105,7 @@ T-02 输出编译器身份、生成 C 摘要、ELF 字段、符号／归档来�
 
 ## 8. 执行步骤
 
-正式案沿 `D:/autostack/.wt/os-<NNN>/auto-os` 和 `plan-<NNN>-dev` 布局，执行材料登记到 `D:/autostack/plan-artifacts/plan-<NNN>/`。下列目录是拟新增入口。AutoOS 和语言仓如需跨仓改动各走其计划和工作树；相互交付冻结产物或同组检出。
+Spark 使用 `/home/zpm/autostack/.wt/os-126/auto-os`、`plan-126-dev`，执行材料登记到 `/home/zpm/autostack/plan-artifacts/plan-126/`。T-01～05 由 work 执行，T-06 由 review 与 merge 顺序签收。下列目录是拟新增入口。AutoOS 和语言仓如需跨仓改动各走其计划和工作树；相互交付冻结产物或同组检出。
 
 - [ ] T-01 冻结基线。AutoOS 板级新增 `experimental/auto-kernel/esp32/baseline/`，选定实际板、工具和睡眠观测点，用 ESP-IDF `idf.py set-target esp32s3`、`idf.py build` 与显式端口跑对照固件。交 AC-01 和可重放场景，冻结观察仪器和预算。依赖正式取号。
 - [ ] T-02 验证 a2c 和独立引导。工具与移植负责人新增 `experimental/auto-kernel/esp32/port/` 探针、C ABI 断言、链接 map 审核、独立 UART 启动与负控，固定 vendor 依赖清单。交 AC-02。依赖 T-01 的目标锁。
@@ -95,7 +116,7 @@ T-02 输出编译器身份、生成 C 摘要、ELF 字段、符号／归档来�
 
 ## 9. 复审记录
 
-`stage: new`，`revision: 1`。内容基线为用户裁定与设计 06 §4，正式 Plan ID 待分配。`outcome: blocked` 仅指正式登记，Windows 当前 SSH 会话未取得 Spark 授权。`next` 为在 Spark 的 AutoOS 主检出运行 `bash scripts/new-plan.sh esp32-rtos-phase1`，把本稿迁入分配文件、保留分配身份并按本仓流程登记。实施和验收尚未运行。
+`stage: new` · `PLAN-126 r1` · `outcome: pass` · `next: work T-01 → T-02`。2026-12-26 按用户裁定与 `117a1b1` 的设计 06 §4 和 ESP32 草案正式登记。此处只确认立项，三层验收均待执行。
 
 ## 10. 待澄清事项
 

@@ -1,6 +1,6 @@
 # AutoOS 低功耗设备与内核路线
 
-**目标设计 r4 · 2026-12-26**。现有内核适配按 StarryOS、zCore 的顺序推进，[首期已立项](../roadmaps/autoos-kernel-ports.md#k-01)。自研内核采用一个代码家族、两种内核形态。ESP32 首期实施方案已细化，待正式取号。
+**目标设计 r4 · 2026-12-26**。现有内核适配按 StarryOS、zCore 的顺序推进，[首期已立项](../roadmaps/autoos-kernel-ports.md#k-01)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
 
 AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的设备。首个市场切入点是厂商控制应用的专用触控平板、便携终端和控制屏。这些设备需要触控、多应用或进程隔离、本地存储、联网和可靠更新，适合用同一业务流程直接对比出厂 Android。手表和眼镜沿用 AutoUI 的应用与交互模型，按各自硬件和负载决定运行哪些系统服务。
 
@@ -104,7 +104,7 @@ RQ 应用     → 绘制命令 → 宿主重放成缓冲区 ──┼→ 统一�
 
 ### 4.3 自研内核候选里程碑
 
-[ESP32 RTOS 第一阶段实施计划](../plans/esp32-rtos-phase1-draft.md)覆盖 MCU 基线、独立启动、FreeRTOS 对照、Auto/a2c 与 C／汇编分工，以及 Windows 原生、QEMU 和同板实机的验收。
+[PLAN-126 · ESP32 RTOS 第一阶段实施计划](../plans/126-esp32-rtos-phase1.md)覆盖 MCU 基线、独立启动、FreeRTOS 对照、Auto/a2c 与 C／汇编分工，以及 Windows 原生、QEMU 和同板实机的验收。
 
 | 阶段 | 首个可验证结果 |
 |---|---|
