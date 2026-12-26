@@ -1,6 +1,6 @@
 # Spec: ACS 截图与区域捕获服务（`acs.screenshot/1`）
 
-状态：已实现待复审（[PLAN-128](../../plans/128-acs-screenshot-service.md) · ACS-13）
+状态：已交付（[PLAN-128](../../plans/archive/128-acs-screenshot-service.md) · ACS-13）
 适用对象：AutoOS 桌面宿主（`host/desktop/src/acs_screenshot.rs`、`main.rs`）、ACS-12 剪贴板、Notes、Paint 与聊天草稿
 设计依据：[ACS 设计 11 §8.2](../../design/11-autoos-capability-system.md#82-截图-screenshot)
 

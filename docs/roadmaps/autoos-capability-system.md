@@ -119,7 +119,7 @@ r10 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-
 | 主题、偏好与状态持久化 | AutoUI 正式主题包、[宿主主题策略](../specs/shell/host-theme-policy-and-delivery.md)、[状态文件约定](../specs/shell/state-files.md) | 设置变更应刷新各宿主的组件与插件贡献，保留显式覆盖。独立应用可用本地默认 |
 | 剪贴板 · 已交付（会话策略） | AutoOS 宿主会话剪贴板服务（[PLAN-127](../plans/archive/127-acs-clipboard-service.md) · [规范](../specs/shell/acs-clipboard.md)）已交付类型化错误、多格式单条目、revision 固定、文件引用最小权限、图片接管与默认关闭的会话隔离历史；AutoUI 保留[文本桥](../../../auto-ui/crates/auto-ui-runtime/src/ui/clipboard.rs)和 [Windows 媒体桥](../../../auto-ui/crates/auto-ui-runtime/src/ui/clipboard_native.rs) | Spark Linux ARM64 已验全量单测与真实 `ui-desktop` 端到端往返；Windows AMD64 `CF_HDROP`/`CF_DIBV5` 跨进程媒体互操作与 Aunix 纯 Wayland 实机粘贴待目标主机签收 |
 | 显示文字选择 · 部分 | [AutoUI 检查报告](../reports/autolens-selection-audit.md)记录了原生非原点命中、旧选区失效、Vue 禁选和全选越界。编辑器和 Reader 有专用路径 | [ACS-20](#acs-20) 统一默认选择、跨节点范围和复制，复用 ACS-12。普通复制只由活动宿主处理 |
-| 截图 · 候选 | [发行基线](../design/08-software-installation.md)列有平台截图工具，Notes 可收存附件。两者尚不足以证明 AutoOS 已能从桌面框选并交付原图 | ACS-13 先验用户主动框选与复制、另存、收存，再扩展到窗口和多屏 |
+| 截图 · 已交付（会话服务） | AutoOS 宿主会话截图服务（[PLAN-128](../plans/archive/128-acs-screenshot-service.md) · [规范](../specs/shell/acs-screenshot.md)）已交付多屏混合 DPI/负坐标框选、不可逆遮盖像素合成、ACS-12 复制出口、直接另存/收存 Notes/聊天草稿、取消恢复焦点与失败重选 | Spark Linux ARM64 已验合成双屏帧缓冲与真实 PNG 像素解码及 ACS-12 联动；Windows AMD64 原生桌面快捷键/GDI+DXGI 抓屏与 Aunix Wayland `xdg-desktop-portal` 实机抓屏待目标主机签收 |
 | 系统日志 · 部分 | [宿主日志环](../../../auto-ui/crates/auto-ui-runtime/src/ui/syslog.rs)容量 1,000 条，[系统日志查看器](../specs/apps/syslog-app.md)有独立入口。现有[宿主规格](../specs/shell/syslog.md)仍标为提案 | ACS-14 补跨服务关联、按任务过滤与受控导出。资源采样归 Monitor，[系统 DevTools](../design/strategy/system-devtools-v0.6.md)另行跟踪 |
 | 应用通信与自动化 | [通信 RFC](../design/strategy/auto-app-communication-v0.6.md)、[broker 实验](../specs/communication/broker-session.md)和[捕获探针](../specs/communication/capture-inbox-probe.md) | 探针验证的回执语义可参考。产品数据仍由产品持有。CLI、自动化与 Agent 均按实际主体授权 |
 | 插件发现、升级、撤销和热更 | [APE](../../../auto-lang/docs/specs/ace-migration/ape-host.md)及各扩展宿主负责。包与扩展点的兼容性独立于业务接口 | ACS-08 只读接入验证。安装插件不默认为任何服务开通访问 |
@@ -156,7 +156,7 @@ r10 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-
 | 路线项 · 待立项 | 责任与前置 | 完成时应看到 |
 |---|---|---|
 | **ACS-12 剪贴板** · P0 · **已归档**（[PLAN-127](../plans/archive/127-acs-clipboard-service.md)） | AutoOS 宿主会话策略（`3772aa5` / [规范](../specs/shell/acs-clipboard.md) / [报告](../reports/plan-127.md)），复用 AutoUI 文本桥 | Spark Linux ARM64 已验类型化错误、多格式与 PNG 接管、清空后 Notes 附件完好、文件引用最小权限、revision 固定防误粘、默认关闭的会话隔离历史、面板故障隔离与无内容审计；Windows AMD64 媒体桥互操作与 Aunix 纯 Wayland 实机粘贴待目标主机签收 |
-| **ACS-13 截图** · P0 | AutoOS 桌面与 AutoUI 平台适配。复制出口依赖 ACS-12，保存和直接收存可单独验证 | 快捷键框选后可复制、另存或收存到 Notes。混合缩放下选区准确，取消不改剪贴板，拒绝捕获不产生文件。遮盖后只交付最终像素 |
+| **ACS-13 截图** · P0 · **已归档**（[PLAN-128](../plans/archive/128-acs-screenshot-service.md)） | AutoOS 宿主会话服务（`87b53e4` / [规范](../specs/shell/acs-screenshot.md) / [报告](../reports/plan-128.md)），复制出口已接 ACS-12 | Spark Linux ARM64 已验双屏混合 DPI/负坐标框选、不可逆遮盖纯像素 PNG 合成、四类出口（不改剪贴板的直接另存/收存 Notes/草稿与 ACS-12 复制）、取消恢复焦点、拒绝零落盘与失败重选；Windows AMD64 实机抓屏与 Aunix Wayland portal 抓屏待目标主机签收 |
 | **ACS-14 系统日志** · P0 | AutoUI 与 AutoOS 维护写入与查看。先接截图、剪贴板和 Notes，再接下载与安装 | 在失败提示打开对应事件并定位责任步骤。跨主体读取被拒，导出不含测试正文、图像或凭据。刷屏有丢弃统计，关闭查看器不妨碍业务 |
 
 先定 ACS-14 的最小事件字段，与 ACS-12 的真实图文往返并行。ACS-13 同步验证选区和取消，再接复制出口。三个基础入口通过后，另验历史面板、截图标注与日志轮转，避免增强功能拖延基础使用。

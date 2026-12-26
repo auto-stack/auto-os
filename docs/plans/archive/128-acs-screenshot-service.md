@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-128
-status: execution_done          # drafting → executing → execution_done → reviewed → archived
+status: archived                # drafting → executing → execution_done → reviewed → archived
 feature_name: acs-screenshot-service
 author: [antigravity]
 created_at: 2026-12-26
@@ -12,7 +12,7 @@ new_spec_components: [shell/acs-screenshot]
 touched_goals: [ACS-13]
 
 affects: [docs/specs/shell/acs-screenshot.md, host/desktop/src/acs_screenshot.rs, host/desktop/src/main.rs]
-current_step: 4
+current_step: 5
 total_steps: 5
 ---
 
@@ -47,7 +47,7 @@ total_steps: 5
 - [x] **T-02**: 实现预览编辑（裁剪/箭头/文字标注/不可逆遮盖合成）、四类出口（含 ACS-12 复制接线与 Notes 关联 ID 传播）、取消焦点恢复与目标失败重选。
 - [x] **T-03**: 在 `host/desktop/src/main.rs` 接入 `--acs-screenshot-verify` 验真入口，并补充纯 Rust PNG 解码核像素测试。
 - [x] **T-04**: 落盘规范 `docs/specs/shell/acs-screenshot.md` 与端到端验收脚本 `scripts/tests/verify_acs_screenshot.py`（V-01..V-08），执行全量单测与回归。
-- [ ] **T-05**: 独立只读 Review、修复全部发现、合并归档、更新路线与报告并推送。
+- [x] **T-05**: 独立只读 Review、修复全部发现、合并归档、更新路线与报告并推送。
 
 ## 验证矩阵
 
