@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-02
 plan_id: PLAN-118
-status: drafting
+status: executing
 feature_name: desktop-ux-02-grid-migration
 author: [Codex]
 created_at: 2026-12-26
@@ -100,6 +100,8 @@ T-01 新增 `python3 -B scripts/tests/test_desktop_ux_02.py -v` 跑几何、导�
 
 - 2026-12-26 · `stage: new` · `PLAN-118` · `plan_revision: 1` · `outcome: pass` · `next: work`（待用户启动，前置按 §4、§8 核验）。仅完成立项自检，执行进度 0/7，无产品验收或独立复审结论。
 - 2026-12-27 · `stage: new` · `PLAN-118` · `plan_revision: 2` · 按用户指示调整平台分工：本案先在 Spark Linux ARM64 共享桌面窗口完成全部 V-01～V-05 / AC-01～AC-05 业务验收，Windows x64 验收统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。执行进度 0/7。
+
+- 2026-12-27 · `stage: work` · `plan_revision: 2` · T-01 启动。共享计划在本仓 main，基线 `1851144`，实施专树 `/home/zpm/autostack/.wt/os-118/auto-os`（`plan-118-dev`），同组 AutoUI `ecf95d0f`（`os-118-dev`）。临时产物根 `/home/zpm/autostack/plan-artifacts/plan-118/`。按 r2 约定在 Spark Linux ARM64 共享桌面窗口推进，Windows x64 验收统一归 PLAN-124。
 
 ## 10. 待澄清事项
 
