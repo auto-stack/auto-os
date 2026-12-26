@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-01
 plan_id: PLAN-117
-status: executing
+status: execution_done
 feature_name: desktop-ux-01-window-regression
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: [docs/specs/shell/rqhost-assembly-and-fidelity.md, d
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/shell]
-current_step: 1
+current_step: 4
 total_steps: 6
 ---
 
@@ -86,9 +86,9 @@ Windows 恢复后先运行 `python3 -B scripts/tests/test_v_shell_age.py --candi
 获准实施后从复核过的 main 建 `.wt/os-117/auto-os`，分支 `plan-117-dev`。主检出维护本计划，实施与复审顺序复用同一专树。按 T 编号登记任务、依赖与证据，T-01 至 T-04 归 work。后两项分别归 review 和 merge。
 
 - [x] T-01 先核 `apps.manifest`、`apps.pins.json`、gitlink 和 `ace_host.rs`，绑定工具、版本与隔离配置，录 V-01～V-04 现状及响应基线。来源不符时停在装配核对，AC-01、AC-04。
-- [ ] T-02 接 T-01，在 `shell/shell.at` 补移窗操作，与 AutoUI 对齐 `parse_desktop_bus_cmd` 及目标身份，新增 §6 轨迹测试，验 V-01、V-02 / AC-01、AC-02。
-- [ ] T-03 接 T-02，消费 AutoUI 可见集与投影修订，在 `shell/switcher.at`、`shell/desktop.at` 联调 MRU、还焦与返回，验 V-02、V-03 / AC-02、AC-03。
-- [ ] T-04 接 T-03，在 Linux 重放 V-01～V-04，Windows 单列暂缓，拟写 `docs/reports/plan-117.md`，将受影响路径、首败及回放清单交后续计划，核 AC-01～AC-04。
+- [x] T-02 接 T-01，在 `shell/shell.at` 补移窗操作，与 AutoUI 对齐 `parse_desktop_bus_cmd` 及目标身份，新增 §6 轨迹测试，验 V-01、V-02 / AC-01、AC-02。
+- [x] T-03 接 T-02，消费 AutoUI 可见集与投影修订，在 `shell/switcher.at`、`shell/desktop.at` 联调 MRU、还焦与返回，验 V-02、V-03 / AC-02、AC-03。
+- [x] T-04 接 T-03，在 Linux 重放 V-01～V-04，Windows 单列暂缓，拟写 `docs/reports/plan-117.md`，将受影响路径、首败及回放清单交后续计划，核 AC-01～AC-04。
 - [ ] T-05 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
 - [ ] T-06 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
 
@@ -107,6 +107,14 @@ Windows 恢复后先运行 `python3 -B scripts/tests/test_v_shell_age.py --candi
   - 最终联合 5.603403 s，计进程 5.632 s，等待 0 s。156 个不同 Linux 测试 ID 无失败。AutoUI desktop_host、shell_projection、desktop_config、shell_client、native_projector 合计 95 个唯一名称 2.034765 s（原有同名重复一项），shell-pack 10 项 0.082161 s，OS p064/p113/p117 18 项 0.072822 s，Python 轨迹 4、应用 12、Bash 启动 16 及体检自测 1 项分别 0.376862/1.240462/1.763359/0.030797 s。缺 pwsh，含 PowerShell 的 15 项跳过相关子例。16 个新增用例均 ≤10 s，最长 0.240639 s。最终 UI 预编译 9.794 s、OS 复用 16.768 s、生成及对拍 1.546/1.537 s。计时器两次语法错误、间距反例首败、早期构建、等待、集成及分项发现和清理见上述报告。文档与用例、摘要核验 0.046 s，OS/UI diff 检查 0.074/0.010 s，递归干净状态 0.227 s。
 
 - 2026-12-26 · `stage: review` · `review_scope: final` · `plan_revision: 2` · 第 1 次 · `outcome: needs_fix` · `next: work`。冻结计划 `dfa6474`，AutoOS `236d649`、AutoUI `49c1407e`。[正式复审与重放清单](../reviews/plan-117-review.md)列出 F-01～08 和逐例耗时。Linux AC-01 通过，AC-02～04 未通过。保留 T-01，重开 T-02～04，进度 1/6。T-05 待返修复审，T-06 未启动。历史 C、D 的 143 未定位到发送者，另有重开 101。Windows 仍暂缓。
+
+- 2026-12-26 · `stage: work` · `plan_revision: 2` · 第 1 轮返修。用户授权按 F-01～08 继续 T-02～04。沿用 `/home/zpm/autostack/.wt/os-117/` 下 `auto-os` 的 `plan-117-dev@236d649` 和 `auto-ui` 的 `os-117-dev@49c1407e`。其余九个依赖和 26 个递归 gitlink 与复审一致。保留原始首败和冻结候选，新增证据在 `/home/zpm/autostack/plan-artifacts/plan-117/repair-01/`。Windows 暂缓，不开展 T-05、T-06。
+
+- 2026-12-26 · `stage: work` · `plan_revision: 2` · 第 1 轮返修 · `outcome: execution_done` · `next: review`。T-02～04 完成本轮 Linux 返修，4/6。沿用上条原组，AutoOS `plan-117-dev@acf9c43`（代码 `96e0bf2`），AutoUI `os-117-dev@fdd54c16`（含 `92f2414c`、`69276db6`）。九个依赖版本、制品摘要、命令、逐例断言和计时见 `git show acf9c43:docs/reports/plan-117-repair-01.md`。26 个递归 gitlink 与复审完全一致且清洁。未改应用、其他计划或组合指针。
+  - T-02、03 / AC-01～03。修复 F-02～05 的菜单输入、按放归属、修饰键先松和露桌激活。补真实轨迹正反例。最终 A3 单宿主两应用，保存“甲中乙”、计算结果 5，关窗再开换代。297 个状态、536 次输入、106 次往返，回读 0.052 s。1.25 倍 B 为 22 状态、9 次输入，0.031 s。Xvfb + GB10 Vulkan，未测实体显示和拼音预编辑。
+  - T-03、04 / AC-04。F-01、06、07 已复验损坏文件保留、冷迁移与热恢复、双向空槽、选择面两种返回及图标选择。F-08 阻断配置失败后取帧导致的 panic 101。1 倍 R3 两次 InvalidSurface 后明确退出 1，R4 断显退出 1，显示会话外层报 143，均保留为失败。两个新显示同版正常尺寸重开 6+4 次成功，另有两组创建和调整超限按预期退出 1。限内首错触发、断显和 C/D 两次 143 的发送者仍待定位。未改动的启动器等 V-04 仅沿用 `236d649` 历史记录。热切 P50/P95/P99 为 29.212/39.246/45.660 ms，较原 C 偏高。组合债保持 open。
+  - 首轮 192 个 ID 含启停 7.466 s。A2 实机发现壁纸面板随松手误关，修复并增加 Iced 实际控件回归。最终 193 个 ID，178 完整通过、15 个 Bash 通过但缺 pwsh 跳过 PowerShell 子例，失败 0。AutoUI runtime 119 / 4.055781 s、shell-pack 14 / 0.115085 s、ui-desktop 18 / 0.077590 s、输出 4 / 0.007222 s、轨迹 9 / 0.668196 s、链接 12 / 1.388934 s、启动 16 / 1.630806 s、体检自测 1 / 0.034464 s。最终联合 7.980766 s，含进程 8.025 s。全案新增 41 项最长 0.582482 s，其中返修 25 项最长 0.105934 s。最终 UI 与编译包共用预编译 31.169 s、OS 7.890 s、输出 0.210 s。资源等待另计 249.279、42.802、4.096 s。版本、清洁度与差异检查 0.740 s，报告、逐例、摘要、配置和回放自检 0.427 s。
+  - T-05 须在原树独立复核 F-01～08、两份规范增量及失败路径，T-06 仍待复审结论。Windows x64 125%/175% 继续暂缓，未合入或推送。
 
 ## 10. 待澄清事项
 
