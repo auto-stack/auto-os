@@ -23,6 +23,7 @@ mod ace_host;
 mod ace_min;
 pub mod acs;
 pub mod acs_clipboard;
+pub mod acs_discovery;
 pub mod acs_screenshot;
 pub mod acs_syslog;
 mod entry_migration;
@@ -91,6 +92,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-p0-joint-verify") {
         acs_syslog::run_p0_joint_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-131 (ACS-02): Multi-dependency discovery audit & cold-start resolution CLI
+    if args.iter().any(|a| a == "--acs-discovery-audit") {
+        acs_discovery::run_discovery_audit_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-discovery-resolve") {
+        acs_discovery::run_discovery_resolve_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 

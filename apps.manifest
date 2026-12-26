@@ -224,7 +224,17 @@
             "field": "cred"
           }
         }
-      }
+      },
+      "daemon_deps": [
+        {
+          "daemon": "015-notes",
+          "required": true
+        },
+        {
+          "daemon": "013-todo",
+          "required": false
+        }
+      ]
     },
     {
       "id": "016-calendar",
@@ -236,7 +246,13 @@
       ],
       "status": "active",
       "added": "2026-10-03",
-      "launch": "ace"
+      "launch": "ace",
+      "daemon_deps": [
+        {
+          "daemon": "013-todo",
+          "required": false
+        }
+      ]
     },
     {
       "id": "017-chat",
@@ -260,7 +276,17 @@
       ],
       "status": "active",
       "added": "2026-10-03",
-      "launch": "ace"
+      "launch": "ace",
+      "daemon_deps": [
+        {
+          "daemon": "015-notes",
+          "required": false
+        },
+        {
+          "daemon": "auto-lookup",
+          "required": false
+        }
+      ]
     },
     {
       "id": "023-realworld",
