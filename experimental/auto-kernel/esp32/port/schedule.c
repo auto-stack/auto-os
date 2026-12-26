@@ -1,5 +1,5 @@
 #include <stddef.h>
-#ifndef __XTENSA__
+#if !defined(__XTENSA__) && !defined(__riscv)
 #include <stdio.h>
 #endif
 #include "a2x_c_runtime.h"
@@ -46,7 +46,7 @@ int os126_schedule(void)
     return 10;
 }
 
-#ifndef __XTENSA__
+#if !defined(__XTENSA__) && !defined(__riscv)
 int main(void)
 {
     int rc = os126_schedule();

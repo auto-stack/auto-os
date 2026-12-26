@@ -1,31 +1,43 @@
-# ESP32-S3 单核 RTOS 诊断
+# ESP32 单核 RTOS 诊断（M5Stack Tab5 P4+C6 / RV32 与 ESP32-S3）
 
-[PLAN-126](../../../docs/plans/126-esp32-rtos-phase1.md) 的 T-01～04 入口。Linux 先确定性重放 [Auto 核心](../core/kernel.at)，随后在 Espressif QEMU 的 ESP32-S3 模型中分别冷启单核 FreeRTOS 和自研镜像。主镜像验证阻塞时同步换栈和消息竞争。另两组镜像验证 130 周期的屏蔽、分批追赶与 54 位硬件回绕。周期回归镜像保留 39 个定时中断及原有负控。Windows 原生、实体板和量测仍待验。
+[PLAN-126](../../../docs/plans/126-esp32-rtos-phase1.md) 的 T-01～04 入口。当前同时维护两套硬件架构，共用同一份 [Auto 核心](../core/kernel.at) 与 `a2c` 生成物 `generated.c`：
+
+- **M5Stack Tab5（主目标，RISC-V 32 位）**：主控 **ESP32-P4**（`ESP32-P4NRW32`，16 MiB Flash / 32 MiB PSRAM / 5" 1280×720 MIPI-DSI 触控屏）+ 无线协处理器 **ESP32-C6**（`ESP32-C6-MINI-1U`，SDIO 互联），配置见 [baseline/tab5.json](baseline/tab5.json)。Spark Linux ARM64 已配置完整 `riscv32-esp-elf` / `gdb` / `openocd` / `qemu-system-riscv32` 工具链。因官方 QEMU RV32 目前仅支持 `esp32c3` 机型，RISC-V 运行态仿真在 `esp32c3` 上完成冷启动、抢占、同步让出、分批追赶与 54 位回绕验证，同时对 `esp32p4` 与 `esp32c6` 完成 FreeRTOS 单核基线、裸机自研 ELF/ROM 镜像及闭环链接审计。
+- **ESP32-S3（保留，Xtensa LX7）**：配置见 [baseline/target.json](baseline/target.json)，保留全部 24 项 Linux 宿主、闭环链接与 `qemu-system-xtensa` 验证。
 
 ## 目标与工具
 
-[固定配置](baseline/target.json) 选用 [ESP32-S3-DevKitC-1-N8 v1.1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html) 和 [Adafruit 2090 EYESPI 版](https://www.adafruit.com/product/2090)。GPIO 表是拟接线，库存、修订号和实接均待核验。两镜像使用 CPU0、8 MiB Flash、DIO 40 MHz、内部 RAM、UART0 115200，无 PSRAM、无线或显示负载。LVGL 版本为后续接入目标。
-
-| 依赖 | Spark 复建输入 |
+| 依赖 | Spark Linux ARM64 复建输入 |
 |---|---|
 | ESP-IDF | [v5.5.2](https://github.com/espressif/esp-idf/releases/tag/v5.5.2) · `30aaf64524299d3bde422ca9a2848090d1bc5d0f`，包含子模块 |
-| Xtensa GCC、[Espressif QEMU](https://docs.espressif.com/projects/esp-idf/en/v5.5.2/esp32s3/api-guides/tools/qemu.html) | 按 IDF 的 `tools/tools.json` 校验工具包，GCC 14.2.0，QEMU 9.2.2 的 `esp32s3` 机型和随包 rev0 ROM |
+| RISC-V 工具链（Tab5 P4+C6 / C3） | `riscv32-esp-elf` `esp-14.2.0_20251107`、`riscv32-esp-elf-gdb` `16.3_20250913`、`openocd-esp32` `v0.12.0-esp32-20250707`、`qemu-system-riscv32` `esp_develop_9.2.2_20250817`（`esp32c3-rom.bin`） |
+| Xtensa 工具链（保留 S3） | `xtensa-esp-elf` `esp-14.2.0_20251107`、`qemu-system-xtensa` `esp_develop_9.2.2_20250817`（`esp32s3_rev0_rom.bin`） |
 | 构建宿主 | Linux AArch64，GCC 13.3，Python 3.12，ESP-IDF Python 环境含 pyelftools 0.33、esptool 4.14.0，CMake 3.28、Ninja 1.13.2 |
-| Auto → C | 试跑基线为 auto-lang `465368472a01633b1541c97e4354b193a840e78b` 的 source-query、foreign-contract、a2x-core、a2x-c，实际版本及输出以每次 `generator/receipt.json` 为准。Rust/Cargo 1.100.1，dev 模式，离线 Cargo 依赖须已缓存。使用[优先级选择](port/generator/choose.at)、[内核主体](../core/kernel.at) 和[外部发码器](port/generator/emit.rs)，不改语言仓。 |
+| Auto → C | 共用 [优先级选择](port/generator/choose.at)、[内核主体](../core/kernel.at) 和 [外部发码器](port/generator/emit.rs)，两端生成同一份 `generated.c`，不改语言仓。 |
 
 ## 准备与复验
 
-在本目录执行。使用另一台 Linux 机器时先激活同版 IDF、将对应编译器和 QEMU 加入 PATH，并显式设置 `AUTO_LANG_ROOT`。Spark 此轮环境如下。
+在本目录执行。`activate-local.sh` 已统一导出 ESP-IDF v5.5.2、Xtensa 与 RISC-V 编译器、GDB、OpenOCD、双架构 QEMU、ROM ELF 路径与 `LD_LIBRARY_PATH`：
 
 ```bash
 A=/home/zpm/autostack/plan-artifacts/plan-126
 source "$A/sdk/activate-local.sh"
 export AUTO_LANG_ROOT=/home/zpm/autostack/auto-lang
-export PATH="$A/tools/mirror/xtensa-esp-elf/bin:$A/tools/qemu/bin:$A/tools/esp32ulp-elf/bin:$A/tools/local/usr/bin:$PATH"
-export LD_LIBRARY_PATH="$A/tools/local/usr/lib/aarch64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 ```
 
-构建使用仓外独立目录。首次执行 `idf.py set-target esp32s3`，之后在该配置上做增量构建。变更配置时用空目录。验证只读制备结果，另写一个新轮次，不触发编译。
+### 1. M5Stack Tab5（ESP32-P4 + ESP32-C6）与 RISC-V QEMU（ESP32-C3）
+
+```bash
+OUT_RV="$A/rv32/rebuild-01"
+bash scripts/prepare_rv32.sh "$OUT_RV"
+python3 -B scripts/verify_rv32.py "$OUT_RV" r01
+python3 -B scripts/verify_rv32.py "$OUT_RV" r02 --icount-shift 4
+```
+
+- 覆盖 22 项检查：`B-{p4,c6,c3}-config`（三目标单核 FreeRTOS 基线与合并镜像，含 P4 的 `0x2000` bootloader 偏移与 16 MiB Flash）、`L-{p4,c6,c3}-closure` 与 `N-*-archive` / `N-*-abi`（RV32 `ilp32` 软浮点闭环审计，拒绝硬浮点 `ilp32f` 与归档注入的 `vTaskStartScheduler`）、`Q-base-c3` / `Q-own-c3` / `Q-batch-c3` / `Q-wrap-c3`（`qemu-system-riscv32` 冷启、TG0/T0 抢占、同步让出、130 周期分批追赶与 54 位计数器回绕）以及 7 项运行时负控（`N-irq-c3`、`N-yield-c3`、`N-soft-frame-c3`、`N-frame-c3`、`N-loss-c3`、`N-double-c3`、`N-stale-c3`）。
+- 移植层位于 [port/riscv32/](port/riscv32/)：`soc.h` 按芯片分别对接 C3 INTC、C6 PLIC 与 P4 CLIC 阈值屏蔽；`entry.S` 使用 144 B RV32 上下文帧与 `mret` 统一切换；`boot_{p4,c6,c3}.ld` 避开各芯片 ROM 共享缓冲区并将 `os126_elf_hash` 置于镜像偏移 `0x20`。
+
+### 2. ESP32-S3（Xtensa 保留回归）
 
 ```bash
 OUT="$A/rebuild-01"

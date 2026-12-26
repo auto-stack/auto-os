@@ -332,6 +332,17 @@ Linux AArch64、IDF v5.5.2、Xtensa GCC 14.2.0 `-Og -mabi=call0`、QEMU esp_deve
 | N-frame | 0.255918597 | 0.242113704 | 0.444990363 |
 | N-frame-high | 0.393542824 | 0.379785422 | 0.609256814 |
 
+### 2026-12-26 · Spark RISC-V 工具链与 M5Stack Tab5（ESP32-P4 + C6）扩展
+
+`stage: work` · `PLAN-126 r1` · `status: executing` · `current_step: 1/6`。用户确认当前库存实物为 **M5Stack Tab5**（`ESP32-P4NRW32` 主控 16 MiB Flash / 32 MiB PSRAM / 5" 1280×720 MIPI-DSI 触控屏 + `ESP32-C6-MINI-1U` 无线协处理器，USB Type-C 支持 ESP-IDF 烧录与调试），同时要求保留 **ESP32-S3** 支持。
+
+- **Linux ARM64 工具链就绪**：在 Spark `/home/zpm/autostack/plan-artifacts/plan-126/tools/` 按 ESP-IDF v5.5.2 `tools.json` SHA-256 校验安装 `riscv32-esp-elf` (`esp-14.2.0_20251107`)、`riscv32-esp-elf-gdb` (`16.3_20250913`)、`openocd-esp32` (`v0.12.0-esp32-20250707`) 与 `qemu-system-riscv32` (`esp_develop_9.2.2_20250817`)，并在 `sdk/activate-local.sh` 中统一激活 Xtensa 与 RISC-V 双架构工具链及 `ESP_ROM_ELF_DIR`。
+- **多目标基线与架构移植**：新增 [baseline/tab5.json](../../experimental/auto-kernel/esp32/baseline/tab5.json)、[baseline/build_target.sh](../../experimental/auto-kernel/esp32/baseline/build_target.sh) 与 `esp32p4`/`esp32c6`/`esp32c3` 单核 FreeRTOS 配置；新增 [port/riscv32/](../../experimental/auto-kernel/esp32/port/riscv32/)（144 B RV32 整数帧、`mret` 恢复、按芯片适配 C3 INTC / C6 PLIC / P4 CLIC 阈值屏蔽与安全 RAM 链接脚本，禁用任务硬浮点 ABI），与 Xtensa 共用同一份 [kernel.at](../../experimental/auto-kernel/core/kernel.at) 生成物 `generated.c` (`b97b864f33c7`)。
+- **双架构复验结果**：
+  - **Tab5 P4+C6 & RV32 QEMU (C3)**（`OUT=$A/rv32/verified`，`scripts/prepare_rv32.sh` + `scripts/verify_rv32.py`）：`r01` **22/22 PASS**（1.021 s），`r02 --icount-shift 4` **22/22 PASS**（1.345 s）。涵盖 P4（360 MHz / 16 MiB / bootloader `0x2000`，`own.elf` `134691668039`，.text/.data/.bss 12152/1072/17760 B）、C6（160 MHz / 4 MiB，`own.elf` `660328449f1f`，12136/1072/17760 B）与 C3（`own.elf` `041de5275480`）的 FreeRTOS 基线、闭环链接与负控（拒绝 `ilp32f` 硬浮点对象与归档注入 `vTaskStartScheduler`），以及 `qemu-system-riscv32` (`esp32c3`) 上的 FreeRTOS 冷启对照、自研同步让出/长临界区补偿/130 周期分批追赶/54 位回绕和 7 项运行时负控。
+  - **ESP32-S3 (Xtensa) 保留回归**（`OUT=$A/s3-regression/verified`，`scripts/prepare.sh` + `scripts/verify.py`）：`r01` **24/24 PASS**（3.173 s），`r02 --icount-shift 4` **24/24 PASS**（4.630 s），自研 `own.elf`/`batch.elf`/`wrap.elf` 摘要（`762f0ae03a65` / `d58be3429e0d` / `e84066d9ed88`）逐字节不变。
+- **边界与下一步**：官方 `qemu-system-riscv32` 仅提供 `esp32c3` 机型，P4/C6 的运行态与 MIPI-DSI 屏/触控/LVGL（后续计划经 `a2c` 生成 LVGL 代码）及实机量测待接入 Tab5 USB-C 后在真机验证。
+
 ## 10. 待澄清事项
 
 - **T-01 板级负责人**以库存板、量测设备和基线测点为依据固定板号、预算及实验模式。Light-sleep 首期指定 RTC 定时唤醒，触摸只验活动与恢复后的交互。
