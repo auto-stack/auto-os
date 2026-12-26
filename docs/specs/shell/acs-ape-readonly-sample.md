@@ -1,6 +1,6 @@
 # Shell 规范：ACS-08 APE 只读下载状态项样板（`acs.ape-readonly/1`）
 
-- **状态**：开发中（`PLAN-134`）
+- **状态**：已交付（`PLAN-134`，Spark Linux ARM64 验真通过；Windows/Aunix 实窗 `.apepkg` 挂载待目标主机签收）
 - **责任仓**：`auto-os`（`host/desktop/src/acs_ape_sample.rs`）
 - **上游路线**：[ACS 系统能力建设路线 §4 ACS-08](../../roadmaps/autoos-capability-system.md#acs-07)
 - **关联设计**：[Design 11 §5 库与 APE 的选择](../../design/11-autoos-capability-system.md#L106-L121)、[APE 宿主契约](../../../../auto-lang/docs/specs/ace-migration/ape-host.md)

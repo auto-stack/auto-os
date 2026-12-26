@@ -205,7 +205,7 @@ ACS-01 先对照 [OS 签发脚本](../../scripts/fp_provision_downloads_policy.p
 
 | 路线项 · 状态 | 责任与前置 | 完成时应看到 |
 |---|---|---|
-| **ACS-08 APE 只读样板** · 候选 | AutoScape、APE、AutoGet，依赖 ACS-01 与最小授权边界 | 同一任务在内置面板和可选状态项上的计数一致。未授权插件拿不到数据。热更、回滚、撤权、崩溃后无陈旧回调，禁用全部插件仍可下载。比较开关插件时的冷启动、内存和调用时延 |
+| **ACS-08 APE 只读样板** · **已归档**（[PLAN-134](../plans/archive/134-acs-ape-readonly-sample.md)） | AutoOS 主责（`8495e04` / [规范](../specs/shell/acs-ape-readonly-sample.md) / [报告](../reports/plan-134.md) / [验真脚本](../../scripts/tests/verify_acs_ape_sample.py)），对齐 AutoScape、APE `ui.status/v1` 与 ACS-01 最小授权边界 | Spark Linux ARM64 已对编译后 `ui-desktop` 验过 V-01..V-06：五重权限交集严格收口（`ui.render` 不隐式读数、未授权/未识别与写代办全拒绝、零凭据/URL/路径/任务明细泄露）、内置面板与可选状态项同主体活动计数实时一致、热更增权滞留待批/回滚拒已撤版本/撤权/崩溃隔离/全局禁用与服务重启后零陈旧回调、禁用全部插件内置下载 100% 正常，并完成独立进程开关插件实测对照（Plugins ON 较 OFF `VmRSS +572~576 KiB`、单次受检渲染 `avg 9.0~18.1 us`）；Windows/Aunix AutoScape 原生状态栏与真实 `.apepkg` 运行时加载保持目标主机签收边界 |
 | **ACS-09 贴图与共享素材** · 候选 | 按设计 09，先明确素材管理方、授权来源和宿主附件约定，复用 ACS-06 的对象引用 | 同一原件用于输入面板与聊天草稿，支持撤销和离线使用。目标不支持时能显式导出。文本 Emoji 继续独立工作 |
 | **ACS-10 AI 与授权搜索** · 候选 | AutoAI、Launcher、Notes、Jade 与各数据提供方。先做分来源查询，再评估共享索引 | 各来源只返回当前调用者可访问条目，撤权移除缓存结果。默认本地查询不上传内容。AI 显式启用，流可取消、配额可核对 |
 | **ACS-11 媒体与文档输出** · 候选 | Music、Video 先试媒体焦点。Reader、编辑器另试平台打印队列，图片与文档预览先走库 | 播放键只控制当前会话，设备变化能恢复。打印预览与作业归属明确，未知结果不自动二次打印。分两项独立验收 |

@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-134
-status: execution_done          # drafting → executing → execution_done → reviewed → archived
+status: archived                # drafting → executing → execution_done → reviewed → archived
 feature_name: acs-ape-readonly-sample
 author: [antigravity]
 created_at: 2026-12-27
@@ -16,7 +16,10 @@ affects:
   - host/desktop/src/main.rs
   - docs/specs/shell/acs-ape-readonly-sample.md
   - scripts/tests/verify_acs_ape_sample.py
-current_step: 4
+  - docs/reviews/plan-134.md
+  - docs/reports/plan-134.md
+  - docs/roadmaps/autoos-capability-system.md
+current_step: 5
 total_steps: 5
 ---
 
@@ -24,7 +27,7 @@ total_steps: 5
 
 ## 变更摘要
 
-落实 [ACS 路线 §4 ACS-08](../roadmaps/autoos-capability-system.md#acs-07) 与 [Design 11 §5](../design/11-autoos-capability-system.md#L106-L121) 对首个动态 APE 只读样板的要求（依赖 ACS-01 下载托管契约与最小授权边界）：
+落实 [ACS 路线 §4 ACS-08](../../roadmaps/autoos-capability-system.md#acs-07) 与 [Design 11 §5](../../design/11-autoos-capability-system.md#L106-L121) 对首个动态 APE 只读样板的要求（依赖 ACS-01 下载托管契约与最小授权边界）：
 
 1. **五重交集最小授权与零敏感泄露（`host/desktop/src/acs_ape_sample.rs`，`acs.ape-readonly/1`）**：
    - 有效权限严格按 `host_cap ∩ plugin_requested ∩ user_granted ∩ service_policy_cap ∩ resource_scope` 求交；
@@ -46,4 +49,4 @@ total_steps: 5
 - [x] **T-02**: 在 `host/desktop/src/main.rs` 接入 `pub mod acs_ape_sample;` 与 `--acs-ape-sample-verify` / `--acs-ape-sample-bench`。
 - [x] **T-03**: 落盘规范 `docs/specs/shell/acs-ape-readonly-sample.md` 与端到端验真脚本 `scripts/tests/verify_acs_ape_sample.py`（V-01..V-06）。
 - [x] **T-04**: 构建 `os-desktop` 并运行全量 Rust `acs` 单测、`verify_acs_ape_sample.py` 及全部既有 ACS 回归门禁。
-- [ ] **T-05**: 独立只读 Review、修复全部发现、合并归档、更新 `docs/roadmaps/autoos-capability-system.md`、推送并清理工作树与临时产物。
+- [x] **T-05**: 独立只读 Review（Round-2 `pass`）、修复全部发现、合并归档、更新 `docs/roadmaps/autoos-capability-system.md`、推送并清理工作树与临时产物。
