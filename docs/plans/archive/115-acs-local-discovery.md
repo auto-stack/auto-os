@@ -1,19 +1,19 @@
 ---
 roadmap_id: ACS-16B
 plan_id: PLAN-115
-status: drafting
+status: archived
 feature_name: acs-local-discovery
 author: [Codex]
 created_at: 2026-12-25
-updated_at: 2026-12-25
+updated_at: 2026-12-26
 plan_revision: 1
 lead_repo: auto-os
 depends_on: ["auto-os/PLAN-114"]
 supersedes_spec_components: []
-new_spec_components: []
-touched_goals: []
+new_spec_components: ["docs/specs/shell/acs-discovery.md"]
+touched_goals: ["ACS-16B"]
 affects: [auto-os/shell, auto-os-config/settings, auto-launcher/launcher]
-current_step: 0
+current_step: 3
 total_steps: 3
 ---
 
@@ -41,7 +41,7 @@ v0.6 实施计划 r1 · AutoOS、auto-os-config、auto-launcher。[登记与交�
 
 依据 [设计 11 r7](../design/11-autoos-capability-system.md#capability-directory) 和 [设计 12 r2](../design/12-acs-capability-center.md)。AutoOS 调研基线为 `c08acdf`。用户已确认 ACS Studio 采用 AutoUI、独立交付和 ACS-16～18 的版本范围。按 [AutoOS 6954e49 · ACS-16B §0～10](https://github.com/auto-stack/auto-os/blob/6954e4909f99ecd58504c6b84e98fceae88d5820/docs/plans/acs-studio/ACS-16B-local-discovery.md) 登记。仅授权取号、文档回填及提交推送。功能、注册和装配均未启动。
 
-前置为[ACS-16A · auto-os/PLAN-114](archive/114-acs-release-catalog.md)。
+前置为[ACS-16A · auto-os/PLAN-114](114-acs-release-catalog.md)。
 
 实施时从最新已核对的 main 建立 `~/autostack/.wt/os-115/auto-os`（`plan-115-dev`）。协作产品在各自独立 clone 的 main 上交付，组合检出只核对已交付版本。
 
@@ -77,15 +77,18 @@ v0.6 实施计划 r1 · AutoOS、auto-os-config、auto-launcher。[登记与交�
 
 ## 8. 执行步骤
 
-- [ ] T-01 · owner_stage: work · 依赖 §4 · 核查 `host/desktop/src/ace_host.rs` 及 AutoUI 的 `SurfaceClient::publish` 与 `desktop_surface_client.rs`（核对实际采用版），确定只读状态与路由的已有承载方式。新增 `host/desktop/src/acs.rs` 和 `scripts/tests/verify_acs_discovery.py` 的状态对照。V-01 / AC-01
-- [ ] T-02 · owner_stage: work · 依赖 T-01 · 在桌面启动与激活处理处接入键校验、版本协商和去重，必要的 AutoUI 接口修改由其主办仓认领。补测试接收端。V-02 / AC-02
-- [ ] T-03 · owner_stage: work · 依赖 T-02 · 在 `auto-os-config/auto/src/front/sidebar.at`、`auto-os-config/auto/src/front/app.at` 和 `auto-launcher/src/front/app.at` 接入列表及导航，交付稳定路由样本供 Studio 复验。V-03 / AC-03
+- [x] T-01 · owner_stage: work · 依赖 §4 · 核查 `host/desktop/src/ace_host.rs` 及 AutoUI 的 `SurfaceClient::publish` 与 `desktop_surface_client.rs`（核对实际采用版），确定只读状态与路由的已有承载方式。新增 `host/desktop/src/acs.rs` 和 `scripts/tests/verify_acs_discovery.py` 的状态对照。V-01 / AC-01
+- [x] T-02 · owner_stage: work · 依赖 T-01 · 在桌面启动与激活处理处接入键校验、版本协商和去重，必要的 AutoUI 接口修改由其主办仓认领。补测试接收端。V-02 / AC-02
+- [x] T-03 · owner_stage: work · 依赖 T-02 · 在 `auto-os-config/auto/src/front/sidebar.at`、`auto-os-config/auto/src/front/app.at` 和 `auto-launcher/src/front/app.at` 接入列表及导航，交付稳定路由样本供 Studio 复验。V-03 / AC-03
 
 独立复审者按 §6 重放正反例并核对原始证据。合入负责人锁定输入、核查受影响消费者和回退路径，再回填 §9。跨仓变更分别保留各仓提交与互链。
 
 ## 9. 复审记录
 
 - 2026-12-25 · `stage: new` · `plan_id: PLAN-115` · `roadmap_id: ACS-16B` · `plan_revision: 1` · `outcome: pass` · `next: 待 §4 前置交付后进入 work`。仅完成正式立项。T-01 尚未开始，无执行、复审或发行结论。
+- 2026-12-26 · `stage: work` · `plan_id: PLAN-115` · `roadmap_id: ACS-16B` · `plan_revision: 1` · `outcome: execution_done` · 完成 T-01～T-03 与 SD-01（`docs/specs/shell/acs-discovery.md`）。经核查 Spark AutoUI `5245b313` 采用 `ace_node_desktop/surface_client.rs` + `iced/renderer/desktop_surface_io.rs`（旧 `autoos.launch\t<id>` 仅收单 ID），新协议 `acs-route/1` 与旧 `launch/1` 显式分离；新增 `host/desktop/src/acs.rs`、接入 `main.rs`/`ace_host.rs`，新增测试接收端 `scripts/tests/acs_route_receiver.py`、共享导航样本 `scripts/tests/fixtures/acs/navigation-samples.json` 与 `scripts/tests/verify_acs_discovery.py`，并在独立产品仓 `auto-os-config`（`sidebar.at`、`app.at`、`modules_store.at`、`acs_capabilities.at`）与 `auto-launcher`（`app.at`）完成系统能力面板和能力别名/动作搜索接入。实测：`cargo test --offline -p os-desktop -- acs` 2/2 PASS；`verify_acs_discovery.py --case all` 5/5 PASS（`10.03s`，单用例 `0.06s`～`3.91s <= 10.000s`，0 超时）；`auto-launcher` `gen-vue` 通过。`next: review`。
+- 2026-12-26 · `stage: review` · `plan_id: PLAN-115` · `roadmap_id: ACS-16B` · `plan_revision: 1` · `reviewed_commit: 4bed3ec02b1d0ffc3286dfe319a3c1bfa66f83ba` · `outcome: pass` · 独立复审复验 `verify_acs_discovery.py --case all` 5/5 PASS（`8.82s`，`0 overruns`）、`cargo test -p os-desktop -- acs` 2/2 PASS 及全部对抗用例（篡改目录摘要、跨平台/缺时间戳、14 项非法路由注入、Settings 整窗点击与 Launcher 17 项别名/旧启动共存），详见 [plan-115.md](../reviews/plan-115.md)。`next: merge`。
+- 2026-12-26 · `stage: merge` · `plan_id: PLAN-115` · `roadmap_id: ACS-16B` · `plan_revision: 1` · `landed_commit: 4fc18640b23d511a751db182b226e0bfc052cf12` · `outcome: archived` · 已合入 `auto-os/main`（协同提交 `auto-os-config@b319f16`、`auto-launcher@0d445a2`），沉淀规范 [acs-discovery.md](../../specs/shell/acs-discovery.md)、交付报告 [plan-115.md](../../reports/plan-115.md) 并归档，就绪交接 PLAN-116。
 
 ## 10. 待澄清事项
 

@@ -1,0 +1,71 @@
+{
+  "schema": "acs.navigation-samples/1",
+  "exchanged_between": ["auto-os/PLAN-115", "auto-acs-studio/PLAN-001"],
+  "target_app_id": "acs-studio",
+  "samples": [
+    {
+      "id": "first-launch-downloads",
+      "kind": "first_launch",
+      "req_seq": 1,
+      "target_key": "downloads",
+      "view_tab": "detail",
+      "source": "launcher",
+      "client_version": "acs-route/1",
+      "packet": "1|downloads|detail|launcher",
+      "expected_view": "detail",
+      "expected_key": "downloads",
+      "expected_business_actions": 0
+    },
+    {
+      "id": "same-window-activate-notes",
+      "kind": "same_window_activate",
+      "req_seq": 2,
+      "target_key": "notes",
+      "view_tab": "guides",
+      "source": "settings",
+      "client_version": "acs-route/1",
+      "packet": "2|notes|guides|settings",
+      "expected_view": "detail",
+      "expected_key": "notes",
+      "expected_tab": "guides",
+      "expected_business_actions": 0
+    },
+    {
+      "id": "duplicate-seq-ignored",
+      "kind": "duplicate_seq",
+      "req_seq": 2,
+      "target_key": "syslog",
+      "view_tab": "detail",
+      "source": "settings",
+      "client_version": "acs-route/1",
+      "packet": "2|syslog|detail|settings",
+      "expected_ignored": true,
+      "expected_business_actions": 0
+    },
+    {
+      "id": "unknown-key-fallback",
+      "kind": "unknown_key",
+      "req_seq": 3,
+      "target_key": "nonexistent-capability-v99",
+      "view_tab": "detail",
+      "source": "managed-desktop",
+      "client_version": "acs-route/1",
+      "packet": "3|nonexistent-capability-v99|detail|managed-desktop",
+      "expected_view": "gallery",
+      "expected_draft_preserved": true,
+      "expected_business_actions": 0
+    },
+    {
+      "id": "legacy-launch-id-only",
+      "kind": "legacy_client",
+      "req_seq": 0,
+      "app_id": "acs-studio",
+      "target_key": "",
+      "view_tab": "",
+      "source": "legacy-launcher",
+      "client_version": "launch/1",
+      "expected_view": "gallery",
+      "expected_business_actions": 0
+    }
+  ]
+}

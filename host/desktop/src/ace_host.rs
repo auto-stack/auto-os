@@ -402,6 +402,14 @@ pub fn build_native_autoscape_command(
     Ok(cmd)
 }
 
+/// PLAN-115 (ACS-16B): Attach a validated `acs-route/1` navigation intent onto
+/// an ACE child `Command` via environment variables only (never invokes a shell
+/// or alters legacy `autoos.launch\t<id>`).
+#[allow(dead_code)]
+pub fn apply_acs_route(cmd: &mut std::process::Command, route: &crate::acs::ValidatedRoute) {
+    crate::acs::apply_route_env(cmd, route);
+}
+
 /// 装入会话的启动器（显式引擎车道覆盖，None = 读 `AUTO_OS_ACE_ENGINE` 或缺省 `ace`）。
 /// 候选/引擎不可用时装入的启动器对每次启动都返回具名拒绝——桌面照常启动，
 /// `launch:"ace"` 的 App 逐个被拒，其余 App 不受影响。

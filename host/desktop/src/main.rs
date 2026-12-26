@@ -21,6 +21,7 @@ use std::path::PathBuf;
 
 mod ace_host;
 mod ace_min;
+pub mod acs;
 mod entry_migration;
 mod health;
 mod linux_pkg;
@@ -55,6 +56,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args.iter().any(|a| a == "--ace-stamp-candidate") {
         let dir = ace_host::flag_value(&args, "--ace-stamp-candidate").map(PathBuf::from);
         ace_host::stamp_candidate(dir.as_deref()).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+
+    // PLAN-115 (ACS-16B): Read-only local capability status evaluator &
+    // validated `acs-route/1` replay CLI (zero GUI/daemon side effects).
+    if args.iter().any(|a| a == "--acs-eval-status") {
+        acs::run_eval_status_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-route-replay") {
+        acs::run_route_replay_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
