@@ -1,6 +1,6 @@
 # StarryOS x86_64 对照实验
 
-[PLAN-125](../../docs/plans/125-starryos-x86-64-native-counter.md) 的制品、上游对照和图形来宾分开运行。所有下述构建在隔离目录进行。命令使用 Bash，Python 需要 3.10 以上，截图工具依赖 Pillow。实验会启动全系统 QEMU，不接宿主图形套接字、真实磁盘或网络服务。用新的输出目录保留每轮结果。
+[PLAN-125](../../docs/plans/125-starryos-x86-64-native-counter.md) 的制品、上游对照和图形来宾分开运行。所有下述构建在隔离目录进行。命令使用 Bash，Python 需要 3.10 以上，截图工具依赖 Pillow。实验会启动全系统 QEMU，不透传宿主图形套接字或真实磁盘。图形来宾的实际命令行在 `-nic none` 之后还有上游追加的 `virtio-net-pci` 和 `-netdev user`，未验证网络隔离。用新的输出目录保留每轮结果。
 
 ## 固定输入
 
@@ -50,12 +50,18 @@ cargo xtask starry app qemu -t wayland --arch x86_64
 
 ## StarryOS 来宾
 
-先复用 Wayland 构建出的 EFI 入口做一次最小来宾验证。`EFI` 指向该次引导的 BOOTX64.EFI，`OVMF` 是含 code.fd、vars.fd 的 x64 目录。`BASE` 指向上游解出的原始 Alpine img。下列入口复制基础盘，在副本内只增加原生 ELF 和双流检查脚本，见输出目录的 serial.log。保持 q35 机型，旧 pc 机型缺少 ACPI MCFG。无 KVM 时省略最后一项。
+先复用 Wayland 构建出的 EFI 入口做一次最小来宾验证。`EFI` 指向该次引导的 BOOTX64.EFI，`OVMF` 是含 code.fd、vars.fd 的 x64 目录。`BASE` 指向上游完成 StarryOS 初始化的 Alpine 基础盘 `$TG/target/axbuild/rootfs/rootfs-x86_64-alpine.img`（`TG` 为 TGOSKits 根目录，先跑上游用例）。直接解包的镜像缺少 `/usr/libexec/starry/console`，在此处会被拒绝。下列入口复制基础盘，在副本内只增加原生 ELF 和双流检查脚本，见输出目录的 serial.log。保持 q35 机型，旧 pc 机型缺少 ACPI MCFG。无 KVM 时省略 `--kvm`。开机仅提供独立的串口与 QMP 会话，最长保留 300 秒。分开记录从复制基础盘到提示符就绪的耗时、应用验证及关机耗时，并保存两项退出码。
 
 ```bash
 python3 -B "$E/boot_native.py" "$EFI" "$OVMF" "$BASE" \
-  "$O/inputs/payload/hello-ac.elf" "$O/minimal" --kvm
+  "$O/inputs/payload/hello-ac.elf" "$O/minimal" --kvm &
+boot=$!
+# 在另一终端观察 serial.log，出现 root@starry: 后在原终端执行以下两行
+time python3 -B "$E/probe_native.py" "$O/minimal"
+wait "$boot"
 ```
+
+原生检查拒绝未就绪的会话。它通过私有管道写串口，核验本次输出中的 ELF 摘要、原始双流和两级退出码，最后通过 QMP 请求关闭该虚拟机。核对完整日志和上述两个命令的结果。
 
 然后在 TGOSKits 根目录执行以下命令。保持检出私有，路径宜短，以满足 Unix socket 路径长度限制。每轮使用全新编号及证据目录。配置用 QMP 读取模拟显示器显存，不连接宿主 Wayland 或 X11。
 
@@ -88,7 +94,7 @@ cp "target/os125/$OS125_RUN.deps.sha256" "$D/"
 python3 -B "$E/check_results.py" "$D" --run "$OS125_RUN" --negative-controls
 ```
 
-检查器针对本次固定输入、默认浅色主题、1024×768 屏幕和 480 像素宽的内容区。它从真实首轮画面人工确认的数字条带 SHA-256 判读 0、1、2，并要求可见窗口消失后再重开。移入窗口才触发重绘时会额外保存 pending 和 hover 帧。不同主题、缩放或字体需重新人工比对。检查不能替代对完整串口、画面、进程和套接字的复审。重放时换用新编号和新目录，重新执行 xtask。原始材料在[执行报告](../../docs/reports/plan-125.md)登记。
+检查器针对本次固定输入、默认浅色主题、1024×768 屏幕和 480 像素宽的内容区。它从真实首轮画面人工确认的数字条带 SHA-256 判读 0、1、2，并要求可见窗口消失后再重开。显式宿主中断前必须有本轮 `rq-interrupt.png`，晚于自动宿主的 `rq-end.png` 且可见 0。缺失、顺序错误或错误计数会在反例检查中分别重放。移入窗口才触发重绘时会额外保存 pending 和 hover 帧。不同主题、缩放或字体需重新人工比对。检查不能替代对完整串口、画面、进程和套接字的复审。重放时换用新编号和新目录，重新执行 xtask。原始材料在[执行报告](../../docs/reports/plan-125.md)登记。
 
 ### 手工定位
 

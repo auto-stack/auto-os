@@ -2,6 +2,7 @@
 """Check the captured StarryOS evidence. A visual review is still required."""
 import argparse
 import hashlib
+import io
 import json
 from pathlib import Path
 import re
@@ -121,26 +122,35 @@ def check_session(log, run):
     require(f"OS125_END run={run}\nOS125_GUEST_DONE" in log[pos:], "incomplete guest")
 
 
-def check_frames(directory, run):
-    events = [json.loads(line) for line in (directory / "events.jsonl").read_text().splitlines()]
+def read_frames(directory, run):
     frames = {}
-    for event in events:
+    for line in (directory / "events.jsonl").read_text().splitlines():
+        event = json.loads(line)
         name = event["frame"]
         require(event["run"] == run and Path(name).name == name and name not in frames, "wrong frame")
         data = (directory / name).read_bytes()
         require(data.startswith(b"\x89PNG\r\n\x1a\n") and hashlib.sha256(data).hexdigest() == event["sha256"],
                 "frame mismatch " + name)
-        frames[name] = event
+        frames[name] = dict(event, png=data)
+    return frames
+
+
+def check_frames(frames):
     last = 0
     for mode in ("independent", "rq"):
-        for step, expected in (("initial", 0), ("plus1", 1), ("plus2", 2), ("reset", 0),
-                               ("closed", None), ("reopen", 0), ("end", None)):
+        steps = [("initial", 0), ("plus1", 1), ("plus2", 2), ("reset", 0),
+                 ("closed", None), ("reopen", 0), ("end", None)]
+        # The explicit host starts after the automatic host has exited.
+        # Only the final visible zero is mandatory. Redraw diagnostics vary.
+        if mode == "rq":
+            steps.append(("interrupt", 0))
+        for step, expected in steps:
             name = f"{mode}-{step}.png"
             require(name in frames, "missing frame " + name)
             frame = frames[name]
             require(frame["time_ns"] > last, "frame order")
             last = frame["time_ns"]
-            with Image.open(directory / name) as screenshot:
+            with Image.open(io.BytesIO(frame["png"])) as screenshot:
                 require(screenshot.size == (1024, 768), "wrong scanout " + name)
                 origin, number = counter(screenshot)
             if expected is None:
@@ -165,7 +175,8 @@ def main():
         log = (args.directory / "serial.log").read_text(encoding="utf-8", errors="replace")
         log = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", log)
         check_session(log, args.run)
-        check_frames(args.directory, args.run)
+        frames = read_frames(args.directory, args.run)
+        check_frames(frames)
         if args.negative_controls:
             for name, altered in (
                 ("missing RQ", log[:log.index("OS125_OPEN mode=rq")] + log[log.index("OS125_END run="):]),
@@ -181,6 +192,23 @@ def main():
                 try:
                     check_session(altered, args.run)
                 except ValueError:
+                    print(f"Rejected {name}")
+                else:
+                    raise ValueError(f"accepted invalid evidence: {name}")
+            key = "rq-interrupt.png"
+            other = frames["rq-plus2.png"]
+            for name, changed, reason in (
+                ("missing interrupt frame", {k: v for k, v in frames.items() if k != key},
+                 "missing frame " + key),
+                ("early interrupt frame", frames | {key: dict(frames[key], time_ns=0)}, "frame order"),
+                ("wrong interrupt count", frames | {
+                    key: dict(frames[key], png=other["png"], sha256=other["sha256"])},
+                 "wrong visible count " + key),
+            ):
+                try:
+                    check_frames(changed)
+                except ValueError as exc:
+                    require(str(exc) == reason, f"unexpected rejection of {name}: {exc}")
                     print(f"Rejected {name}")
                 else:
                     raise ValueError(f"accepted invalid evidence: {name}")

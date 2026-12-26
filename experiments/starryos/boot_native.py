@@ -2,12 +2,12 @@
 """Boot a disposable Alpine copy with the same built StarryOS EFI image."""
 import argparse
 import hashlib
+import os
 from pathlib import Path
 import shutil
 import subprocess
-import threading
 
-NATIVE = "11877c66cd142f0a19acb49972f08d88a4d2d585796fabbd8f09d9cce7348bd8"
+from check_results import NATIVE
 
 
 def main():
@@ -18,6 +18,10 @@ def main():
     args = parser.parse_args()
     if hashlib.sha256(args.elf.read_bytes()).hexdigest() != NATIVE:
         parser.error("unexpected AC ELF")
+    init = subprocess.run(["debugfs", "-R", "cat /etc/inittab", args.rootfs],
+                          check=True, capture_output=True)
+    if b"::respawn:-/usr/libexec/starry/console" not in init.stdout.splitlines():
+        parser.error("use the TGOSKits-prepared Alpine disk with the StarryOS console")
     out = args.output.resolve()
     out.mkdir(mode=0o700)
     esp = out / "esp/EFI/BOOT"
@@ -25,8 +29,9 @@ def main():
     shutil.copyfile(args.kernel, esp / "BOOTX64.EFI")
     shutil.copyfile(args.ovmf / "vars.fd", out / "vars.fd")
     shutil.copyfile(args.rootfs, out / "root.img")
-    for source in (args.elf, Path(__file__).parent / "autoos-counter/native.sh"):
-        dest = out / source.name
+    for source, name in ((args.elf, "hello-ac.elf"),
+                         (Path(__file__).parent / "autoos-counter/native.sh", "native.sh")):
+        dest = out / name
         shutil.copyfile(source, dest)
         dest.chmod(0o755)
         subprocess.run(["debugfs", "-w", "-R", f"write {dest.name} /{dest.name}", "root.img"],
@@ -39,35 +44,21 @@ def main():
            "-device", "virtio-gpu-pci,xres=1024,yres=768",
            "-device", "virtio-tablet-pci", "-device", "virtio-keyboard-pci",
            "-serial", "stdio", "-monitor", "none", "-no-reboot",
+           "-qmp", "unix:qmp,server=on,wait=off",
            "-device", "nvme,drive=disk0,serial=tgoskits,max_ioqpairs=64,msix_qsize=65",
            "-drive", "id=disk0,if=none,format=raw,file=root.img",
            "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={(args.ovmf / 'code.fd').resolve()}",
            "-drive", "if=pflash,format=raw,unit=1,file=vars.fd",
            "-drive", "format=raw,file=fat:rw:esp"]
-    with (out / "serial.log").open("wb") as log, subprocess.Popen(
-            cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=out) as vm:
-        timer = threading.Timer(180, vm.kill)
-        timer.start()
-        data = bytearray()
-        sent = False
-        try:
-            while chunk := vm.stdout.read1(4096):
-                log.write(chunk)
-                log.flush()
-                data.extend(chunk)
-                if not sent and b"root@starry:" in data:
-                    vm.stdin.write(b"uname -a; sha256sum /hello-ac.elf; sh /native.sh /hello-ac.elf\r")
-                    vm.stdin.flush()
-                    sent = True
-                if b"OS125_NATIVE_PASS" in data or b"OS125_NATIVE_FAIL" in data:
-                    break
-        finally:
-            timer.cancel()
-            if vm.poll() is None:
-                vm.terminate()
-        if not sent or NATIVE.encode() not in data or b"OS125_NATIVE_PASS" not in data:
-            raise SystemExit(f"native boot failed, see {log.name}")
-        print(f"native passed, see {log.name}")
+    # Leave the console available for independent commands after boot.
+    print(f"Wait for the root prompt in {out / 'serial.log'}", flush=True)
+    console = out / "console.in"
+    os.mkfifo(console, 0o600)
+    try:
+        with console.open("r+b", buffering=0) as uart, (out / "serial.log").open("xb") as log:
+            subprocess.run(cmd, cwd=out, stdin=uart, stdout=log, check=True, timeout=300)
+    finally:
+        console.unlink()
 
 
 if __name__ == "__main__":
