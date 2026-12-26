@@ -30,6 +30,7 @@ pub mod acs_discovery;
 pub mod acs_fileshare;
 pub mod acs_screenshot;
 pub mod acs_settings;
+pub mod acs_stickers;
 pub mod acs_syslog;
 mod entry_migration;
 mod health;
@@ -155,6 +156,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-ape-sample-bench") {
         acs_ape_sample::run_ape_sample_bench_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-135 (ACS-09): Stickers, offline emoji, phrase association & ACS-06 shared media CLI
+    if args.iter().any(|a| a == "--acs-stickers-op") {
+        acs_stickers::run_stickers_op_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-stickers-verify") {
+        acs_stickers::run_stickers_verify_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 

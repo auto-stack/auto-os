@@ -468,6 +468,8 @@ fn detect_extension_and_mime(path: &Path) -> (String, String) {
         "txt" => "text/plain",
         "html" | "htm" => "text/html",
         "png" => "image/png",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
         "jpg" | "jpeg" => "image/jpeg",
         "svg" => "image/svg+xml",
         "json" => "application/json",
