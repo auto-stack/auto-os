@@ -3,11 +3,11 @@
 //
 // 形态：Ctrl+Tab 召唤的窗口切换器——MRU 序窗口面板（lucide 图标 + 标题，
 // 472 debt「标题展示归 switcher」在此收口），键盘流选中确认聚焦。
-// 键位分层（478 T1 施工图 §2）：本 App 自 bind 裸 Tab/←→/Enter/Esc 管选中；
-// 宿主 Ctrl+Tab 走事件投递（可见时 .Advance 直投推进，否则召唤）——两路不打架。
+// 宿主负责 Ctrl+Tab 召唤与按键事件，下行 RebuildMru 只在打开时重建。
+// 切换器仅改变预选，确认时才发 focus 让宿主核验窗口身份。
 //
 // 接缝（协议 v1.1，schema/projection-protocol-v1.md）：
-//   出：`__desktop_cmd`（`focus\t<wid>` 确认记录；宿主读+清）
+//   出：`__desktop_cmd`（`focus\t<wid>` 确认或 `switcher_toggle` 外点取消；宿主读+清）
 //   入：召唤时快照注入——`mru_wids`/`mru_titles`/`mru_icons`/`mru_thumbs`(497 快照
 //       就绪标记 "1"/""，平行列表)平行字符串列表
 //       （B12：宿主注入 Obj 数组的 handler 字段读失效，launcher apps_* 同型；
@@ -18,7 +18,7 @@
 widget Switcher {
     // PLAN-014 W-02：SendCmd 总线写单点（追加语义，同 shell.at）。
     // PLAN-014 W-10：HoverSel 行悬停跟随选中（int 下标直传）。
-    msg { Init, RebuildMru, Advance, Back, Pick, Focus(str), Escape, SendCmd(str), HoverSel(int) }
+    msg { Init, RebuildMru, Advance, Back, Pick, Focus(str), Escape, Dismiss, KeepOpen, SendCmd(str), HoverSel(int) }
 
     model {
         // ---- 接缝状态（desktop 宿主注入）----
@@ -31,8 +31,7 @@ widget Switcher {
         var mru_wids = []
         var mru_titles = []
         var mru_icons = []
-        // Plan 497：快照就绪标记（"1"/""；合同面——行缩略由
-        // window_thumbnail 渲染臂自决 fallback，本列表供测试/后续增强分支）。
+        // 有快照时显示窗口缩略图，否则使用与任务栏一致的应用图标。
         var mru_thumbs = []
 
         // ---- 面板状态（handler 自建 rows；view 消费 + handler 下标读安全）----
@@ -43,64 +42,55 @@ widget Switcher {
 
     view {
         if .visible == "1" {
-            // ---- 打开态：全屏暗底 + 居中卡片（launcher palette 同级视觉；
-            // Plan 503：语义 scrim bg-background/60 + 卡片 glass 三件套）----
-            col {
-                style: "w-full h-full bg-background/60 flex flex-col items-center"
-                spacer { style: "h-40 w-full" }
+            // 遮罩、卡片、窗口行从外到内登记，最内层命中优先。
+            mouse-area (onclick: .Dismiss, style: "w-screen h-screen") {
                 col {
-                    style: "w-full max-w-lg bg-card/80 border rounded-2xl shadow-xl overflow-hidden"
+                    style: "w-full h-full flex flex-col items-center"
+                    spacer { style: "h-20 w-full" }
+                    mouse-area (onclick: .KeepOpen, style: "w-96") {
+                        col {
+                            style: "w-full max-w-lg bg-card border rounded-2xl shadow-xl overflow-hidden"
 
-                    // 标题行
-                    row {
-                        style: "flex items-center gap-2 px-4 py-3 border-b"
-                        text "Switch Window" { style: "text-foreground text-sm" }
-                        text "MRU" { style: "ml-auto text-xs text-muted-foreground" }
-                    }
-
-                    // 窗口列表（MRU 序；空态）
-                    col {
-                        style: "w-full"
-                        if .nres == 0 {
+                            row {
+                                style: "items-center gap-3 px-4 py-3 bg-card rounded-xl"
+                                text "切换窗口" { style: "text-foreground text-base font-medium" }
+                                text "当前桌面 · 最近使用" { style: "text-muted-foreground text-xs" }
+                            }
                             col {
-                                style: "flex flex-col items-center py-8"
-                                text "No windows" { style: "text-muted-foreground text-sm" }
+                                style: "w-full gap-1 px-2"
+                                if .nres == 0 {
+                                    text "当前桌面没有打开的窗口" { style: "text-muted-foreground text-sm py-6" }
+                                }
+                                // 编译面由 mouse-area 登记整行命中，点击与 Enter 使用相同的窗口标识。
+                                for r in .rows {
+                                    mouse-area (onclick: .Focus(r.wid), onmouseenter: .HoverSel(r.i)) {
+                                        row {
+                                            style: if .sel == r.key {
+                                                "w-full gap-3 px-4 py-2 rounded-lg bg-muted border border-primary cursor-pointer"
+                                            } else {
+                                                "w-full gap-3 px-4 py-2 rounded-lg hover:bg-primary/10 cursor-pointer"
+                                            }
+                                            if r.thumb == "1" {
+                                                window_thumbnail (wid: r.wid, fallback_icon: "app-window") { style: "w-16 h-10 rounded" }
+                                            } else {
+                                                icon (name: r.icon) { style: "w-10 h-10" }
+                                            }
+                                            text r.title { style: "text-foreground text-sm font-medium truncate mt-2" }
+                                            spacer { style: "flex-1" }
+                                        }
+                                    }
+                                }
                             }
-                        }
-                        // Plan 497 G5：行缩略升级——window_thumbnail
-                        // （命中=真缩略；miss=渲染臂 fallback
-                        // icon + 异步抓取，下帧升级；fallback_icon
-                        // =既有 icon 兼容）。
-                        for r in .rows {
-                            if .sel == r.i {
-                                row {
-                                    onclick: .Focus(r.wid)
-                                    onmouseenter: .HoverSel(r.i)
-                                    style: "flex items-center gap-3 px-4 py-2 bg-primary/15 cursor-pointer"
-                                    window_thumbnail (wid: r.wid, fallback_icon: r.icon) { style: "w-24 h-14 border rounded" }
-                                    text r.title { style: "text-primary text-sm font-medium" }
-                                }
-                            } else {
-                                row {
-                                    onclick: .Focus(r.wid)
-                                    onmouseenter: .HoverSel(r.i)
-                                    style: "flex items-center gap-3 px-4 py-2 hover:bg-primary/10 cursor-pointer"
-                                    window_thumbnail (wid: r.wid, fallback_icon: r.icon) { style: "w-24 h-14 border rounded" }
-                                    text r.title { style: "text-foreground text-sm" }
-                                }
+                            row {
+                                style: "items-center gap-4 px-4 py-3 bg-card rounded-xl"
+                                text "Tab / ← → 选择" { style: "text-xs text-muted-foreground" }
+                                text "Enter 切换" { style: "text-xs text-muted-foreground" }
+                                text "Esc 取消" { style: "text-xs text-muted-foreground" }
                             }
                         }
                     }
-
-                    // 底部提示行
-                    row {
-                        style: "flex items-center gap-4 px-4 py-2 border-t"
-                        text "Tab/←→ select" { style: "text-xs text-muted-foreground" }
-                        text "Enter focus" { style: "text-xs text-muted-foreground" }
-                        text "Esc cancel" { style: "text-xs text-muted-foreground" }
-                    }
+                    spacer { style: "h-20 w-full" }
                 }
-                spacer { style: "h-40 w-full" }
             }
         } else {
             // ---- 隐藏态：透明空层（不挡桌面点击；装配层仅 visible 时推层）----
@@ -138,7 +128,7 @@ widget Switcher {
             .sel = 0
             var idx int = 0
             while idx < .mru_wids.len() {
-                var row = { i: idx, wid: .mru_wids[idx], title: .mru_titles[idx], icon: .mru_icons[idx], thumb: .mru_thumbs[idx] }
+                var row = { i: idx, key: "" + idx, wid: .mru_wids[idx], title: .mru_titles[idx], icon: .mru_icons[idx], thumb: .mru_thumbs[idx] }
                 .rows.push(row)
                 idx = idx + 1
             }
@@ -204,6 +194,17 @@ widget Switcher {
                 .__desktop_cmd = .__desktop_cmd + "\n"
             }
             .__desktop_cmd = .__desktop_cmd + rec
+        }
+
+        // 卡片空白吞掉点击，不重置键盘预选或重建 MRU。
+        .KeepOpen -> { .visible = "1" }
+
+        // 外点由子面发起，通知宿主解除输入拦截。Esc 由宿主发起，无需回送。
+        .Dismiss -> {
+            if .visible == "1" {
+                .SendCmd("switcher_toggle")
+                .Escape()
+            }
         }
 
         // Esc 取消：自隐不聚焦。

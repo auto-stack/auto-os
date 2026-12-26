@@ -68,12 +68,11 @@ widget NotificationCenter {
             // （真实链验证机制——mt-auto/填充条/col-reverse 在真实 Stack
             // 子层不可依赖，复验三连贴顶 0 实证）。卡片守卫 = 内层
             // mouse-area 幂等动作（卡片本体内点不关闭）。----
-            mouse-area (onclick: .Close) {
-                style: "w-full h-full"
+            mouse-area (onclick: .Close, style: "w-screen h-screen") {
                 col {
-                    style: "w-full h-full justify-start"
+                    style: "w-full h-full items-center"
                     row {
-                        style: "w-full justify-end"
+                        style: "w-80"
                         // PLAN-010 N6d：卡片守卫——onclick 幂等动作
                         // （RebuildNotes 纯重算）吞掉卡片本体内点。
                         mouse-area (onclick: .RebuildNotes, style: "w-80 pt-3 pr-3") {
@@ -100,13 +99,13 @@ widget NotificationCenter {
                                 // max-h + overflow-y-auto（028-launcher T38
                                 // 先例）——条目多时列表滚动，卡片恒为紧凑卡。
                                 col {
-                                    style: "w-full max-h-[${.__panel_max_h}px] overflow-y-auto"
+                                    style: if .nrows == 0 { "w-full" } else { "w-full max-h-[${.__panel_max_h}px] overflow-y-auto" }
                                     if .nrows == 0 {
                                         col {
                                             // PLAN-013 W3：补 w-full——容器无宽则收缩
                                             // 到内容宽，items-center 居中退化无效
                                             // （用户实机截图：文案贴左）。
-                                            style: "w-full flex flex-col items-center py-8"
+                                            style: "w-full flex flex-col items-center py-5 bg-card rounded-xl"
                                             text "暂无通知" { style: "text-muted-foreground text-sm" }
                                         }
                                     }
@@ -213,18 +212,13 @@ widget NotificationCenter {
         }
 
         // Esc 关闭：自隐（未读已在打开时清零，关闭不加未读——visible 门控）。
-        .Escape -> {
-            if .visible == "1" {
-                .visible = "0"
-            }
-        }
+        .Escape -> { .Close() }
 
-        // PLAN-012 W2：× / scrim 外点关闭——与 Esc 同一自隐臂语义
-        // （不加未读、不动历史；宿主 notification_visible 直读 visible，
-        // __wm_notes_visible 投影随动 → 铃铛高亮同步回落）。
+        // UX-01：独立编译面不能直接写宿主可见性。关闭时回传一次，释放输入。
         .Close -> {
             if .visible == "1" {
                 .visible = "0"
+                .SendCmd("notes_close")
             }
         }
     }

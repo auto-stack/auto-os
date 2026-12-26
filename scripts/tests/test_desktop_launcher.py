@@ -53,7 +53,7 @@ FIXTURE = r'''
 import json, os, sys
 from pathlib import Path
 kind=sys.argv[1]
-record={'kind':kind,'rqhost':os.environ.get('AUTO_DESKTOP_RQHOST'),'cwd':os.getcwd(),'args':sys.argv[2:],'tool':os.environ.get('AUTO_UI_TOOL_BIN'),'cli':os.environ.get('AUTO_BIN'),'os':os.environ.get('AUTO_OS_ROOT'),'mpv':os.environ.get('AUTO_MPV_LIB'),'extra':os.environ.get('AUTO_DESKTOP_APPS_EXTRA')}
+record={'kind':kind,'shared':os.environ.get('AUTO_DESKTOP_SHARED_WINDOWS'),'rqhost':os.environ.get('AUTO_DESKTOP_RQHOST'),'cwd':os.getcwd(),'args':sys.argv[2:],'tool':os.environ.get('AUTO_UI_TOOL_BIN'),'cli':os.environ.get('AUTO_BIN'),'os':os.environ.get('AUTO_OS_ROOT'),'mpv':os.environ.get('AUTO_MPV_LIB'),'extra':os.environ.get('AUTO_DESKTOP_APPS_EXTRA')}
 with open(os.environ['TRACE'],'a',encoding='utf-8') as f:f.write(json.dumps(record,ensure_ascii=False)+'\n')
 if kind=='cargo':
     root,target=sys.argv[2:4];args=sys.argv[4:]
@@ -79,7 +79,7 @@ class DesktopLauncher(unittest.TestCase):
         self.trace=self.root/'trace.jsonl';self.fixture=self.root/'fixture.py';self.fixture.write_text(FIXTURE)
         self.ps=self.root/'harness.ps1';self.ps.write_text(PS_HARNESS);self.sh=self.root/'harness.sh';self.sh.write_text(BASH_HARNESS)
         self.env=os.environ.copy()
-        for k in ['AUTO_LANG_ROOT','AUTO_UI_ROOT','AUTO_MAN_ROOT','AUTO_DESKTOP_BUILD_ROOT','CARGO_TARGET_DIR','AUTO_DESKTOP_RQHOST']:self.env.pop(k,None)
+        for k in ['AUTO_LANG_ROOT','AUTO_UI_ROOT','AUTO_MAN_ROOT','AUTO_DESKTOP_BUILD_ROOT','CARGO_TARGET_DIR','AUTO_DESKTOP_RQHOST','AUTO_DESKTOP_SHARED_WINDOWS']:self.env.pop(k,None)
         self.env.update(DESKTOP_OS_ROOT=str(self.osroot),TRACE=str(self.trace),DESKTOP_FIXTURE=str(self.fixture),DESKTOP_PYTHON=sys.executable,AUTO_UI_TOOL_BIN='previous-tool',AUTO_BIN='previous-cli',AUTO_DESKTOP_APPS_EXTRA='previous-extra',AUTO_MPV_LIB='explicit-mpv',CARGO_TARGET_DIR='previous-target')
         self.suffix='.exe' if os.name=='nt' else ''
 
@@ -91,11 +91,11 @@ class DesktopLauncher(unittest.TestCase):
             command=[PWSH,'-NoProfile','-File',str(self.ps)]
         else:
             env['DESKTOP_SCRIPT']=str(SCRIPTS/'desktop.sh');command=[BASH,str(self.sh),options.get('Track','vue')]
-            mapping={'Fullscreen':'--fullscreen','DryRun':'--dry-run','LangRoot':'--lang-root','UiRoot':'--ui-root','ManRoot':'--man-root','BuildRoot':'--build-root','CandidateDir':'--candidate-dir'}
+            mapping={'SharedWindows':'--shared-windows','Fullscreen':'--fullscreen','DryRun':'--dry-run','LangRoot':'--lang-root','UiRoot':'--ui-root','ManRoot':'--man-root','BuildRoot':'--build-root','CandidateDir':'--candidate-dir'}
             for key,value in options.items():
                 if key=='Track':continue
                 command.append(mapping[key])
-                if key not in ('Fullscreen','DryRun'):command.append(str(value))
+                if key not in ('Fullscreen','DryRun','SharedWindows'):command.append(str(value))
         result=subprocess.run(command,env=env,capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=25)
         events=[json.loads(line) for line in self.trace.read_text(encoding='utf-8').splitlines()] if self.trace.exists() else []
         return result,events
@@ -168,6 +168,26 @@ class DesktopLauncher(unittest.TestCase):
                 self.assertEqual(Path(e[0]['cli']),bundle/('auto'+self.suffix))
                 self.assertEqual(e[0]['rqhost'], '0' if self.suffix == '.exe' else '1')
 
+    def test_bash_shared_windows_candidate_and_vue_conflict(self):
+        bundle = self.root / 'shared candidate'
+        self.artifacts(bundle)
+        options = dict(CandidateDir=str(bundle), SharedWindows=True)
+        for rqhost in ('0', '1'):
+            if rqhost == '1':
+                self.env['AUTO_DESKTOP_RQHOST'] = '1'
+            result, events = self.run_launcher('bash', Track='iced', **options)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual([event['kind'] for event in events], ['launch'])
+            launch = events[0]
+            self.assertEqual(Path(launch['args'][0]), bundle / ('ui-desktop' + self.suffix))
+            self.assertEqual(Path(launch['tool']), bundle / ('auto-ui-tool' + self.suffix))
+            self.assertEqual(Path(launch['cli']), bundle / ('auto' + self.suffix))
+            self.assertEqual((launch['shared'], launch['rqhost']), ('1', rqhost))
+        result, events = self.run_launcher('bash', Track='vue', **options)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn('--shared-windows requires iced', result.stderr)
+        self.assertEqual(events, [])
+
     def test_iced_respects_explicit_rqhost(self):
         bundle = self.root/'candidate'
         self.artifacts(bundle)
@@ -212,6 +232,8 @@ class DesktopLauncher(unittest.TestCase):
             base=[PWSH,'-NoProfile','-File',str(SCRIPTS/'desktop.ps1'),'-Track','iced'] if engine=='ps' else [BASH,str(SCRIPTS/'desktop.sh'),'iced']
             for dry in (True,False):
                 with self.subTest(engine=engine,dry=dry):
+                    if engine == 'ps' and not PWSH:
+                        self.skipTest('pwsh unavailable')
                     command=base+(['-DryRun'] if engine=='ps' and dry else ['--dry-run'] if dry else [])
                     r=subprocess.run(command,env=env,capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=15)
                     self.assertEqual(r.returncode,0 if dry else 23,r.stdout+r.stderr)
