@@ -708,7 +708,29 @@ class TestInstalledLaunch(unittest.TestCase):
                     self.assertEqual(menu.returncode, 0, menu.stdout + menu.stderr)
                     self.assertIn(f"--launch-installed acs-studio --render-mode {mode}", menu.stdout)
 
-            # 2. Tampering ELF bytes or requesting unsupported mode is rejected before spawn
+            # 2. Unsupported render mode is rejected before spawn
+            bad_mode = subprocess.run(
+                [
+                    str(desktop),
+                    "--launch-installed",
+                    "acs-studio",
+                    "--render-mode",
+                    "unknown",
+                    "--packages-root",
+                    str(pkg_roots),
+                    "--release-manifest",
+                    str(rel_path),
+                    "--verify-only",
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            self.assertNotEqual(bad_mode.returncode, 0)
+            self.assertIn("unsupported render_mode", bad_mode.stderr + bad_mode.stdout)
+
+            # 3. Tampering ELF bytes is rejected before spawn
             (pkg_dir / "bin" / "autonix-acs-studio").write_bytes(make_minimal_x86_64_elf() + b"\x00")
             bad_elf = subprocess.run(
                 [
@@ -812,6 +834,9 @@ class TestInstalledLaunch(unittest.TestCase):
             self.assertEqual(st_nav["st_catalog_status"], "ok")
             self.assertEqual(st_nav["st_catalog_version"], "0.6.0-rc1")
             self.assertEqual(st_nav["st_total_count"], 11)
+            self.assertEqual(st_nav["st_selected_key"], "notes")
+            self.assertEqual(st_nav["st_last_req_seq"], 3)
+            self.assertEqual(st_nav["st_nav_notice"], "Duplicate request ignored (seq=2)")
             self.assertEqual(st_nav["st_active_view"], "gallery")
             self.assertIn("unknown-capability-rc", st_nav["st_unknown_key_banner"])
             self.assertIs(st_nav["st_draft_dirty"], True)
@@ -923,34 +948,39 @@ class TestInstalledLaunch(unittest.TestCase):
             user_data.mkdir(parents=True)
             draft_file = user_data / "rc-mixed-draft.json"
 
-            # Spin up an isolated local loopback HTTP server serving a throttled 128KB payload
+            # Spin up an isolated local loopback HTTP server with barrier events so the
+            # independent download stays genuinely in-flight across BOTH Studio closes.
             payload = (b"ACS-RC-INDEPENDENT-DOWNLOAD-PAYLOAD-0123456789ABCDEF" * 2560)
             expected_dl_sha = hashlib.sha256(payload).hexdigest()
             dl_out = td / "independent-download.bin"
+            dl_started = threading.Event()
+            allow_finish = threading.Event()
 
-            class SlowHandler(http.server.BaseHTTPRequestHandler):
+            class BarrierDownloadHandler(http.server.BaseHTTPRequestHandler):
                 def do_GET(self):
                     self.send_response(200)
                     self.send_header("Content-Length", str(len(payload)))
                     self.end_headers()
-                    chunk = 16384
-                    for off in range(0, len(payload), chunk):
-                        self.wfile.write(payload[off : off + chunk])
-                        self.wfile.flush()
-                        time.sleep(0.06)
+                    split_at = 16384
+                    self.wfile.write(payload[:split_at])
+                    self.wfile.flush()
+                    dl_started.set()
+                    allow_finish.wait(timeout=9.0)
+                    self.wfile.write(payload[split_at:])
+                    self.wfile.flush()
 
                 def log_message(self, fmt, *args):
                     pass
 
-            httpd = socketserver.TCPServer(("127.0.0.1", 0), SlowHandler)
+            httpd = socketserver.TCPServer(("127.0.0.1", 0), BarrierDownloadHandler)
             port = httpd.server_address[1]
             srv_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
             srv_thread.start()
 
-            # Start independent download worker in a separate session before launching & closing Studio
+            # Start independent download worker in a separate session before launching Studio
             dl_worker_code = (
                 "import urllib.request, pathlib, sys; "
-                "data = urllib.request.urlopen(sys.argv[1], timeout=10).read(); "
+                "data = urllib.request.urlopen(sys.argv[1], timeout=12).read(); "
                 "pathlib.Path(sys.argv[2]).write_bytes(data)"
             )
             dl_proc = subprocess.Popen(
@@ -961,7 +991,13 @@ class TestInstalledLaunch(unittest.TestCase):
             )
 
             try:
-                # Session 1: Export mixed draft from read-only installed Studio and close Studio mid-download
+                self.assertTrue(
+                    dl_started.wait(timeout=5.0),
+                    "independent download did not start streaming before Studio launch",
+                )
+                self.assertIsNone(dl_proc.poll(), "download must be active before Studio opens")
+
+                # Session 1: Export mixed draft from read-only installed Studio and close Studio
                 ev_exp = wl.run_studio(
                     app_root=bundle,
                     script=(
@@ -978,8 +1014,12 @@ class TestInstalledLaunch(unittest.TestCase):
                 exported = json.loads(draft_file.read_text(encoding="utf-8"))
                 self.assertEqual(exported["schema"], "acs.studio.draft/1")
                 self.assertEqual(exported["draft_kind"], "mixed")
+                self.assertIsNone(
+                    dl_proc.poll(),
+                    "independent download must still be running after Studio Session 1 closed",
+                )
 
-                # Session 2: Restart installed Studio, import draft, verify zero auto-execution
+                # Session 2: Restart installed Studio, import draft, close Studio again
                 ev_imp = wl.run_studio(
                     app_root=bundle,
                     script=f"2:send:0:HandleTab:bricks,3:send:0:HandleDraftImport:{draft_file}",
@@ -990,13 +1030,19 @@ class TestInstalledLaunch(unittest.TestCase):
                 self.assertEqual(st_imp["st_draft_status"], "imported")
                 self.assertEqual(st_imp["st_brick_layout_order"], "inst-1@toolbar")
                 self.assertEqual(st_imp["st_sim_run_count"], 0)
+                self.assertIsNone(
+                    dl_proc.poll(),
+                    "independent download must still be running after Studio Session 2 closed",
+                )
 
-                # Wait for independent download worker to complete after Studio closed twice
-                out, err = dl_proc.communicate(timeout=8)
+                # Release the remaining payload chunks after both Studio sessions exited
+                allow_finish.set()
+                out, err = dl_proc.communicate(timeout=5)
                 self.assertEqual(dl_proc.returncode, 0, f"independent download failed: {err}")
                 self.assertTrue(dl_out.is_file())
                 self.assertEqual(sha256_file(dl_out), expected_dl_sha)
             finally:
+                allow_finish.set()
                 if dl_proc.poll() is None:
                     dl_proc.kill()
                 httpd.shutdown()
@@ -1330,23 +1376,21 @@ class TestRecovery(unittest.TestCase):
             draft_bytes_before = user_draft.read_bytes()
             draft_sha_before = hashlib.sha256(draft_bytes_before).hexdigest()
 
-            # 3. Rollback active generation pointer to v0.5.0 (pre-Studio set restored, draft untouched + notice)
-            active_state = {
-                "active_generation": "v0.5.0",
-                "apps": json.loads((v05_root / "apps-set.json").read_text(encoding="utf-8"))["apps"],
-                "catalog_sha256": sha256_file(v05_root / "acs-catalog.public.json"),
-                "preserved_user_files": [str(user_draft.name)],
-                "compatibility_notice": "Rolled back to v0.5.0 (acs-studio absent); user v0.6 draft preserved read-only.",
-            }
-            (env_root / "active.json").write_text(json.dumps(active_state, indent=2), encoding="utf-8")
-
-            self.assertNotIn("acs-studio", active_state["apps"])
-            self.assertEqual(active_state["apps"], v05_apps)
-            self.assertEqual(active_state["catalog_sha256"], sha256_file(V05_SNAPSHOT))
+            # 3. Rollback: actually uninstall/remove the v0.6.0-rc1 generation (including acs-studio),
+            # restore pre-Studio v0.5.0 catalog & legacy links, and prove user draft survives byte-for-byte.
+            chmod_tree_writable(v06_root)
+            shutil.rmtree(v06_root)
+            self.assertFalse(v06_root.exists(), "v0.6.0-rc1 generation must be removed on rollback")
+            self.assertFalse((v06_root / "apps" / "acs-studio").exists())
+            self.assertTrue(user_draft.is_file(), "user draft must survive rollback")
             self.assertEqual(user_draft.read_bytes(), draft_bytes_before)
             self.assertEqual(sha256_file(user_draft), draft_sha_before)
-            self.assertIn("preserved", active_state["compatibility_notice"])
 
+            restored_apps = json.loads((v05_root / "apps-set.json").read_text(encoding="utf-8"))["apps"]
+            self.assertEqual(restored_apps, v05_apps)
+            self.assertNotIn("acs-studio", restored_apps)
+
+            # Verify rolled-back v0.5.0 catalog via ui-desktop --acs-eval-status
             rep_v05_post = run_eval_status(
                 v05_root / "acs-catalog.public.json",
                 base_overlay,
@@ -1363,6 +1407,62 @@ class TestRecovery(unittest.TestCase):
             )
             self.assertEqual(rep_v05_post["catalog_version"], "0.5.0")
             self.assertEqual(rep_v05_post["total"], 8)
+
+            # Verify post-rollback routing & legacy links via ui-desktop --acs-route-replay:
+            # acs-studio receiver is absent -> Settings fallback; legacy launch/1 still works!
+            desktop = resolve_ui_desktop()
+            rb_req = {
+                "registered_receivers": [],
+                "registered_legacy_apps": restored_apps,
+                "requests": [
+                    {
+                        "protocol": "acs-route/1",
+                        "req_seq": 1,
+                        "target_app": "acs-studio",
+                        "capability_key": "downloads",
+                        "view_tab": "detail",
+                        "source": "settings",
+                    },
+                    {
+                        "protocol": "launch/1",
+                        "req_seq": 0,
+                        "target_app": "011-calculator",
+                        "capability_key": "",
+                        "view_tab": "",
+                        "source": "legacy-launcher",
+                    },
+                ],
+            }
+            req_p = td / "rollback-route-req.json"
+            log_p = td / "rollback-route-log.jsonl"
+            req_p.write_text(json.dumps(rb_req), encoding="utf-8")
+            rb_proc = subprocess.run(
+                [
+                    str(desktop),
+                    "--acs-route-replay",
+                    "--catalog",
+                    str(v05_root / "acs-catalog.public.json"),
+                    "--requests",
+                    str(req_p),
+                    "--receiver-bin",
+                    sys.executable,
+                    "--receiver-script",
+                    str(RECEIVER_SCRIPT),
+                    "--receiver-log",
+                    str(log_p),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            self.assertEqual(rb_proc.returncode, 0, rb_proc.stderr + rb_proc.stdout)
+            rb_decs = json.loads(rb_proc.stdout)["decisions"]
+            self.assertEqual(
+                [d["outcome"] for d in rb_decs],
+                ["receiver_missing_settings_fallback", "legacy_launch"],
+            )
+            self.assertEqual(rb_decs[0]["effective_view"], "settings_explanation")
+            self.assertTrue(all(d["business_actions"] == 0 for d in rb_decs))
         finally:
             chmod_tree_writable(td)
             shutil.rmtree(td, ignore_errors=True)

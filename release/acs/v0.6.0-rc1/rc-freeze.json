@@ -99,7 +99,7 @@
       "target_arch": "arm64",
       "host": "ace-desktop",
       "signoff_status": "verified_local_ace_and_vue",
-      "notes": "Native Spark Linux ARM64 ACE runtime, os-desktop CLI (acs-eval-status / acs-route-replay / linux_pkg pre-spawn gate), and Vue codegen verified."
+      "notes": "Native Spark Linux ARM64 ACE runtime and os-desktop CLI (acs-eval-status / acs-route-replay / linux_pkg pre-spawn gate) verified in PLAN-116; Vue codegen parity verified upstream on auto-acs-studio@adf35b22e8."
     },
     {
       "id": "windows-amd64",
