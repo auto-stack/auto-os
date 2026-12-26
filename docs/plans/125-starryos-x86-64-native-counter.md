@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-01
 plan_id: PLAN-125
-status: executing
+status: execution_done
 feature_name: starryos-x86-64-native-counter
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 0
+current_step: 5
 total_steps: 7
 ---
 
@@ -71,7 +71,7 @@ Linux 构建环境、x86_64 QEMU 全系统模拟、UEFI/OVMF、VirtIO GPU 与输
 
 ## 6. 测试设计
 
-以下为实施期入口，均待在本计划的目标环境执行。工作负责人保存每条命令、版本、退出码和原始结果。复审人在同一实施树重放。
+以下为实施期入口。实测命令、版本、退出码与证据见 §9 和[执行报告](../reports/plan-125.md)。复审人在同一实施树重放。
 
 **准备固定输入。** 从 AutoLang 根运行，`OUT` 是新建的绝对输出目录，Linux 构建机将 `ACE_LINUX_ELF_LINKER` 指向可执行的 GNU 风格 `ld.lld` 绝对路径。只取生成的 ELF 作为原生用例。
 
@@ -126,15 +126,20 @@ export AUTO_OS_RQHOST_LAUNCHER="$R/libexec/autoos/tools-checked-av/bin/auto-ui-t
 
 实施阶段在复核后的 AutoOS main 建 `D:/autostack/.wt/os-125/auto-os`，分支 `plan-125-dev`。主检出维护计划，实施和独立复审顺序使用同一专树。TGOSKits 使用独立检出。依赖按环境变量、兄弟检出、主检出解析，禁止链接。任务按下列编号记录依赖与证据。
 
-- [ ] T-01 work · 核对 §4、§6 输入及 [D06 校验脚本](../../scripts/check_d06_candidate.py)，新增 `experiments/starryos/README.md`，记录 Aunix 对照与上游基线，验 V-01 / AC-01。
-- [ ] T-02 work · 接 T-01，在 `experiments/starryos/` 新增制品检查与来宾原生程序脚本，交付原始双流与退出码，验 V-02 / AC-02。
-- [ ] T-03 work · 接 T-02，新增 `experiments/starryos/autoos-counter/` 的构建、QEMU 配置、预装和来宾脚本。按 §5 装载同批制品、重放原生程序并加入最小 IPC 用例，验 V-02、V-03 / AC-02、AC-03。
-- [ ] T-04 work · 接 T-03，补齐案例中的 Weston、两模式启动与输入记录。按 [linux_pkg.rs](../../host/desktop/src/linux_pkg.rs) 的 `resolve_and_verify`、`ensure_session_rqhost` 核对路径，验 V-04、V-05 / AC-04。
-- [ ] T-05 work · 接 T-04，新增 `experiments/starryos/check_results.py` 和 `docs/reports/plan-125.md`。冷启重放并记录证据目录与摘要，验 V-06 / AC-05，汇总全部 AC。
+- [x] T-01 work · 核对 §4、§6 输入及 [D06 校验脚本](../../scripts/check_d06_candidate.py)，新增 `experiments/starryos/README.md`，记录 Aunix 对照与上游基线，验 V-01 / AC-01。
+- [x] T-02 work · 接 T-01，在 `experiments/starryos/` 新增制品检查与来宾原生程序脚本，交付原始双流与退出码，验 V-02 / AC-02。
+- [x] T-03 work · 接 T-02，新增 `experiments/starryos/autoos-counter/` 的构建、QEMU 配置、预装和来宾脚本。按 §5 装载同批制品、重放原生程序并加入最小 IPC 用例，验 V-02、V-03 / AC-02、AC-03。
+- [x] T-04 work · 接 T-03，补齐案例中的 Weston、两模式启动与输入记录。按 [linux_pkg.rs](../../host/desktop/src/linux_pkg.rs) 的 `resolve_and_verify`、`ensure_session_rqhost` 核对路径，验 V-04、V-05 / AC-04。
+- [x] T-05 work · 接 T-04，新增 `experiments/starryos/check_results.py` 和 `docs/reports/plan-125.md`。冷启重放并记录证据目录与摘要，验 V-06 / AC-05，汇总全部 AC。
 - [ ] T-06 review · 接 T-05，独立复验同一提交的 V-01～V-06，核对原始日志、真实点击画面与进程回收，写入 `docs/reviews/plan-125.md`。
 - [ ] T-07 merge · 接复审通过的提交，执行本仓子模块健康检查，复核 AC-01～AC-05、规范增量与债务，按实际结果更新路线、归档和反链。
 
 ## 9. 复审记录
+
+- 2026-12-26 · `stage: work` · r1 · `outcome: pass` · `next: review`。T-01～T-05、V-01～V-06、AC-01～AC-05 实施侧通过。专树 `D:/autostack/.wt/os-125/auto-os`，`plan-125-dev`，基面 `117a1b1`，输入和探针 `e2b510b`，装配 `c7c5bd4`，终版代码 `cdccbc8`，报告及台账 `c4a25a95ea2b1afa0cb15b5fe37cc769b18ede49`。主检出只更新 Plan。未合入或发布。专树中的 `docs/reports/plan-125.md`、`experiments/starryos/README.md` 和 `docs/plans/DEBTS.md#starryos-qemu-125` 供 T-06 复审。
+  - TGOSKits `79fe50912188a2067acfe85d2a0b1c706cb39c96`，AutoLang `4e0745ae68`，发行仓 `936e5b7` 的 D06 r05，AutoUI `6b3cde565` 仅供接口核对。Windows dev 构建原生 ELF 348.4979496 秒。Aunix Live 和 StarryOS 来宾使用同七件输入。上游 Rust、glibc、Wayland 分别 1003.952、119.263、971.936 秒，全部退出 0。glibc 默认软件模拟超时，KVM 重试通过。
+  - x86_64 QEMU/KVM、q35、Weston DRM/pixman。原生程序 14 字节、无 stderr、退出 0。独立和 RQ 两模式均完成 0→1→2→复位 0、关闭、重开 0。自动宿主通过子进程托管收取真实退出状态，显式宿主 SIGTERM 后客户端报告 HostLost，均无残留。保留旧机型缺表、首帧时序和无托管回收差异，未修改公共接口或内核。
+  - 证据 `D:/autostack/plan-artifacts/plan-125/` 下 `aunix/`、`control/` 和 `starry/{a7,a8}/`。两次冷启集成总计分别 102.179、65.594 秒，逐窗工具最长 2.640 秒。最终 12 项单测 0.083 秒，含启动及发现 0.3818805 秒。两轮取证检查及 9 个反例分别 0.375、0.260 秒。早期失败与定位见报告。T-06 独立复验、T-07 合入统一回归、子模块健康、路线更新与归档仍待处理。
 
 - 2026-12-26 · `stage: work` · r1 启动。专树 `D:/autostack/.wt/os-125/auto-os`，分支 `plan-125-dev`，基面 `117a1b1`。证据目录 `D:/autostack/plan-artifacts/plan-125/`，Linux 构建和来宾镜像在 WSL Ubuntu-22.04 的 `/home/visus/plan-125/`。主检出保留无关工作。
 
@@ -142,4 +147,4 @@ export AUTO_OS_RQHOST_LAUNCHER="$R/libexec/autoos/tools-checked-av/bin/auto-ui-t
 
 ## 10. 待澄清事项
 
-当前无产品决策待定。T-01 由装配负责人确认执行机、工具和原始制品，T-03 核实运行库版本和可用的图形后端。若依赖缺失，先在隔离镜像补齐并重放。若需要变更公共接口或更换冻结载荷，记录首败与影响范围，再按对应仓流程修订。
+当前无产品决策待定。执行机、工具、运行库、图形后端和已知限制已记录在实施报告中。若后续需要变更公共接口或更换冻结载荷，按对应仓流程另行修订。
