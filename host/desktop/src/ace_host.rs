@@ -18,7 +18,8 @@
 //! ui-desktop --ace-stamp-candidate [dir]      写候选身份清单（构建后调用）
 //! ui-desktop --ace-launch <id[,id]> [探针选项] 真实桌面开机启动 ACE App
 //!   --rq-bundle <dir>         预装 ui980 和发布版 Rust 后端，缺失或过期时拒绝启动
-//!   --native-windows          Windows 原生窗口对照，默认共用桌面输出
+//!   --native-windows          原生窗（Linux 默认）
+//!   --shared-windows          共用桌面输出（Windows 默认，Linux 显式开启）
 //!   --ace-engine <ace|a2r|ac>  显式选择 ACE 引擎车道（覆盖 AUTO_OS_ACE_ENGINE；缺省 ace）
 //!   --ace-probe-activate <id>  收编后再次请求启动该 App（稳定 ID 单实例聚焦取证）
 //!   --ace-probe-close <id>     收编后关闭该 App（关闭回收取证）
@@ -79,12 +80,22 @@ pub fn resolve_engine(cli_override: Option<&str>) -> Result<String, String> {
     }
 }
 
-fn blake3_file(path: &Path) -> Result<String, String> {
+fn verify_binary(path: &Path, expected: &str, manifest: &Path) -> Result<(), String> {
     let mut hasher = blake3::Hasher::new();
     std::fs::File::open(path)
         .and_then(|file| hasher.update_reader(file))
-        .map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(hasher.finalize().to_hex().to_string())
+        .map_err(|e| format!("候选二进制不可读 {}: {e}", path.display()))?;
+    let actual = hasher.finalize().to_hex();
+    if actual.as_str() != expected {
+        return Err(format!(
+            "`{}` 身份失配：blake3 期望 {:.16} 实得 {:.16}（清单 {}；非同版候选，拒绝启动；不回退旧 VM）",
+            path.display(),
+            expected,
+            actual.as_str(),
+            manifest.display()
+        ));
+    }
+    Ok(())
 }
 
 fn exe_dir() -> Result<PathBuf, String> {
@@ -178,8 +189,15 @@ impl AceHost {
     }
 
     /// 装载候选：校验引擎车道、定位工具二进制、读身份清单、取工具指纹。
-    /// **不在启动时预先比对文件**——比对放在每次启动前（清单写就后二进制被替换即拒）。
+    /// 每次 App 启动前仍比对实际工具，拒绝候选装载后被替换的文件。
     pub fn load_with_engine(cli_engine: Option<&str>) -> Result<Self, String> {
+        Self::load_candidate(cli_engine, None)
+    }
+
+    fn load_candidate(
+        cli_engine: Option<&str>,
+        shared_desktop: Option<&Path>,
+    ) -> Result<Self, String> {
         let engine = resolve_engine(cli_engine)?;
         let tool = tool_path()?;
         let manifest = match std::env::var_os("AUTO_OS_ACE_CANDIDATE_MANIFEST") {
@@ -210,12 +228,26 @@ impl AceHost {
                 )
             })?
             .to_string();
-        Ok(Self {
+        let mut host = Self {
             tool,
             tool_digest,
             manifest,
             engine,
-        })
+        };
+        if let Some(desktop) = shared_desktop {
+            // 编译 Shell 由 AutoUI 单独孵化。沿用这次读取的同一份清单，
+            // 以实际宿主路径及 Shell 即将执行的工具为准，避免只验同名副本。
+            let expected = value["artifacts"][HOST_BIN_NAME]
+                .as_str()
+                .ok_or_else(|| format!("候选身份清单未登记 {HOST_BIN_NAME}"))?;
+            host.tool = std::path::absolute(&host.tool).map_err(|e| format!("{TOOL_ENV}: {e}"))?;
+            if host.tool.to_str().is_none_or(|p| p.trim() != p) {
+                return Err(format!("{TOOL_ENV} 不是有效的 Shell 工具路径"));
+            }
+            verify_binary(&host.tool, &host.tool_digest, &host.manifest)?;
+            verify_binary(desktop, expected, &host.manifest)?;
+        }
+        Ok(host)
     }
 
     fn command(&self, launch: &Launch) -> Result<std::process::Command, String> {
@@ -233,16 +265,7 @@ impl AceHost {
                 ACE_ENGINES.join("|")
             ));
         }
-        let actual = blake3_file(&self.tool).map_err(|e| format!("工具二进制不可读：{e}"))?;
-        if actual != self.tool_digest {
-            return Err(format!(
-                "`{}` 身份失配：blake3 期望 {} 实得 {}（清单 {}；非同版候选，拒绝启动；不回退旧 VM）",
-                self.tool.display(),
-                &self.tool_digest[..16.min(self.tool_digest.len())],
-                &actual[..16.min(actual.len())],
-                self.manifest.display()
-            ));
-        }
+        verify_binary(&self.tool, &self.tool_digest, &self.manifest)?;
         let mut cmd = std::process::Command::new(&self.tool);
         cmd.arg("--internal-vm-exec-ace").arg(entry);
         for engine in &launch.engine {
@@ -417,7 +440,24 @@ pub fn launcher_with_engine(
     cli_engine: Option<&str>,
     bundle: Option<PathBuf>,
 ) -> auto_ui_runtime::ui::session::AceLauncher {
-    let host = AceHost::load_with_engine(cli_engine);
+    launcher(AceHost::load_with_engine(cli_engine), bundle)
+}
+
+/// Shell 与 ACE 启动器绑定到同一份已核验的候选，避免二次解析清单。
+pub fn shared_launcher_with_engine(
+    cli_engine: Option<&str>,
+    bundle: Option<PathBuf>,
+) -> Result<auto_ui_runtime::ui::session::AceLauncher, String> {
+    let exe = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
+    let host = AceHost::load_candidate(cli_engine, Some(&exe))?;
+    std::env::set_var(TOOL_ENV, &host.tool);
+    Ok(launcher(Ok(host), bundle))
+}
+
+fn launcher(
+    host: Result<AceHost, String>,
+    bundle: Option<PathBuf>,
+) -> auto_ui_runtime::ui::session::AceLauncher {
     Arc::new(
         move |launch: &auto_ui_runtime::ui::session::AceLaunch| {
             if launch.app == "auto-scape" {
@@ -880,13 +920,43 @@ mod tests {
     }
 
     #[test]
+    fn p117_shared_candidate_checks_running_host_and_shell_tool_before_launch() {
+        let dir = scratch("shared-candidate");
+        let tool = dir.join(TOOL_BIN_NAME);
+        let desktop = dir.join(HOST_BIN_NAME);
+        std::fs::write(&tool, b"tool-v1").unwrap();
+        std::fs::write(&desktop, b"host-v1").unwrap();
+        let manifest = stamp_candidate(Some(&dir)).unwrap();
+        let _guard = EnvGuard::install(&tool, &manifest);
+        let load = || AceHost::load_candidate(None, Some(&desktop));
+        assert_eq!(load().unwrap().tool, tool);
+        std::fs::write(&desktop, b"host-v2").unwrap();
+        let err = load().unwrap_err();
+        assert!(
+            err.contains(HOST_BIN_NAME) && err.contains("身份失配"),
+            "{err}"
+        );
+        std::fs::write(&desktop, b"host-v1").unwrap();
+        std::fs::write(&tool, b"tool-v2").unwrap();
+        let err = shared_launcher_with_engine(None, None)
+            .err()
+            .expect("must reject a mismatched shell tool before creating a launcher");
+        assert!(
+            err.contains(TOOL_BIN_NAME) && err.contains("身份失配"),
+            "{err}"
+        );
+        std::fs::write(&tool, b"tool-v1").unwrap();
+        assert!(load().is_ok());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn p064_stamp_then_tampered_tool_is_refused() {
         let dir = scratch("stamp");
-        std::fs::write(dir.join("auto-ui-tool.exe"), b"tool-v1").unwrap();
-        std::fs::write(dir.join("ui-desktop.exe"), b"host-v1").unwrap();
+        std::fs::write(dir.join(TOOL_BIN_NAME), b"tool-v1").unwrap();
+        std::fs::write(dir.join(HOST_BIN_NAME), b"host-v1").unwrap();
         stamp_candidate(Some(&dir)).unwrap();
-        let _guard =
-            EnvGuard::install(&dir.join("auto-ui-tool.exe"), &dir.join(CANDIDATE_MANIFEST));
+        let _guard = EnvGuard::install(&dir.join(TOOL_BIN_NAME), &dir.join(CANDIDATE_MANIFEST));
         let host = AceHost::load().unwrap();
         assert_eq!(host.engine, "ace");
         let launch = Launch {
@@ -896,7 +966,7 @@ mod tests {
         };
         assert!(host.command(&launch).is_ok(), "同版候选放行");
         // 工具被替换成另一版二进制 → 具名拒。
-        std::fs::write(dir.join("auto-ui-tool.exe"), b"tool-v2").unwrap();
+        std::fs::write(dir.join(TOOL_BIN_NAME), b"tool-v2").unwrap();
         let err = host.command(&launch).unwrap_err();
         assert!(err.contains("身份失配"), "{err}");
         assert!(err.contains("不回退旧 VM"), "{err}");
@@ -917,11 +987,11 @@ mod tests {
     #[test]
     fn p064_engine_selection_accepts_ace_a2r_ac_and_refuses_legacy() {
         let dir = scratch("engine");
-        std::fs::write(dir.join("auto-ui-tool.exe"), b"tool-v1").unwrap();
-        std::fs::write(dir.join("ui-desktop.exe"), b"host-v1").unwrap();
+        std::fs::write(dir.join(TOOL_BIN_NAME), b"tool-v1").unwrap();
+        std::fs::write(dir.join(HOST_BIN_NAME), b"host-v1").unwrap();
         stamp_candidate(Some(&dir)).unwrap();
         let _guard = EnvGuard::acquire(&[
-            (TOOL_ENV, Some(dir.join("auto-ui-tool.exe").as_os_str())),
+            (TOOL_ENV, Some(dir.join(TOOL_BIN_NAME).as_os_str())),
             (
                 "AUTO_OS_ACE_CANDIDATE_MANIFEST",
                 Some(dir.join(CANDIDATE_MANIFEST).as_os_str()),
@@ -971,7 +1041,7 @@ mod tests {
     #[test]
     fn p064_stamp_requires_tool_and_host() {
         let dir = scratch("stamp-missing");
-        std::fs::write(dir.join("auto-ui-tool.exe"), b"tool").unwrap();
+        std::fs::write(dir.join(TOOL_BIN_NAME), b"tool").unwrap();
         let err = stamp_candidate(Some(&dir)).unwrap_err();
         assert!(err.contains("候选产物缺失"), "{err}");
         let _ = std::fs::remove_dir_all(&dir);

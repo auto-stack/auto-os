@@ -27,10 +27,11 @@ desktop_program() { "$@"; }
 
 desktop_main() (
   set -euo pipefail
-  local track=vue fullscreen=0 dry_run=0 lang_root='' ui_root='' man_root='' build_root='' candidate_dir=''
+  local track=vue fullscreen=0 dry_run=0 shared=0 lang_root='' ui_root='' man_root='' build_root='' candidate_dir=''
   while [[ $# -gt 0 ]]; do
     case "$1" in
       vue|iced) track="$1"; shift ;;
+      --shared-windows) shared=1; shift ;;
       --fullscreen) fullscreen=1; shift ;;
       --dry-run) dry_run=1; shift ;;
       --lang-root|--ui-root|--man-root|--build-root|--candidate-dir)
@@ -40,9 +41,13 @@ desktop_main() (
           --build-root) build_root="$2";; --candidate-dir) candidate_dir="$2";;
         esac
         shift 2 ;;
-      *) desktop_fail "unknown argument: $1 (vue|iced --fullscreen --dry-run --lang-root/--ui-root/--man-root/--build-root/--candidate-dir PATH)" 2 ;;
+      *) desktop_fail "unknown argument: $1 (vue|iced --fullscreen --shared-windows --dry-run --lang-root/--ui-root/--man-root/--build-root/--candidate-dir PATH)" 2 ;;
     esac
   done
+  if [[ "$shared" = 1 ]]; then
+    [[ "$track" = iced ]] || desktop_fail '--shared-windows requires iced' 2
+    export AUTO_DESKTOP_SHARED_WINDOWS=1
+  fi
   local script_dir os parent mode target='' bin desktop suffix=''
   script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   os="${DESKTOP_OS_ROOT:-$script_dir/..}"
@@ -69,7 +74,7 @@ desktop_main() (
   if [[ "$track" = vue && ! -d "$lang_root/examples/desktop-host" ]]; then desktop_fail 'Vue desktop requires the language examples/desktop-host project'; fi
   local cli="$bin/auto$suffix" tool="$bin/auto-ui-tool$suffix" file
   export AUTO_BIN="$cli" AUTO_UI_TOOL_BIN="$tool" AUTO_OS_ROOT="$(desktop_win_path "$os")"
-  if [[ "$track" == iced && "$suffix" == .exe ]]; then
+  if [[ "$track" == iced && ( "$suffix" == .exe || "${AUTO_DESKTOP_SHARED_WINDOWS:-0}" == 1 ) ]]; then
     export AUTO_DESKTOP_RQHOST="${AUTO_DESKTOP_RQHOST:-0}"
   else
     export AUTO_DESKTOP_RQHOST="${AUTO_DESKTOP_RQHOST:-1}"
@@ -91,10 +96,18 @@ desktop_main() (
   }
   if [[ "$mode" = source ]]; then
     local -a cli_args=(build --locked -p auto --bin auto) tool_args=(build --locked -p auto-ui-tools --bin auto-ui-tool)
-    if [[ "$track" = iced ]]; then cli_args+=(--features mpv-widget); tool_args+=(--features auto-ui-runtime/mpv-widget,ace-vue); fi
+    local -a host_args=(build --locked -p os-desktop --bin ui-desktop)
+    if [[ "$track" = iced ]]; then
+      # CLI delegates UI to auto-ui-tool. Only the two graphical processes link Iced.
+      tool_args+=(--features auto-ui-runtime/mpv-widget,ace-vue)
+      if [[ "$OSTYPE" == linux* ]]; then
+        tool_args+=(--features linux-x11)
+        host_args+=(--features auto-ui-runtime/linux-x11)
+      fi
+    fi
     desktop_build "$man_root" "${cli_args[@]}"
     desktop_build "$ui_root" "${tool_args[@]}"
-    if [[ "$track" = iced ]]; then desktop_build "$os" build --locked -p os-desktop --bin ui-desktop; fi
+    if [[ "$track" = iced ]]; then desktop_build "$os" "${host_args[@]}"; fi
   fi
   if [[ "$dry_run" != 1 ]]; then
     for file in "$cli" "$tool"; do [[ -f "$file" ]] || desktop_fail "required desktop artifact missing: $file"; done

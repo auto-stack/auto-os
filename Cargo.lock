@@ -6,6 +6,7 @@ version = 4
 name = "a2r-std"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "futures",
  "getrandom 0.2.17",
  "redis",
@@ -1022,6 +1023,7 @@ dependencies = [
  "same-file",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror 2.0.21",
  "tokio",
  "windows-sys 0.61.2",
@@ -1064,6 +1066,21 @@ dependencies = [
  "image",
  "kamadak-exif",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "auto-parser-core"
+version = "0.1.0"
+dependencies = [
+ "ace-syntax-grammar",
+ "ace-syntax-runtime",
+ "auto-ape",
+ "auto-atom",
+ "auto-val",
+ "blake3",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -1177,6 +1194,7 @@ dependencies = [
  "auto-host-runtime",
  "auto-lang-ace-host",
  "auto-media-core",
+ "auto-parser-core",
  "auto-terminal-core",
  "auto-text-core",
  "auto-ui-compiler",
