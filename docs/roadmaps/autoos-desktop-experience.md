@@ -71,7 +71,7 @@
 
 ### UX-01 · [PLAN-117](../plans/117-desktop-ux-01-window-regression.md) · 复现缺口，打通两窗、两桌面
 
-Linux 共享窗已进入 [work 验证](../reports/plan-117.md)。接入需配套编译 Shell、AutoUI 和经核验的组合。Windows 125%/175% 暂缓。后继仍以本案复审、合入结果为准，平铺、活卡、通知和跨平台放行保持原分工。
+Linux 共享窗已记录[初次走查](../reports/plan-117.md)和[首轮返修复验](../reports/plan-117-repair-01.md)，待独立复审。143、输出首错及断显仍在[组合台账](../plans/DEBTS.md#ace-desktop-interactions)跟踪。接入需配套编译 Shell、AutoUI 和经核验的组合。Windows 125%/175% 暂缓。后继仍以本案复审、合入结果为准，平铺、活卡、通知和跨平台放行保持原分工。
 
 AutoOS 负责 [Shell 源码](../../shell) 与真实场景。AutoUI 负责 [宿主命令与投影](https://github.com/auto-stack/auto-ui/blob/1940ef376b292372411b740cf748c8a5ebf4ce7a/crates/auto-ui-runtime/src/ui/iced/renderer/desktop_host.rs)、[窗口可见性与输入](https://github.com/auto-stack/auto-ui/blob/1940ef376b292372411b740cf748c8a5ebf4ce7a/crates/auto-ui-runtime/src/ui/iced/renderer/desktop_rq.rs)。先锁定两仓提交、工具版本与应用组合，在隔离配置上复现。
 
