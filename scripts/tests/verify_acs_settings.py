@@ -287,7 +287,8 @@ def case_acl_isolation(desktop_bin: Path) -> None:
         assert mixed["ok"] is False and mixed["error"]["code"] == "unauthorized_field"
         assert run_op(desktop_bin, root, "os-config", "read", module="reader")["snapshot"]["revision"] == 1
 
-        # 3. 018-book-reader writes its own private field -> succeeds, hidden from .at & os-config poll!
+        # 3. 018-book-reader writes its own private field -> does NOT touch `.at`, does NOT leak to os-config
+        #    revision/meta/poll, and does NOT cause phantom StrictCas conflict for os-config!
         secret_tok = "reader-only-secret-token-777"
         own_w = run_op(
             desktop_bin,
@@ -299,11 +300,27 @@ def case_acl_isolation(desktop_bin: Path) -> None:
             patch={"library_private_token": secret_tok},
         )
         assert own_w["ok"] is True
-        atom_text = (root / "apps" / "reader" / "config.at").read_text(encoding="utf-8")
-        assert secret_tok not in atom_text and "library_private_token" not in atom_text
+        atom_path = root / "apps" / "reader" / "config.at"
+        assert not atom_path.exists(), "private-only write must not create/touch plaintext config.at"
+        center_snap = run_op(desktop_bin, root, "os-config", "read", module="reader")["snapshot"]
+        assert center_snap["revision"] == 1 and center_snap["updated_by"] == "default"
         poll_center = run_op(desktop_bin, root, "os-config", "poll", since=0)
         assert poll_center["poll"]["events"] == []
         assert poll_center["poll"]["cursor_seq"] == 0
+        # Subsequent StrictCas shared write by os-config at base_rev=1 succeeds with zero phantom conflict!
+        shared_after_priv = run_op(
+            desktop_bin,
+            root,
+            "os-config",
+            "write",
+            module="reader",
+            base_rev=1,
+            policy="strict_cas",
+            patch={"font_size": 18},
+        )
+        assert shared_after_priv["ok"] is True and shared_after_priv["receipt"]["event_seq"] == 1
+        atom_text = atom_path.read_text(encoding="utf-8")
+        assert secret_tok not in atom_text and "library_private_token" not in atom_text
 
         # 4. Cross-module isolation: reader reads desktop.theme_mode, denied desktop.dock_position & autoterm
         ok_theme = run_op(
@@ -529,6 +546,7 @@ def case_observer_isolation_and_corrupt_guard(desktop_bin: Path) -> None:
         assert rep["contract"] == "acs.settings/1"
         assert rep["ok"] is True
         assert rep["observer_panic_isolated"] is True
+        assert rep["observer_reentrant_read_ok"] is True
         assert rep["center_events"] == 1
         assert rep["reader_events"] == 2
         assert rep["corrupt_store_backed_up"] is True

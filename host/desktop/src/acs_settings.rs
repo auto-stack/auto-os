@@ -8,33 +8,39 @@
 //!   unauthorized fields are never returned on read, never mutated on write,
 //!   never emitted in change notifications to unauthorized callers, and never
 //!   written to plaintext `.at` projections.
-//! - Optimistic concurrency tracks monotonic module `revision` + per-field
-//!   `field_revisions`: conflicting writes return typed `RevisionConflict` with
-//!   exact `base_value` / `current_value` / `proposed_value` prompts and zero
-//!   disk mutation; `MergeDisjoint` merges non-overlapping edits inside the
-//!   kernel advisory lock (`state-files.md` SD-02 parity).
+//! - Shared and restricted/private fields evolve on isolated revision lanes:
+//!   private-only writes never bump shared revision/metadata, never touch
+//!   `config.at`/`.at.bak`, never cause phantom `StrictCas` conflicts for
+//!   shared callers, and never create sequence gaps in `events.jsonl`.
+//! - Optimistic concurrency tracks bounded per-field revision history:
+//!   conflicting writes return typed `RevisionConflict` with exact
+//!   `base_value` / `current_value` / `proposed_value` (redacted for
+//!   restricted fields) and zero disk mutation; `MergeDisjoint` merges
+//!   non-overlapping edits inside the kernel advisory lock.
 //! - Maintaining allowed local settings NEVER requires the target product to
-//!   be running/online; updates persist atomically (`File::try_lock` +
-//!   `create_new` tmp + `sync_all` + `rename` + `.bak` backup + `.at`
-//!   projection) and are immediately observed when the product starts.
-//! - Change notifications support both cross-process cursor polling
-//!   (`poll_changes`) and in-process observer callbacks wrapped in
-//!   `catch_unwind` so a panicking subscriber never breaks writes or peers.
+//!   be running/online; writes persist atomically (`File::try_lock` +
+//!   component-walked symlink checks + Unix `0o600` creation mode + `sync_all`
+//!   + `rename` + `.bak` backup + rollback on partial failure).
+//! - Both module lock and observer mutex are dropped BEFORE invoking observer
+//!   callbacks (wrapped in `catch_unwind`), preventing self-deadlock and AB-BA
+//!   lock inversions when observers call `read_module`/`subscribe`.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::fs::{File, OpenOptions, TryLockError};
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub const ACS_SETTINGS_CONTRACT: &str = "acs.settings/1";
 const MAX_SETTINGS_FILE_BYTES: u64 = 256 * 1024;
 const MAX_EVENT_LOG_ENTRIES: usize = 512;
+const MAX_FIELD_HISTORY: usize = 32;
+const MAX_OWNER_COORDS: usize = 64;
 const DEFAULT_LOCK_TIMEOUT: Duration = Duration::from_secs(5);
 static TMP_FILE_SEQ: AtomicU64 = AtomicU64::new(1);
 
@@ -121,6 +127,14 @@ pub struct ModuleSchema {
     pub atom_file: String,
     pub atom_root: String,
     pub fields: BTreeMap<String, FieldRule>,
+}
+
+impl ModuleSchema {
+    fn caller_can_read_restricted(&self, principal: &str) -> bool {
+        self.fields
+            .values()
+            .any(|r| r.restricted && r.can_read(principal))
+    }
 }
 
 fn principals(list: &[&str]) -> BTreeSet<String> {
@@ -477,7 +491,45 @@ impl SettingsError {
 
 impl fmt::Display for SettingsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {:?}", self.error_code(), self)
+        match self {
+            SettingsError::InvalidPrincipal { detail } => write!(f, "invalid_principal: {detail}"),
+            SettingsError::UnknownModule { module } => write!(f, "unknown_module: {module}"),
+            SettingsError::UnknownField { module, field } => {
+                write!(f, "unknown_field: {module}.{field}")
+            }
+            SettingsError::UnauthorizedField {
+                module,
+                field,
+                principal,
+                operation,
+            } => write!(
+                f,
+                "unauthorized_field: principal '{principal}' denied {operation} on {module}.{field}"
+            ),
+            SettingsError::ValidationFailed {
+                module,
+                field,
+                detail,
+            } => write!(f, "validation_failed: {module}.{field}: {detail}"),
+            SettingsError::RevisionConflict {
+                module,
+                base_revision,
+                current_revision,
+                conflicts,
+            } => {
+                let fields: Vec<&str> = conflicts.iter().map(|c| c.field.as_str()).collect();
+                write!(
+                    f,
+                    "revision_conflict: module={module} base={base_revision} current={current_revision} fields=[{}]",
+                    fields.join(",")
+                )
+            }
+            SettingsError::CorruptStore { module, detail } => {
+                write!(f, "corrupt_store: {module}: {detail}")
+            }
+            SettingsError::LockTimeout { module } => write!(f, "lock_timeout: {module}"),
+            SettingsError::IoError { detail } => write!(f, "io_error: {detail}"),
+        }
     }
 }
 
@@ -486,15 +538,24 @@ impl std::error::Error for SettingsError {}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct PersistedModuleState {
     module_id: String,
-    revision: u64,
+    /// Shared-lane revision (incremented ONLY when non-restricted fields change).
+    shared_revision: u64,
+    /// Restricted-lane revision (incremented ONLY when restricted fields change).
+    private_revision: u64,
+    /// Combined owner revision visible to principals authorized to read restricted fields.
+    owner_revision: u64,
+    /// Maps owner_revision -> (shared_revision, private_revision) for exact conflict lookup.
+    owner_rev_coords: BTreeMap<u64, (u64, u64)>,
     values: BTreeMap<String, Value>,
+    /// Per-field lane revision (`shared_revision` for shared fields, `private_revision` for restricted).
     field_revisions: BTreeMap<String, u64>,
     field_writers: BTreeMap<String, String>,
-    /// Snapshot of values at the previous revision for conflict base reporting
-    #[serde(default)]
-    previous_values: BTreeMap<String, Value>,
-    updated_by: String,
-    updated_at_ms: u64,
+    /// Bounded per-field history `(lane_rev, value)` for accurate multi-revision `base_value` lookup.
+    field_history: BTreeMap<String, Vec<(u64, Value)>>,
+    shared_updated_by: String,
+    shared_updated_at_ms: u64,
+    owner_updated_by: String,
+    owner_updated_at_ms: u64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -561,7 +622,7 @@ pub struct EffectiveModuleView {
     pub fields: BTreeMap<String, EffectiveFieldView>,
 }
 
-type ObserverCallback = Box<dyn Fn(&SettingsChangeEvent) + Send + Sync>;
+type ObserverCallback = Arc<dyn Fn(&SettingsChangeEvent) + Send + Sync>;
 
 struct RegisteredObserver {
     principal: String,
@@ -569,7 +630,7 @@ struct RegisteredObserver {
 }
 
 // ---------------------------------------------------------------------------
-// Safe File I/O & Kernel Advisory Lock Helpers
+// Safe File I/O, Component-Walked Symlink Checks & Kernel Advisory Locks
 // ---------------------------------------------------------------------------
 
 fn now_epoch_ms() -> u64 {
@@ -594,24 +655,150 @@ fn validate_principal(principal: &str) -> Result<String, SettingsError> {
     Ok(trimmed.to_string())
 }
 
-fn validate_safe_dir(path: &Path, label: &str) -> Result<(), SettingsError> {
-    if path.components().any(|c| matches!(c, Component::ParentDir)) {
+fn validate_safe_root_dir(root: &Path, label: &str) -> Result<(), SettingsError> {
+    if root.components().any(|c| matches!(c, Component::ParentDir)) {
         return Err(SettingsError::IoError {
             detail: format!("{label} must not contain '..'"),
         });
     }
-    if let Ok(meta) = std::fs::symlink_metadata(path) {
-        if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
-            return Err(SettingsError::IoError {
-                detail: format!("{label} must be a regular directory (not a symlink)"),
-            });
+    match std::fs::symlink_metadata(root) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
+                return Err(SettingsError::IoError {
+                    detail: format!("{label} must be a regular directory (not a symlink)"),
+                });
+            }
+            Ok(())
+        }
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(SettingsError::IoError {
+            detail: format!("stat {label}: {e}"),
+        }),
+    }
+}
+
+/// Validates `root` AND every intermediate component from `root` down to
+/// `target`, rejecting any `..` traversal or symlink at any depth.
+fn validate_path_no_symlinks(root: &Path, target: &Path, expect_dir_leaf: bool) -> Result<(), String> {
+    if root.components().any(|c| matches!(c, Component::ParentDir))
+        || target.components().any(|c| matches!(c, Component::ParentDir))
+    {
+        return Err("path must not contain '..'".to_string());
+    }
+    match std::fs::symlink_metadata(root) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
+                return Err("config_root is a symlink or non-directory".to_string());
+            }
+        }
+        Err(e) if e.kind() == ErrorKind::NotFound => {}
+        Err(e) => return Err(format!("stat root failed: {e}")),
+    }
+
+    let rel = target
+        .strip_prefix(root)
+        .map_err(|_| "target path escapes config_root".to_string())?;
+    let comps: Vec<Component<'_>> = rel.components().collect();
+    let mut cur = root.to_path_buf();
+    for (idx, comp) in comps.iter().enumerate() {
+        let is_last = idx + 1 == comps.len();
+        match comp {
+            Component::Normal(seg) => cur.push(seg),
+            Component::CurDir => continue,
+            _ => return Err("invalid path component".to_string()),
+        }
+        match std::fs::symlink_metadata(&cur) {
+            Ok(meta) => {
+                if meta.file_type().is_symlink() {
+                    return Err(format!("symlink rejected at '{}'", cur.display()));
+                }
+                if !is_last || expect_dir_leaf {
+                    if !meta.file_type().is_dir() {
+                        return Err(format!("non-directory intermediate at '{}'", cur.display()));
+                    }
+                } else if !meta.file_type().is_file() {
+                    return Err(format!("non-regular file at '{}'", cur.display()));
+                }
+            }
+            Err(e) if e.kind() == ErrorKind::NotFound => {
+                // Remaining deeper segments don't exist yet; still reject any invalid components above
+            }
+            Err(e) => return Err(format!("stat '{}' failed: {e}", cur.display())),
         }
     }
     Ok(())
 }
 
-fn read_regular_file_bounded(path: &Path, max_bytes: u64) -> Result<Vec<u8>, String> {
-    let meta = std::fs::symlink_metadata(path).map_err(|e| format!("stat failed: {e}"))?;
+fn create_dir_all_safe(root: &Path, dir: &Path, private_mode: bool) -> Result<(), String> {
+    validate_path_no_symlinks(root, dir, true)?;
+    let rel = dir
+        .strip_prefix(root)
+        .map_err(|_| "dir escapes config_root".to_string())?;
+    let mut cur = root.to_path_buf();
+    if std::fs::symlink_metadata(&cur).is_err() {
+        std::fs::create_dir(&cur).map_err(|e| format!("create root dir: {e}"))?;
+    }
+    for comp in rel.components() {
+        let Component::Normal(seg) = comp else {
+            continue;
+        };
+        cur.push(seg);
+        match std::fs::symlink_metadata(&cur) {
+            Ok(meta) => {
+                if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
+                    return Err(format!("symlink or non-dir at '{}'", cur.display()));
+                }
+            }
+            Err(e) if e.kind() == ErrorKind::NotFound => {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::DirBuilderExt;
+                    let mut builder = std::fs::DirBuilder::new();
+                    if private_mode {
+                        builder.mode(0o700);
+                    }
+                    builder
+                        .create(&cur)
+                        .or_else(|err| {
+                            if err.kind() == ErrorKind::AlreadyExists {
+                                Ok(())
+                            } else {
+                                Err(err)
+                            }
+                        })
+                        .map_err(|err| format!("create dir '{}': {err}", cur.display()))?;
+                }
+                #[cfg(not(unix))]
+                {
+                    let _ = private_mode;
+                    std::fs::create_dir(&cur).or_else(|err| {
+                        if err.kind() == ErrorKind::AlreadyExists {
+                            Ok(())
+                        } else {
+                            Err(format!("create dir '{}': {err}", cur.display()))
+                        }
+                    })?;
+                }
+            }
+            Err(e) => return Err(format!("stat dir '{}': {e}", cur.display())),
+        }
+    }
+    #[cfg(unix)]
+    if private_mode {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+            .map_err(|e| format!("chmod 0700 '{}': {e}", dir.display()))?;
+    }
+    Ok(())
+}
+
+fn read_regular_file_bounded(root: &Path, path: &Path, max_bytes: u64) -> Result<Option<Vec<u8>>, String> {
+    validate_path_no_symlinks(root, path, false)?;
+    let meta = match std::fs::symlink_metadata(path) {
+        Ok(m) => m,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("stat failed: {e}")),
+    };
     if !meta.file_type().is_file() {
         return Err("target is symlink or non-regular file".to_string());
     }
@@ -626,19 +813,17 @@ fn read_regular_file_bounded(path: &Path, max_bytes: u64) -> Result<Vec<u8>, Str
     if out.len() as u64 > max_bytes {
         return Err("file exceeded maximum size during read".to_string());
     }
-    Ok(out)
+    Ok(Some(out))
 }
 
-fn atomic_write_file(path: &Path, bytes: &[u8], private_mode: bool) -> Result<(), String> {
+fn atomic_write_file(root: &Path, path: &Path, bytes: &[u8], private_mode: bool) -> Result<(), String> {
+    validate_path_no_symlinks(root, path, false)?;
     let parent = path
         .parent()
         .ok_or_else(|| "target path missing parent dir".to_string())?;
-    std::fs::create_dir_all(parent).map_err(|e| format!("mkdir parent: {e}"))?;
-    if let Ok(meta) = std::fs::symlink_metadata(path) {
-        if meta.file_type().is_symlink() || !meta.file_type().is_file() {
-            return Err("target path is a symlink or non-regular file".to_string());
-        }
-    }
+    create_dir_all_safe(root, parent, private_mode)?;
+    validate_path_no_symlinks(root, path, false)?;
+
     let name = path
         .file_name()
         .and_then(|s| s.to_str())
@@ -650,18 +835,26 @@ fn atomic_write_file(path: &Path, bytes: &[u8], private_mode: bool) -> Result<()
         now_epoch_ms(),
         seq
     ));
-    let mut f = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&tmp)
-        .map_err(|e| format!("create tmp: {e}"))?;
+    let mut opts = OpenOptions::new();
+    opts.write(true).create_new(true);
     #[cfg(unix)]
     if private_mode {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = f.set_permissions(std::fs::Permissions::from_mode(0o600));
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
     }
     #[cfg(not(unix))]
     let _ = private_mode;
+
+    let mut f = opts.open(&tmp).map_err(|e| format!("create tmp: {e}"))?;
+    #[cfg(unix)]
+    if private_mode {
+        use std::os::unix::fs::PermissionsExt;
+        if let Err(e) = f.set_permissions(std::fs::Permissions::from_mode(0o600)) {
+            drop(f);
+            let _ = std::fs::remove_file(&tmp);
+            return Err(format!("chmod 0600 tmp: {e}"));
+        }
+    }
     if let Err(e) = f.write_all(bytes).and_then(|_| f.sync_all()) {
         drop(f);
         let _ = std::fs::remove_file(&tmp);
@@ -680,35 +873,32 @@ struct FileLockGuard {
 }
 
 impl FileLockGuard {
-    fn acquire(lock_path: &Path, timeout: Duration, module_label: &str) -> Result<Self, SettingsError> {
+    fn acquire(
+        root: &Path,
+        lock_path: &Path,
+        timeout: Duration,
+        module_label: &str,
+    ) -> Result<Self, SettingsError> {
+        validate_path_no_symlinks(root, lock_path, false)
+            .map_err(|detail| SettingsError::IoError { detail })?;
         if let Some(parent) = lock_path.parent() {
-            validate_safe_dir(parent, "lock_dir")?;
-            std::fs::create_dir_all(parent).map_err(|e| SettingsError::IoError {
-                detail: format!("create lock dir: {e}"),
-            })?;
+            create_dir_all_safe(root, parent, true)
+                .map_err(|detail| SettingsError::IoError { detail })?;
         }
-        if let Ok(meta) = std::fs::symlink_metadata(lock_path) {
-            if !meta.file_type().is_file() {
-                return Err(SettingsError::IoError {
-                    detail: "lock path is symlink or non-regular file".to_string(),
-                });
-            }
+        validate_path_no_symlinks(root, lock_path, false)
+            .map_err(|detail| SettingsError::IoError { detail })?;
+        let mut opts = OpenOptions::new();
+        opts.read(true).write(true).create(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
         }
-        let file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .open(lock_path)
-            .map_err(|e| SettingsError::IoError {
-                detail: format!("open lock file: {e}"),
-            })?;
-        if let Ok(meta) = std::fs::symlink_metadata(lock_path) {
-            if !meta.file_type().is_file() {
-                return Err(SettingsError::IoError {
-                    detail: "lock path became symlink".to_string(),
-                });
-            }
-        }
+        let file = opts.open(lock_path).map_err(|e| SettingsError::IoError {
+            detail: format!("open lock file: {e}"),
+        })?;
+        validate_path_no_symlinks(root, lock_path, false)
+            .map_err(|detail| SettingsError::IoError { detail })?;
         let deadline = Instant::now() + timeout;
         loop {
             match file.try_lock() {
@@ -747,7 +937,7 @@ fn render_atom_projection(schema: &ModuleSchema, state: &PersistedModuleState) -
     let mut out = String::new();
     out.push_str(&format!(
         "// Managed by {ACS_SETTINGS_CONTRACT} (rev={}, updated_by={})\n",
-        state.revision, state.updated_by
+        state.shared_revision, state.shared_updated_by
     ));
     out.push_str(&format!("{} {{\n", schema.atom_root));
     for (k, rule) in &schema.fields {
@@ -762,6 +952,22 @@ fn render_atom_projection(schema: &ModuleSchema, state: &PersistedModuleState) -
     out
 }
 
+fn lookup_history_value(history: &[(u64, Value)], base_lane_rev: u64) -> Option<Value> {
+    if base_lane_rev == 0 {
+        return None;
+    }
+    let first = history.first()?;
+    if first.0 > base_lane_rev {
+        // History was truncated past base_lane_rev — never fabricate a stale base_value
+        return None;
+    }
+    history
+        .iter()
+        .rev()
+        .find(|(rev, _)| *rev <= base_lane_rev)
+        .map(|(_, v)| v.clone())
+}
+
 // ---------------------------------------------------------------------------
 // ACS-03 Settings Coordinator (`acs.settings/1`)
 // ---------------------------------------------------------------------------
@@ -774,10 +980,12 @@ pub struct SettingsService {
 
 impl SettingsService {
     pub fn new(config_root: PathBuf) -> Result<Self, SettingsError> {
-        validate_safe_dir(&config_root, "config_root")?;
+        validate_safe_root_dir(&config_root, "config_root")?;
         std::fs::create_dir_all(&config_root).map_err(|e| SettingsError::IoError {
             detail: format!("create config_root: {e}"),
         })?;
+        // Re-check after creation in case of symlink race
+        validate_safe_root_dir(&config_root, "config_root")?;
         Ok(Self {
             config_root,
             schemas: builtin_module_schemas(),
@@ -824,7 +1032,7 @@ impl SettingsService {
         let mut guard = self.observers.lock().unwrap_or_else(|e| e.into_inner());
         guard.push(RegisteredObserver {
             principal: caller,
-            callback: Box::new(callback),
+            callback: Arc::new(callback),
         });
         Ok(())
     }
@@ -871,66 +1079,123 @@ impl SettingsService {
         let mut values = BTreeMap::new();
         let mut field_revisions = BTreeMap::new();
         let mut field_writers = BTreeMap::new();
+        let mut field_history = BTreeMap::new();
         for (k, r) in &schema.fields {
             values.insert(k.clone(), r.default_value.clone());
             field_revisions.insert(k.clone(), 1);
             field_writers.insert(k.clone(), "default".to_string());
+            field_history.insert(k.clone(), vec![(1, r.default_value.clone())]);
         }
         PersistedModuleState {
             module_id: schema.id.clone(),
-            revision: 1,
+            shared_revision: 1,
+            private_revision: 1,
+            owner_revision: 1,
+            owner_rev_coords: BTreeMap::from([(1, (1, 1))]),
             values,
             field_revisions,
             field_writers,
-            previous_values: BTreeMap::new(),
-            updated_by: "default".to_string(),
-            updated_at_ms: 0,
+            field_history,
+            shared_updated_by: "default".to_string(),
+            shared_updated_at_ms: 0,
+            owner_updated_by: "default".to_string(),
+            owner_updated_at_ms: 0,
+        }
+    }
+
+    fn backup_corrupt_and_err(&self, path: &Path, module: &str, bytes: &[u8], detail: String) -> SettingsError {
+        let corrupt_bak = PathBuf::from(format!("{}.corrupt.bak", path.display()));
+        let _ = atomic_write_file(&self.config_root, &corrupt_bak, bytes, true);
+        SettingsError::CorruptStore {
+            module: module.to_string(),
+            detail,
         }
     }
 
     fn load_state_locked(&self, schema: &ModuleSchema) -> Result<PersistedModuleState, SettingsError> {
         let path = self.module_state_path(&schema.id);
-        if !path.exists() && std::fs::symlink_metadata(&path).is_err() {
-            return Ok(Self::default_state(schema));
-        }
-        let bytes = read_regular_file_bounded(&path, MAX_SETTINGS_FILE_BYTES).map_err(|detail| {
-            SettingsError::CorruptStore {
+        let Some(bytes) = read_regular_file_bounded(&self.config_root, &path, MAX_SETTINGS_FILE_BYTES)
+            .map_err(|detail| SettingsError::CorruptStore {
                 module: schema.id.clone(),
                 detail,
-            }
-        })?;
+            })?
+        else {
+            return Ok(Self::default_state(schema));
+        };
         let mut state: PersistedModuleState = match serde_json::from_slice(&bytes) {
             Ok(s) => s,
             Err(e) => {
-                // Preserve corrupt evidence atomically as `.corrupt.bak` before failing closed
-                let corrupt_bak = PathBuf::from(format!("{}.corrupt.bak", path.display()));
-                let _ = atomic_write_file(&corrupt_bak, &bytes, true);
-                return Err(SettingsError::CorruptStore {
-                    module: schema.id.clone(),
-                    detail: format!("invalid module JSON (backed up to .corrupt.bak): {e}"),
-                });
+                return Err(self.backup_corrupt_and_err(
+                    &path,
+                    &schema.id,
+                    &bytes,
+                    format!("invalid module JSON (backed up to .corrupt.bak): {e}"),
+                ));
             }
         };
-        if state.module_id != schema.id || state.revision == 0 {
-            let corrupt_bak = PathBuf::from(format!("{}.corrupt.bak", path.display()));
-            let _ = atomic_write_file(&corrupt_bak, &bytes, true);
-            return Err(SettingsError::CorruptStore {
-                module: schema.id.clone(),
-                detail: "module_id or revision invariant violated".to_string(),
-            });
+        if state.module_id != schema.id
+            || state.shared_revision == 0
+            || state.private_revision == 0
+            || state.owner_revision == 0
+        {
+            return Err(self.backup_corrupt_and_err(
+                &path,
+                &schema.id,
+                &bytes,
+                "module_id or revision invariant violated".to_string(),
+            ));
         }
+
+        // Validate every persisted field value and field revision against schema (P2-1)
+        for (k, r) in &schema.fields {
+            if let Some(v) = state.values.get(k) {
+                if let Err(err) = r.validate_value(v) {
+                    return Err(self.backup_corrupt_and_err(
+                        &path,
+                        &schema.id,
+                        &bytes,
+                        format!("persisted field '{k}' failed validation: {err}"),
+                    ));
+                }
+            }
+            if let Some(&f_rev) = state.field_revisions.get(k) {
+                let max_rev = if r.restricted {
+                    state.private_revision
+                } else {
+                    state.shared_revision
+                };
+                if f_rev == 0 || f_rev > max_rev {
+                    return Err(self.backup_corrupt_and_err(
+                        &path,
+                        &schema.id,
+                        &bytes,
+                        format!("persisted field '{k}' revision {f_rev} out of range 1..={max_rev}"),
+                    ));
+                }
+            }
+        }
+
         // Fill any newly-added schema defaults cleanly without overwriting persisted keys
         for (k, r) in &schema.fields {
-            state
+            let val = state
                 .values
                 .entry(k.clone())
-                .or_insert_with(|| r.default_value.clone());
+                .or_insert_with(|| r.default_value.clone())
+                .clone();
             state.field_revisions.entry(k.clone()).or_insert(1);
             state
                 .field_writers
                 .entry(k.clone())
                 .or_insert_with(|| "default".to_string());
+            state
+                .field_history
+                .entry(k.clone())
+                .or_insert_with(|| vec![(1, val)]);
         }
+        state
+            .owner_rev_coords
+            .entry(state.owner_revision)
+            .or_insert((state.shared_revision, state.private_revision));
         Ok(state)
     }
 
@@ -944,7 +1209,6 @@ impl SettingsService {
         let caller = validate_principal(principal)?;
         let schema = self.schema(module_id)?;
 
-        // Check caller has at least one readable field in this module
         let has_any_read = schema.fields.values().any(|r| r.can_read(&caller));
         if !has_any_read {
             return Err(SettingsError::UnauthorizedField {
@@ -956,11 +1220,27 @@ impl SettingsService {
         }
 
         let _lock = FileLockGuard::acquire(
+            &self.config_root,
             &self.module_lock_path(module_id),
             DEFAULT_LOCK_TIMEOUT,
             module_id,
         )?;
         let state = self.load_state_locked(schema)?;
+
+        let sees_restricted = schema.caller_can_read_restricted(&caller);
+        let (visible_rev, updated_by, updated_at_ms) = if sees_restricted {
+            (
+                state.owner_revision,
+                state.owner_updated_by,
+                state.owner_updated_at_ms,
+            )
+        } else {
+            (
+                state.shared_revision,
+                state.shared_updated_by,
+                state.shared_updated_at_ms,
+            )
+        };
 
         let mut visible_values = BTreeMap::new();
         let mut visible_revs = BTreeMap::new();
@@ -990,14 +1270,14 @@ impl SettingsService {
             module_id: schema.id.clone(),
             target_product: schema.target_product.clone(),
             principal: caller,
-            revision: state.revision,
+            revision: visible_rev,
             offline_maintenance_supported: true,
             values: visible_values,
             field_revisions: visible_revs,
             writable_fields,
             redacted_field_count: redacted_count,
-            updated_by: state.updated_by,
-            updated_at_ms: state.updated_at_ms,
+            updated_by,
+            updated_at_ms,
         })
     }
 
@@ -1056,7 +1336,8 @@ impl SettingsService {
 
     /// Atomically applies `patch` under exclusive per-module kernel lock with
     /// strict field-level ACL, validation, revision conflict prompting, `.bak`
-    /// backup, `.at` projection, and change event publication.
+    /// backup, `.at` projection (shared fields only), rollback on partial
+    /// persistence failure, and lock-free observer notification.
     pub fn write_patch(
         &self,
         principal: &str,
@@ -1076,7 +1357,9 @@ impl SettingsService {
             });
         }
 
-        // 1. Fail-closed authorization & schema validation BEFORE acquiring lock or reading state
+        // 1. Fail-closed authorization & schema validation BEFORE acquiring lock
+        let mut touches_shared = false;
+        let mut touches_restricted = false;
         for (k, v) in &patch {
             let rule = schema
                 .fields
@@ -1100,52 +1383,93 @@ impl SettingsService {
                     detail,
                 });
             }
+            if rule.restricted {
+                touches_restricted = true;
+            } else {
+                touches_shared = true;
+            }
         }
 
+        let sees_restricted = schema.caller_can_read_restricted(&caller);
+
         // 2. Exclusive per-module kernel lock for atomic Read-Merge-Write
-        let _lock = FileLockGuard::acquire(
+        let lock = FileLockGuard::acquire(
+            &self.config_root,
             &self.module_lock_path(module_id),
             DEFAULT_LOCK_TIMEOUT,
             module_id,
         )?;
         let mut state = self.load_state_locked(schema)?;
-        let current_rev = state.revision;
+        let caller_current_rev = if sees_restricted {
+            state.owner_revision
+        } else {
+            state.shared_revision
+        };
 
-        // 3. Optimistic concurrency & conflict detection
+        // 3. Optimistic concurrency & conflict detection in caller's revision lane
         let mut merged_disjoint = false;
-        if base_revision != current_rev {
-            if base_revision > current_rev {
+        if base_revision != caller_current_rev {
+            if base_revision > caller_current_rev {
                 return Err(SettingsError::RevisionConflict {
                     module: module_id.to_string(),
                     base_revision,
-                    current_revision: current_rev,
+                    current_revision: caller_current_rev,
                     conflicts: Vec::new(),
                 });
             }
+            // Map caller's base_revision to (base_shared_rev, base_private_rev)
+            let (base_shared_rev, base_private_rev) = if sees_restricted {
+                if base_revision == 0 {
+                    (0, 0)
+                } else {
+                    match state.owner_rev_coords.get(&base_revision).copied() {
+                        Some(coords) => coords,
+                        None => (0, 0),
+                    }
+                }
+            } else {
+                (base_revision, 0)
+            };
+
             let mut conflicts = Vec::new();
             for (k, proposed) in &patch {
+                let rule = &schema.fields[k];
                 let f_rev = state.field_revisions.get(k).copied().unwrap_or(1);
-                if f_rev > base_revision || policy == ConflictPolicy::StrictCas {
+                let base_lane_rev = if rule.restricted {
+                    base_private_rev
+                } else {
+                    base_shared_rev
+                };
+                if f_rev > base_lane_rev || policy == ConflictPolicy::StrictCas {
                     let cur_val = state
                         .values
                         .get(k)
                         .cloned()
-                        .unwrap_or_else(|| schema.fields[k].default_value.clone());
-                    let base_val = if f_rev > base_revision {
-                        state.previous_values.get(k).cloned()
-                    } else {
-                        Some(cur_val.clone())
-                    };
+                        .unwrap_or_else(|| rule.default_value.clone());
+                    let base_val = state
+                        .field_history
+                        .get(k)
+                        .and_then(|h| lookup_history_value(h, base_lane_rev));
                     let cur_writer = state
                         .field_writers
                         .get(k)
                         .cloned()
                         .unwrap_or_else(|| "unknown".to_string());
+                    // Never expose plaintext restricted values in conflict diagnostics
+                    let (out_base, out_cur, out_prop) = if rule.restricted {
+                        (
+                            base_val.map(|_| Value::String("<redacted>".into())),
+                            Value::String("<redacted>".into()),
+                            Value::String("<redacted>".into()),
+                        )
+                    } else {
+                        (base_val, cur_val, proposed.clone())
+                    };
                     conflicts.push(FieldConflict {
                         field: k.clone(),
-                        base_value: base_val,
-                        current_value: cur_val,
-                        proposed_value: proposed.clone(),
+                        base_value: out_base,
+                        current_value: out_cur,
+                        proposed_value: out_prop,
                         current_writer: cur_writer,
                         current_field_revision: f_rev,
                     });
@@ -1155,73 +1479,243 @@ impl SettingsService {
                 return Err(SettingsError::RevisionConflict {
                     module: module_id.to_string(),
                     base_revision,
-                    current_revision: current_rev,
+                    current_revision: caller_current_rev,
                     conflicts,
                 });
             }
             merged_disjoint = true;
         }
 
-        // 4. Commit mutation in memory and persist atomically (+ `.bak` backup & `.at` projection)
-        let next_rev = current_rev + 1;
+        // 4. Pre-validate downstream target paths before mutating any file on disk
+        let state_path = self.module_state_path(module_id);
+        let atom_path = self.atom_projection_path(schema)?;
+        validate_path_no_symlinks(&self.config_root, &state_path, false)
+            .map_err(|detail| SettingsError::IoError { detail })?;
+        if touches_shared {
+            validate_path_no_symlinks(&self.config_root, &atom_path, false)
+                .map_err(|detail| SettingsError::IoError { detail })?;
+            validate_path_no_symlinks(&self.config_root, &self.events_log_path(), false)
+                .map_err(|detail| SettingsError::IoError { detail })?;
+        }
+
+        // Snapshot prior disk bytes for rollback on partial failure
+        let old_state_bytes =
+            read_regular_file_bounded(&self.config_root, &state_path, MAX_SETTINGS_FILE_BYTES)
+                .map_err(|detail| SettingsError::IoError { detail })?;
+        let old_atom_bytes = if touches_shared {
+            read_regular_file_bounded(&self.config_root, &atom_path, MAX_SETTINGS_FILE_BYTES)
+                .map_err(|detail| SettingsError::IoError { detail })?
+        } else {
+            None
+        };
+
+        // 5. Commit mutation in memory on isolated shared/private lanes
+        let next_shared_rev = if touches_shared {
+            state.shared_revision + 1
+        } else {
+            state.shared_revision
+        };
+        let next_private_rev = if touches_restricted {
+            state.private_revision + 1
+        } else {
+            state.private_revision
+        };
+        let next_owner_rev = state.owner_revision + 1;
         let now_ms = now_epoch_ms();
+
         let mut changed_fields = Vec::new();
+        let mut changed_shared_fields = Vec::new();
         for (k, v) in patch {
-            let prev = state.values.insert(k.clone(), v);
-            if let Some(prev_val) = prev {
-                state.previous_values.insert(k.clone(), prev_val);
-            }
-            state.field_revisions.insert(k.clone(), next_rev);
+            let is_restricted = schema.fields[&k].restricted;
+            let lane_rev = if is_restricted {
+                next_private_rev
+            } else {
+                next_shared_rev
+            };
+            state.values.insert(k.clone(), v.clone());
+            state.field_revisions.insert(k.clone(), lane_rev);
             state.field_writers.insert(k.clone(), caller.clone());
+            let hist = state.field_history.entry(k.clone()).or_default();
+            hist.push((lane_rev, v));
+            if hist.len() > MAX_FIELD_HISTORY {
+                let drain_n = hist.len() - MAX_FIELD_HISTORY;
+                hist.drain(0..drain_n);
+            }
+            if !is_restricted {
+                changed_shared_fields.push(k.clone());
+            }
             changed_fields.push(k);
         }
         changed_fields.sort();
-        state.revision = next_rev;
-        state.updated_by = caller.clone();
-        state.updated_at_ms = now_ms;
+        changed_shared_fields.sort();
 
-        let state_path = self.module_state_path(module_id);
+        state.shared_revision = next_shared_rev;
+        state.private_revision = next_private_rev;
+        state.owner_revision = next_owner_rev;
+        state
+            .owner_rev_coords
+            .insert(next_owner_rev, (next_shared_rev, next_private_rev));
+        while state.owner_rev_coords.len() > MAX_OWNER_COORDS {
+            if let Some(&oldest) = state.owner_rev_coords.keys().next() {
+                state.owner_rev_coords.remove(&oldest);
+            }
+        }
+        if touches_shared {
+            state.shared_updated_by = caller.clone();
+            state.shared_updated_at_ms = now_ms;
+        }
+        state.owner_updated_by = caller.clone();
+        state.owner_updated_at_ms = now_ms;
+
+        // 6. Persist `<module>.json` (+ `.bak`), shared `.at` (+ `.at.bak`), and `events.jsonl`
+        //    with full rollback if any step fails!
         let mut backup_written = false;
-        if let Ok(old_bytes) = read_regular_file_bounded(&state_path, MAX_SETTINGS_FILE_BYTES) {
+        if let Some(ref prev) = old_state_bytes {
             let bak_path = PathBuf::from(format!("{}.bak", state_path.display()));
-            atomic_write_file(&bak_path, &old_bytes, true)
+            atomic_write_file(&self.config_root, &bak_path, prev, true)
                 .map_err(|detail| SettingsError::IoError { detail })?;
             backup_written = true;
         }
         let state_bytes = serde_json::to_vec_pretty(&state).map_err(|e| SettingsError::IoError {
             detail: format!("serialize state: {e}"),
         })?;
-        atomic_write_file(&state_path, &state_bytes, true)
+        atomic_write_file(&self.config_root, &state_path, &state_bytes, true)
             .map_err(|detail| SettingsError::IoError { detail })?;
 
-        // Synchronize non-restricted `.at` projection (+ `.at.bak`) for auto-os-config compatibility
-        let atom_path = self.atom_projection_path(schema)?;
-        if let Ok(old_atom) = read_regular_file_bounded(&atom_path, MAX_SETTINGS_FILE_BYTES) {
-            let atom_bak = PathBuf::from(format!("{}.bak", atom_path.display()));
-            atomic_write_file(&atom_bak, &old_atom, false)
-                .map_err(|detail| SettingsError::IoError { detail })?;
-            backup_written = true;
+        let rollback_state = || {
+            if let Some(ref prev) = old_state_bytes {
+                let _ = atomic_write_file(&self.config_root, &state_path, prev, true);
+            } else {
+                let _ = std::fs::remove_file(&state_path);
+            }
+        };
+
+        let mut atom_written = false;
+        if touches_shared {
+            if let Some(ref prev_atom) = old_atom_bytes {
+                let atom_bak = PathBuf::from(format!("{}.bak", atom_path.display()));
+                if let Err(detail) = atomic_write_file(&self.config_root, &atom_bak, prev_atom, false) {
+                    rollback_state();
+                    return Err(SettingsError::IoError { detail });
+                }
+                backup_written = true;
+            }
+            let atom_text = render_atom_projection(schema, &state);
+            if let Err(detail) =
+                atomic_write_file(&self.config_root, &atom_path, atom_text.as_bytes(), false)
+            {
+                rollback_state();
+                return Err(SettingsError::IoError { detail });
+            }
+            atom_written = true;
         }
-        let atom_text = render_atom_projection(schema, &state);
-        atomic_write_file(&atom_path, atom_text.as_bytes(), false)
-            .map_err(|detail| SettingsError::IoError { detail })?;
 
-        // 5. Append monotonic change event under events lock & notify in-process observers
-        let event = self.append_change_event(module_id, next_rev, &caller, changed_fields.clone(), now_ms)?;
-        self.notify_observers(schema, &event);
+        let rollback_all = || {
+            rollback_state();
+            if atom_written {
+                if let Some(ref prev_atom) = old_atom_bytes {
+                    let _ = atomic_write_file(&self.config_root, &atom_path, prev_atom, false);
+                } else {
+                    let _ = std::fs::remove_file(&atom_path);
+                }
+            }
+        };
 
+        // Append ONLY shared-field events to `events.jsonl` so private-only writes
+        // never create sequence gaps or side-channel leakage for unauthorized callers!
+        let (event_seq, observer_event) = if touches_shared {
+            let ev = match self.append_change_event(
+                module_id,
+                next_shared_rev,
+                &caller,
+                changed_shared_fields.clone(),
+                now_ms,
+            ) {
+                Ok(ev) => ev,
+                Err(err) => {
+                    rollback_all();
+                    return Err(err);
+                }
+            };
+            // In-process observer event carries all changed_fields (filtered per observer principal)
+            let full_ev = SettingsChangeEvent {
+                seq: ev.seq,
+                module_id: module_id.to_string(),
+                revision: next_shared_rev,
+                writer: caller.clone(),
+                changed_fields: changed_fields.clone(),
+                timestamp_ms: now_ms,
+            };
+            (ev.seq, full_ev)
+        } else {
+            // Private-only write: zero events.jsonl write; in-process restricted observers still notified
+            let priv_ev = SettingsChangeEvent {
+                seq: 0,
+                module_id: module_id.to_string(),
+                revision: next_owner_rev,
+                writer: caller.clone(),
+                changed_fields: changed_fields.clone(),
+                timestamp_ms: now_ms,
+            };
+            (0, priv_ev)
+        };
+
+        // 7. Release exclusive module lock BEFORE notifying in-process observers (P1-1: zero deadlock!)
+        drop(lock);
+        self.notify_observers(schema, &observer_event);
+
+        let receipt_rev = if sees_restricted {
+            next_owner_rev
+        } else {
+            next_shared_rev
+        };
         Ok(WriteReceipt {
             contract: ACS_SETTINGS_CONTRACT.to_string(),
             module_id: module_id.to_string(),
             principal: caller,
-            previous_revision: current_rev,
-            revision: next_rev,
+            previous_revision: caller_current_rev,
+            revision: receipt_rev,
             merged_disjoint,
             changed_fields,
-            event_seq: event.seq,
+            event_seq,
             atom_file: schema.atom_file.clone(),
             backup_written,
         })
+    }
+
+    fn parse_events_strict(&self, path: &Path, bytes: &[u8]) -> Result<Vec<SettingsChangeEvent>, SettingsError> {
+        let text = match std::str::from_utf8(bytes) {
+            Ok(t) => t,
+            Err(e) => {
+                return Err(self.backup_corrupt_and_err(
+                    path,
+                    "events",
+                    bytes,
+                    format!("events.jsonl invalid UTF-8 (backed up to .corrupt.bak): {e}"),
+                ));
+            }
+        };
+        let mut events = Vec::new();
+        for (idx, line) in text.lines().enumerate() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            match serde_json::from_str::<SettingsChangeEvent>(line) {
+                Ok(ev) => events.push(ev),
+                Err(e) => {
+                    return Err(self.backup_corrupt_and_err(
+                        path,
+                        "events",
+                        bytes,
+                        format!(
+                            "events.jsonl malformed line {} (backed up to .corrupt.bak): {e}",
+                            idx + 1
+                        ),
+                    ));
+                }
+            }
+        }
+        Ok(events)
     }
 
     fn append_change_event(
@@ -1233,23 +1727,28 @@ impl SettingsService {
         timestamp_ms: u64,
     ) -> Result<SettingsChangeEvent, SettingsError> {
         let _ev_lock = FileLockGuard::acquire(
+            &self.config_root,
             &self.events_lock_path(),
             DEFAULT_LOCK_TIMEOUT,
             "events",
         )?;
         let path = self.events_log_path();
-        let mut events: Vec<SettingsChangeEvent> = if path.exists() {
-            let bytes = read_regular_file_bounded(&path, MAX_SETTINGS_FILE_BYTES)
-                .map_err(|detail| SettingsError::IoError { detail })?;
-            let text = String::from_utf8_lossy(&bytes);
-            text.lines()
-                .filter(|l| !l.trim().is_empty())
-                .filter_map(|l| serde_json::from_str::<SettingsChangeEvent>(l).ok())
-                .collect()
-        } else {
-            Vec::new()
+        let mut events = match read_regular_file_bounded(&self.config_root, &path, MAX_SETTINGS_FILE_BYTES) {
+            Ok(Some(bytes)) => self.parse_events_strict(&path, &bytes)?,
+            Ok(None) => Vec::new(),
+            Err(detail) => {
+                return Err(SettingsError::CorruptStore {
+                    module: "events".to_string(),
+                    detail,
+                });
+            }
         };
-        let next_seq = events.last().map(|e| e.seq + 1).unwrap_or(1);
+        let next_seq = events
+            .iter()
+            .map(|e| e.seq)
+            .max()
+            .map(|s| s + 1)
+            .unwrap_or(1);
         let ev = SettingsChangeEvent {
             seq: next_seq,
             module_id: module_id.to_string(),
@@ -1271,7 +1770,7 @@ impl SettingsService {
             buf.push_str(&line);
             buf.push('\n');
         }
-        atomic_write_file(&path, buf.as_bytes(), true)
+        atomic_write_file(&self.config_root, &path, buf.as_bytes(), true)
             .map_err(|detail| SettingsError::IoError { detail })?;
         Ok(ev)
     }
@@ -1306,12 +1805,18 @@ impl SettingsService {
     }
 
     fn notify_observers(&self, schema: &ModuleSchema, ev: &SettingsChangeEvent) {
-        let guard = self.observers.lock().unwrap_or_else(|e| e.into_inner());
-        for obs in guard.iter() {
-            if let Some(filtered) = Self::filter_event_for_principal(schema, &obs.principal, ev) {
-                // Fault isolation: one panicking subscriber never disrupts writes or peers
+        // Snapshot (principal, Arc<callback>) and drop Mutex BEFORE invoking callbacks (P1-1)
+        let snapshot: Vec<(String, ObserverCallback)> = {
+            let guard = self.observers.lock().unwrap_or_else(|e| e.into_inner());
+            guard
+                .iter()
+                .map(|o| (o.principal.clone(), Arc::clone(&o.callback)))
+                .collect()
+        };
+        for (principal, cb) in snapshot {
+            if let Some(filtered) = Self::filter_event_for_principal(schema, &principal, ev) {
                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    (obs.callback)(&filtered);
+                    (cb)(&filtered);
                 }));
             }
         }
@@ -1327,32 +1832,30 @@ impl SettingsService {
     ) -> Result<PollResponse, SettingsError> {
         let caller = validate_principal(principal)?;
         let _ev_lock = FileLockGuard::acquire(
+            &self.config_root,
             &self.events_lock_path(),
             DEFAULT_LOCK_TIMEOUT,
             "events",
         )?;
         let path = self.events_log_path();
-        if !path.exists() && std::fs::symlink_metadata(&path).is_err() {
+        let Some(bytes) = read_regular_file_bounded(&self.config_root, &path, MAX_SETTINGS_FILE_BYTES)
+            .map_err(|detail| SettingsError::CorruptStore {
+                module: "events".to_string(),
+                detail,
+            })?
+        else {
             return Ok(PollResponse {
                 contract: ACS_SETTINGS_CONTRACT.to_string(),
                 principal: caller,
                 cursor_seq: since_seq,
                 events: Vec::new(),
             });
-        }
-        let bytes = read_regular_file_bounded(&path, MAX_SETTINGS_FILE_BYTES)
-            .map_err(|detail| SettingsError::IoError { detail })?;
-        let text = String::from_utf8_lossy(&bytes);
+        };
+        let events = self.parse_events_strict(&path, &bytes)?;
         let mut visible = Vec::new();
         let mut cursor_seq = since_seq;
 
-        for line in text.lines() {
-            if line.trim().is_empty() {
-                continue;
-            }
-            let Ok(ev) = serde_json::from_str::<SettingsChangeEvent>(line) else {
-                continue;
-            };
+        for ev in events {
             if ev.seq <= since_seq {
                 continue;
             }
@@ -1385,7 +1888,6 @@ impl SettingsService {
         let caller = validate_principal(principal)?;
         let schema = self.schema(module_id)?;
 
-        // Validate override authorization & values first
         for (k, v) in &local_overrides {
             let rule = schema
                 .fields
@@ -1564,24 +2066,28 @@ pub fn run_settings_op_cli(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// Self-contained in-process verification harness for observer fault isolation,
-/// private-event non-leakage, corrupt-store `.corrupt.bak` preservation, and
-/// symlink/traversal guards (isolated strictly inside `--work-dir`).
+/// Self-contained in-process verification harness for lock-free observer
+/// re-entrancy & fault isolation, private-event non-leakage, corrupt-store
+/// `.corrupt.bak` preservation, and symlink/traversal guards (isolated inside
+/// `--work-dir`).
 pub fn run_settings_verify_cli(args: &[String]) -> Result<(), String> {
     let work_dir = flag_val(args, "--work-dir")
         .map(PathBuf::from)
         .ok_or_else(|| "--acs-settings-verify requires --work-dir <dir>".to_string())?;
-    validate_safe_dir(&work_dir, "--work-dir").map_err(|e| e.to_string())?;
+    validate_safe_root_dir(&work_dir, "--work-dir").map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&work_dir).map_err(|e| format!("mkdir work_dir: {e}"))?;
 
     let root = work_dir.join("cfg");
-    let svc = SettingsService::new(root.clone()).map_err(|e| e.to_string())?;
+    let svc = Arc::new(SettingsService::new(root.clone()).map_err(|e| e.to_string())?);
 
-    // 1. Register a panicking observer + two healthy observers (os-config & 018-book-reader)
-    let seen_center = std::sync::Arc::new(Mutex::new(Vec::<SettingsChangeEvent>::new()));
-    let seen_reader = std::sync::Arc::new(Mutex::new(Vec::<SettingsChangeEvent>::new()));
+    // 1. Register a panicking observer + healthy observers that re-enter `read_module` & `subscribe`
+    let seen_center = Arc::new(Mutex::new(Vec::<SettingsChangeEvent>::new()));
+    let seen_reader = Arc::new(Mutex::new(Vec::<SettingsChangeEvent>::new()));
+    let refreshed_font = Arc::new(Mutex::new(0i64));
     let sc = seen_center.clone();
     let sr = seen_reader.clone();
+    let rf = refreshed_font.clone();
+    let svc_for_cb = Arc::clone(&svc);
 
     svc.subscribe("os-config", |_| {
         panic!("simulated misbehaving plugin observer");
@@ -1592,11 +2098,18 @@ pub fn run_settings_verify_cli(args: &[String]) -> Result<(), String> {
     })
     .map_err(|e| e.to_string())?;
     svc.subscribe("018-book-reader", move |ev| {
+        // Re-entrancy check (P1-1): calling read_module + subscribe directly inside observer!
+        if let Ok(snap) = svc_for_cb.read_module("018-book-reader", &ev.module_id) {
+            if let Some(fs) = snap.values.get("font_size").and_then(|v| v.as_i64()) {
+                *rf.lock().unwrap() = fs;
+            }
+        }
+        let _ = svc_for_cb.subscribe("018-book-reader", |_| {});
         sr.lock().unwrap().push(ev.clone());
     })
     .map_err(|e| e.to_string())?;
 
-    // 2. Shared write by Settings Center -> panicking observer isolated, both healthy observers refreshed
+    // 2. Shared write by Settings Center -> panicking observer isolated, healthy observer re-enters cleanly
     let w1 = svc
         .write_patch(
             "os-config",
@@ -1609,8 +2122,11 @@ pub fn run_settings_verify_cli(args: &[String]) -> Result<(), String> {
     if w1.revision != 2 {
         return Err(format!("expected rev 2, got {}", w1.revision));
     }
+    if *refreshed_font.lock().unwrap() != 21 {
+        return Err("re-entrant observer read_module did not see updated font_size=21".to_string());
+    }
 
-    // 3. Private-only write by 018-book-reader -> reader observer notified, os-config observer gets ZERO leak!
+    // 3. Private-only write by 018-book-reader -> reader observer notified, os-config gets ZERO leak!
     let w2 = svc
         .write_patch(
             "018-book-reader",
@@ -1664,6 +2180,7 @@ pub fn run_settings_verify_cli(args: &[String]) -> Result<(), String> {
         "contract": ACS_SETTINGS_CONTRACT,
         "ok": true,
         "observer_panic_isolated": true,
+        "observer_reentrant_read_ok": true,
         "center_events": center_events.len(),
         "reader_events": reader_events.len(),
         "corrupt_store_backed_up": true,
@@ -1701,7 +2218,7 @@ mod tests {
         let s0 = svc.read_module("os-config", "reader").unwrap();
         assert_eq!(s0.revision, 1);
         assert_eq!(s0.values["font_size"], Value::from(16));
-        assert_eq!(s0.redacted_field_count, 1); // library_private_token hidden
+        assert_eq!(s0.redacted_field_count, 1);
         assert!(!s0.values.contains_key("library_private_token"));
 
         let r1 = svc
@@ -1798,7 +2315,8 @@ mod tests {
             .unwrap_err();
         assert_eq!(err_w.error_code(), "unauthorized_field");
 
-        // 2. Reader writes its private token -> NOT projected to `.at` and NOT visible in os-config poll!
+        // 2. Reader writes its private token -> does NOT touch `.at`, does NOT bump os-config revision/meta,
+        //    does NOT cause phantom StrictCas conflict, and emits ZERO events to os-config!
         svc.write_patch(
             "018-book-reader",
             "reader",
@@ -1807,14 +2325,32 @@ mod tests {
             BTreeMap::from([("library_private_token".into(), Value::String("priv-xyz-999".into()))]),
         )
         .unwrap();
-        let atom_src = std::fs::read_to_string(root.join("apps/reader/config.at")).unwrap();
-        assert!(!atom_src.contains("priv-xyz-999"));
-        assert!(!atom_src.contains("library_private_token"));
+        assert!(!root.join("apps/reader/config.at").exists());
+        let center_snap = svc.read_module("os-config", "reader").unwrap();
+        assert_eq!(center_snap.revision, 1);
+        assert_eq!(center_snap.updated_by, "default");
+        assert_eq!(center_snap.updated_at_ms, 0);
         let poll_center = svc.poll_changes("os-config", 0).unwrap();
         assert!(poll_center.events.is_empty());
         assert_eq!(poll_center.cursor_seq, 0);
 
-        // 3. Cross-module write denied (reader cannot write desktop.theme_mode or autoterm)
+        // No phantom StrictCas conflict for os-config at base_revision=1!
+        let center_w = svc
+            .write_patch(
+                "os-config",
+                "reader",
+                1,
+                ConflictPolicy::StrictCas,
+                BTreeMap::from([("font_size".into(), Value::from(22))]),
+            )
+            .unwrap();
+        assert_eq!(center_w.revision, 2);
+        assert_eq!(center_w.event_seq, 1); // No seq gap!
+        let atom_src = std::fs::read_to_string(root.join("apps/reader/config.at")).unwrap();
+        assert!(!atom_src.contains("priv-xyz-999"));
+        assert!(!atom_src.contains("library_private_token"));
+
+        // 3. Cross-module write denied
         assert_eq!(
             svc.write_patch(
                 "018-book-reader",
@@ -1858,20 +2394,224 @@ mod tests {
         assert_eq!(eff.fields["theme_mode"].value, Value::String("light".into()));
         assert_eq!(eff.fields["theme_mode"].source, "local_override");
 
-        // 5. Validation error leaves state completely untouched
-        assert_eq!(
-            svc.write_patch(
-                "os-config",
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn acs03_review_hardening_reentrancy_multirev_history_rollback_corrupt_and_symlinks() {
+        let root = temp_root("hardening");
+        let svc = Arc::new(SettingsService::new(root.clone()).unwrap());
+
+        // P1-1: Re-entrant observer calling read_module + subscribe directly inside callback (zero deadlock!)
+        let cb_seen_rev = Arc::new(Mutex::new(0u64));
+        let cb_seen_rev_clone = cb_seen_rev.clone();
+        let svc_cb = Arc::clone(&svc);
+        svc.subscribe("018-book-reader", move |ev| {
+            let snap = svc_cb.read_module("018-book-reader", &ev.module_id).unwrap();
+            *cb_seen_rev_clone.lock().unwrap() = snap.revision;
+            svc_cb.subscribe("018-book-reader", |_| {}).unwrap();
+        })
+        .unwrap();
+
+        // P1-4: Multi-revision history (rev 1=16 -> rev 2=20 -> rev 3=24) -> stale rev-1 writer gets base_value=Some(16)!
+        svc.write_patch(
+            "os-config",
+            "reader",
+            1,
+            ConflictPolicy::StrictCas,
+            BTreeMap::from([("font_size".into(), Value::from(20))]),
+        )
+        .unwrap();
+        assert_eq!(*cb_seen_rev.lock().unwrap(), 2);
+
+        svc.write_patch(
+            "os-config",
+            "reader",
+            2,
+            ConflictPolicy::StrictCas,
+            BTreeMap::from([("font_size".into(), Value::from(24))]),
+        )
+        .unwrap();
+
+        match svc
+            .write_patch(
+                "018-book-reader",
                 "reader",
-                2,
-                ConflictPolicy::StrictCas,
-                BTreeMap::from([("font_size".into(), Value::from(999))]),
+                1,
+                ConflictPolicy::MergeDisjoint,
+                BTreeMap::from([("font_size".into(), Value::from(12))]),
             )
             .unwrap_err()
-            .error_code(),
-            "validation_failed"
+        {
+            SettingsError::RevisionConflict { conflicts, .. } => {
+                assert_eq!(conflicts[0].base_value, Some(Value::from(16)));
+                assert_eq!(conflicts[0].current_value, Value::from(24));
+                assert_eq!(conflicts[0].proposed_value, Value::from(12));
+            }
+            other => panic!("expected multi-rev RevisionConflict, got {other:?}"),
+        }
+
+        // base_revision == 0 -> base_value must be None!
+        match svc
+            .write_patch(
+                "os-config",
+                "reader",
+                0,
+                ConflictPolicy::MergeDisjoint,
+                BTreeMap::from([("font_size".into(), Value::from(11))]),
+            )
+            .unwrap_err()
+        {
+            SettingsError::RevisionConflict { conflicts, .. } => {
+                assert_eq!(conflicts[0].base_value, None);
+            }
+            other => panic!("expected base_revision=0 RevisionConflict, got {other:?}"),
+        }
+
+        // P1-3: Restricted field conflict redacts raw secrets in FieldConflict & Display
+        svc.write_patch(
+            "018-book-reader",
+            "reader",
+            3,
+            ConflictPolicy::StrictCas,
+            BTreeMap::from([(
+                "library_private_token".into(),
+                Value::String("super-secret-A".into()),
+            )]),
+        )
+        .unwrap();
+        let priv_conflict = svc
+            .write_patch(
+                "018-book-reader",
+                "reader",
+                3,
+                ConflictPolicy::MergeDisjoint,
+                BTreeMap::from([(
+                    "library_private_token".into(),
+                    Value::String("super-secret-B".into()),
+                )]),
+            )
+            .unwrap_err();
+        let disp = priv_conflict.to_string();
+        assert!(!disp.contains("super-secret-A") && !disp.contains("super-secret-B"));
+        match priv_conflict {
+            SettingsError::RevisionConflict { conflicts, .. } => {
+                assert_eq!(conflicts[0].current_value, Value::String("<redacted>".into()));
+                assert_eq!(conflicts[0].proposed_value, Value::String("<redacted>".into()));
+            }
+            other => panic!("expected redacted RevisionConflict, got {other:?}"),
+        }
+
+        // P1-5: Corrupt events.jsonl fails closed with `.corrupt.bak` and rolls back module write!
+        let ev_path = root.join(".acs-settings/events.jsonl");
+        let before_rev = svc.read_module("os-config", "reader").unwrap().revision;
+        std::fs::write(&ev_path, b"not-json-event-line\n").unwrap();
+        assert_eq!(
+            svc.poll_changes("os-config", 0).unwrap_err().error_code(),
+            "corrupt_store"
         );
+        assert!(PathBuf::from(format!("{}.corrupt.bak", ev_path.display())).is_file());
+        // Attempting a write while events.jsonl is corrupt must fail AND roll back reader.json & config.at!
+        let failed_w = svc
+            .write_patch(
+                "os-config",
+                "reader",
+                before_rev,
+                ConflictPolicy::StrictCas,
+                BTreeMap::from([("font_size".into(), Value::from(30))]),
+            )
+            .unwrap_err();
+        assert_eq!(failed_w.error_code(), "corrupt_store");
+        let after_rollback = svc.read_module("os-config", "reader").unwrap();
+        assert_eq!(after_rollback.revision, before_rev);
+        assert_eq!(after_rollback.values["font_size"], Value::from(24));
+        let atom_after_rb = std::fs::read_to_string(root.join("apps/reader/config.at")).unwrap();
+        assert!(atom_after_rb.contains("font_size : 24"));
+
+        // P2-1: Tampered out-of-range value in persisted JSON rejected with `.corrupt.bak`
+        let tamper_root = temp_root("tamper");
+        let tamper_svc = SettingsService::new(tamper_root.clone()).unwrap();
+        tamper_svc
+            .write_patch(
+                "os-config",
+                "reader",
+                1,
+                ConflictPolicy::StrictCas,
+                BTreeMap::from([("font_size".into(), Value::from(18))]),
+            )
+            .unwrap();
+        let mod_json = tamper_root.join(".acs-settings/modules/reader.json");
+        let mut raw_doc: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&mod_json).unwrap()).unwrap();
+        raw_doc["values"]["font_size"] = Value::from(9999);
+        std::fs::write(&mod_json, serde_json::to_vec(&raw_doc).unwrap()).unwrap();
+        assert_eq!(
+            tamper_svc.read_module("os-config", "reader").unwrap_err().error_code(),
+            "corrupt_store"
+        );
+        assert!(PathBuf::from(format!("{}.corrupt.bak", mod_json.display())).is_file());
+
+        // P1-2 & P2-3: Unix 0o600/0o700 permissions + real intermediate & leaf symlink rejections
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{symlink, PermissionsExt};
+            let perm_root = temp_root("perms-sym");
+            let perm_svc = SettingsService::new(perm_root.clone()).unwrap();
+            perm_svc
+                .write_patch(
+                    "os-config",
+                    "reader",
+                    1,
+                    ConflictPolicy::StrictCas,
+                    BTreeMap::from([("font_size".into(), Value::from(19))]),
+                )
+                .unwrap();
+            let mod_mode = std::fs::symlink_metadata(perm_root.join(".acs-settings/modules/reader.json"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777;
+            assert_eq!(mod_mode, 0o600);
+            let dir_mode = std::fs::symlink_metadata(perm_root.join(".acs-settings/modules"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777;
+            assert_eq!(dir_mode, 0o700);
+
+            // Symlinked config_root rejected
+            let outside = temp_root("outside");
+            let sym_root = perm_root.join("sym-root");
+            symlink(&outside, &sym_root).unwrap();
+            assert!(SettingsService::new(sym_root).is_err());
+
+            // Intermediate directory symlink (`apps` -> outside) rejected before mutating reader.json!
+            let sym_mid_root = temp_root("sym-mid");
+            std::fs::create_dir_all(&sym_mid_root).unwrap();
+            symlink(&outside, sym_mid_root.join("apps")).unwrap();
+            let sym_svc = SettingsService::new(sym_mid_root.clone()).unwrap();
+            assert_eq!(
+                sym_svc
+                    .write_patch(
+                        "os-config",
+                        "reader",
+                        1,
+                        ConflictPolicy::StrictCas,
+                        BTreeMap::from([("font_size".into(), Value::from(21))]),
+                    )
+                    .unwrap_err()
+                    .error_code(),
+                "io_error"
+            );
+            assert!(!outside.join("reader/config.at").exists());
+            assert!(!sym_mid_root.join(".acs-settings/modules/reader.json").exists());
+
+            let _ = std::fs::remove_dir_all(&outside);
+            let _ = std::fs::remove_dir_all(&perm_root);
+            let _ = std::fs::remove_dir_all(&sym_mid_root);
+        }
 
         let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&tamper_root);
     }
 }

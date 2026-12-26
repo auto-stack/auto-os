@@ -33,23 +33,25 @@
 
 ### 3.1 写安全（对齐 `state-files.md` SD-01/SD-02）
 
-- **路径与文件护栏**：`config_root` 与模块路径禁止 `..`（`Component::ParentDir`）与符号链接；控制文件读取均走 `read_regular_file_bounded`（拒绝非普通文件/符号链接，上限 256 KiB）。
-- **内核独占锁**：每模块读写及 RMW 全过程持有 `.acs-settings/locks/<module>.lock` 的内核独占锁（`std::fs::File::try_lock`）；事件日志追加持有 `events.lock`。
-- **原子替换与 `.bak` 单代备份**：写入采用 `OpenOptions::create_new(true)` + `sync_all()` + `rename`；覆写已有模块状态或 `.at` 投影前先原子写入 `.bak`；私有状态文件在 Unix 上设置 `0o600`。
-- **损坏文件留证**：若持久化 JSON 损坏或 `module_id`/`revision` 不变量被破坏，先原子备份为 `.corrupt.bak`，再返回 `corrupt_store` 闭环拒绝。
+- **路径与文件护栏**：`config_root` 及从 `config_root` 至目标文件的**每一级中间目录与叶节点**均逐段走 `symlink_metadata` 校验，禁止 `..`（`Component::ParentDir`）与任意层级的符号链接；控制文件读取均走 `read_regular_file_bounded`（拒绝非普通文件/符号链接，上限 256 KiB）。
+- **内核独占锁与 SD-02 协同边界**：每模块读写及 RMW 全过程持有 `.acs-settings/locks/<module>.lock` 的内核独占锁（`std::fs::File::try_lock`）；事件日志追加持有 `events.lock`。与 `state-files.md` SD-02 的分工约定：采用 `acs.settings/1` 的 `config_root` 由本协调器统一投影 `apps/<mod>/config.at`，旧式直接写 `.at`（`<config.at>.lock`）的遗留入口不应与本协调器并发写同一 `config_root`，后续统一经 `acs.settings/1` 收口。
+- **原子替换、权限隔离、`.bak` 单代备份与失败回滚**：写入采用 `OpenOptions::create_new(true)`（Unix 私有状态/事件文件创建时即以 `OpenOptionsExt::mode(0o600)` 建文件、目录以 `0o700` 创建，消除 `fchmod` 竞态）+ `sync_all()` + `rename`；覆写已有模块状态或 `.at` 投影前先原子写入 `.bak`；仅修改受限私有字段时不触碰 `config.at`/`.at.bak`；若 `.at` 投影或 `events.jsonl` 追加失败，自动将 `<module>.json` 与 `.at` 回滚至写前状态（写入失败保留原值）。
+- **损坏文件留证**：若持久化 `<module>.json` 损坏、字段值/修订号越界或 `events.jsonl` 出现非法行，均先原子备份为 `.corrupt.bak`（`0o600`），再返回 `corrupt_store` 闭环拒绝（绝不静默丢弃或回退事件序号）。
 
-### 3.2 冲突策略（`ConflictPolicy`）
+### 3.2 冲突策略与双轨修订（`ConflictPolicy`）
 
-- **`strict_cas`**：要求 `base_revision == current_revision`；不一致时返回 `revision_conflict`（零磁盘修改），列出受影响字段的 `base_value`、`current_value`、`proposed_value`、`current_writer` 与 `current_field_revision`。
-- **`merge_disjoint`**：当 `base_revision < current_revision` 时，在模块锁内逐字段比对 `field_revisions[k] <= base_revision`：
+- **共享/私有修订双轨隔离**：`shared_revision` 仅在非受限共享字段变更时递增；`private_revision` 仅在受限私有字段变更时递增；对无权读取受限字段的调用方（如 `os-config` 访问 `reader`），其可见 `revision`、`updated_by` 与 `updated_at_ms` 严格绑定共享轨，杜绝私有写侧信道泄露与虚假 `strict_cas` 冲突。
+- **精确多修订历史与敏感脱敏**：逐字段维护有界历史 `field_history`（上限 32 条）以精确回溯任意 `base_revision` 的 `base_value`（`base_revision == 0` 或超出历史窗口时返回 `None`）；若受限字段发生冲突，`FieldConflict` 与 `Display` 一律将敏感值脱敏为 `"<redacted>"`。
+- **`strict_cas`**：要求 `base_revision == caller_current_revision`；不一致时返回 `revision_conflict`（零磁盘修改），列出受影响字段的 `base_value`、`current_value`、`proposed_value`、`current_writer` 与 `current_field_revision`。
+- **`merge_disjoint`**：当 `base_revision < caller_current_revision` 时，在模块锁内按字段所属轨道逐字段比对 `field_revisions[k] <= base_lane_rev`：
   - 若存在任意被他人改动的重叠字段 → 返回 `revision_conflict`（零磁盘修改）；
-  - 若全部补丁字段均未与并发修改重叠 → 锁内无损合并、递增 `revision`、`merged_disjoint = true` 并落盘通知。
-- 当 `base_revision > current_revision` 时一律返回 `revision_conflict`。
+  - 若全部补丁字段均未与并发修改重叠 → 锁内无损合并、递增修订、`merged_disjoint = true` 并落盘通知。
+- 当 `base_revision > caller_current_revision` 时一律返回 `revision_conflict`。
 
 ### 3.3 变更通知与显式覆盖
 
-- 每次成功提交写入按序追加 `SettingsChangeEvent` 至 `.acs-settings/events.jsonl`（有界保留最新 512 条），并向进程内订阅者派发（以 `catch_unwind` 隔离异常订阅者）。
-- `poll_changes(principal, since_seq)` 与进程内派发均按 `principal` 的字段读权限过滤 `changed_fields`；若一次提交仅修改某方私有字段，未授权调用方既收不到事件、其 `cursor_seq` 也不递增（零侧信道泄露）。
+- 共享字段提交按序追加 `SettingsChangeEvent` 至 `.acs-settings/events.jsonl`（有界保留最新 512 条，仅记录共享字段变更，私有单写不产生共享流序号空洞）；`write_patch` 在释放模块独占锁且 `notify_observers` 在释放 `observers` 互斥锁**之后**再以 `catch_unwind` 派发进程内回调，确保观察者回调内可直接重入调用 `read_module`/`subscribe` 而零死锁、零锁超时。
+- `poll_changes(principal, since_seq)` 与进程内派发均按 `principal` 的字段读权限过滤 `changed_fields`；未授权调用方既收不到私有写事件、其 `cursor_seq` 也不递增。
 - `resolve_effective_view(principal, module_id, local_overrides)` 按 `default → shared → local_override` 三层求值：共享变更自动刷新未覆盖字段，显式本地覆盖保持钉死。
 
 ---
