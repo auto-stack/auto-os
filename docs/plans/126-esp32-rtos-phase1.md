@@ -347,4 +347,4 @@ Linux AArch64、IDF v5.5.2、Xtensa GCC 14.2.0 `-Og -mabi=call0`、QEMU esp_deve
 
 - **T-01 板级负责人**以库存板、量测设备和基线测点为依据固定板号、预算及实验模式。Light-sleep 首期指定 RTC 定时唤醒，触摸只验活动与恢复后的交互。
 - **T-02 工具／移植负责人**用最小片段证明 Xtensa 链接能力和独立入口。若失败，给出缺失的 Auto 构造、符号或板级依赖，以及关联修复的关闭条件。
-- **T-03 UI 负责人**按已锁版本证明 `a2lvgl` 生成首期应用所需的产物，或记录薄 C 绑定的实际原因与后续关闭条件。
+- **T-03 UI 负责人**：2026-12-27 已裁定嵌入式图形先走 **AURA / `a2c` + LVGL v9** 路线（见 [设计 06 §4.3](../design/06-low-power-devices-and-kernel-roadmap.md#43-自研-mcu-rtos-架构裁定与候选里程碑) 与 [MCU RTOS 与 LVGL 路线](../roadmaps/autoos-mcu-rtos-lvgl.md)）。首期先以薄 C LVGL v9 适配器在宿主仿真与 Tab5 上闭合应用和休眠验收（M-04），`a2lvgl` 编译器后端在 M-05 独立立项并替换手写适配层。

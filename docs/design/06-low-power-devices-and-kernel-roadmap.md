@@ -1,6 +1,6 @@
 # AutoOS 低功耗设备与内核路线
 
-**目标设计 r4 · 2026-12-26**。现有内核适配按 StarryOS、zCore 的顺序推进，[首期已立项](../roadmaps/autoos-kernel-ports.md#k-01)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
+**目标设计 r5 · 2026-12-27**。现有内核适配按 StarryOS、zCore 的顺序推进，[首期已立项](../roadmaps/autoos-kernel-ports.md#k-01)。自研内核采用一个代码家族、两种内核形态；MCU 路线确定以 **M5Stack Tab5（ESP32-P4 + ESP32-C6）** 为首期真机主目标（保留 ESP32-S3 支持），嵌入式图形首期确定采用 **AURA / `a2c` + LVGL v9** 路线，分期见 [MCU RTOS 与 LVGL 演进路线](../roadmaps/autoos-mcu-rtos-lvgl.md) 与 [PLAN-126](../plans/126-esp32-rtos-phase1.md)。
 
 AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的设备。首个市场切入点是厂商控制应用的专用触控平板、便携终端和控制屏。这些设备需要触控、多应用或进程隔离、本地存储、联网和可靠更新，适合用同一业务流程直接对比出厂 Android。手表和眼镜沿用 AutoUI 的应用与交互模型，按各自硬件和负载决定运行哪些系统服务。
 
@@ -52,7 +52,8 @@ AutoUI 的组件、交互和应用状态可以跨平台复用。绘制与显示�
 | 绘制路径 | 适用条件与边界 |
 |---|---|
 | Iced＋wgpu/Vulkan 或 wgpu/GLES | 板上驱动成熟、分辨率较高或有复杂多窗口场景。按实际 Iced 功能和目标驱动验证 GLES 兼容、内存与能耗。 |
-| `a2lv`／LVGL＋DRM/KMS | 固定全屏或小屏设备。先用软件绘制建立基线，合适时加 EGL/OpenGL ES 或 LVGL 已提供的硬件绘制后端。 |
+| `a2lv`／LVGL v9（+ PPA／DRM） | MCU 带屏终端（首期 M5Stack Tab5 5" 1280×720 MIPI-DSI）与固定全屏小屏设备。LVGL 纯 C、MIT 协议、无 FreeRTOS 依赖，内置脏矩形局部刷新、CJK 排版、触控惯性与 ESP32-P4 PPA 硬件加速。先在 Tab5 与 Linux 仿真验证薄 C 适配器，随后由 `auto-ui` 的 `a2lvgl` 后端从 AURA 直接生成静态控件树与脏位更新 C 代码。 |
+| 极简自研 C 渲染器（远期候选） | 仅面向超小 RAM MCU（如 <64 KiB RAM 的 OLED／墨水屏／常亮协处理器）或未来统一桌面 RQHost DrawList 协议时作为 AURA 的可插拔替代后端（`a2draw`）；首期不用手写汇编／C 重造完整 UI 控件库。 |
 | 厂商 2D／2.5D 后端 | VG-Lite、NemaGFX 按实际能力加速矢量绘制，RGA、PPA 等适合缩放、旋转、搬运和混合。板级适配走现有驱动或加速库，按操作保留软件回退。独立 2D 引擎只有通过驱动提供相应标准 API 或由专门集成调用时，相关硬件能力才会被使用。 |
 
 NPU 用于识别等推理服务，视频解码由编解码硬件承担；这些服务产生的内容可以进入显示路径。软件绘制适合小且低频变化的区域，高分辨率滚动和混合可能由 GPU 以更低能耗完成。按同一场景实测选择。 [wgpu 27 后端](https://docs.rs/crate/wgpu/27.0.1/features) · [LVGL DRM 直显](https://lvgl.io/docs/open/9.4/details/integration/embedded_linux/drivers/drm.html) · [LVGL 绘制后端](https://lvgl.io/docs/open/main-modules/draw/draw_units) · [Rockchip RGA](https://github.com/airockchip/librga/blob/main/docs/Rockchip_Developer_Guide_RGA_EN.md) · [ESP32-P4 PPA](https://lvgl.io/docs/open/integration/chip_vendors/espressif/hardware_accelerator_ppa)
@@ -102,9 +103,15 @@ RQ 应用     → 绘制命令 → 宿主重放成缓冲区 ──┼→ 统一�
 
 原生 AutoOS 服务接口先随实际应用建立。第三方源码通过按需补齐的 POSIX API 重新编译，Linux 二进制 ABI 单独考察系统调用、对象语义、文件接口与所需应用。混合 SoC 上，Linux 主核与 Auto RTOS 协处理器可同时承担产品任务。首个协作场景建议采用传感批处理和唤醒，让 Linux 实机验证复杂应用和驱动，协处理器实机验证时延和待机收益。[OpenAMP](https://openamp.readthedocs.io/en/v2026.04.0/openamp/overview.html) · [Linux 内核驱动接口](https://docs.kernel.org/process/stable-api-nonsense.html)
 
-### 4.3 自研内核候选里程碑
+### 4.3 自研 MCU RTOS 架构裁定与候选里程碑
 
-[PLAN-126 · ESP32 RTOS 第一阶段实施计划](../plans/126-esp32-rtos-phase1.md)覆盖 MCU 基线、独立启动、FreeRTOS 对照、Auto/a2c 与 C／汇编分工，以及 Windows 原生、QEMU 和同板实机的验收。
+**2026-12-27 已定案裁定（r5）**：
+
+- **D-MCU-01（双架构共用 Auto 核心，Tab5 为首期真机主目标）**：首期实机平台定为 **M5Stack Tab5**（`ESP32-P4NRW32` 主控 16 MiB Flash / 32 MiB PSRAM / 5" 1280×720 MIPI-DSI 触控屏 + `ESP32-C6-MINI-1U` 无线协处理器，USB-C 直连 Linux ESP-IDF 烧录调试），并保留 **ESP32-S3**（Xtensa LX7）作为保留支持与 QEMU 回归目标。Xtensa 与 RISC-V 32 位移植层共用同一份 Auto 内核源码与 `a2c` 生成物。
+- **D-MCU-02（MCU 图形先走 `AURA / a2c + LVGL v9`，不手写整套汇编/C UI 库）**：720P 屏的局部脏矩形重绘、ESP32-P4 PPA 硬件 2D 加速（`LV_USE_PPA`）、抗锯齿 CJK 字库、触控手势与动效由 LVGL v9 承接；汇编仅限于架构上下文切换与极少数底层热路径。
+- **D-MCU-03（静态控件树 + 脏位更新 + 整数事件队列）**：单一专用 UI 任务独占 LVGL，避免多线程锁竞争；启动期静态构造控件树，状态变更通过编译期生成的 dirty bitmask 增量刷新以消除运行期动态分配与重建闪烁；LVGL 回调仅向自研 RTOS 有界 FIFO 投递整数 `event_id`，由 Auto 生成的状态机统一处理。应用层保持 AURA 声明式写法，为远期替换自研极简渲染后端保留无痛切换边界。
+
+**当前已验证基线（2026-12-26）**：Spark Linux ARM64 已完成 ESP-IDF v5.5.2 Xtensa + RISC-V 双工具链与双架构 QEMU 部署。[PLAN-126](../plans/126-esp32-rtos-phase1.md) 已通过 ESP32-S3 Xtensa 24/24 项与 Tab5 (P4/C6) + C3 RV32 22/22 项冷启、抢占、同步让出、130 周期分批追赶、54 位硬件回绕及负控验证。真机实测、LVGL 接入与 `a2lvgl` 生成按 [MCU RTOS 与 LVGL 演进路线](../roadmaps/autoos-mcu-rtos-lvgl.md) 分期推进。
 
 | 阶段 | 首个可验证结果 |
 |---|---|
@@ -123,7 +130,7 @@ ESP32 和 MMU 原型可在各自移植面独立推进。共享接口的决策用
 
 1. **触控平板参考镜像。** 在一块 ARM64 触屏板完成启动、应用交互、持久化、熄屏深睡和唤醒。与出厂系统做同业务、同硬件对照，确认较少内存或较低能耗怎样影响产品配置。
 2. **原生 Wayland＋RQHost 会话。** 嵌套验证两路应用共存，实机验证 DRM/KMS 物理输出、全屏直出、视频叠加以及 GPU 回退。在此基础上按设备启用证明有收益的专用加速。
-3. **ESP32 自研 RTOS，可与平板线并行。** 按 §4.3 建立同板 FreeRTOS 对照，完成同一小型 AutoUI 应用及真实抢占验证。随后优先验证手表协处理器上的独立传感、唤醒或轻量显示职责。
+3. **ESP32 自研 RTOS 与 Tab5 LVGL，可与平板线并行。** 按 [MCU RTOS 与 LVGL 演进路线](../roadmaps/autoos-mcu-rtos-lvgl.md) 先在 M5Stack Tab5（ESP32-P4）完成真机冷启与抢占对照，并行推进内核多任务/休眠扩展、`a2c` 裸机去债、Linux LVGL 仿真与 `a2lvgl` 后端，最终在 Tab5 上闭合 720P MIPI-DSI 触控与休眠恢复。随后扩展 ESP32-C6 无线协处理与可穿戴协处理器职责。
 4. **自研 MMU 内核与设备扩围。** 先验证 RV64 进程隔离与 MCU 代码复用，再按实机需求走 ARM64 板与 x86-64 虚拟机。以真实应用决定 POSIX 与 Linux ABI 的覆盖范围。
 
 这些是候选交付与验收口径。实际板型、镜像预算、功耗约束和驱动组合在后续实施计划中冻结，体系能力以对应实测与发布为准。
