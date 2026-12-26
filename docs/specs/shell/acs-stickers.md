@@ -1,6 +1,6 @@
 # Shell 规范：ACS-09 贴图、离线动图联想与共享素材（`acs.stickers/1`）
 
-- **状态**：开发中（`PLAN-135`）
+- **状态**：已交付（`PLAN-135`，Spark Linux ARM64 验真通过；Windows/Aunix 实窗输入法浮层与动图播放器待目标主机签收）
 - **责任仓**：`auto-os`（`host/desktop/src/acs_stickers.rs`，复用 `host/desktop/src/acs_fileshare.rs`）
 - **上游路线**：[ACS 系统能力建设路线 §4 ACS-09](../../roadmaps/autoos-capability-system.md#acs-07)
 - **关联设计**：[Design 09 表情包 Brick](../../design/09-sticker-featurepack.md)、[ACS-06 文件与分享规范](./acs-file-and-share.md)
