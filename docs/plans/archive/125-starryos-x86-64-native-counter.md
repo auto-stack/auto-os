@@ -137,6 +137,10 @@ export AUTO_OS_RQHOST_LAUNCHER="$R/libexec/autoos/tools-checked-av/bin/auto-ui-t
 
 ## 9. 复审记录
 
+- 2026-12-26 · `stage: merge` · r1 · T-07 · `archived`、`cleaned` · `outcome: pass`（本次仅豁免 AutoTools 独立检出缺件）。归档提交 `7e44a9b2df9f1a7b48fa31a09d133e0cb87859e2` 已推送并核对远端，任务 7/7，核对本次涉及的 95 个链接和锚点。设计 06、内核路线的 Git blob 分别为 `2b758fd6`、`f7603d82`。保留 PLAN-126 进度并修复指向本计划的反链。
+  - 专树无未提交或忽略文件，分支已合入本地及远端主线。Bash、PowerShell 两项 wt-guard 均通过后移除 `D:/autostack/.wt/os-125/auto-os`、已合入的 `plan-125-dev` 和空组。主仓 144 个未跟踪文件与 auto-scape 内 1 个文件的 SHA-256、子模块提交均与开始时相同。
+  - 清理 6 个一次性磁盘和 Linux 生成的构建目录。按 `D:/autostack/plan-artifacts/.retention/policy.json` 中 `os-125` 登记留存原始日志、画面、冻结输入、内核与复现环境。AutoOS 装配和 AutoUI 负责，待机型边界、首帧和回收问题按台账关闭后释放。
+
 - 2026-12-26 · `stage: merge` · r1 · T-07 · `prepared`、`landed`、`canonical_verified`。独立终审通过后同步远端 `bfedf5ca18f02ddd4bc23f4bac0fa2e540c1cd26`，保留 PLAN-114、PLAN-126 和 AutoTools 登记。主检出 `7d1e96e` 快进到 `b5ed4f10b3ca73e2a2730ca88e4c3c475402839b`。变基前后专树干净、双守卫通过。受审实验目录 Git 树 `3e8aa8e1ebfa0c0d28ee1fa2e72d87ea8c34b6e7` 不变。[终审](../../reviews/plan-125.md)及[报告](../../reports/plan-125.md)落地时 Git blob 分别为 `7a157164`、`f8c404f9`。无 Spec、产品包、内核、应用协议、清单和 gitlink 增量。
   - 两组 `git range-diff` 均逐项等价。计划 b075034→263feaa、72be6d1→0a53617、83c7b9f→b339dc0、8bda748→77966de、812c4fd→7d1e96e。专树 e2b510b→40a291d、c7c5bd4→b8ec2fe、cdccbc8→fab9228、c4a25a9→8795b73、9f16984→e1bf104、1cd936f→d114201、bcfa4c6→3ce86b7、41faffe→027d427。其后 `8d022cb`、`b5ed4f1` 只补集成记录与债务。
   - 13:48～14:07 观察到其他工作树编译，期间并行完成定向复现和来宾实验。14:07:07 复核 Windows 和 WSL 空闲，在 `027d427` 上统一回归。无准备构建，12/12 单测（发现 0.0617929 秒，执行 0.073 秒，含进程 0.3439825 秒，最长 0.0174822 秒）。a7、a8、review1 各验真并拒绝 12 项反例，含进程分别 0.5133129、0.4886780、0.5105884 秒。D06 r05 归档和展开目录 6 应用、35 个载荷，1.1061988 秒通过。未执行外仓全量回归。
