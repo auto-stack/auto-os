@@ -17,7 +17,7 @@ effective = host_cap ∩ plugin_requested ∩ user_granted ∩ service_policy_ca
 
 1. **只读宿主上限（`readonly_host_cap`）**：仅包含 `ui.render` 与 `downloads.status.read`，永不包含任何写入、提交、取消或凭据权限。
 2. **呈现与数据分离**：持有 `ui.render` 仅允许渲染状态项，缺失 `downloads.status.read` 无法获取计数；未识别插件或任意写入/取消代办请求均闭环拒绝（`unrecognized_plugin` / `permission_denied` / `write_proxy_denied`）。
-3. **零敏感数据出境**：插件投影（`PluginDownloadProjection`）仅含当前主体的 `active_count` / `completed_count` / `failed_count` 与 `service_instance_id`，绝不传递服务凭据、浏览器上下文、任务明细、URL 或文件路径；状态项动作固定白名单为 `open_native_downloads_panel`，并拒绝 `<script`、`javascript:`、事件属性、控制字符与超长文本。
+3. **零敏感数据出境**：插件投影（`PluginDownloadProjection`）仅含当前主体的 `active_count` / `completed_count` / `failed_count` 与 `service_instance_id`，绝不传递服务凭据、浏览器上下文、任务明细、URL 或文件路径；状态项动作固定白名单为 `open_native_downloads_panel`，并拒绝 `<`/`>`、`javascript:`/`vbscript:`/`data:`、事件属性、控制字符与超长文本。
 
 ---
 
@@ -31,8 +31,8 @@ effective = host_cap ∩ plugin_requested ∩ user_granted ∩ service_policy_ca
 
 ## 3. CLI、验真与性能对照
 
-- 契约验真 CLI：`ui-desktop --acs-ape-sample-verify --work-dir <dir>`
-- 开关插件性能对照 CLI：`ui-desktop --acs-ape-sample-bench --iterations <n>`（输出 `plugins_off` 与 `plugins_on` 的 `cold_start_us`、`avg_call_ns`、`p95_call_ns` 及 Linux `VmRSS` `rss_kib`）
+- 契约验真 CLI：`ui-desktop --acs-ape-sample-verify [--work-dir <dir>] [--scenario <all|permissions|consistency|lifecycle|faults>]`
+- 开关插件性能对照 CLI：`ui-desktop --acs-ape-sample-bench [--mode <off|on|both>] [--iterations <10..=50000>]`（输出 `plugins_off` 与 `plugins_on` 的 `cold_start_us`、`avg_call_ns`、`p95_call_ns` 及 Linux `VmRSS` `rss_kib`）
 - 端到端脚本：`scripts/tests/verify_acs_ape_sample.py`（V-01..V-06）
 
 ---

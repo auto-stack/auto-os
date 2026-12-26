@@ -34,6 +34,9 @@ pub const ACTION_OPEN_NATIVE_PANEL: &str = "open_native_downloads_panel";
 const MAX_LABEL_BYTES: usize = 128;
 const MAX_PLUGIN_ID_LEN: usize = 64;
 const MAX_RENDER_FUEL_UNITS: u32 = 10_000;
+const MAX_TASKS: usize = 4_096;
+const MAX_PLUGINS: usize = 64;
+const MAX_PERMISSIONS_PER_SET: usize = 32;
 
 // ---------------------------------------------------------------------------
 // Permissions, Tasks & Projection Types
@@ -126,10 +129,8 @@ pub struct StatusItemView {
 #[serde(rename_all = "snake_case")]
 pub enum PluginState {
     Active,
-    PendingApproval,
     Revoked,
     Faulted,
-    Disabled,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -164,6 +165,7 @@ pub enum ApeSampleError {
     RollbackUnavailable { plugin_id: String, reason: String },
     PluginFaulted { plugin_id: String, detail: String },
     PendingApprovalRequired { plugin_id: String, version: String },
+    ResourceLimitExceeded { resource: String, limit: usize },
 }
 
 impl ApeSampleError {
@@ -178,6 +180,7 @@ impl ApeSampleError {
             ApeSampleError::RollbackUnavailable { .. } => "rollback_unavailable",
             ApeSampleError::PluginFaulted { .. } => "plugin_faulted",
             ApeSampleError::PendingApprovalRequired { .. } => "pending_approval_required",
+            ApeSampleError::ResourceLimitExceeded { .. } => "resource_limit_exceeded",
         }
     }
 }
@@ -214,10 +217,9 @@ struct InstalledPlugin {
 // ---------------------------------------------------------------------------
 
 fn validate_id(raw: &str, label: &str) -> Result<String, ApeSampleError> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty()
-        || trimmed.len() > MAX_PLUGIN_ID_LEN
-        || !trimmed
+    if raw.is_empty()
+        || raw.len() > MAX_PLUGIN_ID_LEN
+        || !raw
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
     {
@@ -225,16 +227,67 @@ fn validate_id(raw: &str, label: &str) -> Result<String, ApeSampleError> {
             detail: format!("{label} must be 1..={MAX_PLUGIN_ID_LEN} ASCII [A-Za-z0-9._-]"),
         });
     }
-    Ok(trimmed.to_string())
+    Ok(raw.to_string())
+}
+
+fn validate_permission_set(perms: &BTreeSet<String>, label: &str) -> Result<(), ApeSampleError> {
+    if perms.len() > MAX_PERMISSIONS_PER_SET {
+        return Err(ApeSampleError::ResourceLimitExceeded {
+            resource: label.to_string(),
+            limit: MAX_PERMISSIONS_PER_SET,
+        });
+    }
+    for p in perms {
+        validate_id(p, label)?;
+    }
+    Ok(())
+}
+
+fn validate_label_prefix(prefix: &str) -> Result<(), ApeSampleError> {
+    if prefix.trim().is_empty() || prefix.len() > MAX_LABEL_BYTES {
+        return Err(ApeSampleError::InvalidIdentifier {
+            detail: format!("label_prefix must be 1..={MAX_LABEL_BYTES} bytes"),
+        });
+    }
+    Ok(())
+}
+
+fn has_inline_event_handler(low: &str) -> bool {
+    let bytes = low.as_bytes();
+    for i in 0..bytes.len() {
+        if i + 3 <= bytes.len() && &bytes[i..i + 2] == b"on" {
+            // Word boundary or start before "on"
+            if i > 0 && (bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_') {
+                continue;
+            }
+            let mut j = i + 2;
+            let mut alpha_count = 0usize;
+            while j < bytes.len() && bytes[j].is_ascii_alphabetic() {
+                alpha_count += 1;
+                j += 1;
+            }
+            if alpha_count >= 2 {
+                while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                    j += 1;
+                }
+                if j < bytes.len() && bytes[j] == b'=' {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 fn contains_unsafe_markup(text: &str) -> bool {
+    if text.contains('<') || text.contains('>') || text.chars().any(|c| c.is_control()) {
+        return true;
+    }
     let low = text.to_ascii_lowercase();
-    low.contains("<script")
-        || low.contains("javascript:")
-        || low.contains("onerror=")
-        || low.contains("onload=")
-        || text.chars().any(|c| c.is_control())
+    low.contains("javascript:")
+        || low.contains("vbscript:")
+        || low.contains("data:")
+        || has_inline_event_handler(&low)
 }
 
 fn validate_status_item(item: &StatusItemView) -> Result<(), String> {
@@ -326,7 +379,13 @@ impl ApeReadOnlyHost {
     /// Simulates a downloads-service restart with a new instance ID (invalidating
     /// all prior service-instance async callbacks).
     pub fn restart_download_service(&mut self, new_service_instance_id: &str) -> Result<(), ApeSampleError> {
-        self.service_instance_id = validate_id(new_service_instance_id, "service_instance_id")?;
+        let new_id = validate_id(new_service_instance_id, "service_instance_id")?;
+        if new_id == self.service_instance_id {
+            return Err(ApeSampleError::InvalidIdentifier {
+                detail: "new_service_instance_id must differ from active service_instance_id".to_string(),
+            });
+        }
+        self.service_instance_id = new_id;
         self.rendered_items.clear();
         Ok(())
     }
@@ -343,6 +402,12 @@ impl ApeReadOnlyHost {
         service_cred: &str,
         browser_ctx: &str,
     ) -> Result<String, ApeSampleError> {
+        if self.tasks.len() >= MAX_TASKS {
+            return Err(ApeSampleError::ResourceLimitExceeded {
+                resource: "tasks".to_string(),
+                limit: MAX_TASKS,
+            });
+        }
         let owner = validate_id(owner_principal, "owner_principal")?;
         let seq = self.next_task_seq;
         self.next_task_seq += 1;
@@ -404,14 +469,25 @@ impl ApeReadOnlyHost {
 
     pub fn install_plugin(
         &mut self,
-        pkg: PluginPackage,
+        mut pkg: PluginPackage,
         user_granted: BTreeSet<String>,
     ) -> Result<u64, ApeSampleError> {
         let id = validate_id(&pkg.id, "plugin_id")?;
-        validate_id(&pkg.version, "version")?;
+        let version = validate_id(&pkg.version, "version")?;
+        validate_label_prefix(&pkg.label_prefix)?;
+        validate_permission_set(&pkg.requested_permissions, "requested_permissions")?;
+        validate_permission_set(&user_granted, "user_granted")?;
+        pkg.id = id.clone();
+        pkg.version = version;
         if pkg.extension_point != EXTENSION_POINT_STATUS {
             return Err(ApeSampleError::IncompatiblePoint {
                 point: pkg.extension_point,
+            });
+        }
+        if !self.plugins.contains_key(&id) && self.plugins.len() >= MAX_PLUGINS {
+            return Err(ApeSampleError::ResourceLimitExceeded {
+                resource: "plugins".to_string(),
+                limit: MAX_PLUGINS,
             });
         }
         if let Some(existing) = self.plugins.get(&id) {
@@ -449,9 +525,13 @@ impl ApeReadOnlyHost {
     /// Hot-updates an installed plugin. If the new version requests permissions
     /// not yet in `user_granted`, stages it in `pending_update` while keeping
     /// the current active version running (preventing silent privilege escalation).
-    pub fn hot_update(&mut self, new_pkg: PluginPackage) -> Result<u64, ApeSampleError> {
+    pub fn hot_update(&mut self, mut new_pkg: PluginPackage) -> Result<u64, ApeSampleError> {
         let id = validate_id(&new_pkg.id, "plugin_id")?;
-        validate_id(&new_pkg.version, "version")?;
+        let version = validate_id(&new_pkg.version, "version")?;
+        validate_label_prefix(&new_pkg.label_prefix)?;
+        validate_permission_set(&new_pkg.requested_permissions, "requested_permissions")?;
+        new_pkg.id = id.clone();
+        new_pkg.version = version;
         if new_pkg.extension_point != EXTENSION_POINT_STATUS {
             return Err(ApeSampleError::IncompatiblePoint {
                 point: new_pkg.extension_point,
@@ -519,8 +599,10 @@ impl ApeReadOnlyHost {
                 missing: "version_or_plugin_revoked".to_string(),
             });
         }
+        validate_permission_set(&additional_grants, "additional_grants")?;
         let mut candidate_grants = entry.user_granted.clone();
         candidate_grants.extend(additional_grants);
+        validate_permission_set(&candidate_grants, "user_granted")?;
         if !pending.requested_permissions.is_subset(&candidate_grants) {
             return Err(ApeSampleError::PermissionDenied {
                 plugin_id: id,
@@ -580,7 +662,8 @@ impl ApeReadOnlyHost {
         }
         entry.active = prev;
         entry.previous = None;
-        entry.generation += 1;
+        entry.pending_update = None;
+        entry.generation = entry.generation.saturating_add(1);
         entry.state = PluginState::Active;
         entry.last_fault = None;
         let new_gen = entry.generation;
@@ -641,10 +724,11 @@ impl ApeReadOnlyHost {
         if self.all_plugins_disabled {
             return Err(ApeSampleError::PluginsGloballyDisabled);
         }
-        let eff = self.effective_permissions(plugin_id, resource_scope)?;
+        let id = validate_id(plugin_id, "plugin_id")?;
+        let eff = self.effective_permissions(&id, resource_scope)?;
         if !eff.contains(PERM_DOWNLOADS_STATUS_READ) {
             return Err(ApeSampleError::PermissionDenied {
-                plugin_id: plugin_id.to_string(),
+                plugin_id: id,
                 missing: PERM_DOWNLOADS_STATUS_READ.to_string(),
             });
         }
@@ -870,15 +954,47 @@ fn current_rss_kib() -> Option<u64> {
     }
 }
 
-fn flag_val(args: &[String], flag: &str) -> Option<String> {
-    let mut i = 0;
+fn parse_cli_flags(
+    args: &[String],
+    trigger_flag: &str,
+    allowed_value_flags: &[&str],
+) -> Result<BTreeMap<String, String>, String> {
+    let mut parsed = BTreeMap::new();
+    // `args` is std::env::args() collected in main.rs (`args[0]` is argv[0]).
+    // If called directly in unit tests without argv[0], start at 0; otherwise skip argv[0].
+    let start = if args.first().map(|s| s.starts_with("--")).unwrap_or(false) {
+        0
+    } else {
+        1
+    };
+    let mut i = start;
+    let mut saw_trigger = false;
     while i < args.len() {
-        if args[i] == flag && i + 1 < args.len() {
-            return Some(args[i + 1].clone());
+        let flag = &args[i];
+        if flag == trigger_flag {
+            if saw_trigger {
+                return Err(format!("duplicate flag '{flag}'"));
+            }
+            saw_trigger = true;
+            i += 1;
+            continue;
         }
-        i += 1;
+        if !allowed_value_flags.contains(&flag.as_str()) {
+            return Err(format!("unknown or unexpected argument '{flag}'"));
+        }
+        if i + 1 >= args.len() {
+            return Err(format!("missing value for flag '{flag}'"));
+        }
+        let val = &args[i + 1];
+        if val.starts_with("--") {
+            return Err(format!("missing value for flag '{flag}' (got next flag '{val}')"));
+        }
+        if parsed.insert(flag.clone(), val.clone()).is_some() {
+            return Err(format!("duplicate flag '{flag}'"));
+        }
+        i += 2;
     }
-    None
+    Ok(parsed)
 }
 
 fn sample_plugin_pkg(version: &str, prefix: &str, behavior: PluginBehavior) -> PluginPackage {
@@ -900,8 +1016,15 @@ fn validate_work_dir_safe(raw: &str) -> Result<PathBuf, String> {
     if p.components().any(|c| matches!(c, Component::ParentDir)) {
         return Err("--work-dir must not contain '..'".to_string());
     }
+    let abs = if p.is_absolute() {
+        p.clone()
+    } else {
+        std::env::current_dir()
+            .map_err(|e| format!("failed to resolve current_dir: {e}"))?
+            .join(&p)
+    };
     let mut acc = PathBuf::new();
-    for comp in p.components() {
+    for comp in abs.components() {
         acc.push(comp);
         if let Ok(meta) = std::fs::symlink_metadata(&acc) {
             if meta.file_type().is_symlink() {
@@ -909,7 +1032,12 @@ fn validate_work_dir_safe(raw: &str) -> Result<PathBuf, String> {
             }
         }
     }
-    Ok(p)
+    if let Ok(meta) = std::fs::symlink_metadata(&abs) {
+        if !meta.is_dir() {
+            return Err(format!("--work-dir exists but is not a directory: {}", abs.display()));
+        }
+    }
+    Ok(abs)
 }
 
 fn bench_plugins_off(iterations: usize) -> Result<serde_json::Value, String> {
@@ -976,14 +1104,19 @@ fn bench_plugins_on(iterations: usize) -> Result<serde_json::Value, String> {
 }
 
 pub fn run_ape_sample_bench_cli(args: &[String]) -> Result<(), String> {
-    let iterations: usize = flag_val(args, "--iterations")
-        .unwrap_or_else(|| "500".to_string())
-        .parse()
-        .map_err(|_| "--iterations must be usize".to_string())?;
-    let iterations = iterations.clamp(10, 50_000);
-    let mode = flag_val(args, "--mode").unwrap_or_else(|| "both".to_string());
+    let flags = parse_cli_flags(args, "--acs-ape-sample-bench", &["--iterations", "--mode"])?;
+    let iterations: usize = match flags.get("--iterations") {
+        Some(raw) => raw
+            .parse()
+            .map_err(|_| "--iterations must be an integer in 10..=50000".to_string())?,
+        None => 500,
+    };
+    if !(10..=50_000).contains(&iterations) {
+        return Err("--iterations must be in 10..=50000".to_string());
+    }
+    let mode = flags.get("--mode").map(|s| s.as_str()).unwrap_or("both");
 
-    let report = match mode.as_str() {
+    let report = match mode {
         "off" => serde_json::json!({
             "contract": ACS_APE_READONLY_CONTRACT,
             "ok": true,
@@ -1013,10 +1146,16 @@ pub fn run_ape_sample_bench_cli(args: &[String]) -> Result<(), String> {
 }
 
 pub fn run_ape_sample_verify_cli(args: &[String]) -> Result<(), String> {
-    if let Some(wd) = flag_val(args, "--work-dir") {
-        validate_work_dir_safe(&wd)?;
+    let flags = parse_cli_flags(args, "--acs-ape-sample-verify", &["--work-dir", "--scenario"])?;
+    if let Some(wd) = flags.get("--work-dir") {
+        validate_work_dir_safe(wd)?;
     }
-    let scenario = flag_val(args, "--scenario").unwrap_or_else(|| "all".to_string());
+    let scenario = flags.get("--scenario").map(|s| s.as_str()).unwrap_or("all");
+    if !matches!(scenario, "all" | "permissions" | "consistency" | "lifecycle" | "faults") {
+        return Err(format!(
+            "unsupported --scenario '{scenario}' (expected all|permissions|consistency|lifecycle|faults)"
+        ));
+    }
 
     let scope = readonly_host_cap();
     let mut host = ApeReadOnlyHost::new("auto-scape", "dl-svc-1").map_err(|e| e.to_string())?;
@@ -1182,6 +1321,8 @@ pub fn run_ape_sample_verify_cli(args: &[String]) -> Result<(), String> {
         return Err("pre-restart callback must be dropped after service restart".to_string());
     }
 
+    // Capture live pre-crash callback, then crash plugin -> pre-crash callback MUST be dropped!
+    let pre_crash_item = host.render_status_item("ape.downloads.status", &scope).map_err(|e| e.to_string())?;
     for (ver, behavior) in [
         ("1.3.0-crash", PluginBehavior::SimulatedPanic),
         ("1.3.1-xss", PluginBehavior::SimulatedUnsafeMarkup),
@@ -1195,6 +1336,9 @@ pub fn run_ape_sample_verify_cli(args: &[String]) -> Result<(), String> {
         if host.rendered_item("ape.downloads.status").is_some() {
             return Err("faulted plugin item must be cleared".to_string());
         }
+    }
+    if !matches!(host.commit_async_callback(pre_crash_item, &scope), CallbackOutcome::DroppedStale { .. }) {
+        return Err("pre-crash callback must be dropped after fault isolation".to_string());
     }
 
     host.set_builtin_task_status(&t1, TaskStatus::Completed);
@@ -1217,17 +1361,37 @@ pub fn run_ape_sample_verify_cli(args: &[String]) -> Result<(), String> {
         return Ok(());
     }
 
-    // Revoke + global disable -> built-in downloads remain 100% functional
-    let _gen_rev = host.revoke_plugin("ape.downloads.status").map_err(|e| e.to_string())?;
-    if host.rollback_plugin("ape.downloads.status").is_ok() {
-        return Err("revoked plugin must not rollback".to_string());
-    }
+    // Recover plugin cleanly, capture pre-disable callback, then globally disable & re-enable -> pre-disable callback MUST be dropped both ways!
+    host.hot_update(sample_plugin_pkg("1.4.0-ok", "Recovered", PluginBehavior::Normal))
+        .map_err(|e| e.to_string())?;
+    let pre_disable_item = host
+        .render_status_item("ape.downloads.status", &scope)
+        .map_err(|e| e.to_string())?;
     host.set_all_plugins_disabled(true);
+    if !matches!(
+        host.commit_async_callback(pre_disable_item.clone(), &scope),
+        CallbackOutcome::DroppedStale { .. }
+    ) {
+        return Err("pre-disable callback must be dropped while plugins are disabled".to_string());
+    }
     let t3 = host
         .submit_builtin_download("auto-scape", "https://example.invalid/d.bin", "/tmp/d.bin", secret_cred, "tab-3")
         .map_err(|e| e.to_string())?;
     if t3.is_empty() || host.builtin_panel_view().active_count != 2 {
         return Err("built-in downloads must work with all plugins disabled".to_string());
+    }
+    host.set_all_plugins_disabled(false);
+    if !matches!(
+        host.commit_async_callback(pre_disable_item, &scope),
+        CallbackOutcome::DroppedStale { .. }
+    ) {
+        return Err("pre-disable callback must still be dropped after re-enabling plugins".to_string());
+    }
+
+    // Revoke plugin -> rollback refused
+    let _gen_rev = host.revoke_plugin("ape.downloads.status").map_err(|e| e.to_string())?;
+    if host.rollback_plugin("ape.downloads.status").is_ok() {
+        return Err("revoked plugin must not rollback".to_string());
     }
 
     let summary = serde_json::json!({
@@ -1363,5 +1527,106 @@ mod tests {
         assert!(host.set_builtin_task_status(&t1, TaskStatus::Completed));
         assert_eq!(host.builtin_panel_view().active_count, 0);
         assert_eq!(host.builtin_panel_view().completed_count, 1);
+    }
+
+    #[test]
+    fn acs08_review_hardening_whitespace_ids_markup_variants_bounds_and_disable_fences() {
+        let scope = readonly_host_cap();
+        let mut host = ApeReadOnlyHost::new("auto-scape", "dl-svc-1").unwrap();
+
+        // P1-1: Leading/trailing whitespace or control chars in IDs/versions MUST be rejected!
+        for bad_ver in [" 1.0.0 ", "\n1.0.0\n", "1.0.0\t", ""] {
+            assert_eq!(
+                host.install_plugin(
+                    sample_plugin_pkg(bad_ver, "DL", PluginBehavior::Normal),
+                    readonly_host_cap(),
+                )
+                .unwrap_err()
+                .error_code(),
+                "invalid_identifier"
+            );
+        }
+        assert!(ApeReadOnlyHost::new(" auto-scape ", "dl-svc-1").is_err());
+
+        // P1-2: Comprehensive unsafe markup variants rejected
+        for bad_label in [
+            "<img src=x onclick=alert(1)>",
+            "<svg/onfocus=alert(1)>",
+            "<iframe src=x>",
+            "hello onerror =alert(1)",
+            "vbscript:msgbox(1)",
+            "data:text/html,boom",
+            "bad\x07bell",
+        ] {
+            assert!(
+                contains_unsafe_markup(bad_label),
+                "expected unsafe markup rejection for {bad_label:?}"
+            );
+        }
+        assert!(!contains_unsafe_markup("Downloads: 2 active"));
+        assert!(!contains_unsafe_markup("Connection: online")); // "on" inside word is safe
+
+        // P2-2: Same-ID service restart rejected; rollback clears pending_update
+        assert_eq!(
+            host.restart_download_service("dl-svc-1")
+                .unwrap_err()
+                .error_code(),
+            "invalid_identifier"
+        );
+        host.install_plugin(
+            sample_plugin_pkg("1.0.0", "DL", PluginBehavior::Normal),
+            readonly_host_cap(),
+        )
+        .unwrap();
+        host.hot_update(sample_plugin_pkg("2.0.0", "DL2", PluginBehavior::Normal))
+            .unwrap();
+        let mut esc = sample_plugin_pkg("3.0.0", "DL3", PluginBehavior::Normal);
+        esc.requested_permissions.insert("downloads.write".into());
+        assert_eq!(
+            host.hot_update(esc).unwrap_err().error_code(),
+            "pending_approval_required"
+        );
+        host.rollback_plugin("ape.downloads.status").unwrap();
+        assert_eq!(
+            host.approve_pending_update(
+                "ape.downloads.status",
+                BTreeSet::from(["downloads.write".to_string()]),
+            )
+            .unwrap_err()
+            .error_code(),
+            "rollback_unavailable"
+        );
+
+        // P2-3: Crash & global disable/re-enable both drop stale callbacks
+        let pre_disable = host.render_status_item("ape.downloads.status", &scope).unwrap();
+        host.set_all_plugins_disabled(true);
+        assert!(matches!(
+            host.commit_async_callback(pre_disable.clone(), &scope),
+            CallbackOutcome::DroppedStale { .. }
+        ));
+        host.set_all_plugins_disabled(false);
+        assert!(matches!(
+            host.commit_async_callback(pre_disable, &scope),
+            CallbackOutcome::DroppedStale { .. }
+        ));
+
+        let pre_crash = host.render_status_item("ape.downloads.status", &scope).unwrap();
+        host.hot_update(sample_plugin_pkg("2.1.0-panic", "Boom", PluginBehavior::SimulatedPanic))
+            .unwrap();
+        assert_eq!(
+            host.render_status_item("ape.downloads.status", &scope)
+                .unwrap_err()
+                .error_code(),
+            "plugin_faulted"
+        );
+        assert!(matches!(
+            host.commit_async_callback(pre_crash, &scope),
+            CallbackOutcome::DroppedStale { .. }
+        ));
+
+        // P1-3: Strict CLI flag parser rejects unknown flags, dangling values, and flag-as-value
+        assert!(parse_cli_flags(&["--bogus".into(), "1".into()], "--acs-ape-sample-bench", &["--mode"]).is_err());
+        assert!(parse_cli_flags(&["--mode".into()], "--acs-ape-sample-bench", &["--mode"]).is_err());
+        assert!(parse_cli_flags(&["--work-dir".into(), "--scenario".into(), "all".into()], "--acs-ape-sample-verify", &["--work-dir", "--scenario"]).is_err());
     }
 }

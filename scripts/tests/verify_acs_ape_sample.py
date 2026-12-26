@@ -126,6 +126,25 @@ def case_v05_all_disabled_and_workdir_guard(desktop_bin: Path) -> None:
             timeout=5.0,
         )
         assert proc_sym.returncode != 0, "expected symlink --work-dir to fail"
+
+        # Reject non-directory --work-dir, unknown --scenario, and dangling/flag-as-value CLI flags
+        regular_file = work_dir / "not-a-dir.txt"
+        regular_file.write_text("hi", encoding="utf-8")
+        for bad_args in (
+            ["--acs-ape-sample-verify", "--work-dir", str(regular_file)],
+            ["--acs-ape-sample-verify", "--scenario", "bogus"],
+            ["--acs-ape-sample-verify", "--scenario"],
+            ["--acs-ape-sample-verify", "--work-dir", "--scenario", "permissions"],
+            ["--acs-ape-sample-bench", "--iterations", "0", "--mode", "off"],
+            ["--acs-ape-sample-bench", "--mode"],
+        ):
+            bad_proc = subprocess.run(
+                [str(desktop_bin), *bad_args],
+                capture_output=True,
+                text=True,
+                timeout=5.0,
+            )
+            assert bad_proc.returncode != 0, f"expected CLI failure for {bad_args!r}"
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
 

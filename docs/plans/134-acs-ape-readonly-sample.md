@@ -31,13 +31,13 @@ total_steps: 5
    - `ui.render` 仅允许呈现受检 `ui.status/v1` 状态项，不隐式授予下载数据读权限；`downloads.status.read` 仅提供当前主体的脱敏聚合计数（`active_count` / `completed_count` / `failed_count`）与打开原生面板的声明式动作（`open_native_downloads_panel`）；
    - 未授权/未识别插件拿不到任何数据（`permission_denied` / `unrecognized_plugin`），任何写入/提交/取消代办请求一律拒绝（`write_proxy_denied`）；凭据、浏览器上下文、任务明细、URL 与文件路径永不进入插件输入或状态项。
 2. **内置面板与可选状态项计数一致**：
-   - AutoScape 内置下载面板与可选 APE 下载状态项读取同一 `DownloadServiceSnapshot`（同 `service_instance_id`、同当前主体作用域），活动任务计数（`queued + running`）实时一致；状态项输出经受检清洗（拒 `<script`、`javascript:`、控制字符与超长标签）。
+   - AutoScape 内置下载面板（`BuiltInDownloadPanelView`）与可选 APE 下载状态项（`PluginDownloadProjection` / `StatusItemView`）读取同一当前主体作用域与 `service_instance_id` 下的任务集合，活动任务计数（`queued + running`）实时一致；状态项输出经受检清洗（拒 `<`/`>`、`javascript:`/`vbscript:`/`data:`、事件属性、控制字符与超长标签）。
 3. **热更、回滚、撤权、崩溃与重启零陈旧回调**：
    - 每次安装、热更、回滚、撤权、故障隔离与全局禁用均单调递增 `generation`；更新新增未授权限时先滞留 `pending_approval`（旧版继续服务，拒绝静默提权），撤销版本禁止回滚恢复；
    - 所有异步回调绑定 `(plugin_id, generation, service_instance_id)` 栅栏；热更、回滚、撤权、插件 panic 崩溃（`catch_unwind` 隔离，清退坏视图）或下载服务重启换代后抵达的旧回调一律丢弃（`dropped_stale`），绝不污染当前状态项或阻塞原生下载；
    - 禁用全部插件后，内置下载提交、状态流转与原生面板照常运行。
 4. **开关插件冷启动、内存与调用时延实测对照**：
-   - 在 `host/desktop/src/main.rs` 接入 `--acs-ape-sample-verify --work-dir <dir>` 与 `--acs-ape-sample-bench --iterations <n>`；
+   - 在 `host/desktop/src/main.rs` 接入 `--acs-ape-sample-verify [--work-dir <dir>] [--scenario <all|permissions|consistency|lifecycle|faults>]` 与 `--acs-ape-sample-bench [--mode <off|on|both>] [--iterations <10..=50000>]`；
    - `scripts/tests/verify_acs_ape_sample.py`（V-01..V-06）运行编译后 `ui-desktop` 实测上述全部正向与负向契约，并对比 `plugins_disabled` 与 `plugins_enabled` 的冷启动微秒耗时、Linux `/proc/self/status` `VmRSS`（KiB）及平均/P95 调用时延。
 
 ## 执行任务
