@@ -1,0 +1,6 @@
+#!/bin/sh
+# Client-side decorations use Alpine's fc-match. Keep that musl process
+# separate from the glibc client and give its Latin-only default a CJK face.
+unset LD_LIBRARY_PATH
+export FONTCONFIG_FILE=/opt/autoos-tests/title-fonts.conf
+exec /usr/bin/fc-match "$@"
