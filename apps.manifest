@@ -232,7 +232,34 @@
       ],
       "status": "active",
       "added": "2026-10-03",
-      "launch": "ace"
+      "launch": "ace",
+      "daemon": {
+        "port": 17821,
+        "bin": "../../../auto-calendar/target/release/calendar-service",
+        "env_port": "AUTO_HTTP_PORT",
+        "health_interface": "calendar.fpack/1",
+        "strict_identity": true,
+        "data_root": "%APPDATA%/auto-calendar/data",
+        "env": {
+          "CALENDAR_FP_POLICY": "%APPDATA%/auto-calendar/data/fp-policy.json"
+        },
+        "host": {
+          "consumer_credentials": {
+            "013-todo": {
+              "env": "CALENDAR_FP_CRED",
+              "path": "%APPDATA%/auto-calendar/data/fp-policy.json",
+              "principal": "auto-todo",
+              "field": "cred"
+            },
+            "015-notes": {
+              "env": "CALENDAR_FP_CRED",
+              "path": "%APPDATA%/auto-calendar/data/fp-policy.json",
+              "principal": "auto-notes",
+              "field": "cred"
+            }
+          }
+        }
+      }
     },
     {
       "id": "017-chat",
