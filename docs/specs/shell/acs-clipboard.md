@@ -1,6 +1,6 @@
 # Spec: ACS 剪贴板统一服务与会话策略（`acs.clipboard/1`）
 
-状态：已实现待复审（[PLAN-127](../../plans/127-acs-clipboard-service.md) · ACS-12）
+状态：已交付（[PLAN-127](../../plans/archive/127-acs-clipboard-service.md) · ACS-12）
 适用对象：AutoOS 桌面宿主（`host/desktop/src/acs_clipboard.rs`、`main.rs`）、Notes、Paint、Explorer 与后续截图出口（ACS-13）
 设计依据：[ACS 设计 11 §8.1](../../design/11-autoos-capability-system.md#81-剪贴板-clipboard)
 

@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-127
-status: execution_done          # drafting → executing → execution_done → reviewed → archived
+status: archived                # drafting → executing → execution_done → reviewed → archived
 feature_name: acs-clipboard-service
 author: [antigravity]
 created_at: 2026-12-26
@@ -12,7 +12,7 @@ new_spec_components: [shell/acs-clipboard]
 touched_goals: [ACS-12]
 
 affects: [docs/specs/shell/acs-clipboard.md, host/desktop/src/acs_clipboard.rs, host/desktop/src/main.rs]
-current_step: 4
+current_step: 5
 total_steps: 5
 ---
 
@@ -45,7 +45,7 @@ total_steps: 5
 - [x] **T-02**: 实现会话隔离历史策略（默认关、独立授权、条数与总字节上限淘汰、暂停/删除/清空/退出清理）、敏感/私密来源过滤、面板故障隔离、平台桥适配与无内容结构化诊断事件。
 - [x] **T-03**: 在 `host/desktop/src/main.rs` 接入 `--acs-clipboard-verify` 验真入口，覆盖 Notes/Paint/Explorer 跨应用往返与真实磁盘 PNG 附件接管。
 - [x] **T-04**: 落盘规范 `docs/specs/shell/acs-clipboard.md` 与端到端验收脚本 `scripts/tests/verify_acs_clipboard.py`（V-01..V-08），并运行完整测试矩阵（含既有 `verify_acs_discovery.py` / `verify_acs_release.py` 回归）。
-- [ ] **T-05**: 独立只读 Review、修复全部发现、合并归档、更新 `docs/roadmaps/autoos-capability-system.md` 与报告并推送。
+- [x] **T-05**: 独立只读 Review、修复全部发现、合并归档、更新 `docs/roadmaps/autoos-capability-system.md` 与报告并推送。
 
 ## 验证矩阵
 
