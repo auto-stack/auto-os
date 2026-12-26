@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-01
 plan_id: PLAN-125
-status: execution_done
+status: reviewed
 feature_name: starryos-x86-64-native-counter
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 5
+current_step: 6
 total_steps: 7
 ---
 
@@ -131,10 +131,12 @@ export AUTO_OS_RQHOST_LAUNCHER="$R/libexec/autoos/tools-checked-av/bin/auto-ui-t
 - [x] T-03 work · 接 T-02，新增 `experiments/starryos/autoos-counter/` 的构建、QEMU 配置、预装和来宾脚本。按 §5 装载同批制品、重放原生程序并加入最小 IPC 用例，验 V-02、V-03 / AC-02、AC-03。
 - [x] T-04 work · 接 T-03，补齐案例中的 Weston、两模式启动与输入记录。按 [linux_pkg.rs](../../host/desktop/src/linux_pkg.rs) 的 `resolve_and_verify`、`ensure_session_rqhost` 核对路径，验 V-04、V-05 / AC-04。
 - [x] T-05 work · 接 T-04，新增 `experiments/starryos/check_results.py` 和 `docs/reports/plan-125.md`。冷启重放并记录证据目录与摘要，验 V-06 / AC-05，汇总全部 AC。
-- [ ] T-06 review · 接 T-05，独立复验同一提交的 V-01～V-06，核对原始日志、真实点击画面与进程回收，写入 `docs/reviews/plan-125.md`。
+- [x] T-06 review · 接 T-05，独立复验同一提交的 V-01～V-06，核对原始日志、真实点击画面与进程回收，写入 `docs/reviews/plan-125.md`。
 - [ ] T-07 merge · 接复审通过的提交，执行本仓子模块健康检查，复核 AC-01～AC-05、规范增量与债务，按实际结果更新路线、归档和反链。
 
 ## 9. 复审记录
+
+- 2026-12-26 · `stage: review` · r1 · `review_scope: final` · `outcome: pass` · `next: merge`。基线 `8bda748`，`reviewed_commit: bcfa4c61374139fd7988e3177a719b78da4b87e6`，[第二轮独立复审](../reviews/plan-125.md#第二轮--2026-12-26) `41faffebb842caedf918ca3fcfa5fd127483fa6c` 仅增评审文档。F1、F2 均关闭，T-06、V-01～V-06、AC-01～AC-05 通过。复核 a7、a8、review1，36 项反例全部拒绝，另验断连帧与原生串口变异，含关机 0.986517516 秒。无规范增量，T-07 待集成回归、子模块体检、路线、归档和清理。
 
 - 2026-12-26 · `stage: work` · r1 修复 1 · `outcome: pass` · `next: review`。原专树 `plan-125-dev`，基面、依赖和冻结输入不变。修复 `1cd936f`、[报告](../reports/plan-125.md) `bcfa4c61374139fd7988e3177a719b78da4b87e6`。T-02、T-05 已重放。F1 在 a7 临时副本上作 2 阳性、6 反例，最长 0.3947620 秒。a7、a8、新冷启 review1 的原件逐项验签并各拒绝 12 个反例，分别 0.959、0.871、0.943 秒。F2 错基础盘 0.415 秒拒绝，`minimal-review3` 从装盘到关机 14.548 秒，含已就绪来宾上的原生程序验证及退出清理 0.986517 秒。图形冷启 96.572 秒，逐窗工具最长 2.888 秒。V-02、V-05、V-06 / AC-02、AC-04、AC-05 及相关控制通过。原始错误、复验命令和画面见报告。待 T-06 再审及 T-07 合入门。
 
