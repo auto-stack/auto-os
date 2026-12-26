@@ -96,6 +96,7 @@ AutoOS 发行工具、Python 标准库、版本化 JSON 数据，沿用现有发
 - 2026-12-26 · `stage: work` · `plan_revision: 1` · 以路径起始边界取代根目录枚举，增加同摘要读回、构建和合法文本对照。定向 V-02 13/13 PASS，测试 0.8581 秒，整命令 0.9844 秒，最长 0.2772 秒。转交独立复验。
 - 2026-12-26 · `stage: review` · `review_scope: final` · `reviewed_commit: ffc3fd907fc4f47060bd7651732bb3c580f2a161` · `outcome: pass`。独立复审 10 组本机路径均在写入和读回时拒绝，7 个正对照通过。AC-01～03 和 SD-01 通过。见 [c808e35 终审记录](../../reviews/plan-114.md)。
 - 2026-12-26 · `stage: merge` · `checkpoint: prepared` · 在 `c808e35` 复核终审代码与输入，`python3 -B scripts/tests/test_acs_catalog.py --case all` 通过 16/16，测试 0.6009 秒，整命令 0.6697 秒，最长 0.1637 秒。双版 CLI 核对 0.3023 秒。既有[组合缺口](../DEBTS.md#ux-composition-inputs)保留在案，未生成真实发行快照。详见[本次验证与三路交接](../../reports/plan-114.md#handoff)。
+- 2026-12-26 · `stage: merge` · `plan_revision: 1` · `outcome: pass` · GitHub `main` 从 `47448fe` 快进到 [4560a51](https://github.com/auto-stack/auto-os/commit/4560a517cea280a0898ffce3e1a83d138b2c3e1d)。远端回读确认归档 3/3、SD-01 与终审摘要一致。排除另六个本地下游提交。Spark POSIX 守卫确认无链接、挂载点、其他写入或已展开子模块后移除 `os-114` 工作树、发布分支及空暂存区，登记表已更新。见[交付回执](../../reports/plan-114.md#receipt)。
 
 ## 10. 待澄清事项
 

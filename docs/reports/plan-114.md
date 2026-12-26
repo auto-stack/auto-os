@@ -98,3 +98,11 @@ done
 | `TestAcsCatalogReject.test_v02_reject_semantic_errors_with_valid_checksum` | 即使更新内容摘要，仍拒绝非法字段、未知目标、错层级和待核带证据 | 0.0345 |
 | `TestAcsCatalogConsumers.test_v03_all_target_provider_and_limitations_parity` | 遍历两版五组目标和全部操作，对照三端实际提供方、状态与限制 | 0.0164 |
 | `TestAcsCatalogConsumers.test_v03_consumer_projections_and_extensibility` | 三端保留夹具标记、同版内容摘要和动态新增能力 | 0.0207 |
+
+<a id="receipt"></a>
+
+## 6. 远端交付与清理回执
+
+2026-12-26，GitHub `auto-os/main` 从 `47448fe` 快进至 [4560a517cea280a0898ffce3e1a83d138b2c3e1d](https://github.com/auto-stack/auto-os/commit/4560a517cea280a0898ffce3e1a83d138b2c3e1d)。`git ls-remote` 与重新 fetch 均指向该提交。归档 r1、3/3，SD-01 SHA-256 为 `27275795ef78610b5b680d3f309437400ff74a560f88c814f3a3dc2e7a7737dd`。保留原归档 `998488d` 的历史。排除 Spark 本地后续的六个提交，未修改发行组合、取号簿或下游执行状态。
+
+Spark 的 POSIX 安全检查核实路径、分支、远端祖先、无未提交文件、链接、子挂载、占用工作目录或已展开子模块。已正常移除 `~/autostack/.wt/os-114/auto-os`、空组目录及 `fix-acs-114-publication`。测试临时文件随用例清理，收尾时 `~/autostack/plan-artifacts/plan-114/auto-os` 剩余 0 文件、0 字节，已移除并登记，无保留项。
