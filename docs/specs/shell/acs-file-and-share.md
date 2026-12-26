@@ -1,6 +1,6 @@
 # Shell 规范：ACS-06 文件与分享（`acs.fileshare/1`）
 
-- **状态**：开发中（`PLAN-133`）
+- **状态**：已交付（`PLAN-133`，已归档）
 - **责任仓**：`auto-os`（`host/desktop/src/acs_fileshare.rs`）
 - **上游路线**：[ACS 系统能力建设路线 §4 ACS-06](../../roadmaps/autoos-capability-system.md#acs-07)
 - **关联设计**：[Design 11 ACS 体系设计](../../design/11-autoos-capability-system.md)

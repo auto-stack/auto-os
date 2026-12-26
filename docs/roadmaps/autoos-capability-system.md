@@ -198,7 +198,7 @@ ACS-01 先对照 [OS 签发脚本](../../scripts/fp_provision_downloads_policy.p
 |---|---|---|
 | **ACS-04 安装入口** · 在途 | AutoMan 006/007/008 主导，OS 发行组合沿 [088](../plans/archive/088-autonix-software-baseline.md) 和 [Design 08](../design/08-software-installation.md) | CLI、管理窗、嵌入入口读取同一计划与任务。用户确认绑定目标。关闭窗口后可重查，失败与取消不显示为已安装。系统安装器另计 |
 | **ACS-05 快查双宿主** · 已接入 | AutoLookup-001 → [OS-087](../specs/communication/quick-lookup-featurepack.md)，Windows 接线已交付 | 复验离线来源、选区切换和故障隔离。保留原规格所列验证边界 |
-| **ACS-06 文件与分享** · 候选 | AutoOS 和 Explorer 先接平台选择器，Reader 与浏览器验证。分享另验 Chat、Notes | 选择、另存、取消、打开方式、权限过期均有结果。只给选中对象的引用。分享先进入目标草稿，用户确认后才发出 |
+| **ACS-06 文件与分享** · **已归档**（[PLAN-133](../plans/archive/133-acs-file-and-share.md)） | AutoOS 主责（`b8a599e` / [规范](../specs/shell/acs-file-and-share.md) / [报告](../reports/plan-133.md) / [验真脚本](../../scripts/tests/verify_acs_fileshare.py)），覆盖 Explorer（`027-file-manager`）、Reader（`018-book-reader`）、AutoScape（`auto-scape`）、Chat（`017-chat`）与 Notes（`015-notes`） | Spark Linux ARM64 已对编译后 `ui-desktop` 多进程验过 V-01..V-07：单/多选与另存仅签发 128-bit CSPRNG 对象引用（`parent_dir_granted == false`，兄弟/父目录与跨主体均拒绝）、Explorer 定位不扩权、取消零落盘零签发、打开方式按目标重签交接、权限过期/时钟倒退与主动撤销闭环拒绝、分享至 Chat/Notes 强制先入待确认草稿（禁止自确认、确认后独立落盘且防重发、取消/过期即清暂存）、全链路防符号链接/TOCTOU 与无内容审计；Windows `IFileDialog` 与 Aunix Wayland `xdg-desktop-portal` 实机弹窗交互保持目标主机签收边界 |
 | **ACS-07 任务、通知与提醒** · [Shell 接入已立项](../plans/121-desktop-ux-05-notifications-acs.md)，提供方仍按原路线 | [PLAN-119](../plans/119-desktop-ux-03-widgets-island.md) 提供活动视图。PLAN-121 先恢复基础通知，再消费 AutoGet 和 AutoMan 的只读摘要。Clock、Calendar、Todo 另做定时触发 | 任务中心以“提供方 + 任务 ID”回到原任务，取消经提供方授权。重启不重复通知，免打扰生效。跨时区、睡眠唤醒、改期和删除后无重复或失效提醒 |
 
 ### 第三批 · 可替换扩展与更多领域

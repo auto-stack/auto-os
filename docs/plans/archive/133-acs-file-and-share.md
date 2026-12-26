@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-133
-status: execution_done          # drafting → executing → execution_done → reviewed → archived
+status: archived                # drafting → executing → execution_done → reviewed → archived
 feature_name: acs-file-and-share
 author: [antigravity]
 created_at: 2026-12-26
@@ -16,7 +16,7 @@ affects:
   - host/desktop/src/main.rs
   - docs/specs/shell/acs-file-and-share.md
   - scripts/tests/verify_acs_fileshare.py
-current_step: 4
+current_step: 5
 total_steps: 5
 ---
 
@@ -24,7 +24,7 @@ total_steps: 5
 
 ## 变更摘要
 
-落实 [ACS 路线 §4 ACS-06](../roadmaps/autoos-capability-system.md#acs-07) 与 [Design 11](../design/11-autoos-capability-system.md) 对文件选择、另存、打开方式、最小对象授权与草稿分享的目标：
+落实 [ACS 路线 §4 ACS-06](../../roadmaps/autoos-capability-system.md#acs-07) 与 [Design 11](../../design/11-autoos-capability-system.md) 对文件选择、另存、打开方式、最小对象授权与草稿分享的目标：
 
 1. **最小权限对象引用授权（`host/desktop/src/acs_fileshare.rs`，`acs.fileshare/1`）**：
    - 选择（`pick_files`）与另存（`save_file`）仅对用户实际选中的单个或一组常规文件签发不透明、主体绑定、带 TTL 的对象引用（`FileObjectGrant`），**绝不授予父目录或兄弟文件访问权**（`parent_dir_granted == false`）；
@@ -51,4 +51,4 @@ total_steps: 5
 - [x] **T-02**: 在 `host/desktop/src/main.rs` 接入 `pub mod acs_fileshare;` 与 `--acs-fileshare-op` / `--acs-fileshare-verify`。
 - [x] **T-03**: 落盘规范 `docs/specs/shell/acs-file-and-share.md` 与端到端验真脚本 `scripts/tests/verify_acs_fileshare.py`（V-01..V-07）。
 - [x] **T-04**: 构建 `os-desktop` 并运行全量 Rust `acs` 单测、`verify_acs_fileshare.py` 及全部既有 ACS 回归门禁（`verify_acs_settings.py`、`verify_acs_discovery_multidep.py`、`verify_acs_discovery.py`、`verify_acs_clipboard.py`、`verify_acs_screenshot.py`、`verify_acs_syslog.py`、`verify_acs_release.py`）。
-- [ ] **T-05**: 独立只读 Review、修复全部发现、合并归档、更新 `docs/roadmaps/autoos-capability-system.md`、推送并清理工作树与临时产物。
+- [x] **T-05**: 独立只读 Review（Round 2 `pass`，`b8a599e`）、修复全部发现、合并归档、更新 `docs/roadmaps/autoos-capability-system.md`、推送并清理工作树与临时产物。
