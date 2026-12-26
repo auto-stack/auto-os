@@ -67,8 +67,9 @@ class Assembly(unittest.TestCase):
 def check_trace(lines, *, require_loops=0, require=(), require_inputs=()):
     """Check one AUTO_OS_UX_TRACE session (iterable of text lines).
 
-    Checks host projection and non-wheel routing, not pixels, delivery or app
-    data. Optional evidence requirements apply to a whole run, in any order.
+    Checks host projection and non-wheel routing. Pixels, delivery and app
+    data need independent verification. Legacy records retain slot checks but
+    cannot establish key ownership. Evidence requirements span one whole run.
     """
     counts = Counter(states=0, inputs=0, loops=0)
     inputs = Counter()
@@ -80,29 +81,115 @@ def check_trace(lines, *, require_loops=0, require=(), require_inputs=()):
     last_order = {}
     pair = None
     phase = 0
+    held = {}
+    last_seq = 0
+    activation = None
+    picker_origin = None
     n = 0
 
     def check(ok, why):
         if not ok:
             raise AssertionError(f'line {n}: {why}')
 
+    def check_key(item):
+        nonlocal last_seq
+        # One host sequence per physical press. Neither key codes nor typed
+        # characters are needed to check owner continuity.
+        check(set(item) == {'ws', 'slot', 'phase', 'seq', 'route', 'paired'},
+              'invalid key trace fields')
+        seq, edge, route = item['seq'], item['phase'], item['route']
+        dest, paired = item['slot'], item['paired']
+        focus = state['focus']
+        check(edge in ('down', 'repeat', 'up') and route in ('app', 'shell', 'drop'),
+              'invalid key route')
+        check(type(paired) is bool and (not paired or (route == 'app' and edge != 'up')),
+              'invalid key pairing')
+        if route == 'app':
+            check(type(dest) is int and dest == focus, 'input routed to wrong slot')
+        else:
+            check(dest is None, 'consumed key leaked to a slot')
+
+        if edge == 'down':
+            check(type(seq) is int and seq > last_seq, 'invalid key sequence')
+            last_seq = seq
+            if route == 'shell':
+                check(state['active'], 'inactive desktop handled a shortcut')
+                if state.get('menu'):
+                    counts['menu_input'] += 1
+            elif route == 'drop':
+                check(focus is None or not previous[focus]['ready'], 'lost focused key press')
+            if state['active'] and state['panel']:
+                check(route == 'shell', 'panel did not consume key press')
+            # Require a genuine, non-shortcut press on an empty desk with
+            # live business windows elsewhere. Startup and show-desktop fail.
+            live = [w for w in previous.values() if w['available']]
+            empty = (route == 'drop' and state['active'] and not state['panel']
+                     and not state['desktop'] and any(w['ready'] for w in live)
+                     and all(w['ws'] != state['ws'] for w in live))
+            if empty:
+                counts['empty_input'] += 1
+            if state['active']:
+                held[seq] = dict(slot=dest, ws=state['ws'], paired=paired,
+                                 empty=empty, cancelled=False)
+            return
+
+        if seq is None:
+            # Unfocus can discard all press records. An unpaired release
+            # or repeat may be observed but must never be delivered.
+            check(route == 'drop', 'orphan key delivered')
+            return
+        check(type(seq) is int and seq in held, 'unknown or duplicate key release/repeat')
+        key = held[seq]
+        valid = key['slot'] is not None and not key['cancelled']
+        if route == 'app':
+            check(valid and key['slot'] == dest and key['ws'] == state['ws'],
+                  'key changed owner')
+        else:
+            check(route == 'drop', 'shortcut repeated or fired on key-up')
+        if edge == 'repeat':
+            check(route != 'app' or paired == key['paired'], 'repeat changed input channel')
+            return
+
+        del held[seq]
+        # Text is delivered as CharTyped only. A wire KeyPressed at a
+        # continuously focused client must have exactly one matching key-up.
+        check((route == 'app') == (valid and key['paired']), 'incorrect key release')
+        if route == 'app':
+            counts['key_pair'] += 1
+        elif key['paired'] and key['cancelled']:
+            counts['cancelled_key'] += 1
+            if state['ws'] != key['ws'] and focus is not None:
+                counts['cross_release'] += 1
+        elif key['empty'] and state['ws'] != key['ws'] and focus is not None:
+            counts['empty_release'] += 1
+
     for n, line in enumerate(lines, 1):
-        marker = re.search(r'\[ux-(state|input)\]', line)
+        marker = re.search(r'\[ux-(state|input|activation)\]', line)
         if not marker:
             continue
         item = json.loads(line[marker.end():])
         ws = item['ws']
+        check(activation is None or marker[1] == 'state', 'activation interrupted')
+        if marker[1] == 'activation':
+            target = item['slot']
+            check(state and state['desktop'] and target in previous
+                  and previous[target]['available'] and previous[target]['ws'] == ws,
+                  'invalid activation target')
+            activation = (ws, target)
+            continue
         if marker[1] == 'input':
             check(state and ws == state['ws'], 'input workspace differs from projection')
             dest = item['slot']
             focus = state['focus']
-            # The first frame may not have arrived when a child acquires focus.
-            check(dest == focus or (dest is None and focus is not None and not previous[focus]['ready']),
-                  'input routed to wrong slot')
-            if dest is not None and previous[dest]['ready']:
+            if set(item) == {'ws', 'slot'}:
+                # Legacy inputs and IME events have no press identity.
+                check(dest == focus or (dest is None and focus is not None
+                                        and not previous[focus]['ready']),
+                      'input routed to wrong slot')
+            else:
+                check_key(item)
+            if dest is not None and previous[dest]['ready'] and item.get('phase', 'down') == 'down':
                 inputs[previous[dest]['app']] += 1
-            if not any(w['available'] and w['ws'] == ws for w in previous.values()):
-                counts['empty_input'] += 1
             counts['inputs'] += 1
             continue
 
@@ -146,6 +233,30 @@ def check_trace(lines, *, require_loops=0, require=(), require_inputs=()):
         visible = {slot for slot, w in windows.items() if w['visible']}
         check(len(mru) == len(visible) and set(mru) == visible, 'stale MRU membership')
         check(not item['switcher'] or (item['panel'] and mru), 'invalid switcher')
+        for overlay in ('menu', 'picker'):
+            check(not item.get(overlay) or item['panel'], f'{overlay} lost input ownership')
+        if item.get('picker'):
+            check(item['desktop'], 'picker did not expose the desktop')
+            if state and not state.get('picker'):
+                picker_origin = (state['ws'], state['desktop'])
+        elif picker_origin is not None:
+            check((ws, item['desktop']) == picker_origin, 'picker restored the wrong desktop')
+            counts['picker_exposed' if item['desktop'] else 'picker_return'] += 1
+            picker_origin = None
+        if activation is not None:
+            check((ws, focus) == activation and not item['desktop'],
+                  'activation exposed intermediate focus')
+            counts['activation'] += 1
+            counts['cross_activation' if state['ws'] != ws else 'same_activation'] += 1
+            activation = None
+        # Cancellation is permanent even if we return to the old window
+        # before release. Slot + generation continuity is checked above.
+        if not item['active']:
+            held.clear()
+        else:
+            for key in held.values():
+                if key['slot'] != focus or key['ws'] != ws:
+                    key['cancelled'] = True
         owns_input = item['active'] and not item['panel'] and mru
         check(focus == (mru[0] if owns_input else None), 'focus differs from MRU or panel')
         # A raise promotes the selected window. It cannot reorder the others.
@@ -158,8 +269,10 @@ def check_trace(lines, *, require_loops=0, require=(), require_inputs=()):
               'MRU order changed behind focus')
         if not item['desktop']:
             last_order[ws] = mru
-        for flag in ('panel', 'switcher', 'desktop'):
-            counts[flag] += item[flag] and not (state and state[flag])
+        for flag in ('panel', 'switcher', 'desktop', 'menu', 'picker'):
+            opened = item.get(flag) and not (state and state.get(flag))
+            if flag != 'desktop' or not item.get('picker'):
+                counts[flag] += bool(opened)
 
         # Only count 1 -> 2 -> 1 while the same ready business windows are
         # split across these desks. A close/relaunch interrupts a partial loop.
@@ -179,6 +292,7 @@ def check_trace(lines, *, require_loops=0, require=(), require_inputs=()):
         previous, state = windows, item
 
     check(state, 'no ux-state records')
+    check(activation is None, 'activation missing final projection')
     check(counts['loops'] >= require_loops, 'missing two-workspace round trips')
     for key in require:
         check(counts[key] > 0, f'missing {key}')
@@ -202,9 +316,26 @@ class HostTrace(unittest.TestCase):
                     focus=focus, windows=windows, mru=list(map(str, mru)),
                     bar=[str(w['slot']) for w in windows])
 
+    def exposed(self):
+        desk = self.desk(focus=None, mru=())
+        desk['desktop'] = True
+        for w in desk['windows']:
+            w['visible'] = False
+        return desk
+
+    def key(self, seq, phase, ws=1, slot=None, *, paired=False, route=None):
+        return dict(ws=ws, slot=slot, phase=phase, seq=seq, paired=paired,
+                    route=route or ('drop' if slot is None else 'app'))
+
     def replay(self, *records, **requirements):
-        return check_trace((('[ux-state] ' if 'windows' in r else '[ux-input] ') + json.dumps(r)
-                            for r in records), **requirements)
+        def line(record):
+            if isinstance(record, tuple):
+                kind, record = record
+            else:
+                kind = 'state' if 'windows' in record else 'input'
+            return f'[ux-{kind}] ' + json.dumps(record)
+
+        return check_trace(map(line, records), **requirements)
 
     def test_same_count_switch_and_round_trip(self):
         a, b = self.desk(), self.desk(2, 2, (2,))
@@ -234,7 +365,8 @@ class HostTrace(unittest.TestCase):
     def test_empty_desk_and_reopen(self):
         a, empty = self.desk(), self.desk(2, None, (), slot=None)
         new = self.desk(2, 3, (3,), slot=3, gen=2)
-        self.replay(a, empty, dict(ws=2, slot=None), new, require=['empty_input', 'reopen'])
+        self.replay(a, empty, dict(ws=2, slot=None), self.key(1, 'down', 2), new,
+                    self.key(1, 'up', 2), require=['empty_input', 'reopen'])
         with self.assertRaisesRegex(AssertionError, 'wrong slot'):
             self.replay(a, empty, dict(ws=2, slot=1))
         with self.assertRaisesRegex(AssertionError, 'stale slot'):
@@ -243,6 +375,87 @@ class HostTrace(unittest.TestCase):
             self.replay(a, empty, self.desk(slot=3))
         with self.assertRaisesRegex(AssertionError, 'wrong slot'):
             self.replay(a, empty, new, dict(ws=2, slot=2))
+
+    def test_key_pair_and_cross_workspace_release(self):
+        a, b = self.desk(), self.desk(2, 2, (2,))
+        down = self.key(1, 'down', slot=1, paired=True)
+        up = self.key(1, 'up', slot=1)
+        dropped = self.key(1, 'up')
+        self.replay(a, down, dict(down, phase='repeat'), up, require=['key_pair'])
+        self.replay(a, down, b, self.key(1, 'repeat', 2), self.key(1, 'up', 2),
+                    require=['cancelled_key', 'cross_release'])
+        for edge in ('up', 'repeat'):
+            with self.assertRaisesRegex(AssertionError, 'key changed owner'):
+                self.replay(a, down, b, self.key(1, edge, 2, 2))
+        with self.assertRaisesRegex(AssertionError, 'key changed owner'):
+            self.replay(a, down, b, a, up)
+        with self.assertRaisesRegex(AssertionError, 'incorrect key release'):
+            self.replay(a, down, dropped)
+        with self.assertRaisesRegex(AssertionError, 'duplicate key release'):
+            self.replay(a, down, up, up)
+        with self.assertRaisesRegex(AssertionError, 'invalid key trace fields'):
+            self.replay(a, dict(down, text=''))
+
+    def test_empty_press_requires_hidden_windows_and_matching_drop(self):
+        empty = self.desk(2, None, (), slot=None)
+        a = self.desk(slot=None)
+        down = self.key(1, 'down', 2)
+        self.replay(empty, down, a, self.key(1, 'up'), require=['empty_input', 'empty_release'])
+        with self.assertRaisesRegex(AssertionError, 'key changed owner'):
+            self.replay(empty, down, a, self.key(1, 'up', slot=1))
+        for state, event in [
+            (dict(empty, windows=[], bar=[]), down),
+            (dict(empty, desktop=True), down),
+            (empty, dict(ws=2, slot=None)),  # old logs lack physical key pairing
+            (empty, dict(down, route='shell')),
+            (empty, self.key(None, 'up', 2)),
+        ]:
+            with self.assertRaisesRegex(AssertionError, 'missing empty_input'):
+                self.replay(state, event, require=['empty_input'])
+
+    def test_menu_shortcut_and_focus_cancellation(self):
+        a = self.desk()
+        menu = dict(self.desk(focus=None), panel=True, menu=True)
+        shell = self.key(1, 'down', route='shell')
+        self.replay(a, menu, shell, self.key(1, 'repeat'), a, self.key(1, 'up'),
+                    require=['menu', 'menu_input'])
+        with self.assertRaisesRegex(AssertionError, 'menu lost input ownership'):
+            self.replay(a, dict(a, menu=True))
+        with self.assertRaisesRegex(AssertionError, 'wrong slot'):
+            self.replay(a, menu, self.key(1, 'down', slot=1))
+        with self.assertRaisesRegex(AssertionError, 'key changed owner'):
+            self.replay(a, menu, shell, a, self.key(1, 'up', slot=1))
+        with self.assertRaisesRegex(AssertionError, 'shortcut repeated'):
+            self.replay(a, shell, dict(shell, phase='repeat'))
+        inactive = dict(self.desk(focus=None), active=False)
+        text = self.key(1, 'down', slot=1)
+        self.replay(a, text, inactive, a, self.key(None, 'up'))
+        with self.assertRaisesRegex(AssertionError, 'orphan key'):
+            self.replay(a, text, inactive, a, self.key(None, 'up', slot=1))
+        with self.assertRaisesRegex(AssertionError, 'incorrect key release'):
+            self.replay(a, text, self.key(1, 'up', slot=1))
+
+    def test_picker_restores_entry_mode(self):
+        a, exposed = self.desk(), self.exposed()
+        picker = dict(exposed, panel=True, picker=True)
+        self.replay(a, picker, a, exposed, picker, exposed,
+                    require=['picker', 'picker_return', 'picker_exposed'])
+        for start, wrong in [(a, exposed), (exposed, a)]:
+            with self.assertRaisesRegex(AssertionError, 'picker restored'):
+                self.replay(start, picker, wrong)
+
+    def test_existing_window_activation_commits_only_final_focus(self):
+        a, b = self.desk(), self.desk(2, 2, (2,))
+        exposed = self.exposed()
+        target = ('activation', dict(ws=2, slot=2))
+        self.replay(a, exposed, target, b, require=['activation', 'cross_activation'])
+        self.replay(exposed, ('activation', dict(ws=1, slot=1)), a, require=['same_activation'])
+        with self.assertRaisesRegex(AssertionError, 'intermediate focus'):
+            self.replay(a, exposed, target, a, b)
+        with self.assertRaisesRegex(AssertionError, 'invalid activation target'):
+            self.replay(exposed, ('activation', dict(ws=1, slot=2)), b)
+        with self.assertRaisesRegex(AssertionError, 'missing final projection'):
+            self.replay(a, exposed, target)
 
 
 if __name__ == '__main__':
