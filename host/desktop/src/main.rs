@@ -24,6 +24,7 @@ mod ace_min;
 pub mod acs;
 pub mod acs_clipboard;
 pub mod acs_screenshot;
+pub mod acs_syslog;
 mod entry_migration;
 mod health;
 mod linux_pkg;
@@ -81,6 +82,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // (zero GUI/daemon side effects; isolated to `--work-dir`).
     if args.iter().any(|a| a == "--acs-screenshot-verify") {
         acs_screenshot::run_screenshot_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-129 (ACS-14): Structured syslog verification & Design 11 §8.4 P0 joint acceptance CLI
+    if args.iter().any(|a| a == "--acs-syslog-verify") {
+        acs_syslog::run_syslog_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-p0-joint-verify") {
+        acs_syslog::run_p0_joint_verify_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
