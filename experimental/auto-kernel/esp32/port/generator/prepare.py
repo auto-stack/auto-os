@@ -39,7 +39,8 @@ if out.is_relative_to(repo) or out.is_relative_to(lang):
     parser.error("build artifacts must be outside both checkouts")
 
 # Only the adapter and its target directory live in scratch. Cargo reads sources
-# from the actual checkouts. Keep an existing adapter lock on incremental runs.
+# from the actual checkouts. Seed dependency resolution from the compiler lock
+# so unrelated new registry cache entries cannot upgrade this build.
 out.mkdir(parents=True, exist_ok=True)
 cargo = out / "Cargo.toml"
 if any(out.iterdir()) and not (
@@ -61,9 +62,12 @@ path = {quote(here / 'emit.rs')}
 for name in ("a2x-c", "a2x-core", "foreign-contract", "source-query"):
     manifest += f"ace-{name} = {{ path = {quote(lang / 'crates' / name)} }}\n"
 cargo.write_text(manifest, encoding="utf-8")
+compiler_lock = lang / "Cargo.lock"
+(out / "Cargo.lock").write_bytes(compiler_lock.read_bytes())
 sources = ("choose.at", "emit.rs", "observe.h", "../observe.c", "prepare.py")
 receipt = {
     "auto_lang_root": str(lang),
+    "auto_lang_lock_sha256": digest(compiler_lock),
     "auto_lang_head": version("git", "-C", lang, "rev-parse", "HEAD"),
     "rustc": version("rustc", "--version"),
     "cargo": version("cargo", "--version"),
