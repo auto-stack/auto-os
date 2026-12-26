@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 0
+current_step: 3
 total_steps: 9
 ---
 
@@ -96,9 +96,9 @@ export AUTO_OS_RQHOST_LAUNCHER="$R/libexec/autoos/tools-checked-av/bin/auto-ui-t
 
 主检出维护计划。实施在 `D:/autostack/.wt/os-127/auto-os` 的 `plan-127-dev` 分支，Linux 构建独立副本。证据保存在 `D:/autostack/plan-artifacts/plan-127/`，大镜像和构建缓存使用 WSL 本地目录。
 
-- [ ] T-01 work · 核验输入及上游，新增 `experiments/zcore/README.md`、制备和启动入口，独立引导与对照，V-01 / AC-01。
-- [ ] T-02 work · 接 T-01，原生程序、双流监督与退出反例，必要时在 `experiments/zcore/patches/` 保存最小装载修复，V-02 / AC-02。
-- [ ] T-03 work · 接 T-01，新增 `experiments/zcore/probes/`，独立复现 IPC、进程和设备问题，逐项核对返回与实际效果，V-03 / AC-03。
+- [x] T-01 work · 核验输入及上游，新增 `experiments/zcore/README.md`、制备和启动入口，独立引导与对照，V-01 / AC-01。
+- [x] T-02 work · 接 T-01，原生程序、双流监督与退出反例，必要时在 `experiments/zcore/patches/` 保存最小装载修复，V-02 / AC-02。
+- [x] T-03 work · 接 T-01，新增 `experiments/zcore/probes/`，独立复现 IPC、进程和设备问题，逐项核对返回与实际效果，V-03 / AC-03。
 - [ ] T-04 work · 接 T-01、T-03，GNU 依赖、动态加载、两模式预检、真实通信及必要的内核适配，V-03 / AC-03。
 - [ ] T-05 work · 接 T-04，来宾合成与输入、安装态独立窗、真实 QMP 交互，V-04 / AC-04。
 - [ ] T-06 work · 接 T-05，验证自动和显式 RQHost、断连与回收，V-05 / AC-04。
@@ -107,6 +107,14 @@ export AUTO_OS_RQHOST_LAUNCHER="$R/libexec/autoos/tools-checked-av/bin/auto-ui-t
 - [ ] T-09 merge · 接终审通过，执行子模块健康检查、合入回归、路线与归档核验。
 
 ## 9. 复审记录
+
+- 2026-12-26 · `stage: work` · PLAN-127 r1 · **3/9** · `outcome: blocked` · `next: T-04`。计划仍为 executing，三项工作负载中原生一项通过。用户授权登记后立即执行，未要求本次终审、合入或推送。无需改变验收条件。
+  - 实施分支 `plan-127-dev` 位于 `D:/autostack/.wt/os-127/auto-os`。基线 `8cbb75c`，来宾与实验补丁 `3c4cec2`，制备和离线验据 `d90d772`，报告、K-02 状态和债务 `6866901ad2db5f110d18802002442d5e92e164c6`。该分支的 `experiments/zcore/README.md` 含重建命令，`docs/reports/plan-127.md` 列出每个运行编号、摘要和计时，`docs/plans/DEBTS.md#zcore-qemu-127` 记录分项复现及关闭条件。未改 auto-lang 或上游远端。
+  - T-01、T-02 通过。锁定 zCore 8de51f4、rboot bf91bac、Rust nightly-2026-09-01、D06 r05 与 K-01 全部 GNU 输入。原版同盘在 0x201190 取指失败。十个本地实验补丁按序重放与实测源树相同，重新制备 13 件工具及 358 件根目录核对通过。错内核、错 SFS 在 QEMU 前均遭拒。适配版 `direct10` 直启，`nat1/nat2` 冷启耗时 3.474/3.199 秒，双流和退出码与已核验的 Aunix 原记录一致。非零退出、信号、额外字节、stderr 五次反例均拒绝。
+  - T-03 探针与 Linux 对照完成。T-04 已完成 GNU 装载、两模式预检和单字节错件拒绝。竞争锁与释放重取通过。真实 UID 仍为 0，Unix 流、socketpair、epoll、eventfd 未实现，跨进程共享写入不可见，传 fd 和对端身份未到达，subreaper 未生效。fb0 可查询，缺 event0、card0，/dev/shm 建文件失败。AC-03 尚不成立。
+  - T-05、T-06 仅做前置诊断。`lc10` 真正执行 Counter 后报 Wayland NoCompositor，`rc10` 自动拉起 RQHost 和客户端，连接失败 errno 38。两次集成诊断含关机各 13.281、26.808 秒，未列作日常测试。另盘 Weston 9 换用冻结 GNU 运行库后停在 epoll_create1。未观察到首帧，交互、关闭重开、宿主回收、断连及双轮全链均未验。无宿主代绘、降级或豁免。
+  - 原件与证据在 `D:/autostack/plan-artifacts/plan-127/`，SHA256SUMS 共 1234 项复核通过。验据工具复测 18 次 CLI，8.753 秒，结果均符合预期。WSL Ubuntu-22.04 的 `/home/visus/os127` 保留独立构建和每轮 ESP。仅执行定向验证，未运行统一合入回归。
+  - 恢复 T-04 时先以 `probe?pair`、`probe?rights` 和 `probe?socketpair` 推进真实身份、Unix 流、对端凭据、共享映射和描述符传递，再重放 K-01 完整 IPC。并行接口依赖是 epoll、eventfd、共享内存与输入。合成器可工作后在同一来宾复测两种模式。T-07～09 保持未完成。
 
 - 2026-12-26 · `stage: work` · r1 · T-01～03 启动。合同 `8cbb75ccb2ad98804d5707adb1395fcef41a3f7b`，专树 `D:/autostack/.wt/os-127/auto-os`、`plan-127-dev`。D 盘空间受限，专树用稀疏检出。独立 Linux 构建目录 `Ubuntu-22.04:/home/visus/os127`，上游源码与产品仓隔离。
 
