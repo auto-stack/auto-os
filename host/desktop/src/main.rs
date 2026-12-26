@@ -23,6 +23,7 @@ mod ace_host;
 mod ace_min;
 pub mod acs;
 pub mod acs_clipboard;
+pub mod acs_screenshot;
 mod entry_migration;
 mod health;
 mod linux_pkg;
@@ -74,6 +75,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // (zero GUI/daemon side effects; isolated to `--work-dir`).
     if args.iter().any(|a| a == "--acs-clipboard-verify") {
         acs_clipboard::run_clipboard_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-128 (ACS-13): Session screenshot, mixed-DPI crop, redaction & exits CLI
+    // (zero GUI/daemon side effects; isolated to `--work-dir`).
+    if args.iter().any(|a| a == "--acs-screenshot-verify") {
+        acs_screenshot::run_screenshot_verify_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
