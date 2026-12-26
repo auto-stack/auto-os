@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-01
 plan_id: PLAN-117
-status: executing
+status: execution_done
 feature_name: desktop-ux-01-window-regression
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/shell]
-current_step: 0
+current_step: 4
 total_steps: 6
 ---
 
@@ -85,10 +85,10 @@ Windows 恢复后先运行 `python3 -B scripts/tests/test_v_shell_age.py --candi
 
 获准实施后从复核过的 main 建 `.wt/os-117/auto-os`，分支 `plan-117-dev`。主检出维护本计划，实施与复审顺序复用同一专树。按 T 编号登记任务、依赖与证据，T-01 至 T-04 归 work。后两项分别归 review 和 merge。
 
-- [ ] T-01 先核 `apps.manifest`、`apps.pins.json`、gitlink 和 `ace_host.rs`，绑定工具、版本与隔离配置，录 V-01～V-04 现状及响应基线。来源不符时停在装配核对，AC-01、AC-04。
-- [ ] T-02 接 T-01，在 `shell/shell.at` 补移窗操作，与 AutoUI 对齐 `parse_desktop_bus_cmd` 及目标身份，新增 §6 轨迹测试，验 V-01、V-02 / AC-01、AC-02。
-- [ ] T-03 接 T-02，消费 AutoUI 可见集与投影修订，在 `shell/switcher.at`、`shell/desktop.at` 联调 MRU、还焦与返回，验 V-02、V-03 / AC-02、AC-03。
-- [ ] T-04 接 T-03，在 Linux 重放 V-01～V-04，Windows 单列暂缓，拟写 `docs/reports/plan-117.md`，将受影响路径、首败及回放清单交后续计划，核 AC-01～AC-04。
+- [x] T-01 先核 `apps.manifest`、`apps.pins.json`、gitlink 和 `ace_host.rs`，绑定工具、版本与隔离配置，录 V-01～V-04 现状及响应基线。来源不符时停在装配核对，AC-01、AC-04。
+- [x] T-02 接 T-01，在 `shell/shell.at` 补移窗操作，与 AutoUI 对齐 `parse_desktop_bus_cmd` 及目标身份，新增 §6 轨迹测试，验 V-01、V-02 / AC-01、AC-02。
+- [x] T-03 接 T-02，消费 AutoUI 可见集与投影修订，在 `shell/switcher.at`、`shell/desktop.at` 联调 MRU、还焦与返回，验 V-02、V-03 / AC-02、AC-03。
+- [x] T-04 接 T-03，在 Linux 重放 V-01～V-04，Windows 单列暂缓，拟写 `docs/reports/plan-117.md`，将受影响路径、首败及回放清单交后续计划，核 AC-01～AC-04。
 - [ ] T-05 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
 - [ ] T-06 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
 
@@ -99,6 +99,13 @@ Windows 恢复后先运行 `python3 -B scripts/tests/test_v_shell_age.py --candi
 
 - 2026-12-26 · r2 用户指示暂时跳过 Windows 实测，集中 Linux 端。本轮只执行 PLAN-117。采用 Spark 共享桌面，保留 V-01～V-04 全部业务判据，其他 UX 计划不启动。
 
+- 2026-12-26 · `stage: work` · `plan_revision: 2` · `outcome: execution_done` · `next: review`。本轮仅 PLAN-117，完成 T-01～T-04（4/6）。按 r2 覆盖 Linux AC-01～04，Windows x64 125% 与 175% 暂缓。T-05 独立复审、T-06 合入未启动，未推送。权威执行报告在 AutoOS `236d649:docs/reports/plan-117.md`，主检出合入前可用 `git show 236d649:docs/reports/plan-117.md` 查看，含命令、逐例耗时、首败、制品摘要和复验步骤。
+  - 工作组 `/home/zpm/autostack/.wt/os-117`。AutoOS `plan-117-dev` 基线 `117a1b1`，组合 `1fa8b0b`、入口 `bef924c`、交互 `e703b3d`、任务栏 `682ce79`、交付记录 `236d649`。AutoUI `os-117-dev` 基线 `054fe4b4`，宿主与投影 `eb176965`、编译包及间距测试 `49c1407e`，见同组 `auto-ui/README.md` 的 AutoOS PLAN-117 反链。AutoLang `9f5d791fd3`、AutoMan `599270e`、AutoParser `1f0973b`、AutoWeb `f5ea253`、AutoGet `0b49579`。复审复用原树并冻结上述版本。
+  - T-01 / AC-01、04。按已交付 gitlink 校正 Explorer `62ed98b`、Calculator `98f1233` 的旧登记，无应用源码或 gitlink 改动。体检 29/29，来源全验 25/25，含 Notes 嵌套模块递归 26 项干净。复现旧版收不到加区和 Ctrl+Tab，修复版错工具摘要在孵化前拒绝。
+  - T-02、03 / AC-01～03。单个 X11 顶层窗、两子进程。真实编译面按唯一槽位移窗，投影含区、层序、MRU、代次和可见性。E 轮宿主 2517179，Notes 2517562、Calculator 2520845，往返两轮后读回“甲中乙”和 5。最小化、任务栏、露桌、空区、拖动中切区、外点和重开均有记录。重开 2521639 为槽 3 代 2。37 次状态及 18 次输入回放通过 0.032 s。中文用隔离剪贴板，真实拼音预编辑未单测，迟到提交有反控。
+  - T-04 / AC-04。Spark ARM64、GB10 Vulkan、独立 Xvfb，Linux scale 1 和 1.25。200 次双窗切区按键至目标像素变化 P50/P95/P99 为 27.560/32.650/34.927 ms。Notes、Calc 调试制品双击至首帧 66.450/3.513 s。F 深浅主题和分槽壁纸往返、键盘移窗、退出码 0。早先 C、D 两轮退出 143 原因未定位，已登记待独立复核。物理屏、长稳与 1/4/8 窗完整性能矩阵未验。保留平铺只改布局名、四张静态卡及空通知的关联债务。SD-01、SD-02 及路线变更已在实施树准备，未发布规范。
+  - 最终联合 5.603403 s，计进程 5.632 s，等待 0 s。156 个不同 Linux 测试 ID 无失败。AutoUI desktop_host、shell_projection、desktop_config、shell_client、native_projector 合计 95 个唯一名称 2.034765 s（原有同名重复一项），shell-pack 10 项 0.082161 s，OS p064/p113/p117 18 项 0.072822 s，Python 轨迹 4、应用 12、Bash 启动 16 及体检自测 1 项分别 0.376862/1.240462/1.763359/0.030797 s。缺 pwsh，含 PowerShell 的 15 项跳过相关子例。16 个新增用例均 ≤10 s，最长 0.240639 s。最终 UI 预编译 9.794 s、OS 复用 16.768 s、生成及对拍 1.546/1.537 s。计时器两次语法错误、间距反例首败、早期构建、等待、集成及分项发现和清理见上述报告。文档与用例、摘要核验 0.046 s，OS/UI diff 检查 0.074/0.010 s，递归干净状态 0.227 s。
+
 ## 10. 待澄清事项
 
-装配负责人在 T-01 给出 Explorer 两个版本的授权交付依据及完整组合体检记录。AutoUI 负责人确认编译轨的移窗与代次传递方式后再接线。均为技术核对，无需用户预先决定手势或默认布局。
+组合来源和窗口身份接线已核清。本轮无待用户裁定项。恢复 Windows 验证时再确认可用实机。复审应独立重放两窗两区、输入边界、两档 Linux 配置与退出路径，追查退出 143 的来源。
