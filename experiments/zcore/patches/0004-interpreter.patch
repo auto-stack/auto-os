@@ -1,0 +1,71 @@
+diff --git a/linux-object/src/loader/mod.rs b/linux-object/src/loader/mod.rs
+index 3233014..222e836 100644
+--- a/linux-object/src/loader/mod.rs
++++ b/linux-object/src/loader/mod.rs
+@@ -31,6 +31,18 @@ impl LinuxElfLoader {
+         args: Vec<String>,
+         envs: Vec<String>,
+         path: String,
++    ) -> LxResult<(VirtAddr, VirtAddr)> {
++        self.load_image(vmar, data, args, envs, path, false)
++    }
++
++    fn load_image(
++        &self,
++        vmar: &Arc<VmAddressRegion>,
++        data: &[u8],
++        args: Vec<String>,
++        envs: Vec<String>,
++        path: String,
++        interpreter: bool,
+     ) -> LxResult<(VirtAddr, VirtAddr)> {
+         debug!(
+             "load: vmar.addr & size: {:#x?}, data {:#x?}, args: {:?}, envs: {:?}",
+@@ -45,12 +57,15 @@ impl LinuxElfLoader {
+         debug!("elf info:  {:#x?}", elf.header.pt2);
+ 
+         if let Ok(interp) = elf.get_interpreter() {
++            if interpreter {
++                return Err(ZxError::INVALID_ARGS.into());
++            }
+             info!("interp: {:?}, path: {:?}", interp, path);
+             let inode = self.root_inode.lookup(interp)?;
+             let data = inode.read_as_vec()?;
+             let mut new_args = vec![interp.into(), path.clone()];
+             new_args.extend_from_slice(&args[1..]);
+-            return self.load(vmar, &data, new_args, envs, path);
++            return self.load_image(vmar, &data, new_args, envs, path, true);
+         }
+ 
+         // Bare x86_64 ET_EXEC has linked virtual addresses, not VMAR offsets.
+@@ -94,12 +109,17 @@ impl LinuxElfLoader {
+             entry
+         );
+ 
+-        // fill syscall entry
+-        if let Some(offset) = elf.get_symbol_address("rcore_syscall_entry") {
+-            vmo.write(offset as usize, &self.syscall_entry.to_ne_bytes())?;
++        // The Linux interpreter is executed as a program with argv[1]
++        // naming the app. It performs its own relocations, including RELR
++        // and IRELATIVE. Do not parse its GNU sections as a LibOS shim.
++        let self_relocating = interpreter && cfg!(all(target_arch = "x86_64", target_os = "none"));
++        if !self_relocating {
++            if let Some(offset) = elf.get_symbol_address("rcore_syscall_entry") {
++                vmo.write(offset as usize, &self.syscall_entry.to_ne_bytes())?;
++            }
+         }
+ 
+-        if !fixed {
++        if !fixed && !self_relocating {
+             match elf.relocate(image_vmar) {
+                 Ok(()) => info!("elf relocate passed !"),
+                 Err(error) => {
+@@ -122,7 +142,7 @@ impl LinuxElfLoader {
+                 let mut map = BTreeMap::new();
+                 #[cfg(target_arch = "x86_64")]
+                 {
+-                    map.insert(abi::AT_BASE, base);
++                    map.insert(abi::AT_BASE, if self_relocating { 0 } else { base });
+                     let phdr = if fixed {
+                         elf.get_phdr_vaddr().ok_or(ZxError::INVALID_ARGS)? as usize
+                     } else {

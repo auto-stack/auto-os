@@ -1,0 +1,35 @@
+diff --git a/linux-syscall/src/task.rs b/linux-syscall/src/task.rs
+index e213ef6..4fe400b 100644
+--- a/linux-syscall/src/task.rs
++++ b/linux-syscall/src/task.rs
+@@ -62,10 +62,17 @@ impl Syscall<'_> {
+     ///   as the corresponding file descriptor in the parent.
+     ///   This means that the two file descriptors share open file status flags and file offset.
+     pub fn sys_fork(&self) -> SysResult {
++        self.fork_with_stack(0)
++    }
++
++    fn fork_with_stack(&self, newsp: usize) -> SysResult {
+         info!("fork:");
+         let new_proc = Process::fork_from(self.zircon_process())?;
+         let new_thread = Thread::create_linux(&new_proc)?;
+         let mut new_ctx = self.thread.context_cloned()?;
++        if newsp != 0 {
++            new_ctx.set_field(UserContextField::StackPointer, newsp);
++        }
+         new_ctx.set_field(UserContextField::ReturnValue, 0);
+         new_thread.with_context(|ctx| *ctx = new_ctx)?;
+         new_thread.start(self.thread_fn)?;
+@@ -124,6 +131,12 @@ impl Syscall<'_> {
+             flags, newsp, parent_tid, child_tid, newtls
+         );
+         if flags == 0x4111 || flags == 0x11 {
++            // Keep the upstream fork fallback, but use glibc's child stack.
++            // This does not implement shared-VM or parent suspension.
++            #[cfg(all(target_arch = "x86_64", target_os = "none"))]
++            if newsp != 0 {
++                return self.fork_with_stack(newsp);
++            }
+             // VFORK | VM | SIGCHILD
+             warn!("sys_clone is calling sys_fork instead, ignoring other args");
+             return self.sys_fork();

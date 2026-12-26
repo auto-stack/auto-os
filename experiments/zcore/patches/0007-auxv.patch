@@ -1,0 +1,27 @@
+diff --git a/linux-object/src/loader/abi.rs b/linux-object/src/loader/abi.rs
+index 6c9b936..400b8ab 100644
+--- a/linux-object/src/loader/abi.rs
++++ b/linux-object/src/loader/abi.rs
+@@ -42,8 +42,22 @@ impl ProcInitInfo {
+                 writer.sp
+             })
+             .collect();
++        #[cfg(all(target_arch = "x86_64", target_os = "none"))]
++        let random_ptr = {
++            let mut bytes = [0u8; 16];
++            kernel_hal::rand::fill_random(&mut bytes);
++            writer.push_slice(&bytes);
++            let ptr = writer.sp;
++            // argc, argv and envp (both terminated), and pairs of auxv words.
++            let words = 1 + argv.len() + 1 + envs.len() + 1;
++            let padding = (ptr - words * core::mem::size_of::<usize>()) % 16;
++            writer.push_slice(&[0u8; 16][..padding]);
++            ptr
++        };
+         // auxiliary vector entries
+         writer.push_slice(&[null::<u8>(), null::<u8>()]);
++        #[cfg(all(target_arch = "x86_64", target_os = "none"))]
++        writer.push_slice(&[25usize, random_ptr]); // AT_RANDOM
+         for (&type_, &value) in self.auxv.iter() {
+             writer.push_slice(&[type_ as usize, value]);
+         }

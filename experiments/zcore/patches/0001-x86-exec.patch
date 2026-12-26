@@ -1,0 +1,112 @@
+diff --git a/linux-object/src/loader/mod.rs b/linux-object/src/loader/mod.rs
+index e6891f0..3233014 100644
+--- a/linux-object/src/loader/mod.rs
++++ b/linux-object/src/loader/mod.rs
+@@ -53,11 +53,36 @@ impl LinuxElfLoader {
+             return self.load(vmar, &data, new_args, envs, path);
+         }
+ 
+-        let size = elf.load_segment_size();
+-        let image_vmar = vmar.allocate(None, size, VmarFlags::CAN_MAP_RXW, PAGE_SIZE)?;
+-        let mut base = image_vmar.addr();
+-        let vmo = image_vmar.load_from_elf(&elf)?;
+-        let entry = base + elf.header.pt2.entry_point() as usize;
++        // Bare x86_64 ET_EXEC has linked virtual addresses, not VMAR offsets.
++        let fixed = cfg!(all(target_arch = "x86_64", target_os = "none"))
++            && matches!(elf.header.pt2.type_().as_type(), xmas_elf::header::Type::Executable);
++        let (image_vmar, origin) = if fixed {
++            let mut start = usize::MAX;
++            let mut end = 0;
++            for ph in elf.program_iter() {
++                if !matches!(ph.get_type(), Ok(xmas_elf::program::Type::Load)) {
++                    continue;
++                }
++                let va = ph.virtual_addr() as usize;
++                let top = va.checked_add(ph.mem_size() as usize)
++                    .and_then(|n| n.checked_add(PAGE_SIZE - 1))
++                    .ok_or(ZxError::INVALID_ARGS)?;
++                start = start.min(va & !(PAGE_SIZE - 1));
++                end = end.max(top & !(PAGE_SIZE - 1));
++            }
++            let offset = start.checked_sub(vmar.addr()).ok_or(ZxError::INVALID_ARGS)?;
++            let size = end.checked_sub(start).filter(|n| *n != 0).ok_or(ZxError::INVALID_ARGS)?;
++            if !vmar.contains(end - 1) {
++                return Err(ZxError::INVALID_ARGS.into());
++            }
++            (vmar.allocate_at(offset, size, VmarFlags::CAN_MAP_RXW, PAGE_SIZE)?, start)
++        } else {
++            (vmar.allocate(None, elf.load_segment_size(), VmarFlags::CAN_MAP_RXW, PAGE_SIZE)?, 0)
++        };
++        let mut base = image_vmar.addr() - origin;
++        let vmo = image_vmar.load_from_elf_at(&elf, origin)?;
++        let entry = base.checked_add(elf.header.pt2.entry_point() as usize)
++            .ok_or(ZxError::INVALID_ARGS)?;
+ 
+         // for static exec program
+         let ph: ProgramHeader = elf.program_iter().next().unwrap();
+@@ -74,11 +99,13 @@ impl LinuxElfLoader {
+             vmo.write(offset as usize, &self.syscall_entry.to_ne_bytes())?;
+         }
+ 
+-        match elf.relocate(image_vmar) {
+-            Ok(()) => info!("elf relocate passed !"),
+-            Err(error) => {
+-                base = static_prog_base;
+-                warn!("elf relocate Err:{:?}, base {:x?}", error, base);
++        if !fixed {
++            match elf.relocate(image_vmar) {
++                Ok(()) => info!("elf relocate passed !"),
++                Err(error) => {
++                    base = static_prog_base;
++                    warn!("elf relocate Err:{:?}, base {:x?}", error, base);
++                }
+             }
+         }
+ 
+@@ -96,7 +123,12 @@ impl LinuxElfLoader {
+                 #[cfg(target_arch = "x86_64")]
+                 {
+                     map.insert(abi::AT_BASE, base);
+-                    map.insert(abi::AT_PHDR, base + elf.header.pt2.ph_offset() as usize);
++                    let phdr = if fixed {
++                        elf.get_phdr_vaddr().ok_or(ZxError::INVALID_ARGS)? as usize
++                    } else {
++                        base + elf.header.pt2.ph_offset() as usize
++                    };
++                    map.insert(abi::AT_PHDR, phdr);
+                     map.insert(abi::AT_ENTRY, entry);
+                 }
+                 #[cfg(target_arch = "riscv64")]
+diff --git a/zircon-object/src/util/elf_loader.rs b/zircon-object/src/util/elf_loader.rs
+index 4f40e54..58c6219 100644
+--- a/zircon-object/src/util/elf_loader.rs
++++ b/zircon-object/src/util/elf_loader.rs
+@@ -17,12 +17,17 @@ pub trait VmarExt {
+     /// Create `VMObject` from all LOAD segments of `elf` and map them to this VMAR.
+     /// Return the first `VMObject`.
+     fn load_from_elf(&self, elf: &ElfFile) -> ZxResult<Arc<VmObject>>;
++    /// Map PT_LOAD virtual addresses relative to a page-aligned ELF origin.
++    fn load_from_elf_at(&self, elf: &ElfFile, origin: usize) -> ZxResult<Arc<VmObject>>;
+     /// Same as `load_from_elf`, but the `vmo` is an existing one instead of a lot of new ones.
+     fn map_from_elf(&self, elf: &ElfFile, vmo: Arc<VmObject>) -> ZxResult;
+ }
+ 
+ impl VmarExt for VmAddressRegion {
+     fn load_from_elf(&self, elf: &ElfFile) -> ZxResult<Arc<VmObject>> {
++        self.load_from_elf_at(elf, 0)
++    }
++    fn load_from_elf_at(&self, elf: &ElfFile, origin: usize) -> ZxResult<Arc<VmObject>> {
+         #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+         {
+             return self.load_from_elf_with_host_pages(elf);
+@@ -36,7 +41,9 @@ impl VmarExt for VmAddressRegion {
+                     continue;
+                 }
+                 let vmo = make_vmo(elf, ph)?;
+-                let offset = ph.virtual_addr() as usize / PAGE_SIZE * PAGE_SIZE;
++                let offset = (ph.virtual_addr() as usize / PAGE_SIZE * PAGE_SIZE)
++                    .checked_sub(origin)
++                    .ok_or(ZxError::INVALID_ARGS)?;
+                 let flags = ph.flags().to_mmu_flags();
+                 trace!("ph:{:#x?}, offset:{:#x?}, flags:{:#x?}", ph, offset, flags);
+                 //映射vmo物理内存块到 VMAR

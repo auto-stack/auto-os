@@ -1,0 +1,32 @@
+diff --git a/linux-syscall/src/file/stat.rs b/linux-syscall/src/file/stat.rs
+index 98c23c5..9bf7eaa 100644
+--- a/linux-syscall/src/file/stat.rs
++++ b/linux-syscall/src/file/stat.rs
+@@ -40,8 +40,26 @@ impl Syscall<'_> {
+         mut stat_ptr: UserOutPtr<Stat>,
+         flags: usize,
+     ) -> SysResult {
+-        let path = path.as_c_str()?;
+         let flags = AtFlags::from_bits_truncate(flags);
++        let path = if path.is_null() {
++            if !flags.contains(AtFlags::EMPTY_PATH) {
++                return Err(LxError::EFAULT);
++            }
++            ""
++        } else {
++            path.as_c_str()?
++        };
++        let path = if path.is_empty() {
++            if !flags.contains(AtFlags::EMPTY_PATH) {
++                return Err(LxError::ENOENT);
++            }
++            if dirfd != FileDesc::CWD {
++                return self.sys_fstat(dirfd, stat_ptr);
++            }
++            "."
++        } else {
++            path
++        };
+         info!(
+             "fstatat: dirfd={:?}, path={:?}, stat_ptr={:?}, flags={:?}",
+             dirfd, path, stat_ptr, flags

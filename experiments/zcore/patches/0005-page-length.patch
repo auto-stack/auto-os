@@ -1,0 +1,51 @@
+diff --git a/linux-syscall/src/vm.rs b/linux-syscall/src/vm.rs
+index 34dc791..6f463c3 100644
+--- a/linux-syscall/src/vm.rs
++++ b/linux-syscall/src/vm.rs
+@@ -1,6 +1,14 @@
+ use super::*;
+ use bitflags::bitflags;
+-use zircon_object::vm::{pages, MMUFlags, VmObject};
++use zircon_object::vm::{pages, MMUFlags, VmObject, PAGE_SIZE};
++
++// Linux accepts a byte count. The VMAR API requires a whole-page range.
++fn page_len(len: usize) -> SysResult {
++    len.checked_add(PAGE_SIZE - 1)
++        .map(|n| n & !(PAGE_SIZE - 1))
++        .filter(|n| *n != 0)
++        .ok_or(LxError::EINVAL)
++}
+ 
+ /// Syscalls for virtual memory.
+ ///
+@@ -90,11 +98,17 @@ impl Syscall<'_> {
+         let proc = self.zircon_process();
+         let vmar = proc.vmar();
+ 
+-        if flags.contains(MmapFlags::FIXED) {
+-            // unmap first
++        let len = page_len(len)?;
++        let vmar_offset = if flags.contains(MmapFlags::FIXED) {
++            let end = addr.checked_add(len).ok_or(LxError::EINVAL)?;
++            if !vmar.contains(addr) || !vmar.contains(end - 1) {
++                return Err(LxError::EINVAL);
++            }
+             vmar.unmap(addr, len)?;
+-        }
+-        let vmar_offset = flags.contains(MmapFlags::FIXED).then(|| addr - vmar.addr());
++            Some(addr - vmar.addr())
++        } else {
++            None
++        };
+         if flags.contains(MmapFlags::ANONYMOUS) {
+             if flags.contains(MmapFlags::SHARED) {
+                 return Err(LxError::EINVAL);
+@@ -165,6 +179,8 @@ impl Syscall<'_> {
+         info!("munmap: addr={:#x}, size={:#x}", addr, len);
+         let proc = self.thread.proc();
+         let vmar = proc.vmar();
++        let len = page_len(len)?;
++        addr.checked_add(len).ok_or(LxError::EINVAL)?;
+         vmar.unmap(addr, len)?;
+         Ok(0)
+     }

@@ -1,0 +1,159 @@
+diff --git a/linux-object/src/fs/file.rs b/linux-object/src/fs/file.rs
+index d725301..c757984 100644
+--- a/linux-object/src/fs/file.rs
++++ b/linux-object/src/fs/file.rs
+@@ -1,11 +1,11 @@
+ //! File handle for process
+ 
+-use alloc::{boxed::Box, string::String, sync::Arc};
++use alloc::{boxed::Box, string::String, sync::Arc, vec::Vec};
+ 
+ use async_trait::async_trait;
+-use kernel_hal::sync::RwLock;
++use kernel_hal::sync::{Mutex, RwLock};
+ 
+-use rcore_fs::vfs::{FileType, FsError, INode, Metadata, PollStatus};
++use rcore_fs::vfs::{FileSystem, FileType, FsError, INode, Metadata, PollStatus};
+ use zircon_object::object::*;
+ use zircon_object::vm::{pages, VmObject};
+ 
+@@ -89,9 +89,31 @@ pub enum SeekFrom {
+     Current(i64),
+ }
+ 
++// RamFS and SimpleFS both report dev=0. MountFS also creates fresh inode
++// wrappers on lookup, so compare mount identity and inode number together.
++struct HeldFlock {
++    fs: Arc<dyn FileSystem>,
++    inode: usize,
++    owner: KoID,
++    exclusive: bool,
++}
++
++static FLOCKS: Mutex<Vec<HeldFlock>> = Mutex::new(Vec::new());
++
++// One token per open. FileInner::clone (dup) and the file table clone
++// (fork) keep the same token alive until the last reference is dropped.
++struct FlockOwner(KoID);
++
++impl Drop for FlockOwner {
++    fn drop(&mut self) {
++        FLOCKS.lock().retain(|lock| lock.owner != self.0);
++    }
++}
++
+ /// file inner mut data struct
+ #[derive(Clone)]
+ struct FileInner {
++    flock_owner: Arc<FlockOwner>,
+     /// content offset on read/write
+     offset: u64,
+     /// file open options
+@@ -166,10 +188,13 @@ impl FileInner {
+ impl File {
+     /// create a file struct
+     pub fn new(inode: Arc<dyn INode>, flags: OpenFlags, path: String) -> Arc<Self> {
++        let base = KObjectBase::new();
++        let flock_owner = Arc::new(FlockOwner(base.id));
+         Arc::new(File {
+-            base: KObjectBase::new(),
++            base,
+             path,
+             inner: RwLock::new(FileInner {
++                flock_owner,
+                 offset: 0,
+                 flags,
+                 inode,
+@@ -177,6 +202,49 @@ impl File {
+         })
+     }
+ 
++    /// Nonblocking whole-file locks for regular files. A blocking wait
++    /// requires a separate sleep/wakeup path and is not implemented here.
++    pub fn flock(&self, operation: usize) -> LxResult {
++        const SH: usize = 1;
++        const EX: usize = 2;
++        const NB: usize = 4;
++        const UN: usize = 8;
++        let op = operation & !NB;
++        if !matches!(op, SH | EX | UN) {
++            return Err(LxError::EINVAL);
++        }
++        if op != UN && operation & NB == 0 {
++            return Err(LxError::ENOSYS);
++        }
++
++        let inner = self.inner.read();
++        let meta = inner.inode.metadata()?;
++        if meta.type_ != FileType::File {
++            return Err(LxError::ENOSYS);
++        }
++        let fs = inner.inode.fs();
++        let owner = inner.flock_owner.0;
++        let mut locks = FLOCKS.lock();
++        // Unlock or convert only this open description's existing lock.
++        locks.retain(|lock| lock.owner != owner);
++        if op == UN {
++            return Ok(());
++        }
++        if locks.iter().any(|lock| {
++            lock.inode == meta.inode && Arc::ptr_eq(&lock.fs, &fs) && (op == EX || lock.exclusive)
++        }) {
++            return Err(LxError::EAGAIN);
++        }
++        locks.try_reserve(1).map_err(|_| LxError::ENOLCK)?;
++        locks.push(HeldFlock {
++            fs,
++            inode: meta.inode,
++            owner,
++            exclusive: op == EX,
++        });
++        Ok(())
++    }
++
+     /// Returns the file path.
+     pub fn path(&self) -> &String {
+         &self.path
+diff --git a/linux-syscall/src/file/fd.rs b/linux-syscall/src/file/fd.rs
+index 96f2e3f..28e92cf 100644
+--- a/linux-syscall/src/file/fd.rs
++++ b/linux-syscall/src/file/fd.rs
+@@ -72,9 +72,13 @@ impl Syscall<'_> {
+     pub fn sys_dup2(&self, fd1: FileDesc, fd2: FileDesc) -> SysResult {
+         info!("dup2: from {:?} to {:?}", fd1, fd2);
+         let proc = self.linux_process();
+-        // close fd2 first if it is opened
++        // An invalid source or dup2(fd, fd) must not release a lock.
++        let source = proc.get_file_like(fd1)?;
++        if fd1 == fd2 {
++            return Ok(fd2.into());
++        }
++        let file_like = source.dup();
+         let _ = proc.close_file(fd2);
+-        let file_like = proc.get_file_like(fd1)?.dup();
+         let fd2 = proc.add_file_at(fd2, file_like)?;
+         Ok(fd2.into())
+     }
+@@ -124,21 +128,8 @@ impl Syscall<'_> {
+     }
+ 
+     /// apply or remove an advisory lock on an open file
+-    /// TODO: handle operation
+     pub fn sys_flock(&mut self, fd: FileDesc, operation: usize) -> SysResult {
+-        bitflags! {
+-            struct Operation: u8 {
+-                const LOCK_SH = 1;
+-                const LOCK_EX = 2;
+-                const LOCK_NB = 4;
+-                const LOCK_UN = 8;
+-            }
+-        }
+-        let operation = Operation::from_bits(operation as u8).unwrap();
+-        info!("flock: fd: {:?}, operation: {:?}", fd, operation);
+-        let proc = self.linux_process();
+-
+-        proc.get_file(fd)?;
++        self.linux_process().get_file(fd)?.flock(operation)?;
+         Ok(0)
+     }
+ }

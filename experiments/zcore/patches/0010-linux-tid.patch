@@ -1,0 +1,108 @@
+diff --git a/linux-syscall/src/signal.rs b/linux-syscall/src/signal.rs
+index 32027cf..da0d610 100644
+--- a/linux-syscall/src/signal.rs
++++ b/linux-syscall/src/signal.rs
+@@ -232,7 +232,15 @@ impl Syscall<'_> {
+         match parent
+             .job()
+             .get_child(tgid as u64)
+-            .map(|proc| proc.get_child(tid as u64))
++            .map(|proc| {
++                #[cfg(all(target_arch = "x86_64", target_os = "none"))]
++                if tid == tgid {
++                    let process = proc.downcast_arc::<Process>().map_err(|_| zircon_object::ZxError::NOT_FOUND)?;
++                    let leader = process.first_thread_id().ok_or(zircon_object::ZxError::NOT_FOUND)?;
++                    return process.get_child(leader);
++                }
++                proc.get_child(tid as u64)
++            })
+         {
+             Ok(Ok(obj)) => {
+                 let thread: Arc<Thread> = obj.downcast_arc().unwrap();
+diff --git a/linux-syscall/src/task.rs b/linux-syscall/src/task.rs
+index 4fe400b..162ee0c 100644
+--- a/linux-syscall/src/task.rs
++++ b/linux-syscall/src/task.rs
+@@ -141,7 +141,9 @@ impl Syscall<'_> {
+             warn!("sys_clone is calling sys_fork instead, ignoring other args");
+             return self.sys_fork();
+         }
+-        if flags != 0x7d_0f00 && flags != 0x5d_0f00 {
++        let glibc = cfg!(all(target_arch = "x86_64", target_os = "none"))
++            && flags == 0x3d_0f00;
++        if !glibc && flags != 0x7d_0f00 && flags != 0x5d_0f00 {
+             // 0x5d0f00: gcc of alpine linux
+             // 0x7d0f00: pthread_create of alpine linux
+             // warn!("sys_clone only support musl pthread_create");
+@@ -153,13 +155,14 @@ impl Syscall<'_> {
+         new_ctx.set_field(UserContextField::ThreadPointer, newtls);
+         new_ctx.set_field(UserContextField::ReturnValue, 0);
+         new_thread.with_context(|ctx| *ctx = new_ctx)?;
+-        new_thread.start(self.thread_fn)?;
+-
+         let tid = new_thread.id();
+         info!("clone: {} -> {}", self.thread.id(), tid);
+         parent_tid.write(tid as i32)?;
+-        child_tid.write(tid as i32)?;
++        if !glibc {
++            child_tid.write(tid as i32)?;
++        }
+         new_thread.set_tid_address(child_tid);
++        new_thread.start(self.thread_fn)?;
+         Ok(tid as usize)
+     }
+ 
+@@ -340,6 +343,10 @@ impl Syscall<'_> {
+     pub fn sys_gettid(&self) -> SysResult {
+         info!("gettid:");
+         let tid = self.thread.id();
++        #[cfg(all(target_arch = "x86_64", target_os = "none"))]
++        if self.zircon_process().first_thread_id() == Some(tid) {
++            return Ok(self.zircon_process().id() as usize);
++        }
+         Ok(tid as usize)
+     }
+ 
+@@ -424,6 +431,10 @@ impl Syscall<'_> {
+         info!("set_tid_address: {:?}", tidptr);
+         self.thread.set_tid_address(tidptr);
+         let tid = self.thread.id();
++        #[cfg(all(target_arch = "x86_64", target_os = "none"))]
++        if self.zircon_process().first_thread_id() == Some(tid) {
++            return Ok(self.zircon_process().id() as usize);
++        }
+         Ok(tid as usize)
+     }
+ 
+diff --git a/zircon-object/src/task/process.rs b/zircon-object/src/task/process.rs
+index 5296ac0..108e7cf 100644
+--- a/zircon-object/src/task/process.rs
++++ b/zircon-object/src/task/process.rs
+@@ -84,6 +84,7 @@ struct ProcessInner {
+     handles: HashMap<HandleValue, (Handle, Vec<Sender<()>>)>,
+     futexes: HashMap<usize, Arc<Futex>>,
+     threads: Vec<Arc<Thread>>,
++    first_thread: Option<KoID>,
+ 
+     // special info
+     debug_addr: usize,
+@@ -470,6 +471,7 @@ impl Process {
+         if let Status::Exited(_) = inner.status {
+             return Err(ZxError::BAD_STATE);
+         }
++        inner.first_thread.get_or_insert(thread.id());
+         inner.threads.push(thread);
+         Ok(())
+     }
+@@ -543,6 +545,11 @@ impl Process {
+         self.inner.lock().threads.iter().map(|t| t.id()).collect()
+     }
+ 
++    /// Keep the original leader ID even after it exits.
++    pub fn first_thread_id(&self) -> Option<KoID> {
++        self.inner.lock().first_thread
++    }
++
+     /// Wait for process exit and get return code.
+     pub async fn wait_for_exit(self: &Arc<Self>) -> i64 {
+         let object: Arc<dyn KernelObject> = self.clone();

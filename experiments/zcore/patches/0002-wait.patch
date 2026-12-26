@@ -1,0 +1,62 @@
+diff --git a/linux-syscall/src/task.rs b/linux-syscall/src/task.rs
+index 9b8a3f7..e213ef6 100644
+--- a/linux-syscall/src/task.rs
++++ b/linux-syscall/src/task.rs
+@@ -228,6 +228,13 @@ impl Syscall<'_> {
+             }
+             WaitTarget::Pid(pid) => (pid, wait_child(self.zircon_process(), pid, nohang).await?),
+         };
++        // The kernel keeps an exit code for its root process. Only wait4
++        // exposes a Linux wait status. Fatal traps use a disjoint internal range.
++        #[cfg(all(target_arch = "x86_64", target_os = "none"))]
++        let code = match code {
++            -383..=-257 => -256 - code,
++            _ => (code & 0xff) << 8,
++        };
+         wstatus.write_if_not_null(code)?;
+         Ok(pid as usize)
+     }
+@@ -351,6 +358,10 @@ impl Syscall<'_> {
+     /// last thread in the thread group.
+     pub fn sys_exit(&mut self, exit_code: i32) -> SysResult {
+         info!("exit: code={}", exit_code);
++        #[cfg(all(target_arch = "x86_64", target_os = "none"))]
++        if self.zircon_process().thread_ids().len() == 1 {
++            return self.sys_exit_group(exit_code);
++        }
+         self.thread.exit_linux(exit_code);
+         Err(LxError::ENOSYS)
+     }
+@@ -363,6 +374,8 @@ impl Syscall<'_> {
+     pub fn sys_exit_group(&mut self, exit_code: i32) -> SysResult {
+         info!("exit_group: code={}", exit_code);
+         let proc = self.zircon_process();
++        #[cfg(all(target_arch = "x86_64", target_os = "none"))]
++        let exit_code = exit_code & 0xff;
+         proc.exit(exit_code as i64);
+         Err(LxError::ENOSYS)
+     }
+diff --git a/loader/src/linux.rs b/loader/src/linux.rs
+index 1243681..acdbe2c 100644
+--- a/loader/src/linux.rs
++++ b/loader/src/linux.rs
+@@ -84,7 +84,19 @@ async fn run_user(thread: CurrentThread) {
+         );
+         trace!("ctx = {:#x?}", ctx);
+         // handle trap/interrupt/syscall
++        #[cfg(all(target_arch = "x86_64", target_os = "none"))]
++        let fatal = match ctx.trap_reason() {
++            TrapReason::UndefinedInstruction => Some(Signal::SIGILL),
++            TrapReason::PageFault(..) => Some(Signal::SIGSEGV),
++            _ => None,
++        };
+         if let Err(err) = handle_user_trap(&thread, ctx).await {
++            // Retain the cause of an unhandled user fault for the waiting
++            // parent. remove_thread otherwise defaults the process to code 0.
++            #[cfg(all(target_arch = "x86_64", target_os = "none"))]
++            if let Some(signal) = fatal {
++                thread.proc().exit(-256 - signal as i64);
++            }
+             thread.exit_linux(err as i32);
+         }
+     }
