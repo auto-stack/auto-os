@@ -94,4 +94,6 @@
 | `check_d06_candidate.py`，PLAN-109 r05 的 stage 和 pack | 6 应用、35 载荷及归档摘要吻合 | 1.1061988 |
 | `pwsh -NoProfile -File scripts/check-app-submodules.ps1` | 退出 1，30 个 active 入口中仅缺 [auto-tools](../plans/DEBTS.md#auto-tools-manifest-coverage)。独立对账 3.1317725 秒，新增登记前的 29 个入口全齐，26 个子模块指针正常，无暂存删除 | 5.0910684 |
 
+2026-12-26 用户明确同意，仅在 PLAN-125 本次合入豁免 `auto-tools/pac.at` 缺件。体检保留原失败结果，其他检查如常执行。该缺口继续作为开放问题跟踪。
+
 本计划未更改 `apps.manifest`、产品仓、子模块指针、内核、应用包及公共协议。未运行 AutoLang 全量回归。
