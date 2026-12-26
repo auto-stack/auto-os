@@ -26,6 +26,7 @@ mod ace_min;
 pub mod acs;
 pub mod acs_clipboard;
 pub mod acs_discovery;
+pub mod acs_fileshare;
 pub mod acs_screenshot;
 pub mod acs_settings;
 pub mod acs_syslog;
@@ -135,6 +136,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-settings-verify") {
         acs_settings::run_settings_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-133 (ACS-06): Scoped file picker/save/open-with & draft-first share CLI
+    if args.iter().any(|a| a == "--acs-fileshare-op") {
+        acs_fileshare::run_fileshare_op_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-fileshare-verify") {
+        acs_fileshare::run_fileshare_verify_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
