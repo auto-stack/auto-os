@@ -11,6 +11,8 @@
 //! cargo run -p os-desktop -- --apps-dir apps
 //! ```
 //! 全屏：追加 `--fullscreen`。
+//! Linux 默认原生窗，`--shared-windows` 或 `AUTO_DESKTOP_SHARED_WINDOWS=1`
+//! 使用桌面内的 Broker 和 RQ 窗口。独立 rqhost 的开关不选择窗口模式。
 //! 兼容 env：`AUTO_OS_ROOT`（apps 缺省根）、`AUTO_VM_STORAGE_FILE`（已设不覆盖）、
 //! `AUTO_DESKTOP_RQHOST=1`（孵化合成器 daemon）、`AUTO_DESKTOP_HOLE=1`（真洞）。
 
@@ -46,6 +48,28 @@ fn resolve_apps_dir() -> (PathBuf, &'static str) {
         .join("..")
         .join("..");
     (repo.join("apps"), "repo_root")
+}
+
+fn native_windows(
+    args: &[String],
+    shared_env: Option<&std::ffi::OsStr>,
+) -> Result<bool, &'static str> {
+    let native = args.iter().any(|a| a == "--native-windows");
+    let shared = match shared_env {
+        None => false,
+        Some(v) if v == "0" => false,
+        Some(v) if v == "1" => true,
+        _ => return Err("AUTO_DESKTOP_SHARED_WINDOWS must be 0 or 1"),
+    } || args.iter().any(|a| a == "--shared-windows");
+    if shared && native {
+        return Err(
+            "--native-windows conflicts with --shared-windows or AUTO_DESKTOP_SHARED_WINDOWS=1",
+        );
+    }
+    if shared && !cfg!(any(windows, target_os = "linux")) {
+        return Err("--shared-windows requires Linux or Windows");
+    }
+    Ok(native || (!cfg!(windows) && !shared))
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -119,6 +143,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
 
+    // 共享窗在启动服务、编译 Shell 或 ACE 客户端之前绑定本次宿主与工具。
+    let native_windows = native_windows(
+        &args,
+        std::env::var_os("AUTO_DESKTOP_SHARED_WINDOWS").as_deref(),
+    )?;
+    let ace_engine_arg = ace_host::flag_value(&args, "--ace-engine");
+    let bundle = if args.iter().any(|s| s == "--rq-bundle") {
+        let dir = ace_host::flag_value(&args, "--rq-bundle")
+            .ok_or_else(|| std::io::Error::other("--rq-bundle requires a directory"))?;
+        Some(PathBuf::from(dir).canonicalize()?)
+    } else {
+        None
+    };
+    let launcher = if native_windows {
+        ace_host::launcher_with_engine(ace_engine_arg.as_deref(), bundle)
+    } else {
+        let launcher = ace_host::shared_launcher_with_engine(ace_engine_arg.as_deref(), bundle)
+            .map_err(|reason| {
+                let prefix = auto_ui_runtime::ui::session::ACE_DISPATCH_ERROR_PREFIX;
+                std::io::Error::other(format!("{prefix} shared desktop: {reason}"))
+            })?;
+        // 拒绝缺失或权限错误的 UDS 目录，避免 Broker 重试时留下空桌面。
+        #[cfg(target_os = "linux")]
+        auto_ui_runtime::ui::desktop_protocol::linux_ipc::runtime_root()
+            .map_err(std::io::Error::other)?;
+        launcher
+    };
+    eprintln!("[ui-desktop] native_windows={native_windows}");
     let fullscreen = args.iter().any(|a| a == "--fullscreen");
     let explicit_apps_dir = args
         .iter()
@@ -162,23 +214,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut opts = DesktopOptions {
         fullscreen,
         apps_dir: Some(apps_dir),
-        native_windows: !cfg!(windows) || args.iter().any(|a| a == "--native-windows"),
+        native_windows,
+        ace_launcher: Some(launcher),
         hole_mode: std::env::var("AUTO_DESKTOP_HOLE").as_deref() == Ok("1"),
         ..Default::default()
     };
-    // PLAN-064 B-HOST-I：ACE 派发启动器恒接线（apps.manifest `launch:"ace"`
-    // 的 App 经宿主启动器拉起；候选/引擎不可用时逐个具名拒，其余启动不受影响）。
-    // `--ace-engine <ace|a2r|ac>` = 显式 ACE 车道（缺省读 AUTO_OS_ACE_ENGINE 或 ace）。
     // `--ace-launch <id[,id]>` = 真实桌面开机启动项（验收取证入口）。
-    let ace_engine_arg = ace_host::flag_value(&args, "--ace-engine");
-    let bundle = if args.iter().any(|s| s == "--rq-bundle") {
-        let dir = ace_host::flag_value(&args, "--rq-bundle")
-            .ok_or_else(|| std::io::Error::other("--rq-bundle requires a directory"))?;
-        Some(PathBuf::from(dir).canonicalize()?)
-    } else {
-        None
-    };
-    opts.ace_launcher = Some(ace_host::launcher_with_engine(ace_engine_arg.as_deref(), bundle));
     let ace_ids: Vec<String> = ace_host::flag_value(&args, "--ace-launch")
         .map(|v| {
             v.split(',')
@@ -268,4 +309,31 @@ fn install_traces(fullscreen: bool, apps_dir: &std::path::Path) {
             .unwrap_or(0);
         eprintln!("[ui-desktop] alive pid={} t={now}", std::process::id());
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::native_windows;
+
+    #[test]
+    fn p117_window_modes_preserve_defaults_and_refuse_conflicts() {
+        let native = "--native-windows".to_owned();
+        let shared = "--shared-windows".to_owned();
+        assert_eq!(native_windows(&[], None), Ok(!cfg!(windows)));
+        assert_eq!(native_windows(&[], Some("0".as_ref())), Ok(!cfg!(windows)));
+        assert_eq!(
+            native_windows(std::slice::from_ref(&native), None),
+            Ok(true)
+        );
+        if cfg!(any(windows, target_os = "linux")) {
+            assert_eq!(native_windows(&[], Some("1".as_ref())), Ok(false));
+            assert_eq!(
+                native_windows(std::slice::from_ref(&shared), None),
+                Ok(false)
+            );
+        }
+        assert!(native_windows(&[], Some("yes".as_ref())).is_err());
+        assert!(native_windows(std::slice::from_ref(&native), Some("1".as_ref())).is_err());
+        assert!(native_windows(&[native, shared], None).is_err());
+    }
 }
