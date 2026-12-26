@@ -384,6 +384,29 @@ def case_draft_share_chat_and_notes(desktop_bin: Path) -> None:
         )
         assert exp_res["ok"] is False and exp_res["error"]["code"] == "draft_expired"
         assert not (state_dir / "staged" / did_exp).exists()
+
+        # 4. Self-targeting share (017-chat -> 017-chat) still blocked from self-confirm;
+        #    repeatable --path handles filenames containing commas; rogue-app status sees ZERO leaks!
+        comma_file = docs / "summary,v2.pdf"
+        comma_file.write_text("COMMA-PDF", encoding="utf-8")
+        g_multi = run_op(
+            desktop_bin, state_dir, "017-chat", "pick",
+            now_ms=11_300, ttl_ms=10_000,
+            extra=["--mode", "multiple", "--path", str(report), "--path", str(comma_file)],
+        )
+        assert g_multi["ok"] is True and len(g_multi["result"]["grants"]) == 2
+        g_ids = ",".join(g["grant_id"] for g in g_multi["result"]["grants"])
+        d_self = run_op(
+            desktop_bin, state_dir, "017-chat", "share-draft",
+            now_ms=11_350, ttl_ms=5_000,
+            extra=["--target-app", "017-chat", "--destination", "saved", "--grant-ids", g_ids],
+        )["draft"]["draft_id"]
+        assert run_op(
+            desktop_bin, state_dir, "017-chat", "share-confirm",
+            now_ms=11_400, extra=["--draft-id", d_self, "--user-confirmed", "1"],
+        )["error"]["code"] == "self_confirm_denied"
+        rogue_st = run_op(desktop_bin, state_dir, "rogue-app", "status", now_ms=11_450)["status"]
+        assert rogue_st["grant_count"] == 0 and rogue_st["committed_chat_count"] == 0 and rogue_st["audit_count"] == 0
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

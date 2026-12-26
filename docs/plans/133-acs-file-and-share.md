@@ -31,7 +31,7 @@ total_steps: 5
    - 支持显式取消（`cancelled`，零授权签发、零磁盘写入）、宿主可控时钟下的权限过期（`grant_expired`）、主动撤销（`grant_revoked`）以及跨主体拦截（`principal_mismatch`）；
    - 与 Explorer（`027-file-manager`）协作提供 `reveal_in_explorer`（仅返回针对已授权对象显示名的定位动作，不泄露父目录或兄弟文件读取权），并验证 Reader（`018-book-reader`）与浏览器（`auto-scape`）双消费者路径。
 2. **打开方式（`open_with`）与目标域受控交接**：
-   - 维护经核验的处理程序注册表（`018-book-reader`、`auto-scape`、`015-notes`、`027-file-manager`、`017-chat`），支持按扩展名/MIME 枚举可用处理程序（`list_open_with_handlers`）；
+   - 维护经核验的处理程序注册表（`018-book-reader`、`auto-scape`、`015-notes`、`017-chat`；Explorer `027-file-manager` 通过 `reveal_in_explorer` 专用定位动作协作），支持按扩展名/MIME 枚举可用处理程序（`list_open_with_handlers`）；
    - 用户确认目标应用后，宿主为目标应用签发全新的、仅限该对象的只读交接引用（源应用不可代用目标引用，不支持类型或未安装处理程序以 `unsupported_handler`/`handler_unavailable` 拒绝）；用户取消返回 `cancelled` 且零交接授权。
 3. **草稿先行分享（`create_share_draft` → `confirm_share_draft` / `cancel_share_draft`）**：
    - 分享至 `017-chat` 或 `015-notes` 必须先进入目标应用的待确认草稿态（`pending_user_confirmation`），此时已发送消息数 / 已提交笔记数恒为 `0`；

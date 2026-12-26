@@ -2,25 +2,28 @@
 //! Object Reference Grants & Draft-First Share Service (`acs.fileshare/1`).
 //!
 //! Design invariants:
-//! - Only user-selected regular object(s) receive opaque, principal-bound,
-//!   TTL-expiring `FileObjectGrant` references — parent directories and sibling
-//!   files are NEVER granted (`parent_dir_granted == false`).
+//! - Only user-selected regular object(s) receive opaque, CSPRNG-randomized,
+//!   principal-bound, TTL-expiring `FileObjectGrant` references — parent
+//!   directories and sibling files are NEVER granted (`parent_dir_granted == false`),
+//!   and `grant_id` never hashes the hidden host filesystem path.
 //! - Cancel outcomes (`pick_files`, `save_file`, `open_with`, `cancel_share_draft`)
 //!   mint zero grants, leave existing files untouched, and clean staged data.
-//! - Expired (`grant_expired`) and revoked (`grant_revoked`) grants fail closed
-//!   across read, write, open-with, Explorer reveal, and share draft creation.
+//! - Expired (`grant_expired`, including clock regression `now_ms < created_at_ms`)
+//!   and revoked (`grant_revoked`) grants fail closed across read, write,
+//!   open-with, Explorer reveal, and share draft creation.
 //! - `open_with` mints a fresh target-scoped `ReadOnly` grant for the selected
 //!   installed handler (source caller cannot use target's handoff grant).
 //! - Share to `017-chat` or `015-notes` ALWAYS lands in `PendingUserConfirmation`
 //!   first (zero auto-send / zero auto-save). Originating source apps are
-//!   explicitly blocked from self-confirming (`self_confirm_denied`); only a
-//!   target/host user confirmation gesture commits an independent durable copy
-//!   (subsequent grant revocation/expiration never breaks committed items), and
-//!   double-confirmation is rejected (`draft_already_finalized`).
-//! - All file operations enforce component-walked symlink & `..` rejection,
-//!   Unix `0o700`/`0o600` private state permissions, kernel `File::try_lock()`,
-//!   bounded I/O, and content-free audit records (zero raw paths, zero file
-//!   bytes, zero captions).
+//!   strictly blocked from self-confirming (`self_confirm_denied`, even when
+//!   `source_app == target_app`); unrelated principals receive `principal_mismatch`;
+//!   only target/host confirmation verifies staged SHA-256 integrity, commits an
+//!   independent durable copy, saves state BEFORE cleaning staging (with full
+//!   rollback on error), clears finalized captions, and rejects double-confirm.
+//! - All operations enforce full ancestor-to-leaf symlink & `..` rejection,
+//!   Unix inode/dev TOCTOU verification, `0o700`/`0o600` private state perms,
+//!   kernel `File::try_lock()`, bounded eviction, `.corrupt.bak` forensic
+//!   preservation, principal-scoped `inspect_status`, and content-free audit.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -36,6 +39,9 @@ pub const ACS_FILESHARE_CONTRACT: &str = "acs.fileshare/1";
 const MAX_OBJECT_BYTES: u64 = 16 * 1024 * 1024; // 16 MiB per granted object
 const MAX_STATE_FILE_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_AUDIT_ENTRIES: usize = 512;
+const MAX_STORED_GRANTS: usize = 256;
+const MAX_STORED_DRAFTS: usize = 256;
+const MAX_COMMITTED_IDS: usize = 512;
 const MIN_GRANT_TTL_MS: u64 = 1_000;
 const MAX_GRANT_TTL_MS: u64 = 3_600_000;
 const DEFAULT_GRANT_TTL_MS: u64 = 300_000;
@@ -353,7 +359,7 @@ pub enum OpenWithChoice {
 }
 
 // ---------------------------------------------------------------------------
-// Helpers: Validation, Safe FS, Symlink Rejection & Locking
+// Helpers: CSPRNG Entropy, Validation, Safe FS, Symlink Rejection & Locking
 // ---------------------------------------------------------------------------
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -371,6 +377,43 @@ fn ref_hash_12(id: &str) -> String {
     format!("sha256:{}", &sha256_hex(id.as_bytes())[..12])
 }
 
+/// Generates 128 bits (32 hex chars) of unpredictable entropy from OS CSPRNG
+/// (`/dev/urandom` on Unix; mixed `RandomState` + process/time/seq fallback on
+/// non-Unix) so `grant_id` and `draft_id` are never predictable or reversible.
+fn random_hex_128() -> String {
+    let mut buf = [0u8; 16];
+    let mut filled = false;
+    #[cfg(unix)]
+    if let Ok(mut f) = File::open("/dev/urandom") {
+        if f.read_exact(&mut buf).is_ok() {
+            filled = true;
+        }
+    }
+    if !filled {
+        use std::collections::hash_map::RandomState;
+        use std::hash::{BuildHasher, Hasher};
+        let mut h1 = RandomState::new().build_hasher();
+        h1.write_u64(TMP_SEQ.fetch_add(1, Ordering::Relaxed));
+        h1.write_u32(std::process::id());
+        let a = h1.finish().to_le_bytes();
+        let mut h2 = RandomState::new().build_hasher();
+        h2.write_u64(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos() as u64,
+        );
+        let b = h2.finish().to_le_bytes();
+        buf[..8].copy_from_slice(&a);
+        buf[8..].copy_from_slice(&b);
+    }
+    let mut out = String::with_capacity(32);
+    for b in buf {
+        out.push_str(&format!("{b:02x}"));
+    }
+    out
+}
+
 fn validate_principal(raw: &str) -> Result<String, FileShareError> {
     let trimmed = raw.trim();
     if trimmed.is_empty()
@@ -386,6 +429,14 @@ fn validate_principal(raw: &str) -> Result<String, FileShareError> {
     Ok(trimmed.to_string())
 }
 
+fn validate_id_token(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 96
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+}
+
 fn clamp_ttl(ttl_ms: Option<u64>, default_ms: u64) -> Result<u64, FileShareError> {
     let ttl = ttl_ms.unwrap_or(default_ms);
     if !(MIN_GRANT_TTL_MS..=MAX_GRANT_TTL_MS).contains(&ttl) {
@@ -394,6 +445,14 @@ fn clamp_ttl(ttl_ms: Option<u64>, default_ms: u64) -> Result<u64, FileShareError
         });
     }
     Ok(ttl)
+}
+
+fn compute_expiry(now_ms: u64, ttl_ms: u64) -> Result<u64, FileShareError> {
+    now_ms
+        .checked_add(ttl_ms)
+        .ok_or_else(|| FileShareError::InvalidRequest {
+            detail: "now_ms + ttl_ms overflow".to_string(),
+        })
 }
 
 fn detect_extension_and_mime(path: &Path) -> (String, String) {
@@ -417,16 +476,23 @@ fn detect_extension_and_mime(path: &Path) -> (String, String) {
     (ext, mime.to_string())
 }
 
+/// Strictly validates the leaf file name without silently trimming whitespace
+/// (preventing whitespace-trim symlink bypasses on Save-As targets).
 fn safe_display_name(path: &Path) -> Result<String, FileShareError> {
     let name = path
         .file_name()
         .and_then(|s| s.to_str())
-        .map(str::trim)
-        .filter(|s| !s.is_empty() && !s.contains('/') && !s.contains('\\'))
         .ok_or_else(|| FileShareError::PathViolation {
             detail: "missing safe basename".to_string(),
         })?;
-    if name == "." || name == ".." || name.chars().any(|c| c.is_control()) {
+    if name.is_empty()
+        || name != name.trim()
+        || name == "."
+        || name == ".."
+        || name.contains('/')
+        || name.contains('\\')
+        || name.chars().any(|c| c.is_control())
+    {
         return Err(FileShareError::PathViolation {
             detail: "invalid basename".to_string(),
         });
@@ -434,8 +500,9 @@ fn safe_display_name(path: &Path) -> Result<String, FileShareError> {
     Ok(name.to_string())
 }
 
-/// Validates an arbitrary host path has NO `..` (`Component::ParentDir`) and NO
-/// symlink at ANY component from root to leaf.
+/// Validates an arbitrary host path is absolute, has a normal file leaf (not
+/// bare `/`), has NO `..` (`Component::ParentDir`), and has NO symlink at ANY
+/// component from root to leaf.
 fn validate_absolute_path_no_symlinks(path: &Path, must_exist_file: bool) -> Result<PathBuf, FileShareError> {
     if !path.is_absolute() {
         return Err(FileShareError::PathViolation {
@@ -447,13 +514,20 @@ fn validate_absolute_path_no_symlinks(path: &Path, must_exist_file: bool) -> Res
             detail: "path must not contain '..'".to_string(),
         });
     }
+    // Reject bare root `/` and validate exact basename upfront (no silent trimming!)
+    let fname = safe_display_name(path)?;
+
     let comps: Vec<Component<'_>> = path.components().collect();
     let mut cur = PathBuf::new();
+    let mut saw_normal = false;
     for (idx, comp) in comps.iter().enumerate() {
         let is_last = idx + 1 == comps.len();
         cur.push(comp);
         if matches!(comp, Component::RootDir | Component::Prefix(_)) {
             continue;
+        }
+        if matches!(comp, Component::Normal(_)) {
+            saw_normal = true;
         }
         match std::fs::symlink_metadata(&cur) {
             Ok(meta) => {
@@ -476,7 +550,6 @@ fn validate_absolute_path_no_symlinks(path: &Path, must_exist_file: bool) -> Res
             }
             Err(e) if e.kind() == ErrorKind::NotFound => {
                 if is_last && !must_exist_file {
-                    // Acceptable for Save-As new target; parent dir must exist and be non-symlink
                     continue;
                 }
                 return Err(FileShareError::PathViolation {
@@ -490,6 +563,11 @@ fn validate_absolute_path_no_symlinks(path: &Path, must_exist_file: bool) -> Res
             }
         }
     }
+    if !saw_normal {
+        return Err(FileShareError::PathViolation {
+            detail: "path must point to a file, not root".to_string(),
+        });
+    }
     if must_exist_file {
         std::fs::canonicalize(path).map_err(|_| FileShareError::PathViolation {
             detail: "failed to canonicalize file".to_string(),
@@ -501,9 +579,41 @@ fn validate_absolute_path_no_symlinks(path: &Path, must_exist_file: bool) -> Res
         let canon_parent = std::fs::canonicalize(parent).map_err(|_| FileShareError::PathViolation {
             detail: "parent directory must exist".to_string(),
         })?;
-        let fname = safe_display_name(path)?;
         Ok(canon_parent.join(fname))
     }
+}
+
+/// Validates ALL existing ancestor components of `dir` (from root/prefix down
+/// to `dir`), rejecting `..` and symlinks at every ancestor depth.
+fn validate_dir_ancestors_no_symlinks(dir: &Path, label: &str) -> Result<(), FileShareError> {
+    if dir.components().any(|c| matches!(c, Component::ParentDir)) {
+        return Err(FileShareError::PathViolation {
+            detail: format!("{label} must not contain '..'"),
+        });
+    }
+    let mut cur = PathBuf::new();
+    for comp in dir.components() {
+        cur.push(comp);
+        if matches!(comp, Component::RootDir | Component::Prefix(_)) {
+            continue;
+        }
+        match std::fs::symlink_metadata(&cur) {
+            Ok(meta) => {
+                if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
+                    return Err(FileShareError::PathViolation {
+                        detail: format!("{label} contains symlink or non-directory ancestor"),
+                    });
+                }
+            }
+            Err(e) if e.kind() == ErrorKind::NotFound => break,
+            Err(e) => {
+                return Err(FileShareError::IoError {
+                    detail: format!("stat {label}: {e}"),
+                });
+            }
+        }
+    }
+    Ok(())
 }
 
 fn validate_path_under_root_no_symlinks(
@@ -511,27 +621,11 @@ fn validate_path_under_root_no_symlinks(
     target: &Path,
     expect_dir_leaf: bool,
 ) -> Result<(), FileShareError> {
-    if root.components().any(|c| matches!(c, Component::ParentDir))
-        || target.components().any(|c| matches!(c, Component::ParentDir))
-    {
+    validate_dir_ancestors_no_symlinks(root, "state_dir")?;
+    if target.components().any(|c| matches!(c, Component::ParentDir)) {
         return Err(FileShareError::PathViolation {
             detail: "path must not contain '..'".to_string(),
         });
-    }
-    match std::fs::symlink_metadata(root) {
-        Ok(meta) => {
-            if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
-                return Err(FileShareError::PathViolation {
-                    detail: "state_dir must be a regular directory (not symlink)".to_string(),
-                });
-            }
-        }
-        Err(e) if e.kind() == ErrorKind::NotFound => {}
-        Err(e) => {
-            return Err(FileShareError::IoError {
-                detail: format!("stat state_dir: {e}"),
-            });
-        }
     }
     let rel = target.strip_prefix(root).map_err(|_| FileShareError::PathViolation {
         detail: "path escapes state_dir".to_string(),
@@ -579,82 +673,75 @@ fn validate_path_under_root_no_symlinks(
     Ok(())
 }
 
-fn create_private_dir_all(root: &Path, dir: &Path) -> Result<(), FileShareError> {
-    validate_path_under_root_no_symlinks(root, dir, true)?;
-    let rel = dir.strip_prefix(root).map_err(|_| FileShareError::PathViolation {
-        detail: "dir escapes state_dir".to_string(),
-    })?;
-    let mut cur = root.to_path_buf();
-    if std::fs::symlink_metadata(&cur).is_err() {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::DirBuilderExt;
-            let mut b = std::fs::DirBuilder::new();
-            b.mode(0o700);
-            b.create(&cur).map_err(|e| FileShareError::IoError {
-                detail: format!("create state_dir: {e}"),
-            })?;
+fn ensure_private_dir_entry(cur: &Path) -> Result<(), FileShareError> {
+    match std::fs::symlink_metadata(cur) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
+                return Err(FileShareError::PathViolation {
+                    detail: "symlink or non-dir inside state_dir".to_string(),
+                });
+            }
         }
-        #[cfg(not(unix))]
-        std::fs::create_dir(&cur).map_err(|e| FileShareError::IoError {
-            detail: format!("create state_dir: {e}"),
-        })?;
-    }
-    for comp in rel.components() {
-        let Component::Normal(seg) = comp else {
-            continue;
-        };
-        cur.push(seg);
-        match std::fs::symlink_metadata(&cur) {
-            Ok(meta) => {
-                if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
-                    return Err(FileShareError::PathViolation {
-                        detail: "symlink or non-dir inside state_dir".to_string(),
+        Err(e) if e.kind() == ErrorKind::NotFound => {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                let mut b = std::fs::DirBuilder::new();
+                b.mode(0o700);
+                match b.create(cur) {
+                    Ok(()) => {}
+                    Err(err) if err.kind() == ErrorKind::AlreadyExists => {
+                        // Re-stat to prove racing creator did not place a symlink
+                        let meta = std::fs::symlink_metadata(cur).map_err(|e2| {
+                            FileShareError::IoError {
+                                detail: format!("re-stat dir: {e2}"),
+                            }
+                        })?;
+                        if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
+                            return Err(FileShareError::PathViolation {
+                                detail: "racing symlink detected on dir create".to_string(),
+                            });
+                        }
+                    }
+                    Err(err) => {
+                        return Err(FileShareError::IoError {
+                            detail: format!("create private dir: {err}"),
+                        });
+                    }
+                }
+            }
+            #[cfg(not(unix))]
+            match std::fs::create_dir(cur) {
+                Ok(()) => {}
+                Err(err) if err.kind() == ErrorKind::AlreadyExists => {
+                    let meta = std::fs::symlink_metadata(cur).map_err(|e2| {
+                        FileShareError::IoError {
+                            detail: format!("re-stat dir: {e2}"),
+                        }
+                    })?;
+                    if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
+                        return Err(FileShareError::PathViolation {
+                            detail: "racing symlink detected on dir create".to_string(),
+                        });
+                    }
+                }
+                Err(err) => {
+                    return Err(FileShareError::IoError {
+                        detail: format!("create dir: {err}"),
                     });
                 }
             }
-            Err(e) if e.kind() == ErrorKind::NotFound => {
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::DirBuilderExt;
-                    let mut b = std::fs::DirBuilder::new();
-                    b.mode(0o700);
-                    b.create(&cur)
-                        .or_else(|err| {
-                            if err.kind() == ErrorKind::AlreadyExists {
-                                Ok(())
-                            } else {
-                                Err(err)
-                            }
-                        })
-                        .map_err(|err| FileShareError::IoError {
-                            detail: format!("create private subdir: {err}"),
-                        })?;
-                }
-                #[cfg(not(unix))]
-                std::fs::create_dir(&cur)
-                    .or_else(|err| {
-                        if err.kind() == ErrorKind::AlreadyExists {
-                            Ok(())
-                        } else {
-                            Err(err)
-                        }
-                    })
-                    .map_err(|err| FileShareError::IoError {
-                        detail: format!("create subdir: {err}"),
-                    })?;
-            }
-            Err(e) => {
-                return Err(FileShareError::IoError {
-                    detail: format!("stat subdir: {e}"),
-                });
-            }
+        }
+        Err(e) => {
+            return Err(FileShareError::IoError {
+                detail: format!("stat subdir: {e}"),
+            });
         }
     }
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(|e| {
+        std::fs::set_permissions(cur, std::fs::Permissions::from_mode(0o700)).map_err(|e| {
             FileShareError::IoError {
                 detail: format!("chmod 0700 dir: {e}"),
             }
@@ -663,16 +750,46 @@ fn create_private_dir_all(root: &Path, dir: &Path) -> Result<(), FileShareError>
     Ok(())
 }
 
+fn create_private_dir_all(root: &Path, dir: &Path) -> Result<(), FileShareError> {
+    validate_path_under_root_no_symlinks(root, dir, true)?;
+    let rel = dir.strip_prefix(root).map_err(|_| FileShareError::PathViolation {
+        detail: "dir escapes state_dir".to_string(),
+    })?;
+    let mut cur = root.to_path_buf();
+    ensure_private_dir_entry(&cur)?;
+    for comp in rel.components() {
+        let Component::Normal(seg) = comp else {
+            continue;
+        };
+        cur.push(seg);
+        ensure_private_dir_entry(&cur)?;
+    }
+    Ok(())
+}
+
+fn safe_remove_dir_under_root(root: &Path, dir: &Path) {
+    if validate_path_under_root_no_symlinks(root, dir, true).is_err() {
+        return;
+    }
+    if let Ok(meta) = std::fs::symlink_metadata(dir) {
+        if meta.file_type().is_dir() && !meta.file_type().is_symlink() {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+}
+
+/// Opens `path` and verifies via Unix inode/dev equality against `symlink_metadata`
+/// that no symlink swap occurred between stat and open, enforcing `max_bytes`.
 fn read_regular_bounded(path: &Path, max_bytes: u64) -> Result<Vec<u8>, FileShareError> {
-    let meta = std::fs::symlink_metadata(path).map_err(|e| FileShareError::IoError {
+    let sym_meta = std::fs::symlink_metadata(path).map_err(|e| FileShareError::IoError {
         detail: format!("stat file: {e}"),
     })?;
-    if !meta.file_type().is_file() {
+    if !sym_meta.file_type().is_file() {
         return Err(FileShareError::PathViolation {
             detail: "target is symlink or non-regular file".to_string(),
         });
     }
-    if meta.len() > max_bytes {
+    if sym_meta.len() > max_bytes {
         return Err(FileShareError::InvalidRequest {
             detail: format!("file exceeds max size {max_bytes}"),
         });
@@ -680,7 +797,24 @@ fn read_regular_bounded(path: &Path, max_bytes: u64) -> Result<Vec<u8>, FileShar
     let f = File::open(path).map_err(|e| FileShareError::IoError {
         detail: format!("open file: {e}"),
     })?;
-    let mut out = Vec::with_capacity(meta.len().min(max_bytes) as usize);
+    let fd_meta = f.metadata().map_err(|e| FileShareError::IoError {
+        detail: format!("fstat file: {e}"),
+    })?;
+    if !fd_meta.file_type().is_file() {
+        return Err(FileShareError::PathViolation {
+            detail: "opened descriptor is not a regular file".to_string(),
+        });
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if fd_meta.ino() != sym_meta.ino() || fd_meta.dev() != sym_meta.dev() {
+            return Err(FileShareError::PathViolation {
+                detail: "file identity changed between stat and open (TOCTOU)".to_string(),
+            });
+        }
+    }
+    let mut out = Vec::with_capacity(fd_meta.len().min(max_bytes) as usize);
     f.take(max_bytes + 1)
         .read_to_end(&mut out)
         .map_err(|e| FileShareError::IoError {
@@ -770,7 +904,31 @@ impl StateLockGuard {
         let file = opts.open(&lock_path).map_err(|e| FileShareError::IoError {
             detail: format!("open state.lock: {e}"),
         })?;
-        validate_path_under_root_no_symlinks(state_dir, &lock_path, false)?;
+        // Verify opened lock file matches non-symlink path via inode/dev and enforce 0o600
+        let sym_meta = std::fs::symlink_metadata(&lock_path).map_err(|e| FileShareError::IoError {
+            detail: format!("stat state.lock: {e}"),
+        })?;
+        let fd_meta = file.metadata().map_err(|e| FileShareError::IoError {
+            detail: format!("fstat state.lock: {e}"),
+        })?;
+        if !sym_meta.file_type().is_file() || !fd_meta.file_type().is_file() {
+            return Err(FileShareError::PathViolation {
+                detail: "state.lock is symlink or non-regular file".to_string(),
+            });
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{MetadataExt, PermissionsExt};
+            if fd_meta.ino() != sym_meta.ino() || fd_meta.dev() != sym_meta.dev() {
+                return Err(FileShareError::PathViolation {
+                    detail: "state.lock changed between open and stat".to_string(),
+                });
+            }
+            file.set_permissions(std::fs::Permissions::from_mode(0o600))
+                .map_err(|e| FileShareError::IoError {
+                    detail: format!("chmod 0600 state.lock: {e}"),
+                })?;
+        }
         let deadline = Instant::now() + timeout;
         loop {
             match file.try_lock() {
@@ -835,7 +993,14 @@ pub fn builtin_open_with_handlers() -> BTreeMap<String, OpenWithHandler> {
             OpenWithHandler {
                 app_id: "017-chat".to_string(),
                 display_name: "Auto Chat".to_string(),
-                supported_extensions: vec!["pdf".into(), "png".into(), "jpg".into(), "txt".into(), "md".into(), "epub".into()],
+                supported_extensions: vec![
+                    "pdf".into(),
+                    "png".into(),
+                    "jpg".into(),
+                    "txt".into(),
+                    "md".into(),
+                    "epub".into(),
+                ],
                 supported_mimes: vec![
                     "application/pdf".into(),
                     "image/png".into(),
@@ -882,6 +1047,50 @@ impl FileShareService {
         self.state_dir.join("committed").join(target_app)
     }
 
+    fn backup_corrupt_state(&self, path: &Path, bytes: &[u8], detail: String) -> FileShareError {
+        let bak = PathBuf::from(format!("{}.corrupt.bak", path.display()));
+        if validate_path_under_root_no_symlinks(&self.state_dir, &bak, false).is_ok() {
+            let _ = atomic_write_bytes(&bak, bytes, true);
+        }
+        FileShareError::CorruptStore { detail }
+    }
+
+    fn validate_loaded_state(&self, state: &PersistedState) -> Result<(), String> {
+        for (k, g) in &state.grants {
+            if !validate_id_token(k) || k != &g.grant_id || g.parent_dir_granted {
+                return Err("grant invariant violated".to_string());
+            }
+            if validate_principal(&g.principal).is_err() {
+                return Err("grant principal invalid".to_string());
+            }
+        }
+        for (k, d) in &state.drafts {
+            if !validate_id_token(k) || k != &d.draft_id {
+                return Err("draft id invariant violated".to_string());
+            }
+            if validate_principal(&d.source_app).is_err()
+                || !matches!(d.target_app.as_str(), "017-chat" | "015-notes")
+            {
+                return Err("draft principal invariant violated".to_string());
+            }
+            for att in &d.attachments {
+                if !validate_id_token(&att.attachment_id) {
+                    return Err("attachment id invalid".to_string());
+                }
+                if let Some(ref rel) = att.staged_rel_path {
+                    let p = Path::new(rel);
+                    if p.is_absolute()
+                        || p.components().any(|c| matches!(c, Component::ParentDir))
+                        || !rel.starts_with("staged/")
+                    {
+                        return Err("invalid staged_rel_path".to_string());
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn load_state_locked(&self) -> Result<PersistedState, FileShareError> {
         let p = self.state_path();
         validate_path_under_root_no_symlinks(&self.state_dir, &p, false)?;
@@ -895,17 +1104,90 @@ impl FileShareService {
             }
         }
         let bytes = read_regular_bounded(&p, MAX_STATE_FILE_BYTES)?;
-        serde_json::from_slice(&bytes).map_err(|e| FileShareError::CorruptStore {
-            detail: format!("invalid state JSON: {e}"),
-        })
+        let state: PersistedState = match serde_json::from_slice(&bytes) {
+            Ok(s) => s,
+            Err(e) => {
+                return Err(self.backup_corrupt_state(
+                    &p,
+                    &bytes,
+                    format!("invalid state JSON (backed up to .corrupt.bak): {e}"),
+                ));
+            }
+        };
+        if let Err(detail) = self.validate_loaded_state(&state) {
+            return Err(self.backup_corrupt_state(
+                &p,
+                &bytes,
+                format!("state invariant failed (backed up to .corrupt.bak): {detail}"),
+            ));
+        }
+        Ok(state)
     }
 
-    fn save_state_locked(&self, state: &PersistedState) -> Result<(), FileShareError> {
+    /// Prunes oldest expired/revoked grants, finalized/expired drafts, and
+    /// committed ID histories to guarantee persisted state stays strictly
+    /// within `MAX_STATE_FILE_BYTES`.
+    fn prune_state_locked(&self, state: &mut PersistedState, now_ms: u64) {
+        // 1. Prune expired/revoked grants beyond MAX_STORED_GRANTS
+        if state.grants.len() > MAX_STORED_GRANTS {
+            let mut candidates: Vec<(u64, String)> = state
+                .grants
+                .iter()
+                .filter(|(_, g)| g.revoked || now_ms >= g.expires_at_ms)
+                .map(|(id, g)| (g.created_at_ms, id.clone()))
+                .collect();
+            candidates.sort_by_key(|(ts, _)| *ts);
+            let excess = state.grants.len().saturating_sub(MAX_STORED_GRANTS);
+            for (_, id) in candidates.into_iter().take(excess) {
+                state.grants.remove(&id);
+            }
+        }
+        // 2. Prune finalized or expired drafts beyond MAX_STORED_DRAFTS (cleaning any expired staging)
+        if state.drafts.len() > MAX_STORED_DRAFTS {
+            let mut candidates: Vec<(u64, String, bool)> = state
+                .drafts
+                .iter()
+                .filter(|(_, d)| {
+                    d.state != DraftState::PendingUserConfirmation || now_ms >= d.expires_at_ms
+                })
+                .map(|(id, d)| {
+                    let is_pending_expired =
+                        d.state == DraftState::PendingUserConfirmation && now_ms >= d.expires_at_ms;
+                    (d.created_at_ms, id.clone(), is_pending_expired)
+                })
+                .collect();
+            candidates.sort_by_key(|(ts, _, _)| *ts);
+            let excess = state.drafts.len().saturating_sub(MAX_STORED_DRAFTS);
+            for (_, id, needs_stage_cleanup) in candidates.into_iter().take(excess) {
+                if needs_stage_cleanup {
+                    safe_remove_dir_under_root(&self.state_dir, &self.staged_dir().join(&id));
+                }
+                state.drafts.remove(&id);
+            }
+        }
+        // 3. Bound committed ID rings
+        if state.committed_chat_ids.len() > MAX_COMMITTED_IDS {
+            let drain = state.committed_chat_ids.len() - MAX_COMMITTED_IDS;
+            state.committed_chat_ids.drain(0..drain);
+        }
+        if state.committed_notes_ids.len() > MAX_COMMITTED_IDS {
+            let drain = state.committed_notes_ids.len() - MAX_COMMITTED_IDS;
+            state.committed_notes_ids.drain(0..drain);
+        }
+    }
+
+    fn save_state_locked(&self, state: &mut PersistedState, now_ms: u64) -> Result<(), FileShareError> {
+        self.prune_state_locked(state, now_ms);
         let p = self.state_path();
         validate_path_under_root_no_symlinks(&self.state_dir, &p, false)?;
         let bytes = serde_json::to_vec_pretty(state).map_err(|e| FileShareError::IoError {
             detail: format!("serialize state: {e}"),
         })?;
+        if bytes.len() as u64 > MAX_STATE_FILE_BYTES {
+            return Err(FileShareError::InvalidRequest {
+                detail: "persisted state size cap exceeded".to_string(),
+            });
+        }
         atomic_write_bytes(&p, &bytes, true)
     }
 
@@ -945,12 +1227,13 @@ impl FileShareService {
         now_ms: u64,
         ttl_ms: u64,
     ) -> Result<StoredGrant, FileShareError> {
+        let expires_at_ms = compute_expiry(now_ms, ttl_ms)?;
         let seq = state.next_grant_seq;
         state.next_grant_seq += 1;
         let display_name = safe_display_name(canon_path)?;
         let (extension, mime_type) = detect_extension_and_mime(canon_path);
-        let salt = format!("grant|{seq}|{principal}|{now_ms}|{}", canon_path.display());
-        let grant_id = format!("fg-{seq}-{}", &sha256_hex(salt.as_bytes())[..16]);
+        // 128 bits of CSPRNG entropy — zero path material hashed into grant_id
+        let grant_id = format!("fg-{seq}-{}", random_hex_128());
         let g = StoredGrant {
             grant_id: grant_id.clone(),
             principal: principal.to_string(),
@@ -960,7 +1243,7 @@ impl FileShareService {
             extension,
             mime_type,
             created_at_ms: now_ms,
-            expires_at_ms: now_ms.saturating_add(ttl_ms),
+            expires_at_ms,
             revoked: false,
             parent_dir_granted: false,
         };
@@ -972,7 +1255,7 @@ impl FileShareService {
         state: &'a PersistedState,
         caller: &str,
         grant_id: &str,
-        expected_mode: GrantMode,
+        expected_mode: Option<GrantMode>,
         now_ms: u64,
     ) -> Result<&'a StoredGrant, FileShareError> {
         let Some(g) = state.grants.get(grant_id) else {
@@ -984,14 +1267,17 @@ impl FileShareService {
         if g.revoked {
             return Err(FileShareError::GrantRevoked);
         }
-        if now_ms >= g.expires_at_ms {
+        // Fail closed on both expiry and backwards clock regression
+        if now_ms < g.created_at_ms || now_ms >= g.expires_at_ms {
             return Err(FileShareError::GrantExpired);
         }
-        if g.mode != expected_mode {
-            return Err(FileShareError::WrongGrantMode {
-                expected: format!("{expected_mode:?}").to_ascii_lowercase(),
-                actual: format!("{:?}", g.mode).to_ascii_lowercase(),
-            });
+        if let Some(want) = expected_mode {
+            if g.mode != want {
+                return Err(FileShareError::WrongGrantMode {
+                    expected: format!("{want:?}").to_ascii_lowercase(),
+                    actual: format!("{:?}", g.mode).to_ascii_lowercase(),
+                });
+            }
         }
         Ok(g)
     }
@@ -1017,7 +1303,7 @@ impl FileShareService {
         match dialog {
             PickerDialogOutcome::Cancelled => {
                 Self::push_audit(&mut state, now_ms, "pick_files", &caller, None, "cancelled", None, 0);
-                self.save_state_locked(&state)?;
+                self.save_state_locked(&mut state, now_ms)?;
                 Ok(PickResult::Cancelled {
                     reason: "user_cancelled".to_string(),
                 })
@@ -1033,7 +1319,7 @@ impl FileShareService {
                     None,
                     0,
                 );
-                self.save_state_locked(&state)?;
+                self.save_state_locked(&mut state, now_ms)?;
                 Err(FileShareError::PlatformUnavailable { detail })
             }
             PickerDialogOutcome::Selected(paths) => {
@@ -1053,10 +1339,16 @@ impl FileShareService {
                     .filter(|e| !e.is_empty())
                     .collect();
 
-                // Validate ALL paths before minting ANY grant (atomic all-or-nothing)
                 let mut canonicals = Vec::with_capacity(paths.len());
                 for p in &paths {
-                    let canon = validate_absolute_path_no_symlinks(p, true)?;
+                    let canon = match validate_absolute_path_no_symlinks(p, true) {
+                        Ok(c) => c,
+                        Err(e) => {
+                            Self::push_audit(&mut state, now_ms, "pick_files", &caller, None, e.error_code(), None, 0);
+                            let _ = self.save_state_locked(&mut state, now_ms);
+                            return Err(e);
+                        }
+                    };
                     let (ext, _) = detect_extension_and_mime(&canon);
                     if !allowed_norm.is_empty() && !allowed_norm.contains(&ext) {
                         let dname = safe_display_name(&canon)?;
@@ -1070,7 +1362,7 @@ impl FileShareService {
                             None,
                             0,
                         );
-                        self.save_state_locked(&state)?;
+                        self.save_state_locked(&mut state, now_ms)?;
                         return Err(FileShareError::FilterMismatch {
                             display_name: dname,
                             extension: ext,
@@ -1102,7 +1394,7 @@ impl FileShareService {
                     first_id,
                     views.len(),
                 );
-                self.save_state_locked(&state)?;
+                self.save_state_locked(&mut state, now_ms)?;
                 Ok(PickResult::Granted { grants: views })
             }
         }
@@ -1123,7 +1415,7 @@ impl FileShareService {
         match dialog {
             SaveDialogOutcome::Cancelled => {
                 Self::push_audit(&mut state, now_ms, "save_file", &caller, None, "cancelled", None, 0);
-                self.save_state_locked(&state)?;
+                self.save_state_locked(&mut state, now_ms)?;
                 Ok(SaveResult::Cancelled {
                     reason: "user_cancelled".to_string(),
                 })
@@ -1139,11 +1431,18 @@ impl FileShareService {
                     None,
                     0,
                 );
-                self.save_state_locked(&state)?;
+                self.save_state_locked(&mut state, now_ms)?;
                 Err(FileShareError::PlatformUnavailable { detail })
             }
             SaveDialogOutcome::Confirmed(target) => {
-                let canon = validate_absolute_path_no_symlinks(&target, false)?;
+                let canon = match validate_absolute_path_no_symlinks(&target, false) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        Self::push_audit(&mut state, now_ms, "save_file", &caller, None, e.error_code(), None, 0);
+                        let _ = self.save_state_locked(&mut state, now_ms);
+                        return Err(e);
+                    }
+                };
                 let g = Self::mint_grant_locked(
                     &mut state,
                     &caller,
@@ -1163,7 +1462,7 @@ impl FileShareService {
                     Some(&view.grant_id),
                     1,
                 );
-                self.save_state_locked(&state)?;
+                self.save_state_locked(&mut state, now_ms)?;
                 Ok(SaveResult::Granted { grant: view })
             }
         }
@@ -1183,30 +1482,44 @@ impl FileShareService {
         let _lock = StateLockGuard::acquire(&self.state_dir, DEFAULT_LOCK_TIMEOUT)?;
         let mut state = self.load_state_locked()?;
 
-        let g = match Self::verify_grant_locked(&state, &caller, grant_id, GrantMode::ReadOnly, now_ms) {
+        let g = match Self::verify_grant_locked(
+            &state,
+            &caller,
+            grant_id,
+            Some(GrantMode::ReadOnly),
+            now_ms,
+        ) {
             Ok(g) => g.clone(),
             Err(e) => {
                 Self::push_audit(&mut state, now_ms, "read_object", &caller, None, e.error_code(), Some(grant_id), 0);
-                let _ = self.save_state_locked(&state);
+                let _ = self.save_state_locked(&mut state, now_ms);
                 return Err(e);
             }
         };
         let target = PathBuf::from(&g.canonical_path);
-        // Re-validate no symlink swap occurred since grant was minted!
-        let live_canon = validate_absolute_path_no_symlinks(&target, true)?;
+        let live_canon = match validate_absolute_path_no_symlinks(&target, true) {
+            Ok(c) => c,
+            Err(e) => {
+                Self::push_audit(&mut state, now_ms, "read_object", &caller, None, e.error_code(), Some(grant_id), 0);
+                let _ = self.save_state_locked(&mut state, now_ms);
+                return Err(e);
+            }
+        };
         if live_canon.to_string_lossy() != g.canonical_path {
+            Self::push_audit(&mut state, now_ms, "read_object", &caller, None, "path_violation", Some(grant_id), 0);
+            let _ = self.save_state_locked(&mut state, now_ms);
             return Err(FileShareError::PathViolation {
                 detail: "granted object path changed since mint".to_string(),
             });
         }
         let bytes = read_regular_bounded(&live_canon, MAX_OBJECT_BYTES)?;
         Self::push_audit(&mut state, now_ms, "read_object", &caller, None, "ok", Some(grant_id), 1);
-        self.save_state_locked(&state)?;
+        self.save_state_locked(&mut state, now_ms)?;
         Ok((GrantView::from(&g), bytes))
     }
 
     /// Explicitly refuses any attempt to traverse out of a single-object grant
-    /// to a sibling file or parent directory (`parent_dir_not_granted`).
+    /// (ReadOnly or WriteSingleTarget) to a sibling file or parent directory.
     pub fn attempt_sibling_access(
         &self,
         caller: &str,
@@ -1217,7 +1530,11 @@ impl FileShareService {
         let caller = validate_principal(caller)?;
         let _lock = StateLockGuard::acquire(&self.state_dir, DEFAULT_LOCK_TIMEOUT)?;
         let mut state = self.load_state_locked()?;
-        let _g = Self::verify_grant_locked(&state, &caller, grant_id, GrantMode::ReadOnly, now_ms)?;
+        if let Err(e) = Self::verify_grant_locked(&state, &caller, grant_id, None, now_ms) {
+            Self::push_audit(&mut state, now_ms, "sibling_access", &caller, None, e.error_code(), Some(grant_id), 0);
+            let _ = self.save_state_locked(&mut state, now_ms);
+            return Err(e);
+        }
         Self::push_audit(
             &mut state,
             now_ms,
@@ -1228,7 +1545,7 @@ impl FileShareService {
             Some(grant_id),
             0,
         );
-        self.save_state_locked(&state)?;
+        self.save_state_locked(&mut state, now_ms)?;
         Err(FileShareError::ParentDirNotGranted)
     }
 
@@ -1252,26 +1569,35 @@ impl FileShareService {
             &state,
             &caller,
             grant_id,
-            GrantMode::WriteSingleTarget,
+            Some(GrantMode::WriteSingleTarget),
             now_ms,
         ) {
             Ok(g) => g.clone(),
             Err(e) => {
                 Self::push_audit(&mut state, now_ms, "write_target", &caller, None, e.error_code(), Some(grant_id), 0);
-                let _ = self.save_state_locked(&state);
+                let _ = self.save_state_locked(&mut state, now_ms);
                 return Err(e);
             }
         };
         let target = PathBuf::from(&g.canonical_path);
-        let live_canon = validate_absolute_path_no_symlinks(&target, false)?;
+        let live_canon = match validate_absolute_path_no_symlinks(&target, false) {
+            Ok(c) => c,
+            Err(e) => {
+                Self::push_audit(&mut state, now_ms, "write_target", &caller, None, e.error_code(), Some(grant_id), 0);
+                let _ = self.save_state_locked(&mut state, now_ms);
+                return Err(e);
+            }
+        };
         if live_canon.to_string_lossy() != g.canonical_path {
+            Self::push_audit(&mut state, now_ms, "write_target", &caller, None, "path_violation", Some(grant_id), 0);
+            let _ = self.save_state_locked(&mut state, now_ms);
             return Err(FileShareError::PathViolation {
                 detail: "save target path changed since mint".to_string(),
             });
         }
         atomic_write_bytes(&live_canon, bytes, false)?;
         Self::push_audit(&mut state, now_ms, "write_target", &caller, None, "ok", Some(grant_id), 1);
-        self.save_state_locked(&state)?;
+        self.save_state_locked(&mut state, now_ms)?;
         Ok(GrantView::from(&g))
     }
 
@@ -1285,14 +1611,18 @@ impl FileShareService {
         let _lock = StateLockGuard::acquire(&self.state_dir, DEFAULT_LOCK_TIMEOUT)?;
         let mut state = self.load_state_locked()?;
         let Some(g) = state.grants.get_mut(grant_id) else {
+            Self::push_audit(&mut state, now_ms, "revoke_grant", &caller, None, "grant_not_found", Some(grant_id), 0);
+            let _ = self.save_state_locked(&mut state, now_ms);
             return Err(FileShareError::GrantNotFound);
         };
         if caller != "desktop-host" && g.principal != caller {
+            Self::push_audit(&mut state, now_ms, "revoke_grant", &caller, None, "principal_mismatch", Some(grant_id), 0);
+            let _ = self.save_state_locked(&mut state, now_ms);
             return Err(FileShareError::PrincipalMismatch);
         }
         g.revoked = true;
         Self::push_audit(&mut state, now_ms, "revoke_grant", &caller, None, "revoked", Some(grant_id), 1);
-        self.save_state_locked(&state)
+        self.save_state_locked(&mut state, now_ms)
     }
 
     pub fn reveal_in_explorer(
@@ -1304,7 +1634,14 @@ impl FileShareService {
         let caller = validate_principal(caller)?;
         let _lock = StateLockGuard::acquire(&self.state_dir, DEFAULT_LOCK_TIMEOUT)?;
         let mut state = self.load_state_locked()?;
-        let g = Self::verify_grant_locked(&state, &caller, grant_id, GrantMode::ReadOnly, now_ms)?.clone();
+        let g = match Self::verify_grant_locked(&state, &caller, grant_id, None, now_ms) {
+            Ok(g) => g.clone(),
+            Err(e) => {
+                Self::push_audit(&mut state, now_ms, "reveal_in_explorer", &caller, Some("027-file-manager"), e.error_code(), Some(grant_id), 0);
+                let _ = self.save_state_locked(&mut state, now_ms);
+                return Err(e);
+            }
+        };
         Self::push_audit(
             &mut state,
             now_ms,
@@ -1315,7 +1652,7 @@ impl FileShareService {
             Some(grant_id),
             1,
         );
-        self.save_state_locked(&state)?;
+        self.save_state_locked(&mut state, now_ms)?;
         Ok(ExplorerRevealAction {
             explorer_app_id: "027-file-manager".to_string(),
             display_name: g.display_name,
@@ -1336,7 +1673,7 @@ impl FileShareService {
         let caller = validate_principal(caller)?;
         let _lock = StateLockGuard::acquire(&self.state_dir, DEFAULT_LOCK_TIMEOUT)?;
         let state = self.load_state_locked()?;
-        let g = Self::verify_grant_locked(&state, &caller, grant_id, GrantMode::ReadOnly, now_ms)?;
+        let g = Self::verify_grant_locked(&state, &caller, grant_id, Some(GrantMode::ReadOnly), now_ms)?;
         let matching: Vec<OpenWithHandler> = self
             .handlers
             .values()
@@ -1364,7 +1701,20 @@ impl FileShareService {
         let _lock = StateLockGuard::acquire(&self.state_dir, DEFAULT_LOCK_TIMEOUT)?;
         let mut state = self.load_state_locked()?;
 
-        let src = Self::verify_grant_locked(&state, &caller, source_grant_id, GrantMode::ReadOnly, now_ms)?.clone();
+        let src = match Self::verify_grant_locked(
+            &state,
+            &caller,
+            source_grant_id,
+            Some(GrantMode::ReadOnly),
+            now_ms,
+        ) {
+            Ok(g) => g.clone(),
+            Err(e) => {
+                Self::push_audit(&mut state, now_ms, "open_with", &caller, None, e.error_code(), Some(source_grant_id), 0);
+                let _ = self.save_state_locked(&mut state, now_ms);
+                return Err(e);
+            }
+        };
         match choice {
             OpenWithChoice::Cancelled => {
                 Self::push_audit(
@@ -1377,7 +1727,7 @@ impl FileShareService {
                     Some(source_grant_id),
                     0,
                 );
-                self.save_state_locked(&state)?;
+                self.save_state_locked(&mut state, now_ms)?;
                 Ok(OpenWithResult::Cancelled {
                     reason: "user_cancelled".to_string(),
                 })
@@ -1385,20 +1735,33 @@ impl FileShareService {
             OpenWithChoice::Selected { target_app_id } => {
                 let target_app = validate_principal(&target_app_id)?;
                 let Some(handler) = self.handlers.get(&target_app) else {
+                    Self::push_audit(&mut state, now_ms, "open_with", &caller, Some(&target_app), "handler_unavailable", Some(source_grant_id), 0);
+                    let _ = self.save_state_locked(&mut state, now_ms);
                     return Err(FileShareError::HandlerUnavailable { app_id: target_app });
                 };
                 if !handler.installed || !handler.enabled {
+                    Self::push_audit(&mut state, now_ms, "open_with", &caller, Some(&target_app), "handler_unavailable", Some(source_grant_id), 0);
+                    let _ = self.save_state_locked(&mut state, now_ms);
                     return Err(FileShareError::HandlerUnavailable { app_id: target_app });
                 }
                 let supports = handler.supported_extensions.iter().any(|e| e == &src.extension)
                     || handler.supported_mimes.iter().any(|m| m == &src.mime_type);
                 if !supports {
+                    Self::push_audit(&mut state, now_ms, "open_with", &caller, Some(&target_app), "unsupported_handler", Some(source_grant_id), 0);
+                    let _ = self.save_state_locked(&mut state, now_ms);
                     return Err(FileShareError::UnsupportedHandler {
                         app_id: target_app,
                         extension: src.extension,
                     });
                 }
-                let canon = validate_absolute_path_no_symlinks(Path::new(&src.canonical_path), true)?;
+                let canon = match validate_absolute_path_no_symlinks(Path::new(&src.canonical_path), true) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        Self::push_audit(&mut state, now_ms, "open_with", &caller, Some(&target_app), e.error_code(), Some(source_grant_id), 0);
+                        let _ = self.save_state_locked(&mut state, now_ms);
+                        return Err(e);
+                    }
+                };
                 let handoff = Self::mint_grant_locked(
                     &mut state,
                     &target_app,
@@ -1418,7 +1781,7 @@ impl FileShareService {
                     Some(&view.grant_id),
                     1,
                 );
-                self.save_state_locked(&state)?;
+                self.save_state_locked(&mut state, now_ms)?;
                 Ok(OpenWithResult::Dispatched {
                     target_app_id: target_app,
                     handoff_grant: view,
@@ -1469,16 +1832,39 @@ impl FileShareService {
             });
         }
         let ttl = clamp_ttl(ttl_ms, DEFAULT_DRAFT_TTL_MS)?;
+        let expires_at_ms = compute_expiry(now_ms, ttl)?;
 
         let _lock = StateLockGuard::acquire(&self.state_dir, DEFAULT_LOCK_TIMEOUT)?;
         let mut state = self.load_state_locked()?;
 
-        // Verify ALL source grants first
+        // Verify ALL source grants before creating any staged files
         let mut verified_sources = Vec::with_capacity(grant_ids.len());
         for gid in grant_ids {
-            let g = Self::verify_grant_locked(&state, &source_app, gid, GrantMode::ReadOnly, now_ms)?.clone();
-            let canon = validate_absolute_path_no_symlinks(Path::new(&g.canonical_path), true)?;
+            let g = match Self::verify_grant_locked(
+                &state,
+                &source_app,
+                gid,
+                Some(GrantMode::ReadOnly),
+                now_ms,
+            ) {
+                Ok(g) => g.clone(),
+                Err(e) => {
+                    Self::push_audit(&mut state, now_ms, "create_share_draft", &source_app, Some(&target_app), e.error_code(), Some(gid), 0);
+                    let _ = self.save_state_locked(&mut state, now_ms);
+                    return Err(e);
+                }
+            };
+            let canon = match validate_absolute_path_no_symlinks(Path::new(&g.canonical_path), true) {
+                Ok(c) => c,
+                Err(e) => {
+                    Self::push_audit(&mut state, now_ms, "create_share_draft", &source_app, Some(&target_app), e.error_code(), Some(gid), 0);
+                    let _ = self.save_state_locked(&mut state, now_ms);
+                    return Err(e);
+                }
+            };
             if canon.to_string_lossy() != g.canonical_path {
+                Self::push_audit(&mut state, now_ms, "create_share_draft", &source_app, Some(&target_app), "path_violation", Some(gid), 0);
+                let _ = self.save_state_locked(&mut state, now_ms);
                 return Err(FileShareError::PathViolation {
                     detail: "granted source changed since mint".to_string(),
                 });
@@ -1489,10 +1875,8 @@ impl FileShareService {
 
         let seq = state.next_draft_seq;
         state.next_draft_seq += 1;
-        let draft_id = format!(
-            "sd-{seq}-{}",
-            &sha256_hex(format!("draft|{seq}|{source_app}|{target_app}|{now_ms}").as_bytes())[..12]
-        );
+        // 128 bits of CSPRNG entropy so draft_ids are never predictable/enumerable
+        let draft_id = format!("sd-{seq}-{}", random_hex_128());
 
         // Stage immutable attachment snapshots in private `staged/<draft_id>/`
         let draft_stage_dir = self.staged_dir().join(&draft_id);
@@ -1502,9 +1886,10 @@ impl FileShareService {
             let att_id = format!("att-{}", idx + 1);
             let rel_path = format!("staged/{draft_id}/{att_id}.bin");
             let full_path = self.state_dir.join(&rel_path);
-            validate_path_under_root_no_symlinks(&self.state_dir, &full_path, false)?;
-            if let Err(e) = atomic_write_bytes(&full_path, &bytes, true) {
-                let _ = std::fs::remove_dir_all(&draft_stage_dir);
+            if let Err(e) = validate_path_under_root_no_symlinks(&self.state_dir, &full_path, false)
+                .and_then(|()| atomic_write_bytes(&full_path, &bytes, true))
+            {
+                safe_remove_dir_under_root(&self.state_dir, &draft_stage_dir);
                 return Err(e);
             }
             attachments.push(DraftAttachment {
@@ -1525,7 +1910,7 @@ impl FileShareService {
             caption: caption.to_string(),
             state: DraftState::PendingUserConfirmation,
             created_at_ms: now_ms,
-            expires_at_ms: now_ms.saturating_add(ttl),
+            expires_at_ms,
             attachments,
             committed_rel_path: None,
         };
@@ -1541,13 +1926,17 @@ impl FileShareService {
             Some(&draft_id),
             view.attachment_count,
         );
-        self.save_state_locked(&state)?;
+        if let Err(e) = self.save_state_locked(&mut state, now_ms) {
+            safe_remove_dir_under_root(&self.state_dir, &draft_stage_dir);
+            return Err(e);
+        }
         Ok(view)
     }
 
-    /// Commits a pending share draft ONLY when confirmed by the target app or
-    /// `desktop-host` with an explicit user confirmation gesture. Originating
-    /// source apps are strictly denied self-confirmation (`self_confirm_denied`).
+    /// Commits a pending share draft ONLY when confirmed by the target app (if
+    /// distinct from `source_app`) or `desktop-host` with `user_confirmed == true`.
+    /// Originating source apps are strictly blocked from self-confirming even
+    /// when `source_app == target_app` (`self_confirm_denied`).
     pub fn confirm_share_draft(
         &self,
         confirmer: &str,
@@ -1568,8 +1957,8 @@ impl FileShareService {
             return Err(FileShareError::DraftNotFound);
         };
 
-        // Block originating source app from self-confirming (anti-auto-send invariant!)
-        if confirmer != draft_snapshot.target_app && confirmer != "desktop-host" {
+        // 1. Check self-confirm FIRST so `source_app == target_app` cannot bypass user confirmation!
+        if confirmer == draft_snapshot.source_app && confirmer != "desktop-host" {
             Self::push_audit(
                 &mut state,
                 now_ms,
@@ -1580,11 +1969,26 @@ impl FileShareService {
                 Some(draft_id),
                 0,
             );
-            self.save_state_locked(&state)?;
+            self.save_state_locked(&mut state, now_ms)?;
             return Err(FileShareError::SelfConfirmDenied {
                 source_app: draft_snapshot.source_app,
                 target_app: draft_snapshot.target_app,
             });
+        }
+        // 2. Unrelated third party receives PrincipalMismatch without leaking source/target apps
+        if confirmer != draft_snapshot.target_app && confirmer != "desktop-host" {
+            Self::push_audit(
+                &mut state,
+                now_ms,
+                "confirm_share_draft",
+                &confirmer,
+                None,
+                "principal_mismatch",
+                Some(draft_id),
+                0,
+            );
+            self.save_state_locked(&mut state, now_ms)?;
+            return Err(FileShareError::PrincipalMismatch);
         }
 
         if draft_snapshot.state != DraftState::PendingUserConfirmation {
@@ -1593,10 +1997,15 @@ impl FileShareService {
             });
         }
 
-        if now_ms >= draft_snapshot.expires_at_ms {
-            let _ = std::fs::remove_dir_all(self.staged_dir().join(draft_id));
+        let stage_dir = self.staged_dir().join(draft_id);
+
+        if now_ms < draft_snapshot.created_at_ms || now_ms >= draft_snapshot.expires_at_ms {
             if let Some(d) = state.drafts.get_mut(draft_id) {
                 d.state = DraftState::Expired;
+                d.caption.clear();
+                for att in &mut d.attachments {
+                    att.staged_rel_path = None;
+                }
             }
             Self::push_audit(
                 &mut state,
@@ -1608,26 +2017,47 @@ impl FileShareService {
                 Some(draft_id),
                 0,
             );
-            self.save_state_locked(&state)?;
+            // Save state BEFORE removing staging dir!
+            self.save_state_locked(&mut state, now_ms)?;
+            safe_remove_dir_under_root(&self.state_dir, &stage_dir);
             return Err(FileShareError::DraftExpired);
         }
 
-        // Persist durable target copy (independent of original picker grants!)
+        // Persist durable target copy with full SHA-256 & byte-length verification + rollback
         let target_commit_dir = self.committed_dir(&draft_snapshot.target_app).join(draft_id);
         create_private_dir_all(&self.state_dir, &target_commit_dir)?;
         let mut committed_attachments = Vec::with_capacity(draft_snapshot.attachments.len());
         for att in &draft_snapshot.attachments {
             let Some(ref staged_rel) = att.staged_rel_path else {
+                safe_remove_dir_under_root(&self.state_dir, &target_commit_dir);
                 return Err(FileShareError::CorruptStore {
                     detail: "missing staged attachment".to_string(),
                 });
             };
             let src_path = self.state_dir.join(staged_rel);
-            validate_path_under_root_no_symlinks(&self.state_dir, &src_path, false)?;
-            let bytes = read_regular_bounded(&src_path, MAX_OBJECT_BYTES)?;
+            let bytes = match validate_path_under_root_no_symlinks(&self.state_dir, &src_path, false)
+                .and_then(|()| read_regular_bounded(&src_path, MAX_OBJECT_BYTES))
+            {
+                Ok(b) => b,
+                Err(e) => {
+                    safe_remove_dir_under_root(&self.state_dir, &target_commit_dir);
+                    return Err(e);
+                }
+            };
+            // Verify staged bytes match exact length & SHA-256 recorded at draft creation!
+            if bytes.len() as u64 != att.byte_len || sha256_hex(&bytes) != att.sha256 {
+                safe_remove_dir_under_root(&self.state_dir, &target_commit_dir);
+                return Err(FileShareError::CorruptStore {
+                    detail: "staged attachment integrity mismatch".to_string(),
+                });
+            }
             let dst_path = target_commit_dir.join(format!("{}.bin", att.attachment_id));
-            validate_path_under_root_no_symlinks(&self.state_dir, &dst_path, false)?;
-            atomic_write_bytes(&dst_path, &bytes, true)?;
+            if let Err(e) = validate_path_under_root_no_symlinks(&self.state_dir, &dst_path, false)
+                .and_then(|()| atomic_write_bytes(&dst_path, &bytes, true))
+            {
+                safe_remove_dir_under_root(&self.state_dir, &target_commit_dir);
+                return Err(e);
+            }
             committed_attachments.push(serde_json::json!({
                 "attachment_id": att.attachment_id,
                 "display_name": att.display_name,
@@ -1649,17 +2079,25 @@ impl FileShareService {
             "committed_at_ms": now_ms,
             "attachments": committed_attachments,
         });
-        atomic_write_bytes(
-            &record_path,
-            serde_json::to_string_pretty(&record_doc).unwrap().as_bytes(),
-            true,
-        )?;
-
-        // Clean up staging directory after durable commit
-        let _ = std::fs::remove_dir_all(self.staged_dir().join(draft_id));
+        if let Err(e) = validate_path_under_root_no_symlinks(&self.state_dir, &record_path, false)
+            .and_then(|()| {
+                atomic_write_bytes(
+                    &record_path,
+                    serde_json::to_string_pretty(&record_doc).unwrap().as_bytes(),
+                    true,
+                )
+            })
+        {
+            safe_remove_dir_under_root(&self.state_dir, &target_commit_dir);
+            return Err(e);
+        }
 
         if let Some(d) = state.drafts.get_mut(draft_id) {
             d.state = DraftState::Confirmed;
+            d.caption.clear();
+            for att in &mut d.attachments {
+                att.staged_rel_path = None;
+            }
             d.committed_rel_path = Some(format!("committed/{}/{draft_id}/record.json", d.target_app));
         }
         if draft_snapshot.target_app == "017-chat" {
@@ -1677,7 +2115,12 @@ impl FileShareService {
             Some(draft_id),
             draft_snapshot.attachments.len(),
         );
-        self.save_state_locked(&state)?;
+        // Save state BEFORE removing staging dir; rollback committed dir if save fails!
+        if let Err(e) = self.save_state_locked(&mut state, now_ms) {
+            safe_remove_dir_under_root(&self.state_dir, &target_commit_dir);
+            return Err(e);
+        }
+        safe_remove_dir_under_root(&self.state_dir, &stage_dir);
 
         Ok(ShareCommitReceipt {
             contract: ACS_FILESHARE_CONTRACT.to_string(),
@@ -1705,6 +2148,8 @@ impl FileShareService {
             return Err(FileShareError::DraftNotFound);
         };
         if caller != draft.source_app && caller != draft.target_app && caller != "desktop-host" {
+            Self::push_audit(&mut state, now_ms, "cancel_share_draft", &caller, None, "principal_mismatch", Some(draft_id), 0);
+            let _ = self.save_state_locked(&mut state, now_ms);
             return Err(FileShareError::PrincipalMismatch);
         }
         if draft.state != DraftState::PendingUserConfirmation {
@@ -1712,9 +2157,12 @@ impl FileShareService {
                 state: format!("{:?}", draft.state).to_ascii_lowercase(),
             });
         }
-        let _ = std::fs::remove_dir_all(self.staged_dir().join(draft_id));
         let d_mut = state.drafts.get_mut(draft_id).unwrap();
         d_mut.state = DraftState::Cancelled;
+        d_mut.caption.clear();
+        for att in &mut d_mut.attachments {
+            att.staged_rel_path = None;
+        }
         let view = Self::draft_view(d_mut);
         Self::push_audit(
             &mut state,
@@ -1726,28 +2174,68 @@ impl FileShareService {
             Some(draft_id),
             0,
         );
-        self.save_state_locked(&state)?;
+        // Save state BEFORE removing staging dir!
+        self.save_state_locked(&mut state, now_ms)?;
+        safe_remove_dir_under_root(&self.state_dir, &self.staged_dir().join(draft_id));
         Ok(view)
     }
 
-    pub fn inspect_status(&self) -> Result<serde_json::Value, FileShareError> {
+    /// Principal-scoped status inspection: `desktop-host` sees global state;
+    /// non-host callers see ONLY their own grants, drafts, committed target
+    /// items, and audit entries (zero cross-principal metadata leakage).
+    pub fn inspect_status(
+        &self,
+        caller: &str,
+        now_ms: u64,
+    ) -> Result<serde_json::Value, FileShareError> {
+        let caller = validate_principal(caller)?;
         let _lock = StateLockGuard::acquire(&self.state_dir, DEFAULT_LOCK_TIMEOUT)?;
         let state = self.load_state_locked()?;
+        let is_host = caller == "desktop-host";
+
+        let grant_count = state
+            .grants
+            .values()
+            .filter(|g| is_host || g.principal == caller)
+            .count();
         let pending_drafts = state
             .drafts
             .values()
-            .filter(|d| d.state == DraftState::PendingUserConfirmation)
+            .filter(|d| {
+                d.state == DraftState::PendingUserConfirmation
+                    && now_ms >= d.created_at_ms
+                    && now_ms < d.expires_at_ms
+                    && (is_host || d.source_app == caller || d.target_app == caller)
+            })
             .count();
+        let committed_chat_ids: Vec<&String> = if is_host || caller == "017-chat" {
+            state.committed_chat_ids.iter().collect()
+        } else {
+            Vec::new()
+        };
+        let committed_notes_ids: Vec<&String> = if is_host || caller == "015-notes" {
+            state.committed_notes_ids.iter().collect()
+        } else {
+            Vec::new()
+        };
+        let audit: Vec<&FileShareAuditEntry> = state
+            .audit
+            .iter()
+            .filter(|e| is_host || e.caller == caller || e.target_app.as_deref() == Some(caller.as_str()))
+            .collect();
+
         Ok(serde_json::json!({
             "contract": ACS_FILESHARE_CONTRACT,
-            "grant_count": state.grants.len(),
+            "principal": caller,
+            "scope": if is_host { "global" } else { "principal" },
+            "grant_count": grant_count,
             "pending_drafts": pending_drafts,
-            "committed_chat_count": state.committed_chat_ids.len(),
-            "committed_notes_count": state.committed_notes_ids.len(),
-            "committed_chat_ids": state.committed_chat_ids,
-            "committed_notes_ids": state.committed_notes_ids,
-            "audit_count": state.audit.len(),
-            "audit": state.audit,
+            "committed_chat_count": committed_chat_ids.len(),
+            "committed_notes_count": committed_notes_ids.len(),
+            "committed_chat_ids": committed_chat_ids,
+            "committed_notes_ids": committed_notes_ids,
+            "audit_count": audit.len(),
+            "audit": audit,
         }))
     }
 
@@ -1791,6 +2279,20 @@ fn flag_val(args: &[String], flag: &str) -> Option<String> {
     None
 }
 
+fn flag_vals(args: &[String], flag: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == flag && i + 1 < args.len() {
+            out.push(args[i + 1].clone());
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
 pub fn run_fileshare_op_cli(args: &[String]) -> Result<(), String> {
     let state_dir = flag_val(args, "--state-dir")
         .map(PathBuf::from)
@@ -1828,9 +2330,17 @@ pub fn run_fileshare_op_cli(args: &[String]) -> Result<(), String> {
             let dialog = if flag_val(args, "--cancel").as_deref() == Some("1") {
                 PickerDialogOutcome::Cancelled
             } else {
-                let paths_raw = flag_val(args, "--paths")
-                    .ok_or_else(|| "--op pick requires --paths <p1,p2> or --cancel 1".to_string())?;
-                PickerDialogOutcome::Selected(paths_raw.split(',').map(PathBuf::from).collect())
+                // Support repeatable `--path` (comma-safe) and legacy comma-separated `--paths`
+                let repeated = flag_vals(args, "--path");
+                if !repeated.is_empty() {
+                    PickerDialogOutcome::Selected(repeated.into_iter().map(PathBuf::from).collect())
+                } else {
+                    let paths_raw = flag_val(args, "--paths").ok_or_else(|| {
+                        "--op pick requires --path <p> (repeatable), --paths <p1,p2>, or --cancel 1"
+                            .to_string()
+                    })?;
+                    PickerDialogOutcome::Selected(paths_raw.split(',').map(PathBuf::from).collect())
+                }
             };
             match svc.pick_files(&principal, mode, &allowed, ttl_ms, now_ms, dialog) {
                 Ok(res) => serde_json::json!({ "ok": true, "result": res }),
@@ -1941,7 +2451,7 @@ pub fn run_fileshare_op_cli(args: &[String]) -> Result<(), String> {
                 Err(e) => serde_json::json!({ "ok": false, "error": e }),
             }
         }
-        "status" => match svc.inspect_status() {
+        "status" => match svc.inspect_status(&principal, now_ms) {
             Ok(s) => serde_json::json!({ "ok": true, "status": s }),
             Err(e) => serde_json::json!({ "ok": false, "error": e }),
         },
@@ -1956,6 +2466,11 @@ pub fn run_fileshare_verify_cli(args: &[String]) -> Result<(), String> {
     let work_dir = flag_val(args, "--work-dir")
         .map(PathBuf::from)
         .ok_or_else(|| "--acs-fileshare-verify requires --work-dir <dir>".to_string())?;
+    if !work_dir.is_absolute() {
+        return Err("--work-dir must be an absolute path".to_string());
+    }
+    validate_dir_ancestors_no_symlinks(&work_dir, "--work-dir").map_err(|e| e.to_string())?;
+
     let state_dir = work_dir.join("state");
     let files_dir = work_dir.join("docs");
     std::fs::create_dir_all(&files_dir).map_err(|e| format!("mkdir docs: {e}"))?;
@@ -1996,7 +2511,9 @@ pub fn run_fileshare_verify_cli(args: &[String]) -> Result<(), String> {
         .confirm_share_draft("017-chat", &draft.draft_id, true, 2_000)
         .map_err(|e| e.to_string())?;
 
-    let status = svc.inspect_status().map_err(|e| e.to_string())?;
+    let status = svc
+        .inspect_status("desktop-host", 2_100)
+        .map_err(|e| e.to_string())?;
     let audit_json = serde_json::to_string(&status["audit"]).unwrap();
     if audit_json.contains(secret_body)
         || audit_json.contains(secret_caption)
@@ -2110,7 +2627,7 @@ mod tests {
             OpenWithResult::Cancelled { .. }
         ));
 
-        // 3. Save-As cancel leaves disk untouched; confirmed save writes atomically
+        // 3. Save-As cancel leaves disk untouched; confirmed save writes & overwrites atomically
         assert!(matches!(
             svc.save_file("auto-scape", Some(5_000), 11_000, SaveDialogOutcome::Cancelled).unwrap(),
             SaveResult::Cancelled { .. }
@@ -2127,9 +2644,24 @@ mod tests {
         else {
             panic!("expected save grant");
         };
-        svc.write_granted_target("auto-scape", &save_g.grant_id, b"SAVED-OK", 11_200)
+        svc.write_granted_target("auto-scape", &save_g.grant_id, b"SAVED-V1", 11_200)
             .unwrap();
-        assert_eq!(std::fs::read(&save_target).unwrap(), b"SAVED-OK");
+        assert_eq!(std::fs::read(&save_target).unwrap(), b"SAVED-V1");
+        // Overwrite existing target + verify Explorer reveal & sibling refusal work on WriteSingleTarget
+        svc.write_granted_target("auto-scape", &save_g.grant_id, b"SAVED-V2", 11_300)
+            .unwrap();
+        assert_eq!(std::fs::read(&save_target).unwrap(), b"SAVED-V2");
+        assert_eq!(
+            svc.reveal_in_explorer("auto-scape", &save_g.grant_id, 11_350)
+                .unwrap()
+                .display_name,
+            "exported.txt"
+        );
+        assert_eq!(
+            svc.attempt_sibling_access("auto-scape", &save_g.grant_id, "other.txt", 11_350)
+                .unwrap_err(),
+            FileShareError::ParentDirNotGranted
+        );
 
         // 4. Draft-first share to Chat: pending first, source cannot self-confirm, target confirms once
         let draft = svc
@@ -2144,18 +2676,28 @@ mod tests {
             )
             .unwrap();
         assert_eq!(draft.state, DraftState::PendingUserConfirmation);
-        assert_eq!(svc.inspect_status().unwrap()["committed_chat_count"], 0);
+        assert_eq!(svc.inspect_status("017-chat", 12_050).unwrap()["committed_chat_count"], 0);
         assert!(matches!(
             svc.confirm_share_draft("018-book-reader", &draft.draft_id, true, 12_100),
             Err(FileShareError::SelfConfirmDenied { .. })
         ));
-        assert_eq!(svc.inspect_status().unwrap()["committed_chat_count"], 0);
+        // Unrelated third party receives PrincipalMismatch (no metadata leak!)
+        assert_eq!(
+            svc.confirm_share_draft("auto-scape", &draft.draft_id, true, 12_150)
+                .unwrap_err(),
+            FileShareError::PrincipalMismatch
+        );
+        // user_confirmed == false rejected
+        assert!(matches!(
+            svc.confirm_share_draft("017-chat", &draft.draft_id, false, 12_160),
+            Err(FileShareError::InvalidRequest { .. })
+        ));
 
         let receipt = svc
             .confirm_share_draft("017-chat", &draft.draft_id, true, 12_200)
             .unwrap();
         assert_eq!(receipt.attachment_count, 1);
-        assert_eq!(svc.inspect_status().unwrap()["committed_chat_count"], 1);
+        assert_eq!(svc.inspect_status("017-chat", 12_250).unwrap()["committed_chat_count"], 1);
         assert!(matches!(
             svc.confirm_share_draft("017-chat", &draft.draft_id, true, 12_300),
             Err(FileShareError::DraftAlreadyFinalized { .. })
@@ -2166,7 +2708,6 @@ mod tests {
             svc.read_granted_object("018-book-reader", &gid, 20_000).unwrap_err(),
             FileShareError::GrantExpired
         );
-        // Committed attachment survives original grant expiration!
         let committed_bin = state_dir
             .join("committed")
             .join("017-chat")
@@ -2178,96 +2719,134 @@ mod tests {
     }
 
     #[test]
-    fn acs06_cancel_draft_expiry_revocation_and_unix_symlink_guards() {
-        let root = temp_dir("guards");
+    fn acs06_review_hardening_self_target_scope_integrity_clock_corrupt_and_symlinks() {
+        let root = temp_dir("hardening");
         let state_dir = root.join("state");
         let docs = root.join("docs");
         std::fs::create_dir_all(&docs).unwrap();
-        let note_file = docs.join("excerpt.md");
-        std::fs::write(&note_file, b"# Excerpt").unwrap();
+        let f1 = docs.join("a,comma.md");
+        let f2 = docs.join("b.txt");
+        std::fs::write(&f1, b"ALPHA").unwrap();
+        std::fs::write(&f2, b"BETA").unwrap();
 
         let svc = FileShareService::new(state_dir.clone()).unwrap();
+
+        // P1-1: PickMode::Multiple + 017-chat -> 017-chat self-confirm MUST be denied (only desktop-host can confirm!)
         let PickResult::Granted { grants } = svc
             .pick_files(
-                "018-book-reader",
-                PickMode::Single,
+                "017-chat",
+                PickMode::Multiple,
                 &[],
                 Some(10_000),
-                1_000,
-                PickerDialogOutcome::Selected(vec![note_file.clone()]),
+                10_000,
+                PickerDialogOutcome::Selected(vec![f1.clone(), f2.clone()]),
             )
             .unwrap()
         else {
-            panic!("expected grant");
+            panic!("expected multi grants");
         };
-        let gid = grants[0].grant_id.clone();
-
-        // Cancel Notes draft -> cleans staged dir and prevents confirmation
-        let d_cancel = svc
-            .create_share_draft("018-book-reader", "015-notes", "Inbox", "hi", std::slice::from_ref(&gid), Some(5_000), 1_100)
+        assert_eq!(grants.len(), 2);
+        let gids = vec![grants[0].grant_id.clone(), grants[1].grant_id.clone()];
+        let self_draft = svc
+            .create_share_draft("017-chat", "017-chat", "saved-messages", "PRIVATE-CAP", &gids, Some(5_000), 10_100)
             .unwrap();
-        assert!(state_dir.join("staged").join(&d_cancel.draft_id).is_dir());
-        let cancelled = svc.cancel_share_draft("015-notes", &d_cancel.draft_id, 1_200).unwrap();
-        assert_eq!(cancelled.state, DraftState::Cancelled);
-        assert!(!state_dir.join("staged").join(&d_cancel.draft_id).exists());
-        assert_eq!(svc.inspect_status().unwrap()["committed_notes_count"], 0);
+        assert_eq!(self_draft.attachment_count, 2);
+        assert!(matches!(
+            svc.confirm_share_draft("017-chat", &self_draft.draft_id, true, 10_200),
+            Err(FileShareError::SelfConfirmDenied { .. })
+        ));
+        // desktop-host CAN confirm after user gesture
+        assert_eq!(
+            svc.confirm_share_draft("desktop-host", &self_draft.draft_id, true, 10_300)
+                .unwrap()
+                .attachment_count,
+            2
+        );
+        // Caption must be cleared from fileshare-state.json after finalization (P1-6)
+        let raw_state = std::fs::read_to_string(state_dir.join("fileshare-state.json")).unwrap();
+        assert!(!raw_state.contains("PRIVATE-CAP"));
 
-        // Expired draft fails closed and cleans staged dir
-        let d_exp = svc
-            .create_share_draft("018-book-reader", "015-notes", "Inbox", "hi", std::slice::from_ref(&gid), Some(2_000), 1_300)
+        // P1-2: Principal-scoped inspect_status isolates rogue-app from 017-chat's grants/drafts/commits/audit
+        let rogue_st = svc.inspect_status("rogue-app", 10_400).unwrap();
+        assert_eq!(rogue_st["grant_count"], 0);
+        assert_eq!(rogue_st["committed_chat_count"], 0);
+        assert_eq!(rogue_st["audit_count"], 0);
+
+        // P2-4: Backwards clock regression (`now_ms < created_at_ms`) fails closed with GrantExpired
+        assert_eq!(
+            svc.read_granted_object("017-chat", &gids[0], 9_999).unwrap_err(),
+            FileShareError::GrantExpired
+        );
+        // u64::MAX overflow rejected
+        assert!(matches!(
+            svc.pick_files("017-chat", PickMode::Single, &[], Some(5_000), u64::MAX, PickerDialogOutcome::Selected(vec![f1.clone()])),
+            Err(FileShareError::InvalidRequest { .. })
+        ));
+
+        // P1-3: Staged attachment tampering detected by SHA-256 check on confirm (rolls back committed dir!)
+        let d_tamper = svc
+            .create_share_draft("017-chat", "015-notes", "Inbox", "cap", &gids[..1], Some(5_000), 10_500)
             .unwrap();
-        assert_eq!(
-            svc.confirm_share_draft("015-notes", &d_exp.draft_id, true, 5_000).unwrap_err(),
-            FileShareError::DraftExpired
-        );
-        assert!(!state_dir.join("staged").join(&d_exp.draft_id).exists());
+        let staged_bin = state_dir.join("staged").join(&d_tamper.draft_id).join("att-1.bin");
+        std::fs::write(&staged_bin, b"TAMPERED!").unwrap();
+        assert!(matches!(
+            svc.confirm_share_draft("015-notes", &d_tamper.draft_id, true, 10_600),
+            Err(FileShareError::CorruptStore { .. })
+        ));
+        assert!(!state_dir.join("committed/015-notes").join(&d_tamper.draft_id).exists());
 
-        // Revoked grant fails closed
-        svc.revoke_grant("018-book-reader", &gid, 1_400).unwrap();
-        assert_eq!(
-            svc.read_granted_object("018-book-reader", &gid, 1_500).unwrap_err(),
-            FileShareError::GrantRevoked
-        );
+        // P1-5: Trailing whitespace basename rejected (no silent trim bypass!) + bare `/` rejected
+        assert!(matches!(
+            svc.save_file("auto-scape", None, 10_700, SaveDialogOutcome::Confirmed(docs.join(" padded.txt "))),
+            Err(FileShareError::PathViolation { .. })
+        ));
+        assert!(matches!(
+            svc.pick_files("auto-scape", PickMode::Single, &[], None, 10_700, PickerDialogOutcome::Selected(vec![PathBuf::from("/")])),
+            Err(FileShareError::PathViolation { .. })
+        ));
 
-        // Path traversal rejected
-        assert_eq!(
-            svc.pick_files(
-                "018-book-reader",
-                PickMode::Single,
-                &[],
-                None,
-                1_500,
-                PickerDialogOutcome::Selected(vec![docs.join("..").join("docs").join("excerpt.md")]),
-            )
-            .unwrap_err(),
-            FileShareError::PathViolation {
-                detail: "path must not contain '..'".to_string()
-            }
-        );
+        // P2-1: Corrupt fileshare-state.json backed up to `.corrupt.bak`
+        let corrupt_dir = root.join("corrupt-state");
+        let corrupt_svc = FileShareService::new(corrupt_dir.clone()).unwrap();
+        let corrupt_json = corrupt_dir.join("fileshare-state.json");
+        std::fs::write(&corrupt_json, b"{broken json").unwrap();
+        assert!(matches!(
+            corrupt_svc.inspect_status("desktop-host", 10_000),
+            Err(FileShareError::CorruptStore { .. })
+        ));
+        assert!(PathBuf::from(format!("{}.corrupt.bak", corrupt_json.display())).is_file());
 
-        // Symlinked file & symlinked intermediate dir rejected on Unix
+        // P1-5 & P2-6: Unix TOCTOU symlink swap after grant mint + symlinked state_dir ancestor rejected
         #[cfg(unix)]
         {
-            use std::os::unix::fs::{symlink, PermissionsExt};
-            let sym_file = docs.join("link.md");
-            symlink(&note_file, &sym_file).unwrap();
+            use std::os::unix::fs::symlink;
+            let swap_file = docs.join("swap.txt");
+            let secret = docs.join("secret.txt");
+            std::fs::write(&swap_file, b"CLEAN").unwrap();
+            std::fs::write(&secret, b"SECRET").unwrap();
+            let PickResult::Granted { grants: sg } = svc
+                .pick_files("018-book-reader", PickMode::Single, &[], Some(10_000), 10_800, PickerDialogOutcome::Selected(vec![swap_file.clone()]))
+                .unwrap()
+            else {
+                panic!("expected grant");
+            };
+            // Swap regular file with symlink AFTER grant was minted!
+            std::fs::remove_file(&swap_file).unwrap();
+            symlink(&secret, &swap_file).unwrap();
             assert!(matches!(
-                svc.pick_files(
-                    "018-book-reader",
-                    PickMode::Single,
-                    &[],
-                    None,
-                    1_500,
-                    PickerDialogOutcome::Selected(vec![sym_file]),
-                ),
+                svc.read_granted_object("018-book-reader", &sg[0].grant_id, 10_900),
                 Err(FileShareError::PathViolation { .. })
             ));
-            let mode = std::fs::symlink_metadata(state_dir.join("fileshare-state.json"))
-                .unwrap()
-                .permissions()
-                .mode()
-                & 0o777;
-            assert_eq!(mode, 0o600);
+
+            // Symlinked ancestor of state_dir rejected
+            let outside = temp_dir("outside");
+            let sym_anc = root.join("sym-anc");
+            symlink(&outside, &sym_anc).unwrap();
+            assert!(matches!(
+                FileShareService::new(sym_anc.join("nested-state")),
+                Err(FileShareError::PathViolation { .. })
+            ));
+            let _ = std::fs::remove_dir_all(&outside);
         }
 
         let _ = std::fs::remove_dir_all(&root);
