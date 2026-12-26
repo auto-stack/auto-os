@@ -7,6 +7,7 @@
 - **退出跟踪** 同版 Linux C、D 会话出现两次退出码 143，来源未定。复验时按 PLAN-117 报告的 C/D 入口重复启停、观察宿主及驱动进程树，查清信号来源后复核退出和回收。E 重放与 F 正常退出记录不替代原因核实。[PLAN-117 返修](../reports/plan-117-repair-01.md)另录观察端 exit 1 与外层 143 不同的对照，以及显示服务会话 143 后 R4 断显。AutoOS 验收环境负责人在 T-05 复放 C/D、隔离和同会话启停，核对显示、驱动、宿主三层的信号发送者、调度端终止记录及 wait。未取得历史发送者，继续 open。
 - **Linux 输出重开** 首次复审 B 在 1.25 倍因 InvalidSurface 后取未配置纹理而 panic 101。返修后以两档重开，A3/R3 在 1 倍仍可遇同类首错，重建一次失败后明确退出 1。AutoUI Linux iced_wgpu 负责查明首错，AutoOS 配合保留显示和驱动环境。按返修报告同序做超限、恢复、正常重开，须能解释或修复限内首错、两档稳定出首帧、故障可诊断且无未配置取帧或进程残留后再关，T-05、T-06 复核。
 - **PLAN-117 Linux 增量** [实测与重放](../reports/plan-117.md)覆盖编译 Shell、两窗跨区、输入归属和面板关闭。四张卡仍是状态入口，空曲库后通知列表仍空，平铺选择与真实矩形分列。原 Windows 记录和联合验收关闭条件保留。
+- **PLAN-117 二轮返修** [二审反例和实机复验](../reports/plan-117-repair-02.md)补充配置保真、回焦时真实按压、切换器与壁纸选择面互斥、栏边缘和退出取证。历史 143 仍需同次信号发送方与父进程等待记录。输出首错需捕获同次 Vulkan 原始错误并复验修复。保留上列关闭条件。
 
 - **归属** AutoOS 组合验收，关联 [PLAN-075](archive/075-ace-age-single-window-desktop-composition.md) 的 Windows 单窗合成与 [UI DEBT-024、025](https://github.com/auto-stack/auto-ui/blob/1940ef376b292372411b740cf748c8a5ebf4ce7a/docs/plans/debts.md)。
 - **立项分工** [PLAN-117](117-desktop-ux-01-window-regression.md) 复现并恢复两窗两区，[PLAN-119](119-desktop-ux-03-widgets-island.md) 验四个真实 mini，[PLAN-120](120-desktop-ux-04-workspaces-motion.md) 验 MRU 和切换，[PLAN-121](121-desktop-ux-05-notifications-acs.md) 验通知收清与复位。[PLAN-124](124-desktop-ux-08-joint-acceptance.md) 核同版录像和事件日志后再判定是否关闭。取号不改变 open 状态。
