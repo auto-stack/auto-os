@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-126
-status: drafting               # drafting → executing → execution_done → reviewed → archived
+status: executing
 feature_name: esp32-rtos-phase1
 author: [Codex]
 plan_revision: 1
@@ -15,7 +15,7 @@ new_spec_components: []
 touched_goals: []             # 引用 docs/specs/goals.md 的 GOAL-NNN
 
 affects: [auto-os/kernel]
-current_step: 0
+current_step: 1
 total_steps: 6
 ---
 
@@ -108,15 +108,95 @@ T-02 输出编译器身份、生成 C 摘要、ELF 字段、符号／归档来�
 Spark 使用 `/home/zpm/autostack/.wt/os-126/auto-os`、`plan-126-dev`，执行材料登记到 `/home/zpm/autostack/plan-artifacts/plan-126/`。T-01～05 由 work 执行，T-06 由 review 与 merge 顺序签收。下列目录是拟新增入口。AutoOS 和语言仓如需跨仓改动各走其计划和工作树；相互交付冻结产物或同组检出。
 
 - [ ] T-01 冻结基线。AutoOS 板级新增 `experimental/auto-kernel/esp32/baseline/`，选定实际板、工具和睡眠观测点，用 ESP-IDF `idf.py set-target esp32s3`、`idf.py build` 与显式端口跑对照固件。交 AC-01 和可重放场景，冻结观察仪器和预算。依赖正式取号。
-- [ ] T-02 验证 a2c 和独立引导。工具与移植负责人新增 `experimental/auto-kernel/esp32/port/` 探针、C ABI 断言、链接 map 审核、独立 UART 启动与负控，固定 vendor 依赖清单。交 AC-02。依赖 T-01 的目标锁。
+  - 2026-12-26 已锁交叉构建目标与参考板配置，FreeRTOS 对照镜像通过 QEMU。缺库存实物、串口和量测设备，AC-01 未关闭。
+- [x] T-02 验证 a2c 和独立引导。工具与移植负责人新增 `experimental/auto-kernel/esp32/port/` 探针、C ABI 断言、链接 map 审核、独立 UART 启动与负控，固定 vendor 依赖清单。交 AC-02。依赖 T-01 的目标锁。
+  - 2026-12-26 已完成最小探针，限定 Linux AArch64 宿主与 QEMU Xtensa 客户机。实物和 Windows 分项见 §9。
 - [ ] T-03 实现 Auto 核心和 Windows 入口。新增 `experimental/auto-kernel/core/` 与 `esp32/host/`，共用应用事件样本，接好 Windows 原生 LVGL，运行 `verify.ps1 -Target Host`。交 AC-03，可与 T-02 并行。
+  - Linux 宿主已验证 Auto 核心和错误派发负控。Windows 原生及 LVGL 待验。
 - [ ] T-04 打通 Xtensa 抢占。连接真实向量、定时 IRQ 和上下文帧，先用无屏镜像在 QEMU 运行 `verify.ps1 -Target Qemu`，随后在真机做最小抢占见证。交 AC-04。依赖 T-02、T-03。
+  - AC-04 在 Espressif QEMU 通过，Linux 复验入口为 `scripts/verify.py`。同板最小抢占见证及 Windows 入口待验。
 - [ ] T-05 完成真机应用与量测。接入面板、触控和固定记录，实施 Light-sleep 与定时恢复。运行 `verify.ps1 -Target Board`，对照两镜像并保留资源与能量统计。交 AC-05。依赖 T-04。
 - [ ] T-06 独立复审和交付。逐条核验 AC-01～05，按冻结身份重放受影响检验，记录应用生成路径及测量边界，完成 SD-01 沉淀和计划收尾。交 AC-06。依赖 T-05。
 
 ## 9. 复审记录
 
 `stage: new` · `PLAN-126 r1` · `outcome: pass` · `next: work T-01 → T-02`。2026-12-26 按用户裁定与 `117a1b1` 的设计 06 §4 和 ESP32 草案正式登记。此处只确认立项，三层验收均待执行。
+
+`stage: work` · `PLAN-126 r1` · 在 `47448fe` 创建 §8 专用树。先锁定 CPU0、单核对照与交叉工具链，再开展独立复位和生成物探针。
+
+### 2026-12-26 · Spark 首轮执行
+
+`stage: work` · `PLAN-126 r1` · `status: executing` · `current_step: 1/6`。主检出 `/home/zpm/文档/ChatGPT/auto-os` 已推送登记 `47448fe`。§8 专用树的提交为 `0723a52`（T-01 对照）、`f4d72b5`（T-02 自研启动与校验）、`b87375eb52ce1b0e5b24a82b0ea71f3234f92e06`（复建修正）。尚未合入、复审或归档。
+
+**复建入口**　在专用树 `experimental/auto-kernel/esp32/` 按 README 设置环境。令 `A=/home/zpm/autostack/plan-artifacts/plan-126`。已执行 `bash scripts/prepare.sh "$A/verified"`，随后 `python3 -B scripts/verify.py "$A/verified" r01` 和独立重放 `r02`。再次验证用新轮次，重新制备使用新目录，保留本轮材料。材料归本案独占，`sdk/`、`tools/` 存工具与校验清单，`bringup/` 与 `before-path-fix/` 留初查与首败，`final/` 是复建修正前一轮，以下均以 `verified/` 为准。
+
+| 环境 | 实际结果 | 证据与边界 |
+|---|---|---|
+| Linux AArch64 | H-i32 通过，N-return 按预期拒绝 | GCC 13.3。Auto 选任务，C 观察入参和次数，生成代码使用 C 的返回值。只变回调返回值时宿主首例退出 1。 |
+| Windows 原生 | NOT_RUN · 0 例 | `windows.json`。Spark 为 Linux AArch64，无原生 Windows 执行端。AC-03 的虚拟时钟和 LVGL 仍待 T-03。 |
+| Espressif QEMU | 对照、自研、屏蔽 IRQ 三镜像均得到预期结果 | `r01/`、`r02/` 各有串口、翻译块、进程日志与 `summary.json`。只读 MTD 复位，UART 全摘要匹配后验事件，终标后收进程退出 0。只有对照证明了抢占与恢复，自研已验证一次 TG0/T0 中断；AC-04 仍待 T-04。 |
+| ESP32-S3 实物 | NOT_RUN · 0 次刷写、0 个 IRQ 样本、0 次睡眠 | `board.json`。未见 USB 串口或量测设备。库存板号、仪器、延迟／功耗预算和同板实测待验。AC-05 仍待 T-05。 |
+
+**T-01 / AC-01 部分完成**　`baseline/target.json` 以 DevKitC-1-N8 v1.1 加 Adafruit 2090 为参考，未确认库存。ESP-IDF v5.5.2 `30aaf645`、GCC esp-14.2.0_20251107、esptool 4.14.0、QEMU esp_develop_9.2.2_20250817。控制组 CPU0、160 MHz、1 kHz、单核，8 MiB DIO 40 MHz，无 PSRAM。启动偏移 0、0x8000、0x10000，应用 152544 B / 1 MiB。低任务忙循环，空队列超时 20 tick 后高任务运行，队列满时拒绝第三条，低任务恢复并读出 11、22。自研仍用 ROM 时钟，未做时延或能耗比较。
+
+**T-02 / AC-02 探针通过**　`AUTO_LANG_ROOT=/home/zpm/autostack/auto-lang`，`a1b4432ae1ab77393d219be36b4995deea558f14`，Rust 1.100.1 dev，`choose.at → ac-a2c/hir-foreign-scalar-import-v1 → generated.c`。双向 i32、返回结构 8 B / 对齐 4。独立镜像从 Flash 0 经 ROM 直入 `0x403784bc os126_start`，CPU0、SP 对齐 16，`os126_boot → os126_schedule → fn_choose → port_observe`，实际执行 2、1、空闲。IRQ19 二级向量 0x40378180 跳入自有汇编，清状态并 `rfi 2` 返回。屏蔽版必须报告 `PENDING=1 COUNT=0` 和 `FAIL IRQ`。自研 .text/.data/.bss 为 2452/384/20 B。ELF32 小端 call0，只链接 entry、boot、schedule、observe、generated 五个对象，无未定义符号、外部库、FreeRTOS 或宿主运行时。最小调度器共享启动栈，未实现 T-03/04 的内核主体和抢占切换。
+
+**身份与首败**　`verified/prepared.json`、`generator/receipt.json` 和 `repro.json` 记录完整 SHA-256。生成 C `9b560f58e103`，对照 ELF `4c466ee23033`、自研 ELF `7fa538f16609`、屏蔽 ELF `a5d35f7d8549`。初次独立链接检出隐式 memcpy，改静态只读字表。初次 QEMU stdio 无 UART，改独立文件并在终标后回收。生成头无 intrin.h 时编译失败（0.013 s），补声明后 i64 常量在全量 -Werror 下仍失败（0.014 s），保留原始生成字节和告警，见 [OS126-A2C](DEBTS.md#os126-a2c)。语言侧清单仍标宿主，不承诺通用裸机生成。旧输入重放被验证器拒绝（0.213 s）。首次跨目录重建因 GCC 头文件路径进入调试段而改变 ELF 摘要，离线 Cargo 解析亦有漂移。按目录映射 DWARF 并从语言仓锁初始化后，独立目录 12/12 文件逐字节一致，三组事件重放一致（0.081340625 s）。
+
+**最终提交专项计时**　`verified/elapsed.json` 记录空目录制备 51.728550382 s（含 IDF 9.681 s、发码器准备及运行 40.656 s，独立于测试）。两轮均 9/9，无跳过，外部墙钟 1.127816239 / 1.350110223 s，内含身份检查 0.220711957 / 0.310526817 s。进程清理已计入单例，未单独计时。仅执行本案专项，无统一回归或等待。此前迭代 8 项两轮、9 项四轮的原始记录保留在 `$A/r01…r04` 及 `$A/final/r01…r02`。
+
+| 新例（dev / -Og） | r01 秒 | r02 秒 | 观测 |
+|---|---:|---:|---|
+| B-config | 0.015026994 | 0.014025849 | 配置、偏移及对照应用摘要一致 |
+| H-i32 | 0.001699525 | 0.002635707 | 6 组双向调用及任务顺序 |
+| N-return | 0.001577680 | 0.000645306 | 返回值加一被拒绝 |
+| L-closure | 0.009420543 | 0.016108926 | 符号、map、对象 ABI、调用边和入口 |
+| N-archive | 0.003630644 | 0.001506349 | 拒绝归档已解析的 vTaskStartScheduler |
+| N-abi | 0.001169072 | 0.000444210 | 拒绝 windowed 对象 |
+| Q-base | 0.478688019 | 0.524588948 | FreeRTOS 冷启与队列事件 |
+| Q-own | 0.143204361 | 0.186125556 | ROM、Auto 调度和 IRQ 返回 |
+| N-irq | 0.146355479 | 0.177713390 | 屏蔽后请求挂起且 ISR 未执行 |
+
+`next` 为补 T-01 实物与仪器，后续按 §8 推进 T-03、T-04。T-06 独立复审未开始。
+
+### 2026-12-26 · Spark Linux 核心与 QEMU 抢占
+
+`stage: work` · `PLAN-126 r1` · `status: executing` · `current_step: 1/6`。按用户范围先验 Linux，再验 Espressif QEMU。§8 专用树 `plan-126-dev` 基于 `47448fe`，T-03 核心 `dcef3b313ba459ae637580cff99d37655a6e7716`，T-04 实现及复验 `ed2f1ed833c3c1c93a8d785e83a38f0756867323`。本轮只推实施分支。执行范围为两项的平台子集，保留 T-03、T-04 未勾选状态。
+
+**T-03 · Linux 通过，AC-03 待验**　[内核](../../experimental/auto-kernel/core/kernel.at) 在 Auto 中维护两个静态任务、固定优先级 2/4、16 位时钟与截止时间、阻塞、空闲及两槽非负 i32 FIFO。C 提供 32 字存储与受限读写。宿主以显式 tick 重放优先级、队列满空和首尾回绕、计时回绕处消息先到／超时先到、接收者优先级、定时休眠、睡眠取消、非法输入共 8 个场景。两次退出 0，字节一致。强制把派发 2 改为 1，首例以 `expected=2 got=1 trap=0` 退出 1。
+
+**T-04 · AC-04 QEMU 通过**　ROM 从只读 Flash 0 直入 `0x403785a0`。原 `2,1,idle` 只作 ABI 自检。随后高任务等空队列，低任务在无调用、无让出的汇编循环中运行。两次独立 TG0/T0 单发闹钟均触发 CPU0 中断 19，二级向量 `0x40378180`。入口在当前任务栈保存 128 B call0 帧，转至 8 KiB IRQ 栈。ISR 验源、清请求并回读，再由 Auto 的 `fn_tick`、`fn_dispatch` 决定就绪和派发。首次计时回绕至 0，高任务超时仅唤醒一次，ISR 入队 11。高任务在自己的栈上写 22、拒绝 33，随后阻塞 2 tick。第二次中断退出时低任务恢复，验证活跃寄存器、PS、循环寄存器、SP、哨兵及计数连续性，取出 11、22 并验空。
+
+| r01 动态证据 | 低任务 → 高任务 | 高任务 → 原低任务 |
+|---|---|---|
+| QEMU `EXC_IRQ` PC 与串口 EPC2 | `40378737` | `403787fb` |
+| 任务 SP / 中断栈 SP | `3fc912a0 / 3fc94370` | `3fc922b0 / 3fc94370` |
+| CPU0 执行 `rfi 2` 后的首个块 | `40378d14` 高任务入口 | `40378737` 第一次被抢占的 PC |
+
+首帧从 `40378b84` 进入低任务。两轮均从 QEMU `exec` 提取同一组返回地址，串口终标前为 `TG0_T0=2 ACK=2 DISPATCH=1,2,1 CONTEXT=OK FIFO=11,22,empty`。屏蔽 IRQ19 时只见请求挂起和 `FAIL IRQ`，破坏第二次返回所选帧的 a13 时两个 IRQ 均执行但报 `FAIL CONTEXT`。另在内存中仅将第二次返回的 CPU0 轨迹改为低任务入口，保留原 UART，校验拒绝错误 PC，复核连同跨阶段比对共 0.257 s，见 `crosscheck.json`。本次验证两次单发中断，不覆盖周期 tick 下任意临界区、嵌套、任务 FPU/DSP 或实机时延。
+
+**制备和复跑**　按[复建说明](../../experimental/auto-kernel/esp32/README.md) 配环境，`A=/home/zpm/autostack/plan-artifacts/plan-126`。先在 `$A/t03` 完成 Linux 单独重放（`host-01.log`、`host-02.log`、`bad.log`），接入验证器后 11/11。T-04 试运行在 `$A/t04/first`、`$A/t04/run01`。最终在空目录 `OUT=$A/t04/verified` 执行 `bash scripts/prepare.sh "$OUT"`，随后分别执行 `python3 -B scripts/verify.py "$OUT" r01` 和 `r02`。再次运行使用新轮次。原始串口、执行轨迹、进程日志及 `summary.json` 分轮保留。
+
+Linux AArch64 GCC 13.3，Rust dev，Xtensa GCC 14.2.0 `-Og -mabi=call0`，IDF、QEMU、esptool 沿用首轮锁。auto-lang 从 `ce746efe05` 到 `32d2834c37940be5d380e52e73812e3649592f80` 仅有其他计划文档变化，两阶段 `combined.at` 和 4 个发码文件逐字节相同。生成 C `f4698f1613c0`，对照、自研、屏蔽、坏帧 ELF 分别为 `4c466ee23033`、`38f1647787e3`、`43175fb5a9d7`、`149b132365b8`。完整摘要见 `prepared.json` 与 `generator/receipt.json`。自研静态 .text/.data/.bss 为 8740/692/16624 B，新增 spin、switch 两对象，链接审核仍拒绝外部库和已解析的禁止符号。
+
+**计时**　专项制备 39.413339515 s，其中 IDF 6.527 s、发码器制备与运行 30.919 s。两轮均 12/12，0 跳过，外部墙钟 1.038592356 / 0.998294901 s，其中身份检查 0.191533746 / 0.180337635 s。进程清理计入各例。仅本案专项，无统一回归或排队等待。
+
+| 检查 | r01 秒 | r02 秒 |
+|---|---:|---:|
+| B-config | 0.013826981 | 0.012644067 |
+| H-i32 | 0.001936861 | 0.002194702 |
+| N-return | 0.000376122 | 0.000752227 |
+| H-replay | 0.002391121 | 0.001235143 |
+| N-dispatch | 0.000662520 | 0.001808485 |
+| L-closure | 0.012808674 | 0.011948652 |
+| N-archive | 0.001964299 | 0.001900911 |
+| N-abi | 0.000422806 | 0.000406264 |
+| Q-base | 0.290124922 | 0.270405899 |
+| Q-own | 0.131186778 | 0.129192041 |
+| N-irq | 0.176847408 | 0.187398032 |
+| N-frame | 0.131414550 | 0.128649665 |
+
+**待验**　`windows.json`、`board.json` 均为 NOT_RUN，0 例。按用户要求保留 Windows 原生 LVGL、设置恢复与原生重放，以及 ESP32-S3 实物抢占、双镜像同板验证、量测和休眠待验。未刷写。T-01 库存和仪器、[OS126-A2C](DEBTS.md#os126-a2c) 生成头问题仍开放，后续复审、合入和 SD-01 未启动。
 
 ## 10. 待澄清事项
 

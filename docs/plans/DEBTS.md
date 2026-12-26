@@ -1,5 +1,14 @@
 # Known debt and verification limits
 
+<a id="os126-a2c"></a>
+
+## OS126-A2C · ESP32-S3 生成头的可移植性与硬件验证（open）
+
+- **归属** [PLAN-126](126-esp32-rtos-phase1.md) T-01～05。AutoOS 维护板级探针，auto-lang 负责后续生成合同。语言仓本轮未改动。
+- **复现** 在 `plan-126-dev` 的 `experimental/auto-kernel/esp32` 按 README 制备 `$OUT` 后执行 `xtensa-esp32s3-elf-gcc -std=c11 -mabi=call0 -ffreestanding -fsyntax-only "$OUT/generator/generated.c"`。auto-lang `a1b4432ae1` 的 `crates/a2x-c/src/runtime.rs` 对纯 i32 也发出 `#include <intrin.h>`，缺头编译失败。加 `-Iport/compat -Werror` 后未用的 i64 范围判断含 `-9223372036854775808LL`，GCC 14.2.0 拒绝。导入头还引用 pthread 类型。当前只给未用乘法函数提供声明，原样编译 i32 片段，链接排除宿主运行时。导入清单记录 AArch64 宿主，不能据此宣称 Xtensa 已获语言侧认证。
+- **工具关闭条件** 由语言侧关联计划提供只含所需类型与辅助函数的可移植生成头，明确 Xtensa ABI 边界。移除兼容头后在宿主及目标严格编译，同一生成物重跑双向调用、禁止归档、错误 ABI 与独立启动负控。
+- **平台缺口** Spark 无 Windows 原生执行端，未发现 ESP32-S3 串口、实物屏触、逻辑分析仪及电流仪。补录库存板、测点与仪器，完成 Windows 原生仿真和同板双镜像冷启动、抢占恢复、睡眠与量测，按 AC-01、03～05 分项关闭。QEMU 仅提供模拟证据。
+
 <a id="ace-desktop-interactions"></a>
 
 ## ACE 桌面交互回归与组合验证缺口（open）
