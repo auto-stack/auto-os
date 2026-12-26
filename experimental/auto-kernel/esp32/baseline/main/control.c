@@ -1,0 +1,81 @@
+// PLAN-126 single-core diagnostic. No I/O or scheduler calls in the spin.
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "esp_app_desc.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
+
+_Static_assert(CONFIG_FREERTOS_NUMBER_OF_CORES == 1 && configUSE_PREEMPTION,
+               "requires preemptive CPU0-only scheduling");
+_Static_assert(configTICK_RATE_HZ == 1000 && CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ == 160,
+               "unexpected control clock");
+_Static_assert(ATOMIC_INT_LOCK_FREE == 2, "spin must use lock-free loads/stores");
+
+#define CHECK(test) do { if (!(test)) { \
+    printf("OS126 BASE FAIL line=%d\n", __LINE__); abort(); \
+} } while (0)
+
+static StaticTask_t low_tcb, high_tcb;
+static StackType_t low_stack[4096], high_stack[4096];
+static StaticQueue_t queue_storage;
+static uint8_t items[2 * sizeof(uint32_t)];
+static QueueHandle_t queue;
+static TaskHandle_t low_task;
+static atomic_uint spins, sent;
+
+static void high(void *arg)
+{
+    uint32_t value;
+    CHECK(xQueueReceive(queue, &value, 0) == errQUEUE_EMPTY);
+    xTaskNotifyGive(low_task);
+    TickType_t start = xTaskGetTickCount();
+    CHECK(xQueueReceive(queue, &value, 20) == errQUEUE_EMPTY);
+    CHECK(xTaskGetTickCount() - start >= 20);
+    CHECK(atomic_load_explicit(&spins, memory_order_relaxed) != 0);
+
+    value = 11;
+    CHECK(xQueueSend(queue, &value, 0) == pdPASS);
+    value = 22;
+    CHECK(xQueueSend(queue, &value, 0) == pdPASS);
+    value = 33;
+    CHECK(xQueueSend(queue, &value, 0) == errQUEUE_FULL);
+    atomic_store_explicit(&sent, 1, memory_order_release);
+    vTaskSuspend(NULL);
+    abort();
+}
+
+static void low(void *arg)
+{
+    CHECK(ulTaskNotifyTake(pdTRUE, portMAX_DELAY) == 1);
+    volatile uint32_t stack_guard = 0xc001cafe;
+    uint32_t live = 0x12345678;
+    unsigned n = 0;
+    while (!atomic_load_explicit(&sent, memory_order_acquire)) {
+        // Keep a known word live across the tick, independent of the stack guard.
+        __asm__ volatile ("" : "+a"(live));
+        atomic_store_explicit(&spins, ++n, memory_order_relaxed);
+    }
+    CHECK(live == 0x12345678 && stack_guard == 0xc001cafe);
+    uint32_t value;
+    CHECK(xQueueReceive(queue, &value, 0) == pdPASS && value == 11);
+    CHECK(xQueueReceive(queue, &value, 0) == pdPASS && value == 22);
+    CHECK(xQueueReceive(queue, &value, 0) == errQUEUE_EMPTY);
+    puts("OS126 BASE events=empty,low_busy,high_timeout,full,low_resume,fifo_11_22,empty");
+    puts("OS126 BASE PASS");
+    vTaskSuspend(NULL);
+    abort();
+}
+
+void app_main(void)
+{
+    printf("OS126 BASE ELF=%s\n", esp_app_get_elf_sha256_str());
+    queue = xQueueCreateStatic(2, sizeof(uint32_t), items, &queue_storage);
+    CHECK(queue);
+    low_task = xTaskCreateStatic(low, "low", sizeof(low_stack), NULL, 2, low_stack, &low_tcb);
+    CHECK(low_task);
+    CHECK(xTaskCreateStatic(high, "high", sizeof(high_stack), NULL, 4, high_stack, &high_tcb));
+}
