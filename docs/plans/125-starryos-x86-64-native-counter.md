@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-01
 plan_id: PLAN-125
-status: drafting
+status: executing
 feature_name: starryos-x86-64-native-counter
 author: [Codex]
 created_at: 2026-12-26
@@ -21,7 +21,7 @@ total_steps: 7
 
 ## 0. 变更摘要
 
-在 QEMU 直接引导 StarryOS，让来宾执行一份由 Auto 源码编译的静态 ELF，再运行 Aunix 已交付的 AutoUI Counter。用同一组二进制在 Linux 上做对照，分别报告命令行、独立窗和 RQ 窗的结果。当前仅立项，尚未执行。
+在 QEMU 直接引导 StarryOS，让来宾执行一份由 Auto 源码编译的静态 ELF，再运行 Aunix 已交付的 AutoUI Counter。用同一组二进制在 Linux 上做对照，分别报告命令行、独立窗和 RQ 窗的结果。
 
 ## 1. 目标
 
@@ -47,7 +47,7 @@ Linux 构建环境、x86_64 QEMU 全系统模拟、UEFI/OVMF、VirtIO GPU 与输
 
 ## 4. 需求分析与背景调查
 
-依据 2026-12-26 用户裁定、[设计 06 §1.1](../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports) 和 [K-01](../roadmaps/autoos-kernel-ports.md#k-01)。本轮授权更新设计并登记计划，实施另行启动。主改面在 AutoOS 的实验装配与验收。外仓只读复用，后续若需修改上游或公共运行时，由主改仓另立互链计划。
+依据 2026-12-26 用户裁定、[设计 06 §1.1](../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports) 和 [K-01](../roadmaps/autoos-kernel-ports.md#k-01)。用户已授权执行首期 QEMU 和两类程序验证。主改面在 AutoOS 的实验装配与验收。外仓只读复用，后续若需修改上游或公共运行时，由主改仓另立互链计划。
 
 | 输入 | 已核实基线与用途 |
 |---|---|
@@ -135,6 +135,8 @@ export AUTO_OS_RQHOST_LAUNCHER="$R/libexec/autoos/tools-checked-av/bin/auto-ui-t
 - [ ] T-07 merge · 接复审通过的提交，执行本仓子模块健康检查，复核 AC-01～AC-05、规范增量与债务，按实际结果更新路线、归档和反链。
 
 ## 9. 复审记录
+
+- 2026-12-26 · `stage: work` · r1 启动。专树 `D:/autostack/.wt/os-125/auto-os`，分支 `plan-125-dev`，基面 `117a1b1`。证据目录 `D:/autostack/plan-artifacts/plan-125/`，Linux 构建和来宾镜像在 WSL Ubuntu-22.04 的 `/home/visus/plan-125/`。主检出保留无关工作。
 
 - 2026-12-26 · `stage: new` · `PLAN-125` · `plan_revision: 1` · `outcome: pass` · `next: work`（待启动）。依据设计 06 r4 §1.1、K-01 和本计划 §§1～8 登记。仅完成文档与输入核对，执行 0/7，无来宾实测或独立复审结论。
 
