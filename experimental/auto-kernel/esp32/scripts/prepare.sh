@@ -68,6 +68,8 @@ variant switch corrupt OS126_BREAK_FRAME
 variant switch early OS126_BREAK_CRITICAL
 variant switch lost OS126_NO_REARM
 variant switch late OS126_LATE_SEND
+variant blocking batch OS126_BATCH
+variant blocking wrap OS126_WRAP_MASKED
 variant blocking noyield OS126_NO_YIELD
 variant blocking softbad OS126_BAD_SOFT
 variant blocking skip OS126_SKIP_TICK

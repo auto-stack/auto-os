@@ -10,6 +10,10 @@ TRACE = (
     b"OS126 REPLAY timer asleep=1,1,0 dispatch=2 pop=17\n"
     b"OS126 REPLAY cancel asleep=0,1,0 result=71,72 wakes=2\n"
     b"OS126 REPLAY invalid rejected=7 valid=88 wakes=1\n"
+    b"OS126 REPLAY advance comparisons=42 slots=32\n"
+    b"OS126 REPLAY advance_send at=64,65,66 result=41,-3,-3 wakes=1\n"
+    b"OS126 REPLAY advance_invalid rejected=4 tick=0 wakes=1\n"
+    b"OS126 REPLAY clock54 divmod=4128 reached=30\n"
 )
 BAD_DISPATCH = b"OS126 REPLAY FAIL priority fn_dispatch() expected=2 got=1 trap=0\n"
 

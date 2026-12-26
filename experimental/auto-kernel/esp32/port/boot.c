@@ -35,7 +35,7 @@ _Noreturn void fail(const char *reason)
     for (;;) __asm__ volatile("nop");
 }
 
-void timer_start(uint32_t mode, uint32_t period)
+void timer_start(uint32_t mode, uint64_t origin, uint64_t alarm)
 {
     /* CPU0 TG0/T0: configure and load once for the entire run. No timing claim for the ROM clock. */
     REG(0x600c0018) |= BIT(13);
@@ -43,10 +43,11 @@ void timer_start(uint32_t mode, uint32_t period)
     REG(0x600c20c8) = 19;
     TIMER(0) = 40u << 13;
     TIMER(0) |= BIT(12); /* reset divider phase, timer_ll_set_clock_prescale */
-    TIMER(0x18) = TIMER(0x1c) = 0;
+    TIMER(0x1c) = (uint32_t)(origin >> 32);
+    TIMER(0x18) = (uint32_t)origin;
     TIMER(0x20) = 1;
-    TIMER(0x10) = period;
-    TIMER(0x14) = 0;
+    TIMER(0x10) = (uint32_t)alarm;
+    TIMER(0x14) = (uint32_t)(alarm >> 32);
     TIMER(0x7c) = 1;
     TIMER(0x70) = 1;
 #ifndef OS126_MASK_IRQ

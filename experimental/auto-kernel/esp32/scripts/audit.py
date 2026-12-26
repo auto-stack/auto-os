@@ -60,7 +60,7 @@ def closure(port, name):
             fn_choose fn_main port_observe observations last_id last_priority checks
             slots port_load port_store port_fault a2x_add a2x_sub a2x_mul
             fn_asleep fn_block fn_cell fn_depth fn_dispatch fn_expire fn_idle fn_priority
-            fn_reset fn_result fn_send fn_sleep fn_tail fn_tick fn_wait fn_wake fn_wakes fn_wrap
+            fn_wake_tick fn_due_offset fn_expire_batch fn_advance fn_reset fn_result fn_send fn_sleep fn_tail fn_tick fn_wait fn_wake fn_wakes fn_wrap
             put uart uart_hex fail timer_start hex$0 irq_stack_bottom irq_stack_top
             os126_launch os126_restore os126_rfi os126_run os126_on_timer
             low_task low_spin low_spin_begin low_spin_end low_spin_resume
@@ -71,9 +71,11 @@ def closure(port, name):
         if name in PERIODIC:
             expected.update("print_sample resumed samples deferred acknowledge check_frame context wait_pending".split())
         else:
-            expected.update("""capture settle hold_until boundary ticks used clock_on events expect
-                long_section rearm record send_returned spin_done spin_to_alarm switch_locked
+            expected.update("""capture settle periods hold_until boundary ticks used clock_on events expect
+                long_section rearm record spin_done spin_to_alarm switch_locked
                 task_send task_wait task_exit request""".split())
+            expected.update({"arm_sample", "between_batches"} if name in {"batch", "wrap"}
+                            else {"send_returned"})
         require(set(symbols) == expected, f"unexpected symbols {sorted(set(symbols) ^ expected)}")
         addresses = {k: s["st_value"] for k, s in symbols.items()}
         require(elf["e_entry"] == addresses["os126_start"], "wrong reset entry")
@@ -109,7 +111,9 @@ def closure(port, name):
     else:
         calls += [("low_task", "timer_start"), ("task_wait", "fn_wait"), ("task_wait", "fn_sleep"),
                   ("task_wait", "switch_locked"), ("switch_locked", "os126_yield"),
-                  ("os126_on_timer", "settle"), ("settle", "fn_tick"), ("task_send", "fn_send"),
+                  ("os126_on_timer", "settle"), ("settle", "fn_tick"), ("settle", "fn_advance"),
+                  ("fn_advance", "fn_due_offset"), ("fn_advance", "fn_expire_batch"),
+                  ("fn_expire_batch", "fn_expire"), ("task_send", "fn_send"),
                   ("task_send", "settle"), ("task_exit", "switch_locked"), ("spin_to_alarm", "low_spin")]
     for caller, callee in calls:
         body = dis.split(f"<{caller}>:\n")[1].split("\n\n")[0]

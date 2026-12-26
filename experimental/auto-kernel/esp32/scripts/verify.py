@@ -10,6 +10,7 @@ import sys
 import time
 
 import audit
+import batches
 import blocking
 import periodic
 import replay
@@ -36,7 +37,9 @@ def qemu(out, logs, name, shift):
            "-d", "in_asm" if base else "in_asm,int,exec", "-D", str(trace)]
     if not base:
         # Keep the reset block and own IRAM, excluding the parked CPU1 ROM loop.
-        if name not in audit.PERIODIC:
+        if name in batches.ORIGINS:
+            shift += 5
+        elif name not in audit.PERIODIC:
             # The long-mask workload uses a larger hardware period.
             shift += 2
         cmd += ["-dfilter", "0x40000400+1,0x40378000+0x8000",
@@ -89,7 +92,7 @@ def main():
     parser.add_argument("artifacts", type=Path)
     parser.add_argument("round", help="new result name (e.g. r01)")
     parser.add_argument("--icount-shift", type=int, choices=(4, 5), default=5,
-                        help="QEMU icount shift, periodic images use this value, blocking images add 2")
+                        help="QEMU icount shift, periodic images use this value, blocking images add 2, batch images add 5")
     args = parser.parse_args()
     out = args.artifacts.resolve()
     if not re.fullmatch(r"r[0-9]+", args.round):
@@ -117,6 +120,8 @@ def main():
         "N-abi": lambda: audit.reject(lambda: audit.call0(port / "windowed.o"), "not call0: windowed.o"),
     }
     images = {
+        "Q-batch": lambda: run_image("batch"),
+        "Q-wrap": lambda: run_image("wrap"),
         "Q-base": lambda: run_image("base"),
         "Q-own": lambda: run_image("own"),
         "N-yield": lambda: run_image("noyield"),

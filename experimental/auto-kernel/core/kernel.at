@@ -1,7 +1,8 @@
 // Serialized CPU0 kernel. The port supplies word storage, never a scheduling
 // decision. Slots 0..5 = tick, idle, depth, head, two FIFO words.
 // Two static TCBs indexed by id (1 or 2): 6+id state, 9+id deadline,
-// 12+id result, 15+id wake count. States: 0 ready, 1 receive, 2 timer.
+// 12+id result, 15+id wake count, 18+id last wake tick.
+// States: 0 ready, 1 receive, 2 timer.
 fn cell(slot int) int { return port_load(slot, 0) }
 
 fn reset(now int) int {
@@ -15,6 +16,8 @@ fn reset(now int) int {
     let high = port_store(8, 0)
     let low_result = port_store(13, -1)
     let high_result = port_store(14, -1)
+    let low_time = port_store(19, -1)
+    let high_time = port_store(20, -1)
     let low_wakes = port_store(16, 0)
     return port_store(17, 0)
 }
@@ -40,6 +43,12 @@ fn wakes(id int) int {
     return cell(15 + id)
 }
 
+fn wake_tick(id int) int {
+    if id < 1 { return -4 }
+    if id > 2 { return -4 }
+    return cell(18 + id)
+}
+
 fn idle() int {
     if dispatch() < 0 { return port_store(1, 1) }
     return port_store(1, 0)
@@ -59,12 +68,13 @@ fn block(id int, ticks int, kind int) int {
 fn wake(id int, value int) int {
     let ready = port_store(6 + id, 0)
     let next = port_store(12 + id, value)
+    let stamp = port_store(18 + id, cell(0))
     let count = port_store(15 + id, wrap(wakes(id) + 1))
     return port_store(1, 0)
 }
 
-// A single increment per delivery means equality is sufficient at rollover.
-// An earlier message sets ready, so the same deadline cannot wake twice.
+// tick visits every boundary. advance visits each pending deadline directly.
+// A completed wait is ready, so its old deadline cannot wake it twice.
 fn expire(id int, now int) int {
     if cell(6 + id) == 0 { return 0 }
     if cell(9 + id) == now { return wake(id, -3) }
@@ -76,6 +86,46 @@ fn tick() int {
     let first = expire(2, now)
     let second = expire(1, now)
     return now
+}
+
+// Snapshot both distances before modifying the clock. A blocked TCB has
+// 1..32767 ticks left. The sentinel excludes even a stale ready deadline.
+fn due_offset(id int, start int) int {
+    if cell(6 + id) == 0 { return 65536 }
+    let left = cell(9 + id) - start
+    if left < 0 { return left + 65536 }
+    return left
+}
+
+fn expire_batch(start int, offset int, delta int, whole int) int {
+    if offset == 65536 { return 0 }
+    if whole == 0 {
+        if offset > delta { return 0 }
+    }
+    let now = port_store(0, wrap(start + offset))
+    let high = expire(2, now)
+    return expire(1, now)
+}
+
+// The caller holds the CPU0 lock for the snapshot. No new wait can appear
+// before the next external event, even if multiple full turns elapsed.
+// Visit at most two distinct deadlines, preserving tick's high-first tie.
+fn advance(delta int, whole int) int {
+    if delta < 0 { return -4 }
+    if delta > 65535 { return -4 }
+    if whole < 0 { return -4 }
+    if whole > 1 { return -4 }
+    let start = cell(0)
+    let low = due_offset(1, start)
+    let high = due_offset(2, start)
+    if high < low {
+        let earlier = expire_batch(start, high, delta, whole)
+    }
+    let second = expire_batch(start, low, delta, whole)
+    if high > low {
+        let later = expire_batch(start, high, delta, whole)
+    }
+    return port_store(0, wrap(start + delta))
 }
 
 fn sleep(id int, ticks int) int {
@@ -97,7 +147,7 @@ fn wait(id int, ticks int) int {
     if depth() > 0 {
         let head = cell(3)
         let payload = cell(4 + head)
-        let advance = port_store(3, 1 - head)
+        let next_head = port_store(3, 1 - head)
         let pop = port_store(2, depth() - 1)
         return port_store(12 + id, payload)
     }

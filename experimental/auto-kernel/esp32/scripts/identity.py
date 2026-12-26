@@ -54,7 +54,7 @@ def artifacts(out):
               "flash_args", "os126_freertos.elf", "os126_freertos.bin", "os126_freertos.map",
               "bootloader/bootloader.bin", "partition_table/partition-table.bin")]
     variants = ("masked", "corrupt", "lowbad", "early", "lost", "late",
-                "noyield", "softbad", "skip", "duplicate", "stale")
+                "batch", "wrap", "noyield", "softbad", "skip", "duplicate", "stale")
     images = ("own", "periodic", *variants)
     paths += [out / "port" / f for f in OBJECTS + ["switch.o", "replay", "bad_dispatch", "injected.a",
               "injected.o", "windowed.o", "host", "wrong_return"]]

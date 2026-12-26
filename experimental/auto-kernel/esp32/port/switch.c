@@ -217,7 +217,7 @@ static void wait_pending(uint32_t round)
     uint32_t inner = enter();
     if (outer || inner != 2 || lock_depth != 2 || irq_count != CYCLE * round ||
         checked(fn_send(99, 0)) != 0) reject_run("NEST");
-    if (!round) timer_start(PERIODIC, PERIOD);
+    if (!round) timer_start(PERIODIC, 0, PERIOD);
     uint32_t budget = 0x100000;
     while (!(TIMER(0x78) & 1) && --budget) {}
     if (!budget || !(TIMER(0x74) & 1) || irq_count != CYCLE * round) reject_run("PENDING");

@@ -19,7 +19,7 @@ _Noreturn void os126_run(void);
 #define FREE_RUNNING (BIT(31) | BIT(30) | (40u << 13))
 #define PERIODIC (FREE_RUNNING | BIT(29))
 #define ALARM BIT(10)
-void timer_start(uint32_t mode, uint32_t period);
+void timer_start(uint32_t mode, uint64_t origin, uint64_t alarm);
 
 /* CPU0, only level 2 enabled. Save the full task PS for nested sections. */
 static inline uint32_t lock_irq(void)
