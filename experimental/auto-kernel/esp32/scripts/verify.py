@@ -1,0 +1,136 @@
+"""Check a prepared Linux host / QEMU run. The log directory must be new."""
+import argparse
+import json
+from pathlib import Path
+import platform
+import re
+import subprocess
+import sys
+import time
+
+import audit
+from identity import check, digest, require, rom
+
+
+def host(port, negative=False):
+    run = subprocess.run([port / ("wrong_return" if negative else "host")], timeout=3, capture_output=True, text=True)
+    expected = (1, "") if negative else (0, "OS126 HOST ABI=6 DISPATCH=2,1,idle")
+    require((run.returncode, run.stdout.strip()) == expected,
+            f"host {run.returncode} {run.stdout} {run.stderr}")
+    return {"system": platform.platform(), "events": run.stdout.strip(), "exit": run.returncode}
+
+
+def qemu(out, logs, name):
+    base = name == "base"
+    masked = name == "masked"
+    image = out / ("baseline/flash.bin" if base else f"port/{name}.bin")
+    elf = out / ("baseline/build/os126_freertos.elf" if base else f"port/{name}.elf")
+    uart = logs / f"{name}.uart"
+    trace = logs / f"{name}.trace"
+    cmd = ["qemu-system-xtensa", "-machine", "esp32s3", "-L", str(rom().parent),
+           "-display", "none", "-monitor", "none", "-serial", f"file:{uart}",
+           "-drive", f"file={image},if=mtd,format=raw,readonly=on", "-no-reboot",
+           "-d", "in_asm", "-D", str(trace)]
+    with (logs / f"{name}.log").open("wb") as log:
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+        try:
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline and proc.poll() is None:
+                data = uart.read_bytes() if uart.exists() else b""
+                if re.search(rb"OS126 (?:BASE|OWN) (?:PASS|FAIL[^\n]*)\r?\n", data):
+                    break
+                time.sleep(0.01)
+            else:
+                raise ValueError(f"{name} no terminal marker, exit={proc.poll()}")
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+            try:
+                proc.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+                raise ValueError(f"{name} QEMU did not terminate cleanly")
+
+    text = uart.read_text()
+    require(proc.returncode == 0, f"QEMU exit {proc.returncode}")
+    require(text.count("ESP-ROM:esp32s3") == 1 and "POWERON" in text and "SPI_FLASH_BOOT" in text,
+            "not one cold boot via SPI")
+    events = [line for line in text.splitlines() if line.startswith("OS126 ")]
+    if base:
+        expected = [f"OS126 BASE ELF={digest(elf)}",
+                    "OS126 BASE events=empty,low_busy,high_timeout,full,low_resume,fifo_11_22,empty",
+                    "OS126 BASE PASS"]
+        require("Calling app_main()" in text and "Started on CPU0" in text, "missing IDF startup")
+    else:
+        expected = [f"OS126 OWN ELF={digest(elf)}", "OS126 OWN CPU=0 SP_ALIGN=16 ABI=6 DISPATCH=2,1,idle"]
+        expected += (["OS126 OWN PENDING=1 COUNT=0", "OS126 OWN FAIL IRQ"] if masked else
+                     ["OS126 OWN TG0_T0=1 ACK=1 RETURN=1", "OS126 OWN PASS"])
+        addresses = audit.closure(out / "port", name)
+        require(f'entry 0x{addresses["os126_start"]:x}' in text and "app_main" not in text, "wrong entry")
+        # Translation blocks witness reachability. UART counters establish multiplicity.
+        blocks = trace.read_text()
+        sequence = ["os126_start", "os126_boot", "os126_schedule", "fn_choose", "port_observe",
+                    "task2", "task1", "timer_probe"]
+        if masked:
+            require(f'0x{addresses["os126_timer_irq"]:x}:' not in blocks, "masked ISR reached")
+        else:
+            addresses["level2"] = addresses["os126_vectors"] + 0x180
+            sequence += ["level2", "os126_timer_irq"]
+        pos = blocks.index("0x40000400:")
+        for symbol in sequence:
+            pos = blocks.index(f"0x{addresses[symbol]:x}:", pos)
+        if not masked:
+            require(re.search(r"\brfi\s+2\b", blocks[pos:]), "missing IRQ return")
+    require(events == expected, f"unexpected UART {events}")
+    return {"command": cmd, "flash": digest(image), "exit_after_marker": proc.returncode, "events": events}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("artifacts", type=Path)
+    parser.add_argument("round", help="new result name (e.g. r01)")
+    args = parser.parse_args()
+    out = args.artifacts.resolve()
+    if not re.fullmatch(r"r[0-9]+", args.round):
+        parser.error("expected rNN")
+    start = time.perf_counter_ns()
+    try:
+        prepared = check(out)
+    except (OSError, ValueError, KeyError) as error:
+        raise SystemExit(f"PREPARATION REQUIRED: {error}") from error
+    logs = out / args.round
+    logs.mkdir()
+    port = out / "port"
+    tests = {
+        "B-config": lambda: audit.control(out),
+        "H-i32": lambda: host(port),
+        "N-return": lambda: host(port, negative=True),
+        "L-closure": lambda: audit.closure(port, "own"),
+        "N-archive": lambda: audit.reject(lambda: audit.closure(port, "forbidden"),
+                                         "unexpected symbols ['vTaskStartScheduler']"),
+        "N-abi": lambda: audit.reject(lambda: audit.call0(port / "windowed.o"), "not call0: windowed.o"),
+        "Q-base": lambda: qemu(out, logs, "base"),
+        "Q-own": lambda: qemu(out, logs, "own"),
+        "N-irq": lambda: qemu(out, logs, "masked"),
+    }
+    report = {"prepared": prepared, "generator": json.loads((out / "generator/receipt.json").read_bytes()),
+              "discovery_ns": time.perf_counter_ns() - start, "tests": {}}
+    for key, test in tests.items():
+        now = time.perf_counter_ns()
+        try:
+            result = {"status": "PASS", "observed": test()}
+        except Exception as exc:
+            result = {"status": "FAIL", "error": repr(exc)}
+        result["ns"] = time.perf_counter_ns() - now
+        if result["ns"] > 10_000_000_000:
+            result["status"] = "FAIL"
+        report["tests"][key] = result
+        print(key, result["status"], result["ns"], "ns", result.get("error", ""))
+    report["total_ns"] = time.perf_counter_ns() - start
+    (logs / "summary.json").write_text(json.dumps(report, indent=2) + "\n")
+    return int(any(r["status"] != "PASS" for r in report["tests"].values()) or report["total_ns"] > 10_000_000_000)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

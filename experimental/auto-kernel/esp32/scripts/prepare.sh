@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Explicit build phase. Run from an activated ESP-IDF v5.5.2 shell.
+set -euo pipefail
+export LC_ALL=C
+cd "$(dirname "$0")/.."
+root=$PWD
+out=$(realpath -m "${1:?external PLAN-126 artifact root}")
+case "$out/" in "$(git rev-parse --show-toplevel)/"*) echo "output inside checkout" >&2; exit 2;; esac
+p="$root/port"
+g="$out/generator"
+x=xtensa-esp32s3-elf
+mkdir -p "$out/port"
+python3 -B scripts/identity.py begin "$out"
+time bash baseline/build.sh "$out/baseline"
+(
+    cd "$out/baseline/build"
+    esptool.py --chip esp32s3 merge_bin --fill-flash-size 8MB -o ../flash.bin @flash_args
+)
+time python3 -B port/generator/prepare.py "$g"
+cd "$out/port"
+flags=(-std=c11 -Og -g -Wall -Werror=implicit-function-declaration -Werror=incompatible-pointer-types
+       -I"$p/compat" -I"$p/generator" -I"$g" -ffile-prefix-map="$root"=esp32
+       -ffile-prefix-map="$out"=artifacts)
+host=("$p/schedule.c" "$p/observe.c" "$g/generated.c")
+gcc "${flags[@]}" "${host[@]}" -o host
+gcc "${flags[@]}" "${host[@]}" "$root/scripts/wrong_return.c" -Wl,--wrap=port_observe -o wrong_return
+target=(-mabi=call0 -ffreestanding -fno-stack-protector)
+"$x-gcc" "${target[@]}" -c "$p/entry.S" -o entry.o
+for src in "$p/boot.c" "$p/schedule.c" "$p/observe.c" "$g/generated.c"; do
+    "$x-gcc" "${flags[@]}" "${target[@]}" -c "$src" -o "$(basename "$src" .c).o"
+done
+# Real wrong-ABI object, and a statically resolved forbidden dependency.
+"$x-gcc" "${flags[@]}" -ffreestanding -mabi=windowed -c "$p/observe.c" -o windowed.o
+echo 'void vTaskStartScheduler(void) {}' | "$x-gcc" "${target[@]}" -x c -c - -o injected.o
+"$x-ar" rcs injected.a injected.o
+"$x-gcc" "${flags[@]}" "${target[@]}" -DOS126_MASK_IRQ -c "$p/boot.c" -o masked.o
+
+link() {
+    local name=$1 boot=$2
+    shift 2
+    "$x-gcc" -mabi=call0 -nostdlib -Wl,-Map,"$name.map" -T "$p/boot.ld" \
+        entry.o "$boot" schedule.o observe.o generated.o "$@" -o "$name.elf"
+    "$x-readelf" -h -l -s -W "$name.elf" >"$name.readelf"
+    "$x-objdump" -d "$name.elf" >"$name.dis"
+}
+link own boot.o
+link forbidden boot.o -Wl,-u,vTaskStartScheduler injected.a
+link masked masked.o
+for name in own masked; do
+    esptool.py --chip esp32s3 elf2image --elf-sha256-offset 0x20 --flash_size 8MB \
+        --flash_mode dio --flash_freq 40m --pad-to-size 8MB -o "$name.bin" "$name.elf"
+done
+python3 -B "$root/scripts/identity.py" seal "$out"
