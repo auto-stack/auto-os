@@ -17,6 +17,7 @@
 
 - **归属与影响** AutoOS 组合维护者，关联 [PLAN-117](117-desktop-ux-01-window-regression.md) T-01、[PLAN-118](118-desktop-ux-02-grid-migration.md) 资料橱窗和 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)。候选身份尚不能签收。历史 [OS102-APP-LINKS](#os102-app-links) 的关闭结论保留。
 - **复现** 在 `4862b01` 运行 `python3 -B scripts/verify-app-links.py --metadata-only` 退出 1，报 `Incorrect gitlink apps/auto-explorer`。对比 `git ls-tree -r 4862b01` 和该提交的 `apps.pins.json`，25 项中仅 Explorer 不同，gitlink 为 `62ed98b4bc3c1dc77f07e3e035a67127299104ac`，登记为 `0afd1d5b93d35a4d8c59ec5e8194425cd3862d15`。该差异独立于是否已初始化。
+- **[PLAN-114](archive/114-acs-release-catalog.md) 复核** 在 `47448fe` 上按同一命令重放，首个失败为 `apps/auto-calc`。逐项比对 25 个 gitlink，除上述 Explorer 之外，Calc 实际为 `98f1233`，登记为 `6858886`。沿用本项关闭条件，正式快照待同版组合核定。
 - **环境** 立项主检出另有 25 个子模块未初始化，`bash scripts/check-app-submodules.sh` 退出 1。环境仅有 python3，脚本报告的 0 个 repo 不可信，按 manifest 实数为 29 个 active repo。嵌套和兄弟入口另核，见 OS101-SOURCES。未启动桌面或改 pin。
 - **关闭条件** 先按交付依据核定目标版本，同步登记与实际 gitlink，在最新同版组合重跑元数据和完整来源校验并保留错 pin 反控。把实际子模块体检结果与 OS101-SOURCES 的计数限制分列，不能用本次原型测试代替。
 

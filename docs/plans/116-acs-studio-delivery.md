@@ -49,7 +49,7 @@ AutoOS 应用注册与组合 gitlink、桌面启动宿主、发行包和恢复�
 | [ACS-16C · auto-lang/PLAN-1465](https://github.com/auto-stack/auto-lang/blob/master/docs/plans/1465-acs-website.md) | 中英文官网构建输入、版本与平台链接、公开字段及一致性检查。与同版快照逐项核对 |
 | [ACS-18B · auto-acs-studio/PLAN-004](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/004-acs-studio-flows.md) | 由产品仓汇合 [ACS-17A · PLAN-001](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/001-acs-studio-app.md) 的图鉴、[ACS-17B · PLAN-002](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/002-acs-studio-guides.md) 的五种指南和 [ACS-18A · PLAN-003](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/003-acs-studio-bricks.md) 的真实组件及布局，交付同版应用、资源、依赖锁、三条模拟流程与草稿往返记录 |
 
-三路以 [ACS-16A · auto-os/PLAN-114](114-acs-release-catalog.md) 的目录契约和逐项预期为共同依据。产品计划的[登记提交](https://github.com/auto-stack/auto-acs-studio/commit/5bbbb993ff530edce21e0723adb90ab18d722965)不可作为安装物或组合 pin。
+三路以 [ACS-16A · auto-os/PLAN-114](archive/114-acs-release-catalog.md) 的目录契约和逐项预期为共同依据。产品计划的[登记提交](https://github.com/auto-stack/auto-acs-studio/commit/5bbbb993ff530edce21e0723adb90ab18d722965)不可作为安装物或组合 pin。
 
 实施时从最新已核对的 main 建立 `~/autostack/.wt/os-116/auto-os`（`plan-116-dev`）。协作产品在各自独立 clone 的 main 上交付，组合检出只核对已交付版本。
 

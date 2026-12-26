@@ -26,7 +26,7 @@ def main() -> int:
     parser.add_argument(
         "--sha256-file",
         type=Path,
-        default=REPO_ROOT / "scripts/tests/fixtures/acs/snapshots/v0.6.0-rc1/acs-catalog.public.sha256",
+        help="Digest file (defaults to the .sha256 sibling of --catalog)",
     )
     parser.add_argument("--expected-version", default=None)
     parser.add_argument("--consumer", choices=("website", "settings", "studio"), default="studio")
@@ -35,15 +35,20 @@ def main() -> int:
     parser.add_argument("--host", default="ace-desktop")
     args = parser.parse_args()
 
-    expected_sha = None
-    if args.sha256_file and args.sha256_file.is_file():
-        expected_sha = args.sha256_file.read_text(encoding="utf-8").strip().split()[0]
-
-    pub = acs.load_and_verify_public_catalog(
-        args.catalog,
-        expected_version=args.expected_version,
-        expected_file_sha256=expected_sha,
-    )
+    digest_path = args.sha256_file or args.catalog.with_suffix(".sha256")
+    try:
+        if digest_path.is_symlink() or not digest_path.is_file():
+            raise acs.CatalogValidationError(f"missing or linked digest file: {digest_path}")
+        fields = digest_path.read_text(encoding="utf-8").split()
+        if not fields:
+            raise acs.CatalogValidationError(f"empty digest file: {digest_path}")
+        pub = acs.load_and_verify_public_catalog(
+            args.catalog,
+            expected_version=args.expected_version,
+            expected_file_sha256=fields[0],
+        )
+    except (OSError, UnicodeError, acs.CatalogValidationError) as exc:
+        parser.error(str(exc))
     if args.consumer == "website":
         projected = acs.project_for_website(pub)
     elif args.consumer == "settings":

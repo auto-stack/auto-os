@@ -14,10 +14,12 @@ import argparse
 import copy
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
@@ -78,13 +80,20 @@ class TestAcsCatalogParity(unittest.TestCase):
                     raw_bytes=bytes_fwd,
                 )
 
+                self.assertEqual(acs.canonical_bytes(int_fwd), acs.canonical_bytes(int_rev))
+                snapshot = FIXTURES_DIR / "snapshots" / ver_dir
+                self.assertEqual(bytes_fwd, (snapshot / "acs-catalog.public.json").read_bytes())
+                self.assertEqual(acs.canonical_bytes(int_fwd), (snapshot / "acs-catalog.internal.json").read_bytes())
+                digest = (snapshot / "acs-catalog.public.sha256").read_text().split()[0]
+                self.assertEqual(acs.sha256_bytes(bytes_fwd), digest)
+
                 # Verify complete capability key set (not just count)
                 actual_keys = [c["capability_key"] for c in pub_fwd["capabilities"]]
                 self.assertEqual(actual_keys, expected["capability_keys"])
 
                 # Verify every record identity, delivery_model, support_status, app_id, reason
                 actual_by_id = {
-                    list(acs._record_identity(r)) and tuple(acs._record_identity(r)): r
+                    acs._record_identity(r): r
                     for r in pub_fwd["records"]
                 }
                 self.assertEqual(len(actual_by_id), len(expected["records"]))
@@ -266,6 +275,107 @@ class TestAcsCatalogReject(unittest.TestCase):
         self.assertEqual(pending_matches[0]["support_status"], "pending_verification")
         self.assertIsNone(pending_matches[0]["evidence_digest"])
 
+    def test_v02_independent_outputs_and_rollback(self):
+        older = FIXTURES_DIR / "v0.5.0/release-input.json"
+        newer = FIXTURES_DIR / "v0.6.0-rc1/release-input.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            public, internal, digest = [root / name for name in ("public.json", "internal.json", "public.sha256")]
+            acs.build_catalog_files(older, public, internal, sha256_out=digest, allow_fixture=True)
+            before = {f: f.read_bytes() for f in root.iterdir()}
+            def assert_preserved():
+                self.assertEqual({f: f.read_bytes() for f in root.iterdir()}, before)
+                acs.load_and_verify_public_catalog(public, expected_version="0.5.0",
+                                                   expected_file_sha256=digest.read_text().split()[0])
+
+            source = root / "input.json"
+            source.write_bytes(newer.read_bytes())
+            before[source] = source.read_bytes()
+            for out, audit, sidecar in ((public, root, digest), (public, internal, root),
+                                        (public, public, digest), (public, internal, internal),
+                                        (source, internal, digest), (public, internal, source)):
+                with self.subTest(destinations=(out, audit, sidecar)):
+                    with self.assertRaises(acs.CatalogValidationError):
+                        acs.build_catalog_files(source, out, audit, sha256_out=sidecar, allow_fixture=True)
+                    assert_preserved()
+
+            replace = acs.os.replace
+            def fail_public_rename(src, dst):
+                if dst == public:
+                    raise OSError("simulated public rename failure")
+                replace(src, dst)
+
+            with mock.patch.object(acs.os, "replace", side_effect=fail_public_rename):
+                with self.assertRaisesRegex(OSError, "simulated"):
+                    acs.build_catalog_files(source, public, internal, sha256_out=digest, allow_fixture=True)
+            assert_preserved()
+            acs.build_catalog_files(source, public, internal, sha256_out=digest, allow_fixture=True)
+            acs.load_and_verify_public_catalog(public, expected_version="0.6.0-rc1",
+                                               expected_file_sha256=digest.read_text().split()[0])
+            self.assertEqual(acs.load_json_strict(internal)["public_catalog_file_sha256"],
+                             acs.sha256_bytes(public.read_bytes()))
+
+    def test_v02_reject_semantic_errors_with_valid_checksum(self):
+        pub, _ = acs.build_catalog(_load_fixture("v0.6.0-rc1/release-input.json"), allow_fixture=True)
+        host = next(i for i, r in enumerate(pub["records"]) if r["support_status"] == "host_only")
+        pending = next(i for i, r in enumerate(pub["records"]) if r["support_status"] == "pending_verification")
+        for path, value in (
+            (("source_report",), "internal"), (("data_class",), "planning"),
+            (("release",), None), (("capabilities", 0, "source_report"), "internal"),
+            (("records", 0, "entry", "internal_source"), "internal"),
+            (("records", 0, "params_ref"), "../outside"),
+            (("records", 0, "events_ref"), "https://example.org/contract"),
+            (("records", 0, "target_os"), "unlisted"), (("records", 0, "capability_key"), "absent"),
+            (("records", host, "support_status"), "supported"),
+            (("records", pending, "evidence_digest"), "a" * 64),
+        ):
+            with self.subTest(path=path):
+                bad = copy.deepcopy(pub)
+                parent = bad
+                for key in path[:-1]:
+                    parent = parent[key]
+                parent[path[-1]] = value
+                body = {k: v for k, v in bad.items() if k != "integrity"}
+                bad["integrity"]["content_sha256"] = acs.sha256_bytes(acs.canonical_bytes(body))
+                with self.assertRaises(acs.CatalogValidationError):
+                    acs.verify_public_catalog(bad)
+
+    def test_v02_frozen_inventory_and_typed_fields(self):
+        raw = _load_fixture("v0.6.0-rc1/release-input.json")
+        for field, value in (("limitations", ["build=/opt/acs/private"]),
+                             ("category", {"raw": "internal"}), ("legacy_names", "xyz"),
+                             ("examples", [dict(raw["declarations"][0]["examples"][0], verified="false")]),
+                             ("examples", raw["declarations"][0]["examples"] * 2)):
+            with self.subTest(field=field):
+                bad = copy.deepcopy(raw)
+                bad["declarations"][0][field] = value
+                with self.assertRaises(acs.CatalogValidationError):
+                    acs.build_catalog(bad, allow_fixture=True)
+        for group, item in (("providers", {"id": "missing"}),
+                            ("capabilities", dict(raw["capabilities"][0], capability_key="missing"))):
+            bad = copy.deepcopy(raw)
+            bad[group].append(item)
+            with self.assertRaisesRegex(acs.CatalogValidationError, "without declarations"):
+                acs.build_catalog(bad, allow_fixture=True)
+        raw["manifest_apps"].insert(0, dict(raw["manifest_apps"][0], status="inactive"))
+        with self.assertRaisesRegex(acs.CatalogValidationError, "duplicate manifest"):
+            acs.build_catalog(raw, allow_fixture=True)
+
+    def test_v02_reader_requires_matching_file_digest(self):
+        cli = [sys.executable, "-B", str(SCRIPTS_DIR / "examples/read_acs_catalog.py"),
+               "--catalog", str(FIXTURES_DIR / "snapshots/v0.5.0/acs-catalog.public.json"),
+               "--expected-version", "0.5.0"]
+        self.assertEqual(json.loads(subprocess.check_output(cli))["version"], "0.5.0")
+        with tempfile.TemporaryDirectory() as tmp:
+            sidecar = Path(tmp) / "expected.sha256"
+            for data in (None, "", "a" * 64):
+                if data is not None:
+                    sidecar.write_text(data)
+                result = subprocess.run([*cli, "--sha256-file", str(sidecar)], capture_output=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse(result.stdout)
+                self.assertNotIn(b"Traceback", result.stderr)
+
 
 class TestAcsCatalogConsumers(unittest.TestCase):
     """V-03: Three consumers project same snapshot; adding a capability needs zero consumer edits."""
@@ -300,6 +410,9 @@ class TestAcsCatalogConsumers(unittest.TestCase):
         self.assertEqual([i["capability_key"] for i in web["items"]], expected_keys)
         self.assertEqual([e["capability_key"] for e in settings_linux["entries"]], expected_keys)
         self.assertEqual([g["capability_key"] for g in studio["gallery"]], expected_keys)
+
+        for projection in (web, settings_linux, settings_win, studio):
+            self.assertEqual(projection["data_class"], "fixture")
 
         # Verify exact shared content_sha256 across all 3 consumers
         digest = pub["integrity"]["content_sha256"]
@@ -378,6 +491,28 @@ class TestAcsCatalogConsumers(unittest.TestCase):
             ],
         )
         self.assertIn("print-preview", [g["capability_key"] for g in acs.project_for_studio(pub_ext)["gallery"]])
+
+    def test_v03_all_target_provider_and_limitations_parity(self):
+        fields = ("operation", "contract_version", "provider", "access_mode", "delivery_model",
+                  "interface_tier", "support_status", "unsupported_reason", "limitations")
+        def rows(records):
+            return [tuple(r[f] for f in fields) for r in records]
+
+        for version in ("v0.5.0", "v0.6.0-rc1"):
+            pub = acs.load_and_verify_public_catalog(FIXTURES_DIR / "snapshots" / version / "acs-catalog.public.json")
+            web = acs.project_for_website(pub)["items"]
+            studio = acs.project_for_studio(pub)["gallery"]
+            for target in pub["release"]["targets"]:
+                settings = acs.project_for_settings(pub, **target)["entries"]
+                def matching(records):
+                    return [r for r in records if all(r[k] == v for k, v in target.items())]
+                for cap, w, s, g in zip(pub["capabilities"], web, settings, studio, strict=True):
+                    key = cap["capability_key"]
+                    self.assertEqual([i["capability_key"] for i in (w, s, g)], [key] * 3)
+                    expected = rows(matching([r for r in pub["records"] if r["capability_key"] == key]))
+                    self.assertEqual(rows(matching(w["matrix"])), expected)
+                    self.assertEqual(rows(s["operations"]), expected)
+                    self.assertEqual(rows(matching(g["records"])), expected)
 
 
 CASE_MAP = {

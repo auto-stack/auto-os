@@ -21,7 +21,7 @@ total_steps: 3
 
 ## 0. 变更摘要
 
-v0.6 实施计划 r1 · AutoOS。[登记与交接](../plans/acs-studio/README.md) · [交付范围](../roadmaps/autoos-capability-system.md#acs-16)
+v0.6 实施计划 r1 · AutoOS。[登记与交接](../acs-studio/README.md) · [交付范围](../../roadmaps/autoos-capability-system.md#acs-16)
 
 ## 1. 目标
 
@@ -37,9 +37,9 @@ AutoOS 发行工具、Python 标准库、版本化 JSON 数据，沿用现有发
 
 ## 4. 需求分析与背景调查
 
-`apps.manifest` 当前有 30 个 active 入口和 6 个显式 daemon。`apps.pins.json` 记录组合来源，[M3 首发范围](../specs/release/m3-release-app-scope.md) 限定既往版本。平台截图、宿主日志、按需下载无法只靠应用列表推导。参照设计 11 §9.3 和[安装态身份校验](../specs/release/linux-app-launch.md)，以发行证据为准。
+`apps.manifest` 当前有 30 个 active 入口和 6 个显式 daemon。`apps.pins.json` 记录组合来源，[M3 首发范围](../../specs/release/m3-release-app-scope.md) 限定既往版本。平台截图、宿主日志、按需下载无法只靠应用列表推导。参照设计 11 §9.3 和[安装态身份校验](../../specs/release/linux-app-launch.md)，以发行证据为准。
 
-依据 [设计 11 r7](../design/11-autoos-capability-system.md#capability-directory) 和 [设计 12 r2](../design/12-acs-capability-center.md)。AutoOS 调研基线为 `c08acdf`。用户已确认 ACS Studio 采用 AutoUI、独立交付和 ACS-16～18 的版本范围。按 [AutoOS 6954e49 · ACS-16A §0～10](https://github.com/auto-stack/auto-os/blob/6954e4909f99ecd58504c6b84e98fceae88d5820/docs/plans/acs-studio/ACS-16A-release-catalog.md) 登记。仅授权取号、文档回填及提交推送。功能、注册和装配均未启动。
+依据 [设计 11 r7](../../design/11-autoos-capability-system.md#capability-directory) 和 [设计 12 r2](../../design/12-acs-capability-center.md)。AutoOS 调研基线为 `c08acdf`。用户已确认 ACS Studio 采用 AutoUI、独立交付和 ACS-16～18 的版本范围。按 [AutoOS 6954e49 · ACS-16A §0～10](https://github.com/auto-stack/auto-os/blob/6954e4909f99ecd58504c6b84e98fceae88d5820/docs/plans/acs-studio/ACS-16A-release-catalog.md) 登记。立项时仅授权取号、文档回填及提交推送。后续执行与归档记录见 §9。
 
 无前置计划。T-03 交出基础契约、双版本样本和独立预期后，16B、16C 与 17A 可并行。
 
@@ -57,11 +57,11 @@ AutoOS 发行工具、Python 标准库、版本化 JSON 数据，沿用现有发
 
 - SD-01 · 拟在 AutoOS 新增 `docs/specs/release/acs-catalog.md`。原先只有应用组合及分散证据。记录版本快照的身份、支持判定、隐私边界及重建规则。对应 AC-01～03。
 
-**文档回填。** 按实测范围更新[ACS 路线](../roadmaps/autoos-capability-system.md#acs-center)中本案的状态、正式编号与证据。产品行为差异需同步设计，保留原始验收范围。
+**文档回填。** 按实测范围更新[ACS 路线](../../roadmaps/autoos-capability-system.md#acs-center)中本案的状态、正式编号与证据。产品行为差异需同步设计，保留原始验收范围。
 
 ## 6. 测试设计
 
-命令从 AutoOS 根目录运行。ACS 专项脚本和夹具待本案新增。涉及真实桌面启动或合入，先运行 `pwsh -File scripts/check-app-submodules.ps1`，Linux 用 `bash scripts/check-app-submodules.sh`。**均未执行。**
+命令从 AutoOS 根目录运行。ACS 专项脚本和夹具随本案交付。涉及真实桌面启动或合入，先运行 `pwsh -File scripts/check-app-submodules.ps1`，Linux 用 `bash scripts/check-app-submodules.sh`。本案实测范围见 §9。
 
 - V-01 · 在 AutoOS 执行 `python3 scripts/tests/test_acs_catalog.py --case parity`。用两版、两平台输入和独立预期表，倒序再构建，输出字节相同。核对仅平台代办的截图、按需下载、无 App 提供方的操作及日志的能力层级。
 - V-02 · `python3 scripts/tests/test_acs_catalog.py --case reject`。注入重复键、孤立入口、跨版本证据、伪造支持标记、私有路径。逐项拒绝且保留上一份可读文件。核对正常缺证只显示待核。
@@ -91,7 +91,8 @@ AutoOS 发行工具、Python 标准库、版本化 JSON 数据，沿用现有发
 - 2026-12-26 · `stage: work` (repair round 1) · `plan_id: PLAN-114` · `commit: b13573de23` · `outcome: execution_done` · 修复 F-01/F-02/F-03 并补充 3 项回归断言（`--case all` 10/10 PASS，均 <= 0.12s，合法样本快照字节不变）。`next: focused re-review`。
 - 2026-12-26 · `stage: review` · `review_scope: final` · `plan_id: PLAN-114` · `reviewed_commit: b13573de23727dc1b51dc5bd4c7584807a92a565` · `outcome: pass` · 复核 F-01/F-02/F-03 全部关闭，`--case all` 10/10 PASS（0.1699s, max 0.0841s），SD-01 冻结无误。正式复审记录见 [docs/reviews/plan-114.md](../../reviews/plan-114.md)。`next: merge`。
 - 2026-12-26 · `stage: merge` · `plan_id: PLAN-114` · `outcome: pass` · 变基至 `main@ae1c0b9`（`range-diff` 3/3 精确等价：`389f255->9436521`, `b13573d->dc50980`, `5294eec->a344012`），复验 `--case all` 10/10 PASS (0.2653s)，`--ff-only` 落地 `main@a344012`。发布交付报告 [docs/reports/plan-114.md](../../reports/plan-114.md)，规范 [docs/specs/release/acs-catalog.md](../../specs/release/acs-catalog.md) 落地，移入归档并清理 `os-114` 工作树。
+- 2026-12-26 · `stage: work` · 首次远端发布复核，沿用 `plan_revision: 1` 和既有归档，`fix-acs-114-publication` 在 `~/autostack/.wt/os-114/auto-os` 以 `47448fe`、`998488d` 汇合到 `5d46114`。见[复现和交接](../../reports/plan-114.md#handoff)。修正 AC-02 输出保护与读回、AC-03 操作级投影，SD-01 同步。Spark Python 3.12.3 定向测 `parity` 1/1、`reject` 12/12、`consumers` 2/2 通过，命令耗时依次 0.0937、0.8591、0.1772 秒。原 AC 和任务范围不变。下一步独立复审发布修复。
 
 ## 10. 待澄清事项
 
-发行负责人在 T-01 确认实际候选清单、平台能力和提供方声明的来源，未确认时只使用带测试标记的夹具。
+T-01 核对了组合身份，当前只交付明确标为 `fixture` 的样本。真实候选清单、平台能力和提供方声明由 [PLAN-116](../116-acs-studio-delivery.md) 在冻结组合后核验。

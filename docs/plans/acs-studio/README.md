@@ -2,7 +2,7 @@
 
 [版本范围](../../roadmaps/autoos-capability-system.md#acs-center) · [产品设计](../../design/12-acs-capability-center.md) · [目录契约](../../design/11-autoos-capability-system.md#capability-directory) · [联合发布路线](https://github.com/auto-stack/auto-lang/blob/master/docs/roadmap-v0.6.md#v06-joint-acceptance)
 
-**v0.6 八项计划全部登记，25 项执行任务均未开始。** AutoOS 负责 10 项，AutoLang 官网负责 3 项，[ACS Studio 产品仓](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/README.md)负责 12 项。各案均为 `drafting`，`current_step: 0`。表中记录首次登记提交，执行、复审和后续进度只在主办仓正式正文维护。
+**v0.6 八项计划已登记，共 25 项任务。** AutoOS 负责 10 项，AutoLang 官网负责 3 项，[ACS Studio 产品仓](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/README.md)负责 12 项。ACS-16A 已完成 3 项任务并归档。表中记录首次登记提交，执行、复审和后续进度只在主办仓正式正文维护。
 
 [AutoOS 6954e49](https://github.com/auto-stack/auto-os/tree/6954e4909f99ecd58504c6b84e98fceae88d5820/docs/plans/acs-studio) 固定原始范围和验收条件。[6035a25 的交接稿](https://github.com/auto-stack/auto-os/tree/6035a25fef459c9ae641c23b40801c7f4813ab10/docs/plans/acs-studio) 补充独立仓路径与分工。本目录八份旧稿均已改为正文指针。
 
@@ -11,9 +11,9 @@
 | 路线与范围 | 主办仓 | 正式 Plan / 正文 | 直接前置 | 登记状态 | 登记提交 | 任务数 | 下游交付 |
 |---|---|---|---|---|---|---:|---|
 | ACS-16A 版本目录与发行快照 | auto-os | [PLAN-114](../archive/114-acs-release-catalog.md) | 无 | archived · [报告](../../reports/plan-114.md) | [a79f28ed8b](https://github.com/auto-stack/auto-os/commit/a79f28ed8bc6dfc0810729c214466717aff0e028) | 3/3 | 16B、16C、17A 共用快照、校验器、双版本样本和独立预期（已交付） |
-| ACS-16B 本机可用性、设置与启动定位 | auto-os | [PLAN-115](../115-acs-local-discovery.md) | [ACS-16A · PLAN-114](../114-acs-release-catalog.md) | drafting | [a79f28ed8b](https://github.com/auto-stack/auto-os/commit/a79f28ed8bc6dfc0810729c214466717aff0e028) | 3 | 与 17A 交换导航样本，向 RC 交付只读状态、启动与激活协议 |
-| ACS-16C 中英文官网能力目录 | auto-lang | [PLAN-1465](https://github.com/auto-stack/auto-lang/blob/master/docs/plans/1465-acs-website.md) | [ACS-16A · PLAN-114](../114-acs-release-catalog.md) | drafting | [42c6bbcdbb](https://github.com/auto-stack/auto-lang/commit/42c6bbcdbb5618478c9d86666090f3f75cabee07) | 3 | 向 RC 交付按版本、平台检索的双语页面和快照一致性检查 |
-| ACS-17A 独立 AutoUI 应用与离线图鉴 | auto-acs-studio | [PLAN-001](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/001-acs-studio-app.md) | [ACS-16A · PLAN-114](../114-acs-release-catalog.md) | drafting | [5bbbb993ff](https://github.com/auto-stack/auto-acs-studio/commit/5bbbb993ff530edce21e0723adb90ab18d722965) | 3 | 向 17B 交付独立窗口、离线图鉴与详情入口 |
+| ACS-16B 本机可用性、设置与启动定位 | auto-os | [PLAN-115](../115-acs-local-discovery.md) | [ACS-16A · PLAN-114](../archive/114-acs-release-catalog.md) | drafting | [a79f28ed8b](https://github.com/auto-stack/auto-os/commit/a79f28ed8bc6dfc0810729c214466717aff0e028) | 3 | 与 17A 交换导航样本，向 RC 交付只读状态、启动与激活协议 |
+| ACS-16C 中英文官网能力目录 | auto-lang | [PLAN-1465](https://github.com/auto-stack/auto-lang/blob/master/docs/plans/1465-acs-website.md) | [ACS-16A · PLAN-114](../archive/114-acs-release-catalog.md) | drafting | [42c6bbcdbb](https://github.com/auto-stack/auto-lang/commit/42c6bbcdbb5618478c9d86666090f3f75cabee07) | 3 | 向 RC 交付按版本、平台检索的双语页面和快照一致性检查 |
+| ACS-17A 独立 AutoUI 应用与离线图鉴 | auto-acs-studio | [PLAN-001](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/001-acs-studio-app.md) | [ACS-16A · PLAN-114](../archive/114-acs-release-catalog.md) | drafting | [5bbbb993ff](https://github.com/auto-stack/auto-acs-studio/commit/5bbbb993ff530edce21e0723adb90ab18d722965) | 3 | 向 17B 交付独立窗口、离线图鉴与详情入口 |
 | ACS-17B 五种接入指南与可验证示例 | auto-acs-studio | [PLAN-002](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/002-acs-studio-guides.md) | [ACS-17A · PLAN-001](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/001-acs-studio-app.md) | drafting | [5bbbb993ff](https://github.com/auto-stack/auto-acs-studio/commit/5bbbb993ff530edce21e0723adb90ab18d722965) | 3 | 向 18A 交付逐方式验证的示例、组件版本和宿主限制 |
 | ACS-18A 真实 Brick 预览与页面拼装 | auto-acs-studio | [PLAN-003](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/003-acs-studio-bricks.md) | [ACS-17B · PLAN-002](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/002-acs-studio-guides.md) | drafting | [5bbbb993ff](https://github.com/auto-stack/auto-acs-studio/commit/5bbbb993ff530edce21e0723adb90ab18d722965) | 3 | 向 18B 交付下载与快查同窗预览、键盘布局、实例及事件约束 |
 | ACS-18B 事件连线、模拟试跑与草稿交换 | auto-acs-studio | [PLAN-004](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/004-acs-studio-flows.md) | [ACS-18A · PLAN-003](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/003-acs-studio-bricks.md) | drafting | [5bbbb993ff](https://github.com/auto-stack/auto-acs-studio/commit/5bbbb993ff530edce21e0723adb90ab18d722965) | 3 | 向 RC 交付同版应用、字段校验、模拟试跑、失败停止和草稿往返记录 |
@@ -21,7 +21,7 @@
 
 ## 实施顺序
 
-实施启动后先由 [ACS-16A · PLAN-114](../114-acs-release-catalog.md) 的 T-01 核定发行输入，制作两版、两平台的独立测试数据与预期结果。待基础契约和样本交付后，本机、官网和应用三路并行。16B 与 17A 先交换导航样本，无需互相等待。RC 需要三路全部交付。
+[ACS-16A · PLAN-114](../archive/114-acs-release-catalog.md) 已交付[快照规范](../../specs/release/acs-catalog.md)、[双版本夹具与独立预期](../../../scripts/tests/fixtures/acs/)及[核验命令](../../reports/plan-114.md#handoff)。本机、官网和应用三路可并行接入同一版本的公开文件与摘要。16B 与 17A 先交换导航样本，无需互相等待。RC 需要三路全部交付。
 
 ```mermaid
 flowchart LR

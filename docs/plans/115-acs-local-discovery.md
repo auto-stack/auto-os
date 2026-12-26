@@ -41,7 +41,7 @@ v0.6 实施计划 r1 · AutoOS、auto-os-config、auto-launcher。[登记与交�
 
 依据 [设计 11 r7](../design/11-autoos-capability-system.md#capability-directory) 和 [设计 12 r2](../design/12-acs-capability-center.md)。AutoOS 调研基线为 `c08acdf`。用户已确认 ACS Studio 采用 AutoUI、独立交付和 ACS-16～18 的版本范围。按 [AutoOS 6954e49 · ACS-16B §0～10](https://github.com/auto-stack/auto-os/blob/6954e4909f99ecd58504c6b84e98fceae88d5820/docs/plans/acs-studio/ACS-16B-local-discovery.md) 登记。仅授权取号、文档回填及提交推送。功能、注册和装配均未启动。
 
-前置为[ACS-16A · auto-os/PLAN-114](114-acs-release-catalog.md)。
+前置为[ACS-16A · auto-os/PLAN-114](archive/114-acs-release-catalog.md)。
 
 实施时从最新已核对的 main 建立 `~/autostack/.wt/os-115/auto-os`（`plan-115-dev`）。协作产品在各自独立 clone 的 main 上交付，组合检出只核对已交付版本。
 

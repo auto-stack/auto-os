@@ -210,7 +210,7 @@ AutoOS 选择提供方与签发策略 · AutoUI 管组件及受管启动 · APE 
 
 ## 9. 用户在哪里查看系统能力
 
-[ACS-16A 发行快照](../plans/114-acs-release-catalog.md) · [ACS-16B 本机与导航](../plans/115-acs-local-discovery.md) · [ACS-16C 双语官网](https://github.com/auto-stack/auto-lang/blob/master/docs/plans/1465-acs-website.md) · [跨仓登记表](../plans/acs-studio/README.md)
+[快照规范](../specs/release/acs-catalog.md) · [ACS-16A 发行快照](../plans/archive/114-acs-release-catalog.md) · [ACS-16B 本机与导航](../plans/115-acs-local-discovery.md) · [ACS-16C 双语官网](https://github.com/auto-stack/auto-lang/blob/master/docs/plans/1465-acs-website.md) · [跨仓登记表](../plans/acs-studio/README.md)
 
 v0.6 将 [ACS Studio](12-acs-capability-center.md) 作为可从桌面直接打开的独立 AutoUI 系统应用，集中提供能力图鉴、API 参考、交互预览和拼装台。用户可以搜“截图”“下载”“复制粘贴”，无需先知道 ACS、提供方、进程名或包名。
 

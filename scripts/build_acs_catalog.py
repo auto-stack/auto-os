@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+from contextlib import ExitStack
 import hashlib
 import json
 import os
@@ -132,9 +133,9 @@ PUBLIC_CAPABILITY_ALLOWLIST = frozenset({
 })
 
 PRIVATE_PATH_PATTERNS = (
-    re.compile(r"(^|[\s'\"(=:,\[])/(home|Users|root|tmp|var|etc|mnt|Volumes)/"),
+    re.compile(r"(^|[\s'\"(=:,\[])/(home|Users|root|tmp|var|etc|mnt|Volumes|opt|srv|run|private|media|usr|proc|sys|dev|data|workspace|workspaces)/"),
     re.compile(r"(^|[\s'\"(=:,\[])[A-Za-z]:[/\\]"),
-    re.compile(r"file://"),
+    re.compile(r"file://", re.IGNORECASE),
     re.compile(r"\\\\[A-Za-z0-9_.-]+\\"),
 )
 
@@ -191,10 +192,11 @@ def sha256_bytes(data: bytes) -> str:
 
 
 def _validate_relative_ref(ref: str, context: str) -> None:
-    require(isinstance(ref, str) and len(ref) > 0, f"{context}: ref must be non-empty string")
+    require(isinstance(ref, str) and bool(ref.strip()) and ref == ref.strip(), f"{context}: ref must be non-empty string")
     require(not ref.startswith("/"), f"{context}: absolute path forbidden in public ref: {ref!r}")
     require(not re.match(r"^[A-Za-z]:[/\\]", ref), f"{context}: drive path forbidden in public ref: {ref!r}")
-    require(".." not in Path(ref).parts, f"{context}: parent traversal forbidden in public ref: {ref!r}")
+    require(not re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", ref), f"{context}: URI forbidden in public ref")
+    require(bool(Path(ref).parts) and ".." not in Path(ref).parts, f"{context}: parent traversal forbidden in public ref: {ref!r}")
     require("\\" not in ref, f"{context}: backslash forbidden in public ref: {ref!r}")
 
 
@@ -231,7 +233,7 @@ def _validate_bilingual(obj: Any, context: str) -> dict[str, str]:
 
 
 def _record_identity(rec: dict[str, Any]) -> tuple[str, ...]:
-    return tuple(str(rec[f]) for f in IDENTITY_FIELDS)
+    return tuple(rec[f] for f in IDENTITY_FIELDS)
 
 
 def _normalize_str_list(items: Any, context: str) -> list[str]:
@@ -246,6 +248,7 @@ def _normalize_str_list(items: Any, context: str) -> list[str]:
 def _normalize_examples(items: Any, context: str) -> list[dict[str, Any]]:
     require(isinstance(items, list), f"{context}: expected list of examples")
     normalized: list[dict[str, Any]] = []
+    seen = set()
     for i, ex in enumerate(items):
         require(isinstance(ex, dict), f"{context}[{i}]: expected object")
         _scan_no_private_data(ex, f"{context}[{i}]")
@@ -258,7 +261,11 @@ def _normalize_examples(items: Any, context: str) -> list[dict[str, Any]]:
         _validate_relative_ref(ref, f"{context}[{i}].ref")
         cv = ex.get("contract_version")
         require(isinstance(cv, str) and bool(cv), f"{context}[{i}].contract_version required")
-        verified = bool(ex.get("verified", False))
+        verified = ex.get("verified", False)
+        require(isinstance(verified, bool), f"{context}[{i}].verified must be bool")
+        key = (ex["id"], ref)
+        require(key not in seen, f"{context}[{i}]: duplicate example {key}")
+        seen.add(key)
         normalized.append({
             "contract_version": cv,
             "id": ex["id"],
@@ -270,7 +277,7 @@ def _normalize_examples(items: Any, context: str) -> list[dict[str, Any]]:
     return normalized
 
 
-def _normalize_entry(entry: Any, manifest_apps: set[str], context: str) -> dict[str, Any]:
+def _normalize_entry(entry: Any, manifest_apps: set[str] | None, context: str) -> dict[str, Any]:
     require(isinstance(entry, dict), f"{context}: entry must be an object")
     _scan_no_private_data(entry, context)
     allowed = {"app_id", "launch_target", "studio_route", "install_artifact_ref"}
@@ -280,7 +287,7 @@ def _normalize_entry(entry: Any, manifest_apps: set[str], context: str) -> dict[
     if app_id is not None:
         require(isinstance(app_id, str) and bool(app_id), f"{context}.app_id must be string or null")
         require(
-            app_id in manifest_apps,
+            manifest_apps is None or app_id in manifest_apps,
             f"{context}: orphan entry references unregistered app_id {app_id!r}",
         )
     launch_target = entry.get("launch_target")
@@ -386,12 +393,14 @@ def build_catalog(
     manifest_apps_raw = raw_input.get("manifest_apps")
     require(isinstance(manifest_apps_raw, list), "manifest_apps list required")
     manifest_apps: set[str] = set()
+    manifest_ids = set()
     for idx, app in enumerate(manifest_apps_raw):
         require(isinstance(app, dict), f"manifest_apps[{idx}] must be object")
         app_id = app.get("id")
         status = app.get("status", "active")
         require(isinstance(app_id, str) and bool(app_id), f"manifest_apps[{idx}].id required")
-        require(app_id not in manifest_apps, f"duplicate manifest app id: {app_id!r}")
+        require(app_id not in manifest_ids, f"duplicate manifest app id: {app_id!r}")
+        manifest_ids.add(app_id)
         if status == "active":
             manifest_apps.add(app_id)
 
@@ -406,7 +415,7 @@ def build_catalog(
         app_id = prov.get("app_id")
         if app_id is not None:
             require(
-                app_id in manifest_apps,
+                isinstance(app_id, str) and app_id in manifest_apps,
                 f"orphan provider {pid!r} references unregistered app_id {app_id!r}",
             )
         providers_by_id[pid] = prov
@@ -422,13 +431,13 @@ def build_catalog(
         require(isinstance(ckey, str) and bool(ckey), f"capabilities[{idx}].capability_key required")
         require(ckey not in capabilities_by_key, f"duplicate capability_key: {ckey!r}")
         prov_id = cap.get("provider")
-        require(prov_id in providers_by_id, f"orphan capability {ckey!r}: unknown provider {prov_id!r}")
+        require(isinstance(prov_id, str) and prov_id in providers_by_id, f"orphan capability {ckey!r}: unknown provider {prov_id!r}")
         dm = cap.get("delivery_model")
         require(dm in VALID_DELIVERY_MODELS, f"capabilities[{idx}].delivery_model invalid: {dm!r}")
         app_id = cap.get("app_id")
         if app_id is not None:
             require(
-                app_id in manifest_apps,
+                isinstance(app_id, str) and app_id in manifest_apps,
                 f"orphan capability {ckey!r}: unregistered app_id {app_id!r}",
             )
         disp = _validate_bilingual(cap.get("display_name"), f"capabilities[{idx}].display_name")
@@ -535,12 +544,12 @@ def build_catalog(
         tarch = decl.get("target_arch")
         host = decl.get("host")
         require(
-            (tos, tarch, host) in valid_targets,
+            all(isinstance(part, str) for part in (tos, tarch, host)) and (tos, tarch, host) in valid_targets,
             f"{ctx}: undeclared release target {(tos, tarch, host)}",
         )
 
         ckey = decl.get("capability_key")
-        require(ckey in capabilities_by_key, f"{ctx}: orphan declaration for unknown capability_key {ckey!r}")
+        require(isinstance(ckey, str) and ckey in capabilities_by_key, f"{ctx}: orphan declaration for unknown capability_key {ckey!r}")
         cap_meta = capabilities_by_key[ckey]
 
         operation = decl.get("operation")
@@ -548,7 +557,7 @@ def build_catalog(
         contract_version = decl.get("contract_version")
         require(isinstance(contract_version, str) and bool(contract_version), f"{ctx}.contract_version required")
         provider = decl.get("provider")
-        require(provider in providers_by_id, f"{ctx}: orphan declaration for unknown provider {provider!r}")
+        require(isinstance(provider, str) and provider in providers_by_id, f"{ctx}: orphan declaration for unknown provider {provider!r}")
         access_mode = decl.get("access_mode")
         require(access_mode in VALID_ACCESS_MODES, f"{ctx}.access_mode invalid: {access_mode!r}")
 
@@ -624,11 +633,11 @@ def build_catalog(
             else copy.deepcopy(cap_meta["summary"])
         )
         legacy = _normalize_str_list(
-            list(cap_meta["legacy_names"]) + list(decl.get("legacy_names", [])),
+            list(cap_meta["legacy_names"]) + _normalize_str_list(decl.get("legacy_names", []), f"{ctx}.legacy_names"),
             f"{ctx}.legacy_names",
         )
         search_terms = _normalize_str_list(
-            list(cap_meta["studio_search_terms"]) + list(decl.get("studio_search_terms", [])),
+            list(cap_meta["studio_search_terms"]) + _normalize_str_list(decl.get("studio_search_terms", []), f"{ctx}.studio_search_terms"),
             f"{ctx}.studio_search_terms",
         )
         limitations = _normalize_str_list(decl.get("limitations", []), f"{ctx}.limitations")
@@ -646,11 +655,16 @@ def build_catalog(
         if artifact_ref is not None:
             _validate_relative_ref(artifact_ref, f"{ctx}.artifact_ref")
 
+        category = decl.get("category", cap_meta["category"])
+        require(isinstance(category, str) and bool(category.strip()), f"{ctx}.category required")
+        if support_status == "unsupported":
+            require(isinstance(unsupported_reason, str) and bool(unsupported_reason.strip()),
+                    f"{ctx}: unsupported_reason must be non-empty text")
         pub_rec = {
             "access_mode": access_mode,
             "artifact_ref": artifact_ref,
             "capability_key": ckey,
-            "category": decl.get("category", cap_meta["category"]),
+            "category": category,
             "contract_version": contract_version,
             "delivery_model": delivery_model,
             "display_name": disp,
@@ -695,6 +709,7 @@ def build_catalog(
             f"orphan acceptance_evidence without matching declaration: {orphan_evidence[0]}"
         )
 
+    _check_coverage(public_capabilities, public_records, set(providers_by_id))
     public_records.sort(key=_record_identity)
     internal_record_sources.sort(key=lambda r: tuple(r["identity"][f] for f in IDENTITY_FIELDS))
 
@@ -744,6 +759,59 @@ def build_catalog(
     return public_catalog, internal_manifest
 
 
+def _check_coverage(capabilities, records, providers=None):
+    missing = {c["capability_key"] for c in capabilities} - {r["capability_key"] for r in records}
+    require(not missing, f"capabilities without declarations: {sorted(missing)}")
+    if providers is not None:
+        missing = providers - {r["provider"] for r in records}
+        require(not missing, f"providers without declarations: {sorted(missing)}")
+
+
+def _check_labels(item, context):
+    for name in ("category", "capability_key", "provider"):
+        require(isinstance(item[name], str) and item[name].strip(), f"{context}.{name} required")
+    require(item["delivery_model"] in VALID_DELIVERY_MODELS, f"{context}.delivery_model invalid")
+    for name in ("display_name", "summary"):
+        _validate_bilingual(item[name], f"{context}.{name}")
+    for name in ("legacy_names", "studio_search_terms"):
+        _normalize_str_list(item[name], f"{context}.{name}")
+
+
+def _check_record(rec, ctx):
+    for name in IDENTITY_FIELDS:
+        require(isinstance(rec[name], str) and rec[name].strip(), f"{ctx}.{name} required")
+    _check_labels(rec, ctx)
+    require(rec["access_mode"] in VALID_ACCESS_MODES, f"{ctx}.access_mode invalid")
+    _normalize_str_list(rec["limitations"], f"{ctx}.limitations")
+    for field in ("params_ref", "events_ref", "artifact_ref"):
+        if field != "artifact_ref" or rec[field] is not None:
+            _validate_relative_ref(rec[field], f"{ctx}.{field}")
+    require(_normalize_entry(rec["entry"], None, f"{ctx}.entry") == rec["entry"],
+            f"{ctx}.entry incomplete")
+    require(_normalize_optional_package(rec["optional_package"], f"{ctx}.optional_package")
+            == rec["optional_package"], f"{ctx}.optional_package incomplete")
+    require(_normalize_examples(rec["examples"], f"{ctx}.examples") == rec["examples"],
+            f"{ctx}.examples incomplete or unsorted")
+
+    tier, status = rec["interface_tier"], rec["support_status"]
+    digest, reason = rec["evidence_digest"], rec["unsupported_reason"]
+    require(tier in VALID_INTERFACE_TIERS, f"{ctx}.interface_tier invalid")
+    require(status in VALID_SUPPORT_STATUSES, f"{ctx}.support_status invalid")
+    if digest is not None:
+        require(isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest),
+                f"{ctx}.evidence_digest invalid")
+    if status == "unsupported":
+        require(isinstance(reason, str) and reason.strip(), f"{ctx}.unsupported_reason required")
+    else:
+        require(reason is None, f"{ctx}: unexpected unsupported_reason")
+        if status == "pending_verification":
+            require(digest is None, f"{ctx}: pending record cannot claim evidence")
+        else:
+            require(status == ("supported" if tier == "general" else tier),
+                    f"{ctx}: support_status conflicts with interface_tier")
+            require(digest is not None, f"{ctx}: missing evidence_digest")
+
+
 def verify_public_catalog(
     doc: dict[str, Any],
     *,
@@ -779,8 +847,39 @@ def verify_public_catalog(
         f"public catalog content_sha256 mismatch: recorded {recorded}, recomputed {recomputed}",
     )
 
-    version = doc.get("release", {}).get("version")
-    require(isinstance(version, str) and bool(version), "public catalog missing release.version")
+    require(set(doc) == {"schema", "integrity", "data_class", "release", "capabilities", "records"},
+            "public catalog fields violate allowlist")
+    require(set(integrity) == {"algorithm", "content_sha256"}, "unexpected integrity fields")
+    require(doc["data_class"] in VALID_DATA_CLASSES, "invalid public data_class")
+    release = doc["release"]
+    require(isinstance(release, dict) and set(release) == {"version", "targets"}, "invalid release")
+    targets = release["targets"]
+    require(isinstance(targets, list) and targets, "missing release targets")
+    target_keys = set()
+    for target in targets:
+        fields = ("target_os", "target_arch", "host")
+        require(isinstance(target, dict) and set(target) == set(fields)
+                and all(isinstance(v, str) and v.strip() for v in target.values()), "invalid target")
+        key = tuple(target[f] for f in fields)
+        require(key not in target_keys, f"duplicate target {key}")
+        target_keys.add(key)
+    caps = doc["capabilities"]
+    require(isinstance(caps, list) and caps, "missing capabilities")
+    keys = set()
+    for i, cap in enumerate(caps):
+        ctx = f"capabilities[{i}]"
+        require(isinstance(cap, dict) and set(cap) == PUBLIC_CAPABILITY_ALLOWLIST,
+                f"{ctx} fields violate allowlist")
+        _check_labels(cap, ctx)
+        require(cap["capability_key"] not in keys, f"{ctx}: duplicate capability")
+        keys.add(cap["capability_key"])
+        app = cap["app_id"]
+        require(app is None or (isinstance(app, str) and app.strip()), f"{ctx}.app_id invalid")
+        require(isinstance(cap["use_cases"], list), f"{ctx}.use_cases invalid")
+        for uc in cap["use_cases"]:
+            _validate_bilingual(uc, f"{ctx}.use_cases")
+    version = release["version"]
+    require(isinstance(version, str) and bool(version.strip()), "public catalog missing release.version")
     if expected_version is not None:
         require(
             version == expected_version,
@@ -794,16 +893,14 @@ def verify_public_catalog(
         require(isinstance(rec, dict), f"records[{idx}] must be object")
         require(set(rec.keys()) == PUBLIC_RECORD_ALLOWLIST, f"records[{idx}] fields violate allowlist")
         require(rec["version"] == version, f"records[{idx}].version != release.version")
-        require(rec["support_status"] in VALID_SUPPORT_STATUSES, f"records[{idx}] invalid support_status")
-        if rec["support_status"] in ("supported", "preview", "host_only"):
-            require(
-                isinstance(rec.get("evidence_digest"), str)
-                and bool(re.fullmatch(r"[0-9a-f]{64}", rec["evidence_digest"])),
-                f"records[{idx}] marked {rec['support_status']} without valid evidence_digest",
-            )
+        _check_record(rec, f"records[{idx}]")
+        require(rec["capability_key"] in keys, f"records[{idx}]: unknown capability")
+        require((rec["target_os"], rec["target_arch"], rec["host"]) in target_keys,
+                f"records[{idx}]: undeclared target")
         ident = _record_identity(rec)
         require(ident not in seen, f"duplicate record identity in public catalog: {ident}")
         seen.add(ident)
+    _check_coverage(caps, records)
     return doc
 
 
@@ -831,23 +928,45 @@ def load_and_verify_public_catalog(
     )
 
 
-def atomic_write_bytes(path: Path, data: bytes) -> None:
-    """Atomically write bytes so failures never corrupt or overwrite previous output."""
+def _stage(path: Path, data: bytes, cleanup: ExitStack) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
-    tmp_path = Path(tmp_name)
-    try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(data)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp_path, path)
-    except Exception:
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.",
+                                     suffix=".tmp", delete=False) as out:
+        staged = Path(out.name)
+        cleanup.callback(staged.unlink, missing_ok=True)
+        out.write(data)
+        out.flush()
+        os.fsync(out.fileno())
+    return staged
+
+
+def _publish(input_path: Path, outputs: list[tuple[Path, bytes]]) -> None:
+    """Single writer. Publish public JSON last; restore companions if a rename fails."""
+    paths = {input_path.resolve()}
+    for path, _ in outputs:
+        require(not path.is_symlink() and (not path.exists() or path.is_file()),
+                f"output must be a regular file: {path}")
+        resolved = path.resolve()
+        require(resolved not in paths, f"input and output paths must be distinct: {path}")
+        require(not any(resolved in other.parents or other in resolved.parents for other in paths),
+                f"one output cannot be a parent directory of another file: {path}")
+        paths.add(resolved)
+    with ExitStack() as cleanup:
+        staged = [(path, _stage(path, data, cleanup)) for path, data in outputs]
+        backups = {path: _stage(path, path.read_bytes(), cleanup) if path.exists() else None
+                   for path, _ in staged[:-1]}
+        replaced = []
         try:
-            tmp_path.unlink(missing_ok=True)
+            for path, new_file in staged:
+                os.replace(new_file, path)
+                replaced.append(path)
         except OSError:
-            pass
-        raise
+            for path in reversed(replaced):
+                if backups[path] is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    os.replace(backups[path], path)
+            raise
 
 
 def build_catalog_files(
@@ -855,6 +974,7 @@ def build_catalog_files(
     public_out: Path,
     internal_out: Path | None = None,
     *,
+    sha256_out: Path | None = None,
     allow_fixture: bool = False,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Build catalog from input_path and atomically write outputs only after full validation."""
@@ -867,9 +987,14 @@ def build_catalog_files(
         expected_file_sha256=internal["public_catalog_file_sha256"],
         raw_bytes=pub_bytes,
     )
-    atomic_write_bytes(public_out, pub_bytes)
+    outputs = []
     if internal_out is not None:
-        atomic_write_bytes(internal_out, canonical_bytes(internal))
+        outputs.append((internal_out, canonical_bytes(internal)))
+    if sha256_out is not None:
+        line = f"{internal['public_catalog_file_sha256']}  {public_out.name}\n"
+        outputs.append((sha256_out, line.encode("utf-8")))
+    outputs.append((public_out, pub_bytes))
+    _publish(input_path, outputs)
     return pub, internal
 
 
@@ -927,6 +1052,7 @@ def project_for_website(public_catalog: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "content_sha256": public_catalog["integrity"]["content_sha256"],
+        "data_class": public_catalog["data_class"],
         "items": items,
         "targets": list(public_catalog["release"]["targets"]),
         "version": version,
@@ -985,6 +1111,10 @@ def project_for_settings(
                     "access_mode": r["access_mode"],
                     "contract_version": r["contract_version"],
                     "operation": r["operation"],
+                    "provider": r["provider"],
+                    "delivery_model": r["delivery_model"],
+                    "interface_tier": r["interface_tier"],
+                    "limitations": list(r["limitations"]),
                     "support_status": r["support_status"],
                     "unsupported_reason": r["unsupported_reason"],
                 }
@@ -998,6 +1128,7 @@ def project_for_settings(
 
     return {
         "content_sha256": public_catalog["integrity"]["content_sha256"],
+        "data_class": public_catalog["data_class"],
         "entries": entries,
         "target": {"host": host, "target_arch": target_arch, "target_os": target_os},
         "version": version,
@@ -1027,6 +1158,7 @@ def project_for_studio(public_catalog: dict[str, Any]) -> dict[str, Any]:
             search_tokens.add(cap["app_id"])
         for r in recs:
             search_tokens.add(r["operation"])
+            search_tokens.add(r["provider"])
             search_tokens.add(r["contract_version"])
             search_tokens.update(r["legacy_names"])
             search_tokens.update(r["studio_search_terms"])
@@ -1047,6 +1179,8 @@ def project_for_studio(public_catalog: dict[str, Any]) -> dict[str, Any]:
                 {
                     "access_mode": r["access_mode"],
                     "contract_version": r["contract_version"],
+                    "provider": r["provider"],
+                    "delivery_model": r["delivery_model"],
                     "entry": r["entry"],
                     "events_ref": r["events_ref"],
                     "examples": r["examples"],
@@ -1069,6 +1203,7 @@ def project_for_studio(public_catalog: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "content_sha256": public_catalog["integrity"]["content_sha256"],
+        "data_class": public_catalog["data_class"],
         "gallery": gallery,
         "targets": list(public_catalog["release"]["targets"]),
         "version": version,
@@ -1134,12 +1269,8 @@ def main(argv: list[str] | None = None) -> int:
             args.public_out,
             args.internal_out,
             allow_fixture=args.allow_fixture,
+            sha256_out=args.sha256_out,
         )
-        if args.sha256_out:
-            atomic_write_bytes(
-                args.sha256_out,
-                f"{internal['public_catalog_file_sha256']}  {args.public_out.name}\n".encode("utf-8"),
-            )
         print(
             f"BUILT version={pub['release']['version']} "
             f"capabilities={len(pub['capabilities'])} "
@@ -1147,7 +1278,7 @@ def main(argv: list[str] | None = None) -> int:
             f"file_sha256={internal['public_catalog_file_sha256']}"
         )
         return 0
-    except CatalogValidationError as exc:
+    except (CatalogValidationError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 
