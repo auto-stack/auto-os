@@ -94,6 +94,8 @@ AutoOS 发行工具、Python 标准库、版本化 JSON 数据，沿用现有发
 - 2026-12-26 · `stage: work` · 首次远端发布复核，沿用 `plan_revision: 1` 和既有归档，`fix-acs-114-publication` 在 `~/autostack/.wt/os-114/auto-os` 以 `47448fe`、`998488d` 汇合到 `5d46114`。见[复现和交接](../../reports/plan-114.md#handoff)。修正 AC-02 输出保护与读回、AC-03 操作级投影，SD-01 同步。Spark Python 3.12.3 定向测 `parity` 1/1、`reject` 12/12、`consumers` 2/2 通过，命令耗时依次 0.0937、0.8591、0.1772 秒。原 AC 和任务范围不变。下一步独立复审发布修复。
 - 2026-12-26 · `stage: review` · `review_scope: final` · `reviewed_commit: 106cde5e576beb3c0f6a42bd2691dca932c6daa5` · `outcome: needs_fix`。独立复审确认 AC-01、03，AC-02 在中文全角分隔符和自定义根目录仍漏检本地路径。详见[正式复审](../../reviews/plan-114.md)。
 - 2026-12-26 · `stage: work` · `plan_revision: 1` · 以路径起始边界取代根目录枚举，增加同摘要读回、构建和合法文本对照。定向 V-02 13/13 PASS，测试 0.8581 秒，整命令 0.9844 秒，最长 0.2772 秒。转交独立复验。
+- 2026-12-26 · `stage: review` · `review_scope: final` · `reviewed_commit: ffc3fd907fc4f47060bd7651732bb3c580f2a161` · `outcome: pass`。独立复审 10 组本机路径均在写入和读回时拒绝，7 个正对照通过。AC-01～03 和 SD-01 通过。见 [c808e35 终审记录](../../reviews/plan-114.md)。
+- 2026-12-26 · `stage: merge` · `checkpoint: prepared` · 在 `c808e35` 复核终审代码与输入，`python3 -B scripts/tests/test_acs_catalog.py --case all` 通过 16/16，测试 0.6009 秒，整命令 0.6697 秒，最长 0.1637 秒。双版 CLI 核对 0.3023 秒。既有[组合缺口](../DEBTS.md#ux-composition-inputs)保留在案，未生成真实发行快照。详见[本次验证与三路交接](../../reports/plan-114.md#handoff)。
 
 ## 10. 待澄清事项
 

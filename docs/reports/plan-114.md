@@ -70,3 +70,31 @@ done
 - **首次复现** 在 `5d46114` 向目录写内部清单报错时，旧公开文件已被替换。内外输出同路径时公开位置变成内部清单。带新内容摘要的错误层级与非公开字段通过读回，读取示例忽略缺失的摘要文件。操作投影漏掉提供方。发布修复覆盖以上输入、同版对照及正常替换。
 - **发行输入** 实查 `apps.manifest` 有 30 个 active、6 个显式 daemon，夹具使用的 8 个 app ID 均在 active 集合。发布分支与上游的组合文件和 gitlink 一致。[既有组合验证缺口](../plans/DEBTS.md#ux-composition-inputs)仍开着。隔离树的 `bash scripts/check-app-submodules.sh` 返回 1，25 个子模块未初始化，使用 Python 3 计得 29 个 active repo、1 个顶层 pac.at。`python3 -B scripts/verify-app-links.py --metadata-only` 返回 1，25 个 pin 中计算器和文件管理器有差异。本案测试仅使用合成输入，未签收正式组合或启动桌面。
 - **接收端只读核对** 本地 AutoLang `website/content/acs-catalog/`、ACS Studio `resources/catalog/` 的两版公开文件均与上表逐字节一致。只作为交接比对，未替下游执行、归档或推送。
+
+### 本次验证明细
+
+测试环境为 Spark Linux ARM64、Python 3.12.3 标准库，未编译或打包。独立复审记录见 [§4](../reviews/plan-114.md)。发布修复 `106cde5`，终审通过 `ffc3fd907fc4f47060bd7651732bb3c580f2a161`，复审文档 `c808e35`。生成脚本 SHA-256 为 `65ff2b464e783a4e55ceb216785407cdfe401128d6fdfe123050b1432015a995`。在 `c808e35` 复跑，脚本、输入和规范与终审提交一致。
+
+| 实际命令或检查 | 结果 | 测试秒数 | 整命令秒数 |
+|---|---|---:|---:|
+| `python3 -B scripts/tests/test_acs_catalog.py --case parity` | 1/1 | 0.0216 | 0.0937 |
+| 同脚本 `--case reject`，发布初修 | 12/12 | 0.7267 | 0.8591 |
+| 同脚本 `--case consumers` | 2/2 | 0.0718 | 0.1772 |
+| 同脚本 `--case reject`，路径修复 | 13/13 | 0.8581 | 0.9844 |
+| 同脚本 `--case all`，冻结版本 | 16/16，零排除、零超时 | 0.6009 | 0.6697 |
+| `scripts/build_acs_catalog.py` CLI，拒绝默认使用夹具，显式构建及读回，两版三文件与接收端公开副本比较 | 2/2 | 0.1506、0.1518 | 0.3023 |
+| 归档反链、登记表、状态、改动边界、`git diff --check` | 59 个本地文档链接及两表通过 | 未拆分 | 0.0349 |
+| 子模块自测、隔离树健康、元数据检查与上游比对 | 自测通过，另两项既有缺口见上 | 0.0282、0.2410、0.1326 | 0.4156 |
+
+所有脚本均无编译准备，发现及清理未单独计时。单例含所需子进程和临时目录清理。首次故障探针 0.0656 秒。统一运行前在机器上观察到 AutoUI、Jade、桌面等其他构建与测试，分段等候 6 × 49 + 20 = 314 秒，单列于测试时长之外。12:47:05 +08:00 复查进程空闲后运行。最长用例 0.1637 秒，新增及扩展的用例均通过 10 秒门槛。
+
+| 用例（`scripts/tests/test_acs_catalog.py`） | 断言 | 冻结运行秒数 |
+|---|---|---:|
+| `TestAcsCatalogParity.test_v01_two_versions_parity_and_determinism` | 两版输入倒序重建，公开及内部文件与库内样本字节和独立预期一致 | 0.0229 |
+| `TestAcsCatalogReject.test_v02_frozen_inventory_and_typed_fields` | 遗漏提供方或能力、重复身份和错误字段类型必须拒绝 | 0.0075 |
+| `TestAcsCatalogReject.test_v02_independent_outputs_and_rollback` | 路径冲突、无效目标和最终替换失败保留旧三文件，正常更新可读 | 0.1054 |
+| `TestAcsCatalogReject.test_v02_path_boundaries_on_build_and_read` | 中文标点、绝对根目录等 7 例构建和读回均拒绝，合法相对引用等通过 | 0.0188 |
+| `TestAcsCatalogReject.test_v02_reader_requires_matching_file_digest` | 历史版自动匹配摘要，缺失、空、错误摘要退出 2 | 0.1637 |
+| `TestAcsCatalogReject.test_v02_reject_semantic_errors_with_valid_checksum` | 即使更新内容摘要，仍拒绝非法字段、未知目标、错层级和待核带证据 | 0.0345 |
+| `TestAcsCatalogConsumers.test_v03_all_target_provider_and_limitations_parity` | 遍历两版五组目标和全部操作，对照三端实际提供方、状态与限制 | 0.0164 |
+| `TestAcsCatalogConsumers.test_v03_consumer_projections_and_extensibility` | 三端保留夹具标记、同版内容摘要和动态新增能力 | 0.0207 |
