@@ -1,5 +1,16 @@
 # Known debt and verification limits
 
+<a id="zcore-qemu-127"></a>
+
+## zCore 独立内核的通信、图形和进程兼容性（open）
+
+[PLAN-127](127-zcore-x86-64-native-counter.md) · [实测与编号](../reports/plan-127.md) · [复现命令](../../experiments/zcore/README.md)。AutoOS 内核适配负责人维护 x86_64 实验补丁、来宾装配与回归，内核接口对应 rcore-os/zCore 的 Linux 层及驱动。未向上游提交修改。
+
+- **装载和退出** 上游 8de51f4 在同盘 `/bin/supervise` 的子进程取指 0x201190 失败，曾将异常和非零退出报告为 0。当前十个补丁仅在所列配置实测，仍沿用 clone 的 fork 回退，阻塞锁、保护权限和一般信号语义未证实。更换上游或扩展补丁前，重放原生双流、五个退出反例、GNU 预检与反例、主线程及进程回收，确认所需行为在目标配置均成立且多线程与锁释放没有回归后关闭。
+- **身份和通信** `/bin/probe?pair` 的 UID 仍为 0，竞争方读 0、持有方读 1271。`basic`、`rights`、`socketpair` 分别在创建 Unix 套接字时返回 -38。先实现真实非零身份、Unix 流、对端凭据、fd 传递及共享文件映射。两端分别读到 1271、1272，竞争拒绝和重取保持有效，完整 K-01 IPC 对 PID、UID、双向消息与传 fd 逐项通过后关闭。
+- **图形输出和输入** `/bin/weston-init` 在 GNU 对照盘报告创建 display 失败，`epoll`、`eventfd` 返回 -38。`devices` 能查询 fb0，缺 event0、card0，/dev/shm 建文件失败。先补事件循环、共享内存和可用的显示及输入通道，再在同一来宾首帧可见后经 QMP 完成独立窗与 RQ 窗的点击、重绘、关闭、重开。两个独立诊断盘不能替代联验。
+- **RQHost 与回收** `/bin/launch?rq?launch` 自动宿主 5 秒内未监听，客户端连接返回 errno 38。`subreaper` 获取返回 0 但读回仍为 -1。需实测末窗关闭后的 wait、PID 消失、重开，另在首帧后向显式宿主发送 SIGTERM，确认客户端 HostLost、无回退和残留。两次完整冷启逐项通过后关闭，记录就绪时间并单列每项日常检查耗时。
+
 <a id="starryos-qemu-125"></a>
 
 ## StarryOS 的 QEMU 机型与首帧兼容性（open）
