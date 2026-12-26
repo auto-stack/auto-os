@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-01
 plan_id: PLAN-117
-status: execution_done
+status: executing
 feature_name: desktop-ux-01-window-regression
 author: [Codex]
 created_at: 2026-12-26
@@ -9,11 +9,11 @@ updated_at: 2026-12-26
 plan_revision: 2
 lead_repo: auto-os
 depends_on: []
-supersedes_spec_components: []
+supersedes_spec_components: [docs/specs/shell/rqhost-assembly-and-fidelity.md, docs/specs/shell/showdesk-ux-polish.md]
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/shell]
-current_step: 4
+current_step: 1
 total_steps: 6
 ---
 
@@ -86,9 +86,9 @@ Windows 恢复后先运行 `python3 -B scripts/tests/test_v_shell_age.py --candi
 获准实施后从复核过的 main 建 `.wt/os-117/auto-os`，分支 `plan-117-dev`。主检出维护本计划，实施与复审顺序复用同一专树。按 T 编号登记任务、依赖与证据，T-01 至 T-04 归 work。后两项分别归 review 和 merge。
 
 - [x] T-01 先核 `apps.manifest`、`apps.pins.json`、gitlink 和 `ace_host.rs`，绑定工具、版本与隔离配置，录 V-01～V-04 现状及响应基线。来源不符时停在装配核对，AC-01、AC-04。
-- [x] T-02 接 T-01，在 `shell/shell.at` 补移窗操作，与 AutoUI 对齐 `parse_desktop_bus_cmd` 及目标身份，新增 §6 轨迹测试，验 V-01、V-02 / AC-01、AC-02。
-- [x] T-03 接 T-02，消费 AutoUI 可见集与投影修订，在 `shell/switcher.at`、`shell/desktop.at` 联调 MRU、还焦与返回，验 V-02、V-03 / AC-02、AC-03。
-- [x] T-04 接 T-03，在 Linux 重放 V-01～V-04，Windows 单列暂缓，拟写 `docs/reports/plan-117.md`，将受影响路径、首败及回放清单交后续计划，核 AC-01～AC-04。
+- [ ] T-02 接 T-01，在 `shell/shell.at` 补移窗操作，与 AutoUI 对齐 `parse_desktop_bus_cmd` 及目标身份，新增 §6 轨迹测试，验 V-01、V-02 / AC-01、AC-02。
+- [ ] T-03 接 T-02，消费 AutoUI 可见集与投影修订，在 `shell/switcher.at`、`shell/desktop.at` 联调 MRU、还焦与返回，验 V-02、V-03 / AC-02、AC-03。
+- [ ] T-04 接 T-03，在 Linux 重放 V-01～V-04，Windows 单列暂缓，拟写 `docs/reports/plan-117.md`，将受影响路径、首败及回放清单交后续计划，核 AC-01～AC-04。
 - [ ] T-05 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
 - [ ] T-06 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
 
@@ -106,6 +106,8 @@ Windows 恢复后先运行 `python3 -B scripts/tests/test_v_shell_age.py --candi
   - T-04 / AC-04。Spark ARM64、GB10 Vulkan、独立 Xvfb，Linux scale 1 和 1.25。200 次双窗切区按键至目标像素变化 P50/P95/P99 为 27.560/32.650/34.927 ms。Notes、Calc 调试制品双击至首帧 66.450/3.513 s。F 深浅主题和分槽壁纸往返、键盘移窗、退出码 0。早先 C、D 两轮退出 143 原因未定位，已登记待独立复核。物理屏、长稳与 1/4/8 窗完整性能矩阵未验。保留平铺只改布局名、四张静态卡及空通知的关联债务。SD-01、SD-02 及路线变更已在实施树准备，未发布规范。
   - 最终联合 5.603403 s，计进程 5.632 s，等待 0 s。156 个不同 Linux 测试 ID 无失败。AutoUI desktop_host、shell_projection、desktop_config、shell_client、native_projector 合计 95 个唯一名称 2.034765 s（原有同名重复一项），shell-pack 10 项 0.082161 s，OS p064/p113/p117 18 项 0.072822 s，Python 轨迹 4、应用 12、Bash 启动 16 及体检自测 1 项分别 0.376862/1.240462/1.763359/0.030797 s。缺 pwsh，含 PowerShell 的 15 项跳过相关子例。16 个新增用例均 ≤10 s，最长 0.240639 s。最终 UI 预编译 9.794 s、OS 复用 16.768 s、生成及对拍 1.546/1.537 s。计时器两次语法错误、间距反例首败、早期构建、等待、集成及分项发现和清理见上述报告。文档与用例、摘要核验 0.046 s，OS/UI diff 检查 0.074/0.010 s，递归干净状态 0.227 s。
 
+- 2026-12-26 · `stage: review` · `review_scope: final` · `plan_revision: 2` · 第 1 次 · `outcome: needs_fix` · `next: work`。冻结计划 `dfa6474`，AutoOS `236d649`、AutoUI `49c1407e`。[正式复审与重放清单](../reviews/plan-117-review.md)列出 F-01～08 和逐例耗时。Linux AC-01 通过，AC-02～04 未通过。保留 T-01，重开 T-02～04，进度 1/6。T-05 待返修复审，T-06 未启动。历史 C、D 的 143 未定位到发送者，另有重开 101。Windows 仍暂缓。
+
 ## 10. 待澄清事项
 
-组合来源和窗口身份接线已核清。本轮无待用户裁定项。恢复 Windows 验证时再确认可用实机。复审应独立重放两窗两区、输入边界、两档 Linux 配置与退出路径，追查退出 143 的来源。
+本轮无新增用户裁定项。返修沿用原专树，按首次复审清单处理输入、配置与重开问题，保留 143 跟踪。恢复 Windows 验证时再确认可用实机。
