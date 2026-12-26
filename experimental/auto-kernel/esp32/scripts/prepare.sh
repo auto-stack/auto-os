@@ -21,13 +21,16 @@ cd "$out/port"
 # Map each root separately. The SDK can be installed under the artifact root
 # or outside it; DWARF paths feed the ELF hash embedded in the ROM image.
 builtin=$(realpath "$("$x-gcc" -print-file-name=include)")
-flags=(-std=c11 -Og -g -Wall -Werror=implicit-function-declaration -Werror=incompatible-pointer-types
+flags=(-I"$p" -std=c11 -Og -g -Wall -Werror=implicit-function-declaration -Werror=incompatible-pointer-types
        -I"$p/compat" -I"$p/generator" -I"$g" -ffile-prefix-map="$root"=esp32
        -ffile-prefix-map="$out/port"=artifacts/port -ffile-prefix-map="$g"=artifacts/generator
        -ffile-prefix-map="$builtin"=xtensa-include)
 host=("$p/schedule.c" "$p/observe.c" "$g/generated.c")
 gcc "${flags[@]}" "${host[@]}" -o host
 gcc "${flags[@]}" "${host[@]}" "$root/scripts/wrong_return.c" -Wl,--wrap=port_observe -o wrong_return
+replay=("$root/host/replay.c" "$p/observe.c" "$g/generated.c")
+gcc "${flags[@]}" "${replay[@]}" -o replay
+gcc "${flags[@]}" "${replay[@]}" -DOS126_BAD_DISPATCH -Wl,--wrap=fn_dispatch -o bad_dispatch
 target=(-mabi=call0 -ffreestanding -fno-stack-protector)
 "$x-gcc" "${target[@]}" -c "$p/entry.S" -o entry.o
 for src in "$p/boot.c" "$p/schedule.c" "$p/observe.c" "$g/generated.c"; do

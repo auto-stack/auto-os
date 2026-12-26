@@ -9,7 +9,7 @@ use ace_foreign_contract::{
 };
 use std::{env, fs, path::PathBuf};
 
-const OBSERVE: &str = "port_observe";
+const IMPORTS: [&str; 3] = ["port_load", "port_observe", "port_store"];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = env::args_os().skip(1).map(PathBuf::from);
@@ -33,43 +33,52 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         typed_slices: false,
         async_completion: false,
     };
+    let table = IMPORTS
+        .map(|name| format!("{name}(i32,i32)->i32"))
+        .join("\n");
     let manifest = ManualManifest {
         schema: MANUAL_SCHEMA_V2.into(),
-        review_id: "os126-observe-v1".into(),
+        review_id: "os126-port-v2".into(),
         provider: "autoos-port".into(),
         header_digest: blake3_hex(&fs::read(here.join("observe.h"))?),
-        physical_table_digest: blake3_hex(b"port_observe(i32,i32)->i32"),
+        physical_table_digest: blake3_hex(table.as_bytes()),
         target: abi.target().into(),
         profile: PROFILE.into(),
         callconv: abi.callconv().into(),
         direction: "source-import".into(),
         facts: InterfaceFacts {
             format: FACTS_FORMAT.into(),
-            logical: "autoos/observe".into(),
-            content_version: "v1".into(),
+            logical: "autoos/port".into(),
+            content_version: "v2".into(),
             source: FactsSource::Typed {
-                id: "os126-observe-v1".into(),
+                id: "os126-port-v2".into(),
             },
-            functions: vec![FnFact {
-                symbol: OBSERVE.into(),
-                completion: None,
-                form: FnForm::Pure {
-                    params: vec![LaneKind::I32; 2],
-                    ret: LaneKind::I32,
-                },
-                error_model: None,
-                semantic_ref: None,
-                resource: Some(sig),
-            }],
+            functions: IMPORTS
+                .into_iter()
+                .map(|name| FnFact {
+                    symbol: name.into(),
+                    completion: None,
+                    form: FnForm::Pure {
+                        params: vec![LaneKind::I32; 2],
+                        ret: LaneKind::I32,
+                    },
+                    error_model: None,
+                    semantic_ref: None,
+                    resource: Some(sig.clone()),
+                })
+                .collect(),
             // In this ABI Pure denotes a total return without a status/out pair.
             effects: vec!["checked".into()],
             capabilities: caps.clone(),
         },
-        declarations: vec![ManualDecl {
-            source_name: OBSERVE.into(),
-            symbol: OBSERVE.into(),
-            context_symbol: None,
-        }],
+        declarations: IMPORTS
+            .into_iter()
+            .map(|name| ManualDecl {
+                source_name: name.into(),
+                symbol: name.into(),
+                context_symbol: None,
+            })
+            .collect(),
     };
     let authority = HostAuthority {
         review_id: manifest.review_id.clone(),
@@ -80,22 +89,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         physical_table_digest: manifest.physical_table_digest.clone(),
         target: manifest.target.clone(),
         capabilities: caps.iter().cloned().collect(),
-        available_symbols: [OBSERVE.into()].into_iter().collect(),
+        available_symbols: IMPORTS.into_iter().map(String::from).collect(),
         binding_generation: 1,
     };
     let foreign = manifest.admit(&authority)?;
-    let source = fs::read_to_string(here.join("choose.at"))?;
-    let mut query = ace_source_query::SourceQuerySession::new("esp32", "choose");
+    let mut source = fs::read_to_string(here.join("choose.at"))?;
+    source.push('\n');
+    source.push_str(&fs::read_to_string(here.join("../../../core/kernel.at"))?);
+    fs::write(out.join("combined.at"), &source)?;
+    let mut query = ace_source_query::SourceQuerySession::new("esp32", "combined");
     query.set_foreign(Some(foreign.clone()));
     let product = ace_source_query::compile_text_record_product(
         &source,
-        "choose.at",
+        "combined.at",
         &caps,
         "esp32",
-        "choose",
+        "combined",
         &mut query,
     )
-    .map_err(|diagnostics| format!("choose.at: {diagnostics:?}"))?;
+    .map_err(|diagnostics| format!("combined.at: {diagnostics:?}"))?;
     let view = ace_a2x_core::SemanticView::from_checked(&product.compiled.checked)
         .map_err(|e| format!("HIR: {e:?}"))?;
     let fileset =

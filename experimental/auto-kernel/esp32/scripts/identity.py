@@ -25,7 +25,7 @@ def rom():
 
 
 def inputs():
-    src = {str(f.relative_to(ROOT)): digest(f) for folder in ("baseline", "port", "scripts")
+    src = {str(f.relative_to(ROOT)): digest(f) for folder in ("baseline", "port", "scripts", "host", "../core")
            for f in (ROOT / folder).rglob("*") if f.is_file() and "__pycache__" not in f.parts}
     tools = {}
     for exe in ("xtensa-esp32s3-elf-gcc", "qemu-system-xtensa", "gcc", "esptool.py"):
@@ -47,11 +47,13 @@ def artifacts(out):
     for rel, expected in receipt["outputs_sha256"].items():
         require(digest(gen / rel) == expected, f"changed a2c output {rel}")
     require(digest(gen / "manifest.json") == receipt["manifest_sha256"], "changed a2c manifest")
+    require(digest(gen / "combined.at") == receipt["combined_sha256"], "wrong Auto source")
+    require(digest(gen / "Cargo.lock") == receipt["lock_sha256"], "wrong generator dependencies")
     paths = [gen / "receipt.json", out / "baseline/flash.bin", out / "baseline/sdkconfig"]
     paths += [out / "baseline/build" / f for f in ("config/sdkconfig.json", "project_description.json",
               "flash_args", "os126_freertos.elf", "os126_freertos.bin", "os126_freertos.map",
               "bootloader/bootloader.bin", "partition_table/partition-table.bin")]
-    paths += [out / "port" / f for f in OBJECTS + ["injected.a", "injected.o", "windowed.o", "masked.o", "host", "wrong_return", "own.bin", "masked.bin"]]
+    paths += [out / "port" / f for f in OBJECTS + ["replay", "bad_dispatch", "injected.a", "injected.o", "windowed.o", "masked.o", "host", "wrong_return", "own.bin", "masked.bin"]]
     paths += [out / "port" / f"{name}.{ext}" for name in ("own", "forbidden", "masked")
               for ext in ("elf", "map", "dis", "readelf")]
     return {str(p.relative_to(out)): digest(p) for p in paths}

@@ -64,7 +64,7 @@ for name in ("a2x-c", "a2x-core", "foreign-contract", "source-query"):
 cargo.write_text(manifest, encoding="utf-8")
 compiler_lock = lang / "Cargo.lock"
 (out / "Cargo.lock").write_bytes(compiler_lock.read_bytes())
-sources = ("choose.at", "emit.rs", "observe.h", "../observe.c", "prepare.py")
+sources = ("choose.at", "../../../core/kernel.at", "emit.rs", "observe.h", "../observe.c", "prepare.py")
 receipt = {
     "auto_lang_root": str(lang),
     "auto_lang_lock_sha256": digest(compiler_lock),
@@ -89,7 +89,10 @@ if (fileset["recipe"] != "ac-a2c/hir-foreign-scalar-import-v1"
         or len(fileset["files"]) != len(expected)
         or outputs != {f["path"]: f["sha256"] for f in fileset["files"]}):
     raise SystemExit("unexpected a2c recipe or output bytes")
+if receipt["inputs_sha256"] != {name: digest(here / name) for name in sources}:
+    raise SystemExit("generator inputs changed during preparation")
 receipt.update({
+    "combined_sha256": digest(out / "combined.at"),
     "build_ns": built - start,
     "emit_ns": emitted - built,
     "generator_sha256": digest(exe),

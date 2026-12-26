@@ -1,0 +1,124 @@
+// Serialized CPU0 kernel. The port supplies word storage, never a scheduling
+// decision. Slots 0..5 = tick, idle, depth, head, two FIFO words.
+// Two static TCBs indexed by id (1 or 2): 6+id state, 9+id deadline,
+// 12+id result, 15+id wake count. States: 0 ready, 1 receive, 2 timer.
+fn cell(slot int) int { return port_load(slot, 0) }
+
+fn reset(now int) int {
+    if now < 0 { return -4 }
+    if now > 65535 { return -4 }
+    let clock = port_store(0, now)
+    let power = port_store(1, 0)
+    let size = port_store(2, 0)
+    let head = port_store(3, 0)
+    let low = port_store(7, 0)
+    let high = port_store(8, 0)
+    let low_result = port_store(13, -1)
+    let high_result = port_store(14, -1)
+    let low_wakes = port_store(16, 0)
+    return port_store(17, 0)
+}
+
+fn priority(id int) int {
+    if cell(6 + id) == 0 { return id * 2 }
+    return -1
+}
+
+fn dispatch() int { return choose(priority(1), priority(2)) }
+fn depth() int { return cell(2) }
+fn asleep() int { return cell(1) }
+
+fn result(id int) int {
+    if id < 1 { return -4 }
+    if id > 2 { return -4 }
+    return cell(12 + id)
+}
+
+fn wakes(id int) int {
+    if id < 1 { return -4 }
+    if id > 2 { return -4 }
+    return cell(15 + id)
+}
+
+fn idle() int {
+    if dispatch() < 0 { return port_store(1, 1) }
+    return port_store(1, 0)
+}
+
+fn wrap(value int) int {
+    if value > 65535 { return value - 65536 }
+    return value
+}
+
+fn block(id int, ticks int, kind int) int {
+    let deadline = port_store(9 + id, wrap(cell(0) + ticks))
+    let state = port_store(6 + id, kind)
+    return port_store(12 + id, -2)
+}
+
+fn wake(id int, value int) int {
+    let ready = port_store(6 + id, 0)
+    let next = port_store(12 + id, value)
+    let count = port_store(15 + id, wrap(wakes(id) + 1))
+    return port_store(1, 0)
+}
+
+// A single increment per delivery means equality is sufficient at rollover.
+// An earlier message sets ready, so the same deadline cannot wake twice.
+fn expire(id int, now int) int {
+    if cell(6 + id) == 0 { return 0 }
+    if cell(9 + id) == now { return wake(id, -3) }
+    return 0
+}
+
+fn tick() int {
+    let now = port_store(0, wrap(cell(0) + 1))
+    let first = expire(2, now)
+    let second = expire(1, now)
+    return now
+}
+
+fn sleep(id int, ticks int) int {
+    if id < 1 { return -4 }
+    if id > 2 { return -4 }
+    if ticks < 1 { return -4 }
+    if ticks > 32767 { return -4 }
+    if cell(6 + id) != 0 { return -4 }
+    return block(id, ticks, 2)
+}
+
+// One fixed i32 per message. Nonnegative payloads keep result codes distinct.
+fn wait(id int, ticks int) int {
+    if id < 1 { return -4 }
+    if id > 2 { return -4 }
+    if ticks < 0 { return -4 }
+    if ticks > 32767 { return -4 }
+    if cell(6 + id) != 0 { return -4 }
+    if depth() > 0 {
+        let head = cell(3)
+        let payload = cell(4 + head)
+        let advance = port_store(3, 1 - head)
+        let pop = port_store(2, depth() - 1)
+        return port_store(12 + id, payload)
+    }
+    if ticks == 0 { return port_store(12 + id, -1) }
+    return block(id, ticks, 1)
+}
+
+fn tail() int {
+    if depth() == 0 { return cell(3) }
+    return 1 - cell(3)
+}
+
+fn send(value int, level int) int {
+    if value < 0 { return -4 }
+    if level != 0 {
+        if level != 2 { return -4 }
+    }
+    if cell(8) == 1 { return wake(2, value) }
+    if cell(7) == 1 { return wake(1, value) }
+    if depth() == 2 { return -1 }
+    let push = port_store(4 + tail(), value)
+    let size = port_store(2, depth() + 1)
+    return 0
+}

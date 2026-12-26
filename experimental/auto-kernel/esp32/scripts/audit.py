@@ -55,6 +55,9 @@ def closure(port, name):
         expected = set("""os126_start os126_boot os126_schedule os126_vectors os126_timer_irq
             os126_elf_hash irq_count bss_start bss_end stack_top task1 task2 trace ready
             fn_choose fn_main port_observe observations last_id last_priority checks
+            slots port_load port_store port_fault a2x_add a2x_sub a2x_mul
+            fn_asleep fn_block fn_cell fn_depth fn_dispatch fn_expire fn_idle fn_priority
+            fn_reset fn_result fn_send fn_sleep fn_tail fn_tick fn_wait fn_wake fn_wakes fn_wrap
             put uart timer_probe hex$0""".split())
         require(set(symbols) == expected, f"unexpected symbols {sorted(set(symbols) ^ expected)}")
         addresses = {k: s["st_value"] for k, s in symbols.items()}

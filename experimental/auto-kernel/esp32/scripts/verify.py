@@ -9,6 +9,7 @@ import sys
 import time
 
 import audit
+import replay
 from identity import check, digest, require, rom
 
 
@@ -106,6 +107,7 @@ def main():
         "B-config": lambda: audit.control(out),
         "H-i32": lambda: host(port),
         "N-return": lambda: host(port, negative=True),
+        **replay.tests(port),
         "L-closure": lambda: audit.closure(port, "own"),
         "N-archive": lambda: audit.reject(lambda: audit.closure(port, "forbidden"),
                                          "unexpected symbols ['vTaskStartScheduler']"),
