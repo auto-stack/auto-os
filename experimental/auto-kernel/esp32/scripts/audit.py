@@ -58,7 +58,11 @@ def closure(port, name):
             slots port_load port_store port_fault a2x_add a2x_sub a2x_mul
             fn_asleep fn_block fn_cell fn_depth fn_dispatch fn_expire fn_idle fn_priority
             fn_reset fn_result fn_send fn_sleep fn_tail fn_tick fn_wait fn_wake fn_wakes fn_wrap
-            put uart timer_probe hex$0""".split())
+            put uart uart_hex fail timer_arm hex$0 irq_stack_bottom irq_stack_top
+            os126_launch os126_restore os126_rfi os126_run os126_on_timer
+            low_task low_spin low_spin_begin low_spin_end low_spin_resume
+            high_task high_spin high_spin_begin high_spin_end high_spin_resume
+            guards checked dispatch_frame print_sample resumed samples high_ran progress running frames stacks""".split())
         require(set(symbols) == expected, f"unexpected symbols {sorted(set(symbols) ^ expected)}")
         addresses = {k: s["st_value"] for k, s in symbols.items()}
         require(elf["e_entry"] == addresses["os126_start"], "wrong reset entry")
@@ -68,16 +72,31 @@ def closure(port, name):
 
     link_map = (port / f"{name}.map").read_text()
     loads = re.findall(r"^LOAD (.+)$", link_map, re.M)
-    allowed = ["masked.o" if name == "masked" and o == "boot.o" else o for o in OBJECTS]
+    variants = {"masked": {"boot.o": "masked.o"}, "corrupt": {"switch.o": "corrupt.o"}}
+    allowed = [variants.get(name, {}).get(o, o) for o in OBJECTS]
     require(loads == allowed and ".a(" not in link_map, f"unexpected link inputs {loads}")
     for obj in loads:
         call0(port / obj)
     dis = (port / f"{name}.dis").read_text()
     require(not re.search(r"\b(?:entry|retw|callx?4|callx?8|callx?12)\b", dis), "windowed instruction")
     for caller, callee in [("os126_start", "os126_boot"), ("os126_boot", "os126_schedule"),
+                           ("os126_boot", "os126_run"), ("os126_run", "os126_launch"),
+                           ("os126_timer_irq", "os126_on_timer"), ("os126_on_timer", "fn_tick"),
+                           ("os126_on_timer", "fn_send"), ("os126_on_timer", "dispatch_frame"),
+                           ("dispatch_frame", "fn_dispatch"), ("fn_dispatch", "fn_choose"),
+                           ("low_task", "low_spin"), ("high_task", "high_spin"),
                            ("os126_schedule", "fn_choose"), ("fn_choose", "port_observe")]:
         body = dis.split(f"<{caller}>:\n")[1].split("\n\n")[0]
         require(re.search(rf"\bcall0\s+\w+ <{callee}>", body), f"missing {caller} -> {callee}")
+    for role in ("low", "high"):
+        loop = dis.split(f"<{role}_spin_begin>:\n")[1].split(f"<{role}_spin_end>:\n")[0]
+        require(re.search(r"\bbltu\s+.*<" + role + r"_spin_begin\+", loop)
+                and not re.search(r"\b(?:call\w*|waiti|syscall|break)\b", loop), "not a busy loop")
+    restore = dis.split("<os126_restore>:\n")[1].split("<os126_rfi>:\n")[0]
+    require("wsr.epc2" in restore and "wsr.eps2" in restore and
+            re.search(r"<os126_rfi>:\n\w+:.*\brfi\s+2\b", dis), "bad interrupt return")
+    require(addresses["stacks"] + 2 * 4096 <= addresses["irq_stack_bottom"] and
+            addresses["irq_stack_top"] - addresses["irq_stack_bottom"] == 8192, "stack layout")
     flash = (port / f"{name}.bin").read_bytes()
     require(len(flash) == TARGET["flash_mib"] << 20 and flash[0] == 0xe9, "bad ROM image")
     require(int.from_bytes(flash[4:8], "little") == addresses["os126_start"], "ROM entry")

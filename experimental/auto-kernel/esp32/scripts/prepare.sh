@@ -33,7 +33,8 @@ gcc "${flags[@]}" "${replay[@]}" -o replay
 gcc "${flags[@]}" "${replay[@]}" -DOS126_BAD_DISPATCH -Wl,--wrap=fn_dispatch -o bad_dispatch
 target=(-mabi=call0 -ffreestanding -fno-stack-protector)
 "$x-gcc" "${target[@]}" -c "$p/entry.S" -o entry.o
-for src in "$p/boot.c" "$p/schedule.c" "$p/observe.c" "$g/generated.c"; do
+"$x-gcc" "${target[@]}" -c "$p/spin.S" -o spin.o
+for src in "$p/boot.c" "$p/switch.c" "$p/schedule.c" "$p/observe.c" "$g/generated.c"; do
     "$x-gcc" "${flags[@]}" "${target[@]}" -c "$src" -o "$(basename "$src" .c).o"
 done
 # Real wrong-ABI object, and a statically resolved forbidden dependency.
@@ -42,18 +43,21 @@ echo 'void vTaskStartScheduler(void) {}' | "$x-gcc" "${target[@]}" -x c -c - -o 
 "$x-ar" rcs injected.a injected.o
 "$x-gcc" "${flags[@]}" "${target[@]}" -DOS126_MASK_IRQ -c "$p/boot.c" -o masked.o
 
+"$x-gcc" "${flags[@]}" "${target[@]}" -DOS126_BREAK_FRAME -c "$p/switch.c" -o corrupt.o
+
 link() {
-    local name=$1 boot=$2
-    shift 2
+    local name=$1 boot=$2 switch=$3
+    shift 3
     "$x-gcc" -mabi=call0 -nostdlib -Wl,-Map,"$name.map" -T "$p/boot.ld" \
-        entry.o "$boot" schedule.o observe.o generated.o "$@" -o "$name.elf"
+        entry.o spin.o "$boot" "$switch" schedule.o observe.o generated.o "$@" -o "$name.elf"
     "$x-readelf" -h -l -s -W "$name.elf" >"$name.readelf"
     "$x-objdump" -d "$name.elf" >"$name.dis"
 }
-link own boot.o
-link forbidden boot.o -Wl,-u,vTaskStartScheduler injected.a
-link masked masked.o
-for name in own masked; do
+link own boot.o switch.o
+link forbidden boot.o switch.o -Wl,-u,vTaskStartScheduler injected.a
+link masked masked.o switch.o
+link corrupt boot.o corrupt.o
+for name in own masked corrupt; do
     esptool.py --chip esp32s3 elf2image --elf-sha256-offset 0x20 --flash_size 8MB \
         --flash_mode dio --flash_freq 40m --pad-to-size 8MB -o "$name.bin" "$name.elf"
 done

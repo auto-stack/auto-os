@@ -21,6 +21,10 @@ SECTIONS {
         bss_start = .;
         *(.bss .bss.* .sbss .sbss.* COMMON)
         . = ALIGN(4);
+        . = ALIGN(16);
+        irq_stack_bottom = .;
+        . += 8192;
+        irq_stack_top = .;
         bss_end = .;
     } >dram
     stack_top = ORIGIN(dram) + LENGTH(dram);

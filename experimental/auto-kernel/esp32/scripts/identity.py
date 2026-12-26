@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = json.loads((ROOT / "baseline/target.json").read_bytes())
-OBJECTS = ["entry.o", "boot.o", "schedule.o", "observe.o", "generated.o"]
+OBJECTS = ["entry.o", "spin.o", "boot.o", "switch.o", "schedule.o", "observe.o", "generated.o"]
 
 
 def digest(path):
@@ -53,8 +53,9 @@ def artifacts(out):
     paths += [out / "baseline/build" / f for f in ("config/sdkconfig.json", "project_description.json",
               "flash_args", "os126_freertos.elf", "os126_freertos.bin", "os126_freertos.map",
               "bootloader/bootloader.bin", "partition_table/partition-table.bin")]
-    paths += [out / "port" / f for f in OBJECTS + ["replay", "bad_dispatch", "injected.a", "injected.o", "windowed.o", "masked.o", "host", "wrong_return", "own.bin", "masked.bin"]]
-    paths += [out / "port" / f"{name}.{ext}" for name in ("own", "forbidden", "masked")
+    paths += [out / "port" / f for f in OBJECTS + ["replay", "bad_dispatch", "injected.a", "injected.o", "windowed.o", "masked.o",
+             "corrupt.o", "host", "wrong_return", "own.bin", "masked.bin", "corrupt.bin"]]
+    paths += [out / "port" / f"{name}.{ext}" for name in ("own", "forbidden", "masked", "corrupt")
               for ext in ("elf", "map", "dis", "readelf")]
     return {str(p.relative_to(out)): digest(p) for p in paths}
 

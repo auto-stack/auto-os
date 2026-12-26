@@ -33,30 +33,88 @@ os126_start:
     call0 os126_boot
     j .Lhalt
 
-/* Leaf ISR. No C calls, no register windows, SAR/loop registers untouched.
- * Confirm TG0/T0 status, acknowledge at the peripheral, count, return. */
+/* call0 frames live on each task's own stack. Preserve the interrupted
+ * PS (EPS2), including its interrupt mask, and resume at the exact EPC2. */
+.macro save_sr reg, offset
+    rsr a0, \reg
+    s32i a0, a1, \offset
+.endm
+.macro restore_sr reg, offset
+    l32i a0, a1, \offset
+    wsr a0, \reg
+.endm
+
 .align 4
 .global os126_timer_irq
 .type os126_timer_irq,@function
 os126_timer_irq:
-    addi a1, a1, -16
-    s32i a2, a1, 0
-    s32i a3, a1, 4
-    movi a2, 0x6001f000
-    memw
-    l32i a3, a2, 0x78
-    bbci a3, 0, .Lunexpected
-    movi a3, 1
-    s32i a3, a2, 0x7c
-    memw
-    movi a2, irq_count
-    l32i a3, a2, 0
-    addi a3, a3, 1
-    s32i a3, a2, 0
-    memw
-    l32i a2, a1, 0
-    l32i a3, a1, 4
-    addi a1, a1, 16
+    addi a1, a1, -128
+    s32i a0, a1, 0
+    movi a0, 128
+    add a0, a1, a0
+    s32i a0, a1, 4
+    .irp n,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+    s32i a\n, a1, (4 * \n)
+    .endr
+    save_sr epc2,64
+    save_sr eps2,68
+    save_sr sar,72
+    save_sr lbeg,76
+    save_sr lend,80
+    save_sr lcount,84
+    save_sr scompare1,88
+    save_sr br,92
+    save_sr acclo,96
+    save_sr acchi,100
+    save_sr m0,104
+    save_sr m1,108
+    save_sr m2,112
+    save_sr m3,116
+    rur.threadptr a0
+    s32i a0, a1, 120
+    mov a2, a1
+    movi a1, irq_stack_top
+    movi a0, 0
+    wsr a0, lcount
+    movi a0, 2
+    wsr a0, ps
+    rsync
+    call0 os126_on_timer
+    j os126_restore
+
+/* Launch a synthesized frame with the very same restore as interrupt exit. */
+.align 4
+.global os126_launch
+.type os126_launch,@function
+os126_launch:
+    movi a0, 2
+    wsr a0, ps
+    rsync
+.global os126_restore
+os126_restore:
+    mov a1, a2
+    restore_sr epc2,64
+    restore_sr eps2,68
+    restore_sr sar,72
+    restore_sr lbeg,76
+    restore_sr lend,80
+    restore_sr lcount,84
+    restore_sr scompare1,88
+    restore_sr br,92
+    restore_sr acclo,96
+    restore_sr acchi,100
+    restore_sr m0,104
+    restore_sr m1,108
+    restore_sr m2,112
+    restore_sr m3,116
+    l32i a0, a1, 120
+    wur.threadptr a0
+    .irp n,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+    l32i a\n, a1, (4 * \n)
+    .endr
+    l32i a0, a1, 0
+    l32i a1, a1, 4
+    rsync
+.global os126_rfi
+os126_rfi:
     rfi 2
-.Lunexpected:
-    j .Lhalt
