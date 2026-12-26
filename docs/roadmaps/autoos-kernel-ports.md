@@ -7,7 +7,7 @@
 | 阶段 | 交付范围 | 启动条件 | 状态 |
 |---|---|---|---|
 | [K-01](#k-01) | StarryOS x86_64 QEMU，Auto 原生程序和 AutoUI Counter | 使用已冻结的 Linux 应用与上游 QEMU 配置 | [PLAN-125](../plans/archive/125-starryos-x86-64-native-counter.md) 已通过 · [报告](../reports/plan-125.md) · [复审](../reviews/plan-125.md) |
-| [K-02](#k-02) | zCore 独立内核，复用首期应用与对照 | K-01 已通过，[可复跑用例](../../experiments/starryos/README.md)已交付 | 下一项，待立项 |
+| [K-02](#k-02) | zCore 独立内核，复用首期应用与对照 | K-01 已通过，[可复跑用例](../../experiments/starryos/README.md)已交付 | [PLAN-127](../plans/127-zcore-x86-64-native-counter.md) 已登记 |
 | [K-03](#k-03) | AutoOS 桌面、应用与本地服务 | 对应内核通过应用验收，先在 StarryOS 上开展 | 候选 |
 | [K-04](#k-04) | Aunix 系统启动、登录与恢复 | StarryOS 完成 K-03，发行仓锁定系统输入 | 候选 |
 | [K-05](#k-05) | ARM64 虚拟机与目标设备 | StarryOS 的 x86_64 用例稳定，具备同架构 Linux 对照 | 候选 |
@@ -28,7 +28,9 @@ AutoOS 负责装配与验证。用同一份 x86_64 `hello-ac.elf` 在 Aunix 和 
 
 ## K-02 · 在 zCore 上复测相同工作负载
 
-优先保持 x86_64、ELF 摘要和交互步骤不变，使用 [zCore 的 Linux 兼容模式](https://github.com/rcore-os/zCore/blob/master/README-arch.md)独立引导来宾。先复验原生程序，再逐项检查 Unix 域流式套接字、对端 UID、非阻塞文件锁竞争、共享映射及图形所需的文件描述符传递。对每个差异保留 Linux 对照、最小复现、责任仓和回归用例。
+[PLAN-127](../plans/127-zcore-x86-64-native-counter.md) 固定 x86_64、ELF 摘要和交互步骤，使用 [zCore 的 Linux 兼容模式](https://github.com/rcore-os/zCore/blob/master/README-arch.md)独立引导来宾。先复验原生程序，再逐项检查 Unix 域流式套接字、对端 UID、非阻塞文件锁竞争、共享映射及图形所需的文件描述符传递。对每个差异保留 Linux 对照、最小复现、责任仓和回归用例。
+
+上游 x86_64 裸机路径使用 Make、rboot 和 SFS。先用原版内核定位固定地址 ELF、动态装载和系统调用差异，再分别核验 framebuffer、输入与合成器。使用原包和来宾内的窗口，保留上游与适配版的分项证据。
 
 **退出条件**为独立内核通过与 K-01 相同的应用测试。仅在宿主 LibOS 成功、关闭身份检查或改用另一种传输的实验均单独记录。若缺少必要的内核接口或显示驱动，登记阻断并安排修复，保持对应项未通过。
 

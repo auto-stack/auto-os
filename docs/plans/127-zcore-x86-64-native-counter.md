@@ -1,41 +1,115 @@
 ---
+roadmap_id: K-02
 plan_id: PLAN-127
-status: drafting               # drafting → executing → execution_done → reviewed → archived
+status: drafting
 feature_name: zcore-x86-64-native-counter
-author: []
+author: [Codex]
 created_at: 2026-12-26
 updated_at: 2026-12-26
-
-# /auto-plan:review 结束时填写：
+plan_revision: 1
+lead_repo: auto-os
+depends_on: [PLAN-125]
 supersedes_spec_components: []
 new_spec_components: []
-touched_goals: []             # 引用 docs/specs/goals.md 的 GOAL-NNN
-
-affects: []                   # 受影响的 specs 路径，如 [auto-lang/vm]
+touched_goals: []
+affects: [auto-os/release]
 current_step: 0
-total_steps: 0
+total_steps: 9
 ---
 
-# [PLAN-127] zcore-x86-64-native-counter
+# [PLAN-127] zCore 独立内核 · x86_64 QEMU 上的 Auto 原生程序与 AutoUI Counter
 
-## 变更摘要
+## 0. 变更摘要
 
-## 目标
+复用 [PLAN-125](archive/125-starryos-x86-64-native-counter.md) 的制品和验收条件。用 OVMF 和 rboot 在 QEMU 内引导 zCore 的 Linux 兼容模式，按实际来宾行为分别报告原生 ELF、独立窗口、RQ 窗口的结果。对缺失能力先做最小复现，再用可回退的实验补丁验证。
 
-## 架构方案
+## 1. 目标
 
-## 需求分析与背景调查
-（从 docs/specs/overview.md 与相关 module spec 取材）
+- 从独立内核执行同一份直接 AC ELF，与 Aunix 的两条输出流和退出码逐字节核对。
+- 以冻结安装入口启动同一个 A2R Counter，两种模式均点击、重绘、关闭、重开，并验证 RQHost 生命周期和断连。
+- 分别保存上游原版和本地适配版结果。LibOS、Zircon 演示、换包、宿主代绘、关掉校验或仅看启动标记不能签收。
 
-## 详细设计
+## 2. 架构方案
 
-## 测试设计
+x86_64 QEMU → OVMF → rboot → zCore ELF（linux、baremetal-test）→ SFS initramfs → ROOTPROC。先用单程序盘直启，再用最小监督程序分离 stdout、stderr、退出码和进程。每轮记录运行编号、原版 SHA、补丁摘要、工具链、EFI、内核、磁盘、载荷、QEMU argv、串口和 debugcon。图形盘另带 GNU 动态库、合成器及其运行依赖。宿主只经 QMP 输入和读取来宾显示，不透传 Wayland 或 X11。
 
-## 验收标准
+## 3. 技术栈
 
-## 执行步骤
-（原子任务：精确文件路径 + 确切操作 + 验证命令；每步完成后追加 [✅ 已完成] 一行证据）
+Rust nightly-2026-09-01、rust-src、x86_64-unknown-uefi、GNU Make、GCC、SFS、QEMU x86_64 q35、串口、QMP、Python/Pillow。优先使用上游 SMP=1 的独立测试配置。裸机镜像构建与来宾就绪、逐项自动验证分开计时。日常检查走开发配置，无隐式编译，每个新增测试连同准备和清理不超过 10 秒。
 
-## 复审记录
+## 4. 需求分析与背景调查
 
-## 待澄清事项
+依据 [设计 06 §1.1](../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports)、[K-02](../roadmaps/autoos-kernel-ports.md#k-02)、[Linux 应用启动合同](../specs/release/linux-app-launch.md) 和 [K-01 实测](../reports/plan-125.md)。用户 2026-12-26 确认登记后立即执行并尽可能跑通三项。本仓负责装配、探针、复现、独立内核实验补丁及结论。只在隔离副本验证上游差异，不改公共接口、产品包、第三方远端或组合 pin。仅本阶段验证，不含完整桌面、安装、移植其他 ISA 或发布。K-01 的单次合入豁免不沿用。
+
+- 已核实 [zCore master 8de51f4](https://github.com/rcore-os/zCore/tree/8de51f4ee053bcaaf435897febf648bcb4d45479)、[rboot bf91bac](https://github.com/rcore-os/rboot/tree/bf91bac237c76ecb1fa766090f893dbaf15f73a3)。[裸机入口](https://github.com/rcore-os/zCore/blob/8de51f4ee053bcaaf435897febf648bcb4d45479/zCore/Makefile#L374-L389)经 SFS 和 ROOTPROC 启动，[上游 CI](https://github.com/rcore-os/zCore/actions/runs/34034666655) 只能作平台参考。
+- [Linux 装载器](https://github.com/rcore-os/zCore/blob/8de51f4ee053bcaaf435897febf648bcb4d45479/linux-object/src/loader/mod.rs)和 VMAR 的地址计算需用固定地址 ET_EXEC 实测。原生程序含绝对调用，必须核实实际执行及输出，另测故障进程不能充当正常退出。
+- [套接字](https://github.com/rcore-os/zCore/blob/8de51f4ee053bcaaf435897febf648bcb4d45479/linux-syscall/src/net.rs#L39-L65)的 Unix 流路径缺失。[系统调用分派](https://github.com/rcore-os/zCore/blob/8de51f4ee053bcaaf435897febf648bcb4d45479/linux-syscall/src/lib.rs)包含返回常量的身份与 sendmsg 调用。[锁](https://github.com/rcore-os/zCore/blob/8de51f4ee053bcaaf435897febf648bcb4d45479/linux-syscall/src/file/fd.rs#L126-L143)及[文件映射](https://github.com/rcore-os/zCore/blob/8de51f4ee053bcaaf435897febf648bcb4d45479/linux-object/src/fs/file.rs#L299-L317)须验证独立打开后的竞争和共享可见性。
+- [设备节点](https://github.com/rcore-os/zCore/blob/8de51f4ee053bcaaf435897febf648bcb4d45479/linux-object/src/fs/mod.rs#L159-L192)按驱动注册 fb0 和 input。需实测分辨率、鼠标与按键事件、DRM 和共享内存。仅有 framebuffer 不足以声称已有 Weston 图形栈。
+
+## 5. 详细设计
+
+1. 复用 [K-01 输入检查](../../experiments/starryos/prepare_inputs.py)、[GNU 库清单](../../experiments/starryos/prepare_gnu.sha256)与 [D06 r05](../reports/plan-109-freeze.json)。七件清单 SHA-256 为 `5cd05abed2978d7981d55e54593fb75aaa3fa51f51ce7a3637673d7a9d85972e`。原生 ELF 为 `11877c66cd142f0a19acb49972f08d88a4d2d585796fabbd8f09d9cce7348bd8`，Counter 为 `407860966ca727a5e95a791f1c5136cb7ec8d110486e49469a03121bde2d9f0f`。Aunix 使用同件的原始对照，若变更输入则重建双端对照。
+2. 实测原版和必要的增量补丁。定位到具体程序头、系统调用或设备。先用最小失败例和正例隔离，再复跑原程序。不修改已签收 ELF。若触及装载地址，回归 ET_EXEC 和 ET_DYN、边界、错误路径与退出信号。
+3. 将每个原始调用做成可单独运行的探针，避免第一个未实现调用终止所有后项。用非零 UID 双进程验证 PID、UID、双向消息、锁与文件映射，另验通过 SCM_RIGHTS 接收的描述符能读写同一对象。修复后再跑 [完整 IPC](../../experiments/starryos/autoos-counter/ipc.c)。
+4. 检查 PT_INTERP、TLS、动态库、线程、进程和信号。以 `ui-desktop` 做两模式预检、破坏副本反例和真实启动，指定冻结的 `AUTO_OS_RQHOST_LAUNCHER`。分别保留应用入口和合成器的失败，不把 IPC 故障推断成已实测的窗口结果。
+5. 优先复用 Weston DRM/pixman。若目标只具备 fbdev，则在来宾内评估软件合成器接 framebuffer 和真实输入，仍须执行原 Wayland 客户端与 RQ 传输。核对启动器、客户端、套接字、自动与显式宿主、映射、回收和可见操作。任何桥接若改变公共语义须先修订计划。
+
+### 规范增量
+
+本期实验验证既有合同，无规范增量。按实测结果更新设计 06 与 K-02。受阻项在[台账](DEBTS.md)记录版本、复现、责任与关闭条件，验收保持未通过。
+
+## 6. 测试设计
+
+下列用例登记时均未执行。基线为 AutoOS `308d5b9`、[PLAN-125 §6](archive/125-starryos-x86-64-native-counter.md#6-测试设计)。WSL 在独立检出准备 rboot、内核和新的 rootfs，避免覆盖既有盘。参考入口如下，实际参数和补丁见 T-01 记录。
+
+```bash
+# zCore 根目录。R 指向核对过的 payload。
+install -Dm755 "$R/hello-ac.elf" rootfs/x86_64/bin/hello-ac.elf
+cargo image --arch x86_64
+make -C zCore build ARCH=x86_64 LINUX=1 TEST=1 SMP=1
+make -C zCore justrun ARCH=x86_64 LINUX=1 TEST=1 SMP=1 BOOT_DISK_READONLY=on CMDLINE='LOG=info:ROOTPROC=/bin/hello-ac.elf'
+# 在图形来宾内。MODE 为 independent 或 rq。先加 --verify-only，再真实启动。
+export AUTO_OS_RQHOST_LAUNCHER="$R/libexec/autoos/tools-checked-av/bin/auto-ui-tool"
+"$R/bin/ui-desktop" --launch-installed counter --render-mode "$MODE" \
+  --packages-root "$R/share/autoos/packages" \
+  --release-manifest "$R/share/autoos/releases/counter.release.json"
+```
+
+| 检查 | 必需观察与反例 | 验收 |
+|---|---|---|
+| V-01 | 校验静态架构、摘要和 UEFI→zCore→SFS 证据，区分 Aunix、StarryOS、LibOS、上游 smoke 与本次。错件启动前拒绝。 | AC-01 |
+| V-02 | 双端 stdout 为 14 字节 `48656c6c6f2c20776f726c64210a`，stderr 空，退出 0。单独收集双流，非零退出、异常、额外字节或仅有引导标记均失败。 | AC-02 |
+| V-03 | 预检成功且不启动，改一字节遭拒。非零身份、真实对端、双向 UDS、传 fd、共享映射、竞争被拒与释放重取均通过。 | AC-03 |
+| V-04 | 独立窗 0→1→2→Reset 0，正常关窗，重开为 0，无宿主接管。保存逐步截图、点击与新 PID。 | AC-04 |
+| V-05 | 自动 RQHost 的连接、末窗关闭与真实 wait，重复 V-04。对本轮显式宿主确认首帧后 SIGTERM，客户端 HostLost 并退出，无回退或残留。 | AC-04 |
+| V-06 | 从新副本至少两次冷启，复验 V-02～05；移除中断图、换运行编号、伪装 StarryOS、缺 PID/锁/套接字、只留上游成功标记均拒绝。 | AC-05 |
+
+## 7. 验收标准
+
+- AC-01　可从锁定输入重建并独立引导 x86_64 zCore，能拒绝错件。
+- AC-02　同份原生程序在 Aunix 与 zCore 通过 V-02。
+- AC-03　依赖可追溯，真实安装校验与通信通过 V-03。
+- AC-04　同一 Counter 在两端两模式都通过 V-04、V-05，具有实际图像和回收证据。
+- AC-05　V-06 通过，报告区分原版、适配版、失败、阻断和未验。任一必验缺失均不关闭 K-02。
+
+## 8. 执行步骤
+
+主检出维护计划。实施在 `D:/autostack/.wt/os-127/auto-os` 的 `plan-127-dev` 分支，Linux 构建独立副本。证据保存在 `D:/autostack/plan-artifacts/plan-127/`，大镜像和构建缓存使用 WSL 本地目录。
+
+- [ ] T-01 work · 核验输入及上游，新增 `experiments/zcore/README.md`、制备和启动入口，独立引导与对照，V-01 / AC-01。
+- [ ] T-02 work · 接 T-01，原生程序、双流监督与退出反例，必要时在 `experiments/zcore/patches/` 保存最小装载修复，V-02 / AC-02。
+- [ ] T-03 work · 接 T-01，新增 `experiments/zcore/probes/`，独立复现 IPC、进程和设备问题，逐项核对返回与实际效果，V-03 / AC-03。
+- [ ] T-04 work · 接 T-01、T-03，GNU 依赖、动态加载、两模式预检、真实通信及必要的内核适配，V-03 / AC-03。
+- [ ] T-05 work · 接 T-04，来宾合成与输入、安装态独立窗、真实 QMP 交互，V-04 / AC-04。
+- [ ] T-06 work · 接 T-05，验证自动和显式 RQHost、断连与回收，V-05 / AC-04。
+- [ ] T-07 work · 接 T-02～06，新增证据检查、两轮冷启、反例和 `docs/reports/plan-127.md`，V-06 / AC-05。阶段结果随时补记。
+- [ ] T-08 review · 接 T-07，独立复核同一提交、两端原始记录和反例，V-01～06 / AC-01～05。
+- [ ] T-09 merge · 接终审通过，执行子模块健康检查、合入回归、路线与归档核验。
+
+## 9. 复审记录
+
+- 2026-12-26 · `stage: new` · PLAN-127 r1 · `outcome: pass` · `next: work`。按设计 06 §1.1 和 K-02 登记，沿用 PLAN-125 的验收。用户已授权登记后立即执行。0/9，未运行来宾。
+
+## 10. 待澄清事项
+
+当前无待定产品决策。平台缺口由 AutoOS 装配负责人逐项实测，超出独立内核实验范围的协议修改或外仓发布另行决策。
