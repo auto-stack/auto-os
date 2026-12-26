@@ -483,6 +483,18 @@
       ],
       "status": "active",
       "added": "2026-12-26"
+    },
+    {
+      "id": "acs-studio",
+      "repo": "apps/auto-acs-studio",
+      "kind": "repo",
+      "launch": "ace",
+      "ports": [
+        17860,
+        17861
+      ],
+      "status": "active",
+      "added": "2026-12-26"
     }
   ]
 }

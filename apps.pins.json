@@ -9,6 +9,14 @@
   ],
   "submodules": [
     {
+      "name": "auto-acs-studio",
+      "id": "acs-studio",
+      "path": "apps/auto-acs-studio",
+      "repo": "apps/auto-acs-studio",
+      "url": "https://github.com/auto-stack/auto-acs-studio.git",
+      "commit": "adf35b22e88e0c089993e149921f29b6f27fe146"
+    },
+    {
       "name": "auto-blog",
       "id": "023-realworld",
       "path": "apps/auto-blog",
@@ -22,7 +30,7 @@
       "path": "apps/auto-calc",
       "repo": "apps/auto-calc",
       "url": "https://github.com/auto-stack/auto-calc.git",
-      "commit": "685888623f6721e027df6488ec6780a00975ab97"
+      "commit": "98f1233fdb3189649874d3346c0f48b169c984d7"
     },
     {
       "name": "auto-calendar",
@@ -70,7 +78,7 @@
       "path": "apps/auto-explorer",
       "repo": "apps/auto-explorer",
       "url": "https://github.com/auto-stack/auto-explorer.git",
-      "commit": "0afd1d5b93d35a4d8c59ec5e8194425cd3862d15"
+      "commit": "62ed98b4bc3c1dc77f07e3e035a67127299104ac"
     },
     {
       "name": "auto-get",
@@ -78,7 +86,7 @@
       "path": "apps/auto-get",
       "repo": "apps/auto-get",
       "url": "https://github.com/auto-stack/auto-get.git",
-      "commit": "d601ef964c70407a20e61c1855ff72984919a3d3"
+      "commit": "0b49579e97f08d701b1271f3b40519bd17c5209c"
     },
     {
       "name": "auto-launcher",
@@ -86,7 +94,7 @@
       "path": "apps/auto-launcher",
       "repo": "apps/auto-launcher",
       "url": "https://github.com/auto-stack/auto-launcher.git",
-      "commit": "49a4b79d847885bd7c4c06eb3012de47d827e548"
+      "commit": "0d445a27d76a470e8c98588b3db1ad29e5eb4d9c"
     },
     {
       "name": "auto-minesweeper",
@@ -126,7 +134,7 @@
       "path": "apps/auto-os-config",
       "repo": "apps/auto-os-config/auto",
       "url": "https://github.com/auto-stack/auto-os-config.git",
-      "commit": "0b9445f599cac54754c3c8ccd09300ccac1472b9"
+      "commit": "b319f167fe962a2cb63fc6c7991ec1e4a4743fd9"
     },
     {
       "name": "auto-paint",

@@ -134,6 +134,7 @@ Rust 的原生编译路径。应用可按接入方式以子树嵌入或通过 Re
 | 图表工坊 | [auto-charts](https://github.com/auto-stack/auto-charts) | `apps/auto-charts` | 17850 |
 | AutoScape 浏览器 | [auto-scape](https://github.com/auto-stack/auto-scape) | `apps/auto-scape` | — |
 | 快查 | [auto-lookup](https://github.com/auto-stack/auto-lookup) | `../auto-lookup` | 17856 / 17857 |
+| ACS Studio | [auto-acs-studio](https://github.com/auto-stack/auto-acs-studio) | `apps/auto-acs-studio` | 17858 / 17859 |
 
 ### AutoTodo 工作项工作台
 

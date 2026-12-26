@@ -1,0 +1,129 @@
+{
+  "schema": "acs.rc-freeze/1",
+  "release_version": "0.6.0-rc1",
+  "plan_id": "PLAN-116",
+  "roadmap_id": "ACS-RC",
+  "frozen_at": "2026-12-26",
+  "app": {
+    "id": "acs-studio",
+    "pac_name": "acs-studio",
+    "pac_title": "ACS Studio",
+    "repo_path": "apps/auto-acs-studio",
+    "remote_url": "https://github.com/auto-stack/auto-acs-studio.git",
+    "kind": "repo",
+    "launch": "ace",
+    "ports": [17858, 17859],
+    "daemon": null,
+    "render_modes": ["independent", "rq"]
+  },
+  "repositories": {
+    "auto-acs-studio": {
+      "branch": "main",
+      "commit": "adf35b22e88e0c089993e149921f29b6f27fe146",
+      "plans_archived": ["PLAN-001", "PLAN-002", "PLAN-003", "PLAN-004"]
+    },
+    "auto-os-config": {
+      "branch": "main",
+      "commit": "b319f167fe962a2cb63fc6c7991ec1e4a4743fd9",
+      "plans_archived": ["auto-os/PLAN-115"]
+    },
+    "auto-launcher": {
+      "branch": "main",
+      "commit": "0d445a27d76a470e8c98588b3db1ad29e5eb4d9c",
+      "plans_archived": ["auto-os/PLAN-115"]
+    },
+    "auto-lang": {
+      "branch": "master",
+      "commit": "54839e8d9af03ca496ff109d856edf5dbe7ed819",
+      "plan_1465_commit": "d23ececfd3",
+      "plans_archived": ["PLAN-1465"]
+    },
+    "auto-get": {
+      "branch": "main",
+      "commit": "0b49579e97f08d701b1271f3b40519bd17c5209c"
+    },
+    "auto-lookup": {
+      "branch": "main",
+      "commit": "536787cb1b5a82cd1d801b20361c61be415e33be"
+    },
+    "auto-os-distro": {
+      "branch": "main",
+      "base_commit": "936e5b7b3d06ae8a3b53a287fc6b273a8e1b9a77",
+      "commit": "399564aa8991faee58d6c8735eb364ad5fb96597",
+      "manifest_path": "software/acs-studio-v06.json"
+    }
+  },
+  "brick_locks": [
+    {
+      "dep_name": "downloadsfp",
+      "package_name": "fpack",
+      "namespace": "downloads",
+      "version": "0.1.0",
+      "source_repo": "auto-stack/auto-get",
+      "source_commit": "0b49579",
+      "exports": ["FpDownloadButton", "FpDownloadProgress", "FpDownloadList"]
+    },
+    {
+      "dep_name": "lookupfp",
+      "package_name": "fpack",
+      "namespace": "lookup",
+      "version": "0.1.0",
+      "source_repo": "auto-stack/auto-lookup",
+      "source_commit": "536787c",
+      "exports": ["FpLookupPanel"]
+    }
+  ],
+  "catalog": {
+    "version": "0.6.0-rc1",
+    "data_class": "fixture",
+    "promotion_note": "Retains fixture data_class during Spark ARM64 RC pre-M13 until Windows AMD64, Aunix Linux AMD64, and KVM ARM64 live evidence promotes release-input to data_class=release.",
+    "input_path": "scripts/tests/fixtures/acs/v0.6.0-rc1/release-input.json",
+    "input_sha256": "01044ec40415892d0b4dc5d44ec15bbba86b10688992b226efec08f92d5a809c",
+    "public_path": "release/acs/v0.6.0-rc1/acs-catalog.public.json",
+    "public_file_sha256": "8f6974d912d53be608380566a7707df0ae1610b3a89c78a7c5ba5efab7d13b17",
+    "public_content_sha256": "5428ba50fa9d952370713622260c7318b24e0a8cbbb39361296499c3a8882373",
+    "internal_path": "release/acs/v0.6.0-rc1/acs-catalog.internal.json",
+    "internal_file_sha256": "7db095d832a7dac8fee8018015eeeb4a25648dfc34a167a82bcd6f8d98c32b60",
+    "capabilities_count": 11,
+    "records_count": 17,
+    "previous_version": {
+      "version": "0.5.0",
+      "public_path": "scripts/tests/fixtures/acs/snapshots/v0.5.0/acs-catalog.public.json",
+      "public_file_sha256": "6a649b4cfcd7be38dfd5c130a795e5984ccfe0cd52c66f6b6b0f7a23ed0c133d"
+    }
+  },
+  "platforms": [
+    {
+      "id": "spark-linux-arm64",
+      "target_os": "linux",
+      "target_arch": "arm64",
+      "host": "ace-desktop",
+      "signoff_status": "verified_local_ace_and_vue",
+      "notes": "Native Spark Linux ARM64 ACE runtime, os-desktop CLI (acs-eval-status / acs-route-replay / linux_pkg pre-spawn gate), and Vue codegen verified."
+    },
+    {
+      "id": "windows-amd64",
+      "target_os": "windows",
+      "target_arch": "amd64",
+      "host": "ace-desktop",
+      "signoff_status": "platform_pending",
+      "notes": "Requires native Windows AMD64 installed session verification (M13+ joint acceptance)."
+    },
+    {
+      "id": "aunix-linux-amd64",
+      "target_os": "linux",
+      "target_arch": "amd64",
+      "host": "aunix-desktop",
+      "signoff_status": "platform_pending",
+      "notes": "Requires native Aunix x86_64 COSMIC/Wayland installed A2R package session (independent + rq) in M13+ joint acceptance."
+    },
+    {
+      "id": "kvm-linux-arm64",
+      "target_os": "linux",
+      "target_arch": "arm64",
+      "host": "kvm-arm64",
+      "signoff_status": "platform_pending",
+      "notes": "Separate KVM ARM64 guest verification deferred to target host availability."
+    }
+  ]
+}

@@ -97,3 +97,7 @@
 [submodule "apps/auto-get"]
 	path = apps/auto-get
 	url = https://github.com/auto-stack/auto-get.git
+[submodule "apps/auto-acs-studio"]
+	path = apps/auto-acs-studio
+	url = https://github.com/auto-stack/auto-acs-studio.git
+	branch = main

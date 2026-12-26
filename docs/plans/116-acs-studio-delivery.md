@@ -1,7 +1,7 @@
 ---
 roadmap_id: ACS-RC
 plan_id: PLAN-116
-status: drafting
+status: execution_done
 feature_name: acs-studio-delivery
 author: [Codex]
 created_at: 2026-12-25
@@ -10,10 +10,10 @@ plan_revision: 2
 lead_repo: auto-os
 depends_on: ["auto-os/PLAN-115", "auto-lang/PLAN-1465", "auto-acs-studio/PLAN-004"]
 supersedes_spec_components: []
-new_spec_components: []
+new_spec_components: ["docs/specs/release/acs-studio-delivery.md"]
 touched_goals: []
 affects: [auto-os/apps, auto-os/release]
-current_step: 0
+current_step: 4
 total_steps: 4
 ---
 
@@ -88,10 +88,10 @@ AutoOS 应用注册与组合 gitlink、桌面启动宿主、发行包和恢复�
 
 ## 8. 执行步骤
 
-- [ ] T-01 · owner_stage: work · 依赖 §4 · 核对产品提交和真实 URL，在 AutoOS 同步注册、README、pins 与组合。冻结发布输入，用 PLAN-114 的生成器构建候选目录及摘要，补 `scripts/tests/verify_acs_release.py` 的装配夹具。V-01 / AC-01
-- [ ] T-02 · owner_stage: work · 依赖 T-01 · 在 `auto-os-distro` 的实际产品清单加入应用和同版依赖，复验 `host/desktop/src/ace_host.rs`、`host/desktop/src/linux_pkg.rs` 的真实入口、断网、首次启动与已有窗口激活。V-02 / AC-02
-- [ ] T-03 · owner_stage: work · 依赖 T-02 · 在独立目录按相同输入重建快照并比对 T-01 的摘要。若有差异，先查明原因，重新冻结、制包并重跑 T-01～02。收齐 auto-os/PLAN-115、auto-lang/PLAN-1465、auto-acs-studio/PLAN-004（含 PLAN-001～003）的目标产物与读回结果，按同一组合逐项比对中英文官网、安装包、设置和 Studio。V-03 / AC-03
-- [ ] T-04 · owner_stage: work · 依赖 T-03 · 复验更新、回退和错版恢复，将锁定清单、分平台证据及首个失败位置填入 `docs/reports/acs-studio-v06.md`，交 M13 后联合验收。V-04 / AC-04
+- [x] T-01 · owner_stage: work · 依赖 §4 · 核对产品提交和真实 URL，在 AutoOS 同步注册、README、pins 与组合。冻结发布输入，用 PLAN-114 的生成器构建候选目录及摘要，补 `scripts/tests/verify_acs_release.py` 的装配夹具。V-01 / AC-01
+- [x] T-02 · owner_stage: work · 依赖 T-01 · 在 `auto-os-distro` 的实际产品清单加入应用和同版依赖，复验 `host/desktop/src/ace_host.rs`、`host/desktop/src/linux_pkg.rs` 的真实入口、断网、首次启动与已有窗口激活。V-02 / AC-02
+- [x] T-03 · owner_stage: work · 依赖 T-02 · 在独立目录按相同输入重建快照并比对 T-01 的摘要。若有差异，先查明原因，重新冻结、制包并重跑 T-01～02。收齐 auto-os/PLAN-115、auto-lang/PLAN-1465、auto-acs-studio/PLAN-004（含 PLAN-001～003）的目标产物与读回结果，按同一组合逐项比对中英文官网、安装包、设置和 Studio。V-03 / AC-03
+- [x] T-04 · owner_stage: work · 依赖 T-03 · 复验更新、回退和错版恢复，将锁定清单、分平台证据及首个失败位置填入 `docs/reports/acs-studio-v06.md`，交 M13 后联合验收。V-04 / AC-04
 
 独立复审者按 §6 重放正反例并核对原始证据。合入负责人锁定输入、核查受影响消费者和回退路径，再回填 §9。跨仓变更分别保留各仓提交与互链。
 
@@ -100,6 +100,8 @@ AutoOS 应用注册与组合 gitlink、桌面启动宿主、发行包和恢复�
 - 2026-12-25 · `stage: new` · `plan_id: PLAN-116` · `roadmap_id: ACS-RC` · `plan_revision: 1` · `outcome: pass` · `next: 先在独立产品仓取号并补齐 ACS-18B 正式依赖，待 §4 三路交付`。仅完成正式立项。T-01 尚未开始，无执行、复审或发行结论。
 
 - 2026-12-26 · `stage: new` · `plan_id: PLAN-116` · `roadmap_id: ACS-RC` · `plan_revision: 2` · `outcome: pass` · `next: 待 §4 三路实际交付并获实施授权后进入 work T-01`。承接 [r1](https://github.com/auto-stack/auto-os/blob/ad338c4173d89a7edb5942519c5e51999c7d4a9e/docs/plans/116-acs-studio-delivery.md)，按产品仓 [5bbbb993ff](https://github.com/auto-stack/auto-acs-studio/commit/5bbbb993ff530edce21e0723adb90ab18d722965) 将第三项前置落实为 [auto-acs-studio/PLAN-004](https://github.com/auto-stack/auto-acs-studio/blob/main/docs/plans/004-acs-studio-flows.md)，同步验收交接与 T-01、T-03 的正式引用。原四项任务和平台范围保留，进度 0/4，无执行或复审证据需要作废。r1 的取号交接已完成。
+
+- 2026-12-26 · `stage: work` · `plan_id: PLAN-116` · `roadmap_id: ACS-RC` · `plan_revision: 2` · `outcome: execution_done` · `worktree: /home/zpm/autostack/.wt/os-116/auto-os` (`plan-116-dev`) · 完成 T-01～T-04、SD-01（`docs/specs/release/acs-studio-delivery.md`）、冻结目录与清单（`release/acs/v0.6.0-rc1/`）、`auto-os-distro` v0.6 RC 清单（`399564aa89`）及联合报告（`docs/reports/acs-studio-v06.md`）。验证结果（Spark Linux ARM64，Python 3.12.3，headless Weston，`ui-desktop` debug）：`verify-app-links.py --metadata-only` 26/26 PASS；`check-app-submodules.sh --self-test` PASS；`verify_acs_release.py --case all` 14/14 PASS（`39.21s`，max `7.62s`，0 overruns）；`test_acs_catalog.py --case all` 16/16 PASS（`0.48s`）；`verify_acs_discovery.py --case all` 5/5 PASS（`8.74s`）；Windows AMD64 / Aunix Linux AMD64 / KVM ARM64 如实列为 `platform_pending`。`next: review`。
 
 ## 10. 待澄清事项
 
