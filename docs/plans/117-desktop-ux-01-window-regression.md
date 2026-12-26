@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-01
 plan_id: PLAN-117
-status: execution_done
+status: executing
 feature_name: desktop-ux-01-window-regression
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: [docs/specs/shell/rqhost-assembly-and-fidelity.md, d
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/shell]
-current_step: 4
+current_step: 1
 total_steps: 6
 ---
 
@@ -86,9 +86,9 @@ Windows 恢复后先运行 `python3 -B scripts/tests/test_v_shell_age.py --candi
 获准实施后从复核过的 main 建 `.wt/os-117/auto-os`，分支 `plan-117-dev`。主检出维护本计划，实施与复审顺序复用同一专树。按 T 编号登记任务、依赖与证据，T-01 至 T-04 归 work。后两项分别归 review 和 merge。
 
 - [x] T-01 先核 `apps.manifest`、`apps.pins.json`、gitlink 和 `ace_host.rs`，绑定工具、版本与隔离配置，录 V-01～V-04 现状及响应基线。来源不符时停在装配核对，AC-01、AC-04。
-- [x] T-02 接 T-01，在 `shell/shell.at` 补移窗操作，与 AutoUI 对齐 `parse_desktop_bus_cmd` 及目标身份，新增 §6 轨迹测试，验 V-01、V-02 / AC-01、AC-02。
-- [x] T-03 接 T-02，消费 AutoUI 可见集与投影修订，在 `shell/switcher.at`、`shell/desktop.at` 联调 MRU、还焦与返回，验 V-02、V-03 / AC-02、AC-03。
-- [x] T-04 接 T-03，在 Linux 重放 V-01～V-04，Windows 单列暂缓，拟写 `docs/reports/plan-117.md`，将受影响路径、首败及回放清单交后续计划，核 AC-01～AC-04。
+- [ ] T-02 接 T-01，在 `shell/shell.at` 补移窗操作，与 AutoUI 对齐 `parse_desktop_bus_cmd` 及目标身份，新增 §6 轨迹测试，验 V-01、V-02 / AC-01、AC-02。
+- [ ] T-03 接 T-02，消费 AutoUI 可见集与投影修订，在 `shell/switcher.at`、`shell/desktop.at` 联调 MRU、还焦与返回，验 V-02、V-03 / AC-02、AC-03。
+- [ ] T-04 接 T-03，在 Linux 重放 V-01～V-04，Windows 单列暂缓，拟写 `docs/reports/plan-117.md`，将受影响路径、首败及回放清单交后续计划，核 AC-01～AC-04。
 - [ ] T-05 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
 - [ ] T-06 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
 
@@ -115,6 +115,8 @@ Windows 恢复后先运行 `python3 -B scripts/tests/test_v_shell_age.py --candi
   - T-03、04 / AC-04。F-01、06、07 已复验损坏文件保留、冷迁移与热恢复、双向空槽、选择面两种返回及图标选择。F-08 阻断配置失败后取帧导致的 panic 101。1 倍 R3 两次 InvalidSurface 后明确退出 1，R4 断显退出 1，显示会话外层报 143，均保留为失败。两个新显示同版正常尺寸重开 6+4 次成功，另有两组创建和调整超限按预期退出 1。限内首错触发、断显和 C/D 两次 143 的发送者仍待定位。未改动的启动器等 V-04 仅沿用 `236d649` 历史记录。热切 P50/P95/P99 为 29.212/39.246/45.660 ms，较原 C 偏高。组合债保持 open。
   - 首轮 192 个 ID 含启停 7.466 s。A2 实机发现壁纸面板随松手误关，修复并增加 Iced 实际控件回归。最终 193 个 ID，178 完整通过、15 个 Bash 通过但缺 pwsh 跳过 PowerShell 子例，失败 0。AutoUI runtime 119 / 4.055781 s、shell-pack 14 / 0.115085 s、ui-desktop 18 / 0.077590 s、输出 4 / 0.007222 s、轨迹 9 / 0.668196 s、链接 12 / 1.388934 s、启动 16 / 1.630806 s、体检自测 1 / 0.034464 s。最终联合 7.980766 s，含进程 8.025 s。全案新增 41 项最长 0.582482 s，其中返修 25 项最长 0.105934 s。最终 UI 与编译包共用预编译 31.169 s、OS 7.890 s、输出 0.210 s。资源等待另计 249.279、42.802、4.096 s。版本、清洁度与差异检查 0.740 s，报告、逐例、摘要、配置和回放自检 0.427 s。
   - T-05 须在原树独立复核 F-01～08、两份规范增量及失败路径，T-06 仍待复审结论。Windows x64 125%/175% 继续暂缓，未合入或推送。
+
+- 2026-12-26 · `stage: review` · `review_scope: final` · `plan_revision: 2` · 第 2 次（首轮返修） · `outcome: needs_fix` · `next: work`。计划 `ae5e181`，原树 AutoOS `acf9c43`、AutoUI `fdd54c16`。[正式复审、逐项重放及计时](../reviews/plan-117-review-02.md)列出 R2-01～05。AC-01 通过，AC-02～04 未通过。两区业务回读成立，配置丢项与错误采纳、长按回焦串键、双层面板误提交和任务栏上沿穿透仍可复现。原 101 路径已防护，限内首错及历史 143 继续跟踪。更正前条返修 25 项最长为 0.582482 s，本轮复验最长 0.719603 s。保留 T-01，重开 T-02～04，进度 1/6。T-05 待再次复审，T-06 未启动。Windows 暂缓。
 
 ## 10. 待澄清事项
 
