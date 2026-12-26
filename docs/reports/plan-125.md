@@ -2,7 +2,7 @@
 
 2026-12-26 · [计划](../plans/125-starryos-x86-64-native-counter.md) · [制备及复跑](../../experiments/starryos/README.md) · [已知限制](../plans/DEBTS.md#starryos-qemu-125)
 
-在 x86_64 QEMU/KVM 上由 OVMF 引导 StarryOS。直接 AC 的静态 ELF 和 D06 r05 的 A2R Counter 均使用原件。来宾内启动 Weston、启动器、应用及 RQHost。宿主通过私有 QMP 注入鼠标、读取 VirtIO GPU 画面，保留串口和进程证据。支持范围是 q35、单应用和最小图形会话。未验证完整桌面、安装盘、其他架构、实机或 zCore。独立复审和发布另行进行。
+在 x86_64 QEMU/KVM 上由 OVMF 引导 StarryOS。直接 AC 的静态 ELF 和 D06 r05 的 A2R Counter 均使用原件。来宾内启动 Weston、启动器、应用及 RQHost。宿主通过私有 QMP 注入鼠标、读取 VirtIO GPU 画面，保留串口和进程证据。支持范围是 q35、单应用和最小图形会话。未验证完整桌面、安装盘、其他架构、实机或 zCore。复审发现与重放证据见下文和[独立复审](../reviews/plan-125.md)。
 
 ## 验收和原始数据
 
@@ -15,13 +15,13 @@
 | V-03 / AC-03 | 独立和 RQ 预检通过，副本改 1 字节后退出 1，匹配 `elf_sha256 mismatch`。UID 1000 的双方分别核对 PID、UID，双向 UDS、共享写回、锁竞争被拒及释放后重新加锁通过。 | 串口 `OS125_VERIFY`、`OS125_IPC`、`/proc` 映射和每轮 `*.deps.sha256` |
 | V-04 / AC-04 | 两端独立窗可见 0 → 1 → 2 → Reset 0，关窗退出 0，重开新 PID 从 0 开始。无 RQHost 接管。 | `aunix/08–14*.png`、`starry/*/independent-*.png` |
 | V-05 / AC-04 | RQ 同序列通过。自动宿主和客户端随末窗关闭回收。显式宿主按接管、首帧、定向 SIGTERM、宿主退出 143、客户端 HostLost 退出 0 的顺序核验。无独立窗回退。正常关窗也可出现 HostLost，单凭该字符串无法判定断连通过。 | `aunix/16–23*.png`、`starry/*/rq-*.png`、`OS125_SOCKET`、`OS125_SIGTERM` 和进程表 |
-| V-06 / AC-05 | 从 Alpine 基础盘重新制备。逐帧检查数字条带、输入位置、关窗及重开。对真实日志移除 RQ、改编号、仅留上游标记、增加输出字节、改变退出码、改对端、删套接字记录、删 PID 回收记录、删自动宿主等待记录，9 个反例全部拒绝。 | 终版 `events.jsonl`、`serial.log`、`interactions.log`、`validation.log` |
+| V-06 / AC-05 | 从 Alpine 基础盘重新制备。逐帧检查数字条带、输入位置、关窗及重开。对真实日志移除 RQ、改编号、仅留上游标记、增加输出字节、改变退出码、改对端、删套接字记录、删 PID 回收记录、删自动宿主等待记录，原有 9 个反例全部拒绝。复审后另加中断前缺图、时序错误及画面计数错误 3 项。 | 终版 `events.jsonl`、`serial.log`、`interactions.log`、`validation.log` |
 
 ## 身份与对照
 
 - 上游 [TGOSKits 79fe5091](https://github.com/rcore-os/tgoskits/tree/79fe50912188a2067acfe85d2a0b1c706cb39c96)，Rust nightly-2026-11-13、GCC 11.4.0、QEMU 6.2.0，固件 edk2-stable202508-r1，tgosimages v0.0.19 Alpine x86_64。图形 EFI SHA-256 为 `139fa3c18ed3f59b9321423a6f68d6f6242919e67bc282c43d6191352e65e838`。日志包含 `target = x86_64-unknown-none`、`Welcome to Starry OS!`。系统调用兼容层的 uname 为 Linux starry 10.0.0。详见 `control/versions.txt`、`control/qemu.argv`。
 - AutoLang `4e0745ae68` 的 `linux_hello.at` 经 ace-native dev 构建。2376 字节，x86_64 ET_EXEC，入口 `0x201218`，无 PT_DYNAMIC 和 PT_INTERP。SHA-256 为 `11877c66cd142f0a19acb49972f08d88a4d2d585796fabbd8f09d9cce7348bd8`。Counter 摘要为 `407860966ca727a5e95a791f1c5136cb7ec8d110486e49469a03121bde2d9f0f`。七件清单摘要为 `5cd05abed2978d7981d55e54593fb75aaa3fa51f51ce7a3637673d7a9d85972e`。
-- StarryOS 用 2 vCPU、3 GiB、NVMe、VirtIO GPU/Tablet/Keyboard、1024×768、Weston 14.0.2 DRM/pixman、tiny-skia。119 个预取 APK 在来宾离线验签，103 个安装。GNU 树 337 件，含 glibc 2.42、OpenSSL、Wayland、XKB 与字体。Weston 用 Alpine 系统库。应用会话使用 root 的私有 0700 目录，IPC 探针单独降为非零 UID。没有把 root 会话结果外推到完整的多用户桌面。
+- StarryOS 用 2 vCPU、3 GiB、NVMe、VirtIO GPU/Tablet/Keyboard、1024×768、Weston 14.0.2 DRM/pixman、tiny-skia。119 个预取 APK 在来宾离线验签，103 个安装。实际 argv 含上游追加的 `virtio-net-pci` 和 `-netdev user`，离线安装不代表来宾断网。GNU 树 337 件，含 glibc 2.42、OpenSSL、Wayland、XKB 与字体。Weston 用 Alpine 系统库。应用会话使用 root 的私有 0700 目录，IPC 探针单独降为非零 UID。没有把 root 会话结果外推到完整的多用户桌面。
 - Aunix 26.05 Live r05 在独立 QEMU 启动，Linux 6.18.57，COSMIC Wayland，nixos UID 1000，私有只读数据盘，使用 nix-ld。启动号 `dfd1f7f5-db18-4008-811d-b9341913e20d`。独立 PID 1907、1961，RQ 宿主/应用 2005/2008、2071/2081，显式 2123/2139。串口行 8–63、64–107、108–169、170–228。详见 `aunix/session.json`、`guest-commands.txt`、`vm-identity.json`、`evidence.sha256`。WSL 的 Sway/COSMIC 嵌套对照仅作定位。
 
 ## 集成成本与首败
@@ -34,7 +34,7 @@
 | 上游 Rust | 初次缺 musl 目标，68.583 秒。安装后 `control/rust2.log`，TEST PASSED，rc 0。总 1003.952 秒，QEMU 10.33 秒。 |
 | 上游 glibc | CPU max 默认软件模拟到 120 秒超时，总 189.451 秒。保留 max 追加 KVM，`control/glibc2.log`，7 项 RC=0，ALL TESTS COMPLETED，rc 0。总 119.263 秒，QEMU 23.85 秒。 |
 | 上游 Wayland | 调试尝试先后遇到 musl specs、bindgen 头文件、LLVM 编译 sha2 出错。修复隔离工具路径后按计划使用上游标准内核 profile，编译 833 秒，`control/wayland4.log` 11/11，rc 0。总 971.936 秒，QEMU 99.92 秒。 |
-| 最小来宾 | 旧机型缺 MCFG，记录于 `starry/no-virtio` 和 `machinepc`。单变量 q35 对照 `machine35` 通过。最终 `boot_native.py` 从基础盘复制到程序退出 33.053 秒，rc 0。 |
+| 最小来宾 | 旧机型缺 MCFG，记录于 `starry/no-virtio` 和 `machinepc`。单变量 q35 对照 `machine35` 通过。首版 `boot_native.py` 从基础盘复制到程序退出 33.053 秒，rc 0。超过自动用例时限，修复见下。 |
 | Aunix 手工走查 | 含人工观察和截图，独立 30.100743 / 重开 19.361642 秒，RQ 44.015149 / 重开 13.581143 秒，定向中断 6.723700 秒。来宾原生和 IPC 未分开计时。 |
 | 新增日常测试 | `python -B -m unittest discover` 同范围计时版，12/12，测试体合计 0.113 秒，含发现和进程开销 0.5588869 秒。最长 0.028480 秒。逐项见 `unit.log`。 |
 
@@ -65,8 +65,18 @@
 
 每轮的启动、就绪等待、应用操作和收尾都包括在 QEMU 总时长中。终版 12 项单测复跑 0.083 秒，含 Python 进程 0.3818805 秒。受影响范围已执行，未执行合入阶段的统一回归。
 
-在 `starry/a7/` 和 `starry/a8/` 内分别执行 `sha256sum -c SHA256SUMS` 均通过。两份 SHA256SUMS 的摘要依次为 `b3c48bf4281d92f807d7ed5c5acc5b5761f689d4f28e134a4abb9774b1a36a3e` 和 `3536c56d6fae10d8d2afa46375bcc8da88eae5d2d8990a1d3996f26eb977702f`。两轮终版检查命令均为 `python3 -B check_results.py "$D" --run "$ID" --negative-controls`。此前调试轮的日志字段不全，不用于终版签收。QEMU 和临时本地镜像服务已关闭。
+在 `starry/a7/` 和 `starry/a8/` 内分别执行 `sha256sum -c SHA256SUMS` 均通过。两份 SHA256SUMS 的摘要依次为 `b3c48bf4281d92f807d7ed5c5acc5b5761f689d4f28e134a4abb9774b1a36a3e` 和 `3536c56d6fae10d8d2afa46375bcc8da88eae5d2d8990a1d3996f26eb977702f`。两轮实施时的检查命令均为 `python3 -B check_results.py "$D" --run "$ID" --negative-controls`。此前调试轮的日志字段不全，不用于终版签收。QEMU 和临时本地镜像服务已关闭。
 
 | [独立窗，第二次点击后](plan-125/independent-plus2.png) | [RQ 窗，第二次点击后](plan-125/rq-plus2.png) |
 |---|---|
 | ![a7 独立窗显示 2](plan-125/independent-plus2.png) | ![a7 RQ 窗显示 2](plan-125/rq-plus2.png) |
+
+## 独立复审后的验证
+
+首轮复审在 `c4a25a9` 复现中断画面漏检和最小来宾测试超时。修复 `1cd936f` 保留原来的应用输入、图形来宾、串口判断和所有对照。
+
+- **显式 RQHost 中断**　以 `a7` 的临时副本执行检查器入口，读取通过 SHA-256 校验的同一份 PNG 字节。要求 `rq-interrupt.png` 属于本轮，在 `rq-end.png` 后出现且显示 0。完整记录、仅去掉 pending/hover 分别通过，耗时 0.3947620、0.3534026 秒。去掉中断全组、去掉最终帧、把时间置 1、换成计数 2 并同步摘要、改为 a8、仅删图片，分别以 rc 1 拒绝，含复制和清理依次用时 0.3615599、0.3620993、0.3687578、0.3698930、0.2545762、0.2382181 秒。详见 `repair-f1.log`。
+- **原生程序**　按[来宾说明](../../experiments/starryos/README.md)在新目录启动。上游初始化的 Alpine 基础盘已安装 StarryOS console。最小盘只注入原生 ELF 和 native.sh。开机工具建私有串口和 QMP，不执行程序、不宣告通过。独立的 `probe_native.py` 检查目标和就绪状态，发送命令，核验本次 ELF、标准输出、标准错误和退出码，等命令返回后关机。`starry/minimal-review3/` 从复制基础盘到就绪 13.560 秒，程序检查进程 0.908 秒，连同等待虚拟机退出 0.986517 秒。总墙钟 14.548 秒。双流逐字节吻合，程序、脚本、检查器及开机会话均退出 0。原始记录清单摘要 `d7580db78900137d5398076fe27ae2f8abcfcbfd8be51eb11d3e0bb7b5155597`。
+- **准备失败**　直接解压 v0.0.19 Alpine 镜像后没有 StarryOS 控制台，`minimal-review` 在 28.322 秒终止。已纠正基础盘路径，加入 inittab 预检，同一错盘 0.415 秒退出 2，未创建输出目录。中途 `minimal-review2` 尝试通过 ringbuf 写命令，未收到响应，5.541 秒拒绝。终版使用独立的串口输入管道。
+- **图形冷启**　`review1` 从新副本经上游 xtask 引导，内核与 a7、a8 的依赖清单摘要均未变。全程 96.572 秒，QEMU 67.14 秒，退出 0。逐窗工具含进程开销依次为 2.888、1.005、2.844、1.011、2.819 秒。独立客户端 229、256，自动 RQ 宿主及客户端 283→287、327→331。每次重开均从 0 开始，首次均完成 0→1→2→0。自动宿主 wait 状态为 0。显式宿主 365 和客户端 378 断连前 `rq-interrupt.png` 显示 0，随后宿主退出 143、客户端报告 HostLost 并退出 0。首帧仍可能晚于进程就绪，本轮首次 RQ 在移入指针后可见，等候画面 4.925 秒，另计入上述 QEMU 全程。
+- **重放**　用 `check_results.py --negative-controls` 分别复验 a7、a8、review1，阳性均通过，每次 12 个反例均拒绝，耗时 0.959、0.871、0.943 秒。原始日志、运行参数、退出码、画面、计时和依赖清单在 `starry/review1/`，SHA256SUMS 的摘要为 `8150236d4b73d2311724be50606f9c4d6ae4849af6e674f0a570db6fd6eeab35`。三轮清单逐项核对均通过。
