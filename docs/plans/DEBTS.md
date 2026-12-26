@@ -56,7 +56,7 @@
 
 ## ACS-DOWNLOADS-CONTRACT · 浏览器默认下载路径与托管规格不一致（closed · PLAN-130）
 
-- **归属** AutoOS 托管合同，关联 [OS-082](archive/082-auto-get-explorer-desktop-integration.md)、[OS-083](archived/083-autoscape-autosget-handoff-consumer.md)、[AutoScape-017](../../../auto-scape/docs/plans/archived/017-download-product-integration.md)、[ACS-01](../roadmaps/autoos-capability-system.md#acs-01) 与 [PLAN-130](130-acs-downloads-reconciliation.md)。
+- **归属** AutoOS 托管合同，关联 [OS-082](archive/082-auto-get-explorer-desktop-integration.md)、[OS-083](archived/083-autoscape-autosget-handoff-consumer.md)、[AutoScape-017](../../../auto-scape/docs/plans/archived/017-download-product-integration.md)、[ACS-01](../roadmaps/autoos-capability-system.md#acs-01) 与 [PLAN-130](archive/130-acs-downloads-reconciliation.md)。
 - **复现** 在 AutoOS `84d43ee` 对照[下载托管规格](../specs/communication/downloads-featurepack-hosting.md)的 AutoScape 权限行与[签发脚本](../../scripts/fp_provision_downloads_policy.ps1)的 `$ownerOps` 和浏览器条目。规格仍写仅交接，脚本自 `8cef867` 已签发提交与本主体任务管理权限。组合 pin `auto-scape c53af8d` 的[现行规格](../../../auto-scape/docs/specs/browser-downloads.md)也已改为直接提交。
 - **关闭证据（PLAN-130 · 2026-12-26）** 以组合固定提交 `auto-get 0b49579`、`auto-scape c53af8d`、`auto-explorer 62ed98b` 在 Spark Linux ARM64 编译真实 `downloads-service` 并运行 `scripts/tests/verify_acs_downloads.py --case all`（V-01..V-06 全过，单例 `0.50s–1.03s`）：
   1. 浏览器直提 `/api/submit`、下载中心同 `task_id` 接续（`pause`/`resume`/`receipt`）、Explorer 跨主体 4 项操作全返 `403 permission_denied` 与目录范围拒绝全部实证；
@@ -68,7 +68,7 @@
 
 ## ACS-DOWNLOADS-UNKNOWN-FALLBACK-DUP · 提交结果未知超时回退时服务先落盘可致浏览器改名双份文件（open）
 
-- **归属** `auto-scape` 产品下载客户端（`auto-scape@c53af8d:src/downloads.rs:1682-1696`），由 AutoOS [PLAN-130](130-acs-downloads-reconciliation.md)（ACS-01 · V-04）结合真实服务实测与源码核查发现。
+- **归属** `auto-scape` 产品下载客户端（`auto-scape@c53af8d:src/downloads.rs:1682-1696`），由 AutoOS [PLAN-130](archive/130-acs-downloads-reconciliation.md)（ACS-01 · V-04）结合真实服务实测与源码核查发现。
 - **复现与平台边界** 在 Spark Linux ARM64 上运行 `verify_acs_downloads.py --case unknown_race` 对真实 `downloads-service`（`auto-get 0b49579`）核查两种 `submit_unknown` 竞态：
   - 竞态 A（浏览器回退先写 `target`）：**Spark 真实服务实测**确认服务遵守 no-clobber 以 `destination_exists` 失败，磁盘仅 1 份文件无静默覆盖；
   - 竞态 B（服务先完成 `target` 后浏览器超时放行）：**Spark 真实服务实测**确认 `downloads-service` 已落盘 `race-b.bin`；**静态核查 `auto-scape@c53af8d:src/downloads.rs:1682-1696`** 确认 `resolve_deadline` 到期后无条件调用 `release(state, candidate, "service_unavailable")` 而不先检查目标文件是否存在，脚本在 Linux 以模拟改名写入展示该风险（真实 Windows WebView2 `deferral.Complete()` 自动改名 `race-b (1).bin` 实机复现归 Windows 目标主机签收边界）。

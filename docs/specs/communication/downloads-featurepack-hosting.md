@@ -1,6 +1,6 @@
 # 下载 FeaturePack 的桌面托管
 
-状态为 active，由 AutoOS PLAN-082 交付，并由 [PLAN-130](../../plans/130-acs-downloads-reconciliation.md)（ACS-01）完成跨仓策略与契约对账。
+状态为 active，由 AutoOS PLAN-082 交付，并由 [PLAN-130](../../plans/archive/130-acs-downloads-reconciliation.md)（ACS-01）完成跨仓策略与契约对账。
 
 ## 应用和版本
 
