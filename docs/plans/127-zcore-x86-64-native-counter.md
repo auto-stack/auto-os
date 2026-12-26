@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-02
 plan_id: PLAN-127
-status: drafting
+status: executing
 feature_name: zcore-x86-64-native-counter
 author: [Codex]
 created_at: 2026-12-26
@@ -107,6 +107,8 @@ export AUTO_OS_RQHOST_LAUNCHER="$R/libexec/autoos/tools-checked-av/bin/auto-ui-t
 - [ ] T-09 merge · 接终审通过，执行子模块健康检查、合入回归、路线与归档核验。
 
 ## 9. 复审记录
+
+- 2026-12-26 · `stage: work` · r1 · T-01～03 启动。合同 `8cbb75ccb2ad98804d5707adb1395fcef41a3f7b`，专树 `D:/autostack/.wt/os-127/auto-os`、`plan-127-dev`。D 盘空间受限，专树用稀疏检出。独立 Linux 构建目录 `Ubuntu-22.04:/home/visus/os127`，上游源码与产品仓隔离。
 
 - 2026-12-26 · `stage: new` · PLAN-127 r1 · `outcome: pass` · `next: work`。按设计 06 §1.1 和 K-02 登记，沿用 PLAN-125 的验收。用户已授权登记后立即执行。0/9，未运行来宾。
 
