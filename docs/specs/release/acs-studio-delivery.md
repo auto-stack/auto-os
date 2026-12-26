@@ -10,7 +10,7 @@
 
 ## 1. 应用注册与组合约束（AC-01）
 
-- **稳定注册身份**：`apps.manifest` 中登记 `id: "acs-studio"`、`repo: "apps/auto-acs-studio"`、`kind: "repo"`、`launch: "ace"`、`ports: [17858, 17859]`、`status: "active"`；**严禁声明任何业务 daemon**（无 `daemon` 字段）。
+- **稳定注册身份**：`apps.manifest` 中登记 `id: "acs-studio"`、`repo: "apps/auto-acs-studio"`、`kind: "repo"`、`launch: "ace"`、`ports: [17860, 17861]`、`status: "active"`；**严禁声明任何业务 daemon**（无 `daemon` 字段）。
 - **展示名来源**：应用展示名仅取自 `apps/auto-acs-studio/pac.at`（`title: "ACS Studio"` / `title_zh: "ACS Studio"`），不在清单重复覆盖。
 - **组合固定**：`.gitmodules` 仅使用规范远端地址 `https://github.com/auto-stack/auto-acs-studio.git`，`apps.pins.json`、Git index gitlink（`160000`）与 `README.md` 独立产品仓应用表同步登记并保持 `docs/reports/v0.6-app-import.json` 历史导入报告不变。
 - **准入门禁**：`scripts/verify-app-links.py`、`scripts/check-app-submodules.sh` 与 `scripts/tests/verify_acs_release.py --case assembly` 必须在候选入列前拦截端口冲突、缺失 `pac.at`、pin/gitlink 漂移以及缺失锁定 Brick 依赖（`downloadsfp`、`lookupfp`）。

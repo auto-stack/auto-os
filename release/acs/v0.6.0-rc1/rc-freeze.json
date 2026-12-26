@@ -12,14 +12,14 @@
     "remote_url": "https://github.com/auto-stack/auto-acs-studio.git",
     "kind": "repo",
     "launch": "ace",
-    "ports": [17858, 17859],
+    "ports": [17860, 17861],
     "daemon": null,
     "render_modes": ["independent", "rq"]
   },
   "repositories": {
     "auto-acs-studio": {
       "branch": "main",
-      "commit": "adf35b22e88e0c089993e149921f29b6f27fe146",
+      "commit": "709c3d64a4402e4758bc61c22bb7d5387f4dd172",
       "plans_archived": ["PLAN-001", "PLAN-002", "PLAN-003", "PLAN-004"]
     },
     "auto-os-config": {

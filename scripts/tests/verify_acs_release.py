@@ -465,7 +465,7 @@ class TestAssembly(unittest.TestCase):
         self.assertEqual(studio_entry["kind"], "repo")
         self.assertEqual(studio_entry["repo"], "apps/auto-acs-studio")
         self.assertEqual(studio_entry["launch"], "ace")
-        self.assertEqual(studio_entry["ports"], [17858, 17859])
+        self.assertEqual(studio_entry["ports"], [17860, 17861])
         self.assertEqual(studio_entry["status"], "active")
         self.assertNotIn("daemon", studio_entry)
 
@@ -478,7 +478,7 @@ class TestAssembly(unittest.TestCase):
         self.assertIn('title: "ACS Studio"', pac_text)
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("auto-acs-studio", readme)
-        self.assertIn("17858 / 17859", readme)
+        self.assertIn("17860 / 17861", readme)
         self.assertTrue((REPO_ROOT / "docs" / "reports" / "v0.6-app-import.json").is_file())
 
         # 4. Submodule detector self-test & apps/auto-acs-studio detached commit check if initialized
@@ -583,7 +583,7 @@ class TestAssembly(unittest.TestCase):
                         "id": "acs-studio",
                         "repo": "apps/auto-acs-studio",
                         "kind": "repo",
-                        "ports": [17858, 17859],
+                        "ports": [17860, 17861],
                         "status": "active",
                         "launch": "ace",
                     },
@@ -617,12 +617,12 @@ class TestAssembly(unittest.TestCase):
             # Positive full assembly check (without --metadata-only!)
             self.assertEqual(check_assembly_workspace(ws), [])
 
-            # Negative 1: Port collision (17858)
+            # Negative 1: Port collision (17860)
             bad_port = copy.deepcopy(manifest_base)
-            bad_port["apps"][0]["ports"] = [17858]
+            bad_port["apps"][0]["ports"] = [17860]
             (ws / "apps.manifest").write_text(json.dumps(bad_port, indent=2), encoding="utf-8")
             errs_port = check_assembly_workspace(ws)
-            self.assertTrue(any("Port collision 17858" in e for e in errs_port), errs_port)
+            self.assertTrue(any("Port collision 17860" in e for e in errs_port), errs_port)
             (ws / "apps.manifest").write_text(json.dumps(manifest_base, indent=2), encoding="utf-8")
 
             # Negative 2: Wrong pin SHA
