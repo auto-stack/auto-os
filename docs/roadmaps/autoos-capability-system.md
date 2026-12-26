@@ -97,7 +97,7 @@ r10 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-
 
 | 域 · 责任方 | 当前可用面与证据 | 下一项跨应用验收 |
 |---|---|---|
-| 下载 · AutoGet | **已接入，有规格差异**。[下载中心与组件](../../../auto-get/docs/specs/download-center-and-featurepack.md)、[Explorer 托管](../specs/communication/downloads-featurepack-hosting.md)、[AutoScape 原生前端](../../../auto-scape/docs/specs/browser-downloads.md)共用 `downloads.fpack/1` | ACS-01 核对默认提交、回退和旧策略。中心看全局，浏览器与 Explorer 各自看获准范围 |
+| 下载 · AutoGet | **已接入，托管契约已对账**（[PLAN-130](../plans/130-acs-downloads-reconciliation.md)）。[下载中心与组件](../../../auto-get/docs/specs/download-center-and-featurepack.md)、[Explorer/AutoScape 托管](../specs/communication/downloads-featurepack-hosting.md)、[AutoScape 原生前端](../../../auto-scape/docs/specs/browser-downloads.md)共用 `downloads.fpack/1` | ACS-01 已关闭 `ACS-DOWNLOADS-CONTRACT`（默认直提与旧 `/api/handoff/*` 兼容分层明确，Spark Linux ARM64 真实 `downloads-service` 6/6 通过）；超时回退竞态单列 `ACS-DOWNLOADS-UNKNOWN-FALLBACK-DUP` 归 `auto-scape` 跟进 |
 | 笔记、摘录与回执 · AutoNotes | **已接入**。[Notes v0](../specs/communication/featurepack-v0.md) 与[产品契约](../../../auto-notes/docs/specs/notes/featurepack-service-and-editor.md)支持 Reader 按书捕获、编辑和回读 | ACS-02 在增加第二项依赖后复测摘录与跳回。旧 `host.credential` 在扩大消费方前核对授权粒度 |
 | 工作项、关联与日程 · AutoTodo | **已接入**。[OS-092/094](../specs/communication/work-items-featurepack-hosting.md)、[Notes 行动项](../../../auto-notes/docs/specs/notes/work-items-panel.md)、[Calendar 日程](../../../auto-calendar/docs/specs/calendar/work-items-panel.md) | ACS-02 复测两种作用域、宿主冷启动和断线恢复。提醒只引用工作项，不建另一份待办 |
 | 系统设置 · auto-os-config | **部分**。[历史入口](../../../auto-os-config/auto/pac.at)与[OS-096 设置编辑和保存](../plans/archive/096-os-apps-source-cleanup-and-config-backend.md)有依据。通用编辑器已存在，未确认对外通用设置 Brick | ACS-03 先验证模块级读写、变更通知和嵌入设置页。维护设置不以目标应用在线为前提 |
@@ -184,7 +184,7 @@ r10 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-
 
 | 路线项 · 状态 | 责任与前置 | 完成时应看到 |
 |---|---|---|
-| **ACS-01 下载对账** · 优先，待立项 | AutoOS 主责，AutoGet、AutoScape、Explorer 配合。[现存差异](../plans/DEBTS.md#acs-downloads-contract) | 绑定同组制品和策略。浏览器发起后中心能凭同 ID 接续，Explorer 不能控制他人任务。覆盖旧授权、不可用、回复丢失和浏览器退出，逐项核任务数和落盘数，修正托管规格 |
+| **ACS-01 下载对账** · **已归档**（[PLAN-130](../plans/130-acs-downloads-reconciliation.md)） | AutoOS 主责（[托管规格](../specs/communication/downloads-featurepack-hosting.md) / [升级脚本](../../scripts/fp_provision_downloads_policy.py) / [验真套件](../../scripts/tests/verify_acs_downloads.py)），固定组合 `auto-get 0b49579`、`auto-scape c53af8d`、`auto-explorer 62ed98b` | Spark Linux ARM64 已对真实 `downloads-service` 验过 V-01..V-06：浏览器直提与中心同 ID 接续、Explorer 跨主体拒绝、旧策略拒绝+兼容路由+凭据保留热升级、丢回复同 `request_id` 幂等（1 任务 1 文件）、浏览器退出续传与托管严检；`ACS-DOWNLOADS-CONTRACT` 已关闭，实测超时回退竞态单列 `ACS-DOWNLOADS-UNKNOWN-FALLBACK-DUP`；Windows WebView2/TCP 表实机保持目标主机边界 |
 | **ACS-02 发现与多依赖** · 待立项 | AutoOS 与 AutoUI。以现有 Notes、工作项、下载为样本，先查当前启动链 | 从真实桌面分别冷启 Notes、Calendar、Reader，不能靠预先手工启动服务代替。每作用域一个活跃实例，缺可选项不拖垮主功能，错版本、错主体、旧实例明确拒绝。保留原单依赖应用 |
 | **ACS-03 设置复用** · 候选 | auto-os-config 与 AutoUI。先确认可共享字段和变更冲突语义 | 设置中心和一个应用内设置页读取同一模块，改动后两边刷新，冲突有提示，未授权字段不可读写。被配置产品离线时仍可维护允许的本地设置 |
 

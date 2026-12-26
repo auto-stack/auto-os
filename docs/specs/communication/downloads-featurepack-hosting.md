@@ -1,6 +1,6 @@
 # 下载 FeaturePack 的桌面托管
 
-状态为 active，由 AutoOS PLAN-082 交付。
+状态为 active，由 AutoOS PLAN-082 交付，并由 [PLAN-130](../../plans/130-acs-downloads-reconciliation.md)（ACS-01）完成跨仓策略与契约对账。
 
 ## 应用和版本
 
@@ -30,7 +30,15 @@ gitlink 的 AutoGet 发布清单安装到子模块 `dist/downloads-service.exe`�
 |---|---|---|---|
 | `auto-get` | `auto-get-center` | `auto-get` | 管理全局任务和来源，本人提交范围为 `Downloads/AutoGet` |
 | `027-file-manager` | `auto-explorer` | `explorer` | 提交到授权 Downloads 目录，仅查看和操作自己的任务 |
-| `auto-scape` | `auto-scape` | `autoscape` | 只能交接浏览器下载意图（准备、确认、查询、放弃），交接目标限 `Downloads/AutoScape`，仅查看自己的任务；Explorer 的目录范围覆盖整个 `Downloads`，其自己提交的任务可以落在该子目录 |
+| `auto-scape` | `auto-scape` | `autoscape` | **默认直提（unified direct-submit）**：向 `Downloads/AutoScape` 直接提交任务（`submit`），并仅查询、控制与查回执本人任务（`get`、`list`、`pause`、`resume`、`cancel`、`retry`、`receipt`）。旧 `/api/handoff/*`（`autoscape.handoff/1`）仅保留为存量机器兼容协议；Explorer 的目录范围覆盖整个 `Downloads`，其自己提交的任务可以落在该子目录，但不可读/控 `auto-scape` 任务 |
+
+### 默认调用路径、兼容协议与存量升级（ACS-01 对账定稿）
+
+1. **默认调用路径（unified direct-submit）**：当前组合 pin（`auto-get 0b49579`、`auto-scape c53af8d`、`auto-explorer 62ed98b`）统一使用 `downloads.fpack/1` 的直接提交接口（`POST /api/submit` + `get`/`list`/`pause`/`resume`/`cancel`/`retry`/`receipt`）。`scripts/fp_provision_downloads_policy.ps1`（Windows，自 `8cef867` 起）与 `scripts/fp_provision_downloads_policy.py`（Linux/跨平台）均默认向 `auto-scape` 签发该权限集。
+2. **兼容协议（legacy handoff）**：`downloads-service`（`auto-get 0b49579`）继续保留 `/api/handoff/{prepare,confirm,get,abandon}`（`autoscape.handoff/1`），以便尚未升级策略或旧客户端的机器不发生协议断裂；若存量机器仍为旧 handoff-only 策略，新版 `auto-scape` 直提 `/api/submit` 会被服务具名拒绝（`403 permission_denied`，服务侧 0 新建任务），浏览器按规格释放回退。
+3. **存量机器升级路径**：执行 `scripts/fp_provision_downloads_policy.ps1`（Windows）或 `scripts/fp_provision_downloads_policy.py`（跨平台；支持 `--check` 审计与可选 `--keep-legacy-handoff` 过渡）原地原子升级 `fp-policy.json`。升级脚本保留既有三主体合法 64 位十六进制凭据不变，仅补齐 `auto-scape` 的直提与自有任务管理权限；`downloads-service` 的 `PolicyLoader` 逐请求热读策略文件，升级后同一既有凭据立即具备直提能力。
+4. **幂等重试与提交未知边界**：`/api/submit` 丢失回复后，以同一 `(owner_principal, request_id)` 重试严格收敛至同一 `task_id`（`created=false`、总任务数 1、落盘数 1）；同 `request_id` 异参返回 `409 conflict`。若客户端在超时窗口（60s）后仍未获知结果而放行浏览器回退：浏览器先落盘时服务以 `destination_exists` 不覆盖失败（磁盘 1 文件）；服务先落盘后再由浏览器回退自动改名时可能产生第二份文件（已按实测单列产品缺陷 `ACS-DOWNLOADS-UNKNOWN-FALLBACK-DUP`，见 `docs/plans/DEBTS.md`）。
+5. **组合对账验证入口**：`DOWNLOADS_SERVICE_BIN=<path> python3 scripts/tests/verify_acs_downloads.py --case all`（Spark Linux ARM64 已对真实 `downloads-service` 验证 V-01..V-06；Windows AMD64 原生 WebView2 真实点击与 `GetExtendedTcpTable` 监听核验保持在目标主机签收边界内）。
 
 宿主通过 `daemon.host.consumer_credentials` 按可信的注册 ID 读取三个
 独立的凭据，并在 `"strict_identity": true` 约束下先核验本机 IPv4 回环端口的实际监听进程属于当前受管 `downloads-service.exe` 实例（含 `GetExtendedTcpTable` 唯一回环监听 PID、存活、创建时刻与映像路径），随后与地址一起投递 `AUTO_GET_DAEMON_PID`。各代理进程通过 `AUTO_GET_DAEMON`、`AUTO_GET_DAEMON_PID` 和 `DOWNLOADS_FP_CRED`

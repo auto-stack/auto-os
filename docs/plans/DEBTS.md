@@ -54,11 +54,25 @@
 
 <a id="acs-downloads-contract"></a>
 
-## ACS-DOWNLOADS-CONTRACT · 浏览器默认下载路径与托管规格不一致（open）
+## ACS-DOWNLOADS-CONTRACT · 浏览器默认下载路径与托管规格不一致（closed · PLAN-130）
 
-- **归属** AutoOS 托管合同，关联 [OS-082](archive/082-auto-get-explorer-desktop-integration.md)、[OS-083](archived/083-autoscape-autosget-handoff-consumer.md)、[AutoScape-017](../../../auto-scape/docs/plans/archived/017-download-product-integration.md) 与 [ACS-01](../roadmaps/autoos-capability-system.md#acs-01)。
-- **复现** 在 AutoOS `84d43ee` 对照[下载托管规格](../specs/communication/downloads-featurepack-hosting.md)的 AutoScape 权限行与[签发脚本](../../scripts/fp_provision_downloads_policy.ps1)的 `$ownerOps` 和浏览器条目。规格仍写仅交接，脚本自 `8cef867` 已签发提交与本主体任务管理权限。组合 pin `auto-scape c53af8d` 的[现行规格](../../../auto-scape/docs/specs/browser-downloads.md)也已改为直接提交。此差异不证明已有机器策略已更新，也不证明服务已移除旧协议。
-- **关闭条件** 用固定发布件和隔离策略复验浏览器提交、中心同 ID、跨主体拒绝、旧策略和服务不可用时的行为，核对现有用户的升级路径。更新 OS 规格并区分兼容协议与默认调用，附组合证据。另测提交结果未知时是否发生重复落盘，若复现则按实测单列产品缺陷。
+- **归属** AutoOS 托管合同，关联 [OS-082](archive/082-auto-get-explorer-desktop-integration.md)、[OS-083](archived/083-autoscape-autosget-handoff-consumer.md)、[AutoScape-017](../../../auto-scape/docs/plans/archived/017-download-product-integration.md)、[ACS-01](../roadmaps/autoos-capability-system.md#acs-01) 与 [PLAN-130](130-acs-downloads-reconciliation.md)。
+- **复现** 在 AutoOS `84d43ee` 对照[下载托管规格](../specs/communication/downloads-featurepack-hosting.md)的 AutoScape 权限行与[签发脚本](../../scripts/fp_provision_downloads_policy.ps1)的 `$ownerOps` 和浏览器条目。规格仍写仅交接，脚本自 `8cef867` 已签发提交与本主体任务管理权限。组合 pin `auto-scape c53af8d` 的[现行规格](../../../auto-scape/docs/specs/browser-downloads.md)也已改为直接提交。
+- **关闭证据（PLAN-130 · 2026-12-26）** 以组合固定提交 `auto-get 0b49579`、`auto-scape c53af8d`、`auto-explorer 62ed98b` 在 Spark Linux ARM64 编译真实 `downloads-service` 并运行 `scripts/tests/verify_acs_downloads.py --case all`（V-01..V-06 全过，单例 `0.50s–1.03s`）：
+  1. 浏览器直提 `/api/submit`、下载中心同 `task_id` 接续（`pause`/`resume`/`receipt`）、Explorer 跨主体 4 项操作全返 `403 permission_denied` 与目录范围拒绝全部实证；
+  2. 旧 handoff-only 策略下直提返回 `403 permission_denied`（0 任务），旧 `/api/handoff/*` 兼容路由仍在；运行跨平台 `scripts/fp_provision_downloads_policy.py`（与 `.ps1` 同构）原地升级后 3 组 64-hex 凭据零变化，同一旧凭据热读即直提成功；
+  3. 故障注入 TCP 代理丢弃 `/api/submit` 回复后同 `request_id` 重试收敛到同一 `task_id`（任务数 1、落盘数 1），异参返回 `409 conflict`；浏览器中途退出服务仍完成 1 份落盘；`DOWNLOADS_HOSTED=1` 严检全部通过；
+  4. 已更新[下载托管规格](../specs/communication/downloads-featurepack-hosting.md)区分默认直提与旧兼容协议及升级路径；实测发现的超时回退竞态按关闭条件单列为下方 `ACS-DOWNLOADS-UNKNOWN-FALLBACK-DUP`。
+
+<a id="acs-downloads-unknown-fallback-dup"></a>
+
+## ACS-DOWNLOADS-UNKNOWN-FALLBACK-DUP · 提交结果未知超时回退时服务先落盘可致浏览器改名双份文件（open）
+
+- **归属** `auto-scape` 产品下载客户端（`src/downloads.rs:1680-1700`），由 AutoOS [PLAN-130](130-acs-downloads-reconciliation.md)（ACS-01 · V-04）实测发现。
+- **复现** 在 `verify_acs_downloads.py --case unknown_race` 对真实 `downloads-service`（`auto-get 0b49579`）复现两种 `submit_unknown`（请求已被服务提交但回复丢失且 60s 内重试均未获回执）竞态：
+  - 竞态 A（浏览器回退先写 `target`）：服务遵守 no-clobber 以 `destination_exists` 失败，磁盘仅 1 份文件无静默覆盖；
+  - 竞态 B（服务先完成 `target` 后浏览器超时放行 `deferral.Complete()`）：目标文件已存在，WebView2 默认回退会自动改名落盘第二份文件（如 `race-b (1).bin`），形成 2 份同内容落盘文件。
+- **关闭条件** `auto-scape` 在 `submit_unknown` 超过 `RESOLVE_LIMIT_MS` 放行浏览器回退前，先核对目标文件是否已由服务落盘（或最终探测服务 `/api/list` / 目标文件存在性）；若已落盘则取消浏览器传输而非放行自动改名，补真实 `autoscape_downloads_view` 回归用例并更新组合 pin。
 
 ## OS-062 r3 范围更新（2026-12-13）
 
