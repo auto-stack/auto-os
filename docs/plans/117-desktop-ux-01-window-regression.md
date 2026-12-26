@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-01
 plan_id: PLAN-117
-status: executing
+status: execution_done
 feature_name: desktop-ux-01-window-regression
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: [docs/specs/shell/rqhost-assembly-and-fidelity.md, d
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/shell]
-current_step: 1
+current_step: 4
 total_steps: 6
 ---
 
@@ -86,9 +86,9 @@ Windows 恢复后先运行 `python3 -B scripts/tests/test_v_shell_age.py --candi
 获准实施后从复核过的 main 建 `.wt/os-117/auto-os`，分支 `plan-117-dev`。主检出维护本计划，实施与复审顺序复用同一专树。按 T 编号登记任务、依赖与证据，T-01 至 T-04 归 work。后两项分别归 review 和 merge。
 
 - [x] T-01 先核 `apps.manifest`、`apps.pins.json`、gitlink 和 `ace_host.rs`，绑定工具、版本与隔离配置，录 V-01～V-04 现状及响应基线。来源不符时停在装配核对，AC-01、AC-04。
-- [ ] T-02 接 T-01，在 `shell/shell.at` 补移窗操作，与 AutoUI 对齐 `parse_desktop_bus_cmd` 及目标身份，新增 §6 轨迹测试，验 V-01、V-02 / AC-01、AC-02。
-- [ ] T-03 接 T-02，消费 AutoUI 可见集与投影修订，在 `shell/switcher.at`、`shell/desktop.at` 联调 MRU、还焦与返回，验 V-02、V-03 / AC-02、AC-03。
-- [ ] T-04 接 T-03，在 Linux 重放 V-01～V-04，Windows 单列暂缓，拟写 `docs/reports/plan-117.md`，将受影响路径、首败及回放清单交后续计划，核 AC-01～AC-04。
+- [x] T-02 接 T-01，在 `shell/shell.at` 补移窗操作，与 AutoUI 对齐 `parse_desktop_bus_cmd` 及目标身份，新增 §6 轨迹测试，验 V-01、V-02 / AC-01、AC-02。
+- [x] T-03 接 T-02，消费 AutoUI 可见集与投影修订，在 `shell/switcher.at`、`shell/desktop.at` 联调 MRU、还焦与返回，验 V-02、V-03 / AC-02、AC-03。
+- [x] T-04 接 T-03，在 Linux 重放 V-01～V-04，Windows 单列暂缓，拟写 `docs/reports/plan-117.md`，将受影响路径、首败及回放清单交后续计划，核 AC-01～AC-04。
 - [ ] T-05 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
 - [ ] T-06 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
 
@@ -118,6 +118,15 @@ Windows 恢复后先运行 `python3 -B scripts/tests/test_v_shell_age.py --candi
 
 - 2026-12-26 · `stage: review` · `review_scope: final` · `plan_revision: 2` · 第 2 次（首轮返修） · `outcome: needs_fix` · `next: work`。计划 `ae5e181`，原树 AutoOS `acf9c43`、AutoUI `fdd54c16`。[正式复审、逐项重放及计时](../reviews/plan-117-review-02.md)列出 R2-01～05。AC-01 通过，AC-02～04 未通过。两区业务回读成立，配置丢项与错误采纳、长按回焦串键、双层面板误提交和任务栏上沿穿透仍可复现。原 101 路径已防护，限内首错及历史 143 继续跟踪。更正前条返修 25 项最长为 0.582482 s，本轮复验最长 0.719603 s。保留 T-01，重开 T-02～04，进度 1/6。T-05 待再次复审，T-06 未启动。Windows 暂缓。
 
+- 2026-12-26 · `stage: work` · `plan_revision: 2` · 第 2 轮返修启动。复用 `os-117` 原组，AutoOS `plan-117-dev@acf9c43`、AutoUI `os-117-dev@fdd54c16`，9 个依赖与 26 个递归子模块复核一致。保留旧制品和二审反例。上轮按行判断配置、按宿主序号判断按压、分开测面板和栏中心，漏掉了合法同行语法、跨焦点物理按压和绘制边缘。此次以原文字节、外部按放区间、双窗焦点与业务读数共同校验。T-02～04 继续执行。
+
+- 2026-12-26 · `stage: work` · `plan_revision: 2` · 第 2 轮返修 · `outcome: execution_done` · `next: review`。T-02～04 完成，进度 4/6。原组 `/home/zpm/autostack/.wt/os-117` 的 AutoOS `plan-117-dev` 从 `acf9c43` 到 `5b8f012`（轨迹和依赖锁）、`53f1813`（报告、SD-01/02、路线与组合债），AutoUI `os-117-dev` 从 `fdd54c16` 到 `ec6ad1e1`、`5696537b`。详见 `git show 53f1813:docs/reports/plan-117-repair-02.md`，含 9 仓 SHA、两版制品摘要、重建命令、逐例计时和首次失败。26 个递归子模块与二审固定版本一致，未写入应用仓。原始记录在 `/home/zpm/autostack/plan-artifacts/plan-117/repair-02`。
+  - R2-01、02 / AC-04。完整静态解析，锁内只替换目标值并复核。B、B2 四种同行和分行布局逐字节保持邻项、转义、未知键和注释。坏数组、非法 UTF-8 不覆盖，损坏或缺失不替换当前画面。深浅主题、空槽、旧值、图标和缩放重开保留。B2 重放 49 状态、11 输入，0.067 s。
+  - R2-03 / AC-01～03。外部按放区间回灌二审反例能拒绝重编号。首版 A2 发现窗外松开 F6 后回焦立刻重按被吞，补失焦期按需核实。最终 F 单顶层窗，便笺落库“甲中乙”，计算器保持 5，同区、跨区重激活无新增进程，关窗重开换代。三段回焦 59 次重复无串键或快捷键重触发，窗外松开后等 320 ms 回焦，立即重按 5/5 成对。若松开再按全部落在采样间隙或查询失败，仍可能抑制到下一次释放。
+  - R2-04、05 / AC-02～04。双窗预选时外部请求壁纸，Enter 不提交预选，Esc 或外点后恢复原窗和顺序。栏底板统一限位和命中。F 底板 y=727～781，S 在 1.25 倍 y=909～977，图标边缘和中心可用，栏外阳性对照可到应用。S 重放 18 状态、15 输入，0.187 s。F 共 337 状态、725 输入、104 次往返，重放 0.279 s。100 对热切从按键到像素 P50/P95/P99/max 为 28.298/34.659/37.424/42.955 ms。Spark Linux ARM64、Xvfb X11、GB10 Vulkan、真实 ACE 进程，未覆盖实体屏刷新、真实输入法预编辑或 Wayland。
+  - 首版 207 项含启停 9.075 s。最终 208 项，193 完整通过、15 项 Bash 通过但缺 pwsh 跳过 PowerShell 子例，失败 0。新增 15 项最长 0.048679 s。最终 AutoUI runtime 132 / 4.397729 s、shell-pack 14 / 0.101290 s、ui-desktop 18 / 0.068913 s、输出 4 / 0.006521 s、轨迹 11 / 0.673489 s、链接 12 / 1.284106 s、启动 16 / 1.610189 s、子模块自测 1 / 0.027080 s。联合 8.171723 s，含进程 8.215 s。制备等候 44.875 s，UI 与 Shell 预编译 37.340 s、OS 8.503 s、输出 0.207 s。提交前组合复核 1.106 s，报告、链接、用例和原始记录校验 0.076 s。
+  - 主动向本次宿主发 SIGTERM，捕获发送方、信号 15 和上层等待后退出 143。仅断开显示返回 1。超限失败返回 1，无 101。两版共 12 次重开、60 次调整，72 次交换链创建均成功。历史两次 143 发送方与限内 InvalidSurface 原始返回码仍未知，保留组合债。T-05 在原组独立复验，T-06 未启动。Windows x64 125%/175% 按指示暂缓，未合入或推送。
+
 ## 10. 待澄清事项
 
-本轮无新增用户裁定项。返修沿用原专树，按首次复审清单处理输入、配置与重开问题，保留 143 跟踪。恢复 Windows 验证时再确认可用实机。
+本轮无新增用户裁定项。继续追踪历史 143 和 InvalidSurface 首错。Windows 实测按用户指示暂缓。
