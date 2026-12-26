@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-01
 plan_id: PLAN-117
-status: execution_done
+status: reviewed
 feature_name: desktop-ux-01-window-regression
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: [docs/specs/shell/rqhost-assembly-and-fidelity.md, d
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/shell]
-current_step: 4
+current_step: 5
 total_steps: 6
 ---
 
@@ -89,7 +89,7 @@ Windows 恢复后先运行 `python3 -B scripts/tests/test_v_shell_age.py --candi
 - [x] T-02 接 T-01，在 `shell/shell.at` 补移窗操作，与 AutoUI 对齐 `parse_desktop_bus_cmd` 及目标身份，新增 §6 轨迹测试，验 V-01、V-02 / AC-01、AC-02。
 - [x] T-03 接 T-02，消费 AutoUI 可见集与投影修订，在 `shell/switcher.at`、`shell/desktop.at` 联调 MRU、还焦与返回，验 V-02、V-03 / AC-02、AC-03。
 - [x] T-04 接 T-03，在 Linux 重放 V-01～V-04，Windows 单列暂缓，拟写 `docs/reports/plan-117.md`，将受影响路径、首败及回放清单交后续计划，核 AC-01～AC-04。
-- [ ] T-05 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
+- [x] T-05 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
 - [ ] T-06 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
 
 ## 9. 复审记录
@@ -126,6 +126,8 @@ Windows 恢复后先运行 `python3 -B scripts/tests/test_v_shell_age.py --candi
   - R2-04、05 / AC-02～04。双窗预选时外部请求壁纸，Enter 不提交预选，Esc 或外点后恢复原窗和顺序。栏底板统一限位和命中。F 底板 y=727～781，S 在 1.25 倍 y=909～977，图标边缘和中心可用，栏外阳性对照可到应用。S 重放 18 状态、15 输入，0.187 s。F 共 337 状态、725 输入、104 次往返，重放 0.279 s。100 对热切从按键到像素 P50/P95/P99/max 为 28.298/34.659/37.424/42.955 ms。Spark Linux ARM64、Xvfb X11、GB10 Vulkan、真实 ACE 进程，未覆盖实体屏刷新、真实输入法预编辑或 Wayland。
   - 首版 207 项含启停 9.075 s。最终 208 项，193 完整通过、15 项 Bash 通过但缺 pwsh 跳过 PowerShell 子例，失败 0。新增 15 项最长 0.048679 s。最终 AutoUI runtime 132 / 4.397729 s、shell-pack 14 / 0.101290 s、ui-desktop 18 / 0.068913 s、输出 4 / 0.006521 s、轨迹 11 / 0.673489 s、链接 12 / 1.284106 s、启动 16 / 1.610189 s、子模块自测 1 / 0.027080 s。联合 8.171723 s，含进程 8.215 s。制备等候 44.875 s，UI 与 Shell 预编译 37.340 s、OS 8.503 s、输出 0.207 s。提交前组合复核 1.106 s，报告、链接、用例和原始记录校验 0.076 s。
   - 主动向本次宿主发 SIGTERM，捕获发送方、信号 15 和上层等待后退出 143。仅断开显示返回 1。超限失败返回 1，无 101。两版共 12 次重开、60 次调整，72 次交换链创建均成功。历史两次 143 发送方与限内 InvalidSurface 原始返回码仍未知，保留组合债。T-05 在原组独立复验，T-06 未启动。Windows x64 125%/175% 按指示暂缓，未合入或推送。
+
+- 2026-12-26 · `stage: review` · `review_scope: final` · `plan_revision: 2` · 第 3 次（第二轮返修） · `outcome: pass` · `next: merge`。冻结计划 `01ad53e`（语义指纹 `965ca9dd...` 未变），原树 AutoOS `plan-117-dev@53f1813`、AutoUI `os-117-dev@5696537b`。[正式复审、逐项复验与追查报告](../reviews/plan-117-review-03.md)确认 Linux AC-01～04 及 R2-01～05 全部通过，SD-01（`e51fba05`）/ SD-02（`e99895f4`）批准随合入发布。208 项独立回归 193 全过、15 缺 pwsh 跳 PS 子例、0 败（8.755129 s），全案 56 项新增用例最长 1.005368 s（二返 15 项最长 0.053626 s），二审 3 条失败日志反控全拒。143 信号对照将历史日志形态收敛至整进程组 SIGTERM（无 bash `Terminated`），`InvalidSurface` 现场复现验证 F-08 无 101 退出 1 且捕获 `libGLX_nvidia.so.0 vkCreateDevice` 偶发失败解释静默软件回退，后续 22/22 连续 WGPU 启动正常；两项与暂缓的 Windows x64 125%/175% 继续留在组合债 `open`。完成 T-05（5/6），T-06 merge 待执行。
 
 ## 10. 待澄清事项
 
