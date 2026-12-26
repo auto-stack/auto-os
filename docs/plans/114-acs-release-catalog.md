@@ -1,19 +1,19 @@
 ---
 roadmap_id: ACS-16A
 plan_id: PLAN-114
-status: drafting
+status: execution_done
 feature_name: acs-release-catalog
 author: [Codex]
 created_at: 2026-12-25
-updated_at: 2026-12-25
+updated_at: 2026-12-26
 plan_revision: 1
 lead_repo: auto-os
 depends_on: []
 supersedes_spec_components: []
-new_spec_components: []
-touched_goals: []
+new_spec_components: ["docs/specs/release/acs-catalog.md"]
+touched_goals: ["ACS-16A"]
 affects: [auto-os/release]
-current_step: 0
+current_step: 3
 total_steps: 3
 ---
 
@@ -77,15 +77,16 @@ AutoOS 发行工具、Python 标准库、版本化 JSON 数据，沿用现有发
 
 ## 8. 执行步骤
 
-- [ ] T-01 · owner_stage: work · 依赖 §4 · 从 `apps.manifest`、`apps.pins.json` 和现有发行证据确认身份，新增 `scripts/tests/fixtures/acs/` 的双版本合成输入及独立期望表，冻结字段和版本拒绝规则。V-01 / AC-01
-- [ ] T-02 · owner_stage: work · 依赖 T-01 · 新增 `scripts/build_acs_catalog.py` 的声明收集、证据比对和确定性输出。实现 `scripts/tests/test_acs_catalog.py` 的 parity、reject。V-01～02 / AC-01～02
-- [ ] T-03 · owner_stage: work · 依赖 T-02 · 增加 consumers 用例，交付带摘要的可分发样本与读取示例，向设置、官网与应用维护者交接。V-03 / AC-03
+- [x] T-01 · owner_stage: work · 依赖 §4 · 从 `apps.manifest`、`apps.pins.json` 和现有发行证据确认身份，新增 `scripts/tests/fixtures/acs/` 的双版本合成输入及独立期望表，冻结字段和版本拒绝规则。V-01 / AC-01
+- [x] T-02 · owner_stage: work · 依赖 T-01 · 新增 `scripts/build_acs_catalog.py` 的声明收集、证据比对和确定性输出。实现 `scripts/tests/test_acs_catalog.py` 的 parity、reject。V-01～02 / AC-01～02
+- [x] T-03 · owner_stage: work · 依赖 T-02 · 增加 consumers 用例，交付带摘要的可分发样本与读取示例，向设置、官网与应用维护者交接。V-03 / AC-03
 
 独立复审者按 §6 重放正反例并核对原始证据。合入负责人锁定输入、核查受影响消费者和回退路径，再回填 §9。跨仓变更分别保留各仓提交与互链。
 
 ## 9. 复审记录
 
 - 2026-12-25 · `stage: new` · `plan_id: PLAN-114` · `roadmap_id: ACS-16A` · `plan_revision: 1` · `outcome: pass` · `next: work`。仅完成正式立项。T-01 尚未开始，无执行、复审或发行结论。
+- 2026-12-26 · `stage: work` · `plan_id: PLAN-114` · `roadmap_id: ACS-16A` · `plan_revision: 1` · `outcome: execution_done` · `worktree: /home/zpm/autostack/.wt/os-114/auto-os` (`plan-114-dev`, base `b6c54d8fc1`) · 完成 T-01～T-03 及 SD-01（`docs/specs/release/acs-catalog.md`）。验证结果（Python 3.12.3, Linux ARM64, 无编译准备）：`V-01 parity` 1/1 PASS (0.0172s)；`V-02 reject` 7/7 PASS (0.0826s, max 0.0332s)；`V-03 consumers` 1/1 PASS (0.0150s)；双版本可分发样本摘要 `v0.5.0 = 6a649b4cfcd7...`, `v0.6.0-rc1 = 8f6974d912d5...` (`content_sha256 = 5428ba50fa9d...`)。`next: review`。
 
 ## 10. 待澄清事项
 

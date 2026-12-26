@@ -1,0 +1,128 @@
+{
+  "version": "0.6.0-rc1",
+  "capability_keys": [
+    "clipboard",
+    "downloads",
+    "file-reveal",
+    "install",
+    "notes",
+    "notifications",
+    "quick-lookup",
+    "screenshot",
+    "settings",
+    "syslog",
+    "work-items"
+  ],
+  "alias_resolution": {
+    "todo": "work-items",
+    "复制粘贴": "clipboard",
+    "划词": "quick-lookup",
+    "downloadsfp": "downloads",
+    "lookupfp": "quick-lookup",
+    "039-syslog": "syslog"
+  },
+  "records": [
+    {
+      "identity": ["0.6.0-rc1", "linux", "amd64", "aunix-desktop", "downloads", "submit", "downloads.fpack/1", "auto-get", "service"],
+      "delivery_model": "on_demand_service",
+      "support_status": "pending_verification",
+      "app_id": "auto-get"
+    },
+    {
+      "identity": ["0.6.0-rc1", "linux", "arm64", "ace-desktop", "clipboard", "read_write_text", "autoos.clipboard/1", "auto-ui-platform", "service"],
+      "delivery_model": "platform_delegated",
+      "support_status": "supported",
+      "app_id": null
+    },
+    {
+      "identity": ["0.6.0-rc1", "linux", "arm64", "ace-desktop", "downloads", "embed_panel", "downloads.fpack/1", "auto-get", "ui_brick"],
+      "delivery_model": "on_demand_service",
+      "support_status": "supported",
+      "app_id": "auto-get"
+    },
+    {
+      "identity": ["0.6.0-rc1", "linux", "arm64", "ace-desktop", "downloads", "status_badge", "ape.status-item/1", "auto-scape", "ape"],
+      "delivery_model": "on_demand_service",
+      "support_status": "supported",
+      "app_id": "auto-get"
+    },
+    {
+      "identity": ["0.6.0-rc1", "linux", "arm64", "ace-desktop", "downloads", "submit", "downloads.fpack/1", "auto-get", "service"],
+      "delivery_model": "on_demand_service",
+      "support_status": "supported",
+      "app_id": "auto-get"
+    },
+    {
+      "identity": ["0.6.0-rc1", "linux", "arm64", "ace-desktop", "file-reveal", "reveal_path", "autoos.file-reveal/1", "auto-explorer", "service"],
+      "delivery_model": "builtin",
+      "support_status": "supported",
+      "app_id": "027-file-manager"
+    },
+    {
+      "identity": ["0.6.0-rc1", "linux", "arm64", "ace-desktop", "install", "search_packages", "auto.install/1", "auto-man", "static_link"],
+      "delivery_model": "optional_install",
+      "support_status": "supported",
+      "app_id": null
+    },
+    {
+      "identity": ["0.6.0-rc1", "linux", "arm64", "ace-desktop", "notes", "create_note", "notes.fpack/1", "auto-notes", "service"],
+      "delivery_model": "optional_install",
+      "support_status": "supported",
+      "app_id": "015-notes"
+    },
+    {
+      "identity": ["0.6.0-rc1", "linux", "arm64", "ace-desktop", "notifications", "post_notice", "autoos.notifications/1", "auto-os-desktop", "service"],
+      "delivery_model": "platform_delegated",
+      "support_status": "supported",
+      "app_id": null
+    },
+    {
+      "identity": ["0.6.0-rc1", "linux", "arm64", "ace-desktop", "quick-lookup", "embed_panel", "quick-lookup.fpack/1", "auto-lookup", "ui_brick"],
+      "delivery_model": "optional_install",
+      "support_status": "supported",
+      "app_id": "auto-lookup"
+    },
+    {
+      "identity": ["0.6.0-rc1", "linux", "arm64", "ace-desktop", "quick-lookup", "lookup_term", "quick-lookup.fpack/1", "auto-lookup", "service"],
+      "delivery_model": "optional_install",
+      "support_status": "supported",
+      "app_id": "auto-lookup"
+    },
+    {
+      "identity": ["0.6.0-rc1", "linux", "arm64", "ace-desktop", "screenshot", "capture_region", "autoos.screenshot/1", "auto-os-desktop", "service"],
+      "delivery_model": "platform_delegated",
+      "support_status": "supported",
+      "app_id": null
+    },
+    {
+      "identity": ["0.6.0-rc1", "linux", "arm64", "ace-desktop", "settings", "inspect_capabilities", "autoos.settings/1", "auto-os-config", "dynamic_link"],
+      "delivery_model": "builtin",
+      "support_status": "host_only",
+      "app_id": "os-config"
+    },
+    {
+      "identity": ["0.6.0-rc1", "linux", "arm64", "ace-desktop", "syslog", "read_session_ring", "autoos.syslog/1", "auto-ui-host", "service"],
+      "delivery_model": "builtin",
+      "support_status": "host_only",
+      "app_id": "039-syslog"
+    },
+    {
+      "identity": ["0.6.0-rc1", "linux", "arm64", "ace-desktop", "work-items", "list_items", "work-items.fpack/1", "auto-todo", "service"],
+      "delivery_model": "optional_install",
+      "support_status": "supported",
+      "app_id": "013-todo"
+    },
+    {
+      "identity": ["0.6.0-rc1", "windows", "amd64", "ace-desktop", "downloads", "submit", "downloads.fpack/1", "auto-get", "service"],
+      "delivery_model": "on_demand_service",
+      "support_status": "supported",
+      "app_id": "auto-get"
+    },
+    {
+      "identity": ["0.6.0-rc1", "windows", "amd64", "ace-desktop", "screenshot", "capture_region", "autoos.screenshot/1", "auto-os-desktop", "service"],
+      "delivery_model": "platform_delegated",
+      "support_status": "pending_verification",
+      "app_id": null
+    }
+  ]
+}
