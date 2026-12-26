@@ -132,12 +132,16 @@ PUBLIC_CAPABILITY_ALLOWLIST = frozenset({
     "use_cases",
 })
 
+# Match an absolute path at a token boundary, including Unicode punctuation.
+# Embedded slashes in contracts, relative refs and https:// URLs are not roots.
 PRIVATE_PATH_PATTERNS = (
-    re.compile(r"(^|[\s'\"(=:,\[])/(home|Users|root|tmp|var|etc|mnt|Volumes|opt|srv|run|private|media|usr|proc|sys|dev|data|workspace|workspaces)/"),
-    re.compile(r"(^|[\s'\"(=:,\[])[A-Za-z]:[/\\]"),
+    re.compile(r"(?<![\w./-])/(?!/)\S"),
+    re.compile(r"(?<![\w./:-])//[^/\s]+/"),
+    re.compile(r"(?<![a-zA-Z0-9_])[A-Za-z]:[/\\]"),
     re.compile(r"file://", re.IGNORECASE),
-    re.compile(r"\\\\[A-Za-z0-9_.-]+\\"),
+    re.compile(r"\\\\[^\\\s]+\\"),
 )
+
 
 IDENTITY_FIELDS = (
     "version",

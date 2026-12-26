@@ -208,6 +208,30 @@ class TestAcsCatalogReject(unittest.TestCase):
             bad_delim["declarations"][0]["limitations"].append(sample)
             self._run_atomic_reject_check(bad_delim, r"private or machine-local path forbidden")
 
+    def test_v02_path_boundaries_on_build_and_read(self):
+        raw = _load_fixture("v0.6.0-rc1/release-input.json")
+        raw["declarations"][0]["limitations"].extend([
+            "contracts/downloads/v1/submit.json", "downloads.fpack/1",
+            "参见 https://example.org/docs/downloads", "read / write", "图鉴/下载",
+        ])
+        good, internal = acs.build_catalog(raw, allow_fixture=True)
+        acs.verify_public_catalog(good, expected_file_sha256=internal["public_catalog_file_sha256"])
+        for sample in ("路径：/home/alice/build.log", r"路径：C:\Users\Alice\build.log",
+                       "/build/local/runner.log", "【/custom/发布记录】", "dir=//server/share/file",
+                       r"路径：\\server\share\file", "FILE:///build/log"):
+            with self.subTest(sample=sample):
+                altered = copy.deepcopy(raw)
+                altered["declarations"][0]["limitations"].append(sample)
+                with self.assertRaisesRegex(acs.CatalogValidationError, "machine-local path"):
+                    acs.build_catalog(altered, allow_fixture=True)
+                doc = copy.deepcopy(good)
+                doc["records"][0]["limitations"].append(sample)
+                body = {k: v for k, v in doc.items() if k != "integrity"}
+                doc["integrity"]["content_sha256"] = acs.sha256_bytes(acs.canonical_bytes(body))
+                file_sha = acs.sha256_bytes(acs.canonical_bytes(doc))
+                with self.assertRaisesRegex(acs.CatalogValidationError, "machine-local path"):
+                    acs.verify_public_catalog(doc, expected_file_sha256=file_sha)
+
     def test_v02_reject_malformed_public_catalog_json_and_utf8(self):
         # F-03 regression: malformed JSON / invalid UTF-8 raise CatalogValidationError and CLI exit 2
         with tempfile.TemporaryDirectory() as tmp:

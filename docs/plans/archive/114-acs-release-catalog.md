@@ -92,6 +92,8 @@ AutoOS 发行工具、Python 标准库、版本化 JSON 数据，沿用现有发
 - 2026-12-26 · `stage: review` · `review_scope: final` · `plan_id: PLAN-114` · `reviewed_commit: b13573de23727dc1b51dc5bd4c7584807a92a565` · `outcome: pass` · 复核 F-01/F-02/F-03 全部关闭，`--case all` 10/10 PASS（0.1699s, max 0.0841s），SD-01 冻结无误。正式复审记录见 [docs/reviews/plan-114.md](../../reviews/plan-114.md)。`next: merge`。
 - 2026-12-26 · `stage: merge` · `plan_id: PLAN-114` · `outcome: pass` · 变基至 `main@ae1c0b9`（`range-diff` 3/3 精确等价：`389f255->9436521`, `b13573d->dc50980`, `5294eec->a344012`），复验 `--case all` 10/10 PASS (0.2653s)，`--ff-only` 落地 `main@a344012`。发布交付报告 [docs/reports/plan-114.md](../../reports/plan-114.md)，规范 [docs/specs/release/acs-catalog.md](../../specs/release/acs-catalog.md) 落地，移入归档并清理 `os-114` 工作树。
 - 2026-12-26 · `stage: work` · 首次远端发布复核，沿用 `plan_revision: 1` 和既有归档，`fix-acs-114-publication` 在 `~/autostack/.wt/os-114/auto-os` 以 `47448fe`、`998488d` 汇合到 `5d46114`。见[复现和交接](../../reports/plan-114.md#handoff)。修正 AC-02 输出保护与读回、AC-03 操作级投影，SD-01 同步。Spark Python 3.12.3 定向测 `parity` 1/1、`reject` 12/12、`consumers` 2/2 通过，命令耗时依次 0.0937、0.8591、0.1772 秒。原 AC 和任务范围不变。下一步独立复审发布修复。
+- 2026-12-26 · `stage: review` · `review_scope: final` · `reviewed_commit: 106cde5e576beb3c0f6a42bd2691dca932c6daa5` · `outcome: needs_fix`。独立复审确认 AC-01、03，AC-02 在中文全角分隔符和自定义根目录仍漏检本地路径。详见[正式复审](../../reviews/plan-114.md)。
+- 2026-12-26 · `stage: work` · `plan_revision: 1` · 以路径起始边界取代根目录枚举，增加同摘要读回、构建和合法文本对照。定向 V-02 13/13 PASS，测试 0.8581 秒，整命令 0.9844 秒，最长 0.2772 秒。转交独立复验。
 
 ## 10. 待澄清事项
 
