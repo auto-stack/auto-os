@@ -1,8 +1,8 @@
 # AutoOS 与 Aunix 桌面体验路线
 
-2026-12-26 · [目标设计 r1](../design/13-desktop-experience.md) · [交互原型](../design/prototypes/desktop/index.html) · [组合债](../plans/DEBTS.md#ace-desktop-interactions)
+2026-12-27 · [目标设计 r1](../design/13-desktop-experience.md) · [交互原型](../design/prototypes/desktop/index.html) · [组合债](../plans/DEBTS.md#ace-desktop-interactions)
 
-**已在 auto-os 主检出取号：PLAN-117（UX-01）已在 Linux 共享窗范围完成复审、合入并归档（Windows x64 125%/175% 暂缓），其余七案（PLAN-118～124）仍为 drafting，尚未实施。** 共 54 项任务，其中实施与验证 38 项、独立复审 8 项、合入归档 8 项。 以 `4862b01` 的设计 13 和原路线为起点。UX 是设计编号，PLAN 是交付编号。原型只用于比较视觉与交互，产品沿用 Auto、AutoUI、编译 Shell 和当前宿主。发行时间未定。
+**已在 auto-os 主检出取号：PLAN-117（UX-01）已在 Linux 共享窗范围完成复审、合入并归档；按 2026-12-27 用户裁定，UX-01～07（PLAN-117～123）统一先在 Spark Linux ARM64 共享窗（及对应 Aunix 路径）实施与验收，全部 Windows x64 验收统一集中到 [PLAN-124（UX-08）](../plans/124-desktop-ux-08-joint-acceptance.md) 收口（不以 Linux 结果签收 Windows）。其余七案（PLAN-118～124，均已更新至 r2）仍为 drafting，尚未实施。** 共 54 项任务，其中实施与验证 38 项、独立复审 8 项、合入归档 8 项。 以 `4862b01` 的设计 13 和原路线为起点。UX 是设计编号，PLAN 是交付编号。原型只用于比较视觉与交互，产品沿用 Auto、AutoUI、编译 Shell 和当前宿主。发行时间未定。
 
 ## 执行顺序与并行范围
 
@@ -10,19 +10,19 @@
 
 | 方向 | 正式计划 | 验收前置 | 最早可做 | 另需核验 |
 |---|---|---|---|---|
-| [UX-01](#ux-01) | [PLAN-117](../plans/archive/117-desktop-ux-01-window-regression.md) · 两窗两区与桌面交互回归修复（Linux r2 已归档，Windows 暂缓） | 无 | Linux 已完成基线合入；Windows 恢复后补 125%/175% 共享窗验收 | 同版 AutoUI、Notes、Calc 及可复建组合 |
-| [UX-02](#ux-02) | [PLAN-118](../plans/118-desktop-ux-02-grid-migration.md) · 统一网格、应用与资料橱窗及旧布局迁移 | 117 | 117 区 ID 固定后接入 | Explorer 授权只读视图和持久化 |
-| [UX-03](#ux-03) | [PLAN-119](../plans/119-desktop-ux-03-widgets-island.md) · 可交互小组件、活动岛与共享业务状态 | 118 | 118 实例及矩形稳定后挂载 | 编译 mini 与四个应用状态回执 |
-| [UX-04](#ux-04) | [PLAN-120](../plans/120-desktop-ux-04-workspaces-motion.md) · 虚拟桌面、窗口管理与切换动效 | 117、118 | 117 后做窗口与基线，118 后接布局记忆 | 实际多窗、合成测点、Launcher |
-| [UX-05](#ux-05) | [PLAN-121](../plans/121-desktop-ux-05-notifications-acs.md) · 通知中心与 ACS 任务、通知及提醒接入 | 117、119、120 | 117 后修收件，119、120 后联调岛和跳转 | ACS-07 摘要与提醒，ACS-01 实际权限 |
-| [UX-06](#ux-06) | [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md) · 系统托盘、设备控制与 Aunix 独立会话 | 117、120、121 | 117 后做托盘和 COSMIC，120、121 后验自有会话 | 设计 04 分站交件、可信登录与退回 COSMIC |
-| [UX-07](#ux-07) | [PLAN-123](../plans/123-desktop-ux-07-auto-customization.md) · Auto 桌面变体、隔离预览与安全回滚 | 118、119、120、121、122 | 118～122 接口稳定后试内置变体 | 受限编译、进程隔离、可信恢复 |
-| [UX-08](#ux-08) | [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md) · 跨平台体验、性能、稳定性与无障碍联验 | 117、118、119、120、121、122、123 | 117 后可备样，七案通过后正式采样 | 同版制品、实体设备与用户试用 |
+| [UX-01](#ux-01) | [PLAN-117](../plans/archive/117-desktop-ux-01-window-regression.md) · 两窗两区与桌面交互回归修复（Linux r2 已归档） | 无 | Linux 基线已合入；Windows 125%/175% 补验统一移交 PLAN-124 | 同版 AutoUI、Notes、Calc 及可复建组合 |
+| [UX-02](#ux-02) | [PLAN-118](../plans/118-desktop-ux-02-grid-migration.md) · 统一网格、应用与资料橱窗及旧布局迁移（r2 · Linux 先行） | 117 | 117 Linux 区 ID 固定后即接入（Windows 移交 124） | Explorer 授权只读视图和持久化 |
+| [UX-03](#ux-03) | [PLAN-119](../plans/119-desktop-ux-03-widgets-island.md) · 可交互小组件、活动岛与共享业务状态（r2 · Linux 先行） | 118 | 118 实例及矩形稳定后挂载（Windows 移交 124） | 编译 mini 与四个应用状态回执 |
+| [UX-04](#ux-04) | [PLAN-120](../plans/120-desktop-ux-04-workspaces-motion.md) · 虚拟桌面、窗口管理与切换动效（r2 · Linux 先行） | 117、118 | 117 后做窗口与基线，118 后接布局记忆（Windows 移交 124） | 实际多窗、合成测点、Launcher |
+| [UX-05](#ux-05) | [PLAN-121](../plans/121-desktop-ux-05-notifications-acs.md) · 通知中心与 ACS 任务、通知及提醒接入（r2 · Linux 先行） | 117、119、120 | 117 后修收件，119、120 后联调岛和跳转（Windows 移交 124） | ACS-07 摘要与提醒，ACS-01 实际权限 |
+| [UX-06](#ux-06) | [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md) · 系统托盘、设备控制与 Aunix 独立会话（r2 · Linux/Aunix 先行） | 117、120、121 | 117 后做 Linux 托盘和 COSMIC，120、121 后验自有会话（Windows 移交 124） | 设计 04 分站交件、可信登录与退回 COSMIC |
+| [UX-07](#ux-07) | [PLAN-123](../plans/123-desktop-ux-07-auto-customization.md) · Auto 桌面变体、隔离预览与安全回滚（r2 · Linux 先行） | 118、119、120、121、122 | 118～122 接口稳定后试内置变体（Windows 移交 124） | 受限编译、进程隔离、可信恢复 |
+| [UX-08](#ux-08) | [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md) · 跨平台体验、性能、稳定性、无障碍与 Windows 总验收（r2） | 117、118、119、120、121、122、123 | 117 后可备样；七案 Linux/Aunix 通过后统一执行 117～123 Windows x64 补验与总联验 | 同版制品、Windows x64 实体环境、Aunix 设备与用户试用 |
 
 1. **先恢复基线。** 117 先核[来源与 pin](../plans/DEBTS.md#ux-composition-inputs)，以两窗两区的真实输入、呈现和应用回读固定首败和比较样本。同步记录卡片、通知、平铺和旧配置，不把这些观察写成修复完成。
 2. **分开推进。** 117 通过后，118 网格、120 切换状态、121 基础通知、122 平台探测可并行。118 的矩形与实例接口同时供 119 和 120 使用。119 先交共享视图，由 121 接真实下载，避免互等。外仓可独立准备受检编译、任务摘要、提醒与设备适配。
 3. **按依赖集成。** 建议共享文件依次合入 118 → 119 → 120 → 121 → 122。119、120 间无强依赖，可交换顺序。每次重建同源编译包并重放受影响的上游路径。122 的宿主和 COSMIC 验证先行，自有会话须等下文各站。
-4. **定制和联验。** 123 先内置、后隔离用户包。124 的测量方案与夹具可提早准备，正式联验等 117～123 全部通过。关键故障回原责任方修复后重测。
+4. **定制、Windows 补验与联验。** 123 先内置、后隔离用户包（先验 Linux/Aunix）。124 的测量方案与夹具可提早准备，待 117～123 的 Linux/Aunix 分项全部通过后，在 124 统一执行 **PLAN-117～123 全套 Windows x64 共享窗补验（V-00）** 与跨平台总联验。关键故障回原责任方修复后重测。
 
 <a id="ux-owners"></a>
 
@@ -71,7 +71,7 @@
 
 ### UX-01 · [PLAN-117](../plans/archive/117-desktop-ux-01-window-regression.md) · 复现缺口，打通两窗、两桌面
 
-**Linux 共享窗范围已完成第三次独立复审并合入归档**（AutoUI `master@5757db65`、AutoOS 已变基合入 `main`），详见[交付报告](../reports/plan-117-delivery.md)、[第三次正式复审](../reviews/plan-117-review-03.md)及过程记录（[初次走查](../reports/plan-117.md)、[首轮返修](../reports/plan-117-repair-01.md)、[第二轮返修](../reports/plan-117-repair-02.md)）；SD-01（[`rqhost-assembly-and-fidelity.md`](../specs/shell/rqhost-assembly-and-fidelity.md)）与 SD-02（[`showdesk-ux-polish.md`](../specs/shell/showdesk-ux-polish.md)）已随合入发布。Windows x64 125%/175% 按 r2 指示继续暂缓；历史 143 与 Spark GB10+Xvfb 偶发 `vkCreateDevice`/`InvalidSurface` 仍在[组合台账](../plans/DEBTS.md#ace-desktop-interactions)保持 `open`。接入需配套编译 Shell、AutoUI 和经核验的组合；平铺、活卡、通知和跨平台放行保持原分工。
+**Linux 共享窗范围已完成第三次独立复审并合入归档**（AutoUI `master@ecf95d0f`、AutoOS `main@90336f0`），详见[交付报告](../reports/plan-117-delivery.md)、[第三次正式复审](../reviews/plan-117-review-03.md)及过程记录（[初次走查](../reports/plan-117.md)、[首轮返修](../reports/plan-117-repair-01.md)、[第二轮返修](../reports/plan-117-repair-02.md)）；SD-01（[`rqhost-assembly-and-fidelity.md`](../specs/shell/rqhost-assembly-and-fidelity.md)）与 SD-02（[`showdesk-ux-polish.md`](../specs/shell/showdesk-ux-polish.md)）已随合入发布。Windows x64 125%/175% 验收已按 2026-12-27 r2 裁定统一移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)；历史 143 与 Spark GB10+Xvfb 偶发 `vkCreateDevice`/`InvalidSurface` 仍在[组合台账](../plans/DEBTS.md#ace-desktop-interactions)保持 `open`。接入需配套编译 Shell、AutoUI 和经核验的组合；平铺、活卡、通知和跨平台放行保持原分工。
 
 AutoOS 负责 [Shell 源码](../../shell) 与真实场景。AutoUI 负责 [宿主命令与投影](https://github.com/auto-stack/auto-ui/blob/1940ef376b292372411b740cf748c8a5ebf4ce7a/crates/auto-ui-runtime/src/ui/iced/renderer/desktop_host.rs)、[窗口可见性与输入](https://github.com/auto-stack/auto-ui/blob/1940ef376b292372411b740cf748c8a5ebf4ce7a/crates/auto-ui-runtime/src/ui/iced/renderer/desktop_rq.rs)。先锁定两仓提交、工具版本与应用组合，在隔离配置上复现。
 
@@ -81,7 +81,7 @@ AutoOS 负责 [Shell 源码](../../shell) 与真实场景。AutoUI 负责 [宿�
 | 小组件、通知 | [旧 Dashboard](../specs/shell/dashboard.md)有活视图。[UI DEBT-024、025](https://github.com/auto-stack/auto-ui/blob/1940ef376b292372411b740cf748c8a5ebf4ce7a/docs/plans/debts.md)记录了启动卡片、空通知和关面板后铃铛仍高亮。分别由 UX-03、05 验恢复 |
 | 工作区、切窗 | [旧行为](../specs/shell/showdesk-ux-polish.md)包含分区可见性与最近使用顺序。AutoUI `1940ef376b` 的 `sync_shell_projection` 只投影工作区 1，最近窗口列表为空。[组件脚本](../../scripts/tests/test_v_shell_age.py)能验命令与首帧，尚需验证宿主消费 |
 
-**首案** 聚焦 Windows 共享窗口中的两窗往返。打开便笺与计算器，从任务栏切回便笺，新建工作区并移入计算器，往返两次。每步核对前台窗口、任务栏、可见帧和实际键入目标。切回后保留草稿与计算结果，最小化再激活恢复原窗。记录首次失败和修复重放。命名、转场、跨会话恢复留到 UX-04。
+**首案** 聚焦共享窗口中的两窗往返（r2 已先在 Spark Linux ARM64 共享窗完成验收并归档，Windows x64 125%/175% 补验统一移交 UX-08 / PLAN-124）。打开便笺与计算器，从任务栏切回便笺，新建工作区并移入计算器，往返两次。每步核对前台窗口、任务栏、可见帧和实际键入目标。切回后保留草稿与计算结果，最小化再激活恢复原窗。记录首次失败和修复重放。命名、转场、跨会话恢复留到 UX-04。
 
 <a id="ux-02"></a>
 
@@ -135,8 +135,8 @@ AutoOS 负责 [Shell 源码](../../shell) 与真实场景。AutoUI 负责 [宿�
 
 <a id="ux-08"></a>
 
-### UX-08 · [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md) · 跨平台联验
+### UX-08 · [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md) · 跨平台联验与 Windows 集中收口
 
-UX-01 至 07 分项通过后，AutoOS 汇总同版制品、配置样本、输入记录、画面与持久化回读。分别记录 Windows 共享窗口、Vue 适用表面、Aunix COSMIC 与自有会话的通过、失败和未覆盖项。引擎切换沿 [AACE 交接路线](../design/strategy/aace-m85-delivery.md)另验。
+UX-01 至 07 的 Linux/Aunix 分项通过后，AutoOS 汇总同版制品、配置样本、输入记录、画面与持久化回读，并**统一执行 PLAN-117～123 全部暂缓的 Windows x64 共享窗验收（V-00，含 125%/175% 与 `--strict-shell`）**。分别记录 Windows 共享窗口、Vue 适用表面、Aunix COSMIC 与自有会话的通过、失败和未覆盖项。引擎切换沿 [AACE 交接路线](../design/strategy/aace-m85-delivery.md)另验。
 
 新用户与升级用户各走一遍整理桌面、切换工作、处理通知、断网恢复和回滚。覆盖[发行明暗原图](https://github.com/auto-stack/auto-os-distro/blob/936e5b7b3d06ae8a3b53a287fc6b273a8e1b9a77/docs/specs/branding.md)、缩放、键盘全程、读屏、减少动态效果与长时资源回收。对照 UX-01 逐项附复现步骤和结果，未通过项在[债务台账](../plans/DEBTS.md)标明责任、影响与关闭条件。

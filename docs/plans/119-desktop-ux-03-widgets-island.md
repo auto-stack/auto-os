@@ -5,8 +5,8 @@ status: drafting
 feature_name: desktop-ux-03-widgets-island
 author: [Codex]
 created_at: 2026-12-26
-updated_at: 2026-12-26
-plan_revision: 1
+updated_at: 2026-12-27
+plan_revision: 2
 lead_repo: auto-os
 depends_on: ["auto-os/PLAN-118"]
 supersedes_spec_components: []
@@ -35,7 +35,7 @@ total_steps: 6
 
 ## 3. 技术栈
 
-Auto / AutoUI、ACE 编译包、RQ 表面与资源寿命、[Work Items 服务](../specs/communication/work-items-featurepack-hosting.md)。先在 Windows 共享窗口验证，Vue 仅对已支持视图核动作等价，Aunix 核输入与挂卸。
+Auto / AutoUI、ACE 编译包、RQ 表面与资源寿命、[Work Items 服务](../specs/communication/work-items-featurepack-hosting.md)。按 r2 约定，本案先在 Spark Linux ARM64 共享桌面窗口验证，Vue 仅对已支持视图核动作等价，Aunix 核输入与挂卸；Windows x64 共享窗验收统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。
 
 ## 4. 需求分析与背景调查
 
@@ -64,9 +64,9 @@ Auto / AutoUI、ACE 编译包、RQ 表面与资源寿命、[Work Items 服务](.
 
 ## 6. 测试设计
 
-以下均待执行。work 保留候选摘要、隔离数据、操作、原始结果与首败重放，review 独立复验。按[共同验证要求](../roadmaps/autoos-desktop-experience.md#ux-checks)体检组合、分列宿主和引擎，未跑项不得判通过。
+以下均待执行。按 r2 约定，本案在 Spark Linux ARM64 共享桌面窗口完成全部活组件、活动岛与释放验收；Windows x64 共享窗验收（`pwsh -File scripts/desktop.ps1 -Track iced`）统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。work 保留候选摘要、隔离数据、操作、原始结果与首败重放，review 独立复验。按[共同验证要求](../roadmaps/autoos-desktop-experience.md#ux-checks)体检组合、分列宿主和引擎，未跑项不得判通过。
 
-T-01 新增 `python3 -B scripts/tests/test_desktop_ux_03.py -v`，验证挂载与回执轨迹。`pwsh -File scripts/desktop.ps1 -Track iced` 下用隔离待办库、授权本地测试音频和可控 CPU 负载验证，录屏关联服务日志与 RQ 计数。
+T-01 新增 `python3 -B scripts/tests/test_desktop_ux_03.py -v`，验证挂载与回执轨迹。在隔离 HOME/XDG 数据根与私有 X11 显示上以 `AUTO_DESKTOP_SHARED_WINDOWS=1 AUTO_DESKTOP_RQHOST=0 bash scripts/desktop.sh iced --candidate-dir <已核目录>` 启动，使用隔离待办库、授权本地测试音频和可控 CPU 负载验证，录屏关联服务日志与 RQ 计数。
 
 - V-01 · AC-01。时钟跨分钟及跨日，监视器负载升降，待办变更，音乐进度前进。分别对比系统时刻、采样源、工作项修订与播放位置。仅有启动卡、伪声明和断线缓存都应判不合格。
 - V-02 · AC-02。无窗勾选一次，核服务记录与主窗。播放中从岛暂停、主窗继续、关闭窗、再次升格。记录同一曲目、位置、队列及实际播放实例数。重复点击回执、拒写和过期修订不得多改一次。
@@ -94,6 +94,7 @@ T-01 新增 `python3 -B scripts/tests/test_desktop_ux_03.py -v`，验证挂载�
 ## 9. 复审记录
 
 - 2026-12-26 · `stage: new` · `PLAN-119` · `plan_revision: 1` · `outcome: pass` · `next: work`（待用户启动，前置按 §4、§8 核验）。仅完成立项自检，执行进度 0/6，无产品验收或独立复审结论。
+- 2026-12-27 · `stage: new` · `PLAN-119` · `plan_revision: 2` · 按用户指示调整平台分工：本案先在 Spark Linux ARM64 共享桌面窗口完成全部 V-01～V-04 / AC-01～AC-04 验收，Windows x64 验收统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。执行进度 0/6。
 
 ## 10. 待澄清事项
 

@@ -5,8 +5,8 @@ status: drafting
 feature_name: desktop-ux-06-tray-aunix-session
 author: [Codex]
 created_at: 2026-12-26
-updated_at: 2026-12-26
-plan_revision: 1
+updated_at: 2026-12-27
+plan_revision: 2
 lead_repo: auto-os
 depends_on: ["auto-os/PLAN-117", "auto-os/PLAN-120", "auto-os/PLAN-121"]
 supersedes_spec_components: []
@@ -35,7 +35,7 @@ AutoOS 按会话类型向 `shell/shell.at` 提供实际能力。每个动作依�
 
 ## 3. 技术栈
 
-Auto / AutoUI、现有 RQHost，Windows 系统输入，Aunix COSMIC / Wayland、Fcitx 5、NetworkManager、PipeWire / WirePlumber。自有会话按[设计 04 §4](../design/04-rqhost-platform-and-compositor.md)分阶段验证 Wayland server、seat、DRM/KMS 与输出。后端选型以嵌套探针为准。
+Auto / AutoUI、现有 RQHost，Aunix COSMIC / Wayland、Fcitx 5、NetworkManager、PipeWire / WirePlumber。自有会话按[设计 04 §4](../design/04-rqhost-platform-and-compositor.md)分阶段验证 Wayland server、seat、DRM/KMS 与输出，后端选型以嵌套探针为准。按 r2 约定，本案先在 Linux 宿主内共享窗、Aunix COSMIC 与自有会话验收；Windows x64 宿主托盘与 Windows 系统输入验收统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。
 
 ## 4. 需求分析与背景调查
 
@@ -64,12 +64,12 @@ Auto / AutoUI、现有 RQHost，Windows 系统输入，Aunix COSMIC / Wayland、
 
 ## 6. 测试设计
 
-以下均待执行。work 保留候选摘要、隔离数据、操作、原始结果与首败重放，review 独立复验。按[共同验证要求](../roadmaps/autoos-desktop-experience.md#ux-checks)体检组合、分列宿主和引擎，未跑项不得判通过。
+以下均待执行。按 r2 约定，本案聚焦 Linux 宿主内共享窗、Aunix COSMIC 与 Aunix 自有会话验收；Windows x64 宿主内入口与 Windows 系统输入验收（`pwsh -File scripts/desktop.ps1 -Track iced`）统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。work 保留候选摘要、隔离数据、操作、原始结果与首败重放，review 独立复验。按[共同验证要求](../roadmaps/autoos-desktop-experience.md#ux-checks)体检组合、分列宿主和引擎，未跑项不得判通过。
 
-A 用 `pwsh -File scripts/desktop.ps1 -Track iced`。B/C 记录 `loginctl show-session "$XDG_SESSION_ID" -p Type -p Desktop -p Seat`、`fcitx5-remote -n`、`nmcli device status`、`wpctl status` 与真实操作对照。工具未装用服务端等价观测。T-01 新增 `python3 -B scripts/tests/test_desktop_ux_06.py -v` 核状态转换。高风险测试只在获准的隔离机和有恢复入口的候选上执行。
+A 用 `AUTO_DESKTOP_SHARED_WINDOWS=1 AUTO_DESKTOP_RQHOST=0 bash scripts/desktop.sh iced --candidate-dir <已核目录>`（隔离 HOME/XDG 数据根与私有 X11 显示）。B/C 记录 `loginctl show-session "$XDG_SESSION_ID" -p Type -p Desktop -p Seat`、`fcitx5-remote -n`、`nmcli device status`、`wpctl status` 与真实操作对照。工具未装用服务端等价观测。T-01 新增 `python3 -B scripts/tests/test_desktop_ux_06.py -v` 核状态转换。高风险测试只在获准的隔离机和有恢复入口的候选上执行。
 
-- V-01 · AC-01。Windows 与 COSMIC 普通账户逐项走可控、只读、拒绝、无设备和断服务。窄屏键盘访问系统菜单，关闭 AutoOS 后宿主会话继续，通知、托盘与热键各只处理一次。接 UX-03 的全屏折叠和 UX-05 的受保护投影后，真会话复测岛和横幅。
-- V-02 · AC-02。Windows 系统输入、COSMIC 实际引擎及独立 AutoInput 插件组合分列。两字段中文半句切窗，候选贴边、调 DPI、切中英、数字与点击选词、断线、密码框和锁屏解锁。核正文、焦点及无敏感留存。
+- V-01 · AC-01。Linux 共享窗与 COSMIC 普通账户逐项走可控、只读、拒绝、无设备和断服务（Windows 账户对照移交 PLAN-124）。窄屏键盘访问系统菜单，关闭 AutoOS 后宿主会话继续，通知、托盘与热键各只处理一次。接 UX-03 的全屏折叠和 UX-05 的受保护投影后，真会话复测岛和横幅。
+- V-02 · AC-02。Linux / COSMIC 实际引擎及独立 AutoInput 插件组合分列（Windows 系统输入路径移交 PLAN-124）。两字段中文半句切窗，候选贴边、调 DPI、切中英、数字与点击选词、断线、密码框和锁屏解锁。核正文、焦点及无敏感留存。
 - V-03 · AC-03。实体无线断连、拒绝再连、门户、无外网。另验音频切换与拔插、蓝牙、录音停止、无电池、安全移除、显示超时和阻止休眠。反序投递旧成功，核回读、错误说明与重试。虚拟有线不能代测。
 - V-04 · AC-04。逐站存嵌套两类客户端日志、隔离 seat 双输出录像与服务身份，测试客户端退出、丢屏、输入法与锁屏服务失联。失败不能放行下一站。
 - V-05 · AC-05。Live 与已安装 x64 来宾分别记结果，另在实体双屏机验唤醒。干净及升级账户从登录、联网、输入、输出、通知至锁屏解锁、休眠、注销。诱发候选启动失败，选回 COSMIC，再重启核旧数据与恢复路径。
@@ -97,6 +97,7 @@ A 用 `pwsh -File scripts/desktop.ps1 -Track iced`。B/C 记录 `loginctl show-s
 ## 9. 复审记录
 
 - 2026-12-26 · `stage: new` · `PLAN-122` · `plan_revision: 1` · `outcome: pass` · `next: work`（待用户启动，前置按 §4、§8 核验）。仅完成立项自检，执行进度 0/7，无产品验收或独立复审结论。
+- 2026-12-27 · `stage: new` · `PLAN-122` · `plan_revision: 2` · 按用户指示调整平台分工：本案先在 Linux 宿主内共享窗、Aunix COSMIC 与自有会话完成验收，Windows x64 宿主托盘与系统输入验收统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。执行进度 0/7。
 
 ## 10. 待澄清事项
 

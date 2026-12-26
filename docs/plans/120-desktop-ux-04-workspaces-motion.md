@@ -5,8 +5,8 @@ status: drafting
 feature_name: desktop-ux-04-workspaces-motion
 author: [Codex]
 created_at: 2026-12-26
-updated_at: 2026-12-26
-plan_revision: 1
+updated_at: 2026-12-27
+plan_revision: 2
 lead_repo: auto-os
 depends_on: ["auto-os/PLAN-117", "auto-os/PLAN-118"]
 supersedes_spec_components: []
@@ -35,7 +35,7 @@ total_steps: 7
 
 ## 3. 技术栈
 
-Auto / AutoUI、Iced、RQ 与共享 wgpu，沿用[合成器设计 §3、6](../design/04-rqhost-platform-and-compositor.md)和[AGE 路线 B1](../design/10-v0.6-age-autoui-desktop-web-roadmap.md)。Windows x64 首测，Aunix 与 Vue 依实际可用输入和渲染路径分列。
+Auto / AutoUI、Iced、RQ 与共享 wgpu，沿用[合成器设计 §3、6](../design/04-rqhost-platform-and-compositor.md)和[AGE 路线 B1](../design/10-v0.6-age-autoui-desktop-web-roadmap.md)。按 r2 约定，本案在 Spark Linux ARM64 共享桌面窗口首测，Aunix 与 Vue 依实际可用输入和渲染路径分列；Windows x64 共享窗与高刷/性能补验统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。
 
 ## 4. 需求分析与背景调查
 
@@ -63,9 +63,9 @@ Auto / AutoUI、Iced、RQ 与共享 wgpu，沿用[合成器设计 §3、6](../de
 
 ## 6. 测试设计
 
-以下均待执行。work 保留候选摘要、隔离数据、操作、原始结果与首败重放，review 独立复验。按[共同验证要求](../roadmaps/autoos-desktop-experience.md#ux-checks)体检组合、分列宿主和引擎，未跑项不得判通过。
+以下均待执行。按 r2 约定，本案在 Spark Linux ARM64 共享桌面窗口完成全部工作区、平铺、手势与呈现测点验收；Windows x64 共享窗验收（`pwsh -File scripts/desktop.ps1 -Track iced`）统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。work 保留候选摘要、隔离数据、操作、原始结果与首败重放，review 独立复验。按[共同验证要求](../roadmaps/autoos-desktop-experience.md#ux-checks)体检组合、分列宿主和引擎，未跑项不得判通过。
 
-启用 `AUTO_OS_RQ_METRICS=1` 运行 `pwsh -File scripts/desktop.ps1 -Track iced -CandidateDir <同版目录>`。T-01 新增 `python3 -B scripts/tests/test_desktop_ux_04.py -v` 核序列及采样，保留无插桩复测。
+启用 `AUTO_OS_RQ_METRICS=1 AUTO_DESKTOP_SHARED_WINDOWS=1 AUTO_DESKTOP_RQHOST=0` 在隔离数据根与私有 X11 显示上运行 `bash scripts/desktop.sh iced --candidate-dir <同版目录>`。T-01 新增 `python3 -B scripts/tests/test_desktop_ux_04.py -v` 核序列及采样，保留无插桩复测。
 
 - V-01 · AC-01。两区各两窗，改名、调序、复制、移动带选区文档、全区显示、删除取消与确认、重启、私密恢复拒绝。核实例、选区、层序、固定项、提醒偏好和磁盘内容。再测主动显示桌面与选图带入两种返回。
 - V-02 · AC-02。真多文档应用同名两窗和单实例各一组。预览时插窗、关闭目标、全部关闭、Esc、连按反向、未保存阻止、中文组合输入与快捷键冲突。反控注入已关闭窗同槽旧代确认，应无副作用。
@@ -94,6 +94,7 @@ Auto / AutoUI、Iced、RQ 与共享 wgpu，沿用[合成器设计 §3、6](../de
 ## 9. 复审记录
 
 - 2026-12-26 · `stage: new` · `PLAN-120` · `plan_revision: 1` · `outcome: pass` · `next: work`（待用户启动，前置按 §4、§8 核验）。仅完成立项自检，执行进度 0/7，无产品验收或独立复审结论。
+- 2026-12-27 · `stage: new` · `PLAN-120` · `plan_revision: 2` · 按用户指示调整平台分工：本案先在 Spark Linux ARM64 共享桌面窗口完成全部 V-01～V-04 / AC-01～AC-04 验收，Windows x64 验收统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。执行进度 0/7。
 
 ## 10. 待澄清事项
 

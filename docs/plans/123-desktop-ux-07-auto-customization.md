@@ -5,8 +5,8 @@ status: drafting
 feature_name: desktop-ux-07-auto-customization
 author: [Codex]
 created_at: 2026-12-26
-updated_at: 2026-12-26
-plan_revision: 1
+updated_at: 2026-12-27
+plan_revision: 2
 lead_repo: auto-os
 depends_on: ["auto-os/PLAN-118", "auto-os/PLAN-119", "auto-os/PLAN-120", "auto-os/PLAN-121", "auto-os/PLAN-122"]
 supersedes_spec_components: []
@@ -35,7 +35,7 @@ total_steps: 7
 
 ## 3. 技术栈
 
-Auto 源包、AutoUI 编译五面、ACE 工具链、类型化消息与 RQ 受限表面，`auto-os-config` 负责编辑和恢复流程。先验 Windows 共享窗，再验 Aunix 普通与自有会话。Vue 只验适用控件。AACE 按[交接路线](../design/strategy/aace-m85-delivery.md)另验。
+Auto 源包、AutoUI 编译五面、ACE 工具链、类型化消息与 RQ 受限表面，`auto-os-config` 负责编辑和恢复流程。按 r2 约定，本案先验 Spark Linux ARM64 共享窗及 Aunix 普通与自有会话，Vue 只验适用控件，AACE 按[交接路线](../design/strategy/aace-m85-delivery.md)另验；Windows x64 共享窗与 `test_v_shell_age.py --strict-shell` 验收统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。
 
 ## 4. 需求分析与背景调查
 
@@ -64,9 +64,9 @@ Auto 源包、AutoUI 编译五面、ACE 工具链、类型化消息与 RQ 受限
 
 ## 6. 测试设计
 
-以下均待执行。work 保留候选摘要、隔离数据、操作、原始结果与首败重放，review 独立复验。按[共同验证要求](../roadmaps/autoos-desktop-experience.md#ux-checks)体检组合、分列宿主和引擎，未跑项不得判通过。
+以下均待执行。按 r2 约定，本案在 Spark Linux ARM64 共享桌面窗口及 Aunix 会话完成全部变体、隔离与回退验收；Windows x64 共享窗与 Windows `test_v_shell_age.py --strict-shell` 验收统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。work 保留候选摘要、隔离数据、操作、原始结果与首败重放，review 独立复验。按[共同验证要求](../roadmaps/autoos-desktop-experience.md#ux-checks)体检组合、分列宿主和引擎，未跑项不得判通过。
 
-AutoUI 树绑定目标 `AUTO_OS_ROOT`，执行 `cargo test -p auto-ui-tools test_shell_pack_lib_freshness -- --nocapture`，查实际比较的 `crates/shell-pack/src/lib.rs`，零命中或 SKIPPED 均无效。OS 运行 `python3 -B scripts/tests/test_v_shell_age.py --candidate-dir <已核目录> --strict-shell`。T-01 起补 `python3 -B scripts/tests/test_desktop_ux_07.py -v` 和真实设置走查。
+AutoUI 树绑定目标 `AUTO_OS_ROOT`，执行 `cargo test -p auto-ui-tools test_shell_pack_lib_freshness -- --nocapture`，查实际比较的 `crates/shell-pack/src/lib.rs`，零命中或 SKIPPED 均无效。OS 侧在隔离 HOME/XDG 数据根与私有 X11 显示运行 `AUTO_DESKTOP_SHARED_WINDOWS=1 AUTO_DESKTOP_RQHOST=0 bash scripts/desktop.sh iced --candidate-dir <已核目录>`，T-01 起补 `python3 -B scripts/tests/test_desktop_ux_07.py -v` 和真实设置走查。
 
 - V-01 · AC-01。相同窗口、布局、铃铛和音乐队列下更换两份内置源码，单独切主题，窄屏和多 DPI 核边界。临时夹具故意使用旧生成物，再恢复同源版本，验证能检出漂移。
 - V-02 · AC-02。可编译的方向调整与任务摘要为正控。语法、类型、接口错版、缺图、越界、遮挡恢复键入口、预览后改包、`AUTO_SHELL_PACK` 各自拒绝。核诊断阶段和在运行桌面。
@@ -97,6 +97,7 @@ AutoUI 树绑定目标 `AUTO_OS_ROOT`，执行 `cargo test -p auto-ui-tools test
 ## 9. 复审记录
 
 - 2026-12-26 · `stage: new` · `PLAN-123` · `plan_revision: 1` · `outcome: pass` · `next: work`（待用户启动，前置按 §4、§8 核验）。仅完成立项自检，执行进度 0/7，无产品验收或独立复审结论。
+- 2026-12-27 · `stage: new` · `PLAN-123` · `plan_revision: 2` · 按用户指示调整平台分工：本案先在 Spark Linux ARM64 共享桌面窗口与 Aunix 会话完成全部 V-01～V-05 / AC-01～AC-05 验收，Windows x64 共享窗与 `test_v_shell_age.py --strict-shell` 验收统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。执行进度 0/7。
 
 ## 10. 待澄清事项
 
