@@ -4,6 +4,9 @@
 
 ## ACE 桌面交互回归与组合验证缺口（open）
 
+- **退出跟踪** 同版 Linux C、D 会话出现两次退出码 143，来源未定。复验时按 PLAN-117 报告的 C/D 入口重复启停、观察宿主及驱动进程树，查清信号来源后复核退出和回收。E 重放与 F 正常退出记录不替代原因核实。
+- **PLAN-117 Linux 增量** [实测与重放](../reports/plan-117.md)覆盖编译 Shell、两窗跨区、输入归属和面板关闭。四张卡仍是状态入口，空曲库后通知列表仍空，平铺选择与真实矩形分列。原 Windows 记录和联合验收关闭条件保留。
+
 - **归属** AutoOS 组合验收，关联 [PLAN-075](archive/075-ace-age-single-window-desktop-composition.md) 的 Windows 单窗合成与 [UI DEBT-024、025](https://github.com/auto-stack/auto-ui/blob/1940ef376b292372411b740cf748c8a5ebf4ce7a/docs/plans/debts.md)。
 - **立项分工** [PLAN-117](117-desktop-ux-01-window-regression.md) 复现并恢复两窗两区，[PLAN-119](119-desktop-ux-03-widgets-island.md) 验四个真实 mini，[PLAN-120](120-desktop-ux-04-workspaces-motion.md) 验 MRU 和切换，[PLAN-121](121-desktop-ux-05-notifications-acs.md) 验通知收清与复位。[PLAN-124](124-desktop-ux-08-joint-acceptance.md) 核同版录像和事件日志后再判定是否关闭。取号不改变 open 状态。
 - **历史证据** [UI-278 T-11](https://github.com/auto-stack/auto-ui/blob/1940ef376b292372411b740cf748c8a5ebf4ce7a/docs/plans/archive/278-m35-windows-ui-desktop-acceptance.md) 在 Windows 验证了四张状态卡和点卡开窗，记录了通知列表为空、面板自关后铃铛仍高亮。
@@ -14,6 +17,8 @@
 <a id="ux-composition-inputs"></a>
 
 ## UX-COMPOSITION-INPUTS · Explorer 组合版本与登记不一致（open）
+
+- **PLAN-117 专树** [执行记录](../reports/plan-117.md)核实 Explorer 与 Calculator 的已交付 gitlink，按原提交校正两项登记。Linux 组合 25 项完整校验、29 个 active repo 入口、错 pin 反控已验。待合入时在最新组合复核，暂不销账。
 
 - **归属与影响** AutoOS 组合维护者，关联 [PLAN-117](117-desktop-ux-01-window-regression.md) T-01、[PLAN-118](118-desktop-ux-02-grid-migration.md) 资料橱窗和 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)。候选身份尚不能签收。历史 [OS102-APP-LINKS](#os102-app-links) 的关闭结论保留。
 - **复现** 在 `4862b01` 运行 `python3 -B scripts/verify-app-links.py --metadata-only` 退出 1，报 `Incorrect gitlink apps/auto-explorer`。对比 `git ls-tree -r 4862b01` 和该提交的 `apps.pins.json`，25 项中仅 Explorer 不同，gitlink 为 `62ed98b4bc3c1dc77f07e3e035a67127299104ac`，登记为 `0afd1d5b93d35a4d8c59ec5e8194425cd3862d15`。该差异独立于是否已初始化。
