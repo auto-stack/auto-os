@@ -1,6 +1,6 @@
 # ACS Studio v0.6 RC 联合验收报告（PLAN-116 / ACS-RC）
 
-- **计划**：[PLAN-116 · ACS-RC 系统预装与 v0.6 联合验收](../plans/116-acs-studio-delivery.md)
+- **计划**：[PLAN-116 · ACS-RC 系统预装与 v0.6 联合验收](../plans/archive/116-acs-studio-delivery.md)
 - **规范增量（SD-01）**：[docs/specs/release/acs-studio-delivery.md](../specs/release/acs-studio-delivery.md)
 - **冻结清单**：[release/acs/v0.6.0-rc1/rc-freeze.json](../../release/acs/v0.6.0-rc1/rc-freeze.json)
 - **日期**：2026-12-26
@@ -17,7 +17,7 @@
 | `auto-get` | `main` | `0b49579e97f08d701b1271f3b40519bd17c5209c` | 锁定 `downloadsfp`（`fpack@0.1.0`, `ns:downloads`: `FpDownloadButton` / `FpDownloadProgress` / `FpDownloadList`） |
 | `auto-lookup` | `main` | `536787cb1b5a82cd1d801b20361c61be415e33be` | 锁定 `lookupfp`（`fpack@0.1.0`, `ns:lookup`: `FpLookupPanel`） |
 | `auto-os-distro` | `main` | `399564aa8991faee58d6c8735eb364ad5fb96597` | `software/acs-studio-v06.json`、`software/catalog.nix`、`scripts/check-acs-studio-v06.py`（保留 M3.5 D06 封包不变） |
-| `auto-os` | `plan-116-dev` → `main` | 见合入后 `docs/reports/plan-116.md` | PLAN-114、PLAN-115、PLAN-116 注册/组合/冻结目录/联合验收脚本 |
+| `auto-os` | `main` | `cb1c5c92e9617b0df3ab8905b8eb8732a3671d50`（归档见 [plan-116.md](plan-116.md)） | PLAN-114、PLAN-115、PLAN-116 注册/组合/冻结目录/联合验收脚本 |
 
 > **远端推送说明**：上述协作仓交付均已落地在各自本地 `main`/`master` 并核对干净提交；按本轮授权边界，未执行 `git push` 推送远端，待统一发布窗口推送。
 

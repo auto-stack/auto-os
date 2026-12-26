@@ -1,6 +1,6 @@
 # Spec: ACS Studio v0.6 系统预装与联合验收（SD-01）
 
-- **状态**：实施中（待独立复审与合入 · [PLAN-116](../../plans/116-acs-studio-delivery.md) / `ACS-RC`）
+- **状态**：已交付（[PLAN-116](../../plans/archive/116-acs-studio-delivery.md) · `ACS-RC`）
 - **适用范围**：AutoOS v0.6 RC 应用组合、桌面宿主启动与路由（`os-desktop`）、发行仓清单（`auto-os-distro`）、中英文官网（`auto-lang`）与独立系统应用（`auto-acs-studio`）
 - **前置规范**：
   - [ACS 版本目录与发行快照规范](acs-catalog.md)（PLAN-114）

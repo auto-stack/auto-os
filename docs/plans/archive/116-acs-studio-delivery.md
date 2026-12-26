@@ -1,7 +1,7 @@
 ---
 roadmap_id: ACS-RC
 plan_id: PLAN-116
-status: execution_done
+status: archived
 feature_name: acs-studio-delivery
 author: [Codex]
 created_at: 2026-12-25
@@ -106,6 +106,10 @@ AutoOS 应用注册与组合 gitlink、桌面启动宿主、发行包和恢复�
 - 2026-12-26 · `stage: review` · `plan_id: PLAN-116` · `roadmap_id: ACS-RC` · `plan_revision: 2` · `outcome: needs_fix` · 独立复审（Round 1，commit `d80283f`）发现 2 项阻塞性测试有效度缺陷（`F-01`：`test_v02g` 下载在 Studio 退出前已结束；`F-02`：`test_v04a` 回滚未实际移除 `v0.6.0-rc1` 并缺旧链接 `ui-desktop --acs-route-replay` 实测）及 1 项加固建议（`F-03`）。`next: work repair`。
 
 - 2026-12-26 · `stage: work` · `plan_id: PLAN-116` · `roadmap_id: ACS-RC` · `plan_revision: 2` · `outcome: execution_done` · 修复 `F-01`（`threading.Event` 屏障保证独立下载在 Studio 两次关闭期间持续在途并在退出后完成校验）、`F-02`（回滚实际删除 `v0.6.0-rc1` 生成目录并用 `ui-desktop --acs-route-replay` 实测 `receiver_missing_settings_fallback` 与旧 `launch/1` 链接）与 `F-03`（补 `test_v02c` 路由断言、`test_v02a` 非法渲染模式拒绝及报告 Vue 归属说明）。重跑 `verify_acs_release.py --case all` 14/14 PASS（`40.52s`，max `8.05s`，0 overruns）。`next: review (round 2)`。
+
+- 2026-12-26 · `stage: review` · `plan_id: PLAN-116` · `roadmap_id: ACS-RC` · `plan_revision: 2` · `outcome: pass` · 独立复审（Round 2，commit `cb1c5c92e9`，见 `docs/reviews/plan-116.md`）：确认 `F-01`/`F-02`/`F-03` 全部闭环，独立重放 `verify_acs_release.py --case all` 14/14 PASS（`39.31s`，max `8.88s`，0 overruns），跨平台待签项如实标注。`next: merge`。
+
+- 2026-12-26 · `stage: merge` · `plan_id: PLAN-116` · `roadmap_id: ACS-RC` · `plan_revision: 2` · `outcome: pass` · 快进合入 `auto-os/main`（`cb1c5c92e9`），发布 `docs/reviews/plan-116.md`、`docs/reports/plan-116.md`、`docs/reports/acs-studio-v06.md` 与 `docs/specs/release/acs-studio-delivery.md`（已交付），同步路线图与跨仓登记表（8/8 归档、25/25 交付），归档至 `docs/plans/archive/116-acs-studio-delivery.md`。`next: M13+ multi-platform joint acceptance`。
 
 ## 10. 待澄清事项
 
