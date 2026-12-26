@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-132
-status: execution_done          # drafting → executing → execution_done → reviewed → archived
+status: archived                # drafting → executing → execution_done → reviewed → archived
 feature_name: acs-settings-reuse
 author: [antigravity]
 created_at: 2026-12-26
@@ -16,7 +16,7 @@ affects:
   - host/desktop/src/main.rs
   - docs/specs/shell/acs-settings-reuse.md
   - scripts/tests/verify_acs_settings.py
-current_step: 4
+current_step: 5
 total_steps: 5
 ---
 
@@ -24,7 +24,7 @@ total_steps: 5
 
 ## 变更摘要
 
-落实 [ACS 路线 §4 ACS-03](../roadmaps/autoos-capability-system.md#acs-01) 与 §2.1/§2.2 的设置复用目标（承接 [state-files.md](../specs/shell/state-files.md) 写安全契约与 `auto-os-config` 的 `~/.config/autoos/` 模块布局）：
+落实 [ACS 路线 §4 ACS-03](../../roadmaps/autoos-capability-system.md#acs-01) 与 §2.1/§2.2 的设置复用目标（承接 [state-files.md](../../specs/shell/state-files.md) 写安全契约与 `auto-os-config` 的 `~/.config/autoos/` 模块布局）：
 
 1. **可共享字段 Schema 与字段级主体授权（`host/desktop/src/acs_settings.rs`，`acs.settings/1`）**：
    - 定义内置模块（`desktop`、`reader`、`autoterm`、`notes`）的字段类型/枚举/区间、本地默认值、共享标记与 `read_principals` / `write_principals` 字段级 ACL；
@@ -52,4 +52,4 @@ total_steps: 5
 - [x] **T-02**: 在 `host/desktop/src/main.rs` 接入 `pub mod acs_settings;` 与 `--acs-settings-op` / `--acs-settings-verify`。
 - [x] **T-03**: 落盘规范 `docs/specs/shell/acs-settings-reuse.md` 与端到端验真脚本 `scripts/tests/verify_acs_settings.py`（V-01..V-07）。
 - [x] **T-04**: 构建 `os-desktop` 并运行全量 Rust `acs` 单测、`verify_acs_settings.py` 及全部既有 ACS 回归门禁（`verify_acs_discovery_multidep.py`、`verify_acs_discovery.py`、`verify_acs_clipboard.py`、`verify_acs_screenshot.py`、`verify_acs_syslog.py`、`verify_acs_release.py`）。
-- [ ] **T-05**: 独立只读 Review、修复全部发现、合并归档、更新 `docs/roadmaps/autoos-capability-system.md`、推送并清理工作树与临时产物。
+- [x] **T-05**: 独立只读 Review（Round 2 `pass`，`7ca5c46`）、修复全部发现、合并归档、更新 `docs/roadmaps/autoos-capability-system.md`、推送并清理工作树与临时产物。

@@ -1,6 +1,6 @@
 # Shell 规范：ACS-03 设置复用与作用域模块协调（`acs.settings/1`）
 
-- **状态**：开发中（`PLAN-132`）
+- **状态**：已交付（`PLAN-132`，已归档）
 - **责任仓**：`auto-os`（`host/desktop/src/acs_settings.rs`）
 - **上游路线**：[ACS 系统能力建设路线 §4 ACS-03](../../roadmaps/autoos-capability-system.md#acs-01)
 - **前置契约**：[用户级状态文件写安全（state-files）](state-files.md)、[宿主主题策略与正式包交付](host-theme-policy-and-delivery.md)
