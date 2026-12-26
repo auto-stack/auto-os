@@ -33,9 +33,9 @@
 
 ## 4. 主体隔离、跨能力关联与导出前预览
 
-- **权限分离**：普通应用仅具 `Write` / `ReadOwn`；系统查看器获授 `ReadCrossApp`；跨应用导出需独立 `Export` 权限；轮转配置需 `ManageRetention`。
-- **跨能力关联**：直接截图收存 Notes 传播同一 `correlation_id` 并为 Notes 登记关联参与权，便于失败提示一步定位责任步骤；经外部剪贴板重新粘贴开启新 `correlation_id`。
-- **导出前预览**：导出必须先调用 `preview_export` 核对范围与条目数，取得绑定调用方的单次 `preview_token` 后再执行 `commit_export`（拒绝路径 `..` 穿越与令牌重放）。
+- **权限分离**：普通应用仅具 `Write` / `ReadOwn`（`caller.app_id` 须为规范白名单标识符，拒绝空白填充绕过）；系统查看器获授 `ReadCrossApp`；跨应用导出需独立 `Export` 权限；轮转配置需 `ManageRetention`；跨能力审计接入与关联登记仅授予可信宿主主体（`HostIngest`）。
+- **跨能力关联**：直接截图收存 Notes 传播同一 `correlation_id` 并由可信宿主调用 `link_participant_correlation` 为 Notes 登记有界关联参与权（普通应用自填他人 `correlation_id` 或 `corr-redacted` 绝不获得跨主体读权）；经外部剪贴板重新粘贴开启新 `correlation_id`，不靠内容哈希追踪。
+- **导出前预览**：导出必须先调用 `preview_export` 核对范围与条目数（含主体隔离的旧自由文本排除计数），取得绑定调用方、具容量与 TTL 上限的单次 `preview_token` 后再执行 `commit_export`（拒绝路径 `..` 穿越与写入成功后令牌重放）。
 
 ## 5. 验证入口与平台边界
 

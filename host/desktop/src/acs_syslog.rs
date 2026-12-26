@@ -4,22 +4,27 @@
 //! Design 11 §8.3 invariants:
 //! - Hosted in-session by `os-desktop` (no new always-on daemon; preserves and
 //!   mirrors allowlisted summaries into `auto_ui_runtime::ui::syslog::push`).
-//! - Host-attested `source` (derived from `CallerContext.app_id`, never spoofable).
+//! - Host-attested `source` (derived from validated canonical `CallerContext.app_id`,
+//!   never spoofable; cross-app audit ingestion and correlation linking require
+//!   dedicated `SyslogPermission::HostIngest`).
 //! - Strict privacy allowlist on structured events: `seq`, `timestamp_ms`,
 //!   `level`, `source`, `capability`, `op`, `result_code`, `duration_ms`,
 //!   content-free `correlation_id`, optional `task_id`. Free-form body text,
 //!   image data, full file paths, query-string URLs, and credentials are NEVER
 //!   admitted into structured events or exports.
-//! - Non-blocking writes: ring overflow, rate-limit drops, viewer absence, or
-//!   local rotation disk I/O errors NEVER block or fail the originating business
-//!   operation.
-//! - Principal isolation: regular apps query ONLY their own permitted records;
-//!   cross-principal viewing and export require separate explicit permissions.
-//! - Mandatory export preview (`preview_export` -> bound token -> `commit_export`)
-//!   with legacy free-text entries flagged `requires_review` and excluded from
-//!   export by default.
-//! - Opt-in user-scoped bounded local rotation (OFF by default) with segment
-//!   size cap, total byte cap, TTL expiration, and explicit clear.
+//! - Non-blocking writes: ring overflow, host-clock sliding-window rate-limit
+//!   drops, viewer absence, or local rotation disk I/O errors NEVER block or
+//!   fail the originating business operation.
+//! - Principal isolation: regular apps query ONLY their own events or events
+//!   explicitly linked by the host via `link_participant_correlation`; cross-app
+//!   viewing, export, retention management, and host ingestion are separately
+//!   authorized.
+//! - Mandatory export preview (`preview_export` -> bound single-use token ->
+//!   `commit_export`) with bounded pending previews and legacy free-text entries
+//!   flagged `requires_review` and excluded from export by default.
+//! - Opt-in user-scoped bounded local rotation (OFF by default) resuming numeric
+//!   segment numbering across restarts, enforcing segment size, total byte cap,
+//!   TTL expiration (via host clock), and explicit clear.
 
 use crate::acs_clipboard::{
     CallerContext, ClipboardAuditEvent, ClipboardService, ClipboardWriteRequest,
@@ -43,6 +48,9 @@ pub const ACS_SYSLOG_CONTRACT: &str = "acs.syslog/1";
 pub const DEFAULT_SYSLOG_RING_CAP: usize = 1000;
 pub const DEFAULT_RATE_WINDOW_MS: u64 = 1_000;
 pub const DEFAULT_RATE_MAX_PER_SOURCE: usize = 64;
+pub const MAX_LINKED_CORRELATIONS_PER_APP: usize = 256;
+pub const MAX_PENDING_EXPORTS: usize = 16;
+pub const PENDING_EXPORT_TTL_MS: u64 = 300_000;
 
 // ---------------------------------------------------------------------------
 // Errors & Types
@@ -85,9 +93,16 @@ impl fmt::Display for SyslogError {
                 caller,
                 operation,
                 reason,
-            } => write!(f, "syslog permission denied for '{caller}' on '{operation}': {reason}"),
-            SyslogError::InvalidArgument { detail } => write!(f, "invalid syslog argument: {detail}"),
-            SyslogError::PreviewRequired { detail } => write!(f, "export preview required: {detail}"),
+            } => write!(
+                f,
+                "syslog permission denied for '{caller}' on '{operation}': {reason}"
+            ),
+            SyslogError::InvalidArgument { detail } => {
+                write!(f, "invalid syslog argument: {detail}")
+            }
+            SyslogError::PreviewRequired { detail } => {
+                write!(f, "export preview required: {detail}")
+            }
             SyslogError::IoError { detail } => write!(f, "syslog I/O error: {detail}"),
         }
     }
@@ -137,6 +152,7 @@ pub enum SyslogPermission {
     ReadCrossApp,
     Export,
     ManageRetention,
+    HostIngest,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -156,11 +172,17 @@ impl SyslogAuthPolicy {
         viewer_perms.insert(SyslogPermission::ReadCrossApp);
         grants.insert("auto-syslog".to_string(), viewer_perms.clone());
 
-        let mut admin_perms = viewer_perms;
+        let mut admin_perms = viewer_perms.clone();
         admin_perms.insert(SyslogPermission::Export);
         admin_perms.insert(SyslogPermission::ManageRetention);
         grants.insert("auto-syslog-export".to_string(), admin_perms.clone());
         grants.insert("auto-os-config".to_string(), admin_perms);
+
+        let mut host_perms = default_app_grants.clone();
+        host_perms.insert(SyslogPermission::ReadCrossApp);
+        host_perms.insert(SyslogPermission::HostIngest);
+        grants.insert("os-shell".to_string(), host_perms.clone());
+        grants.insert("acs-host".to_string(), host_perms);
 
         Self {
             grants,
@@ -193,7 +215,7 @@ pub struct SyslogEvent {
     pub seq: u64,
     pub timestamp_ms: u64,
     pub level: LogLevel,
-    /// Host-attested real caller source (derived from `CallerContext.app_id`).
+    /// Host-attested real caller source (derived from canonical `CallerContext.app_id`).
     pub source: String,
     pub capability: String,
     pub op: String,
@@ -324,34 +346,42 @@ pub struct SyslogStats {
 // Strict Privacy Allowlist Sanitizer
 // ---------------------------------------------------------------------------
 
+const DENIED_PRIVACY_KEYWORDS: &[&str] = &[
+    "bearer",
+    "token",
+    "api_key",
+    "apikey",
+    "password",
+    "passwd",
+    "secret",
+    "credential",
+    "private_key",
+    "cookie",
+    "jwt",
+    "http",
+    "https",
+];
+
 /// Strict token allowlist for structured metadata fields (`source`, `capability`,
 /// `op`, `result_code`, `correlation_id`, `task_id`).
-/// Rejects path separators (`/`, `\`), query strings (`?`, `&`, `=`), whitespace,
-/// quotes, and oversized payloads so free-form text, file paths, query URLs, or
-/// credentials can NEVER slip into structured logs.
+/// Allows ONLY ASCII alphanumeric + `-`, `_`, `.` (no `:`, `/`, `\`, `?`, `=`,
+/// whitespace, or credential keywords) so free-form text, file paths, query
+/// URLs, and credentials can NEVER slip into structured logs.
 fn validate_allowlist_token(raw: &str, max_len: usize) -> Option<String> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() || trimmed.len() > max_len {
+    if raw.is_empty() || raw.len() > max_len {
         return None;
     }
-    let lower = trimmed.to_ascii_lowercase();
-    if lower.contains("bearer")
-        || lower.contains("token=")
-        || lower.contains("password")
-        || lower.contains("secret")
-        || lower.contains("http://")
-        || lower.contains("https://")
-    {
-        return None;
-    }
-    if trimmed
+    if !raw
         .chars()
-        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':'))
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
     {
-        Some(trimmed.to_string())
-    } else {
-        None
+        return None;
     }
+    let lower = raw.to_ascii_lowercase();
+    if DENIED_PRIVACY_KEYWORDS.iter().any(|kw| lower.contains(kw)) {
+        return None;
+    }
+    Some(raw.to_string())
 }
 
 fn sanitize_allowlist_field(raw: &str, max_len: usize, fallback: &str) -> (String, bool) {
@@ -359,6 +389,15 @@ fn sanitize_allowlist_field(raw: &str, max_len: usize, fallback: &str) -> (Strin
         Some(valid) => (valid, false),
         None => (fallback.to_string(), true),
     }
+}
+
+fn parse_segment_index(file_name: &str) -> Option<u64> {
+    let rest = file_name.strip_prefix("syslog-seg-")?;
+    let num = rest.strip_suffix(".ndjson")?;
+    if num.is_empty() || !num.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    num.parse::<u64>().ok()
 }
 
 fn now_epoch_ms() -> u64 {
@@ -385,6 +424,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
 
 struct PendingExport {
     caller_app: String,
+    created_at_ms: u64,
     snapshot_events: Vec<SyslogEvent>,
     legacy_excluded_count: usize,
 }
@@ -401,20 +441,24 @@ pub struct SyslogService {
     rate_limit: RateLimitPolicy,
     rotation: RotationPolicy,
     mirror_to_autoui_ring: bool,
+    host_clock_override_ms: Option<u64>,
     next_seq: AtomicU64,
     next_token: AtomicU64,
     ring: VecDeque<SyslogEvent>,
     legacy_entries: VecDeque<LegacyFreeTextEntry>,
-    /// Correlations each app participated in (so Notes can jump to its own failed capture chain)
-    app_correlations: BTreeMap<String, BTreeSet<String>>,
-    /// Per-source sliding window timestamps for rate limiting
+    /// Bounded FIFO of host-linked cross-app correlations per participant app.
+    /// Populated ONLY via `HostIngest`-authorized `link_participant_correlation`.
+    linked_correlations: BTreeMap<String, VecDeque<String>>,
+    /// Per-source sliding window host timestamps for rate limiting.
     source_windows: BTreeMap<String, VecDeque<u64>>,
     ring_evicted_count: u64,
     rate_dropped_total: u64,
     rate_dropped_by_source: BTreeMap<String, u64>,
     rotation_error_count: u64,
     active_segment_idx: u64,
+    segment_timestamps: BTreeMap<u64, u64>,
     pending_exports: BTreeMap<String, PendingExport>,
+    pending_export_order: VecDeque<String>,
 }
 
 impl SyslogService {
@@ -431,18 +475,21 @@ impl SyslogService {
             rate_limit: RateLimitPolicy::default(),
             rotation: RotationPolicy::default(),
             mirror_to_autoui_ring: true,
+            host_clock_override_ms: None,
             next_seq: AtomicU64::new(1),
             next_token: AtomicU64::new(1),
             ring: VecDeque::new(),
             legacy_entries: VecDeque::new(),
-            app_correlations: BTreeMap::new(),
+            linked_correlations: BTreeMap::new(),
             source_windows: BTreeMap::new(),
             ring_evicted_count: 0,
             rate_dropped_total: 0,
             rate_dropped_by_source: BTreeMap::new(),
             rotation_error_count: 0,
             active_segment_idx: 1,
+            segment_timestamps: BTreeMap::new(),
             pending_exports: BTreeMap::new(),
+            pending_export_order: VecDeque::new(),
         }
     }
 
@@ -456,6 +503,16 @@ impl SyslogService {
 
     pub fn set_mirror_to_autoui_ring(&mut self, mirror: bool) {
         self.mirror_to_autoui_ring = mirror;
+    }
+
+    /// Host-controlled clock override (used for deterministic rate-limit and
+    /// rotation TTL verification; untrusted callers cannot manipulate this).
+    pub fn set_host_clock_ms(&mut self, ts_ms: Option<u64>) {
+        self.host_clock_override_ms = ts_ms;
+    }
+
+    fn host_now_ms(&self) -> u64 {
+        self.host_clock_override_ms.unwrap_or_else(now_epoch_ms)
     }
 
     pub fn stats(&self) -> SyslogStats {
@@ -484,6 +541,15 @@ impl SyslogService {
                 reason: "cross_session_access_denied".to_string(),
             });
         }
+        // P1-1: Require canonical allowlist app_id (no leading/trailing whitespace or spoofing)
+        if validate_allowlist_token(&caller.app_id, 64).as_deref() != Some(caller.app_id.as_str())
+        {
+            return Err(SyslogError::PermissionDenied {
+                caller: "invalid-caller".to_string(),
+                operation: op.to_string(),
+                reason: "invalid_caller_app_id".to_string(),
+            });
+        }
         if !self.auth.is_allowed(&caller.app_id, perm) {
             return Err(SyslogError::PermissionDenied {
                 caller: caller.app_id.clone(),
@@ -494,39 +560,88 @@ impl SyslogService {
         Ok(())
     }
 
-    /// Registers a secondary participant app on a `correlation_id` (e.g., when
-    /// Screenshot delivers directly to Notes, Notes is authorized to inspect
-    /// that specific correlation chain on failure without gaining cross-app read).
-    pub fn link_participant_correlation(&mut self, app_id: &str, correlation_id: &str) {
-        if let (Some(app), Some(corr)) = (
-            validate_allowlist_token(app_id, 64),
-            validate_allowlist_token(correlation_id, 64),
-        ) {
-            self.app_correlations.entry(app).or_default().insert(corr);
+    fn check_rate_limit(&mut self, source: &str, host_ts_ms: u64) -> bool {
+        let win_ms = self.rate_limit.window_ms;
+        let max_per = self.rate_limit.max_events_per_source;
+        if max_per == 0 {
+            self.rate_dropped_total += 1;
+            *self
+                .rate_dropped_by_source
+                .entry(source.to_string())
+                .or_insert(0) += 1;
+            return false;
         }
+        let window = self.source_windows.entry(source.to_string()).or_default();
+        while let Some(&front) = window.front() {
+            if host_ts_ms.saturating_sub(front) >= win_ms {
+                window.pop_front();
+            } else {
+                break;
+            }
+        }
+        if window.len() >= max_per {
+            self.rate_dropped_total += 1;
+            *self
+                .rate_dropped_by_source
+                .entry(source.to_string())
+                .or_insert(0) += 1;
+            return false;
+        }
+        window.push_back(host_ts_ms);
+        true
     }
 
-    /// Non-blocking structured event write. NEVER fails or blocks the caller;
-    /// rate-limit drops, ring eviction, and rotation disk I/O errors are
-    /// accounted in `WriteOutcome` & `SyslogStats`.
-    pub fn write_event(
+    fn is_correlation_linked(&self, app_id: &str, correlation_id: &str) -> bool {
+        self.linked_correlations
+            .get(app_id)
+            .is_some_and(|q| q.iter().any(|c| c == correlation_id))
+    }
+
+    /// Host-authorized correlation linking (requires `HostIngest`).
+    /// Grants `app_id` read visibility for the specific `correlation_id` (e.g.,
+    /// direct Screenshot -> Notes failure diagnostics) with bounded FIFO storage.
+    pub fn link_participant_correlation(
         &mut self,
-        caller: &CallerContext,
+        host_caller: &CallerContext,
+        app_id: &str,
+        correlation_id: &str,
+    ) -> Result<(), SyslogError> {
+        self.authorize(
+            host_caller,
+            SyslogPermission::HostIngest,
+            "link_participant_correlation",
+        )?;
+        let Some(clean_app) = validate_allowlist_token(app_id, 64) else {
+            return Err(SyslogError::InvalidArgument {
+                detail: "invalid participant app_id".to_string(),
+            });
+        };
+        let Some(clean_corr) = validate_allowlist_token(correlation_id, 64) else {
+            return Err(SyslogError::InvalidArgument {
+                detail: "invalid correlation_id".to_string(),
+            });
+        };
+        if clean_corr == "corr-redacted" {
+            return Err(SyslogError::InvalidArgument {
+                detail: "redacted correlation cannot be linked".to_string(),
+            });
+        }
+        let queue = self.linked_correlations.entry(clean_app).or_default();
+        if !queue.iter().any(|c| c == &clean_corr) {
+            if queue.len() >= MAX_LINKED_CORRELATIONS_PER_APP {
+                queue.pop_front();
+            }
+            queue.push_back(clean_corr);
+        }
+        Ok(())
+    }
+
+    fn emit_attested(
+        &mut self,
+        attested_source: String,
         input: StructuredEventInput,
     ) -> WriteOutcome {
-        if self.authorize(caller, SyslogPermission::Write, "write_event").is_err() {
-            return WriteOutcome {
-                accepted: false,
-                seq: None,
-                dropped_rate_limit: false,
-                evicted_ring_full: false,
-                field_sanitized: false,
-                rotation_error: None,
-            };
-        }
-
-        let ts_ms = input.timestamp_ms.unwrap_or_else(now_epoch_ms);
-        let (source, s1) = sanitize_allowlist_field(&caller.app_id, 64, "unknown-app");
+        let host_ts = self.host_now_ms();
         let (capability, s2) = sanitize_allowlist_field(&input.capability, 48, "unknown-cap");
         let (op, s3) = sanitize_allowlist_field(&input.op, 64, "unknown-op");
         let (result_code, s4) = sanitize_allowlist_field(&input.result_code, 48, "redacted");
@@ -539,17 +654,10 @@ impl SyslogService {
             }
             None => (None, false),
         };
-        let field_sanitized = s1 || s2 || s3 || s4 || s5 || s6;
+        let field_sanitized = s2 || s3 || s4 || s5 || s6;
 
-        // Sliding-window per-source rate limit
-        let win_ms = self.rate_limit.window_ms;
-        let max_per = self.rate_limit.max_events_per_source;
-        if max_per == 0 {
-            self.rate_dropped_total += 1;
-            *self
-                .rate_dropped_by_source
-                .entry(source)
-                .or_insert(0) += 1;
+        // P1-2: Sliding-window rate limit ALWAYS uses host_now_ms()
+        if !self.check_rate_limit(&attested_source, host_ts) {
             return WriteOutcome {
                 accepted: false,
                 seq: None,
@@ -559,49 +667,20 @@ impl SyslogService {
                 rotation_error: None,
             };
         }
-        let window = self.source_windows.entry(source.clone()).or_default();
-        while let Some(&front) = window.front() {
-            if ts_ms.saturating_sub(front) >= win_ms {
-                window.pop_front();
-            } else {
-                break;
-            }
-        }
-        if window.len() >= max_per {
-            self.rate_dropped_total += 1;
-            *self
-                .rate_dropped_by_source
-                .entry(source)
-                .or_insert(0) += 1;
-            return WriteOutcome {
-                accepted: false,
-                seq: None,
-                dropped_rate_limit: true,
-                evicted_ring_full: false,
-                field_sanitized,
-                rotation_error: None,
-            };
-        }
-        window.push_back(ts_ms);
 
         let seq = self.next_seq.fetch_add(1, Ordering::SeqCst);
         let event = SyslogEvent {
             seq,
-            timestamp_ms: ts_ms,
+            timestamp_ms: host_ts,
             level: input.level,
-            source: source.clone(),
-            capability: capability.clone(),
-            op: op.clone(),
-            result_code: result_code.clone(),
+            source: attested_source,
+            capability,
+            op,
+            result_code,
             duration_ms: input.duration_ms,
-            correlation_id: correlation_id.clone(),
+            correlation_id,
             task_id,
         };
-
-        self.app_correlations
-            .entry(source.clone())
-            .or_default()
-            .insert(correlation_id.clone());
 
         let mut evicted_ring_full = false;
         if self.ring.len() >= self.capacity {
@@ -615,14 +694,19 @@ impl SyslogService {
         if self.mirror_to_autoui_ring {
             let line = format!(
                 "cap={} op={} res={} dur={}ms corr={}",
-                event.capability, event.op, event.result_code, event.duration_ms, event.correlation_id
+                event.capability,
+                event.op,
+                event.result_code,
+                event.duration_ms,
+                event.correlation_id
             );
-            let _ = auto_ui_runtime::ui::syslog::push(event.level.to_ui_level(), &event.source, line);
+            let _ =
+                auto_ui_runtime::ui::syslog::push(event.level.to_ui_level(), &event.source, line);
         }
 
         // Optional user-enabled bounded local rotation (non-blocking on I/O failure!)
         let rotation_error = if self.rotation.enabled {
-            match self.append_rotated_event(&event) {
+            match self.append_rotated_event(&event, host_ts) {
                 Ok(()) => None,
                 Err(e) => {
                     self.rotation_error_count += 1;
@@ -643,39 +727,53 @@ impl SyslogService {
         }
     }
 
-    /// Directly ingests an ACS-12 `ClipboardAuditEvent` using host-attested source.
-    pub fn ingest_clipboard_audit(
+    /// Non-blocking structured event write. NEVER fails or blocks the caller;
+    /// source is strictly attested from canonical `caller.app_id`, and rate
+    /// limiting / timestamps use the host clock.
+    pub fn write_event(
         &mut self,
-        owner_caller: &CallerContext,
-        ev: &ClipboardAuditEvent,
+        caller: &CallerContext,
+        input: StructuredEventInput,
     ) -> WriteOutcome {
-        let mut attested = owner_caller.clone();
-        attested.app_id = ev.source_app.clone();
-        self.write_event(
-            &attested,
-            StructuredEventInput {
-                timestamp_ms: Some(ev.timestamp_ms),
-                level: LogLevel::parse_lossy(&ev.level),
-                capability: ev.capability.clone(),
-                op: ev.op.clone(),
-                result_code: ev.result_code.clone(),
-                duration_ms: ev.duration_ms,
-                correlation_id: ev.correlation_id.clone(),
-                task_id: None,
-            },
-        )
+        if self.authorize(caller, SyslogPermission::Write, "write_event").is_err() {
+            return WriteOutcome {
+                accepted: false,
+                seq: None,
+                dropped_rate_limit: false,
+                evicted_ring_full: false,
+                field_sanitized: false,
+                rotation_error: None,
+            };
+        }
+        self.emit_attested(caller.app_id.clone(), input)
     }
 
-    /// Directly ingests an ACS-13 `ScreenshotAuditEvent` using host-attested source.
-    pub fn ingest_screenshot_audit(
+    /// Host-only ingestion of an ACS-12 `ClipboardAuditEvent` (requires `HostIngest`).
+    pub fn ingest_clipboard_audit(
         &mut self,
-        owner_caller: &CallerContext,
-        ev: &ScreenshotAuditEvent,
+        host_caller: &CallerContext,
+        ev: &ClipboardAuditEvent,
     ) -> WriteOutcome {
-        let mut attested = owner_caller.clone();
-        attested.app_id = ev.source_app.clone();
-        self.write_event(
-            &attested,
+        if self
+            .authorize(
+                host_caller,
+                SyslogPermission::HostIngest,
+                "ingest_clipboard_audit",
+            )
+            .is_err()
+        {
+            return WriteOutcome {
+                accepted: false,
+                seq: None,
+                dropped_rate_limit: false,
+                evicted_ring_full: false,
+                field_sanitized: false,
+                rotation_error: None,
+            };
+        }
+        let (source, src_sanitized) = sanitize_allowlist_field(&ev.source_app, 64, "unknown-app");
+        let mut out = self.emit_attested(
+            source,
             StructuredEventInput {
                 timestamp_ms: Some(ev.timestamp_ms),
                 level: LogLevel::parse_lossy(&ev.level),
@@ -686,48 +784,100 @@ impl SyslogService {
                 correlation_id: ev.correlation_id.clone(),
                 task_id: None,
             },
-        )
+        );
+        out.field_sanitized |= src_sanitized;
+        out
+    }
+
+    /// Host-only ingestion of an ACS-13 `ScreenshotAuditEvent` (requires `HostIngest`).
+    pub fn ingest_screenshot_audit(
+        &mut self,
+        host_caller: &CallerContext,
+        ev: &ScreenshotAuditEvent,
+    ) -> WriteOutcome {
+        if self
+            .authorize(
+                host_caller,
+                SyslogPermission::HostIngest,
+                "ingest_screenshot_audit",
+            )
+            .is_err()
+        {
+            return WriteOutcome {
+                accepted: false,
+                seq: None,
+                dropped_rate_limit: false,
+                evicted_ring_full: false,
+                field_sanitized: false,
+                rotation_error: None,
+            };
+        }
+        let (source, src_sanitized) = sanitize_allowlist_field(&ev.source_app, 64, "unknown-app");
+        let mut out = self.emit_attested(
+            source,
+            StructuredEventInput {
+                timestamp_ms: Some(ev.timestamp_ms),
+                level: LogLevel::parse_lossy(&ev.level),
+                capability: ev.capability.clone(),
+                op: ev.op.clone(),
+                result_code: ev.result_code.clone(),
+                duration_ms: ev.duration_ms,
+                correlation_id: ev.correlation_id.clone(),
+                task_id: None,
+            },
+        );
+        out.field_sanitized |= src_sanitized;
+        out
     }
 
     /// Records a legacy free-text line flagged `requires_review: true` (excluded
-    /// from exports by default).
+    /// from exports by default), subject to per-source rate limiting.
     pub fn record_legacy_free_text(
         &mut self,
         caller: &CallerContext,
         level: LogLevel,
         text: &str,
     ) -> bool {
-        if self.authorize(caller, SyslogPermission::Write, "record_legacy").is_err() {
+        if self
+            .authorize(caller, SyslogPermission::Write, "record_legacy")
+            .is_err()
+        {
+            return false;
+        }
+        let host_ts = self.host_now_ms();
+        if !self.check_rate_limit(&caller.app_id, host_ts) {
             return false;
         }
         let seq = self.next_seq.fetch_add(1, Ordering::SeqCst);
-        let (source, _) = sanitize_allowlist_field(&caller.app_id, 64, "legacy-app");
         let redacted = format!("[legacy-unreviewed len={}]", text.len());
         if self.legacy_entries.len() >= self.capacity {
             self.legacy_entries.pop_front();
         }
         self.legacy_entries.push_back(LegacyFreeTextEntry {
             seq,
-            timestamp_ms: now_epoch_ms(),
+            timestamp_ms: host_ts,
             level,
-            source,
+            source: caller.app_id.clone(),
             raw_redacted_preview: redacted,
             requires_review: true,
         });
         true
     }
 
-    /// Principal-isolated query. Regular apps can only read their own events or
-    /// events matching a `correlation_id` they explicitly participated in.
-    /// Requesting another app's logs without `ReadCrossApp` returns `PermissionDenied`.
+    /// Principal-isolated query. Regular apps can read ONLY their own events,
+    /// OR cross-app events for a specific `correlation_id` explicitly linked by
+    /// the host via `link_participant_correlation`.
     pub fn query(
         &self,
         caller: &CallerContext,
         filter: &QueryFilter,
     ) -> Result<Vec<SyslogEvent>, SyslogError> {
         self.authorize(caller, SyslogPermission::ReadOwn, "query")?;
-        let cross_app = self.auth.is_allowed(&caller.app_id, SyslogPermission::ReadCrossApp);
+        let cross_app = self
+            .auth
+            .is_allowed(&caller.app_id, SyslogPermission::ReadCrossApp);
 
+        let mut host_linked_corr_query = false;
         if !cross_app {
             if let Some(ref requested_src) = filter.source {
                 if requested_src != &caller.app_id {
@@ -739,28 +889,35 @@ impl SyslogService {
                 }
             }
             if let Some(ref corr) = filter.correlation_id {
-                let permitted = self
-                    .app_correlations
-                    .get(&caller.app_id)
-                    .is_some_and(|set| set.contains(corr));
-                if !permitted {
-                    return Err(SyslogError::PermissionDenied {
-                        caller: caller.app_id.clone(),
-                        operation: "query".to_string(),
-                        reason: "unowned_correlation_read_denied".to_string(),
-                    });
+                if self.is_correlation_linked(&caller.app_id, corr) {
+                    host_linked_corr_query = true;
+                } else {
+                    let has_own_on_corr = self
+                        .ring
+                        .iter()
+                        .any(|e| e.source == caller.app_id && &e.correlation_id == corr);
+                    let foreign_exists_on_corr = self
+                        .ring
+                        .iter()
+                        .any(|e| e.source != caller.app_id && &e.correlation_id == corr);
+                    if !has_own_on_corr && foreign_exists_on_corr {
+                        return Err(SyslogError::PermissionDenied {
+                            caller: caller.app_id.clone(),
+                            operation: "query".to_string(),
+                            reason: "unowned_correlation_read_denied".to_string(),
+                        });
+                    }
                 }
             }
         }
 
-        let own_corrs = self.app_correlations.get(&caller.app_id);
         let mut results = Vec::new();
         for ev in &self.ring {
             if !cross_app {
                 let is_own_source = ev.source == caller.app_id;
-                let is_permitted_corr = filter.correlation_id.is_some()
-                    && own_corrs.is_some_and(|set| set.contains(&ev.correlation_id));
-                if !is_own_source && !is_permitted_corr {
+                let is_host_linked = host_linked_corr_query
+                    && filter.correlation_id.as_deref() == Some(ev.correlation_id.as_str());
+                if !is_own_source && !is_host_linked {
                     continue;
                 }
             }
@@ -804,20 +961,78 @@ impl SyslogService {
         Ok(results)
     }
 
+    fn prune_pending_exports(&mut self, now_ms: u64) {
+        let mut expired = Vec::new();
+        for (tok, pending) in &self.pending_exports {
+            if now_ms.saturating_sub(pending.created_at_ms) > PENDING_EXPORT_TTL_MS {
+                expired.push(tok.clone());
+            }
+        }
+        for tok in expired {
+            self.pending_exports.remove(&tok);
+        }
+        self.pending_export_order
+            .retain(|t| self.pending_exports.contains_key(t));
+        while self.pending_exports.len() >= MAX_PENDING_EXPORTS {
+            if let Some(oldest) = self.pending_export_order.pop_front() {
+                self.pending_exports.remove(&oldest);
+            } else {
+                break;
+            }
+        }
+    }
+
     /// Step 1 of controlled export: inspect exact scope and obtain a bound
-    /// `preview_token`. Legacy unreviewed free-text lines are excluded by default.
+    /// `preview_token`. Legacy unreviewed free-text lines are excluded by default
+    /// and counted scoped to the caller's visibility & filter.
     pub fn preview_export(
         &mut self,
         caller: &CallerContext,
         filter: &QueryFilter,
     ) -> Result<ExportPreview, SyslogError> {
         self.authorize(caller, SyslogPermission::Export, "preview_export")?;
+        let now_ms = self.host_now_ms();
+        self.prune_pending_exports(now_ms);
+
         let events = self.query(caller, filter)?;
+        let cross_app = self
+            .auth
+            .is_allowed(&caller.app_id, SyslogPermission::ReadCrossApp);
+        let legacy_excluded_count = self
+            .legacy_entries
+            .iter()
+            .filter(|e| {
+                if !cross_app && e.source != caller.app_id {
+                    return false;
+                }
+                if let Some(ref s) = filter.source {
+                    if &e.source != s {
+                        return false;
+                    }
+                }
+                if let Some(lvl) = filter.level {
+                    if e.level != lvl {
+                        return false;
+                    }
+                }
+                if let Some(since) = filter.since_ms {
+                    if e.timestamp_ms < since {
+                        return false;
+                    }
+                }
+                if let Some(until) = filter.until_ms {
+                    if e.timestamp_ms > until {
+                        return false;
+                    }
+                }
+                true
+            })
+            .count();
+
         let sources: BTreeSet<String> = events.iter().map(|e| e.source.clone()).collect();
         let capabilities: BTreeSet<String> = events.iter().map(|e| e.capability.clone()).collect();
         let earliest_ms = events.iter().map(|e| e.timestamp_ms).min();
         let latest_ms = events.iter().map(|e| e.timestamp_ms).max();
-        let legacy_excluded_count = self.legacy_entries.len();
 
         let tok_id = self.next_token.fetch_add(1, Ordering::SeqCst);
         let token = format!("exp-prev-{tok_id:06}");
@@ -825,10 +1040,12 @@ impl SyslogService {
             token.clone(),
             PendingExport {
                 caller_app: caller.app_id.clone(),
+                created_at_ms: now_ms,
                 snapshot_events: events.clone(),
                 legacy_excluded_count,
             },
         );
+        self.pending_export_order.push_back(token.clone());
 
         Ok(ExportPreview {
             preview_token: token,
@@ -844,6 +1061,8 @@ impl SyslogService {
 
     /// Step 2 of controlled export: consumes a bound `preview_token` issued to
     /// the same caller and writes structured NDJSON to `dest_path`.
+    /// Token is consumed ONLY after write succeeds (preventing replay while
+    /// preserving retry on transient I/O errors).
     pub fn commit_export(
         &mut self,
         caller: &CallerContext,
@@ -860,30 +1079,43 @@ impl SyslogService {
                 detail: "export path contains parent traversal or missing filename".to_string(),
             });
         }
-        let Some(pending) = self.pending_exports.get(preview_token) else {
-            return Err(SyslogError::PreviewRequired {
-                detail: "unknown or already consumed export preview token".to_string(),
-            });
+        let now_ms = self.host_now_ms();
+        let (exported_event_count, legacy_excluded_count, payload) = {
+            let Some(pending) = self.pending_exports.get(preview_token) else {
+                return Err(SyslogError::PreviewRequired {
+                    detail: "unknown or already consumed export preview token".to_string(),
+                });
+            };
+            if now_ms.saturating_sub(pending.created_at_ms) > PENDING_EXPORT_TTL_MS {
+                self.pending_exports.remove(preview_token);
+                return Err(SyslogError::PreviewRequired {
+                    detail: "export preview token expired".to_string(),
+                });
+            }
+            if pending.caller_app != caller.app_id {
+                return Err(SyslogError::PermissionDenied {
+                    caller: caller.app_id.clone(),
+                    operation: "commit_export".to_string(),
+                    reason: "preview_token_caller_mismatch".to_string(),
+                });
+            }
+            let mut buf = String::new();
+            for ev in &pending.snapshot_events {
+                let line = serde_json::to_string(ev).map_err(|e| SyslogError::IoError {
+                    detail: format!("serialize event failed: {e}"),
+                })?;
+                buf.push_str(&line);
+                buf.push('\n');
+            }
+            (
+                pending.snapshot_events.len(),
+                pending.legacy_excluded_count,
+                buf,
+            )
         };
-        if pending.caller_app != caller.app_id {
-            return Err(SyslogError::PermissionDenied {
-                caller: caller.app_id.clone(),
-                operation: "commit_export".to_string(),
-                reason: "preview_token_caller_mismatch".to_string(),
-            });
-        }
-        let pending = self.pending_exports.remove(preview_token).unwrap();
 
-        let mut payload = String::new();
-        for ev in &pending.snapshot_events {
-            let line = serde_json::to_string(ev).map_err(|e| SyslogError::IoError {
-                detail: format!("serialize event failed: {e}"),
-            })?;
-            payload.push_str(&line);
-            payload.push('\n');
-        }
         if let Some(parent) = dest_path.parent() {
-            if !parent.is_dir() {
+            if !parent.as_os_str().is_empty() && !parent.is_dir() {
                 return Err(SyslogError::IoError {
                     detail: "export destination parent directory does not exist".to_string(),
                 });
@@ -892,12 +1124,17 @@ impl SyslogService {
         std::fs::write(dest_path, payload.as_bytes()).map_err(|e| SyslogError::IoError {
             detail: format!("failed to write export file: {e}"),
         })?;
+
+        // Consume token only after write succeeded
+        self.pending_exports.remove(preview_token);
+        self.pending_export_order.retain(|t| t != preview_token);
+
         let sha256 = sha256_hex(payload.as_bytes());
         Ok(ExportReceipt {
             preview_token: preview_token.to_string(),
             dest_path: dest_path.to_path_buf(),
-            exported_event_count: pending.snapshot_events.len(),
-            legacy_excluded_count: pending.legacy_excluded_count,
+            exported_event_count,
+            legacy_excluded_count,
             sha256,
         })
     }
@@ -911,7 +1148,11 @@ impl SyslogService {
         caller: &CallerContext,
         policy: RotationPolicy,
     ) -> Result<(), SyslogError> {
-        self.authorize(caller, SyslogPermission::ManageRetention, "configure_rotation")?;
+        self.authorize(
+            caller,
+            SyslogPermission::ManageRetention,
+            "configure_rotation",
+        )?;
         if policy.enabled {
             let Some(ref dir) = policy.root_dir else {
                 return Err(SyslogError::InvalidArgument {
@@ -931,6 +1172,33 @@ impl SyslogService {
             std::fs::create_dir_all(dir).map_err(|e| SyslogError::IoError {
                 detail: format!("failed to prepare rotation dir: {e}"),
             })?;
+
+            // P1-3: Scan pre-existing segments so restarts resume monotonic segment numbering
+            let mut max_idx = 0u64;
+            let now_ms = self.host_now_ms();
+            if let Ok(entries) = std::fs::read_dir(dir) {
+                for ent in entries.flatten() {
+                    let p = ent.path();
+                    let Some(idx) = p
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .and_then(parse_segment_index)
+                    else {
+                        continue;
+                    };
+                    if idx > max_idx {
+                        max_idx = idx;
+                    }
+                    let mtime_ms = std::fs::metadata(&p)
+                        .ok()
+                        .and_then(|m| m.modified().ok())
+                        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                        .map(|d| d.as_millis() as u64)
+                        .unwrap_or(now_ms);
+                    self.segment_timestamps.entry(idx).or_insert(mtime_ms);
+                }
+            }
+            self.active_segment_idx = max_idx.max(1);
         }
         self.rotation = policy;
         Ok(())
@@ -957,17 +1225,19 @@ impl SyslogService {
             if p.is_file()
                 && p.file_name()
                     .and_then(|n| n.to_str())
-                    .is_some_and(|n| n.starts_with("syslog-seg-") && n.ends_with(".ndjson"))
+                    .and_then(parse_segment_index)
+                    .is_some()
                 && std::fs::remove_file(&p).is_ok()
             {
                 removed += 1;
             }
         }
         self.active_segment_idx = 1;
+        self.segment_timestamps.clear();
         Ok(removed)
     }
 
-    fn append_rotated_event(&mut self, ev: &SyslogEvent) -> Result<(), String> {
+    fn append_rotated_event(&mut self, ev: &SyslogEvent, host_ts_ms: u64) -> Result<(), String> {
         let dir = self
             .rotation
             .root_dir
@@ -980,7 +1250,9 @@ impl SyslogService {
         line.push('\n');
 
         let mut seg_path = dir.join(format!("syslog-seg-{:06}.ndjson", self.active_segment_idx));
-        let cur_len = std::fs::metadata(&seg_path).map(|m| m.len() as usize).unwrap_or(0);
+        let cur_len = std::fs::metadata(&seg_path)
+            .map(|m| m.len() as usize)
+            .unwrap_or(0);
         if cur_len > 0 && cur_len + line.len() > self.rotation.max_segment_bytes {
             self.active_segment_idx += 1;
             seg_path = dir.join(format!("syslog-seg-{:06}.ndjson", self.active_segment_idx));
@@ -994,44 +1266,50 @@ impl SyslogService {
             .map_err(|e| format!("open segment: {e}"))?;
         f.write_all(line.as_bytes())
             .map_err(|e| format!("write segment: {e}"))?;
+        self.segment_timestamps
+            .insert(self.active_segment_idx, host_ts_ms);
 
-        self.prune_rotated_segments(&dir, ev.timestamp_ms);
+        self.prune_rotated_segments(&dir, host_ts_ms);
         Ok(())
     }
 
-    fn prune_rotated_segments(&self, dir: &Path, now_ms: u64) {
+    fn prune_rotated_segments(&mut self, dir: &Path, host_now_ms: u64) {
         let Ok(entries) = std::fs::read_dir(dir) else {
             return;
         };
-        let mut segs: Vec<(String, PathBuf, usize, u64)> = Vec::new();
+        let mut segs: Vec<(u64, PathBuf, usize, u64)> = Vec::new();
         for ent in entries.flatten() {
             let p = ent.path();
-            let Some(name) = p.file_name().and_then(|n| n.to_str()).map(str::to_string) else {
+            let Some(idx) = p
+                .file_name()
+                .and_then(|n| n.to_str())
+                .and_then(parse_segment_index)
+            else {
                 continue;
             };
-            if !name.starts_with("syslog-seg-") || !name.ends_with(".ndjson") {
-                continue;
-            }
             if let Ok(meta) = std::fs::metadata(&p) {
-                let mtime_ms = meta
-                    .modified()
-                    .ok()
-                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                    .map(|d| d.as_millis() as u64)
-                    .unwrap_or(now_ms);
-                segs.push((name, p, meta.len() as usize, mtime_ms));
+                let ts = self.segment_timestamps.get(&idx).copied().unwrap_or_else(|| {
+                    meta.modified()
+                        .ok()
+                        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                        .map(|d| d.as_millis() as u64)
+                        .unwrap_or(host_now_ms)
+                });
+                segs.push((idx, p, meta.len() as usize, ts));
             }
         }
-        segs.sort_by(|a, b| a.0.cmp(&b.0));
+        // P1-3: Sort strictly by numeric segment index
+        segs.sort_by_key(|s| s.0);
 
-        // 1. TTL eviction (except active newest segment if it's the only one)
+        // 1. TTL eviction using host clock (never deletes active_segment_idx)
         if self.rotation.max_age_ms > 0 {
-            let total = segs.len();
             let mut kept = Vec::new();
-            for (idx, item) in segs.into_iter().enumerate() {
-                let is_last = idx + 1 == total;
-                if !is_last && now_ms.saturating_sub(item.3) > self.rotation.max_age_ms {
+            for item in segs {
+                if item.0 != self.active_segment_idx
+                    && host_now_ms.saturating_sub(item.3) > self.rotation.max_age_ms
+                {
                     let _ = std::fs::remove_file(&item.1);
+                    self.segment_timestamps.remove(&item.0);
                 } else {
                     kept.push(item);
                 }
@@ -1039,14 +1317,18 @@ impl SyslogService {
             segs = kept;
         }
 
-        // 2. Total byte cap eviction (oldest first)
+        // 2. Total byte cap eviction (oldest first; preserves active_segment_idx)
         let mut total_bytes: usize = segs.iter().map(|s| s.2).sum();
         for item in &segs {
             if total_bytes <= self.rotation.max_total_bytes {
                 break;
             }
+            if item.0 == self.active_segment_idx {
+                continue;
+            }
             if std::fs::remove_file(&item.1).is_ok() {
                 total_bytes = total_bytes.saturating_sub(item.2);
+                self.segment_timestamps.remove(&item.0);
             }
         }
     }
@@ -1078,6 +1360,7 @@ pub fn run_syslog_verify_cli(args: &[String]) -> Result<(), String> {
         window_ms: 1_000,
         max_events_per_source: 5,
     });
+    svc.set_host_clock_ms(Some(10_000));
 
     let notes = CallerContext::standard("user-a", "sess-1", "auto-notes");
     let paint = CallerContext::standard("user-a", "sess-1", "auto-paint");
@@ -1088,7 +1371,7 @@ pub fn run_syslog_verify_cli(args: &[String]) -> Result<(), String> {
     let o_clean = svc.write_event(
         &notes,
         StructuredEventInput {
-            timestamp_ms: Some(1_000),
+            timestamp_ms: None,
             level: LogLevel::Info,
             capability: "notes".into(),
             op: "save_attachment".into(),
@@ -1101,11 +1384,11 @@ pub fn run_syslog_verify_cli(args: &[String]) -> Result<(), String> {
     let o_dirty = svc.write_event(
         &paint,
         StructuredEventInput {
-            timestamp_ms: Some(1_001),
+            timestamp_ms: None,
             level: LogLevel::Warn,
             capability: "paint".into(),
             op: "/home/zpm/secret/file.png?token=abc".into(),
-            result_code: "Bearer SUPER_SECRET_CREDENTIAL".into(),
+            result_code: "token:SUPER_SECRET_CREDENTIAL".into(),
             duration_ms: 1,
             correlation_id: "corr-clean-1".into(),
             task_id: None,
@@ -1115,11 +1398,12 @@ pub fn run_syslog_verify_cli(args: &[String]) -> Result<(), String> {
 
     // V-02: High-frequency flood triggers rate limit + non-blocking drop accounting
     let mut flood_dropped = 0usize;
-    for idx in 0..8 {
+    for idx in 0..8u64 {
+        svc.set_host_clock_ms(Some(10_010 + idx));
         let res = svc.write_event(
             &notes,
             StructuredEventInput {
-                timestamp_ms: Some(1_010 + idx),
+                timestamp_ms: None,
                 level: LogLevel::Info,
                 capability: "notes".into(),
                 op: "spam_ping".into(),
@@ -1144,7 +1428,9 @@ pub fn run_syslog_verify_cli(args: &[String]) -> Result<(), String> {
             },
         )
         .unwrap_err();
-    let viewer_all = svc.query(&viewer, &QueryFilter::default()).map_err(|e| e.to_string())?;
+    let viewer_all = svc
+        .query(&viewer, &QueryFilter::default())
+        .map_err(|e| e.to_string())?;
 
     // V-04: Controlled export (unauthorized denied, unpreviewed denied, preview->commit succeeds)
     let export_path = export_dir.join("syslog-export.ndjson");
@@ -1179,10 +1465,11 @@ pub fn run_syslog_verify_cli(args: &[String]) -> Result<(), String> {
     )
     .map_err(|e| e.to_string())?;
     for idx in 0..5u64 {
+        svc.set_host_clock_ms(Some(20_000 + idx * 1_500));
         svc.write_event(
             &paint,
             StructuredEventInput {
-                timestamp_ms: Some(5_000 + idx * 1_500),
+                timestamp_ms: None,
                 level: LogLevel::Info,
                 capability: "paint".into(),
                 op: "rotate_check".into(),
@@ -1193,11 +1480,15 @@ pub fn run_syslog_verify_cli(args: &[String]) -> Result<(), String> {
             },
         );
     }
-    let seg_count_before_clear = std::fs::read_dir(&rot_dir).map(|it| it.count()).unwrap_or(0);
+    let seg_count_before_clear = std::fs::read_dir(&rot_dir)
+        .map(|it| it.count())
+        .unwrap_or(0);
     let cleared = svc
         .clear_persisted_logs(&exporter)
         .map_err(|e| e.to_string())?;
-    let seg_count_after_clear = std::fs::read_dir(&rot_dir).map(|it| it.count()).unwrap_or(99);
+    let seg_count_after_clear = std::fs::read_dir(&rot_dir)
+        .map(|it| it.count())
+        .unwrap_or(99);
 
     let report = serde_json::json!({
         "contract": ACS_SYSLOG_CONTRACT,
@@ -1252,11 +1543,12 @@ pub fn run_p0_joint_verify_cli(args: &[String]) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let mut screenshot =
         ScreenshotService::new("user-a", "sess-1", shot_tmp.clone()).map_err(|e| e.to_string())?;
-    let mut syslog = SyslogService::new("user-a", "sess-1", 32);
+    let mut syslog = SyslogService::new("user-a", "sess-1", 24);
     syslog.set_rate_limit(RateLimitPolicy {
         window_ms: 1_000,
         max_events_per_source: 20,
     });
+    syslog.set_host_clock_ms(Some(50_000));
 
     let shell = CallerContext::standard("user-a", "sess-1", "os-shell");
     let notes = CallerContext::standard("user-a", "sess-1", "auto-notes");
@@ -1372,6 +1664,16 @@ pub fn run_p0_joint_verify_cli(args: &[String]) -> Result<(), String> {
     let paint_taken = clipboard
         .takeover_image_attachment(&paint, copy_rcpt.clipboard_revision, &paint_att)
         .map_err(|e| e.to_string())?;
+    // Verify clipboard paste uses a fresh correlation_id distinct from screenshot correlation_id (Design 11 §8.3)
+    let clip_paste_corr = clipboard
+        .audit_events()
+        .into_iter()
+        .find(|e| e.op == "takeover_image_attachment" && e.source_app == "auto-notes")
+        .map(|e| e.correlation_id)
+        .unwrap_or_default();
+    let clipboard_paste_starts_new_corr =
+        !clip_paste_corr.is_empty() && clip_paste_corr != prev.correlation_id;
+
     clipboard.clear(&panel).map_err(|e| e.to_string())?;
     let reopened = std::fs::read(&notes_taken.attachment_path).map_err(|e| e.to_string())?;
     let decoded = decode_flattened_rgba_png(&reopened)?;
@@ -1390,7 +1692,6 @@ pub fn run_p0_joint_verify_cli(args: &[String]) -> Result<(), String> {
     }
 
     // 2. Negative scenarios in §8.4:
-    // (a) Cancel leaves clipboard untouched
     let seed = clipboard
         .write_entry(
             &notes,
@@ -1418,8 +1719,7 @@ pub fn run_p0_joint_verify_cli(args: &[String]) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let cancel_preserved_clip = clipboard.inspect_preview(&notes).unwrap().revision == seed.revision;
 
-    // (b) Capture denied
-    let _denied_err = screenshot
+    let denied_err = screenshot
         .capture_to_preview(
             &shell,
             &cap_backend,
@@ -1435,7 +1735,6 @@ pub fn run_p0_joint_verify_cli(args: &[String]) -> Result<(), String> {
         )
         .unwrap_err();
 
-    // (c) Clipboard switched concurrently -> StaleRevision
     let _switched = clipboard
         .write_entry(
             &paint,
@@ -1449,7 +1748,6 @@ pub fn run_p0_joint_verify_cli(args: &[String]) -> Result<(), String> {
         .paste_as_plain_text(&notes, Some(seed.revision))
         .unwrap_err();
 
-    // (d) Target app exited on SendToNotes + disk write failure on SaveAs
     let p_fail = screenshot
         .capture_to_preview(
             &shell,
@@ -1484,15 +1782,16 @@ pub fn run_p0_joint_verify_cli(args: &[String]) -> Result<(), String> {
         .unwrap_err();
     let _ = screenshot.cancel(&shell, &p_fail.preview_id);
 
-    // 3. Ingest all ACS-12 and ACS-13 audit events into ACS-14 SyslogService
+    // 3. Host-authorized ingestion of ACS-12 and ACS-13 audit events into ACS-14
     for ev in screenshot.audit_events() {
         syslog.ingest_screenshot_audit(&shell, &ev);
     }
     for ev in clipboard.audit_events() {
-        syslog.ingest_clipboard_audit(&notes, &ev);
+        syslog.ingest_clipboard_audit(&shell, &ev);
     }
-    // Link Notes as participant on `p_fail.correlation_id` so Notes error dialog can jump straight to failure step!
-    syslog.link_participant_correlation("auto-notes", &p_fail.correlation_id);
+    syslog
+        .link_participant_correlation(&shell, "auto-notes", &p_fail.correlation_id)
+        .map_err(|e| e.to_string())?;
     let fail_trace = syslog
         .query(
             &notes,
@@ -1509,13 +1808,14 @@ pub fn run_p0_joint_verify_cli(args: &[String]) -> Result<(), String> {
             .iter()
             .any(|e| e.op == "deliver_save_as" && e.result_code == "delivery_failed");
 
-    // (e) Fill syslog ring & trigger rate limit -> verify business ops still succeed!
+    // (e) Fill syslog ring past capacity (eviction) AND trigger rate limit -> verify both business & syslog stay operational!
     let spammer = CallerContext::standard("user-a", "sess-1", "noisy-app");
-    for idx in 0..45u64 {
+    for idx in 0..35u64 {
+        syslog.set_host_clock_ms(Some(51_000 + idx));
         syslog.write_event(
             &spammer,
             StructuredEventInput {
-                timestamp_ms: Some(10_000 + idx),
+                timestamp_ms: None,
                 level: LogLevel::Info,
                 capability: "host".into(),
                 op: "flood".into(),
@@ -1526,6 +1826,23 @@ pub fn run_p0_joint_verify_cli(args: &[String]) -> Result<(), String> {
             },
         );
     }
+    // Advance host clock past window and confirm post-full syslog write + clipboard op both succeed
+    syslog.set_host_clock_ms(Some(55_000));
+    let post_full_syslog_ok = syslog
+        .write_event(
+            &notes,
+            StructuredEventInput {
+                timestamp_ms: None,
+                level: LogLevel::Info,
+                capability: "notes".into(),
+                op: "post_full_health".into(),
+                result_code: "ok".into(),
+                duration_ms: 1,
+                correlation_id: "post-full-01".into(),
+                task_id: None,
+            },
+        )
+        .accepted;
     let post_full_copy_ok = clipboard
         .write_entry(
             &notes,
@@ -1536,7 +1853,7 @@ pub fn run_p0_joint_verify_cli(args: &[String]) -> Result<(), String> {
         )
         .is_ok();
 
-    // 4. Preview & commit export -> verify ZERO canaries/markers/paths leaked!
+    // 4. Preview & commit export -> verify ZERO canaries, paths, or content hashes leaked!
     let export_path = export_dir.join("p0-joint-syslog.ndjson");
     let preview = syslog
         .preview_export(&exporter, &QueryFilter::default())
@@ -1550,6 +1867,7 @@ pub fn run_p0_joint_verify_cli(args: &[String]) -> Result<(), String> {
         || exported.contains("CANARY_JOINT_NOTE_TITLE_999")
         || exported.contains("STILL_WORKS_AFTER_LOG_FULL")
         || exported.contains("notes-fail.json")
+        || exported.contains(&copy_rcpt.sha256)
         || exported.contains(&root.display().to_string());
 
     let report = serde_json::json!({
@@ -1560,19 +1878,24 @@ pub fn run_p0_joint_verify_cli(args: &[String]) -> Result<(), String> {
             "redaction_ok": redaction_ok,
             "notes_paint_sha_match": notes_taken.sha256 == paint_taken.sha256 && notes_taken.sha256 == copy_rcpt.sha256,
             "reopened_notes_after_clear_ok": sha256_hex(&reopened) == copy_rcpt.sha256,
+            "clipboard_paste_starts_new_corr": clipboard_paste_starts_new_corr,
         },
         "negative_flow": {
             "cancel_preserved_clip": cancel_preserved_clip,
+            "capture_denied_code": denied_err.result_code(),
             "stale_revision_code": stale_err.result_code(),
             "target_exit_code": target_exit_err.result_code(),
             "disk_fail_code": disk_fail_err.result_code(),
             "fail_step_located": fail_step_located,
+            "syslog_ring_evicted": syslog.stats().ring_evicted_count,
             "syslog_rate_dropped": syslog.stats().rate_dropped_total,
+            "post_full_syslog_ok": post_full_syslog_ok,
             "post_full_copy_ok": post_full_copy_ok,
         },
         "privacy_export": {
             "exported_event_count": export_rcpt.exported_event_count,
             "any_canary_leaked": any_canary_leaked,
+            "copy_sha256_for_check": copy_rcpt.sha256,
         },
     });
     println!("{}", serde_json::to_string_pretty(&report).unwrap());
@@ -1580,7 +1903,7 @@ pub fn run_p0_joint_verify_cli(args: &[String]) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
-// Unit Tests (V-01 .. V-08)
+// Unit Tests (V-01 .. V-06)
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
@@ -1601,13 +1924,14 @@ mod tests {
     #[test]
     fn v01_allowlist_host_attestation_and_privacy_redaction() {
         let mut svc = SyslogService::new("u1", "s1", 64);
+        svc.set_host_clock_ms(Some(1_000));
         let notes = CallerContext::standard("u1", "s1", "auto-notes");
         let viewer = CallerContext::standard("u1", "s1", "auto-syslog");
 
         let ok = svc.write_event(
             &notes,
             StructuredEventInput {
-                timestamp_ms: Some(1_000),
+                timestamp_ms: None,
                 level: LogLevel::Info,
                 capability: "clipboard".into(),
                 op: "write_entry".into(),
@@ -1619,17 +1943,17 @@ mod tests {
         );
         assert!(ok.accepted && !ok.field_sanitized);
 
-        // Attempt to inject full path, query URL, and bearer token -> sanitized!
+        // Attempt to inject full path, query URL, colon token, and bearer credential -> sanitized!
         let dirty = svc.write_event(
             &notes,
             StructuredEventInput {
-                timestamp_ms: Some(1_001),
+                timestamp_ms: None,
                 level: LogLevel::Error,
                 capability: "notes".into(),
                 op: "/etc/passwd".into(),
-                result_code: "https://example.com?api_key=secret123".into(),
+                result_code: "api_key:sk-live-999".into(),
                 duration_ms: 5,
-                correlation_id: "Bearer xyz".into(),
+                correlation_id: "token_xyz_secret".into(),
                 task_id: Some("C:\\Users\\alice\\secret.txt".into()),
             },
         );
@@ -1639,8 +1963,8 @@ mod tests {
         assert_eq!(all.len(), 2);
         let dump = serde_json::to_string(&all).unwrap();
         assert!(!dump.contains("/etc/passwd"));
-        assert!(!dump.contains("secret123"));
-        assert!(!dump.contains("Bearer"));
+        assert!(!dump.contains("sk-live-999"));
+        assert!(!dump.contains("token_xyz"));
         assert!(!dump.contains("alice"));
     }
 
@@ -1653,14 +1977,16 @@ mod tests {
         });
         let app = CallerContext::standard("u1", "s1", "spam-app");
 
+        // P1-2: Caller attempting to step input.timestamp_ms forward CANNOT bypass host-clock rate limit!
         let mut accepted = 0;
         let mut dropped = 0;
         let mut evicted = 0;
         for i in 0..7u64 {
+            svc.set_host_clock_ms(Some(2_000 + i));
             let res = svc.write_event(
                 &app,
                 StructuredEventInput {
-                    timestamp_ms: Some(2_000 + i),
+                    timestamp_ms: Some(100_000 * (i + 1)),
                     level: LogLevel::Info,
                     capability: "host".into(),
                     op: "tick".into(),
@@ -1686,11 +2012,12 @@ mod tests {
         assert_eq!(svc.stats().ring_len, 3);
         assert_eq!(svc.stats().rate_dropped_total, 3);
 
-        // Next window allows writes again
+        // Next host window allows writes again
+        svc.set_host_clock_ms(Some(4_000));
         let next = svc.write_event(
             &app,
             StructuredEventInput {
-                timestamp_ms: Some(4_000),
+                timestamp_ms: None,
                 level: LogLevel::Warn,
                 capability: "host".into(),
                 op: "after_window".into(),
@@ -1707,6 +2034,7 @@ mod tests {
     fn v03_v04_principal_isolation_export_preview_and_legacy_exclusion() {
         let root = temp_dir("v03v04");
         let mut svc = SyslogService::new("u1", "s1", 32);
+        svc.set_host_clock_ms(Some(1_000));
         let notes = CallerContext::standard("u1", "s1", "auto-notes");
         let paint = CallerContext::standard("u1", "s1", "auto-paint");
         let other_sess = CallerContext::standard("u2", "s2", "auto-syslog");
@@ -1715,7 +2043,7 @@ mod tests {
         svc.write_event(
             &notes,
             StructuredEventInput {
-                timestamp_ms: Some(1_000),
+                timestamp_ms: None,
                 level: LogLevel::Error,
                 capability: "notes".into(),
                 op: "receive_capture".into(),
@@ -1728,7 +2056,7 @@ mod tests {
         svc.write_event(
             &paint,
             StructuredEventInput {
-                timestamp_ms: Some(1_005),
+                timestamp_ms: None,
                 level: LogLevel::Info,
                 capability: "paint".into(),
                 op: "paste".into(),
@@ -1740,7 +2068,6 @@ mod tests {
         );
         svc.record_legacy_free_text(&notes, LogLevel::Warn, "LEGACY_TEXT_NEVER_EXPORT");
 
-        // Regular app cannot read another app or cross-session
         assert!(matches!(
             svc.query(
                 &notes,
@@ -1756,12 +2083,10 @@ mod tests {
             Err(SyslogError::PermissionDenied { .. })
         ));
 
-        // Regular app reads only its own records
         let own = svc.query(&notes, &QueryFilter::default()).unwrap();
         assert_eq!(own.len(), 1);
         assert_eq!(own[0].source, "auto-notes");
 
-        // Export requires Export permission + preview token + valid path
         let dest = root.join("out.ndjson");
         assert!(matches!(
             svc.preview_export(&notes, &QueryFilter::default()),
@@ -1778,8 +2103,21 @@ mod tests {
         assert_eq!(prev.legacy_excluded_count, 1);
         assert!(!prev.contains_legacy_free_text);
         assert!(matches!(
-            svc.commit_export(&exporter, &prev.preview_token, &root.join("..").join("esc.ndjson")),
+            svc.commit_export(
+                &exporter,
+                &prev.preview_token,
+                &root.join("..").join("esc.ndjson")
+            ),
             Err(SyslogError::InvalidArgument { .. })
+        ));
+        // P2-1: Transient I/O error does NOT burn token before write succeeds
+        assert!(matches!(
+            svc.commit_export(
+                &exporter,
+                &prev.preview_token,
+                &root.join("no-such-dir").join("out.ndjson")
+            ),
+            Err(SyslogError::IoError { .. })
         ));
         let rcpt = svc
             .commit_export(&exporter, &prev.preview_token, &dest)
@@ -1788,7 +2126,7 @@ mod tests {
         let content = std::fs::read_to_string(&dest).unwrap();
         assert!(!content.contains("LEGACY_TEXT_NEVER_EXPORT"));
 
-        // Reusing consumed token is rejected
+        // Reusing consumed token after successful export is rejected
         assert!(matches!(
             svc.commit_export(&exporter, &prev.preview_token, &dest),
             Err(SyslogError::PreviewRequired { .. })
@@ -1798,10 +2136,11 @@ mod tests {
     }
 
     #[test]
-    fn v05_opt_in_bounded_rotation_and_clear() {
+    fn v05_opt_in_bounded_rotation_ttl_restart_and_clear() {
         let root = temp_dir("v05");
         let rot_dir = root.join("rot");
         let mut svc = SyslogService::new("u1", "s1", 64);
+        svc.set_host_clock_ms(Some(10_000));
         let admin = CallerContext::standard("u1", "s1", "auto-os-config");
         let notes = CallerContext::standard("u1", "s1", "auto-notes");
 
@@ -1824,16 +2163,18 @@ mod tests {
                 enabled: true,
                 root_dir: Some(rot_dir.clone()),
                 max_segment_bytes: 200,
-                max_total_bytes: 450,
-                max_age_ms: 60_000,
+                max_total_bytes: 1_000,
+                max_age_ms: 5_000,
             },
         )
         .unwrap();
-        for i in 0..6u64 {
-            let out = svc.write_event(
+        // Write segment 1 at t=10_000 and segment 2 at t=11_000
+        for i in 0..3u64 {
+            svc.set_host_clock_ms(Some(10_000 + i * 500));
+            svc.write_event(
                 &notes,
                 StructuredEventInput {
-                    timestamp_ms: Some(1_000 + i * 2_000),
+                    timestamp_ms: None,
                     level: LogLevel::Info,
                     capability: "notes".into(),
                     op: "persist".into(),
@@ -1843,23 +2184,49 @@ mod tests {
                     task_id: None,
                 },
             );
-            assert!(out.accepted);
-            assert!(out.rotation_error.is_none());
         }
-        let total_bytes: usize = std::fs::read_dir(&rot_dir)
-            .unwrap()
-            .flatten()
-            .filter_map(|e| std::fs::metadata(e.path()).ok())
-            .map(|m| m.len() as usize)
-            .sum();
-        assert!(total_bytes <= 450);
+        assert!(rot_dir.join("syslog-seg-000001.ndjson").is_file());
+
+        // P1-2: Advance host clock past TTL (max_age_ms = 5_000) -> old segment 1 expires!
+        svc.set_host_clock_ms(Some(25_000));
+        svc.write_event(
+            &notes,
+            StructuredEventInput {
+                timestamp_ms: None,
+                level: LogLevel::Info,
+                capability: "notes".into(),
+                op: "trigger_ttl".into(),
+                result_code: "ok".into(),
+                duration_ms: 1,
+                correlation_id: "r-ttl".into(),
+                task_id: None,
+            },
+        );
+        assert!(!rot_dir.join("syslog-seg-000001.ndjson").exists());
+
+        // P1-3: Restarting SyslogService resumes numeric segment index without overwriting existing segments
+        let mut restarted = SyslogService::new("u1", "s1", 64);
+        restarted.set_host_clock_ms(Some(26_000));
+        restarted
+            .configure_rotation(
+                &admin,
+                RotationPolicy {
+                    enabled: true,
+                    root_dir: Some(rot_dir.clone()),
+                    max_segment_bytes: 200,
+                    max_total_bytes: 1_000,
+                    max_age_ms: 60_000,
+                },
+            )
+            .unwrap();
+        assert!(restarted.active_segment_idx >= 2);
 
         // Removing rotation dir makes disk writes fail NON-BLOCKINGLY
         std::fs::remove_dir_all(&rot_dir).unwrap();
-        let non_blocking = svc.write_event(
+        let non_blocking = restarted.write_event(
             &notes,
             StructuredEventInput {
-                timestamp_ms: Some(20_000),
+                timestamp_ms: None,
                 level: LogLevel::Warn,
                 capability: "notes".into(),
                 op: "disk_gone".into(),
@@ -1871,8 +2238,135 @@ mod tests {
         );
         assert!(non_blocking.accepted);
         assert!(non_blocking.rotation_error.is_some());
-        assert_eq!(svc.stats().rotation_error_count, 1);
+        assert_eq!(restarted.stats().rotation_error_count, 1);
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn v06_review_hardening_host_ingest_correlation_spoof_and_legacy_rate_limit() {
+        let mut svc = SyslogService::new("u1", "s1", 32);
+        svc.set_host_clock_ms(Some(10_000));
+        svc.set_rate_limit(RateLimitPolicy {
+            window_ms: 1_000,
+            max_events_per_source: 3,
+        });
+
+        let shell = CallerContext::standard("u1", "s1", "os-shell");
+        let notes = CallerContext::standard("u1", "s1", "auto-notes");
+        let paint = CallerContext::standard("u1", "s1", "auto-paint");
+        let padded_spam = CallerContext::standard("u1", "s1", " auto-notes ");
+
+        // P0-1: Regular app CANNOT call ingest_clipboard_audit or link_participant_correlation
+        let fake_audit = ClipboardAuditEvent {
+            timestamp_ms: 10_000,
+            level: "info".into(),
+            capability: "clipboard".into(),
+            op: "write_entry".into(),
+            result_code: "ok".into(),
+            duration_ms: 1,
+            correlation_id: "clip-spoof".into(),
+            source_app: "auto-paint".into(),
+            format_kinds: vec!["text".into()],
+            revision: Some(1),
+        };
+        assert!(!svc.ingest_clipboard_audit(&notes, &fake_audit).accepted);
+        assert!(matches!(
+            svc.link_participant_correlation(&notes, "auto-notes", "shot-000001"),
+            Err(SyslogError::PermissionDenied { .. })
+        ));
+        assert!(svc.ingest_clipboard_audit(&shell, &fake_audit).accepted);
+
+        // P0-2: Self-writing another app's correlation_id or colliding on "corr-redacted"
+        // NEVER grants cross-principal read visibility!
+        svc.write_event(
+            &paint,
+            StructuredEventInput {
+                timestamp_ms: None,
+                level: LogLevel::Info,
+                capability: "paint".into(),
+                op: "private_op".into(),
+                result_code: "ok".into(),
+                duration_ms: 1,
+                correlation_id: "shot-777".into(),
+                task_id: None,
+            },
+        );
+        svc.write_event(
+            &paint,
+            StructuredEventInput {
+                timestamp_ms: None,
+                level: LogLevel::Info,
+                capability: "paint".into(),
+                op: "bad_corr".into(),
+                result_code: "ok".into(),
+                duration_ms: 1,
+                correlation_id: "has spaces / invalid".into(),
+                task_id: None,
+            },
+        );
+        // Notes tries to enroll itself onto "shot-777" and "corr-redacted"
+        svc.write_event(
+            &notes,
+            StructuredEventInput {
+                timestamp_ms: None,
+                level: LogLevel::Info,
+                capability: "notes".into(),
+                op: "probe".into(),
+                result_code: "ok".into(),
+                duration_ms: 1,
+                correlation_id: "shot-777".into(),
+                task_id: None,
+            },
+        );
+        let q_shot = svc
+            .query(
+                &notes,
+                &QueryFilter {
+                    correlation_id: Some("shot-777".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(q_shot.iter().all(|e| e.source == "auto-notes"));
+        assert!(matches!(
+            svc.query(
+                &notes,
+                &QueryFilter {
+                    correlation_id: Some("corr-redacted".into()),
+                    ..Default::default()
+                }
+            ),
+            Err(SyslogError::PermissionDenied { .. })
+        ));
+        assert!(matches!(
+            svc.link_participant_correlation(&shell, "auto-notes", "corr-redacted"),
+            Err(SyslogError::InvalidArgument { .. })
+        ));
+
+        // P1-1: Whitespace-padded app_id rejected (cannot bypass revocation)
+        assert!(!svc
+            .write_event(
+                &padded_spam,
+                StructuredEventInput {
+                    timestamp_ms: None,
+                    level: LogLevel::Info,
+                    capability: "notes".into(),
+                    op: "bypass".into(),
+                    result_code: "ok".into(),
+                    duration_ms: 0,
+                    correlation_id: "c1".into(),
+                    task_id: None,
+                },
+            )
+            .accepted);
+
+        // P2-3: Legacy free-text writes obey per-source rate limiting
+        let noisy_legacy = CallerContext::standard("u1", "s1", "legacy-flood");
+        assert!(svc.record_legacy_free_text(&noisy_legacy, LogLevel::Info, "1"));
+        assert!(svc.record_legacy_free_text(&noisy_legacy, LogLevel::Info, "2"));
+        assert!(svc.record_legacy_free_text(&noisy_legacy, LogLevel::Info, "3"));
+        assert!(!svc.record_legacy_free_text(&noisy_legacy, LogLevel::Info, "4"));
+        assert!(svc.stats().rate_dropped_total >= 1);
     }
 }

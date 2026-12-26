@@ -111,14 +111,18 @@ class AcsP0JointAcceptanceTests(unittest.TestCase):
         self.assertTrue(pos["redaction_ok"])
         self.assertTrue(pos["notes_paint_sha_match"])
         self.assertTrue(pos["reopened_notes_after_clear_ok"])
+        self.assertTrue(pos["clipboard_paste_starts_new_corr"])
 
         neg = report["negative_flow"]
         self.assertTrue(neg["cancel_preserved_clip"])
+        self.assertEqual(neg["capture_denied_code"], "capture_denied")
         self.assertEqual(neg["stale_revision_code"], "stale_revision")
         self.assertEqual(neg["target_exit_code"], "delivery_failed")
         self.assertEqual(neg["disk_fail_code"], "delivery_failed")
         self.assertTrue(neg["fail_step_located"])
+        self.assertGreater(neg["syslog_ring_evicted"], 0)
         self.assertGreater(neg["syslog_rate_dropped"], 0)
+        self.assertTrue(neg["post_full_syslog_ok"])
         self.assertTrue(neg["post_full_copy_ok"])
 
         priv = report["privacy_export"]
@@ -134,6 +138,7 @@ class AcsP0JointAcceptanceTests(unittest.TestCase):
             "CANARY_JOINT_NOTE_TITLE_999",
             "STILL_WORKS_AFTER_LOG_FULL",
             "notes-fail.json",
+            priv["copy_sha256_for_check"],
         ):
             self.assertNotIn(canary, exported)
 
