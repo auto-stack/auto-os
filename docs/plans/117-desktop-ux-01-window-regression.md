@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-01
 plan_id: PLAN-117
-status: drafting
+status: executing
 feature_name: desktop-ux-01-window-regression
 author: [Codex]
 created_at: 2026-12-26
@@ -39,7 +39,7 @@ Auto、AutoUI 编译 Shell、生产 Rust ACE（RACE）、Iced、RenderQueue、�
 
 ## 4. 需求分析与背景调查
 
-立项依据为 auto-os `4862b01` 的[设计 13 §2、3、6、10](../design/13-desktop-experience.md)、[UX-01 路线](../roadmaps/autoos-desktop-experience.md#ux-01)和[交互原型](../design/prototypes/desktop/index.html)。HTML 仅供评审。用户本轮授权在 auto-os 主检出登记、校验并推送计划与路线，未授权启动实施或变更外仓。
+立项依据为 auto-os `4862b01` 的[设计 13 §2、3、6、10](../design/13-desktop-experience.md)、[UX-01 路线](../roadmaps/autoos-desktop-experience.md#ux-01)和[交互原型](../design/prototypes/desktop/index.html)。HTML 仅供评审。立项后用户单独授权本案 work，先修复组合，再做两窗两区实现、回归与实机验证。仅限本案必需的跨仓改动。
 
 - AutoLang `167dd0a4c0` 的 `crates/auto-ui-runtime/src/ui/session.rs` 有 `set_workspace`、`mru_in_workspace`、`show_desktop` 与 `showdesk_return`。旧 [P041](../specs/shell/showdesk-ux-polish.md)要求立即重投影。[OS-075 实测](../reports/plan-075-delivery.md)证明单窗合成、遮挡与回收，未证明两区收键。
 - `shell/shell.at` 会发 `workspace_add`、`workspace`。`shell/switcher.at` 的 `RebuildMru` 消费平行表。AutoUI `1940ef376b` 的 `crates/auto-ui-runtime/src/ui/iced/renderer/desktop_host.rs` 中 `parse_desktop_bus_cmd` 未接这些分区动词，`pump_shell` 忽略 `Other`。`sync_shell_projection` 固定区 1、空 MRU、`showdesk: false`，按 app 判焦点。`LayoutToggle` 更新布局名，不能据此判定矩形已变化。`desktop_rq.rs` 的 `workspace(view)` 是可用矩形。`attach_shell_incubation` 分配了 `SWITCHER_WID`，但 `view_desktop` 未绘制该层，`shell_routes` 也未路由到它。
@@ -93,6 +93,7 @@ Auto、AutoUI 编译 Shell、生产 Rust ACE（RACE）、Iced、RenderQueue、�
 ## 9. 复审记录
 
 - 2026-12-26 · `stage: new` · `PLAN-117` · `plan_revision: 1` · `outcome: pass` · `next: work`（待用户启动，前置按 §4、§8 核验）。仅完成立项自检，执行进度 0/6，无产品验收或独立复审结论。
+- 2026-12-26 · `stage: work` · `plan_revision: 1` · T-01 启动。共享计划在本仓 main，基线 `117a1b1`，实施专树 `/home/zpm/autostack/.wt/os-117/auto-os`（`plan-117-dev`），同组 AutoUI `054fe4b4`（`os-117-dev`）、AutoLang `9f5d791fd3`、AutoMan `599270e`。临时记录在 `/home/zpm/autostack/plan-artifacts/plan-117/`。本机为 Spark Linux ARM64，Windows x64 实测单列。
 
 ## 10. 待澄清事项
 
