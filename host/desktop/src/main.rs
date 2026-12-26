@@ -24,6 +24,7 @@ use std::path::PathBuf;
 mod ace_host;
 mod ace_min;
 pub mod acs;
+pub mod acs_ape_sample;
 pub mod acs_clipboard;
 pub mod acs_discovery;
 pub mod acs_fileshare;
@@ -145,6 +146,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-fileshare-verify") {
         acs_fileshare::run_fileshare_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-134 (ACS-08): APE read-only download status sample verifier & benchmark CLI
+    if args.iter().any(|a| a == "--acs-ape-sample-verify") {
+        acs_ape_sample::run_ape_sample_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-ape-sample-bench") {
+        acs_ape_sample::run_ape_sample_bench_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
