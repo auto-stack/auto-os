@@ -214,7 +214,7 @@ widget Desktop {
                                 popover (open: .workspace_open == "1", placement: "top-start", ondismiss: .WinMenuClose, class: "p-2 border rounded-xl bg-card") {
                                     button (text: "桌面 " + active.label + " ▾", variant: "ghost") {
                                         onclick: .WorkspaceMenu
-                                        style: "w-20 h-11 rounded-lg text-sm font-medium bg-primary/10 text-foreground hover:bg-primary/20"
+                                        style: "w-20 h-11 rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/20"
                                     }
                                     col {
                                         style: "w-64 gap-2"
@@ -231,7 +231,7 @@ widget Desktop {
                                         }
                                         button (text: "＋ 新建桌面", variant: "ghost") {
                                             onclick: .WorkspaceAdd
-                                            style: "w-64 h-9 rounded-lg bg-primary/10 text-foreground hover:bg-primary/20 text-sm"
+                                            style: "w-64 h-9 rounded-lg bg-muted text-foreground hover:bg-primary/20 text-sm"
                                         }
                                         text "Ctrl+Alt+←/→ 切换，加 Shift 移窗" { style: "text-xs text-muted-foreground" }
                                         text "Ctrl+Alt+N 新建  ·  Ctrl+Alt+D 显示桌面" { style: "text-xs text-muted-foreground" }
@@ -241,7 +241,7 @@ widget Desktop {
                         }
                         button (text: "＋", variant: "ghost") {
                             onclick: .WorkspaceAdd
-                            style: "w-9 h-11 px-0 text-xl rounded-lg bg-transparent text-foreground hover:bg-primary/10"
+                            style: "w-9 h-11 px-0 text-xl rounded-lg bg-muted text-foreground hover:bg-primary/10"
                         }
                     }
                     // Plan 503：dock 图标格 48px rounded-xl(stella 签名)。
@@ -256,7 +256,7 @@ widget Desktop {
                             // 条带 mt-[3px]（用户实测裁定：2px 时视觉贴高亮框，
                             // 下移 1px 留缝；五处条带臂同值——pinned 三态 +
                             // 窗口条目二态）。
-                            style: "w-12 h-14 items-center justify-start pt-1.5"
+                            style: "w-12 h-14 justify-start pt-1.5"
                             // PLAN-012 W4：pinned 图标右键菜单（win_menu 态
                             // 复用同一 popover 容器，菜单键 = app: 加 pinned id）——
                             // 「取消固定」+ 该 app 逐窗「聚焦/关闭」（Win11
@@ -290,7 +290,7 @@ widget Desktop {
                                                 if ws.id != w.workspace {
                                                     button (text: "移至桌面 " + ws.label, variant: "ghost") {
                                                         onclick: .MoveWindow(w.wid, ws.id)
-                                                        style: "w-40 h-9 rounded-md text-sm bg-primary/10 text-foreground hover:bg-primary/20"
+                                                        style: "w-40 h-9 rounded-md text-sm bg-muted text-foreground hover:bg-primary/20"
                                                     }
                                                 }
                                             }
@@ -311,10 +311,10 @@ widget Desktop {
                             // 调用死点（求值器无方法臂，恒 false，实机探针
                             // 定性：运行中 pinned 图标永无灰条）。
                             if .__wm_focused_app == p.id {
-                                div { style: "h-1 w-6 rounded-full bg-primary mt-[3px]" }
+                                div { style: "h-1 w-11 rounded-full bg-primary mt-[3px]" }
                             } else {
                                 if p.running == "1" {
-                                    div { style: "h-1 w-6 rounded-full bg-muted-foreground/60 mt-[3px]" }
+                                    div { style: "h-1 w-11 rounded-full bg-muted-foreground/60 mt-[3px]" }
                                 } else {
                                     // 无指示条也占位（透明），保证按钮纵位恒定。
                                     div { style: "h-1 w-6 mt-[3px]" }
@@ -375,7 +375,7 @@ widget Desktop {
                                 col {
                                     // 2026-09-15：同 pinned 列——全高固定，条带
                                     // 不挤动按钮。
-                                    style: "w-12 h-14 items-center justify-start pt-1.5"
+                                    style: "w-12 h-14 justify-start pt-1.5"
                                     // PLAN-012 W7：聚焦左竖条退役（实机被感知为
                                     // "分隔符"）——聚焦语义由底条主色 + 底色高亮
                                     // 承接（Win11 形态，与 pinned 图标同款三态）。
@@ -434,7 +434,7 @@ widget Desktop {
                                                         if ws.id != w.workspace {
                                                             button (text: "移至桌面 " + ws.label, variant: "ghost") {
                                                                 onclick: .MoveWindow(w.wid, ws.id)
-                                                                style: "w-36 h-9 rounded-md text-sm bg-primary/10 text-foreground hover:bg-primary/20"
+                                                                style: "w-36 h-9 rounded-md text-sm bg-muted text-foreground hover:bg-primary/20"
                                                             }
                                                         }
                                                     }
@@ -470,9 +470,9 @@ widget Desktop {
                                     // PLAN-012 W7：条目底条——窗口条目必在运行
                                     //（本组未固定条目），二态即可：聚焦主色 / 非聚焦灰。
                                     if w.focused == "1" {
-                                        div { style: "h-1 w-6 rounded-full bg-primary mt-[3px]" }
+                                        div { style: "h-1 w-11 rounded-full bg-primary mt-[3px]" }
                                     } else {
-                                        div { style: "h-1 w-6 rounded-full bg-muted-foreground/60 mt-[3px]" }
+                                        div { style: "h-1 w-11 rounded-full bg-muted-foreground/60 mt-[3px]" }
                                     }
                                 }
                             }
