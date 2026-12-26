@@ -118,3 +118,19 @@ os126_restore:
 .global os126_rfi
 os126_rfi:
     rfi 2
+
+/* The pending-IRQ probe must be interrupted only after restoring the
+ * outer PS. Bound the recognized window to this exact exit sequence. */
+.align 4
+.global unlock_irq
+.type unlock_irq,@function
+unlock_irq:
+    wsr a2, ps
+.global unlock_begin
+unlock_begin:
+    rsync
+    nop
+    nop
+    ret
+.global unlock_end
+unlock_end:

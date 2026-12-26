@@ -53,9 +53,13 @@ def artifacts(out):
     paths += [out / "baseline/build" / f for f in ("config/sdkconfig.json", "project_description.json",
               "flash_args", "os126_freertos.elf", "os126_freertos.bin", "os126_freertos.map",
               "bootloader/bootloader.bin", "partition_table/partition-table.bin")]
-    paths += [out / "port" / f for f in OBJECTS + ["replay", "bad_dispatch", "injected.a", "injected.o", "windowed.o", "masked.o",
-             "corrupt.o", "host", "wrong_return", "own.bin", "masked.bin", "corrupt.bin"]]
-    paths += [out / "port" / f"{name}.{ext}" for name in ("own", "forbidden", "masked", "corrupt")
+    variants = ("masked", "corrupt", "lowbad", "early", "lost", "late")
+    images = ("own", *variants)
+    paths += [out / "port" / f for f in OBJECTS + ["replay", "bad_dispatch", "injected.a",
+              "injected.o", "windowed.o", "host", "wrong_return"]]
+    paths += [out / "port" / f"{name}.o" for name in variants]
+    paths += [out / "port" / f"{name}.bin" for name in images]
+    paths += [out / "port" / f"{name}.{ext}" for name in (*images, "forbidden")
               for ext in ("elf", "map", "dis", "readelf")]
     return {str(p.relative_to(out)): digest(p) for p in paths}
 

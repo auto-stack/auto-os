@@ -1,8 +1,7 @@
-/* Called on each task's own stack. a2 points to the per-task counter;
- * a3 is the TG0/T0 control word. After arming, no call, yield or waiti.
- * A bounded loop also gives the masked-IRQ control a definitive failure. */
+/* a2 = task progress, a3 = own resume flag, a4 = per-tick register tag.
+ * Neither task touches timer registers here. A missing tick times out. */
 .text
-.macro spin name, tag
+.macro spin name
 .align 4
 .global \name
 .type \name,@function
@@ -13,12 +12,11 @@
     s32i a13, a1, 8
     s32i a14, a1, 12
     s32i a15, a1, 16
-    movi a4, 0x6001f000
-    movi a5, resumed
+    mov a5, a3
     movi a6, 1
     s32i a6, a2, 0
-    movi a7, 0x800000
-    movi a8, \tag
+    movi a7, 0x100000
+    mov a8, a4
     wsr a8, sar
     wsr a8, scompare1
     /* Distinct loop bounds outside executable RAM. */
@@ -33,7 +31,6 @@
     addi a15, a8, 15
     s32i a8, a1, 20
     rsync
-    s32i a3, a4, 0
 .global \name\()_begin
 \name\()_begin:
     memw
@@ -56,7 +53,7 @@
     bne a6, a9, .Lreturn\@
     l32i a9, a1, 0
     bne a0, a9, .Lreturn\@
-    movi a9, \tag
+    mov a9, a4
     bne a8, a9, .Lreturn\@
     l32i a10, a1, 20
     bne a10, a9, .Lreturn\@
@@ -74,7 +71,12 @@
     bne a10, a11, .Lreturn\@
     rsr a10, lcount
     bne a10, a9, .Lreturn\@
-    .irp n,12,13,14,15
+    /* Distinguish an a13 mismatch from timeout and other failures. */
+    movi a2, 3
+    addi a10, a9, 13
+    bne a13, a10, .Lreturn\@
+    movi a2, 2
+    .irp n,12,14,15
     addi a10, a9, \n
     bne a\n, a10, .Lreturn\@
     .endr
@@ -91,5 +93,5 @@
     ret
 .endm
 
-spin low_spin, 9
-spin high_spin, 23
+spin low_spin
+spin high_spin

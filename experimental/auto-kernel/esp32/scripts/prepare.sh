@@ -43,8 +43,6 @@ echo 'void vTaskStartScheduler(void) {}' | "$x-gcc" "${target[@]}" -x c -c - -o 
 "$x-ar" rcs injected.a injected.o
 "$x-gcc" "${flags[@]}" "${target[@]}" -DOS126_MASK_IRQ -c "$p/boot.c" -o masked.o
 
-"$x-gcc" "${flags[@]}" "${target[@]}" -DOS126_BREAK_FRAME -c "$p/switch.c" -o corrupt.o
-
 link() {
     local name=$1 boot=$2 switch=$3
     shift 3
@@ -56,8 +54,19 @@ link() {
 link own boot.o switch.o
 link forbidden boot.o switch.o -Wl,-u,vTaskStartScheduler injected.a
 link masked masked.o switch.o
-link corrupt boot.o corrupt.o
-for name in own masked corrupt; do
+images=(own masked)
+switch_variant() {
+    local name=$1 macro=$2
+    "$x-gcc" "${flags[@]}" "${target[@]}" "-D$macro" -c "$p/switch.c" -o "$name.o"
+    link "$name" boot.o "$name.o"
+    images+=("$name")
+}
+switch_variant lowbad OS126_BREAK_LOW
+switch_variant corrupt OS126_BREAK_FRAME
+switch_variant early OS126_BREAK_CRITICAL
+switch_variant lost OS126_NO_REARM
+switch_variant late OS126_LATE_SEND
+for name in "${images[@]}"; do
     esptool.py --chip esp32s3 elf2image --elf-sha256-offset 0x20 --flash_size 8MB \
         --flash_mode dio --flash_freq 40m --pad-to-size 8MB -o "$name.bin" "$name.elf"
 done

@@ -14,4 +14,25 @@ void uart(const char *s);
 void uart_hex(uint32_t value);
 _Noreturn void fail(const char *reason);
 _Noreturn void os126_run(void);
-uint32_t timer_arm(void);
+/* Up counter, automatic reload from zero. Alarm enable is self-clearing. */
+#define PERIOD 10000u
+#define PERIODIC (BIT(31) | BIT(30) | BIT(29) | (40u << 13))
+#define ALARM BIT(10)
+void timer_start(void);
+
+/* CPU0, only level 2 enabled. Save the full task PS for nested sections. */
+static inline uint32_t lock_irq(void)
+{
+    uint32_t prior;
+    __asm__ volatile("rsil %0, 2" : "=a"(prior) :: "memory");
+    return prior;
+}
+
+static inline uint32_t ps_read(void)
+{
+    uint32_t ps;
+    __asm__ volatile("rsr.ps %0" : "=a"(ps) :: "memory");
+    return ps;
+}
+
+void unlock_irq(uint32_t prior);

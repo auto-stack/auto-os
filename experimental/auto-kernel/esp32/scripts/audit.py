@@ -58,11 +58,13 @@ def closure(port, name):
             slots port_load port_store port_fault a2x_add a2x_sub a2x_mul
             fn_asleep fn_block fn_cell fn_depth fn_dispatch fn_expire fn_idle fn_priority
             fn_reset fn_result fn_send fn_sleep fn_tail fn_tick fn_wait fn_wake fn_wakes fn_wrap
-            put uart uart_hex fail timer_arm hex$0 irq_stack_bottom irq_stack_top
+            put uart uart_hex fail timer_start hex$0 irq_stack_bottom irq_stack_top
             os126_launch os126_restore os126_rfi os126_run os126_on_timer
             low_task low_spin low_spin_begin low_spin_end low_spin_resume
             high_task high_spin high_spin_begin high_spin_end high_spin_resume
-            guards checked dispatch_frame print_sample resumed samples high_ran progress running frames stacks""".split())
+            guards checked dispatch_frame print_sample resumed samples deferred lock_depth ack_count
+            unlock_irq unlock_begin unlock_end enter leave acknowledge check_frame
+            context reject_run report wait_pending progress running frames stacks""".split())
         require(set(symbols) == expected, f"unexpected symbols {sorted(set(symbols) ^ expected)}")
         addresses = {k: s["st_value"] for k, s in symbols.items()}
         require(elf["e_entry"] == addresses["os126_start"], "wrong reset entry")
@@ -72,7 +74,8 @@ def closure(port, name):
 
     link_map = (port / f"{name}.map").read_text()
     loads = re.findall(r"^LOAD (.+)$", link_map, re.M)
-    variants = {"masked": {"boot.o": "masked.o"}, "corrupt": {"switch.o": "corrupt.o"}}
+    variants = {v: {"switch.o": v + ".o"} for v in ("corrupt", "lowbad", "lost", "early", "late")}
+    variants["masked"] = {"boot.o": "masked.o"}
     allowed = [variants.get(name, {}).get(o, o) for o in OBJECTS]
     require(loads == allowed and ".a(" not in link_map, f"unexpected link inputs {loads}")
     for obj in loads:
@@ -81,6 +84,9 @@ def closure(port, name):
     require(not re.search(r"\b(?:entry|retw|callx?4|callx?8|callx?12)\b", dis), "windowed instruction")
     for caller, callee in [("os126_start", "os126_boot"), ("os126_boot", "os126_schedule"),
                            ("os126_boot", "os126_run"), ("os126_run", "os126_launch"),
+                           ("os126_on_timer", "acknowledge"), ("os126_on_timer", "check_frame"),
+                           ("high_task", "wait_pending"), ("wait_pending", "timer_start"),
+                           ("wait_pending", "fn_wait"), ("leave", "unlock_irq"),
                            ("os126_timer_irq", "os126_on_timer"), ("os126_on_timer", "fn_tick"),
                            ("os126_on_timer", "fn_send"), ("os126_on_timer", "dispatch_frame"),
                            ("dispatch_frame", "fn_dispatch"), ("fn_dispatch", "fn_choose"),
@@ -88,6 +94,8 @@ def closure(port, name):
                            ("os126_schedule", "fn_choose"), ("fn_choose", "port_observe")]:
         body = dis.split(f"<{caller}>:\n")[1].split("\n\n")[0]
         require(re.search(rf"\bcall0\s+\w+ <{callee}>", body), f"missing {caller} -> {callee}")
+    require(re.search(r"<enter>:\n[^<]*\brsil\s+a\d+, 2\b", dis)
+            and re.search(r"<unlock_irq>:\n\w+:.*\bwsr\.ps\s+a2\b", dis), "missing PS save/restore")
     for role in ("low", "high"):
         loop = dis.split(f"<{role}_spin_begin>:\n")[1].split(f"<{role}_spin_end>:\n")[0]
         require(re.search(r"\bbltu\s+.*<" + role + r"_spin_begin\+", loop)

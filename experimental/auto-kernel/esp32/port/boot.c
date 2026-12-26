@@ -35,9 +35,9 @@ _Noreturn void fail(const char *reason)
     for (;;) __asm__ volatile("nop");
 }
 
-uint32_t timer_arm(void)
+void timer_start(void)
 {
-    /* Single shot TG0/T0. No timing claim for the ROM clock. */
+    /* CPU0 TG0/T0: configure and load once for the entire run. No timing claim for the ROM clock. */
     REG(0x600c0018) |= BIT(13);
     REG(0x600c0020) &= ~BIT(13);
     REG(0x600c20c8) = 19;
@@ -45,15 +45,15 @@ uint32_t timer_arm(void)
     TIMER(0) |= BIT(12); /* reset divider phase, timer_ll_set_clock_prescale */
     TIMER(0x18) = TIMER(0x1c) = 0;
     TIMER(0x20) = 1;
-    TIMER(0x10) = 5000;
+    TIMER(0x10) = PERIOD;
     TIMER(0x14) = 0;
     TIMER(0x7c) = 1;
     TIMER(0x70) = 1;
 #ifndef OS126_MASK_IRQ
     interrupts(BIT(19));
 #endif
-    /* The final enable store is in the busy loop prologue. */
-    return BIT(31) | BIT(30) | (40u << 13) | BIT(10);
+    TIMER(0) = PERIODIC | ALARM;
+    __asm__ volatile("memw" ::: "memory");
 }
 
 _Noreturn void os126_boot(void)
