@@ -22,7 +22,7 @@
       "path": "apps/auto-calc",
       "repo": "apps/auto-calc",
       "url": "https://github.com/auto-stack/auto-calc.git",
-      "commit": "685888623f6721e027df6488ec6780a00975ab97"
+      "commit": "98f1233fdb3189649874d3346c0f48b169c984d7"
     },
     {
       "name": "auto-calendar",
@@ -70,7 +70,7 @@
       "path": "apps/auto-explorer",
       "repo": "apps/auto-explorer",
       "url": "https://github.com/auto-stack/auto-explorer.git",
-      "commit": "0afd1d5b93d35a4d8c59ec5e8194425cd3862d15"
+      "commit": "62ed98b4bc3c1dc77f07e3e035a67127299104ac"
     },
     {
       "name": "auto-get",

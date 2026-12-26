@@ -8,7 +8,7 @@
 # 本闸门把这些签名变成一条确定性检查，可手工/CI 在启动桌面或合入前跑：
 #   ①任何子模块未初始化（`git submodule status` 行首 `-`）或指针不匹配（`+`/`U`）；
 #   ②任何已初始化子模块出现"批量暂存删除"（`^D ` 行 > 阈值）= 工作区被清空；
-#   ③`apps/` 下有 `pac.at` 的目录数低于 `apps.manifest` 的 active repo 条目数。
+#   ③按 apps.manifest 逐项检查 active repo 的 pac.at（含嵌套与兄弟仓入口）。
 #
 # 用法：
 #   bash scripts/check-app-submodules.sh            # 体检本仓（APP_OS_ROOT 可指向另一检出）
@@ -56,23 +56,26 @@ scan() {
     fi
   done <<< "$os_status"
 
-  # ③ pac.at 覆盖 vs manifest active repo 条目
-  if [ -f apps.manifest ]; then
-    local manifest_repos pac_dirs
-    manifest_repos="$(python - <<'PY' 2>/dev/null || echo 0
+  # 与 PowerShell 入口一致。浅层计数会错过嵌套与外部仓，还会误计 syslog。
+  local interpreter=python3 coverage=0
+  command -v python3 >/dev/null || interpreter=python
+  "$interpreter" - <<'PYTHON' || coverage=$?
 import json
-d = json.load(open('apps.manifest', encoding='utf-8'))
-print(sum(1 for a in d.get('apps', []) if a.get('status') == 'active' and a.get('kind') == 'repo'))
-PY
-)"
-    pac_dirs="$(find apps -maxdepth 2 -name pac.at -type f 2>/dev/null | wc -l | tr -d ' ')"
-    printf '[app-submodules] manifest_repo_entries=%s pac_at_dirs=%s\n' "${manifest_repos:-0}" "${pac_dirs:-0}"
-    if [ "${manifest_repos:-0}" -gt 0 ] && [ "${pac_dirs:-0}" -lt "${manifest_repos:-0}" ]; then
-      printf '[app-submodules] COVERAGE: %s manifest repo entries lack a pac.at on disk\n' \
-        "$(( manifest_repos - pac_dirs ))"
-      rc=1
-    fi
-  fi
+from pathlib import Path
+
+try:
+    apps = json.loads(Path("apps.manifest").read_text(encoding="utf-8"))["apps"]
+    active = [app for app in apps if app.get("status") == "active" and app.get("kind") == "repo"]
+    missing = [app["id"] for app in active if not (Path(app["repo"]) / "pac.at").is_file()]
+except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+    raise SystemExit(f"[app-submodules] FAIL: invalid apps.manifest: {exc}")
+print(f"[app-submodules] manifest_repo_entries={len(active)} missing_pac_at={len(missing)}")
+if missing:
+    print(f"[app-submodules] COVERAGE: missing pac.at for [{','.join(missing)}]")
+    raise SystemExit(1)
+PYTHON
+  if [ "$coverage" -gt 1 ]; then fail "Python 3 required for manifest check"; return 2; fi
+  if [ "$coverage" -ne 0 ]; then rc=1; fi
 
   if [ "$rc" -eq 0 ]; then
     printf '[app-submodules] healthy\n'
