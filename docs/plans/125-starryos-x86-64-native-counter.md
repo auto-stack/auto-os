@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-01
 plan_id: PLAN-125
-status: execution_done
+status: executing
 feature_name: starryos-x86-64-native-counter
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 5
+current_step: 3
 total_steps: 7
 ---
 
@@ -127,14 +127,16 @@ export AUTO_OS_RQHOST_LAUNCHER="$R/libexec/autoos/tools-checked-av/bin/auto-ui-t
 实施阶段在复核后的 AutoOS main 建 `D:/autostack/.wt/os-125/auto-os`，分支 `plan-125-dev`。主检出维护计划，实施和独立复审顺序使用同一专树。TGOSKits 使用独立检出。依赖按环境变量、兄弟检出、主检出解析，禁止链接。任务按下列编号记录依赖与证据。
 
 - [x] T-01 work · 核对 §4、§6 输入及 [D06 校验脚本](../../scripts/check_d06_candidate.py)，新增 `experiments/starryos/README.md`，记录 Aunix 对照与上游基线，验 V-01 / AC-01。
-- [x] T-02 work · 接 T-01，在 `experiments/starryos/` 新增制品检查与来宾原生程序脚本，交付原始双流与退出码，验 V-02 / AC-02。
+- [ ] T-02 work · 接 T-01，在 `experiments/starryos/` 新增制品检查与来宾原生程序脚本，交付原始双流与退出码，验 V-02 / AC-02。
 - [x] T-03 work · 接 T-02，新增 `experiments/starryos/autoos-counter/` 的构建、QEMU 配置、预装和来宾脚本。按 §5 装载同批制品、重放原生程序并加入最小 IPC 用例，验 V-02、V-03 / AC-02、AC-03。
 - [x] T-04 work · 接 T-03，补齐案例中的 Weston、两模式启动与输入记录。按 [linux_pkg.rs](../../host/desktop/src/linux_pkg.rs) 的 `resolve_and_verify`、`ensure_session_rqhost` 核对路径，验 V-04、V-05 / AC-04。
-- [x] T-05 work · 接 T-04，新增 `experiments/starryos/check_results.py` 和 `docs/reports/plan-125.md`。冷启重放并记录证据目录与摘要，验 V-06 / AC-05，汇总全部 AC。
+- [ ] T-05 work · 接 T-04，新增 `experiments/starryos/check_results.py` 和 `docs/reports/plan-125.md`。冷启重放并记录证据目录与摘要，验 V-06 / AC-05，汇总全部 AC。
 - [ ] T-06 review · 接 T-05，独立复验同一提交的 V-01～V-06，核对原始日志、真实点击画面与进程回收，写入 `docs/reviews/plan-125.md`。
 - [ ] T-07 merge · 接复审通过的提交，执行本仓子模块健康检查，复核 AC-01～AC-05、规范增量与债务，按实际结果更新路线、归档和反链。
 
 ## 9. 复审记录
+
+- 2026-12-26 · `stage: review` · r1 · `outcome: needs_fix` · `next: work`。独立终审 [第一轮](../reviews/plan-125.md) `9f16984`，主检出基线 `72be6d1`，专树 `c4a25a95ea2b1afa0cb15b5fe37cc769b18ede49`。重开 T-02（V-02 / AC-02，完整原生检查与来宾准备计时）及 T-05（V-05、V-06 / AC-04、AC-05，中断前缺画面仍通过）。保留其余原始结果，待修复、重放和独立复核。
 
 - 2026-12-26 · `stage: work` · r1 · `outcome: pass` · `next: review`。T-01～T-05、V-01～V-06、AC-01～AC-05 实施侧通过。专树 `D:/autostack/.wt/os-125/auto-os`，`plan-125-dev`，基面 `117a1b1`，输入和探针 `e2b510b`，装配 `c7c5bd4`，终版代码 `cdccbc8`，报告及台账 `c4a25a95ea2b1afa0cb15b5fe37cc769b18ede49`。主检出只更新 Plan。未合入或发布。专树中的 `docs/reports/plan-125.md`、`experiments/starryos/README.md` 和 `docs/plans/DEBTS.md#starryos-qemu-125` 供 T-06 复审。
   - TGOSKits `79fe50912188a2067acfe85d2a0b1c706cb39c96`，AutoLang `4e0745ae68`，发行仓 `936e5b7` 的 D06 r05，AutoUI `6b3cde565` 仅供接口核对。Windows dev 构建原生 ELF 348.4979496 秒。Aunix Live 和 StarryOS 来宾使用同七件输入。上游 Rust、glibc、Wayland 分别 1003.952、119.263、971.936 秒，全部退出 0。glibc 默认软件模拟超时，KVM 重试通过。
