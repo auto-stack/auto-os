@@ -111,6 +111,20 @@ class AcsScreenshotExitsTests(unittest.TestCase):
         self.assertTrue(v05["draft_sent_is_false"])
         self.assertEqual(v05["shot_tmp_leftover"], 0)
 
+        # Independently verify on-disk Notes receipt & Chat draft JSON/PNG artifacts
+        notes_manifest = tmp / "notes-direct-receipt.json"
+        self.assertTrue(notes_manifest.is_file())
+        notes_doc = json.loads(notes_manifest.read_text(encoding="utf-8"))
+        self.assertTrue(Path(notes_doc["attachment_path"]).is_file())
+        self.assertTrue(str(notes_doc["correlation_id"]).startswith("shot-"))
+
+        draft_meta = tmp / "chat-drafts" / "draft-room-42.json"
+        self.assertTrue(draft_meta.is_file())
+        draft_doc = json.loads(draft_meta.read_text(encoding="utf-8"))
+        self.assertFalse(draft_doc["sent"])
+        self.assertEqual(draft_doc["status"], "draft_pending_user_confirm")
+        self.assertTrue(Path(draft_doc["attachment_path"]).is_file())
+
 
 class AcsScreenshotPrivacyTests(unittest.TestCase):
     def test_v08_one_shot_grant_and_content_free_audit(self) -> None:

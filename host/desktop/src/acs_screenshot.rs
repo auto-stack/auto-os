@@ -139,7 +139,11 @@ impl LogicalRect {
     }
 
     pub fn intersects(self, other: LogicalRect) -> bool {
-        (self.x as i64) < other.right()
+        self.width > 0
+            && self.height > 0
+            && other.width > 0
+            && other.height > 0
+            && (self.x as i64) < other.right()
             && (other.x as i64) < self.right()
             && (self.y as i64) < other.bottom()
             && (other.y as i64) < self.bottom()
@@ -206,6 +210,31 @@ impl DisplaySurface {
             physical_height: ph,
             rgba,
         })
+    }
+
+    pub fn validate_surface(&self) -> Result<(), ScreenshotError> {
+        let (pw, ph) = self.descriptor.physical_size()?;
+        if self.physical_width == 0
+            || self.physical_height == 0
+            || self.physical_width != pw
+            || self.physical_height != ph
+        {
+            return Err(ScreenshotError::PlatformUnavailable {
+                detail: "invalid display surface physical dimensions".to_string(),
+            });
+        }
+        let expected = (pw as usize)
+            .checked_mul(ph as usize)
+            .and_then(|n| n.checked_mul(4))
+            .ok_or_else(|| ScreenshotError::PlatformUnavailable {
+                detail: "surface buffer overflow".to_string(),
+            })?;
+        if self.rgba.len() != expected {
+            return Err(ScreenshotError::PlatformUnavailable {
+                detail: "surface buffer size mismatch".to_string(),
+            });
+        }
+        Ok(())
     }
 
     pub fn sample_pixel(&self, px: u32, py: u32) -> [u8; 4] {
@@ -798,6 +827,15 @@ pub struct ScreenshotService {
     audit_dropped_count: u64,
 }
 
+impl Drop for ScreenshotService {
+    fn drop(&mut self) {
+        let sessions: Vec<_> = std::mem::take(&mut self.active_previews).into_values().collect();
+        for session in sessions {
+            let _ = std::fs::remove_file(&session.temp_preview_path);
+        }
+    }
+}
+
 impl ScreenshotService {
     pub fn new(
         owner_user_id: impl Into<String>,
@@ -834,6 +872,45 @@ impl ScreenshotService {
 
     pub fn audit_dropped_count(&self) -> u64 {
         self.audit_dropped_count
+    }
+
+    /// Cleans up all active preview sessions and removes any remaining temp files.
+    pub fn end_session(&mut self, caller: &CallerContext) -> Result<usize, ScreenshotError> {
+        let started = Instant::now();
+        let corr = self.next_correlation_id();
+        if let Err(err) = self.authorize(caller) {
+            self.record_audit(
+                started,
+                "end_session",
+                caller,
+                err.result_code(),
+                corr,
+                CaptureDomain::SystemScreen,
+                None,
+            );
+            return Err(err);
+        }
+        let sessions: Vec<_> = std::mem::take(&mut self.active_previews)
+            .into_values()
+            .collect();
+        let mut removed = 0usize;
+        for session in sessions {
+            if session.temp_preview_path.exists()
+                && std::fs::remove_file(&session.temp_preview_path).is_ok()
+            {
+                removed += 1;
+            }
+        }
+        self.record_audit(
+            started,
+            "end_session",
+            caller,
+            "ok",
+            corr,
+            CaptureDomain::SystemScreen,
+            None,
+        );
+        Ok(removed)
     }
 
     fn next_correlation_id(&self) -> String {
@@ -1030,6 +1107,21 @@ impl ScreenshotService {
                         );
                         return Err(err);
                     }
+                    if win.logical_rect.width == 0 || win.logical_rect.height == 0 {
+                        let err = ScreenshotError::InvalidSelection {
+                            detail: "window logical dimensions must be non-zero".to_string(),
+                        };
+                        self.record_audit(
+                            started,
+                            "capture",
+                            caller,
+                            err.result_code(),
+                            corr,
+                            req.domain,
+                            Some(mode),
+                        );
+                        return Err(err);
+                    }
                     win.logical_rect
                 }
                 Err(err) => {
@@ -1086,14 +1178,50 @@ impl ScreenshotService {
                     .map(|d| d.descriptor.logical_rect.bottom())
                     .max()
                     .unwrap();
+                let (Ok(x), Ok(y), Ok(w), Ok(h)) = (
+                    i32::try_from(min_x),
+                    i32::try_from(min_y),
+                    u32::try_from(max_r - min_x),
+                    u32::try_from(max_b - min_y),
+                ) else {
+                    let err = ScreenshotError::InvalidSelection {
+                        detail: "multi-display bounding box overflow".to_string(),
+                    };
+                    self.record_audit(
+                        started,
+                        "capture",
+                        caller,
+                        err.result_code(),
+                        corr,
+                        req.domain,
+                        Some(mode),
+                    );
+                    return Err(err);
+                };
                 LogicalRect {
-                    x: min_x as i32,
-                    y: min_y as i32,
-                    width: (max_r - min_x) as u32,
-                    height: (max_b - min_y) as u32,
+                    x,
+                    y,
+                    width: w,
+                    height: h,
                 }
             }
         };
+
+        // Validate all backend display surfaces before sampling
+        for d in &displays {
+            if let Err(err) = d.validate_surface() {
+                self.record_audit(
+                    started,
+                    "capture",
+                    caller,
+                    err.result_code(),
+                    corr,
+                    req.domain,
+                    Some(mode),
+                );
+                return Err(err);
+            }
+        }
 
         // Find intersected displays & enforce capture permissions (zero fallback!)
         let intersected: Vec<&DisplaySurface> = displays
@@ -1147,12 +1275,19 @@ impl ScreenshotService {
             ((selection_rect.width as u64) * (output_scale_pct as u64) + 50) / 100;
         let out_h_u64 =
             ((selection_rect.height as u64) * (output_scale_pct as u64) + 50) / 100;
+        // Enforce consistent pixel & uncompressed PNG byte limit (ACS-12 MAX_IMAGE_BYTES)
+        let est_png_bytes = out_w_u64
+            .saturating_mul(out_h_u64)
+            .saturating_mul(4)
+            .saturating_add(out_h_u64)
+            .saturating_add(256);
         if out_w_u64 == 0
             || out_h_u64 == 0
             || out_w_u64.saturating_mul(out_h_u64) > MAX_IMAGE_PIXELS
+            || est_png_bytes > crate::acs_clipboard::MAX_IMAGE_BYTES as u64
         {
             let err = ScreenshotError::InvalidSelection {
-                detail: "capture physical dimensions out of valid range".to_string(),
+                detail: "capture physical dimensions exceed PNG delivery limits".to_string(),
             };
             self.record_audit(
                 started,
@@ -1222,7 +1357,23 @@ impl ScreenshotService {
                 return Err(err);
             }
         };
+        if let Err(e) = validate_png_bytes(&preview_png) {
+            let err = ScreenshotError::InvalidSelection {
+                detail: format!("captured PNG exceeds delivery limits: {e}"),
+            };
+            self.record_audit(
+                started,
+                "capture",
+                caller,
+                err.result_code(),
+                corr,
+                req.domain,
+                Some(mode),
+            );
+            return Err(err);
+        }
         if let Err(e) = std::fs::write(&temp_preview_path, &preview_png) {
+            let _ = std::fs::remove_file(&temp_preview_path);
             let err = ScreenshotError::PlatformUnavailable {
                 detail: format!("failed to write preview temp file: {e}"),
             };
@@ -1334,7 +1485,23 @@ impl ScreenshotService {
                 return Err(err);
             }
         };
-        let _ = std::fs::write(&session.temp_preview_path, &png);
+        if let Err(e) = std::fs::write(&session.temp_preview_path, &png) {
+            // Remove stale unredacted preview file so unredacted pixels never linger on disk
+            let _ = std::fs::remove_file(&session.temp_preview_path);
+            let err = ScreenshotError::PlatformUnavailable {
+                detail: format!("failed to refresh preview temp file: {e}"),
+            };
+            self.record_audit(
+                started,
+                "apply_edit",
+                caller,
+                err.result_code(),
+                corr,
+                domain,
+                Some(mode),
+            );
+            return Err(err);
+        }
         let snap = session.snapshot();
         self.record_audit(started, "apply_edit", caller, "ok", corr, domain, Some(mode));
         Ok(snap)
@@ -1581,7 +1748,24 @@ impl ScreenshotService {
                 );
                 return Err(err);
             };
-            let (png, sha) = session.flatten_to_png()?;
+            let (png, sha) = match session.flatten_to_png() {
+                Ok(v) => v,
+                Err(err) => {
+                    let c = session.correlation_id.clone();
+                    let d = session.domain;
+                    let m = session.mode;
+                    self.record_audit(
+                        started,
+                        "deliver_save_as",
+                        caller,
+                        err.result_code(),
+                        c,
+                        d,
+                        Some(m),
+                    );
+                    return Err(err);
+                }
+            };
             (
                 session.correlation_id.clone(),
                 session.domain,
@@ -1695,6 +1879,29 @@ impl ScreenshotService {
             );
             return Err(err);
         }
+        if notes_attachments_dir
+            .components()
+            .any(|c| matches!(c, Component::ParentDir))
+            || notes_manifest_path
+                .components()
+                .any(|c| matches!(c, Component::ParentDir))
+            || notes_manifest_path.file_name().is_none()
+        {
+            let err = ScreenshotError::InvalidSelection {
+                detail: "notes destination path contains parent traversal or missing filename"
+                    .to_string(),
+            };
+            self.record_audit(
+                started,
+                "deliver_notes",
+                caller,
+                err.result_code(),
+                self.next_correlation_id(),
+                CaptureDomain::SystemScreen,
+                None,
+            );
+            return Err(err);
+        }
         let (corr, domain, mode, width, height, grant, png_bytes, sha256) = {
             let Some(session) = self.active_previews.get(preview_id) else {
                 let err = ScreenshotError::SessionNotFound {
@@ -1711,7 +1918,24 @@ impl ScreenshotService {
                 );
                 return Err(err);
             };
-            let (png, sha) = session.flatten_to_png()?;
+            let (png, sha) = match session.flatten_to_png() {
+                Ok(v) => v,
+                Err(err) => {
+                    let c = session.correlation_id.clone();
+                    let d = session.domain;
+                    let m = session.mode;
+                    self.record_audit(
+                        started,
+                        "deliver_notes",
+                        caller,
+                        err.result_code(),
+                        c,
+                        d,
+                        Some(m),
+                    );
+                    return Err(err);
+                }
+            };
             (
                 session.correlation_id.clone(),
                 session.domain,
@@ -1761,7 +1985,21 @@ impl ScreenshotService {
 
         let safe_corr = sanitize_stem(&corr, "shot");
         let filename = format!("notes-{safe_corr}-{}.png", &sha256[..12]);
-        let rel = validate_single_normal_filename(&filename)?;
+        let rel = match validate_single_normal_filename(&filename) {
+            Ok(r) => r,
+            Err(err) => {
+                self.record_audit(
+                    started,
+                    "deliver_notes",
+                    caller,
+                    err.result_code(),
+                    corr,
+                    domain,
+                    Some(mode),
+                );
+                return Err(err);
+            }
+        };
         let att_path = notes_attachments_dir.join(rel);
         if let Err(e) = std::fs::write(&att_path, &png_bytes) {
             let err = ScreenshotError::DeliveryFailed {
@@ -1856,6 +2094,24 @@ impl ScreenshotService {
             );
             return Err(err);
         }
+        if drafts_dir
+            .components()
+            .any(|c| matches!(c, Component::ParentDir))
+        {
+            let err = ScreenshotError::InvalidSelection {
+                detail: "drafts directory path contains parent traversal".to_string(),
+            };
+            self.record_audit(
+                started,
+                "deliver_chat_draft",
+                caller,
+                err.result_code(),
+                self.next_correlation_id(),
+                CaptureDomain::SystemScreen,
+                None,
+            );
+            return Err(err);
+        }
         let (corr, domain, mode, width, height, grant, png_bytes, sha256) = {
             let Some(session) = self.active_previews.get(preview_id) else {
                 let err = ScreenshotError::SessionNotFound {
@@ -1872,7 +2128,24 @@ impl ScreenshotService {
                 );
                 return Err(err);
             };
-            let (png, sha) = session.flatten_to_png()?;
+            let (png, sha) = match session.flatten_to_png() {
+                Ok(v) => v,
+                Err(err) => {
+                    let c = session.correlation_id.clone();
+                    let d = session.domain;
+                    let m = session.mode;
+                    self.record_audit(
+                        started,
+                        "deliver_chat_draft",
+                        caller,
+                        err.result_code(),
+                        c,
+                        d,
+                        Some(m),
+                    );
+                    return Err(err);
+                }
+            };
             (
                 session.correlation_id.clone(),
                 session.domain,
@@ -1903,13 +2176,41 @@ impl ScreenshotService {
         }
 
         let safe_draft = sanitize_stem(draft_id, "draft");
-        let img_rel = validate_single_normal_filename(&format!(
-            "draft-{safe_draft}-{}.png",
+        let safe_corr = sanitize_stem(&corr, "shot");
+        let img_rel = match validate_single_normal_filename(&format!(
+            "draft-{safe_draft}-{safe_corr}-{}.png",
             &sha256[..12]
-        ))?;
+        )) {
+            Ok(r) => r,
+            Err(err) => {
+                self.record_audit(
+                    started,
+                    "deliver_chat_draft",
+                    caller,
+                    err.result_code(),
+                    corr,
+                    domain,
+                    Some(mode),
+                );
+                return Err(err);
+            }
+        };
         let img_path = drafts_dir.join(img_rel);
-        let meta_rel =
-            validate_single_normal_filename(&format!("draft-{safe_draft}.json"))?;
+        let meta_rel = match validate_single_normal_filename(&format!("draft-{safe_draft}.json")) {
+            Ok(r) => r,
+            Err(err) => {
+                self.record_audit(
+                    started,
+                    "deliver_chat_draft",
+                    caller,
+                    err.result_code(),
+                    corr,
+                    domain,
+                    Some(mode),
+                );
+                return Err(err);
+            }
+        };
         let meta_path = drafts_dir.join(meta_rel);
 
         if let Err(e) = std::fs::write(&img_path, &png_bytes) {
@@ -2725,6 +3026,185 @@ mod tests {
         assert!(!audit_dump.contains("SECRET_TITLE_XYZ"));
         assert!(!audit_dump.contains("KEEP_ME"));
 
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn v09_review_hardening_crop_modes_traversal_drop_and_bounds() {
+        let root = temp_dir("v09");
+        let mut backend = build_dual_dpi_fixture();
+        backend.add_window(WindowTarget {
+            window_id: "win-normal".into(),
+            logical_rect: LogicalRect {
+                x: 2,
+                y: 2,
+                width: 8,
+                height: 6,
+            },
+            capture_allowed: true,
+            denied_reason: None,
+        });
+        backend.add_window(WindowTarget {
+            window_id: "win-zero".into(),
+            logical_rect: LogicalRect {
+                x: 2,
+                y: 2,
+                width: 0,
+                height: 6,
+            },
+            capture_allowed: true,
+            denied_reason: None,
+        });
+
+        // P2-1: zero-size LogicalRect never intersects
+        let outer = LogicalRect {
+            x: 0,
+            y: 0,
+            width: 20,
+            height: 20,
+        };
+        assert!(!outer.intersects(LogicalRect {
+            x: 5,
+            y: 5,
+            width: 0,
+            height: 0
+        }));
+
+        let caller = CallerContext::standard("u1", "s1", "os-shell");
+        let tmp_dir = root.join("shot-tmp");
+
+        {
+            let mut svc = ScreenshotService::new("u1", "s1", tmp_dir.clone()).unwrap();
+
+            // Zero-sized window rejected
+            assert!(matches!(
+                svc.capture_to_preview(
+                    &caller,
+                    &backend,
+                    CaptureRequest {
+                        trigger: CaptureTrigger::AppCommand,
+                        domain: CaptureDomain::SystemScreen,
+                        target: CaptureTarget::Window {
+                            window_id: "win-zero".into()
+                        },
+                        expected_topology_epoch: 1,
+                        previous_focused_window: None,
+                    }
+                ),
+                Err(ScreenshotError::InvalidSelection { .. })
+            ));
+
+            // P1-2: oversized capture exceeding PNG byte cap rejected with 0 temp files
+            assert!(matches!(
+                svc.capture_to_preview(
+                    &caller,
+                    &backend,
+                    CaptureRequest {
+                        trigger: CaptureTrigger::Shortcut,
+                        domain: CaptureDomain::SystemScreen,
+                        target: CaptureTarget::Region(LogicalRect {
+                            x: -10,
+                            y: 0,
+                            width: 3000,
+                            height: 3000,
+                        }),
+                        expected_topology_epoch: 1,
+                        previous_focused_window: None,
+                    }
+                ),
+                Err(ScreenshotError::InvalidSelection { .. })
+            ));
+            assert_eq!(std::fs::read_dir(&tmp_dir).unwrap().count(), 0);
+
+            // MultiDisplay capture + EditOp::Crop + AppCanvas domain separation
+            let multi = svc
+                .capture_to_preview(
+                    &caller,
+                    &backend,
+                    CaptureRequest {
+                        trigger: CaptureTrigger::Shortcut,
+                        domain: CaptureDomain::SystemScreen,
+                        target: CaptureTarget::MultiDisplay,
+                        expected_topology_epoch: 1,
+                        previous_focused_window: None,
+                    },
+                )
+                .unwrap();
+            assert_eq!((multi.width, multi.height), (80, 40));
+            let cropped = svc
+                .apply_preview_edit(
+                    &caller,
+                    &multi.preview_id,
+                    EditOp::Crop {
+                        x: 10,
+                        y: 5,
+                        width: 16,
+                        height: 12,
+                    },
+                )
+                .unwrap();
+            assert_eq!((cropped.width, cropped.height), (16, 12));
+
+            // P1-3: ParentDir traversal rejected across SaveAs, SendToNotes, AddToChatDraft
+            assert!(matches!(
+                svc.deliver_save_as(&caller, &multi.preview_id, &root.join("..").join("esc.png")),
+                Err(ScreenshotError::InvalidSelection { .. })
+            ));
+            assert!(matches!(
+                svc.deliver_send_to_notes(
+                    &caller,
+                    &multi.preview_id,
+                    &root.join("..").join("att"),
+                    &root.join("notes.json"),
+                    "t",
+                    true
+                ),
+                Err(ScreenshotError::InvalidSelection { .. })
+            ));
+            assert!(matches!(
+                svc.deliver_send_to_notes(
+                    &caller,
+                    &multi.preview_id,
+                    &root.join("att"),
+                    &root.join("..").join("notes.json"),
+                    "t",
+                    true
+                ),
+                Err(ScreenshotError::InvalidSelection { .. })
+            ));
+            assert!(matches!(
+                svc.deliver_add_to_chat_draft(
+                    &caller,
+                    &multi.preview_id,
+                    &root.join("..").join("drafts"),
+                    "d1"
+                ),
+                Err(ScreenshotError::InvalidSelection { .. })
+            ));
+
+            // Window capture + AppCanvas domain
+            let win_snap = svc
+                .capture_to_preview(
+                    &caller,
+                    &backend,
+                    CaptureRequest {
+                        trigger: CaptureTrigger::AppCommand,
+                        domain: CaptureDomain::AppCanvas,
+                        target: CaptureTarget::Window {
+                            window_id: "win-normal".into()
+                        },
+                        expected_topology_epoch: 1,
+                        previous_focused_window: None,
+                    },
+                )
+                .unwrap();
+            assert_eq!(win_snap.domain, CaptureDomain::AppCanvas);
+            assert_eq!((win_snap.width, win_snap.height), (16, 12));
+            assert_eq!(svc.active_preview_count(), 2);
+            // Leave both active previews on Drop -> P1-4 Drop must delete both temp files!
+        }
+
+        assert_eq!(std::fs::read_dir(&tmp_dir).unwrap().count(), 0);
         let _ = std::fs::remove_dir_all(&root);
     }
 }
