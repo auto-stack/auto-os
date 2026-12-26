@@ -31,7 +31,7 @@ def resolve_ui_desktop() -> Path:
             return p
     candidates = [
         REPO_ROOT / "target" / "debug" / "ui-desktop",
-        Path("/home/zpm/autostack/plan-artifacts/plan-127/target/debug/ui-desktop"),
+        Path("/home/zpm/autostack/auto-os/target/debug/ui-desktop"),
     ]
     for c in candidates:
         if c.is_file():

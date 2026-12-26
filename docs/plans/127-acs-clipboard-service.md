@@ -34,8 +34,8 @@ total_steps: 5
 2. **宿主 CLI 验真入口（`host/desktop/src/main.rs`）**：
    - 新增 `--acs-clipboard-verify` 无 GUI/daemon 副作用验真命令，驱动真实 `ui-desktop` 二进制在隔离临时目录执行跨应用文本/图片/文件引用往返、Notes 接管与清空后重开、版本过期拒绝、敏感来源过滤、历史生命周期与面板故障隔离，并输出结构化 JSON 证据。
 3. **跨平台桥接与平台边界**：
-   - 保留 `PlatformClipboardBackend` 对接 `auto-ui-runtime::ui::clipboard` 文本桥与平台媒体桥，并在无显示环境诚实返回 `PlatformUnavailable`。
-   - Spark Linux ARM64 完成全量自动化验证（Rust 单测 + 真实 `ui-desktop` 二进制端到端验证）；Windows AMD64 原生桌面 `CF_HDROP`/`CF_DIBV5` 互操作与 Aunix 纯 Wayland 跨进程系统剪贴板粘贴明确标注为目标主机待签收。
+   - `PlatformClipboardBackend` 当前对接 `auto-ui-runtime::ui::clipboard` 文本桥（无显示且未启用宿主代理时诚实返回 `PlatformUnavailable`；当存在环境显示变量时沿用 `clipboard_get`/`clipboard_set` 现有宿主代理降级语义），并在会话层维护多格式条目、外部文本同步与 PNG/文件引用策略。
+   - Spark Linux ARM64 完成全量自动化验证（Rust 单测 + 真实 `ui-desktop` 二进制端到端验证）；Windows AMD64 原生桌面 `CF_HDROP`/`CF_DIBV5` 媒体桥互操作与 Aunix 纯 Wayland 跨进程系统剪贴板粘贴明确标注为目标主机待签收。
 4. **不破坏既有 `v0.6.0-rc1` 冻结快照**：
    - 不改动 `release/acs/v0.6.0-rc1/` 下的冻结目录与哈希摘要。
 

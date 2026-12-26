@@ -38,6 +38,7 @@ pub const MAX_IMAGE_PIXELS: u64 = 64_000_000;
 pub const MAX_IMAGE_BYTES: usize = 32 * 1024 * 1024;
 pub const DEFAULT_HISTORY_MAX_ITEMS: usize = 25;
 pub const DEFAULT_HISTORY_MAX_BYTES: usize = 16 * 1024 * 1024;
+pub const MAX_AUDIT_EVENTS: usize = 1024;
 
 // ---------------------------------------------------------------------------
 // Errors & Result Types
@@ -243,11 +244,11 @@ impl FileRefGrant {
                 reason: "ungranted_or_missing_path".to_string(),
             }
         })?;
-        if canonical.is_dir() {
+        if !canonical.is_file() {
             return Err(ClipboardError::PermissionDenied {
                 caller: caller_app.to_string(),
                 operation: "file_ref_access".to_string(),
-                reason: "directory_access_not_granted".to_string(),
+                reason: "non_regular_file_access_not_granted".to_string(),
             });
         }
         if self.selected_paths.iter().any(|p| p == &canonical) {
@@ -628,52 +629,168 @@ fn adler32(data: &[u8]) -> u32 {
     (b << 16) | a
 }
 
-/// Validates PNG header signature, IHDR chunk length/CRC, non-zero dimensions,
-/// and 64MP / 32MB safety limits. Returns `(width, height, sha256_hex)`.
+/// Validates PNG header signature, walks every chunk checking bounds & CRC32,
+/// enforces IHDR first (13 bytes, non-zero dimensions, <=64MP), requires at
+/// least one non-empty IDAT chunk, requires final IEND with length 0 and exact
+/// CRC (`0xAE426082`) with zero trailing bytes, and enforces the 32MB cap.
+/// Returns `(width, height, sha256_hex)`.
 pub fn validate_png_bytes(bytes: &[u8]) -> Result<(u32, u32, String), ClipboardError> {
     if bytes.len() > MAX_IMAGE_BYTES {
         return Err(ClipboardError::InvalidPayload {
             detail: format!("png exceeds max byte size ({MAX_IMAGE_BYTES})"),
         });
     }
-    if bytes.len() < 33 || bytes[..8] != PNG_SIGNATURE {
+    if bytes.len() < 45 || bytes[..8] != PNG_SIGNATURE {
         return Err(ClipboardError::InvalidPayload {
             detail: "invalid PNG signature".to_string(),
         });
     }
-    let ihdr_len = u32::from_be_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
-    if ihdr_len != 13 || &bytes[12..16] != b"IHDR" {
+
+    let mut offset = 8usize;
+    let mut chunk_index = 0usize;
+    let mut dims: Option<(u32, u32)> = None;
+    let mut has_idat = false;
+    let mut saw_iend = false;
+
+    while offset < bytes.len() {
+        if saw_iend {
+            return Err(ClipboardError::InvalidPayload {
+                detail: "trailing bytes after PNG IEND chunk".to_string(),
+            });
+        }
+        if offset + 12 > bytes.len() {
+            return Err(ClipboardError::InvalidPayload {
+                detail: "truncated PNG chunk header".to_string(),
+            });
+        }
+        let len = u32::from_be_bytes([
+            bytes[offset],
+            bytes[offset + 1],
+            bytes[offset + 2],
+            bytes[offset + 3],
+        ]) as usize;
+        let type_start = offset + 4;
+        let data_start = offset + 8;
+        let data_end = data_start
+            .checked_add(len)
+            .ok_or_else(|| ClipboardError::InvalidPayload {
+                detail: "PNG chunk length overflow".to_string(),
+            })?;
+        let crc_end = data_end
+            .checked_add(4)
+            .ok_or_else(|| ClipboardError::InvalidPayload {
+                detail: "PNG chunk CRC offset overflow".to_string(),
+            })?;
+        if crc_end > bytes.len() {
+            return Err(ClipboardError::InvalidPayload {
+                detail: "truncated PNG chunk payload".to_string(),
+            });
+        }
+
+        let chunk_type = &bytes[type_start..data_start];
+        let expected_crc = u32::from_be_bytes([
+            bytes[data_end],
+            bytes[data_end + 1],
+            bytes[data_end + 2],
+            bytes[data_end + 3],
+        ]);
+        let actual_crc = crc32_ieee(&bytes[type_start..data_end]);
+        if expected_crc != actual_crc {
+            return Err(ClipboardError::InvalidPayload {
+                detail: "PNG chunk CRC mismatch".to_string(),
+            });
+        }
+
+        if chunk_index == 0 {
+            if chunk_type != b"IHDR" || len != 13 {
+                return Err(ClipboardError::InvalidPayload {
+                    detail: "missing or malformed PNG IHDR chunk".to_string(),
+                });
+            }
+            let width = u32::from_be_bytes([
+                bytes[data_start],
+                bytes[data_start + 1],
+                bytes[data_start + 2],
+                bytes[data_start + 3],
+            ]);
+            let height = u32::from_be_bytes([
+                bytes[data_start + 4],
+                bytes[data_start + 5],
+                bytes[data_start + 6],
+                bytes[data_start + 7],
+            ]);
+            if width == 0 || height == 0 {
+                return Err(ClipboardError::InvalidPayload {
+                    detail: "PNG dimensions must be non-zero".to_string(),
+                });
+            }
+            if (width as u64).saturating_mul(height as u64) > MAX_IMAGE_PIXELS {
+                return Err(ClipboardError::InvalidPayload {
+                    detail: format!("PNG exceeds {MAX_IMAGE_PIXELS} pixel limit"),
+                });
+            }
+            dims = Some((width, height));
+        } else if chunk_type == b"IHDR" {
+            return Err(ClipboardError::InvalidPayload {
+                detail: "duplicate PNG IHDR chunk".to_string(),
+            });
+        } else if chunk_type == b"IDAT" {
+            if len > 0 {
+                has_idat = true;
+            }
+        } else if chunk_type == b"IEND" {
+            if len != 0 || expected_crc != 0xAE42_6082 {
+                return Err(ClipboardError::InvalidPayload {
+                    detail: "malformed PNG IEND chunk".to_string(),
+                });
+            }
+            saw_iend = true;
+        }
+
+        offset = crc_end;
+        chunk_index += 1;
+    }
+
+    let (width, height) = dims.ok_or_else(|| ClipboardError::InvalidPayload {
+        detail: "missing PNG IHDR chunk".to_string(),
+    })?;
+    if !has_idat {
         return Err(ClipboardError::InvalidPayload {
-            detail: "missing or malformed PNG IHDR chunk".to_string(),
+            detail: "PNG missing non-empty IDAT image data".to_string(),
         });
     }
-    let expected_crc = u32::from_be_bytes([bytes[29], bytes[30], bytes[31], bytes[32]]);
-    let actual_crc = crc32_ieee(&bytes[12..29]);
-    if expected_crc != actual_crc {
-        return Err(ClipboardError::InvalidPayload {
-            detail: "PNG IHDR CRC mismatch".to_string(),
-        });
-    }
-    let width = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
-    let height = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
-    if width == 0 || height == 0 {
-        return Err(ClipboardError::InvalidPayload {
-            detail: "PNG dimensions must be non-zero".to_string(),
-        });
-    }
-    if (width as u64).saturating_mul(height as u64) > MAX_IMAGE_PIXELS {
-        return Err(ClipboardError::InvalidPayload {
-            detail: format!("PNG exceeds {MAX_IMAGE_PIXELS} pixel limit"),
-        });
-    }
-    // Confirm IEND chunk exists at tail (12 bytes: len=0 + "IEND" + crc)
-    if bytes.len() < 45 || &bytes[bytes.len() - 8..bytes.len() - 4] != b"IEND" {
+    if !saw_iend {
         return Err(ClipboardError::InvalidPayload {
             detail: "PNG missing IEND trailer".to_string(),
         });
     }
     let sha256 = sha256_hex(bytes);
     Ok((width, height, sha256))
+}
+
+/// Sanitizes an untrusted app identifier into a single safe filename stem
+/// (ASCII alphanumeric, `-`, `_` only) so it can never introduce path
+/// traversal or directory separators.
+fn sanitize_filename_stem(raw: &str) -> String {
+    let mut cleaned: String = raw
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    cleaned = cleaned.trim_matches(|c| c == '_' || c == '-').to_string();
+    if cleaned.len() > 48 {
+        cleaned.truncate(48);
+    }
+    if cleaned.is_empty() {
+        "consumer".to_string()
+    } else {
+        cleaned
+    }
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -769,7 +886,8 @@ pub struct ClipboardService {
     next_corr: AtomicU64,
     current: Option<ClipboardEntry>,
     history: VecDeque<ClipboardEntry>,
-    audit_log: Vec<ClipboardAuditEvent>,
+    audit_log: VecDeque<ClipboardAuditEvent>,
+    audit_dropped_count: u64,
     panel_observer: Option<Arc<dyn ClipboardPanelObserver>>,
     panel_health: PanelHealth,
 }
@@ -795,7 +913,8 @@ impl ClipboardService {
             next_corr: AtomicU64::new(1),
             current: None,
             history: VecDeque::new(),
-            audit_log: Vec::new(),
+            audit_log: VecDeque::new(),
+            audit_dropped_count: 0,
             panel_observer: None,
             panel_health: PanelHealth {
                 healthy: true,
@@ -825,8 +944,12 @@ impl ClipboardService {
         self.panel_observer = observer;
     }
 
-    pub fn audit_events(&self) -> &[ClipboardAuditEvent] {
-        &self.audit_log
+    pub fn audit_events(&self) -> Vec<ClipboardAuditEvent> {
+        self.audit_log.iter().cloned().collect()
+    }
+
+    pub fn audit_dropped_count(&self) -> u64 {
+        self.audit_dropped_count
     }
 
     fn next_correlation_id(&self) -> String {
@@ -848,7 +971,11 @@ impl ClipboardService {
             "unsupported_format" | "stale_revision" | "permission_denied" => "warn",
             _ => "error",
         };
-        self.audit_log.push(ClipboardAuditEvent {
+        if self.audit_log.len() >= MAX_AUDIT_EVENTS {
+            self.audit_log.pop_front();
+            self.audit_dropped_count += 1;
+        }
+        self.audit_log.push_back(ClipboardAuditEvent {
             timestamp_ms: now_epoch_ms(),
             level: level.to_string(),
             capability: "clipboard".to_string(),
@@ -909,20 +1036,89 @@ impl ClipboardService {
 
     fn notify_panel_updated(&mut self, preview: &ClipboardPreview) {
         if let Some(observer) = self.panel_observer.clone() {
-            if let Err(err) = observer.on_entry_updated(preview) {
-                self.panel_health.healthy = false;
-                self.panel_health.fault_count += 1;
-                self.panel_health.last_error = Some(err);
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                observer.on_entry_updated(preview)
+            }));
+            match outcome {
+                Ok(Ok(())) => {
+                    self.panel_health.healthy = true;
+                    self.panel_health.last_error = None;
+                }
+                Ok(Err(err)) => {
+                    self.panel_health.healthy = false;
+                    self.panel_health.fault_count += 1;
+                    self.panel_health.last_error = Some(err);
+                }
+                Err(_) => {
+                    self.panel_health.healthy = false;
+                    self.panel_health.fault_count += 1;
+                    self.panel_health.last_error = Some("panel_observer_panicked".to_string());
+                }
             }
         }
     }
 
     fn notify_panel_cleared(&mut self) {
         if let Some(observer) = self.panel_observer.clone() {
-            if let Err(err) = observer.on_cleared() {
-                self.panel_health.healthy = false;
-                self.panel_health.fault_count += 1;
-                self.panel_health.last_error = Some(err);
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                observer.on_cleared()
+            }));
+            match outcome {
+                Ok(Ok(())) => {
+                    self.panel_health.healthy = true;
+                    self.panel_health.last_error = None;
+                }
+                Ok(Err(err)) => {
+                    self.panel_health.healthy = false;
+                    self.panel_health.fault_count += 1;
+                    self.panel_health.last_error = Some(err);
+                }
+                Err(_) => {
+                    self.panel_health.healthy = false;
+                    self.panel_health.fault_count += 1;
+                    self.panel_health.last_error = Some("panel_observer_panicked".to_string());
+                }
+            }
+        }
+    }
+
+    /// Reconciles `self.current` against external OS clipboard text changes so
+    /// writes from outside apps advance the monotonic revision and trigger
+    /// `StaleRevision` on outdated pinned previews.
+    fn sync_external_backend(&mut self) -> Result<(), ClipboardError> {
+        match self.backend.read_text() {
+            Ok(Some(ext_text)) if !ext_text.is_empty() => {
+                let changed = self
+                    .current
+                    .as_ref()
+                    .and_then(|e| e.text.as_deref())
+                    != Some(ext_text.as_str());
+                if changed {
+                    let rev = self.next_revision.fetch_add(1, Ordering::SeqCst);
+                    let entry = ClipboardEntry {
+                        revision: rev,
+                        source_app: "external-platform".to_string(),
+                        created_at_ms: now_epoch_ms(),
+                        sensitivity: Sensitivity::Normal,
+                        text: Some(ext_text),
+                        image: None,
+                        files: None,
+                    };
+                    let preview = ClipboardPreview::from_entry(&entry);
+                    let prev = self.current.replace(entry.clone());
+                    self.gc_unreferenced_staged_file(prev.as_ref().and_then(|e| e.image.as_ref()));
+                    self.maybe_record_history(entry);
+                    self.notify_panel_updated(&preview);
+                }
+                Ok(())
+            }
+            Ok(_) => Ok(()),
+            Err(err) => {
+                if self.current.is_none() {
+                    Err(err)
+                } else {
+                    Ok(())
+                }
             }
         }
     }
@@ -1118,41 +1314,22 @@ impl ClipboardService {
             return Err(err);
         }
 
-        // Check if platform backend has external text when session has no active entry
-        if self.current.is_none() {
-            match self.backend.read_text() {
-                Ok(Some(ext_text)) if !ext_text.is_empty() => {
-                    let rev = self.next_revision.fetch_add(1, Ordering::SeqCst);
-                    let entry = ClipboardEntry {
-                        revision: rev,
-                        source_app: "external-platform".to_string(),
-                        created_at_ms: now_epoch_ms(),
-                        sensitivity: Sensitivity::Normal,
-                        text: Some(ext_text),
-                        image: None,
-                        files: None,
-                    };
-                    self.current = Some(entry);
-                }
-                Ok(_) => {
-                    self.record_audit(started, "inspect_preview", caller, "empty", &[], None);
-                    return Err(ClipboardError::Empty);
-                }
-                Err(err) => {
-                    self.record_audit(
-                        started,
-                        "inspect_preview",
-                        caller,
-                        err.result_code(),
-                        &[],
-                        None,
-                    );
-                    return Err(err);
-                }
-            }
+        if let Err(err) = self.sync_external_backend() {
+            self.record_audit(
+                started,
+                "inspect_preview",
+                caller,
+                err.result_code(),
+                &[],
+                None,
+            );
+            return Err(err);
         }
 
-        let entry = self.current.as_ref().unwrap();
+        let Some(entry) = self.current.as_ref() else {
+            self.record_audit(started, "inspect_preview", caller, "empty", &[], None);
+            return Err(ClipboardError::Empty);
+        };
         let preview = ClipboardPreview::from_entry(entry);
         let formats = preview.formats.clone();
         let rev = preview.revision;
@@ -1205,44 +1382,16 @@ impl ClipboardService {
             return Err(err);
         }
 
-        // If no session entry is present, probe platform backend once
-        if self.current.is_none() {
-            match self.backend.read_text() {
-                Ok(Some(ext_text)) if !ext_text.is_empty() => {
-                    let rev = self.next_revision.fetch_add(1, Ordering::SeqCst);
-                    self.current = Some(ClipboardEntry {
-                        revision: rev,
-                        source_app: "external-platform".to_string(),
-                        created_at_ms: now_epoch_ms(),
-                        sensitivity: Sensitivity::Normal,
-                        text: Some(ext_text),
-                        image: None,
-                        files: None,
-                    });
-                }
-                Ok(_) => {
-                    self.record_audit(
-                        started,
-                        "read_preferred",
-                        caller,
-                        "empty",
-                        preferred_formats,
-                        expected_revision,
-                    );
-                    return Err(ClipboardError::Empty);
-                }
-                Err(err) => {
-                    self.record_audit(
-                        started,
-                        "read_preferred",
-                        caller,
-                        err.result_code(),
-                        preferred_formats,
-                        expected_revision,
-                    );
-                    return Err(err);
-                }
-            }
+        if let Err(err) = self.sync_external_backend() {
+            self.record_audit(
+                started,
+                "read_preferred",
+                caller,
+                err.result_code(),
+                preferred_formats,
+                expected_revision,
+            );
+            return Err(err);
         }
 
         let res = (|| -> Result<(NegotiatedPayload, FormatKind, u64), ClipboardError> {
@@ -1363,6 +1512,18 @@ impl ClipboardService {
             return Err(err);
         }
 
+        if let Err(err) = self.sync_external_backend() {
+            self.record_audit(
+                started,
+                "takeover_image_attachment",
+                caller,
+                err.result_code(),
+                &[FormatKind::ImagePng],
+                expected_revision,
+            );
+            return Err(err);
+        }
+
         let image = match self.resolve_current_for_read(expected_revision) {
             Ok(entry) => match entry.image.clone() {
                 Some(img) => (entry.revision, img),
@@ -1396,12 +1557,37 @@ impl ClipboardService {
         };
 
         let (rev, img_meta) = image;
-        let bytes = std::fs::read(&img_meta.staged_path).map_err(|e| {
-            ClipboardError::PlatformUnavailable {
-                detail: format!("failed to read staged image: {e}"),
+        let bytes = match std::fs::read(&img_meta.staged_path) {
+            Ok(b) => b,
+            Err(e) => {
+                let err = ClipboardError::PlatformUnavailable {
+                    detail: format!("failed to read staged image: {e}"),
+                };
+                self.record_audit(
+                    started,
+                    "takeover_image_attachment",
+                    caller,
+                    err.result_code(),
+                    &[FormatKind::ImagePng],
+                    Some(rev),
+                );
+                return Err(err);
             }
-        })?;
-        let (width, height, sha256) = validate_png_bytes(&bytes)?;
+        };
+        let (width, height, sha256) = match validate_png_bytes(&bytes) {
+            Ok(v) => v,
+            Err(err) => {
+                self.record_audit(
+                    started,
+                    "takeover_image_attachment",
+                    caller,
+                    err.result_code(),
+                    &[FormatKind::ImagePng],
+                    Some(rev),
+                );
+                return Err(err);
+            }
+        };
         if sha256 != img_meta.sha256 {
             let err = ClipboardError::InvalidPayload {
                 detail: "staged image digest mismatch".to_string(),
@@ -1417,16 +1603,53 @@ impl ClipboardService {
             return Err(err);
         }
 
-        std::fs::create_dir_all(consumer_attachments_dir).map_err(|e| {
-            ClipboardError::PlatformUnavailable {
+        if let Err(e) = std::fs::create_dir_all(consumer_attachments_dir) {
+            let err = ClipboardError::PlatformUnavailable {
                 detail: format!("failed to create consumer attachment dir: {e}"),
-            }
-        })?;
-        let filename = format!("{}-att-r{rev}-{}.png", caller.app_id, &sha256[..12]);
-        let dest = consumer_attachments_dir.join(filename);
-        std::fs::write(&dest, &bytes).map_err(|e| ClipboardError::PlatformUnavailable {
-            detail: format!("failed to persist consumer attachment: {e}"),
-        })?;
+            };
+            self.record_audit(
+                started,
+                "takeover_image_attachment",
+                caller,
+                err.result_code(),
+                &[FormatKind::ImagePng],
+                Some(rev),
+            );
+            return Err(err);
+        }
+        let safe_app = sanitize_filename_stem(&caller.app_id);
+        let filename = format!("{safe_app}-att-r{rev}-{}.png", &sha256[..12]);
+        let rel = Path::new(&filename);
+        let mut comps = rel.components();
+        if !matches!(comps.next(), Some(Component::Normal(_))) || comps.next().is_some() {
+            let err = ClipboardError::InvalidPayload {
+                detail: "invalid consumer attachment filename".to_string(),
+            };
+            self.record_audit(
+                started,
+                "takeover_image_attachment",
+                caller,
+                err.result_code(),
+                &[FormatKind::ImagePng],
+                Some(rev),
+            );
+            return Err(err);
+        }
+        let dest = consumer_attachments_dir.join(rel);
+        if let Err(e) = std::fs::write(&dest, &bytes) {
+            let err = ClipboardError::PlatformUnavailable {
+                detail: format!("failed to persist consumer attachment: {e}"),
+            };
+            self.record_audit(
+                started,
+                "takeover_image_attachment",
+                caller,
+                err.result_code(),
+                &[FormatKind::ImagePng],
+                Some(rev),
+            );
+            return Err(err);
+        }
 
         self.record_audit(
             started,
@@ -1445,6 +1668,64 @@ impl ClipboardService {
             byte_len: bytes.len(),
             sha256,
         })
+    }
+
+    /// Authoritative service-side file-ref access verification bound to the live
+    /// clipboard entry and pinned revision.
+    pub fn verify_file_ref_access(
+        &mut self,
+        caller: &CallerContext,
+        expected_revision: Option<u64>,
+        requested: &Path,
+    ) -> Result<PathBuf, ClipboardError> {
+        let started = Instant::now();
+        if let Err(err) = self.authorize(caller, ClipboardPermission::Read, "verify_file_ref_access") {
+            self.record_audit(
+                started,
+                "verify_file_ref_access",
+                caller,
+                err.result_code(),
+                &[FormatKind::FileRefs],
+                expected_revision,
+            );
+            return Err(err);
+        }
+        let result = match self.resolve_current_for_read(expected_revision) {
+            Ok(entry) => match entry.files.as_ref() {
+                Some(grant) => grant
+                    .verify_access(&caller.app_id, requested)
+                    .map(|p| (entry.revision, p)),
+                None => Err(ClipboardError::UnsupportedFormat {
+                    requested: vec![FormatKind::FileRefs],
+                    available: entry.formats(),
+                }),
+            },
+            Err(err) => Err(err),
+        };
+        match result {
+            Ok((rev, canon)) => {
+                self.record_audit(
+                    started,
+                    "verify_file_ref_access",
+                    caller,
+                    "ok",
+                    &[FormatKind::FileRefs],
+                    Some(rev),
+                );
+                Ok(canon)
+            }
+            Err(err) => {
+                self.record_audit(
+                    started,
+                    "verify_file_ref_access",
+                    caller,
+                    err.result_code(),
+                    &[FormatKind::FileRefs],
+                    expected_revision,
+                );
+                Err(err)
+            }
+        }
     }
 
     /// Clear the active clipboard entry and immediately release unreferenced
@@ -1559,14 +1840,26 @@ impl ClipboardService {
         caller: &CallerContext,
         private_app_id: &str,
     ) -> Result<(), ClipboardError> {
-        self.authorize(
+        let started = Instant::now();
+        if let Err(err) = self.authorize(
             caller,
             ClipboardPermission::HistoryManage,
             "register_private_app",
-        )?;
+        ) {
+            self.record_audit(
+                started,
+                "register_private_app",
+                caller,
+                err.result_code(),
+                &[],
+                None,
+            );
+            return Err(err);
+        }
         self.history_policy
             .private_apps
             .insert(private_app_id.to_string());
+        self.record_audit(started, "register_private_app", caller, "ok", &[], None);
         Ok(())
     }
 
@@ -1619,7 +1912,13 @@ impl ClipboardService {
             .find(|e| e.revision == revision)
             .cloned()
         else {
-            let err = ClipboardError::Empty;
+            let err = if self.history.is_empty() {
+                ClipboardError::Empty
+            } else {
+                ClipboardError::InvalidPayload {
+                    detail: "history_revision_not_found".to_string(),
+                }
+            };
             self.record_audit(
                 started,
                 "select_history_revision",
@@ -1636,7 +1935,17 @@ impl ClipboardService {
             grant.revision = new_rev;
         }
         if let Some(ref text) = promoted.text {
-            let _ = self.backend.write_text(text);
+            if let Err(err) = self.backend.write_text(text) {
+                self.record_audit(
+                    started,
+                    "select_history_revision",
+                    caller,
+                    err.result_code(),
+                    &[FormatKind::Text],
+                    Some(revision),
+                );
+                return Err(err);
+            }
         } else {
             let _ = self.backend.clear();
         }
@@ -1721,14 +2030,10 @@ impl ClipboardService {
 
     /// Session exit cleanup: clears active entry, clears history, and deletes all
     /// clipboard-owned staged temp files in `staging_dir`.
+    /// Requires `HistoryManage` permission within the owning session.
     pub fn end_session(&mut self, caller: &CallerContext) -> Result<usize, ClipboardError> {
         let started = Instant::now();
-        if caller.user_id != self.owner_user_id || caller.session_id != self.owner_session_id {
-            let err = ClipboardError::PermissionDenied {
-                caller: caller.app_id.clone(),
-                operation: "end_session".to_string(),
-                reason: "cross_session_access_denied".to_string(),
-            };
+        if let Err(err) = self.authorize(caller, ClipboardPermission::HistoryManage, "end_session") {
             self.record_audit(started, "end_session", caller, err.result_code(), &[], None);
             return Err(err);
         }
@@ -1750,6 +2055,7 @@ impl ClipboardService {
             }
         }
         let _ = self.backend.clear();
+        self.notify_panel_cleared();
         self.record_audit(started, "end_session", caller, "ok", &[], None);
         Ok(removed_files)
     }
@@ -1824,6 +2130,12 @@ impl<'a> LegacyClipboardAdapter<'a> {
     }
 
     pub fn clipboard_image_set(&mut self, png_path: &Path) -> bool {
+        let Ok(meta) = std::fs::metadata(png_path) else {
+            return false;
+        };
+        if !meta.is_file() || meta.len() > MAX_IMAGE_BYTES as u64 {
+            return false;
+        }
         let Ok(bytes) = std::fs::read(png_path) else {
             return false;
         };
@@ -2139,7 +2451,7 @@ pub fn run_clipboard_verify_cli(args: &[String]) -> Result<(), String> {
         .map(|it| it.count())
         .unwrap_or(999);
 
-    let audit_json = serde_json::to_string(svc.audit_events()).unwrap();
+    let audit_json = serde_json::to_string(&svc.audit_events()).unwrap();
     let audit_leaks_secret_text = audit_json.contains(secret_marker)
         || audit_json.contains("SUPER_SECRET_PASSWORD_42")
         || audit_json.contains("selected-report.txt");
@@ -2581,10 +2893,193 @@ mod tests {
         assert!(!svc.panel_health().healthy);
         assert_eq!(svc.panel_health().fault_count, 1);
 
-        let audit_dump = serde_json::to_string(svc.audit_events()).unwrap();
+        let audit_dump = serde_json::to_string(&svc.audit_events()).unwrap();
         assert!(!audit_dump.contains(secret));
         assert!(!svc.audit_events().is_empty());
 
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn v09_review_hardening_auth_traversal_external_sync_png_and_byte_cap() {
+        let root = temp_dir("v09");
+        let backend = Arc::new(MemoryClipboardBackend::new());
+        let mut svc =
+            ClipboardService::new("u1", "s1", root.join("staging"), backend.clone()).unwrap();
+        svc.auth_mut()
+            .set_app_permissions("denied-app", std::iter::empty());
+
+        let notes = CallerContext::standard("u1", "s1", "auto-notes");
+        let panel = CallerContext::standard("u1", "s1", "acs-clipboard-panel");
+        let denied = CallerContext::standard("u1", "s1", "denied-app");
+
+        // 1. P1 #1: end_session requires HistoryManage (ordinary & denied apps rejected)
+        assert!(matches!(
+            svc.end_session(&notes),
+            Err(ClipboardError::PermissionDenied { .. })
+        ));
+        assert!(matches!(
+            svc.end_session(&denied),
+            Err(ClipboardError::PermissionDenied { .. })
+        ));
+
+        // 2. P1 #2: path traversal in caller.app_id cannot escape consumer_attachments_dir
+        let png = make_png(4, 4, [1, 2, 3, 255]);
+        let p_img = svc
+            .write_entry(
+                &notes,
+                ClipboardWriteRequest {
+                    image_png_bytes: Some(png.clone()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let evil_caller = CallerContext::standard("u1", "s1", "../../evil/escape");
+        let target_dir = root.join("safe-att-dir");
+        let taken = svc
+            .takeover_image_attachment(&evil_caller, Some(p_img.revision), &target_dir)
+            .unwrap();
+        assert_eq!(taken.attachment_path.parent(), Some(target_dir.as_path()));
+        assert!(taken.attachment_path.is_file());
+
+        // 3. P1 #3: external clipboard overwrite advances revision and blocks stale paste
+        let p_in = svc
+            .write_entry(
+                &notes,
+                ClipboardWriteRequest {
+                    text: Some("in-session-v1".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        backend.inject_external_text(Some("external-app-v2".into()));
+        let ext_preview = svc.inspect_preview(&notes).unwrap();
+        assert!(ext_preview.revision > p_in.revision);
+        assert_eq!(ext_preview.source_app, "external-platform");
+        assert_eq!(
+            svc.paste_as_plain_text(&notes, Some(p_in.revision)),
+            Err(ClipboardError::StaleRevision {
+                expected: p_in.revision,
+                actual: ext_preview.revision,
+            })
+        );
+        assert_eq!(
+            svc.paste_as_plain_text(&notes, Some(ext_preview.revision))
+                .unwrap()
+                .1,
+            "external-app-v2"
+        );
+
+        // 4. P2 #4: strict PNG chunk walk rejects malformed PNGs
+        assert!(validate_png_bytes(b"not a png").is_err());
+        let mut bad_crc = png.clone();
+        bad_crc[30] ^= 0xFF;
+        assert!(validate_png_bytes(&bad_crc).is_err());
+        let mut trailing = png.clone();
+        trailing.extend_from_slice(b"junk");
+        assert!(validate_png_bytes(&trailing).is_err());
+        // PNG with IHDR + IEND but missing IDAT
+        let mut no_idat = Vec::new();
+        no_idat.extend_from_slice(&PNG_SIGNATURE);
+        no_idat.extend_from_slice(&png[8..33]); // valid IHDR
+        no_idat.extend_from_slice(&png[png.len() - 12..]); // valid IEND
+        assert!(validate_png_bytes(&no_idat).is_err());
+
+        // 5. P2 #8: byte-cap eviction (high max_items, tight max_total_bytes) & register_private_app
+        svc.set_history_enabled(&panel, true).unwrap();
+        svc.clear_history(&panel).unwrap();
+        svc.configure_history_limits(&panel, 100, 12).unwrap();
+        svc.register_private_app(&panel, "vault-app").unwrap();
+        let vault = CallerContext::standard("u1", "s1", "vault-app");
+        let b1 = svc
+            .write_entry(
+                &notes,
+                ClipboardWriteRequest {
+                    text: Some("aaaaaa".into()), // 6 bytes
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let b2 = svc
+            .write_entry(
+                &notes,
+                ClipboardWriteRequest {
+                    text: Some("bbbbbb".into()), // 6 bytes (total 12)
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let _priv_entry = svc
+            .write_entry(
+                &vault,
+                ClipboardWriteRequest {
+                    text: Some("secret".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let b3 = svc
+            .write_entry(
+                &notes,
+                ClipboardWriteRequest {
+                    text: Some("cccccc".into()), // pushes total to 18 > 12 -> evicts b1
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let hist_revs: Vec<u64> = svc
+            .list_history(&panel)
+            .unwrap()
+            .into_iter()
+            .map(|p| p.revision)
+            .collect();
+        assert_eq!(hist_revs, vec![b3.revision, b2.revision]);
+        assert!(!hist_revs.contains(&b1.revision));
+
+        // 6. P2 #8: panicking observer isolated, and health recovers after Ok(())
+        struct PanickingObserver;
+        impl ClipboardPanelObserver for PanickingObserver {
+            fn on_entry_updated(&self, _: &ClipboardPreview) -> Result<(), String> {
+                panic!("simulated panel crash");
+            }
+            fn on_cleared(&self) -> Result<(), String> {
+                panic!("simulated panel crash");
+            }
+        }
+        svc.set_panel_observer(Some(Arc::new(PanickingObserver)));
+        assert!(svc
+            .write_entry(
+                &notes,
+                ClipboardWriteRequest {
+                    text: Some("survives-panel-panic".into()),
+                    ..Default::default()
+                },
+            )
+            .is_ok());
+        assert!(!svc.panel_health().healthy);
+        assert_eq!(
+            svc.panel_health().last_error.as_deref(),
+            Some("panel_observer_panicked")
+        );
+
+        let recovering = Arc::new(FaultingPanelObserver {
+            fail_updates: AtomicBool::new(false),
+        });
+        svc.set_panel_observer(Some(recovering));
+        assert!(svc
+            .write_entry(
+                &notes,
+                ClipboardWriteRequest {
+                    text: Some("health-recovered".into()),
+                    ..Default::default()
+                },
+            )
+            .is_ok());
+        assert!(svc.panel_health().healthy);
+        assert!(svc.panel_health().last_error.is_none());
+
+        // Authorized panel can end session cleanly
+        assert!(svc.end_session(&panel).is_ok());
         let _ = std::fs::remove_dir_all(&root);
     }
 }
