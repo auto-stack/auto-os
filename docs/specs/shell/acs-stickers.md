@@ -41,7 +41,7 @@
 ## 4. 安全、存储与 CLI
 
 - 存储安全：`state_dir` 及子路径 `0o700`/`0o600` 私有权限、内核 `File::try_lock()`、全祖先链符号链接与 `..` 拒绝、`.corrupt.bak` 损坏备份、资源上限（`MAX_ASSETS = 512`、`MAX_ASSET_BYTES = 4 MiB`）与无内容审计日志（不记录路径、短语正文或附件字节）。
-- CLI 入口：`ui-desktop --acs-stickers-op --state-dir <dir> --op <...>` 与 `ui-desktop --acs-stickers-verify --state-dir <dir> [--scenario <...>]`。
+- CLI 入口：`ui-desktop --acs-stickers-op --state-dir <dir> --op <...>` 与 `ui-desktop --acs-stickers-verify --state-dir <dir>`。
 - 端到端脚本：`scripts/tests/verify_acs_stickers.py`（V-01..V-06）。
 
 ---

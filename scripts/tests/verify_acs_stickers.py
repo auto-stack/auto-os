@@ -218,39 +218,68 @@ def case_v03_offline_phrase_association_and_cancel(desktop_bin: Path) -> None:
             ],
         )
 
-        # >= 500ms returns favorited GIF locally offline
-        a1 = run_json_cli(
-            desktop_bin,
-            [
-                "--acs-stickers-op", "--state-dir", str(state_dir), "--op", "associate",
-                "--caller", "017-chat", "--session-id", "room-1", "--draft-rev", "1",
-                "--phrase", "晚安", "--idle-ms", "500",
-            ],
-        )
-        assert a1["offline"] is True and a1["online_search_enabled"] is False
-        assert a1["candidates"][0]["asset_id"] == gif["asset_id"]
-
-        # Cancel on draft update / Esc / session switch -> stale consume rejected
-        for reason, sid, rev in (
-            ("draft_updated", "room-1", "2"),
-            ("esc_pressed", "room-1", "2"),
-            ("session_switched", "room-2", "1"),
+        # Mint a fresh active association before EACH cancel reason and verify stale rejection
+        for idx, (reason, orig_sid, orig_rev, cancel_sid, cancel_rev) in enumerate(
+            (
+                ("draft_updated", "room-1", "1", "room-1", "2"),
+                ("esc_pressed", "room-1", "2", "room-1", "3"),
+                ("session_switched", "room-1", "3", "room-2", "1"),
+            ),
+            start=1,
         ):
-            run_json_cli(
+            assoc = run_json_cli(
+                desktop_bin,
+                [
+                    "--acs-stickers-op", "--state-dir", str(state_dir), "--op", "associate",
+                    "--caller", "017-chat", "--session-id", orig_sid, "--draft-rev", orig_rev,
+                    "--phrase", "晚安", "--idle-ms", "500",
+                ],
+            )
+            assert assoc["offline"] is True and assoc["online_search_enabled"] is False
+            assert assoc["candidates"][0]["asset_id"] == gif["asset_id"]
+            c_res = run_json_cli(
                 desktop_bin,
                 [
                     "--acs-stickers-op", "--state-dir", str(state_dir), "--op", "cancel_assoc",
-                    "--caller", "017-chat", "--session-id", sid, "--draft-rev", rev, "--reason", reason,
+                    "--caller", "017-chat", "--session-id", cancel_sid, "--draft-rev", cancel_rev, "--reason", reason,
                 ],
             )
+            assert c_res["cancelled"] == 1, f"expected 1 active association cancelled for {reason}"
             run_expect_fail(
                 desktop_bin,
                 [
                     "--acs-stickers-op", "--state-dir", str(state_dir), "--op", "consume_assoc",
-                    "--caller", "017-chat", "--assoc-id", a1["association_id"],
-                    "--session-id", "room-1", "--draft-rev", "1", "--asset-id", gif["asset_id"],
+                    "--caller", "017-chat", "--assoc-id", assoc["association_id"],
+                    "--session-id", orig_sid, "--draft-rev", orig_rev, "--asset-id", gif["asset_id"],
                 ],
             )
+
+        # Valid consume_assoc succeeds once and rejects replay!
+        a_live = run_json_cli(
+            desktop_bin,
+            [
+                "--acs-stickers-op", "--state-dir", str(state_dir), "--op", "associate",
+                "--caller", "017-chat", "--session-id", "room-2", "--draft-rev", "1",
+                "--phrase", "晚安", "--idle-ms", "500",
+            ],
+        )
+        consumed = run_json_cli(
+            desktop_bin,
+            [
+                "--acs-stickers-op", "--state-dir", str(state_dir), "--op", "consume_assoc",
+                "--caller", "017-chat", "--assoc-id", a_live["association_id"],
+                "--session-id", "room-2", "--draft-rev", "1", "--asset-id", gif["asset_id"],
+            ],
+        )
+        assert consumed["asset_id"] == gif["asset_id"] and consumed["use_count"] >= 1
+        run_expect_fail(
+            desktop_bin,
+            [
+                "--acs-stickers-op", "--state-dir", str(state_dir), "--op", "consume_assoc",
+                "--caller", "017-chat", "--assoc-id", a_live["association_id"],
+                "--session-id", "room-2", "--draft-rev", "1", "--asset-id", gif["asset_id"],
+            ],
+        )
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -308,7 +337,7 @@ def case_v04_acs06_shared_original_draft_undo_and_playback(desktop_bin: Path) ->
         assert u1["state"] == "cancelled"
         assert not (state_dir / "fileshare" / "staged" / d1["draft"]["draft_id"]).exists()
 
-        # Insert second draft -> auto-input self-confirm DENIED -> 017-chat confirms -> recipient plays animated GIF!
+        # Insert second draft -> auto-input self-confirm DENIED -> revoke source ACS-06 grant -> 017-chat confirms -> recipient STILL plays animated GIF!
         d2 = run_json_cli(
             desktop_bin,
             [
@@ -322,6 +351,14 @@ def case_v04_acs06_shared_original_draft_undo_and_playback(desktop_bin: Path) ->
             [
                 "--acs-stickers-op", "--state-dir", str(state_dir), "--op", "confirm_send",
                 "--caller", "auto-input", "--draft-id", d2["draft"]["draft_id"], "--user-confirmed", "true",
+            ],
+        )
+        # Explicitly revoke the source ACS-06 grant before confirmation
+        run_json_cli(
+            desktop_bin,
+            [
+                "--acs-fileshare-op", "--state-dir", str(state_dir / "fileshare"),
+                "--op", "revoke", "--principal", "auto-input", "--grant-id", d2["grant"]["grant_id"],
             ],
         )
         sent = run_json_cli(
@@ -418,7 +455,14 @@ def case_v06_verify_cli_corrupt_recovery_and_audit(desktop_bin: Path) -> None:
         )
         assert (state_dir / "stickers-state.json.corrupt.bak").is_file()
 
-        # Negative CLI & symlink/--state-dir guards
+        # Negative CLI, --media-file ancestor-symlink / '..' & '.'/'..' ID guards
+        real_sub = root / "real_sub"
+        real_sub.mkdir()
+        src_gif = real_sub / "a.gif"
+        src_gif.write_bytes(make_animated_gif(0x11))
+        sym_sub = root / "sym_sub"
+        sym_sub.symlink_to(real_sub)
+        fresh_state = root / "fresh-state"
         sym_dir = root / "sym-state"
         sym_dir.symlink_to(state_dir)
         for bad_args in (
@@ -427,8 +471,34 @@ def case_v06_verify_cli_corrupt_recovery_and_audit(desktop_bin: Path) -> None:
             ["--acs-stickers-verify", "--state-dir"],
             ["--acs-stickers-verify", "--state-dir", str(state_dir), "--bogus", "1"],
             ["--acs-stickers-op", "--op", "unknown_op"],
+            [
+                "--acs-stickers-op", "--state-dir", str(fresh_state), "--op", "import",
+                "--caller", "auto-input", "--format", "gif", "--media-file", str(sym_sub / "a.gif"),
+                "--title", "SymAncestor", "--tags", "晚安",
+            ],
+            [
+                "--acs-stickers-op", "--state-dir", str(fresh_state), "--op", "import",
+                "--caller", "auto-input", "--format", "gif", "--media-file", f"{real_sub}/../real_sub/a.gif",
+                "--title", "DotDot", "--tags", "晚安",
+            ],
+            [
+                "--acs-stickers-op", "--state-dir", str(fresh_state), "--op", "associate",
+                "--caller", "017-chat", "--session-id", "..", "--draft-rev", "1",
+                "--phrase", "晚安", "--idle-ms", "500",
+            ],
         ):
             run_expect_fail(desktop_bin, bad_args)
+
+        # Relative --state-dir works cleanly in --acs-stickers-verify!
+        rel_proc = subprocess.run(
+            [str(desktop_bin), "--acs-stickers-verify", "--state-dir", "rel-verify"],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            timeout=8.0,
+        )
+        assert rel_proc.returncode == 0, f"relative --state-dir failed: {rel_proc.stderr!r}"
+        assert json.loads(rel_proc.stdout)["ok"] is True
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

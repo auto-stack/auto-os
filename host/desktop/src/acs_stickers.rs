@@ -50,6 +50,7 @@ const MAX_TAGS_PER_ASSET: usize = 16;
 const MAX_TAG_BYTES: usize = 32;
 const MAX_TITLE_BYTES: usize = 96;
 const MAX_ASSOCIATIONS: usize = 128;
+const MAX_SESSION_REVISIONS: usize = 256;
 const MAX_AUDIT_ENTRIES: usize = 512;
 const MAX_ID_LEN: usize = 64;
 const DEFAULT_LOCK_TIMEOUT: Duration = Duration::from_secs(5);
@@ -714,12 +715,15 @@ fn random_hex_128() -> String {
 fn validate_id(raw: &str, label: &str) -> Result<String, StickerError> {
     if raw.is_empty()
         || raw.len() > MAX_ID_LEN
+        || raw == "."
+        || raw == ".."
+        || raw.contains("..")
         || !raw
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
     {
         return Err(StickerError::InvalidIdentifier {
-            detail: format!("{label} must be 1..={MAX_ID_LEN} ASCII [A-Za-z0-9._-]"),
+            detail: format!("{label} must be 1..={MAX_ID_LEN} ASCII [A-Za-z0-9._-] without '.'/'..'"),
         });
     }
     Ok(raw.to_string())
@@ -862,23 +866,146 @@ fn validate_path_under_root_no_symlinks(
     Ok(())
 }
 
+fn validate_input_file_no_symlinks(path: &Path, label: &str) -> Result<PathBuf, StickerError> {
+    if path.as_os_str().is_empty() {
+        return Err(StickerError::PathViolation {
+            detail: format!("{label} must not be empty"),
+        });
+    }
+    if path.components().any(|c| matches!(c, Component::ParentDir)) {
+        return Err(StickerError::PathViolation {
+            detail: format!("{label} must not contain '..'"),
+        });
+    }
+    let abs = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .map_err(|e| StickerError::IoError {
+                detail: format!("resolve current_dir: {e}"),
+            })?
+            .join(path)
+    };
+    let comps: Vec<Component<'_>> = abs.components().collect();
+    let mut cur = PathBuf::new();
+    for (idx, comp) in comps.iter().enumerate() {
+        let is_last = idx + 1 == comps.len();
+        cur.push(comp);
+        if matches!(comp, Component::RootDir | Component::Prefix(_)) {
+            continue;
+        }
+        let meta = std::fs::symlink_metadata(&cur).map_err(|e| StickerError::PathViolation {
+            detail: format!("stat {label}: {e}"),
+        })?;
+        if meta.file_type().is_symlink() {
+            return Err(StickerError::PathViolation {
+                detail: format!("{label} contains symlink component"),
+            });
+        }
+        if !is_last {
+            if !meta.file_type().is_dir() {
+                return Err(StickerError::PathViolation {
+                    detail: format!("{label} has non-directory ancestor"),
+                });
+            }
+        } else if !meta.file_type().is_file() {
+            return Err(StickerError::PathViolation {
+                detail: format!("{label} must be a regular file"),
+            });
+        }
+    }
+    Ok(abs)
+}
+
 fn create_private_dir_all(root: &Path, dir: &Path) -> Result<(), StickerError> {
     validate_path_under_root_no_symlinks(root, dir, true)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
-        let mut builder = std::fs::DirBuilder::new();
-        builder.recursive(true).mode(0o700);
-        builder.create(dir).map_err(|e| StickerError::IoError {
-            detail: format!("create_dir_all: {e}"),
+    let mut targets = Vec::new();
+    if dir == root {
+        // Walk existing-to-new ancestors of root itself
+        let mut cur = PathBuf::new();
+        for comp in root.components() {
+            cur.push(comp);
+            if matches!(comp, Component::RootDir | Component::Prefix(_)) {
+                continue;
+            }
+            if std::fs::symlink_metadata(&cur).is_err() {
+                targets.push(cur.clone());
+            }
+        }
+        if targets.is_empty() {
+            targets.push(root.to_path_buf());
+        }
+    } else {
+        let rel = dir.strip_prefix(root).map_err(|_| StickerError::PathViolation {
+            detail: "dir escapes state_dir".to_string(),
         })?;
-        let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+        let mut cur = root.to_path_buf();
+        targets.push(cur.clone());
+        for comp in rel.components() {
+            match comp {
+                Component::Normal(seg) => {
+                    cur.push(seg);
+                    targets.push(cur.clone());
+                }
+                Component::CurDir => continue,
+                _ => {
+                    return Err(StickerError::PathViolation {
+                        detail: "invalid dir component".to_string(),
+                    });
+                }
+            }
+        }
     }
-    #[cfg(not(unix))]
-    {
-        std::fs::create_dir_all(dir).map_err(|e| StickerError::IoError {
-            detail: format!("create_dir_all: {e}"),
-        })?;
+
+    for step in targets {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+            let mut builder = std::fs::DirBuilder::new();
+            builder.mode(0o700);
+            match builder.create(&step) {
+                Ok(()) => {}
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
+                Err(e) => {
+                    return Err(StickerError::IoError {
+                        detail: format!("create_dir {}: {e}", step.display()),
+                    });
+                }
+            }
+            let meta = std::fs::symlink_metadata(&step).map_err(|e| StickerError::IoError {
+                detail: format!("stat dir: {e}"),
+            })?;
+            if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
+                return Err(StickerError::PathViolation {
+                    detail: "directory replaced by symlink or non-directory".to_string(),
+                });
+            }
+            std::fs::set_permissions(&step, std::fs::Permissions::from_mode(0o700)).map_err(|e| {
+                StickerError::IoError {
+                    detail: format!("chmod 0700 dir: {e}"),
+                }
+            })?;
+        }
+        #[cfg(not(unix))]
+        {
+            match std::fs::create_dir(&step) {
+                Ok(()) => {}
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
+                Err(e) => {
+                    return Err(StickerError::IoError {
+                        detail: format!("create_dir: {e}"),
+                    });
+                }
+            }
+            let meta = std::fs::symlink_metadata(&step).map_err(|e| StickerError::IoError {
+                detail: format!("stat dir: {e}"),
+            })?;
+            if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
+                return Err(StickerError::PathViolation {
+                    detail: "directory replaced by symlink or non-directory".to_string(),
+                });
+            }
+        }
     }
     Ok(())
 }
@@ -979,6 +1106,30 @@ impl StateLockGuard {
         let file = opts.open(&lock_path).map_err(|e| StickerError::IoError {
             detail: format!("open lock file: {e}"),
         })?;
+        let fmeta = file.metadata().map_err(|e| StickerError::IoError {
+            detail: format!("fstat lock file: {e}"),
+        })?;
+        let lmeta = std::fs::symlink_metadata(&lock_path).map_err(|e| StickerError::IoError {
+            detail: format!("lstat lock file: {e}"),
+        })?;
+        if lmeta.file_type().is_symlink() || !lmeta.file_type().is_file() || !fmeta.is_file() {
+            return Err(StickerError::PathViolation {
+                detail: "lock file must be a regular non-symlink file".to_string(),
+            });
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{MetadataExt, PermissionsExt};
+            if lmeta.dev() != fmeta.dev() || lmeta.ino() != fmeta.ino() {
+                return Err(StickerError::PathViolation {
+                    detail: "lock file identity changed between open and stat (TOCTOU)".to_string(),
+                });
+            }
+            file.set_permissions(std::fs::Permissions::from_mode(0o600))
+                .map_err(|e| StickerError::IoError {
+                    detail: format!("chmod 0600 lock file: {e}"),
+                })?;
+        }
         let deadline = Instant::now() + timeout;
         loop {
             match file.try_lock() {
@@ -1103,6 +1254,23 @@ impl StickerService {
             let excess = state.associations.len().saturating_sub(MAX_ASSOCIATIONS);
             for (_, id) in order.into_iter().take(excess) {
                 state.associations.remove(&id);
+            }
+        }
+        if state.session_revisions.len() > MAX_SESSION_REVISIONS {
+            let protected: BTreeSet<String> = state
+                .active_sessions
+                .iter()
+                .map(|(caller, sid)| format!("{caller}:{sid}"))
+                .collect();
+            let candidates: Vec<String> = state
+                .session_revisions
+                .keys()
+                .filter(|k| !protected.contains(*k))
+                .cloned()
+                .collect();
+            let excess = state.session_revisions.len().saturating_sub(MAX_SESSION_REVISIONS);
+            for k in candidates.into_iter().take(excess) {
+                state.session_revisions.remove(&k);
             }
         }
         if state.audit.len() > MAX_AUDIT_ENTRIES {
@@ -1630,10 +1798,11 @@ impl StickerService {
         now_ms: u64,
     ) -> Result<ShareDraftView, StickerError> {
         let caller = validate_authorized_caller(caller)?;
-        let view = self.fileshare.cancel_share_draft(&caller, draft_id, now_ms)?;
+        let did = validate_id(draft_id, "draft_id")?;
+        let view = self.fileshare.cancel_share_draft(&caller, &did, now_ms)?;
         let _lock = StateLockGuard::acquire(&self.state_dir, DEFAULT_LOCK_TIMEOUT)?;
         let mut state = self.load_state_locked()?;
-        Self::push_audit(&mut state, now_ms, "undo_chat_draft", &caller, "cancelled", Some(draft_id), 1);
+        Self::push_audit(&mut state, now_ms, "undo_chat_draft", &caller, "cancelled", Some(&did), 1);
         self.save_state_locked(&mut state)?;
         Ok(view)
     }
@@ -1650,9 +1819,15 @@ impl StickerService {
         now_ms: u64,
     ) -> Result<RecipientPlaybackVerification, StickerError> {
         let confirmer = validate_authorized_caller(confirmer)?;
+        let did = validate_id(draft_id, "draft_id")?;
         let receipt = self
             .fileshare
-            .confirm_share_draft(&confirmer, draft_id, user_confirmed, now_ms)?;
+            .confirm_share_draft(&confirmer, &did, user_confirmed, now_ms)?;
+        if receipt.target_app != "017-chat" {
+            return Err(StickerError::InvalidRequest {
+                detail: format!("expected target_app '017-chat', got '{}'", receipt.target_app),
+            });
+        }
 
         // Recipient reads durable committed copy under `fileshare/committed/017-chat/<draft_id>/att-1.bin`
         let committed_file = self
@@ -1660,7 +1835,7 @@ impl StickerService {
             .join("fileshare")
             .join("committed")
             .join("017-chat")
-            .join(draft_id)
+            .join(&did)
             .join("att-1.bin");
         validate_path_under_root_no_symlinks(&self.state_dir, &committed_file, false)?;
         let bytes = read_regular_bounded(&committed_file, MAX_ASSET_BYTES as u64)?;
@@ -1674,13 +1849,13 @@ impl StickerService {
             "confirm_chat_send",
             &confirmer,
             "committed_playable",
-            Some(draft_id),
+            Some(&did),
             1,
         );
         self.save_state_locked(&mut state)?;
 
         Ok(RecipientPlaybackVerification {
-            draft_id: draft_id.to_string(),
+            draft_id: did,
             receipt,
             byte_len: parsed.byte_len,
             sha256: parsed.sha256,
@@ -1916,7 +2091,11 @@ pub fn run_stickers_op_cli(args: &[String]) -> Result<(), String> {
         "import" => {
             let fmt = MediaFormat::from_str_strict(require_flag(&flags, "--format")?)
                 .map_err(|e| e.to_string())?;
-            let media_path = PathBuf::from(require_flag(&flags, "--media-file")?);
+            let media_path = validate_input_file_no_symlinks(
+                Path::new(require_flag(&flags, "--media-file")?),
+                "--media-file",
+            )
+            .map_err(|e| e.to_string())?;
             let bytes = read_regular_bounded(&media_path, MAX_ASSET_BYTES as u64)
                 .map_err(|e| e.to_string())?;
             let title = require_flag(&flags, "--title")?;
@@ -2106,8 +2285,8 @@ pub fn run_stickers_verify_cli(args: &[String]) -> Result<(), String> {
         return Err("recipient playback digest or animation verification failed".to_string());
     }
 
-    // 5. Explicit raw GIF export for unsupported target
-    let export_target = state_dir.join("exported-goodnight.gif");
+    // 5. Explicit raw GIF export for unsupported target (always use canonical absolute svc.state_dir!)
+    let export_target = svc.state_dir.join("exported-goodnight.gif");
     let exp = svc
         .export_raw_sticker("auto-input", &gif.asset_id, SaveDialogOutcome::Confirmed(export_target.clone()), now + 500)
         .map_err(|e| e.to_string())?;
@@ -2262,7 +2441,7 @@ mod tests {
         let cancelled = svc.undo_chat_draft("017-chat", &d_undo.draft.draft_id, now + 55).unwrap();
         assert_eq!(cancelled.state, DraftState::Cancelled);
 
-        // Second draft: auto-input cannot self-confirm; 017-chat confirms -> recipient plays animated GIF even after grant revoked!
+        // Second draft: auto-input cannot self-confirm; revoke source ACS-06 grant BEFORE 017-chat confirms -> recipient STILL plays animated GIF!
         let d_send = svc
             .insert_into_chat_draft("auto-input", &gif.asset_id, "room-a", "晚安好梦", None, now + 60)
             .unwrap();
@@ -2272,12 +2451,32 @@ mod tests {
                 .error_code(),
             "fileshare_error"
         );
+        // Revoke source ACS-06 grant before confirmation to prove staged/committed copy survives grant revocation
+        svc.fileshare()
+            .revoke_grant("auto-input", &d_send.grant.grant_id, now + 68)
+            .unwrap();
         let playback = svc
             .confirm_chat_send_and_verify_recipient("017-chat", &d_send.draft.draft_id, true, MediaFormat::Gif, now + 70)
             .unwrap();
         assert!(playback.playable_animation);
         assert_eq!(playback.frame_count, 2);
         assert_eq!(playback.sha256, gif.sha256);
+
+        // Hardening assertions: reject '.'/'..' IDs, draft_id traversal, and ancestor-symlink / '..' input media
+        assert_eq!(validate_id(".", "id").unwrap_err().error_code(), "invalid_identifier");
+        assert_eq!(validate_id("..", "id").unwrap_err().error_code(), "invalid_identifier");
+        assert_eq!(
+            svc.undo_chat_draft("017-chat", "../escape", now + 72)
+                .unwrap_err()
+                .error_code(),
+            "invalid_identifier"
+        );
+        assert_eq!(
+            validate_input_file_no_symlinks(Path::new("/tmp/a/../b.gif"), "--media-file")
+                .unwrap_err()
+                .error_code(),
+            "path_violation"
+        );
 
         // Explicit raw export cancel vs confirm
         let exp_cancel = svc
