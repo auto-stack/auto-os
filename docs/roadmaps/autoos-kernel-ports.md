@@ -1,0 +1,55 @@
+# AutoOS 现有内核适配路线
+
+2026-12-26 · [设计 06 §1.1](../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports) · [Linux 安装态应用合同](../specs/release/linux-app-launch.md)
+
+**先支持 StarryOS，再支持 zCore。** 首期用两份现有程序回答两个问题。Auto 编译器生成的静态程序能否直接执行？带动态库、图形和输入依赖的 AutoUI 应用能否完成一次真实交互？Linux 继续作为发行主线和行为对照。这里只跟踪现有内核的适配，ESP32 RTOS 与自研 MMU 内核沿用[设计 06 §4](../design/06-low-power-devices-and-kernel-roadmap.md#4-自研内核与兼容范围)的里程碑。
+
+| 阶段 | 交付范围 | 启动条件 | 状态 |
+|---|---|---|---|
+| [K-01](#k-01) | StarryOS x86_64 QEMU，Auto 原生程序和 AutoUI Counter | 使用已冻结的 Linux 应用与上游 QEMU 配置 | [PLAN-125](../plans/125-starryos-x86-64-native-counter.md) 已登记，待执行 |
+| [K-02](#k-02) | zCore 独立内核，复用首期应用与对照 | K-01 通过并留下可复跑的用例 | 待立项 |
+| [K-03](#k-03) | AutoOS 桌面、应用与本地服务 | 对应内核通过应用验收，先在 StarryOS 上开展 | 候选 |
+| [K-04](#k-04) | Aunix 系统启动、登录与恢复 | StarryOS 完成 K-03，发行仓锁定系统输入 | 候选 |
+| [K-05](#k-05) | ARM64 虚拟机与目标设备 | StarryOS 的 x86_64 用例稳定，具备同架构 Linux 对照 | 候选 |
+
+K-01 通过后，下一项内核适配是 K-02，无需等完整发行版就绪。K-03、K-04、K-05 的范围按实测决定。K-02 与 StarryOS 桌面工作若共用启动器、通信或测试代码，先固定对照版本，串行修改、分别重放。
+
+<a id="k-01"></a>
+
+## K-01 · 在 StarryOS 上运行两个真实程序
+
+AutoOS 负责装配与验证。用同一份 x86_64 `hello-ac.elf` 在 Aunix 和 QEMU 引导的 StarryOS 来宾中执行，逐字节对比输出和退出状态。再用 [D06 Counter](../reports/plan-109-freeze.json) 验证动态加载、本地进程通信和窗口交互。独立窗与 RQ 窗分别从零开始，用来宾输入连续递增、复位、关闭、重开。保留应用摘要、来宾内核身份、串口、截图和进程记录。
+
+**退出条件**为 [PLAN-125 §7](../plans/125-starryos-x86-64-native-counter.md#7-验收标准) 全部通过。仅看到 shell、上游演示、静态首帧或其中一个窗口模式时，分项记录结果。首期只声明指定内核、架构与应用组合的能力。
+
+<a id="k-02"></a>
+
+## K-02 · 在 zCore 上复测相同工作负载
+
+优先保持 x86_64、ELF 摘要和交互步骤不变，使用 [zCore 的 Linux 兼容模式](https://github.com/rcore-os/zCore/blob/master/README-arch.md)独立引导来宾。先复验原生程序，再逐项检查 Unix 域流式套接字、对端 UID、非阻塞文件锁竞争、共享映射及图形所需的文件描述符传递。对每个差异保留 Linux 对照、最小复现、责任仓和回归用例。
+
+**退出条件**为独立内核通过与 K-01 相同的应用测试。仅在宿主 LibOS 成功、关闭身份检查或改用另一种传输的实验均单独记录。若缺少必要的内核接口或显示驱动，登记阻断并安排修复，保持对应项未通过。
+
+<a id="k-03"></a>
+
+## K-03 · 从单个窗口扩展到桌面会话
+
+先在 StarryOS 来宾的 Wayland 会话启动 AutoOS Shell 与 RQHost。用 Launcher 启动 Notes 和 Explorer，验证切窗与输入归属、保存后重开、关闭一个应用后另一个仍可操作。再接 AutoTerm 的 PTY 和设置服务的本地请求，验证服务重启后恢复。每个内核单独保留结果，复用 [Aunix 已验业务](../reports/plan-109.md)作为对照。
+
+**退出条件**为一次完整的启动、并发操作、数据回读和会话退出，且进程、窗口和输入均可核对。使用 Weston 的会话与 AutoOS 自有合成器接管物理输出分别验收。
+
+<a id="k-04"></a>
+
+## K-04 · 组合 Aunix 用户空间和 StarryOS
+
+由发行仓准备隔离系统盘，从 [StarryNixOS 的 Stage-2 验收记录](https://github.com/rcore-os/tgoskits/blob/dev/apps/starry/nixos/compatibility.md#L50-L103)起步。比对双方 Nix 输入和系统服务，逐步加入用户登录、设备发现、D-Bus、会话管理及已验应用。先确认系统初始化的挂载错误是否影响所选配置，再验正常重启、数据保留和回到已知可用的 Linux 版本。
+
+**退出条件**为锁定的系统盘可冷启至目标会话，普通用户完成 K-03，重启和恢复后读回同一数据。安装器、在线升级和硬件认证分别确定支持范围。
+
+<a id="k-05"></a>
+
+## K-05 · 在 ARM64 上复验并选择设备
+
+用[已有 ARM64 来宾记录](../reports/plan-113.md)选择 Linux 对照，按同一源码重建 ARM64 制品，在该架构的 Linux 和目标内核之间比对同一份 ELF。先重放 K-01，再按已获支持的层级扩到会话。选板后另测启动链、显示、触摸、存储、网络、睡眠与唤醒。
+
+**退出条件**按虚拟机和实际板型分别记录。仅有虚拟机结果时，不作实机可用性、功耗或驱动兼容承诺。

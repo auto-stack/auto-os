@@ -1,6 +1,6 @@
 # AutoOS 低功耗设备与内核路线
 
-**目标设计 r1 · 2026-11-24 · 长期规划**
+**目标设计 r4 · 2026-12-26**。现有内核适配按 StarryOS、zCore 的顺序推进，[首期已立项](../roadmaps/autoos-kernel-ports.md#k-01)。自研内核采用一个代码家族、两种内核形态。ESP32 首期实施方案已细化，待正式取号。
 
 AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的设备。首个市场切入点是厂商控制应用的专用触控平板、便携终端和控制屏。这些设备需要触控、多应用或进程隔离、本地存储、联网和可靠更新，适合用同一业务流程直接对比出厂 Android。手表和眼镜沿用 AutoUI 的应用与交互模型，按各自硬件和负载决定运行哪些系统服务。
 
@@ -9,10 +9,25 @@ AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的�
 | 形态 | 系统边界 | 演进方向 |
 |---|---|---|
 | 宿主内外壳 | AutoOS 在 Windows、Linux 或 macOS 桌面会话内运行，宿主负责系统和物理显示 | 延续跨平台应用及桌面体验。各平台支持程度以对应交付为准。 |
-| 独立系统外壳 | AutoOS 随设备启动，接入 Linux 或其他现有内核，负责应用会话、系统服务与设备体验 | Linux 设备发行是近期产品主线。以 zCore、Asterinas 等为候选，按应用和驱动能力验证非 Linux 内核组合。 |
+| 独立系统外壳 | AutoOS 随设备启动，接入 Linux 或其他现有内核，负责应用会话、系统服务与设备体验 | Linux 继续承担产品发行和兼容性对照。其他内核先适配 StarryOS，再适配 zCore，分别验证应用、会话和发行能力。 |
 | 自有内核系统 | AutoOS 外壳和 Auto 自研内核共同组成系统 | MCU 上先做 `a2c` RTOS 与 `a2lv`／LVGL 外壳，随后在具备通用 MMU 的平台验证独立进程与系统服务。 |
 
-讨论中的 **Aunix** 指 AutoOS 搭配裁剪 Linux 的设备发行方向。现有 **Autonix** 发布基线引用 NixOS＋COSMIC，设备镜像的装配方式及发布命名随具体交付确定。Linux RQHost 准入先在 COSMIC 会话验证应用，AutoOS 原生 Wayland 合成器承担后续独立会话与物理输出。 [Autonix 基线记录](../../../auto-lang/docs/design/57-auto-ros2-sdk.md) · [OS062 Linux RQHost 准入](../plans/archive/062-linux-native-rqhost-admission.md) · [AutoOS 合成器设计](04-rqhost-platform-and-compositor.md#4-linux-compositor不是第三种窗口flag)
+**Aunix** 已有基于 NixOS 26.05 与 COSMIC 的 Linux 基线。x86_64 完成了空盘安装、脱介质启动和应用交互，ARM64 来宾完成了五款 A2R 应用的独立窗与 RQ 窗验证。现阶段 RQHost 作为 Wayland 客户端工作，AutoOS 原生合成器的独立会话与物理输出另行验收。[x86_64 装机记录](../reports/plan-109.md) · [ARM64 应用记录](../reports/plan-113.md) · [合成器设计](04-rqhost-platform-and-compositor.md)
+
+<a id="kernel-ports"></a>
+
+### 1.1 复用 Linux 用户空间适配现有内核
+
+**首个问题是换掉内核后，同一份 Auto 程序能否运行、同一个 AutoUI 窗口能否接收点击并重绘。** 先固定 x86_64 和应用二进制，在 Aunix 上记录行为，再用 QEMU 全系统模拟启动目标内核。每次分别记录内核、根文件系统、动态库、显示后端和应用身份。这样可以将指令集变化、缺库、系统调用差异和窗口输入问题分开定位。
+
+| 适配对象 | 选型依据与约束 |
+|---|---|
+| 第一目标 [StarryOS](https://github.com/rcore-os/tgoskits/tree/dev/os/StarryOS) | 采用清华 rCore 社区的 TGOSKits 集成仓。StarryOS 复用 ArceOS 组件，提供面向 Linux 的进程、虚存、文件与系统调用。上游分别提供 [glibc 动态装载](https://github.com/rcore-os/tgoskits/tree/dev/apps/starry/glibc-dynamic-smoke)、[Alpine 上的 Weston](https://github.com/rcore-os/tgoskits/blob/dev/apps/starry/wayland/README_CN.md) 和 [NixOS Stage-2](https://github.com/rcore-os/tgoskits/tree/dev/apps/starry/nixos) 用例。三者使用各自的装配，尚需在目标内核上实测 AutoOS。 |
+| 第二目标 [zCore](https://github.com/rcore-os/zCore) | 使用能独立引导的内核及其 Linux 兼容接口。先核对 [Unix 域套接字](https://github.com/rcore-os/zCore/blob/8de51f4ee053bcaaf435897febf648bcb4d45479/linux-syscall/src/net.rs#L38-L65) 和 [文件锁](https://github.com/rcore-os/zCore/blob/8de51f4ee053bcaaf435897febf648bcb4d45479/linux-syscall/src/file/fd.rs#L126-L143)。调研版本的流式本地套接字仍在注释中，文件锁检查描述符后直接返回成功。复验要观察第二个实例确实被拒，持有者退出后可以接管。LibOS 可辅助定位问题，交付记录单列独立内核结果。 |
+
+**兼容边界分三层。** 应用层分别验直接 AC 生成的静态 ELF 和 A2R 动态链接的 Counter。独立窗由应用连接 Wayland，RQ 窗由应用通过本地 IPC 交给来宾中的 RQHost 显示。保留[包身份校验](../specs/release/linux-app-launch.md)、对端用户检查、共享映射和单实例互斥。会话层再验证桌面外壳、多应用与本地服务。发行层单独验证系统初始化、登录、设备管理、持久化和恢复。任何一层的结果只覆盖实测组合。
+
+原版 [rCore](https://github.com/rcore-os/rCore) 已停止维护。StarryOS 的成绩只记在其自身名下。rCore 教程、uCore 与 Asterinas 保留为教学或技术参照。现有内核适配与 §4 的自研内核各有独立目标，分期与进展统一见[现有内核适配路线](../roadmaps/autoos-kernel-ports.md)。
 
 ## 2. 低功耗 Linux 设备发行
 
@@ -62,22 +77,53 @@ RQ 应用     → 绘制命令 → 宿主重放成缓冲区 ──┼→ 统一�
 
 ## 4. 自研内核与兼容范围
 
-| 阶段 | 首个可验证目标 |
+**维护一个自研内核代码家族，构建两种系统形态。** MCU 首版运行静态装配的单核 RTOS，有通用 MMU 的 SoC 和 PC 共用进程型内核路线。两种形态复用能保持相同语义的代码、测试和 AutoOS 应用服务接口。调度策略、地址空间、进程生命周期和驱动后端按各自的机制实现。具体板卡、资源预算和首批应用由各实施阶段冻结。
+
+### 4.1 公开内核提供的设计参照
+
+| 项目 | 公开实现能说明什么 | AutoOS 的取舍 |
+|---|---|---|
+| FreeRTOS、Zephyr、RT-Thread | FreeRTOS 提供小型实时调度与同步机制。Zephyr 提供设备模型、板级配置和电源管理，其 POSIX 应用通常与内核组成同一个固件镜像。RT-Thread 的内核对象与设备服务有明确归属。 | 用 FreeRTOS 做单核抢占和超时的行为对照，用 Zephyr 检查设备初始化、依赖与休眠，用 RT-Thread 参考系统服务组织。[FreeRTOS 调度](https://developer.freertos.org/Documentation/02-Kernel/02-Kernel-features/01-Tasks-and-co-routines/04-Task-scheduling) · [Zephyr POSIX 模型](https://docs.zephyrproject.org/latest/services/portability/posix/overview/index.html) · [Zephyr 电源管理](https://docs.zephyrproject.org/latest/services/pm/index.html) · [RT-Thread 内核设计](https://www.rt-thread.io/document/site/programming-manual/basic/basic/) |
+| NuttX／openvela、Tock、BlueKernel | NuttX 有可裁剪 VFS、POSIX 接口及平坦、受保护和独立 ELF 构建，openvela 用它组合产品系统。Tock 展示用 MCU 硬件约束隔离应用的办法。BlueKernel 提供 Rust 内核与 POSIX 接口的另一种实现。 | NuttX 是 MCU 到类 Unix 的主参考。ESP32-S3 的独立 ELF 模式使用芯片专用的 Flash／PSRAM 映射与权限机制，隔离能力按板型和威胁模型验收。有隔离需求的 MCU 可借鉴 Tock 的保护边界。[NuttX ESP32-S3](https://nuttx.apache.org/docs/latest/platforms/xtensa/esp32s3/index.html#memory-protection-and-build-modes) · [NuttX 文件系统](https://nuttx.apache.org/docs/latest/os/filesystem/index.html) · [openvela](https://github.com/open-vela) · [Tock](https://book.tockos.org/doc/design) · [BlueKernel](https://github.com/vivoblueos/kernel) |
+| OpenHarmony 与 Linux NOMMU | OpenHarmony 开放方案按设备等级提供 LiteOS-M、LiteOS-A 与 Linux。Linux 同一源码体系保留无 MMU 配置，其 `fork` 和 `mmap` 等行为受硬件约束。华为商用 HarmonyOS NEXT 的公开描述另有自身内核路线。 | 两种做法都可共享上层平台能力。按内存保护、实时性和隔离要求选择构建形态，以公开实现判断机制和边界。[OpenHarmony 内核](https://github.com/openharmony/docs/blob/master/en/readme/kernel.md) · [LiteOS-A 与 LiteOS-M](https://github.com/openharmony/docs/blob/master/en/device-dev/kernel/kernel-small-overview.md) · [HarmonyOS NEXT 公告](https://www.huawei.com/cn/news/2024/9/hc-harmony-os-innovation) · [Linux NOMMU](https://docs.kernel.org/admin-guide/mm/nommu-mmap.html) |
+| ArceOS／StarryOS、rCore 系列 | ArceOS 的模块基础可供 unikernel 和 StarryOS 宏内核使用，AxVisor 也在其基础上构建。rCore-Tutorial 将 RISC-V 页表、进程和 VirtIO 拆成可复现阶段，zCore 展示另一套内核接口。 | 学习同一代码家族如何组合不同系统，也借鉴教学验证序列。AutoOS 的自研产物由自身实现和正式测试确认。[ArceOS](https://github.com/arceos-org/arceos) · [StarryOS](https://github.com/rcore-os/tgoskits/tree/dev/os/StarryOS) · [AxVisor](https://github.com/arceos-hypervisor/axvisor) · [rCore 教程](https://rcore-os.cn/rCore-Tutorial-Book-v3/) · [zCore](https://github.com/rcore-os/zCore) |
+| QNX、seL4／LionsOS、Zircon／Starnix、Asterinas | QNX 和 seL4 体系展示将服务移到隔离域后的组织方式。Zircon 提供进程、地址空间和 IPC，Starnix 单独承接 Linux 用户态接口。Asterinas 用 Rust 将内核底层约束与 Linux 兼容实现分层。 | 从第一版明确上下文、资源和权限边界。MMU 版可先将关键 I/O 放在内核或受信任服务中，按故障隔离、吞吐及延迟实测逐项迁出。Linux 兼容层按真实应用扩展，驱动支持单独实证。[QNX 微内核](https://qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.sys_arch/topic/kernel.html) · [seL4 Microkit](https://docs.sel4.systems/projects/microkit/) · [LionsOS](https://www.lionsos.org/docs/) · [Zircon](https://fuchsia.googlesource.com/fuchsia/+/HEAD/docs/concepts/kernel/README.md) · [Starnix](https://fuchsia.dev/fuchsia-src/concepts/starnix) · [Asterinas 论文](https://www.usenix.org/conference/atc25/presentation/peng-yuke) · [Asterinas 兼容表](https://asterinas.github.io/book/kernel/linux-compatibility/index.html) |
+| FreeBSD、Redox | FreeBSD 的同一系统支持 ARM64 和 x86-64，并将 Linux 二进制兼容作为可选能力。Redox 以 Rust 微内核和用户态系统服务构建类 Unix 桌面。 | 用 FreeBSD 对照跨硬件移植与兼容层的维护边界，用 Redox 对照用户态驱动和系统服务的装配成本。[FreeBSD 平台](https://www.freebsd.org/platforms/) · [FreeBSD Linux 兼容](https://docs.freebsd.org/en/books/handbook/linuxemu/) · [Redox 微内核](https://github.com/redox-os/book/blob/master/src/microkernels.md) · [Redox 用户态服务](https://github.com/redox-os/book/blob/master/src/user-space.md) |
+
+### 4.2 源码、构建形态与兼容边界
+
+| 装配边界 | 共享部分 | 依目标实现 |
+|---|---|---|
+| 应用和系统服务 | AutoUI 的应用状态与交互语义，时钟、设置、消息和设备能力查询等服务接口及行为测试。通过适配层支持 Aunix、Windows 仿真和自研内核。 | MCU 静态绑定本地实现，MMU 形态可经系统调用或 IPC 调用服务。储存语义以具体服务合同为准，硬件能力由目标明确报告。[AutoOS 系统能力设计](11-autoos-capability-system.md) |
+| 可移植内核机制 | 优先验证单调时间、超时比较、有界队列、事件记录和诊断。等待队列及调度数据结构在中断、并发和对象生命周期语义一致时共享。 | MCU 需要有界的内存使用、允许阻塞的上下文和唤醒路径；MMU 形态增加进程地址空间、权限、用户内存访问校验和故障回收。SMP 以及跨核同步可由 MMU 形态按实际目标引入。 |
+| 架构和板级接入 | 共享时钟、异常与中断控制、任务上下文、设备 I/O 的接口语义。 | 启动、汇编保存恢复、系统调用入口、MPU／PMP 或页表及 TLB、DMA 和电源域依架构或板型实现。SoC 和 PC 共用进程模型，通过不同的引导、枚举、显示和设备驱动接入。[RISC-V 特权架构](https://docs.riscv.org/reference/isa/priv/supervisor.html) |
+
+首批固件以编译期装配为主，用 Auto 实现内核主体。`a2c` 先证明裸机链接、启动和中断场景所需的生成物合同。架构入口可以用小段 C／汇编，来源与依赖按所选工具链记录。Windows 仿真用宿主时钟或虚拟时钟运行同一份可移植机制，CPU 上下文与真实抢占由 QEMU 和实机验证。[a2c 现有认证入口](../../../auto-lang/docs/specs/auto-test-case/a2c-hir-scalar-certification.md) · [ESP32-S3 QEMU](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-guides/tools/qemu.html)
+
+原生 AutoOS 服务接口先随实际应用建立。第三方源码通过按需补齐的 POSIX API 重新编译，Linux 二进制 ABI 单独考察系统调用、对象语义、文件接口与所需应用。混合 SoC 上，Linux 主核与 Auto RTOS 协处理器可同时承担产品任务。首个协作场景建议采用传感批处理和唤醒，让 Linux 实机验证复杂应用和驱动，协处理器实机验证时延和待机收益。[OpenAMP](https://openamp.readthedocs.io/en/v2026.04.0/openamp/overview.html) · [Linux 内核驱动接口](https://docs.kernel.org/process/stable-api-nonsense.html)
+
+### 4.3 自研内核候选里程碑
+
+[ESP32 RTOS 第一阶段实施计划](../plans/esp32-rtos-phase1-draft.md)覆盖 MCU 基线、独立启动、FreeRTOS 对照、Auto/a2c 与 C／汇编分工，以及 Windows 原生、QEMU 和同板实机的验收。
+
+| 阶段 | 首个可验证结果 |
 |---|---|
-| MCU 基线 | 带屏 ESP32 先用现有 RTOS 跑通 `a2lv`／LVGL、触摸、启动器和设置持久化。记录内存、交互延迟和待机基线。NuttX／openvela 可作为嵌入式 POSIX 接口和应用隔离的对照。 |
-| Auto RTOS | 用 `a2c` 实现定时器、抢占式调度、同步和消息队列；板级启动及上下文切换可先用少量 C／汇编。验证 freestanding 生成物依赖，在自研内核上运行同一批应用。 |
-| 有 MMU 的自研内核 | 在 QEMU `riscv64 virt` 运行两个独立加载的用户态应用。实现独立地址空间、系统调用与故障回收，证明一个应用非法访问时另一个仍能读写数据、使用定时器或 IPC。进程生命周期先由 `spawn` 起步。 |
-| 独立系统与兼容 | 先落实应用启动、文件、时钟、消息和设备能力查询等 AutoOS 服务。由真实第三方源码决定增加哪些 POSIX API；有明确的二进制需求时，再按目标程序实现 Linux ABI 并用相同程序对拍行为。 |
+| MCU 基线与工具链 | 同一带屏 ESP32 用 ESP-IDF FreeRTOS＋LVGL 跑通触摸、启动器和设置持久化。冻结板级基线与构建身份，核验 Auto 生成物在裸机工具链中的链接闭包、关键 ABI 和运行时依赖。Windows 原生环境重放触摸、IPC 和超时行为。 |
+| 自研单核 RTOS | 在 ESP32 用同一批应用验证定时器、抢占、有界消息与空闲睡眠。用忙循环任务被 ISR 唤醒的高优先级任务抢占来区分真实抢占和主动让出，检查恢复状态。QEMU 复跑架构路径，真机报告内存、唤醒延迟与功耗。 |
+| MMU 进程原型 | 在 QEMU `riscv64 virt` 用 `spawn` 独立加载两个用户态 ELF。验证系统调用、地址空间、IPC、资源回收和故障隔离，用 VirtIO 接一项真实 I/O。对照 MCU 与 MMU 使用的模块及测试，实证哪些能共用。[QEMU RISC-V virt](https://www.qemu.org/docs/master/system/riscv/virt.html) |
+| 固定板与 PC 虚拟机 | 选一块 ARM64 SoC 走过启动、显示、输入、存储、联网与挂起恢复的目标应用闭环，再向 x86-64 QEMU 迁移进程型内核。驱动、固件、DMA、IOMMU 与电源能力按板核验。PC 真机扩围依据选定设备和用户任务的数据。 |
 
-MCU 可以逐步引入受保护执行，板型决定保护能力。NuttX 在 ESP32-S3 上已有平坦、受保护及独立 ELF 构建模式，可为自研 RTOS 提供实物参考。RV64 实验验证独立进程及通用页表语义。教学线路可以用 rCore-Tutorial 的 RISC-V 进阶章节，或采用 zCore 展示 Zircon 与 Linux 系统接口。 [NuttX ESP32-S3](https://nuttx.apache.org/docs/latest/platforms/xtensa/esp32s3/index.html#memory-protection-and-build-modes) · [openvela](https://github.com/open-vela) · [rCore 教程](https://rcore-os.cn/rCore-Tutorial-Book-v3/) · [zCore](https://github.com/rcore-os/zCore)
+ESP32 和 MMU 原型可在各自移植面独立推进。共享接口的决策用两个目标的真实运行证据确认。OpenHarmony 式独立实现仍是演进选项。如果共享某模块会破坏实时上限、隔离语义，或需要长期维护两套逻辑混在同一模块中，就将该机制按形态拆开，继续共享上层接口及适用测试。
 
-现有内核的替换实验可以独立开展。**Asterinas** 适合在 x86-64 QEMU 验证经重新装配的 AutoOS 应用及图形依赖，其公开兼容表可用于选择工作负载，Linux 内核模块按自身驱动体系解决。**BlueKernel** 可参考小型 Rust 系统的 POSIX 接口与板级实现，**ArceOS** 可参考可组合的内核组件。若未来需要独立实现兼容层，**Zircon＋Starnix** 展示了在用户态承接 Linux ABI 的路径。 [Asterinas 发布说明](https://asterinas.github.io/2026/10/13/announcing-asterinas-0.19.0.html) · [Asterinas 兼容表](https://asterinas.github.io/book/kernel/linux-compatibility/index.html) · [BlueKernel](https://github.com/vivoblueos/kernel) · [ArceOS](https://github.com/arceos-org/arceos) · [Starnix](https://fuchsia.googlesource.com/fuchsia/+/HEAD/docs/concepts/starnix/README.md)
+首个自研交付以「定时中断唤醒任务、发送有界消息、更新 LVGL 界面、空闲后恢复」为闭环。实时路径先用固定优先级和预分配资源，按 FreeRTOS 对照超时、优先级、队列满和中断唤醒的可观察行为。`a2c` 的板级验证确认 MMIO 访问、临界区、调用约定、链接脚本和启动期运行时依赖。两套固件在同板、同应用和同显示条件下测量 Flash、峰值 RAM、观测到的最坏中断唤醒延迟及休眠／唤醒能耗。等第二个目标提出具体需求，再抽取跨目标复用模块。
 
 ## 5. 建议交付顺序
 
+**现有内核适配可立即独立开展。** [PLAN-125](../plans/125-starryos-x86-64-native-counter.md) 先在 x86_64 QEMU 的 StarryOS 上验 Auto 原生程序和 AutoUI Counter 双模式，随后将同一套用例用于 zCore。下列设备与自研内核里程碑不阻塞该实验。
+
 1. **触控平板参考镜像。** 在一块 ARM64 触屏板完成启动、应用交互、持久化、熄屏深睡和唤醒。与出厂系统做同业务、同硬件对照，确认较少内存或较低能耗怎样影响产品配置。
 2. **原生 Wayland＋RQHost 会话。** 嵌套验证两路应用共存，实机验证 DRM/KMS 物理输出、全屏直出、视频叠加以及 GPU 回退。在此基础上按设备启用证明有收益的专用加速。
-3. **ESP32 自研 RTOS，可与平板线并行。** 同一个小型 AutoUI 应用在 Linux 和 MCU 上完成启动、交互、保存与恢复。随后优先验证手表协处理器上的独立传感、唤醒或轻量显示职责。
-4. **有 MMU 的内核实验与教学系统。** 平行推进自研 RV64 进程隔离验证和 Asterinas 等现有内核替换实验。以应用和隔离证据决定是否扩到更多 POSIX 或 Linux ABI，按具体设备与实际依赖制定实施计划。
+3. **ESP32 自研 RTOS，可与平板线并行。** 按 §4.3 建立同板 FreeRTOS 对照，完成同一小型 AutoUI 应用及真实抢占验证。随后优先验证手表协处理器上的独立传感、唤醒或轻量显示职责。
+4. **自研 MMU 内核与设备扩围。** 先验证 RV64 进程隔离与 MCU 代码复用，再按实机需求走 ARM64 板与 x86-64 虚拟机。以真实应用决定 POSIX 与 Linux ABI 的覆盖范围。
 
 这些是候选交付与验收口径。实际板型、镜像预算、功耗约束和驱动组合在后续实施计划中冻结，体系能力以对应实测与发布为准。
