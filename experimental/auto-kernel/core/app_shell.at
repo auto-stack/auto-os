@@ -1,0 +1,265 @@
+// Same-source AutoOS Tab5 application state machine, bounded 8-slot event FIFO,
+// Light-sleep deadline scheduler, and fixed-record settings persistence.
+// Shared across Linux/Windows LVGL simulation and ESP32-P4/C6/S3 firmware.
+//
+// Memory slots via port_load/port_store:
+//   0: tick (0..65535)      1: screen (0=Splash, 1=Control, 2=Sleep)
+//   2: backlight (0..100)   3: brightness (10..100)
+//   4: theme (0=Light,1=Dark)  5: settings_status (1=default,2=restored,3=saved)
+//   6: wake_count           7: reserved
+//   8: sleep_armed (0/1)    9: sleep_deadline (0..65535)
+//  10: last_event          11: processed_count
+//  12: q_depth (0..8)      13: q_head (0..7)
+//  14: q_drops             15: reserved
+//  16..23: FIFO event_id   24..31: FIFO event_arg
+//  32..36: dirty flags (screen, brightness, theme, status, backlight)
+//  64..67: NVRAM fixed record (magic=12605, brightness, theme, checksum)
+//
+// Event IDs (D-MCU-03 integer event bridge):
+//   1 = EVT_SPLASH_ENTER   2 = EVT_BRIGHT_INC   3 = EVT_BRIGHT_DEC
+//   4 = EVT_THEME_TOGGLE   5 = EVT_SAVE_SETTINGS
+//   6 = EVT_SLEEP_NOW      7 = EVT_RTC_WAKE
+
+fn load_cell(slot int) int { return port_load(slot, 0) }
+
+fn wrap16(v int) int {
+    if v > 65535 { return v - 65536 }
+    if v < 0 { return v + 65536 }
+    return v
+}
+
+fn wrap8(v int) int {
+    if v >= 8 { return v - 8 }
+    return v
+}
+
+fn clamp_bright(v int) int {
+    if v < 10 { return 10 }
+    if v > 100 { return 100 }
+    return v
+}
+
+fn clamp_sleep(v int) int {
+    if v < 1 { return 50 }
+    if v > 32767 { return 32767 }
+    return v
+}
+
+fn mark_dirty(bit_idx int) int {
+    return port_store(32 + bit_idx, 1)
+}
+
+fn mark_all_dirty() int {
+    let a = port_store(32, 1)
+    let b = port_store(33, 1)
+    let c = port_store(34, 1)
+    let d = port_store(35, 1)
+    return port_store(36, 1)
+}
+
+fn calc_checksum(bright int, theme int) int {
+    return 12605 + bright * 31 + theme * 131
+}
+
+fn apply_default_settings() int {
+    let d1 = port_store(3, 70)
+    let d2 = port_store(4, 0)
+    let d3 = port_store(5, 1)
+    return 1
+}
+
+fn app_load_settings() int {
+    let magic = load_cell(64)
+    let bright = load_cell(65)
+    let theme = load_cell(66)
+    let saved_sum = load_cell(67)
+    if magic != 12605 { return apply_default_settings() }
+    if bright < 10 { return apply_default_settings() }
+    if bright > 100 { return apply_default_settings() }
+    if theme < 0 { return apply_default_settings() }
+    if theme > 1 { return apply_default_settings() }
+    if saved_sum != calc_checksum(bright, theme) { return apply_default_settings() }
+    let s1 = port_store(3, bright)
+    let s2 = port_store(4, theme)
+    let s3 = port_store(5, 2)
+    return 2
+}
+
+fn app_save_settings() int {
+    let bright = load_cell(3)
+    let theme = load_cell(4)
+    let sum = calc_checksum(bright, theme)
+    let w0 = port_store(64, 12605)
+    let w1 = port_store(65, bright)
+    let w2 = port_store(66, theme)
+    let w3 = port_store(67, sum)
+    let commit = port_observe(1, sum)
+    if commit != 0 { return -4 }
+    let st = port_store(5, 3)
+    let d = mark_dirty(3)
+    return 0
+}
+
+fn app_init(now int) int {
+    if now < 0 { return -4 }
+    if now > 65535 { return -4 }
+    let r0 = port_store(0, now)
+    let r1 = port_store(1, 0)
+    let r6 = port_store(6, 0)
+    let r8 = port_store(8, 0)
+    let r9 = port_store(9, 0)
+    let r10 = port_store(10, 0)
+    let r11 = port_store(11, 0)
+    let r12 = port_store(12, 0)
+    let r13 = port_store(13, 0)
+    let r14 = port_store(14, 0)
+    let loaded = app_load_settings()
+    let bl = port_store(2, load_cell(3))
+    let dm = mark_all_dirty()
+    return loaded
+}
+
+fn app_enqueue(evt int, arg int) int {
+    if evt < 1 { return -4 }
+    if evt > 7 { return -4 }
+    let depth = load_cell(12)
+    if depth >= 8 {
+        let dr = port_store(14, load_cell(14) + 1)
+        return -1
+    }
+    let idx = wrap8(load_cell(13) + depth)
+    let p1 = port_store(16 + idx, evt)
+    let p2 = port_store(24 + idx, arg)
+    let p3 = port_store(12, depth + 1)
+    return 0
+}
+
+fn wake_from_sleep() int {
+    let a = port_store(8, 0)
+    let b = port_store(1, 1)
+    let c = port_store(2, load_cell(3))
+    let d = port_store(6, load_cell(6) + 1)
+    let m0 = mark_dirty(0)
+    let m3 = mark_dirty(3)
+    let m4 = mark_dirty(4)
+    return 1
+}
+
+fn handle_event(evt int, arg int) int {
+    let screen = load_cell(1)
+    if evt == 1 {
+        if screen == 0 {
+            let s = port_store(1, 1)
+            let m = mark_all_dirty()
+        }
+        return 1
+    }
+    if evt == 2 {
+        if screen == 1 {
+            let b = clamp_bright(load_cell(3) + 10)
+            let s1 = port_store(3, b)
+            let s2 = port_store(2, b)
+            let m1 = mark_dirty(1)
+            let m4 = mark_dirty(4)
+        }
+        return 2
+    }
+    if evt == 3 {
+        if screen == 1 {
+            let b = clamp_bright(load_cell(3) - 10)
+            let s1 = port_store(3, b)
+            let s2 = port_store(2, b)
+            let m1 = mark_dirty(1)
+            let m4 = mark_dirty(4)
+        }
+        return 3
+    }
+    if evt == 4 {
+        if screen == 1 {
+            let next_theme = 1 - load_cell(4)
+            let s = port_store(4, next_theme)
+            let m = mark_dirty(2)
+        }
+        return 4
+    }
+    if evt == 5 {
+        if screen == 1 {
+            let rc = app_save_settings()
+            if rc != 0 { return rc }
+        }
+        return 5
+    }
+    if evt == 6 {
+        if screen == 1 {
+            let dur = clamp_sleep(arg)
+            let dl = wrap16(load_cell(0) + dur)
+            let s1 = port_store(1, 2)
+            let s2 = port_store(2, 0)
+            let s3 = port_store(8, 1)
+            let s4 = port_store(9, dl)
+            let m0 = mark_dirty(0)
+            let m4 = mark_dirty(4)
+        }
+        return 6
+    }
+    if evt == 7 {
+        if load_cell(8) == 1 {
+            let clk = port_store(0, load_cell(9))
+            let w = wake_from_sleep()
+        }
+        return 7
+    }
+    return -4
+}
+
+fn app_step() int {
+    let depth = load_cell(12)
+    if depth <= 0 { return 0 }
+    let head = load_cell(13)
+    let evt = load_cell(16 + head)
+    let arg = load_cell(24 + head)
+    let u1 = port_store(13, wrap8(head + 1))
+    let u2 = port_store(12, depth - 1)
+    let u3 = port_store(10, evt)
+    let u4 = port_store(11, load_cell(11) + 1)
+    return handle_event(evt, arg)
+}
+
+fn app_tick() int {
+    let now = port_store(0, wrap16(load_cell(0) + 1))
+    if load_cell(8) == 1 {
+        if now == load_cell(9) {
+            let w = wake_from_sleep()
+        }
+    }
+    return now
+}
+
+fn app_next_deadline() int {
+    if load_cell(8) == 0 { return -1 }
+    return wrap16(load_cell(9) - load_cell(0))
+}
+
+fn app_take_dirty() int {
+    let d0 = load_cell(32)
+    let d1 = load_cell(33)
+    let d2 = load_cell(34)
+    let d3 = load_cell(35)
+    let d4 = load_cell(36)
+    let c0 = port_store(32, 0)
+    let c1 = port_store(33, 0)
+    let c2 = port_store(34, 0)
+    let c3 = port_store(35, 0)
+    let c4 = port_store(36, 0)
+    return d0 + d1 * 2 + d2 * 4 + d3 * 8 + d4 * 16
+}
+
+fn app_screen() int { return load_cell(1) }
+fn app_backlight() int { return load_cell(2) }
+fn app_brightness() int { return load_cell(3) }
+fn app_theme() int { return load_cell(4) }
+fn app_settings_status() int { return load_cell(5) }
+fn app_wake_count() int { return load_cell(6) }
+fn app_queue_depth() int { return load_cell(12) }
+fn app_queue_drops() int { return load_cell(14) }
+fn app_processed() int { return load_cell(11) }

@@ -37,7 +37,17 @@ python3 -B scripts/verify_rv32.py "$OUT_RV" r02 --icount-shift 4
 - 覆盖 22 项检查：`B-{p4,c6,c3}-config`（三目标单核 FreeRTOS 基线与合并镜像，含 P4 的 `0x2000` bootloader 偏移与 16 MiB Flash）、`L-{p4,c6,c3}-closure` 与 `N-*-archive` / `N-*-abi`（RV32 `ilp32` 软浮点闭环审计，拒绝硬浮点 `ilp32f` 与归档注入的 `vTaskStartScheduler`）、`Q-base-c3` / `Q-own-c3` / `Q-batch-c3` / `Q-wrap-c3`（`qemu-system-riscv32` 冷启、TG0/T0 抢占、同步让出、130 周期分批追赶与 54 位计数器回绕）以及 7 项运行时负控（`N-irq-c3`、`N-yield-c3`、`N-soft-frame-c3`、`N-frame-c3`、`N-loss-c3`、`N-double-c3`、`N-stale-c3`）。
 - 移植层位于 [port/riscv32/](port/riscv32/)：`soc.h` 按芯片分别对接 C3 INTC、C6 PLIC 与 P4 CLIC 阈值屏蔽；`entry.S` 使用 144 B RV32 上下文帧与 `mret` 统一切换；`boot_{p4,c6,c3}.ld` 避开各芯片 ROM 共享缓冲区并将 `os126_elf_hash` 置于镜像偏移 `0x20`。
 
-### 2. ESP32-S3（Xtensa 保留回归）
+### 2. Tab5 同源 Auto 应用与 LVGL v9.2.2 宿主仿真（M-03 / M-04 仿真段）
+
+使用官方 LVGL v9.2.2（`LV_USE_OS = LV_OS_NONE`，零 FreeRTOS 依赖），在 Linux 1280×720 RGB565 软件帧缓冲上用真实 LVGL 指针点击、虚拟时钟、固定记录持久化文件与 100 次 Light-sleep/RTC 唤醒循环验证 [app_shell.at](../core/app_shell.at) 与可移植适配器 [tab5_ui.c](ui/tab5_ui.c)，并同步用 `riscv32-esp-elf-gcc -mabi=ilp32 -ffreestanding` 交叉编译检查 ESP32-P4 与 ESP32-C6 目标对象（无宿主/FreeRTOS 符号泄漏）：
+
+```bash
+OUT_UI="$A/ui/verified"
+bash scripts/prepare_ui.sh "$OUT_UI"
+python3 -B scripts/verify_ui.py "$OUT_UI" r01
+```
+
+### 3. ESP32-S3（Xtensa 保留回归）
 
 ```bash
 OUT="$A/rebuild-01"

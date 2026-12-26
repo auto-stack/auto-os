@@ -10,8 +10,8 @@
 |---|---|---|---|---|
 | [M-01](#m-01) | 双架构 RTOS 核心、a2c 闭环与 QEMU 抢占（S3 24/24 + Tab5 P4/C6/C3 RV32 22/22） | `auto-os` | 独立基线 | [PLAN-126](../plans/126-esp32-rtos-phase1.md) T-01～04 QEMU 已绿，待真机收口 |
 | [M-02](#m-02) | M5Stack Tab5（ESP32-P4）USB-C 真机冷启、CLIC 抢占与 360 MHz 对齐 | `auto-os` | 依赖 M-01 + Tab5 实物接入 | 待真机执行（PLAN-126 T-01/T-04 真机段） |
-| [M-03](#m-03) | 内核服务扩展（多静态任务 / `next_deadline` 休眠 / 同源应用与设置）+ `a2c` 裸机去债（OS126-A2C） | `auto-os`、`auto-lang` | **可与 M-02 并行**，不依赖真机 | **推荐下一推进方向**（待立项 / 拆分实施） |
-| [M-04](#m-04) | LVGL v9 接入：Linux 软件帧缓冲闭环仿真 → Tab5 720P MIPI-DSI + PPA + 触控 + Light-sleep | `auto-os` | 仿真段依赖 M-03；真机段依赖 M-02 + M-03 | 规划中（PLAN-126 T-03/T-05/T-06 收口） |
+| [M-03](#m-03) | 内核服务扩展（多静态任务 / `next_deadline` 休眠 / 同源应用与设置）+ `a2c` 裸机去债（OS126-A2C） | `auto-os`、`auto-lang` | **可与 M-02 并行**，不依赖真机 | **进行中**：`core/app_shell.at` 同源状态机/8 槽 FIFO/`app_next_deadline`/固定记录设置已完成；`OS126-A2C` 语言侧去债待办 |
+| [M-04](#m-04) | LVGL v9 接入：Linux 软件帧缓冲闭环仿真 → Tab5 720P MIPI-DSI + PPA + 触控 + Light-sleep | `auto-os` | 仿真段依赖 M-03；真机段依赖 M-02 + M-03 | **仿真段已绿**：LVGL v9.2.2 1280×720 触控/持久化/100 次休眠唤醒 + P4/C6 交叉编译已通过；待 Tab5 真机 MIPI-DSI 接入 |
 | [M-05](#m-05) | `a2lvgl` 编译器后端（AURA → 静态 LVGL C 树 + dirty bitmask + 事件队列桥接） | `auto-ui`、`auto-lang` | 依赖 M-03 的 `a2c` 合同；**可与 M-04 并行起步** | 候选（待立项） |
 | [M-06](#m-06) | Tab5 双芯片协作（P4 + C6 SDIO 无线）、小桌面外壳与按需极简自研渲染器评估 | `auto-os`、`auto-ui` | 依赖 M-04、M-05 | 候选 |
 
