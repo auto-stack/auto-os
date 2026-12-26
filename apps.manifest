@@ -471,6 +471,18 @@
           }
         }
       }
+    },
+    {
+      "id": "auto-tools",
+      "repo": "../auto-tools",
+      "kind": "repo",
+      "launch": "ace",
+      "ports": [
+        17858,
+        17859
+      ],
+      "status": "active",
+      "added": "2026-12-26"
     }
   ]
 }
