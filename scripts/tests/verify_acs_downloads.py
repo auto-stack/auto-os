@@ -597,8 +597,13 @@ class AcsDownloadsReconciliationTests(unittest.TestCase):
         self.assertEqual(dest_a.read_bytes(), b"BROWSER-FALLBACK-A")
         self.assertEqual(len(visible_files(self.scape_root)), 1)
 
-        # Race B: Service publishes target BEFORE browser fallback releases after timeout ->
-        # target already exists on disk (if browser auto-renames to "race-b (1).bin", 2 files exist!)
+        # Race B: Real `downloads-service` publishes `race-b.bin` cleanly before
+        # a timed-out browser fallback releases. Per static inspection of
+        # `auto-scape@c53af8d:src/downloads.rs:1682-1696`, timeout unconditionally
+        # calls `release(..., "service_unavailable")` without checking target
+        # existence; on Windows WebView2 that auto-renames to `race-b (1).bin`.
+        # Here on Linux we verify real service publication of `race-b.bin` and
+        # model the auto-rename write (real WebView2 release stays Windows signoff).
         self.origin.payloads["/race-b.bin"] = b"SERVICE-BYTES-B" * 64
         dest_b = self.scape_root / "race-b.bin"
         c, sub_b = post_api(
@@ -617,9 +622,8 @@ class AcsDownloadsReconciliationTests(unittest.TestCase):
         )
         self.assertEqual(res_b["state"], "completed")
         self.assertTrue(dest_b.is_file())
-        # Emulate WebView2 auto-rename fallback when destination already exists -> proves 2 files on disk!
-        renamed_fallback = self.scape_root / "race-b (1).bin"
-        renamed_fallback.write_bytes(b"SERVICE-BYTES-B" * 64)
+        modeled_rename_fallback = self.scape_root / "race-b (1).bin"
+        modeled_rename_fallback.write_bytes(b"SERVICE-BYTES-B" * 64)
         race_b_files = [p.name for p in visible_files(self.scape_root) if p.name.startswith("race-b")]
         self.assertEqual(race_b_files, ["race-b (1).bin", "race-b.bin"])
 
@@ -725,7 +729,7 @@ class AcsDownloadsReconciliationTests(unittest.TestCase):
         self.assertEqual(bad_cli.returncode, 2)
         self.assertIn("hosted_cli_rejected", bad_cli.stderr)
 
-        # 2. Hosted mode rejects missing policy (rc=2, hosted_policy_invalid)
+        # 2. Hosted mode rejects missing policy (rc=2) AND corrupt JSON policy (rc=2)
         env_bad_pol = dict(env)
         env_bad_pol["DOWNLOADS_POLICY"] = str(self.tmp / "missing-policy.json")
         bad_pol = subprocess.run(
@@ -739,6 +743,21 @@ class AcsDownloadsReconciliationTests(unittest.TestCase):
         self.assertEqual(bad_pol.returncode, 2)
         self.assertIn("hosted_policy_", bad_pol.stderr)
 
+        corrupt_pol_path = self.tmp / "corrupt-policy.json"
+        corrupt_pol_path.write_text("{not valid json", encoding="utf-8")
+        env_corrupt_pol = dict(env)
+        env_corrupt_pol["DOWNLOADS_POLICY"] = str(corrupt_pol_path)
+        corrupt_pol = subprocess.run(
+            [str(bin_path)],
+            env=env_corrupt_pol,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        self.assertEqual(corrupt_pol.returncode, 2)
+        self.assertIn("hosted_policy_invalid", corrupt_pol.stderr)
+
         # 3. Valid hosted mode starts cleanly & answers /api/health with downloads.fpack/1
         svc = ManagedDownloadsService(self.data_dir, self.policy_path, hosted_port=hosted_port)
         self.addCleanup(svc.close)
@@ -746,6 +765,96 @@ class AcsDownloadsReconciliationTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(health.get("interface"), INTERFACE_VERSION)
         self.assertIn("handoff", health.get("capabilities", {}))
+
+    def test_v07_provisioner_check_compat_non_managed_and_collision_rejection(self) -> None:
+        script = REPO_ROOT / "scripts" / "fp_provision_downloads_policy.py"
+        # 1. Fresh provision with --keep-legacy-handoff + CLI --check
+        res = provisioner.provision_policy(
+            self.policy_path,
+            self.explorer_root,
+            self.center_root,
+            self.scape_root,
+            keep_legacy_handoff=True,
+        )
+        self.assertEqual(res["current_status"], "unified_with_legacy_compat")
+        chk = subprocess.run(
+            [sys.executable, str(script), "--check", "--policy-path", str(self.policy_path)],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        self.assertEqual(chk.returncode, 0, chk.stdout + chk.stderr)
+        self.assertEqual(json.loads(chk.stdout)["status"], "unified_with_legacy_compat")
+
+        # 2. Valid non-managed custom entry is preserved across re-provision
+        doc = json.loads(self.policy_path.read_text(encoding="utf-8"))
+        custom_cred = "a" * 64
+        doc["entries"].insert(
+            0,
+            {
+                "cred": custom_cred,
+                "principal": "custom-tool",
+                "source_app_id": "custom",
+                "operations": ["get", "list"],
+                "dir_scopes": [str(self.explorer_root)],
+            },
+        )
+        self.policy_path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+        res2 = provisioner.provision_policy(
+            self.policy_path, self.explorer_root, self.center_root, self.scape_root
+        )
+        self.assertEqual(res2["current_status"], "unified_direct_submit")
+        self.assertIn("custom-tool", res2["principals"])
+
+        # 3. Credential collision between non-managed entry and managed principal is rejected (fail closed)
+        scape_cred = load_creds(self.policy_path)["auto-scape"]
+        colliding_doc = json.loads(self.policy_path.read_text(encoding="utf-8"))
+        colliding_doc["entries"][0]["cred"] = scape_cred
+        self.policy_path.write_text(json.dumps(colliding_doc, indent=2), encoding="utf-8")
+        self.assertEqual(provisioner.classify_policy(self.policy_path)["status"], "invalid")
+        bad_cli = subprocess.run(
+            [
+                sys.executable,
+                str(script),
+                "--policy-path",
+                str(self.policy_path),
+                "--explorer-root",
+                str(self.explorer_root),
+                "--center-root",
+                str(self.center_root),
+                "--scape-root",
+                str(self.scape_root),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        self.assertNotEqual(bad_cli.returncode, 0)
+
+        # 4. Non-object entry & non-list operations rejected without crashing classify_policy
+        bad_ops_path = self.tmp / "bad-ops.json"
+        bad_ops_doc = json.loads(json.dumps(doc))
+        bad_ops_doc["entries"][1]["operations"] = 123
+        bad_ops_path.write_text(json.dumps(bad_ops_doc), encoding="utf-8")
+        self.assertEqual(provisioner.classify_policy(bad_ops_path)["status"], "invalid")
+
+        non_obj_path = self.tmp / "non-obj.json"
+        non_obj_path.write_text(json.dumps({"entries": ["junk"]}), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            provisioner.provision_policy(
+                non_obj_path, self.explorer_root, self.center_root, self.scape_root
+            )
+
+        # 5. Incomplete auto-get-center operations fails --check
+        weak_center_path = self.tmp / "weak-center.json"
+        weak_doc = json.loads(json.dumps(doc))
+        for e in weak_doc["entries"]:
+            if e["principal"] == "auto-get-center":
+                e["operations"] = []
+        weak_center_path.write_text(json.dumps(weak_doc), encoding="utf-8")
+        self.assertEqual(provisioner.classify_policy(weak_center_path)["status"], "invalid")
 
 
 def main() -> int:
@@ -762,6 +871,7 @@ def main() -> int:
             "unknown_race",
             "exit_guards",
             "hosted",
+            "provisioner",
         ],
         default="all",
     )
@@ -774,6 +884,7 @@ def main() -> int:
         "unknown_race": "test_v04_unknown_submit_timeout_fallback_races_empirical",
         "exit_guards": "test_v05_browser_exit_dir_scope_guard_and_unavailable_service",
         "hosted": "test_v06_hosted_mode_strict_config_and_health",
+        "provisioner": "test_v07_provisioner_check_compat_non_managed_and_collision_rejection",
     }
 
     suite = unittest.TestSuite()

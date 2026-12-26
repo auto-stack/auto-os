@@ -68,11 +68,11 @@
 
 ## ACS-DOWNLOADS-UNKNOWN-FALLBACK-DUP · 提交结果未知超时回退时服务先落盘可致浏览器改名双份文件（open）
 
-- **归属** `auto-scape` 产品下载客户端（`src/downloads.rs:1680-1700`），由 AutoOS [PLAN-130](130-acs-downloads-reconciliation.md)（ACS-01 · V-04）实测发现。
-- **复现** 在 `verify_acs_downloads.py --case unknown_race` 对真实 `downloads-service`（`auto-get 0b49579`）复现两种 `submit_unknown`（请求已被服务提交但回复丢失且 60s 内重试均未获回执）竞态：
-  - 竞态 A（浏览器回退先写 `target`）：服务遵守 no-clobber 以 `destination_exists` 失败，磁盘仅 1 份文件无静默覆盖；
-  - 竞态 B（服务先完成 `target` 后浏览器超时放行 `deferral.Complete()`）：目标文件已存在，WebView2 默认回退会自动改名落盘第二份文件（如 `race-b (1).bin`），形成 2 份同内容落盘文件。
-- **关闭条件** `auto-scape` 在 `submit_unknown` 超过 `RESOLVE_LIMIT_MS` 放行浏览器回退前，先核对目标文件是否已由服务落盘（或最终探测服务 `/api/list` / 目标文件存在性）；若已落盘则取消浏览器传输而非放行自动改名，补真实 `autoscape_downloads_view` 回归用例并更新组合 pin。
+- **归属** `auto-scape` 产品下载客户端（`auto-scape@c53af8d:src/downloads.rs:1682-1696`），由 AutoOS [PLAN-130](130-acs-downloads-reconciliation.md)（ACS-01 · V-04）结合真实服务实测与源码核查发现。
+- **复现与平台边界** 在 Spark Linux ARM64 上运行 `verify_acs_downloads.py --case unknown_race` 对真实 `downloads-service`（`auto-get 0b49579`）核查两种 `submit_unknown` 竞态：
+  - 竞态 A（浏览器回退先写 `target`）：**Spark 真实服务实测**确认服务遵守 no-clobber 以 `destination_exists` 失败，磁盘仅 1 份文件无静默覆盖；
+  - 竞态 B（服务先完成 `target` 后浏览器超时放行）：**Spark 真实服务实测**确认 `downloads-service` 已落盘 `race-b.bin`；**静态核查 `auto-scape@c53af8d:src/downloads.rs:1682-1696`** 确认 `resolve_deadline` 到期后无条件调用 `release(state, candidate, "service_unavailable")` 而不先检查目标文件是否存在，脚本在 Linux 以模拟改名写入展示该风险（真实 Windows WebView2 `deferral.Complete()` 自动改名 `race-b (1).bin` 实机复现归 Windows 目标主机签收边界）。
+- **关闭条件** `auto-scape` 在 `submit_unknown` 超过 `RESOLVE_LIMIT_MS` 放行浏览器回退前，先核对目标文件是否已由服务落盘（或最终探测服务 `/api/list` / 目标文件存在性）；若已落盘则取消浏览器传输而非放行自动改名，补 Windows 真实 `autoscape_downloads_view` 回归用例并更新组合 pin。
 
 ## OS-062 r3 范围更新（2026-12-13）
 

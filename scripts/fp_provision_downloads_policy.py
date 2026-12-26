@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Cross-platform AutoGet downloads.fpack/1 policy provisioner & upgrader.
+"""POSIX/cross-platform AutoGet downloads.fpack/1 policy provisioner & upgrader.
 
-Parity with `scripts/fp_provision_downloads_policy.ps1`:
+Parity with `scripts/fp_provision_downloads_policy.ps1` (which handles native
+Windows FileShare locking):
 - Provisions/upgrades three managed principals (`auto-get-center`,
   `auto-explorer`, `auto-scape`) in `fp-policy.json`.
 - Preserves existing valid 64-hex credentials across re-runs and legacy-to-
-  unified upgrades (zero credential churn).
-- Rejects malformed, duplicate, or colliding credentials.
-- Uses an exclusive lock file and atomic temp-write + replace.
+  unified upgrades (zero credential churn), and preserves valid non-managed
+  entries while rejecting malformed entries or credential collisions/shadowing.
+- Uses an exclusive POSIX `fcntl.flock` lock file and atomic temp-write +
+  `0o600` + `os.replace`, failing closed if post-write audit is not valid.
 - Provides `--check` audit mode to classify an existing policy as
-  `unified_direct_submit`, `legacy_handoff_only`, `missing`, or `invalid`.
+  `unified_direct_submit`, `unified_with_legacy_compat`, `legacy_handoff_only`,
+  `missing`, or `invalid`.
 """
 
 from __future__ import annotations
@@ -25,11 +28,21 @@ import tempfile
 
 try:
     import fcntl
-except ImportError:  # pragma: no cover - Windows fallback
+except ImportError:  # pragma: no cover - Windows should use fp_provision_downloads_policy.ps1
     fcntl = None
 
 CRED_RE = re.compile(r"^[0-9a-f]{64}$")
 OWNER_OPS = ["submit", "get", "list", "pause", "resume", "cancel", "retry"]
+CENTER_GLOBAL_OPS = [
+    "get",
+    "list",
+    "sources",
+    "pause",
+    "resume",
+    "cancel",
+    "retry",
+    "receipt",
+]
 LEGACY_HANDOFF_OPS = [
     "handoff_prepare",
     "handoff_confirm",
@@ -51,9 +64,17 @@ def default_paths() -> tuple[Path, Path, Path, Path]:
     return policy, downloads, downloads / "AutoGet", downloads / "AutoScape"
 
 
+def _as_str_list(val: object) -> list[str] | None:
+    if not isinstance(val, list):
+        return None
+    if not all(isinstance(x, str) and x for x in val):
+        return None
+    return val
+
+
 def classify_policy(policy_path: Path) -> dict:
     if not policy_path.is_file():
-        return {"status": "missing", "policy_path": str(policy_path), "principals": {}}
+        return {"status": "missing", "policy_path": str(policy_path), "principals": []}
     try:
         raw = json.loads(policy_path.read_text(encoding="utf-8"))
     except Exception as exc:
@@ -61,7 +82,7 @@ def classify_policy(policy_path: Path) -> dict:
             "status": "invalid",
             "reason": f"json_parse_error: {exc}",
             "policy_path": str(policy_path),
-            "principals": {},
+            "principals": [],
         }
     entries = raw.get("entries") if isinstance(raw, dict) else None
     if not isinstance(entries, list):
@@ -69,35 +90,71 @@ def classify_policy(policy_path: Path) -> dict:
             "status": "invalid",
             "reason": "missing_entries_array",
             "policy_path": str(policy_path),
-            "principals": {},
+            "principals": [],
         }
 
     by_principal: dict[str, dict] = {}
     creds_seen: set[str] = set()
     for entry in entries:
         if not isinstance(entry, dict):
-            return {"status": "invalid", "reason": "non_object_entry", "policy_path": str(policy_path)}
+            return {
+                "status": "invalid",
+                "reason": "non_object_entry",
+                "policy_path": str(policy_path),
+                "principals": [],
+            }
         principal = entry.get("principal")
         cred = entry.get("cred")
         if not isinstance(principal, str) or not principal:
-            return {"status": "invalid", "reason": "missing_principal", "policy_path": str(policy_path)}
+            return {
+                "status": "invalid",
+                "reason": "missing_principal",
+                "policy_path": str(policy_path),
+                "principals": [],
+            }
         if principal in by_principal:
             return {
                 "status": "invalid",
                 "reason": f"duplicate_principal:{principal}",
                 "policy_path": str(policy_path),
+                "principals": [],
             }
         if not isinstance(cred, str) or not CRED_RE.match(cred):
             return {
                 "status": "invalid",
                 "reason": f"invalid_cred:{principal}",
                 "policy_path": str(policy_path),
+                "principals": [],
             }
         if cred in creds_seen:
             return {
                 "status": "invalid",
                 "reason": "duplicate_credential",
                 "policy_path": str(policy_path),
+                "principals": [],
+            }
+        ops = _as_str_list(entry.get("operations"))
+        if ops is None:
+            return {
+                "status": "invalid",
+                "reason": f"invalid_operations:{principal}",
+                "policy_path": str(policy_path),
+                "principals": [],
+            }
+        if "global_operations" in entry and _as_str_list(entry.get("global_operations")) is None:
+            return {
+                "status": "invalid",
+                "reason": f"invalid_global_operations:{principal}",
+                "policy_path": str(policy_path),
+                "principals": [],
+            }
+        scopes = _as_str_list(entry.get("dir_scopes"))
+        if scopes is None:
+            return {
+                "status": "invalid",
+                "reason": f"invalid_dir_scopes:{principal}",
+                "policy_path": str(policy_path),
+                "principals": [],
             }
         creds_seen.add(cred)
         by_principal[principal] = entry
@@ -111,7 +168,42 @@ def classify_policy(policy_path: Path) -> dict:
             "principals": sorted(by_principal.keys()),
         }
 
-    scape_ops = set(by_principal["auto-scape"].get("operations") or [])
+    # Verify auto-get-center & auto-explorer required operations and non-empty dir_scopes
+    center = by_principal["auto-get-center"]
+    explorer = by_principal["auto-explorer"]
+    scape = by_principal["auto-scape"]
+
+    center_ops = set(center["operations"])
+    center_global = set(center.get("global_operations") or [])
+    explorer_ops = set(explorer["operations"])
+    scape_ops = set(scape["operations"])
+
+    if not set(OWNER_OPS + ["sources", "receipt"]).issubset(center_ops) or not set(
+        CENTER_GLOBAL_OPS
+    ).issubset(center_global) or not center["dir_scopes"]:
+        return {
+            "status": "invalid",
+            "reason": "incomplete_center_permissions_or_scopes",
+            "policy_path": str(policy_path),
+            "principals": sorted(by_principal.keys()),
+        }
+
+    if not set(OWNER_OPS).issubset(explorer_ops) or not explorer["dir_scopes"]:
+        return {
+            "status": "invalid",
+            "reason": "incomplete_explorer_permissions_or_scopes",
+            "policy_path": str(policy_path),
+            "principals": sorted(by_principal.keys()),
+        }
+
+    if not scape["dir_scopes"]:
+        return {
+            "status": "invalid",
+            "reason": "missing_scape_dir_scopes",
+            "policy_path": str(policy_path),
+            "principals": sorted(by_principal.keys()),
+        }
+
     required_unified = set(OWNER_OPS + ["receipt"])
     has_legacy = bool(scape_ops.intersection(LEGACY_HANDOFF_OPS))
     if required_unified.issubset(scape_ops):
@@ -119,7 +211,13 @@ def classify_policy(policy_path: Path) -> dict:
     elif has_legacy and "submit" not in scape_ops:
         mode = "legacy_handoff_only"
     else:
-        mode = "invalid"
+        return {
+            "status": "invalid",
+            "reason": "incomplete_scape_permissions",
+            "policy_path": str(policy_path),
+            "auto_scape_operations": sorted(scape_ops),
+            "principals": sorted(by_principal.keys()),
+        }
 
     return {
         "status": mode,
@@ -129,16 +227,60 @@ def classify_policy(policy_path: Path) -> dict:
     }
 
 
-def _extract_existing_cred(existing: list[dict], principal: str) -> str:
-    matches = [e for e in existing if isinstance(e, dict) and e.get("principal") == principal]
-    if len(matches) > 1:
-        raise ValueError(f"Duplicate stored credential entries for {principal}")
-    if len(matches) == 1:
-        cred = matches[0].get("cred")
+def _validate_and_partition_existing(
+    existing: list,
+) -> tuple[dict[str, str], list[dict], set[str]]:
+    """Validates every entry in existing `entries` (fail closed on malformed or
+    colliding entries) and separates managed principals from preserved custom entries."""
+    managed_creds: dict[str, str] = {}
+    preserved_other: list[dict] = []
+    seen_principals: set[str] = set()
+    seen_creds: set[str] = set()
+
+    for idx, entry in enumerate(existing):
+        if not isinstance(entry, dict):
+            raise ValueError(f"Invalid non-object policy entry at index {idx}.")
+        principal = entry.get("principal")
+        cred = entry.get("cred")
+        if not isinstance(principal, str) or not principal:
+            raise ValueError(f"Missing or invalid principal at index {idx}.")
+        if principal in seen_principals:
+            raise ValueError(f"Duplicate policy entry for principal '{principal}'.")
         if not isinstance(cred, str) or not CRED_RE.match(cred):
-            raise ValueError(f"Invalid stored credential for {principal}")
-        return cred
-    return secrets.token_hex(32)
+            raise ValueError(f"Invalid stored credential for principal '{principal}'.")
+        if cred in seen_creds:
+            raise ValueError(
+                f"Credential collision detected for principal '{principal}'."
+            )
+        seen_principals.add(principal)
+        seen_creds.add(cred)
+
+        if principal in MANAGED_PRINCIPALS:
+            managed_creds[principal] = cred
+        else:
+            if _as_str_list(entry.get("operations")) is None:
+                raise ValueError(
+                    f"Invalid operations list for non-managed principal '{principal}'."
+                )
+            if "global_operations" in entry and _as_str_list(entry.get("global_operations")) is None:
+                raise ValueError(
+                    f"Invalid global_operations list for non-managed principal '{principal}'."
+                )
+            if _as_str_list(entry.get("dir_scopes")) is None:
+                raise ValueError(
+                    f"Invalid dir_scopes list for non-managed principal '{principal}'."
+                )
+            preserved_other.append(entry)
+
+    return managed_creds, preserved_other, seen_creds
+
+
+def _mint_unique_cred(used_creds: set[str]) -> str:
+    while True:
+        cand = secrets.token_hex(32)
+        if cand not in used_creds:
+            used_creds.add(cand)
+            return cand
 
 
 def provision_policy(
@@ -162,7 +304,7 @@ def provision_policy(
         if fcntl is not None:
             fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
 
-        existing: list[dict] = []
+        existing: list = []
         prior_status = "missing"
         if policy_path.is_file():
             prior_status = classify_policy(policy_path)["status"]
@@ -171,18 +313,11 @@ def provision_policy(
                 raise ValueError("Invalid downloads policy entries.")
             existing = raw["entries"]
 
-        center_cred = _extract_existing_cred(existing, "auto-get-center")
-        explorer_cred = _extract_existing_cred(existing, "auto-explorer")
-        scape_cred = _extract_existing_cred(existing, "auto-scape")
+        managed_creds, preserved_other, used_creds = _validate_and_partition_existing(existing)
 
-        if len({center_cred, explorer_cred, scape_cred}) != 3:
-            raise ValueError("Download credentials must be distinct.")
-
-        preserved_other = [
-            e
-            for e in existing
-            if isinstance(e, dict) and e.get("principal") not in MANAGED_PRINCIPALS
-        ]
+        center_cred = managed_creds.get("auto-get-center") or _mint_unique_cred(used_creds)
+        explorer_cred = managed_creds.get("auto-explorer") or _mint_unique_cred(used_creds)
+        scape_cred = managed_creds.get("auto-scape") or _mint_unique_cred(used_creds)
 
         scape_ops = list(OWNER_OPS) + ["receipt"]
         if keep_legacy_handoff:
@@ -194,16 +329,7 @@ def provision_policy(
                 "principal": "auto-get-center",
                 "source_app_id": "auto-get",
                 "operations": list(OWNER_OPS) + ["sources", "receipt"],
-                "global_operations": [
-                    "get",
-                    "list",
-                    "sources",
-                    "pause",
-                    "resume",
-                    "cancel",
-                    "retry",
-                    "receipt",
-                ],
+                "global_operations": list(CENTER_GLOBAL_OPS),
                 "dir_scopes": [str(center_root)],
             },
             {
@@ -222,6 +348,10 @@ def provision_policy(
             },
         ]
 
+        all_creds = [e["cred"] for e in entries]
+        if len(set(all_creds)) != len(entries):
+            raise ValueError("Download credentials must be globally distinct across all entries.")
+
         payload = json.dumps({"entries": entries}, indent=2, ensure_ascii=False) + "\n"
         fd, tmp_name = tempfile.mkstemp(
             prefix=".downloads-policy-", dir=str(policy_path.parent)
@@ -238,12 +368,17 @@ def provision_policy(
                 os.unlink(tmp_name)
 
         after = classify_policy(policy_path)
+        if after["status"] not in ("unified_direct_submit", "unified_with_legacy_compat"):
+            raise ValueError(
+                f"Post-write policy validation failed: {after.get('status')} ({after.get('reason')})"
+            )
+
         return {
             "ok": True,
             "prior_status": prior_status,
             "current_status": after["status"],
             "policy_path": str(policy_path),
-            "principals": list(MANAGED_PRINCIPALS),
+            "principals": after["principals"],
         }
     finally:
         if fcntl is not None:
@@ -277,13 +412,20 @@ def main() -> int:
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0 if res["status"] in ("unified_direct_submit", "unified_with_legacy_compat") else 2
 
-    res = provision_policy(
-        policy_path=args.policy_path,
-        explorer_root=args.explorer_root,
-        center_root=args.center_root,
-        scape_root=args.scape_root,
-        keep_legacy_handoff=args.keep_legacy_handoff,
-    )
+    try:
+        res = provision_policy(
+            policy_path=args.policy_path,
+            explorer_root=args.explorer_root,
+            center_root=args.center_root,
+            scape_root=args.scape_root,
+            keep_legacy_handoff=args.keep_legacy_handoff,
+        )
+    except Exception as exc:
+        print(
+            json.dumps({"ok": False, "error": str(exc)}, indent=2, ensure_ascii=False),
+            file=sys.stderr,
+        )
+        return 1
     print(json.dumps(res, indent=2, ensure_ascii=False))
     return 0
 

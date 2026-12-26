@@ -184,7 +184,7 @@ r10 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-
 
 | 路线项 · 状态 | 责任与前置 | 完成时应看到 |
 |---|---|---|
-| **ACS-01 下载对账** · **已归档**（[PLAN-130](../plans/130-acs-downloads-reconciliation.md)） | AutoOS 主责（[托管规格](../specs/communication/downloads-featurepack-hosting.md) / [升级脚本](../../scripts/fp_provision_downloads_policy.py) / [验真套件](../../scripts/tests/verify_acs_downloads.py)），固定组合 `auto-get 0b49579`、`auto-scape c53af8d`、`auto-explorer 62ed98b` | Spark Linux ARM64 已对真实 `downloads-service` 验过 V-01..V-06：浏览器直提与中心同 ID 接续、Explorer 跨主体拒绝、旧策略拒绝+兼容路由+凭据保留热升级、丢回复同 `request_id` 幂等（1 任务 1 文件）、浏览器退出续传与托管严检；`ACS-DOWNLOADS-CONTRACT` 已关闭，实测超时回退竞态单列 `ACS-DOWNLOADS-UNKNOWN-FALLBACK-DUP`；Windows WebView2/TCP 表实机保持目标主机边界 |
+| **ACS-01 下载对账** · **待归档复审**（[PLAN-130](../plans/130-acs-downloads-reconciliation.md)） | AutoOS 主责（[托管规格](../specs/communication/downloads-featurepack-hosting.md) / [升级脚本](../../scripts/fp_provision_downloads_policy.py) / [验真套件](../../scripts/tests/verify_acs_downloads.py)），固定组合 `auto-get 0b49579`、`auto-scape c53af8d`、`auto-explorer 62ed98b` | Spark Linux ARM64 已对真实 `downloads-service` 验过 V-01..V-07：浏览器直提与中心同 ID 接续、Explorer 跨主体拒绝、旧策略拒绝+兼容路由+凭据保留热升级、丢回复同 `request_id` 幂等（1 任务 1 文件）、浏览器退出续传、托管严检与策略签发防碰撞；`ACS-DOWNLOADS-CONTRACT` 已关闭，超时回退竞态（结合真实服务落盘与 `auto-scape` 源码核查）单列 `ACS-DOWNLOADS-UNKNOWN-FALLBACK-DUP`；Windows WebView2/TCP 表实机保持目标主机边界 |
 | **ACS-02 发现与多依赖** · 待立项 | AutoOS 与 AutoUI。以现有 Notes、工作项、下载为样本，先查当前启动链 | 从真实桌面分别冷启 Notes、Calendar、Reader，不能靠预先手工启动服务代替。每作用域一个活跃实例，缺可选项不拖垮主功能，错版本、错主体、旧实例明确拒绝。保留原单依赖应用 |
 | **ACS-03 设置复用** · 候选 | auto-os-config 与 AutoUI。先确认可共享字段和变更冲突语义 | 设置中心和一个应用内设置页读取同一模块，改动后两边刷新，冲突有提示，未授权字段不可读写。被配置产品离线时仍可维护允许的本地设置 |
 
