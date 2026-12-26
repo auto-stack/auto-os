@@ -64,6 +64,54 @@ class Assembly(unittest.TestCase):
             self.assertIn('invalid apps.manifest', invalid.stderr)
 
 
+def check_refocus_hold(interval, *, source, destination):
+    """One externally delimited physical hold including focus out + in.
+
+    Supply lines captured between the driver's *single* press and the drain
+    after its release, with no other keys. source=None denotes a shortcut.
+    Do not infer either boundary from the host's own key sequence numbers.
+    """
+    seq = None
+    lost = back = released = False
+    repeats = 0
+
+    def check(ok, reason):
+        if not ok:
+            raise AssertionError(f'physical hold: {reason}')
+
+    for line in interval:
+        marker = re.search(r'\[ux-(state|input)\]', line)
+        if not marker:
+            continue
+        item = json.loads(line[marker.end():])
+        if marker[1] == 'state':
+            if seq is not None and not item['active']:
+                lost = True
+            if lost and item['active']:
+                check(item['focus'] == destination, 'unexpected return focus')
+                back = True
+            continue
+        edge = item.get('phase')
+        check(not released, 'extra input after release')
+        if edge == 'down':
+            check(seq is None, 'second down without physical release')
+            seq = item['seq']
+            check(type(seq) is int and item['slot'] == source
+                  and item['route'] == ('app' if source is not None else 'shell'),
+                  'wrong initial owner')
+            continue
+        check(seq is not None and edge in ('repeat', 'up'), 'missing press or untracked input')
+        check(item['seq'] in (None, seq) and item['route'] == 'drop' and item['slot'] is None,
+              'continued hold was delivered or relabelled')
+        if edge == 'up':
+            check(back, 'premature release')
+            released = True
+        elif back:
+            repeats += 1
+    check(back and repeats and released, 'incomplete focus, repeat or release evidence')
+    return repeats
+
+
 def check_trace(lines, *, require_loops=0, require=(), require_inputs=()):
     """Check one AUTO_OS_UX_TRACE session (iterable of text lines).
 
@@ -232,15 +280,20 @@ def check_trace(lines, *, require_loops=0, require=(), require_inputs=()):
         mru = [int(wid) for wid in item['mru']]
         visible = {slot for slot, w in windows.items() if w['visible']}
         check(len(mru) == len(visible) and set(mru) == visible, 'stale MRU membership')
+        check(sum(bool(item.get(k)) for k in ('menu', 'picker', 'switcher')) <= 1,
+              'overlapping modal input owners')
         check(not item['switcher'] or (item['panel'] and mru), 'invalid switcher')
         for overlay in ('menu', 'picker'):
             check(not item.get(overlay) or item['panel'], f'{overlay} lost input ownership')
         if item.get('picker'):
             check(item['desktop'], 'picker did not expose the desktop')
             if state and not state.get('picker'):
-                picker_origin = (state['ws'], state['desktop'])
+                picker_origin = (state['ws'], state['desktop'], state['mru'])
         elif picker_origin is not None:
-            check((ws, item['desktop']) == picker_origin, 'picker restored the wrong desktop')
+            check((ws, item['desktop']) == picker_origin[:2], 'picker restored the wrong desktop')
+            prior_order = picker_origin[2]
+            if set(prior_order) == set(item['mru']):
+                check(prior_order == item['mru'], 'picker changed window order')
             counts['picker_exposed' if item['desktop'] else 'picker_return'] += 1
             picker_origin = None
         if activation is not None:
@@ -251,12 +304,9 @@ def check_trace(lines, *, require_loops=0, require=(), require_inputs=()):
             activation = None
         # Cancellation is permanent even if we return to the old window
         # before release. Slot + generation continuity is checked above.
-        if not item['active']:
-            held.clear()
-        else:
-            for key in held.values():
-                if key['slot'] != focus or key['ws'] != ws:
-                    key['cancelled'] = True
+        for key in held.values():
+            if not item['active'] or key['slot'] != focus or key['ws'] != ws:
+                key['cancelled'] = True
         owns_input = item['active'] and not item['panel'] and mru
         check(focus == (mru[0] if owns_input else None), 'focus differs from MRU or panel')
         # A raise promotes the selected window. It cannot reorder the others.
@@ -434,6 +484,52 @@ class HostTrace(unittest.TestCase):
             self.replay(a, text, inactive, a, self.key(None, 'up', slot=1))
         with self.assertRaisesRegex(AssertionError, 'incorrect key release'):
             self.replay(a, text, self.key(1, 'up', slot=1))
+
+    def test_physical_hold_crosses_focus_without_new_press(self):
+        a = self.desk()
+        b = self.desk(2, 2, (2,))
+        inactive = dict(self.desk(2, None, (2,)), active=False)
+        press = self.key(17, 'down', slot=1)
+        repeat = self.key(17, 'repeat', ws=2)
+        up = self.key(17, 'up', ws=2)
+        first = [press, b, repeat, inactive, b]
+        self.replay(a, *first, repeat, up)
+
+        def interval(records, source=1, destination=2):
+            lines = ('[ux-{}] '.format('state' if 'windows' in r else 'input') + json.dumps(r)
+                     for r in records)
+            return check_refocus_hold(lines, source=source, destination=destination)
+
+        self.assertEqual(interval([*first, repeat, up]), 1)
+        with self.assertRaisesRegex(AssertionError, 'incomplete'):
+            interval([*first, up])
+        with self.assertRaisesRegex(AssertionError, 'key changed owner'):
+            self.replay(a, press, dict(self.desk(focus=None), active=False), a,
+                        self.key(17, 'repeat', slot=1))
+        # The host can mint a perfectly well-formed new sequence for the
+        # *same* hold. Only the independent driver knows it never let go.
+        with self.assertRaisesRegex(AssertionError, 'second down'):
+            interval([*first, self.key(18, 'down', ws=2, slot=2), dict(up, seq=18)])
+        shortcut = dict(press, route='shell', slot=None)
+        shown = self.exposed()
+        chord = [shortcut, shown, dict(shown, active=False), shown]
+        self.assertEqual(interval([*chord, dict(repeat, ws=1), dict(up, ws=1)], None, None), 1)
+        with self.assertRaisesRegex(AssertionError, 'second down'):
+            interval([*chord, dict(shortcut, seq=18)], None, None)
+
+    def test_picker_must_not_commit_a_covered_switcher(self):
+        calc = self.desk(focus=2, mru=(2, 1), split=False)
+        notes = self.desk(mru=(1, 2), split=False)
+        preview = self.desk(focus=None, mru=(2, 1), split=False, panel=True)
+        picker = self.desk(focus=None, mru=(), split=False, panel=True)
+        picker.update(desktop=True, switcher=False, picker=True)
+        for w in picker['windows']:
+            w['visible'] = False
+        self.replay(calc, preview, picker, calc)
+        with self.assertRaisesRegex(AssertionError, 'overlapping'):
+            self.replay(calc, preview, dict(picker, switcher=True))
+        with self.assertRaisesRegex(AssertionError, 'changed window order'):
+            self.replay(calc, preview, picker, notes)
 
     def test_picker_restores_entry_mode(self):
         a, exposed = self.desk(), self.exposed()

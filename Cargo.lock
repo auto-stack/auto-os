@@ -1190,6 +1190,7 @@ dependencies = [
  "auto-ace-config",
  "auto-ape",
  "auto-api-contract",
+ "auto-atom",
  "auto-diagnostics",
  "auto-host-runtime",
  "auto-lang-ace-host",
