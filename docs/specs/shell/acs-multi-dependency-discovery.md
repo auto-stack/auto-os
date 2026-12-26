@@ -1,6 +1,6 @@
 # Shell 规范：ACS-02 多依赖服务发现与冷启动协调（`acs.discovery/1`）
 
-- **状态**：开发中（`PLAN-131`）
+- **状态**：已交付（`PLAN-131`，已归档）
 - **责任仓**：`auto-os`（桌面宿主协调器 `host/desktop/src/acs_discovery.rs` + 清单 `apps.manifest`）
 - **上游路线**：[ACS 系统能力建设路线 §4 ACS-02](../../roadmaps/autoos-capability-system.md#acs-01)
 - **前置依赖**：[下载服务 FeaturePack 托管契约](../communication/downloads-featurepack-hosting.md)、`auto-ui` 单依赖宿主后端（`auto-ui-tools/src/desktop_backends.rs`）

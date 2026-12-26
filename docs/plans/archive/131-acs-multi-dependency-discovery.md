@@ -1,6 +1,6 @@
 ---
 plan_id: PLAN-131
-status: execution_done          # drafting → executing → execution_done → reviewed → archived
+status: archived                # drafting → executing → execution_done → reviewed → archived
 feature_name: acs-multi-dependency-discovery
 author: [antigravity]
 created_at: 2026-12-26
@@ -17,7 +17,7 @@ affects:
   - host/desktop/src/main.rs
   - docs/specs/shell/acs-multi-dependency-discovery.md
   - scripts/tests/verify_acs_discovery_multidep.py
-current_step: 4
+current_step: 5
 total_steps: 5
 ---
 
@@ -25,7 +25,7 @@ total_steps: 5
 
 ## 变更摘要
 
-落实 [ACS 路线 §4 ACS-02](../roadmaps/autoos-capability-system.md#acs-01) 与现状启动链核查发现的缺口（`pac.at` / `app_registry` 此前仅支持单 `daemon:`，导致 `015-notes` 无法同时冷启 `013-todo`、`016-calendar` 未声明 `013-todo`、`018-book-reader` 无法同时声明 `015-notes` 与 `auto-lookup`，且 `verify_autotodo_assembly.py` 依赖手工预启 `work-items-service.exe` 与 Windows 硬编码路径）：
+落实 [ACS 路线 §4 ACS-02](../../roadmaps/autoos-capability-system.md#acs-01) 与现状启动链核查发现的缺口（`pac.at` / `app_registry` 此前仅支持单 `daemon:`，导致 `015-notes` 无法同时冷启 `013-todo`、`016-calendar` 未声明 `013-todo`、`018-book-reader` 无法同时声明 `015-notes` 与 `auto-lookup`，且 `verify_autotodo_assembly.py` 依赖手工预启 `work-items-service.exe` 与 Windows 硬编码路径）：
 
 1. **多依赖声明扩展与单依赖向后兼容（`apps.manifest` + `host/desktop/src/acs_discovery.rs`，`acs.discovery/1`）**：
    - 在 `apps.manifest` 中为三个样本应用新增向后兼容的可选 `daemon_deps` 数组（`auto-ui` `OsManifestApp` 宽容忽略未知字段，零回归）：
@@ -53,4 +53,4 @@ total_steps: 5
 - [x] **T-02**: 在 `apps.manifest` 为 `015-notes`、`016-calendar`、`018-book-reader` 补充向后兼容的 `daemon_deps` 声明，并在 `host/desktop/src/main.rs` 接线。
 - [x] **T-03**: 落盘规范 `docs/specs/shell/acs-multi-dependency-discovery.md` 与端到端验真脚本 `scripts/tests/verify_acs_discovery_multidep.py`（V-01..V-06）。
 - [x] **T-04**: 构建 `os-desktop` 并运行全量 Rust `acs` 单测、`verify_acs_discovery_multidep.py` 及全部既有 ACS 回归门禁（`verify_acs_discovery.py`、`verify_acs_release.py`、`verify_acs_clipboard.py`、`verify_acs_screenshot.py`、`verify_acs_syslog.py`）。
-- [ ] **T-05**: 独立只读 Review、修复全部发现、合并归档、更新 `docs/roadmaps/autoos-capability-system.md`、推送并清理工作树与临时产物。
+- [x] **T-05**: 独立只读 Review（Round 2 `pass`，`af18286`）、修复全部发现、合并归档、更新 `docs/roadmaps/autoos-capability-system.md`、推送并清理工作树与临时产物。
