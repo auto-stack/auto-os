@@ -6,7 +6,7 @@ r10 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-
 
 **首批 P0 重点为剪贴板、截图和系统日志。** 先让用户能框选截图、复制、粘贴到笔记，并在出错时直接查到原因。三项独立交付，再做[联合验收](../design/11-autoos-capability-system.md#acs-capture-log)。既有下载对账与多依赖验证可并行。文件选择、任务视图、通知和提醒列入第二批。
 
-**[AutoLens 路线](#acs-lens)已确定三层分工。** ACS-13 提供截图，ACS-21 从 AutoScape 抽取 Lens Cap，ACS-22 交付独立应用。先做 [AutoUI PLAN-293](../../../auto-ui/docs/plans/293-default-display-text-selection.md)，让普通显示文字默认可选、可全选、可复制。新增路线不改变下方 v0.6 已承诺范围。
+**[AutoLens 路线](#acs-lens)已确定三层分工。** ACS-13 提供截图，ACS-21 从 AutoScape 抽取 Lens Cap，ACS-22 交付独立应用。[AutoUI PLAN-293](../../../auto-ui/docs/plans/archive/293-default-display-text-selection.md)（ACS-20A，框架实现 `f23e505f` / 归档 `e4b0f97f`）已在 Spark Linux ARM64 完成普通显示文字默认可选、块内全选与复制并落盘规范。新增路线不改变下方 v0.6 已承诺范围。
 
 本页记录跨应用接入与优先级。产品仓的路线继续负责产品功能，AutoOS 的计划负责装配与联合验收。ACS 编号仅作路线引用，不占用 Plan 号。未明确决定的项目均为建议。
 
@@ -165,11 +165,11 @@ r10 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-
 
 ### AutoLens · 先让看得见的文字可以复制
 
-依据[设计 14](../design/14-autolens.md)。**ACS-20A 已在 AutoUI 立项，尚未实施。** [框架路线](../../../auto-ui/docs/design/autoui/display-text-selection-roadmap.md)维护默认选择与跨块取字的分工。本页负责系统组合验收。20B、21、22 待立项，发行版本未定。图像入口复用 ACS-13，普通复制不需要截图或 Lens。
+依据[设计 14](../design/14-autolens.md)。**ACS-20A 框架侧已在 AutoUI 归档（[PLAN-293](../../../auto-ui/docs/plans/archive/293-default-display-text-selection.md) · 9/9，Spark Linux ARM64 已验证；Windows AMD64 独立原生窗 / Aunix 纯 Wayland 实机粘贴与 AutoOS 组合联验待签收）。** [框架路线](../../../auto-ui/docs/design/autoui/display-text-selection-roadmap.md)维护默认选择与跨块取字的分工。本页负责系统组合验收。20B、21、22 待立项，发行版本未定。图像入口复用 ACS-13，普通复制不需要截图或 Lens。
 
 | 路线与顺序 | 主办仓、前置 | 最小可验收结果 |
 |---|---|---|
-| <a id="acs-20"></a>**ACS-20A 显示文字选择** | [AutoUI PLAN-293](../../../auto-ui/docs/plans/293-default-display-text-selection.md) · drafting。沿用 ACS-12 平台写入路径 | 先重放[已复现问题](../plans/DEBTS.md#acs-text-selection)。未标属性的 Label、Text、标题、说明、只读单元格和单段代码在 Vue 与原生端都可拖选、全选和复制。非原点、缩放、换文、中文与 emoji 正确，实际粘到另一应用 |
+| <a id="acs-20"></a>**ACS-20A 显示文字选择** | [AutoUI PLAN-293](../../../auto-ui/docs/plans/archive/293-default-display-text-selection.md) · **框架已归档 9/9**（`f23e505f` / [规范](../../../auto-ui/docs/specs/ui/text-selection.md) / [报告](../../../auto-ui/docs/reports/plan-293.md)）。沿用 ACS-12 平台写入路径 | Spark Linux ARM64 已验证非原点/滚动命中、换文失效、默认可选与显式 false、Chromium 147 实机互粘及 RQHost 剪贴板代理；Windows AMD64 / Aunix 纯 Wayland 实机粘贴与 AutoOS 组合联验待签收 |
 | **ACS-20B 复合表面与范围** | AutoUI 接 20A，AutoOS 负责共享桌面。Reader、终端、编辑器各自提供适配 | 跨节点按阅读顺序复制。表头、按钮、菜单、弹窗、通知和自绘文字有取字入口。正确处理编辑焦点、IME、受限字段、虚拟化和窗口切换。检查矩阵逐类签收 |
 | <a id="acs-21"></a>**ACS-21A 抽取 Lens Cap** | AutoScape 固定 044/048 行为与兼容样例，Lens 提供方抽纯解析。AutoOS 明确授权与发现 | 同一输入在旧工具和新接口得到可核对的结构与来源。浏览器改用共享实现，保留菜单和 MCP 调用。解析可离线、无 UI、无索引写入。旧 SVG 明示为派生卡片 |
 | **ACS-21B 跨应用文字交接** | 20A 与 21A 后接普通选区，20B 后扩大表面。AutoUI、Lens、AutoScape、Notes 联验 | AutoUI 和网页两个真实来源各只交付指定选区。空选区、对象过期、跨主体、撤权和隐私场景有负例。与 Notes 确认无附件来源合同，纯文字收存重开可核对 |

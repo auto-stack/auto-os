@@ -40,7 +40,7 @@
 
 ## ACS-TEXT-SELECTION · 原生选区命中、刷新与跨端复制范围（open）
 
-- **归属** [AutoUI PLAN-293](../../../auto-ui/docs/plans/293-default-display-text-selection.md) 修正选区、渲染和块内全选，AutoOS 复核装配。跨块选择由 ACS-20B 接续，分项关闭。关联 [AutoLang 481](../../../auto-lang/docs/plans/archive/481-autoui-text-selection-copy.md)、[ACS-20](../roadmaps/autoos-capability-system.md#acs-20) 与[定向复现](../reports/autolens-selection-audit.md)。
+- **归属** [AutoUI PLAN-293](../../../auto-ui/docs/plans/archive/293-default-display-text-selection.md)（已归档 9/9，`f23e505f`，[规范](../../../auto-ui/docs/specs/ui/text-selection.md)）已完成框架侧选区、坐标/滚动、修订失效与块内全选修复；AutoOS 组合装配与 Windows/Aunix 实机粘贴待复核。跨块选择由 ACS-20B 接续，分项关闭。关联 [AutoLang 481](../../../auto-lang/docs/plans/archive/481-autoui-text-selection-copy.md)、[ACS-20](../roadmaps/autoos-capability-system.md#acs-20) 与[定向复现](../reports/autolens-selection-audit.md)。
 - **复现** AutoUI `6cc5cf6e6` 的 Iced 模拟器中，160×24 的 SelectableText 位于 (100,80)，从 (110,90) 拖至 (168,90)，按下和复制均被忽略，原点对照可选。选中 `hello` 后保留控件缓存原位换成 `a` 或 `中文`，再次 Ctrl+C 在 `selection.rs:62` 触发 panic，换成 `other` 则错拷新内容。部分组件路径不传递显式可选设置。Vue 011 样本在禁选父级下无法选中普通文字，Ctrl+A 越过当前文字块。
 - **关闭条件** 先把偏移、换文和等长复用放入原生回归。单独验证缺省与显式设置、Ctrl+A 范围、跨节点、窗口切换、受保护文字及编辑器优先权。在 Vue、原生独立窗和共享桌面核对真实跨应用粘贴内容、次数与取消行为。分平台记录未覆盖项。
 
