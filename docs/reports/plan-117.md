@@ -1,5 +1,7 @@
 # PLAN-117 · Linux 共享桌面执行记录
 
+本页保留首次 work 的候选及基线。首次复审后的 F-01～08 处理、最终版本和未结问题见[返修与复验](plan-117-repair-01.md)。
+
 2026-12-26，执行 [UX-01](../plans/117-desktop-ux-01-window-regression.md) r2。只含 work。Windows x64 125% 和 175% 按用户指示暂缓。本文结果不覆盖 Windows、物理显示器、Wayland、发行镜像、AACE 或多应用主题策略广播。
 
 ## 版本与组合
@@ -39,7 +41,7 @@ PYTHONPATH=scripts/tests python3 -B -c 'import sys; from test_desktop_ux_01 impo
 
 1. **V-01 / AC-01**　旧 Linux 默认独立窗，无法验证共享合成。共用同一入口后，未改交互的宿主 2224741 在 `preCalc5.png` 呈现 5，但 Ctrl+Tab 无切换面、加区未更改工作区（`preMRU.png`、`preAdd.png`）。首次 Notes 因隔离生成根缺失退出，创建指定目录后冷后端生成 43.341 s，Cargo 约 57.72 s，ready 131.666 s。A 版再次准备后端 66.384 s。将 AUTO_UI_TOOL_BIN 指向同一候选中的 CLI，B/C 均在主窗及 Shell 前报摘要不匹配。没有降级启动。
 2. **V-02 / AC-02**　先打开 Notes，在隔离标题框经剪贴板输入“甲乙”，End、Left 将光标放在两字中间。图标双击打开 Calculator，以真实按键按钮算 2+3。Ctrl+Tab 后第二项预选，Enter 回笔记，再次召唤 Esc 保持原焦点。点栏激活、右键从工作区 1 移至 2、菜单切区、最小化、点栏恢复及 Ctrl+Alt+左右往返。C 首次复用已有笔记标题导致非空前缀，保留原图 `CInserted.png`。选中全部隔离样本文字后重新从两字开始。见 `CReady.png`、`CResult.png`、`Crest.png`、`CReadback.png`。恢复显示 5，往返后在原光标插入“中”，保存并只读查询 inbox.db 的 notes.title 确认“甲中乙”。A、B 也已回读。
-3. **V-03 / AC-03**　主机 2471598，仅一个映射顶层窗 0x200002。Notes 2472098 槽 1 代 1 表面 6，Calculator 2479903 槽 2 代 1 表面 7。按住便笺标题栏从 (183,49) 移至 (205,64)，切到 2 再移动并松开。没有把拖动带到计算器。切换器外点击数字键及通知外点击计算器关闭钮均只撤面板，窗口保留。露桌两次区数不变。空区 3 按 7 的投递槽为空，返回 2 仍为 5，再按 7 才到计算器（`CemptyReturn.png`、`CTab.png`，首次 620 ms 截图仍为 5，后续才见 7，未签收业务响应预算）。真实拼音预编辑未测，迟到提交和按键释放有单例反控。C 记录 241 次投影、37 个输入、103 个完整往返，回放 0.047 s，未发现错误投递。该进程在额外键盘探测后退出 143，无 panic 日志，信号来源未定。C 未覆盖此后的重开，不将中断当成正常退出。B 版槽 2 关闭后 2469477 为槽 3 代 2，回放 246 个状态、17 个输入、103 轮、0.034 s。A 版 33 个状态、12 个输入、3 轮、0.040 s。
+3. **V-03 / AC-03**　主机 2471598，仅一个映射顶层窗 0x200002。Notes 2472098 槽 1 代 1 表面 6，Calculator 2479903 槽 2 代 1 表面 7。按住便笺标题栏从 (183,49) 移至 (205,64)，切到 2 再移动并松开。没有把拖动带到计算器。切换器外点击数字键及通知外点击计算器关闭钮均只撤面板，窗口保留。露桌两次区数不变。空区 3 按 7 的投递槽为空，返回 2 仍为 5，再按 7 才到计算器（`CemptyReturn.png`、`CTab.png`，首次 620 ms 截图仍为 5，后续才见 7，未签收业务响应预算）。真实拼音预编辑未测，当时单例只验鼠标释放和迟到组合输入，普通键另见返修记录。C 记录 241 次投影、37 个输入、103 个完整往返，回放 0.047 s，未发现错误投递。该进程在额外键盘探测后退出 143，无 panic 日志，信号来源未定。C 未覆盖此后的重开，不将中断当成正常退出。B 版槽 2 关闭后 2469477 为槽 3 代 2，回放 246 个状态、17 个输入、103 轮、0.034 s。A 版 33 个状态、12 个输入、3 轮、0.040 s。
 4. **V-04 / AC-04**　A 在空曲库（本地音乐 0）看到“暂无通知”，未单独证实 notify 到达宿主。Dashboard 仍为时钟、系统监视器、音乐、待办四张入口卡。真实 Launcher 2395082 和设置 2396041 都收到首帧，设置运行期触发独立 debug 后端准备，时长未单计，运行产生的忽略目录已转移到专用记录根。B 验证配置变动从暗色默认岩岸壁纸切到浅色与 `assets/icons_dark.png` 的测试副本再返回。B 在 1280×800 → 1120×736 → 1280×800 往返，scale=1。窗口大小与 DPI 分开记录。C 实测两枚任务项中心 x=268/320。grid 和 master-stack 改变选中名，矩形仍为 (52,36,870,608)、(90,74,392,530)，不计平铺通过。
 5. **后续边界**　图标底部空间不足与原网格沿用交 [118](../plans/118-desktop-ux-02-grid-migration.md)，静态卡交 [119](../plans/119-desktop-ux-03-widgets-island.md)，平铺、切区动画、冷启动及延迟交 [120](../plans/120-desktop-ux-04-workspaces-motion.md)，空通知交 [121](../plans/121-desktop-ux-05-notifications-acs.md)。复验从同一启动命令分别双击图标、点击仪表盘、双窗点两种布局、启动空曲库再点铃铛。原[组合债](../plans/DEBTS.md#ace-desktop-interactions)仍 open。仅本案回归有改动，不启动上述计划。
 
@@ -80,7 +82,7 @@ AutoUI 原有 `ui::shell_projection::tests::overlay_snapshots_writes_fingerprint
 
 | 完整 ID | 核验内容 | 端到端秒 |
 |---|---|---:|
-| `ui::iced::renderer::desktop_host::desktop_workspaces::tests::cancelled_input_does_not_spill_into_the_next_workspace` | 切区后丢弃旧组合、释放按键不串窗 | 0.005534 |
+| `ui::iced::renderer::desktop_host::desktop_workspaces::tests::cancelled_input_does_not_spill_into_the_next_workspace` | 切区后丢弃旧组合与匹配的鼠标释放 | 0.005534 |
 | `ui::iced::renderer::desktop_host::desktop_workspaces::tests::workspace_records_are_exact_and_slots_are_not_app_ids` | 合法动词按槽位解析，拒绝多余参数、零值及旧记录 | 0.006518 |
 | `ui::iced::renderer::desktop_host::desktop_workspaces::tests::workspace_switch_keeps_ids_and_has_no_phantom_desktop` | 相邻区边界与露桌不生成普通区 | 0.008563 |
 | `tests::desktop_interactions::move_menu_uses_window_slot_for_both_pinned_and_running_icons` | 固定和运行图标共用真实槽位且菜单仅出现一次 | 0.014493 |
