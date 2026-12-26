@@ -1,0 +1,405 @@
+{
+  "data_class": "fixture",
+  "evidence": [
+    {
+      "evidence_digest": "1000000000000000000000000000000000000000000000000000000000000006",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "clipboard",
+        "contract_version": "autoos.clipboard/1",
+        "host": "ace-desktop",
+        "operation": "read_write_text",
+        "provider": "auto-ui-platform",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.5.0"
+      },
+      "source_commit": "5245b313",
+      "source_report": "docs/reports/v05-clipboard.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "1000000000000000000000000000000000000000000000000000000000000001",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "downloads",
+        "contract_version": "downloads.fpack/1",
+        "host": "ace-desktop",
+        "operation": "submit",
+        "provider": "auto-get",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.5.0"
+      },
+      "source_commit": "d601ef964c",
+      "source_report": "docs/reports/v05-downloads.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "1000000000000000000000000000000000000000000000000000000000000005",
+      "identity": {
+        "access_mode": "static_link",
+        "capability_key": "install",
+        "contract_version": "auto.install/1",
+        "host": "ace-desktop",
+        "operation": "search_packages",
+        "provider": "auto-man",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.5.0"
+      },
+      "source_commit": "abcdef12",
+      "source_report": "docs/reports/v05-install.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "1000000000000000000000000000000000000000000000000000000000000003",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "notes",
+        "contract_version": "notes.fpack/1",
+        "host": "ace-desktop",
+        "operation": "create_note",
+        "provider": "auto-notes",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.5.0"
+      },
+      "source_commit": "8472ea24",
+      "source_report": "docs/reports/v05-notes.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "1000000000000000000000000000000000000000000000000000000000000007",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "screenshot",
+        "contract_version": "autoos.screenshot/1",
+        "host": "ace-desktop",
+        "operation": "capture_region",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.5.0"
+      },
+      "source_commit": "c08acdf0",
+      "source_report": "docs/reports/v05-screenshot-preview.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "1000000000000000000000000000000000000000000000000000000000000004",
+      "identity": {
+        "access_mode": "dynamic_link",
+        "capability_key": "settings",
+        "contract_version": "autoos.settings/1",
+        "host": "ace-desktop",
+        "operation": "inspect_capabilities",
+        "provider": "auto-os-config",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.5.0"
+      },
+      "source_commit": "12345678",
+      "source_report": "docs/reports/v05-settings.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "1000000000000000000000000000000000000000000000000000000000000008",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "syslog",
+        "contract_version": "autoos.syslog/1",
+        "host": "ace-desktop",
+        "operation": "read_session_ring",
+        "provider": "auto-ui-host",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.5.0"
+      },
+      "source_commit": "9030a88d",
+      "source_report": "docs/reports/v05-syslog.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "1000000000000000000000000000000000000000000000000000000000000002",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "downloads",
+        "contract_version": "downloads.fpack/1",
+        "host": "ace-desktop",
+        "operation": "submit",
+        "provider": "auto-get",
+        "target_arch": "amd64",
+        "target_os": "windows",
+        "version": "0.5.0"
+      },
+      "source_commit": "d601ef964c",
+      "source_report": "docs/reports/v05-downloads-win.md",
+      "verdict": "pass"
+    }
+  ],
+  "manifest_apps": [
+    "013-todo",
+    "015-notes",
+    "027-file-manager",
+    "028-launcher",
+    "039-syslog",
+    "auto-get",
+    "auto-lookup",
+    "os-config"
+  ],
+  "providers": [
+    {
+      "app_id": "auto-get",
+      "commit": "d601ef964c000000000000000000000000000001",
+      "id": "auto-get",
+      "repo": "apps/auto-get"
+    },
+    {
+      "app_id": null,
+      "commit": "abcdef1234567890abcdef1234567890abcdef12",
+      "id": "auto-man",
+      "repo": "../auto-man"
+    },
+    {
+      "app_id": "015-notes",
+      "commit": "8472ea2400000000000000000000000000000002",
+      "id": "auto-notes",
+      "repo": "apps/auto-notes"
+    },
+    {
+      "app_id": "os-config",
+      "commit": "1234567890abcdef1234567890abcdef12345678",
+      "id": "auto-os-config",
+      "repo": "apps/auto-os-config/auto"
+    },
+    {
+      "app_id": null,
+      "commit": "c08acdf000000000000000000000000000000004",
+      "id": "auto-os-desktop",
+      "repo": "host/desktop"
+    },
+    {
+      "app_id": "013-todo",
+      "commit": "6333ada05566ac695027a28d76051090da1025e6",
+      "id": "auto-todo",
+      "repo": "apps/auto-todo"
+    },
+    {
+      "app_id": "039-syslog",
+      "commit": "9030a88d00000000000000000000000000000005",
+      "id": "auto-ui-host",
+      "repo": "apps/auto-syslog"
+    },
+    {
+      "app_id": null,
+      "commit": "5245b31300000000000000000000000000000003",
+      "id": "auto-ui-platform",
+      "repo": "../auto-ui"
+    }
+  ],
+  "public_catalog_content_sha256": "dae3867a2bef554968a1868d87cd2ea2517235dd27bab565457af73a24768ab8",
+  "public_catalog_file_sha256": "6a649b4cfcd7be38dfd5c130a795e5984ccfe0cd52c66f6b6b0f7a23ed0c133d",
+  "record_sources": [
+    {
+      "evidence_digest": "1000000000000000000000000000000000000000000000000000000000000006",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "clipboard",
+        "contract_version": "autoos.clipboard/1",
+        "host": "ace-desktop",
+        "operation": "read_write_text",
+        "provider": "auto-ui-platform",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.5.0"
+      },
+      "internal_source": null,
+      "provider_commit": "5245b31300000000000000000000000000000003",
+      "provider_repo": "../auto-ui",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "1000000000000000000000000000000000000000000000000000000000000001",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "downloads",
+        "contract_version": "downloads.fpack/1",
+        "host": "ace-desktop",
+        "operation": "submit",
+        "provider": "auto-get",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.5.0"
+      },
+      "internal_source": {
+        "build_recipe": "auto-get/service",
+        "manifest_entry": "auto-get"
+      },
+      "provider_commit": "d601ef964c000000000000000000000000000001",
+      "provider_repo": "apps/auto-get",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "1000000000000000000000000000000000000000000000000000000000000005",
+      "identity": {
+        "access_mode": "static_link",
+        "capability_key": "install",
+        "contract_version": "auto.install/1",
+        "host": "ace-desktop",
+        "operation": "search_packages",
+        "provider": "auto-man",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.5.0"
+      },
+      "internal_source": null,
+      "provider_commit": "abcdef1234567890abcdef1234567890abcdef12",
+      "provider_repo": "../auto-man",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "1000000000000000000000000000000000000000000000000000000000000003",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "notes",
+        "contract_version": "notes.fpack/1",
+        "host": "ace-desktop",
+        "operation": "create_note",
+        "provider": "auto-notes",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.5.0"
+      },
+      "internal_source": null,
+      "provider_commit": "8472ea2400000000000000000000000000000002",
+      "provider_repo": "apps/auto-notes",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "1000000000000000000000000000000000000000000000000000000000000007",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "screenshot",
+        "contract_version": "autoos.screenshot/1",
+        "host": "ace-desktop",
+        "operation": "capture_region",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.5.0"
+      },
+      "internal_source": null,
+      "provider_commit": "c08acdf000000000000000000000000000000004",
+      "provider_repo": "host/desktop",
+      "support_status": "preview"
+    },
+    {
+      "evidence_digest": "1000000000000000000000000000000000000000000000000000000000000004",
+      "identity": {
+        "access_mode": "dynamic_link",
+        "capability_key": "settings",
+        "contract_version": "autoos.settings/1",
+        "host": "ace-desktop",
+        "operation": "inspect_capabilities",
+        "provider": "auto-os-config",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.5.0"
+      },
+      "internal_source": null,
+      "provider_commit": "1234567890abcdef1234567890abcdef12345678",
+      "provider_repo": "apps/auto-os-config/auto",
+      "support_status": "host_only"
+    },
+    {
+      "evidence_digest": "1000000000000000000000000000000000000000000000000000000000000008",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "syslog",
+        "contract_version": "autoos.syslog/1",
+        "host": "ace-desktop",
+        "operation": "read_session_ring",
+        "provider": "auto-ui-host",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.5.0"
+      },
+      "internal_source": null,
+      "provider_commit": "9030a88d00000000000000000000000000000005",
+      "provider_repo": "apps/auto-syslog",
+      "support_status": "host_only"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "work-items",
+        "contract_version": "work-items.fpack/1",
+        "host": "ace-desktop",
+        "operation": "list_items",
+        "provider": "auto-todo",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.5.0"
+      },
+      "internal_source": null,
+      "provider_commit": "6333ada05566ac695027a28d76051090da1025e6",
+      "provider_repo": "apps/auto-todo",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": "1000000000000000000000000000000000000000000000000000000000000002",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "downloads",
+        "contract_version": "downloads.fpack/1",
+        "host": "ace-desktop",
+        "operation": "submit",
+        "provider": "auto-get",
+        "target_arch": "amd64",
+        "target_os": "windows",
+        "version": "0.5.0"
+      },
+      "internal_source": null,
+      "provider_commit": "d601ef964c000000000000000000000000000001",
+      "provider_repo": "apps/auto-get",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "screenshot",
+        "contract_version": "autoos.screenshot/1",
+        "host": "ace-desktop",
+        "operation": "capture_region",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "windows",
+        "version": "0.5.0"
+      },
+      "internal_source": null,
+      "provider_commit": "c08acdf000000000000000000000000000000004",
+      "provider_repo": "host/desktop",
+      "support_status": "unsupported"
+    }
+  ],
+  "release": {
+    "source_pins_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "targets": [
+      {
+        "host": "ace-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux"
+      },
+      {
+        "host": "ace-desktop",
+        "target_arch": "amd64",
+        "target_os": "windows"
+      }
+    ],
+    "version": "0.5.0"
+  },
+  "schema": "acs.catalog.internal/1"
+}
