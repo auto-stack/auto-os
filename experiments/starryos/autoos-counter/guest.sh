@@ -41,6 +41,21 @@ ls -ld "$XDG_RUNTIME_DIR"
 export PATH="$T/bin:$PATH"
 fc-match -f 'OS125_TITLE_FONT file=%{file}\n' sans-serif
 
+# Confirm PID disappearance after the owning process has collected status.
+gone() {
+    n=0
+    while kill -0 "$1" 2>/dev/null; do
+        if [ "$n" -ge 5 ]; then
+            echo "OS125_BUSY pid=$1"
+            cat "/proc/$1/status" || true
+            return 1
+        fi
+        sleep 1
+        n=$((n + 1))
+    done
+    echo "OS125_REAPED pid=$1 waits=$n"
+}
+
 launch() {
     mode=$1
     phase=$2
@@ -48,17 +63,22 @@ launch() {
     echo "OS125_OPEN mode=$mode phase=$phase"
     (
         . /opt/autoos-gnu/env.sh
-        exec "$R/bin/ui-desktop" --launch-installed counter --render-mode "$mode" \
+        set -- "$R/bin/ui-desktop" --launch-installed counter --render-mode "$mode" \
           --packages-root "$R/share/autoos/packages" \
           --release-manifest "$R/share/autoos/releases/counter.release.json"
+        if [ "$mode" = rq ] && [ "$phase" != interrupt ]; then
+            exec "$T/supervise" "$@"
+        fi
+        exec "$@"
     ) >"$log" 2>&1 &
-    launcher=$!
+    owner=$!
     i=0
     until grep -q 'child_pid=' "$log"; do
-        if ! kill -0 "$launcher" || [ "$i" -ge 40 ]; then cat "$log"; return 1; fi
+        if ! kill -0 "$owner" || [ "$i" -ge 40 ]; then cat "$log"; return 1; fi
         sleep 1
         i=$((i + 1))
     done
+    launcher=$(sed -n 's/.*spawned launcher_pid=\([0-9]*\) .*/\1/p' "$log")
     child=$(sed -n 's/.*child_pid=\([0-9]*\) .*/\1/p' "$log")
     auto=$(sed -n 's/.*rqhost session host absent.* pid=\([0-9]*\) .*/\1/p' "$log")
     cat "$log"
@@ -93,20 +113,23 @@ launch() {
         [ "$host_rc" = 143 ] || failed=1
     fi
     rc=0
-    wait "$launcher" || rc=$?
+    wait "$owner" || rc=$?
     cat "$log"
     echo "OS125_EXIT mode=$mode phase=$phase rc=$rc"
     sleep 1
     ps
     [ "$rc" = 0 ] || return 1
-    if kill -0 "$child" 2>/dev/null; then return 1; fi
+    gone "$child" || return 1
     if [ "$mode" = independent ]; then
         [ -z "$auto" ] || return 1
     elif [ "$phase" = interrupt ]; then
         grep -q 'exit=HostLost' "$log" || return 1
+        gone "$host" || return 1
     else
         [ -n "$auto" ] || return 1
-        if kill -0 "$auto" 2>/dev/null; then return 1; fi
+        grep -Fxq "OS125_WAIT role=adopted pid=$auto rc=0" "$log" || return 1
+        grep -Fxq "OS125_WAIT role=launcher pid=$launcher rc=0" "$log" || return 1
+        gone "$auto" || return 1
     fi
     echo "OS125_CLOSED mode=$mode phase=$phase"
 }
