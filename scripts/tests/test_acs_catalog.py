@@ -188,6 +188,32 @@ class TestAcsCatalogReject(unittest.TestCase):
         bad_field["declarations"][0]["credential"] = "secret-token-value"
         self._run_atomic_reject_check(bad_field, r"private field forbidden")
 
+        # F-02 regression: delimiter-prefixed local paths (=, (, :) must be rejected
+        for sample in (
+            "path=/home/zpm/autostack",
+            "(/Users/alice/work)",
+            "dir=D:/secret/out",
+            "[C:\\Users\\bob\\cfg]",
+        ):
+            bad_delim = _load_fixture("v0.5.0/release-input.json")
+            bad_delim["declarations"][0]["limitations"].append(sample)
+            self._run_atomic_reject_check(bad_delim, r"private or machine-local path forbidden")
+
+    def test_v02_reject_malformed_public_catalog_json_and_utf8(self):
+        # F-03 regression: malformed JSON / invalid UTF-8 raise CatalogValidationError and CLI exit 2
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_json = Path(tmp) / "broken.json"
+            bad_json.write_text("{not valid json", encoding="utf-8")
+            with self.assertRaisesRegex(acs.CatalogValidationError, r"invalid JSON in public catalog"):
+                acs.load_and_verify_public_catalog(bad_json)
+            self.assertEqual(acs.main(["--verify-public", str(bad_json)]), 2)
+
+            bad_utf8 = Path(tmp) / "bad-utf8.json"
+            bad_utf8.write_bytes(b"\xff\xfe\x00\x01")
+            with self.assertRaisesRegex(acs.CatalogValidationError, r"non-UTF-8 public catalog"):
+                acs.load_and_verify_public_catalog(bad_utf8)
+            self.assertEqual(acs.main(["--verify-public", str(bad_utf8)]), 2)
+
     def test_v02_reject_fixture_and_planning_in_official_mode(self):
         raw = _load_fixture("v0.5.0/release-input.json")
         with self.assertRaisesRegex(acs.CatalogValidationError, r"fixture data_class rejected"):
@@ -215,6 +241,30 @@ class TestAcsCatalogReject(unittest.TestCase):
         self.assertEqual(len(matches), 1)
         self.assertEqual(matches[0]["support_status"], "pending_verification")
         self.assertIsNone(matches[0]["evidence_digest"])
+
+        # F-01 regression: explicit verdict="pending" must also emit evidence_digest=None
+        raw_pending = _load_fixture("v0.6.0-rc1/release-input.json")
+        for ev in raw_pending["acceptance_evidence"]:
+            if (
+                ev["capability_key"] == "downloads"
+                and ev["target_os"] == "linux"
+                and ev["target_arch"] == "arm64"
+                and ev["access_mode"] == "service"
+            ):
+                ev["verdict"] = "pending"
+                break
+        pub_p, _ = acs.build_catalog(raw_pending, allow_fixture=True)
+        pending_matches = [
+            r
+            for r in pub_p["records"]
+            if r["capability_key"] == "downloads"
+            and r["target_os"] == "linux"
+            and r["target_arch"] == "arm64"
+            and r["access_mode"] == "service"
+        ]
+        self.assertEqual(len(pending_matches), 1)
+        self.assertEqual(pending_matches[0]["support_status"], "pending_verification")
+        self.assertIsNone(pending_matches[0]["evidence_digest"])
 
 
 class TestAcsCatalogConsumers(unittest.TestCase):

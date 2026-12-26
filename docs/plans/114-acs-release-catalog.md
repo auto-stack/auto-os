@@ -86,7 +86,9 @@ AutoOS 发行工具、Python 标准库、版本化 JSON 数据，沿用现有发
 ## 9. 复审记录
 
 - 2026-12-25 · `stage: new` · `plan_id: PLAN-114` · `roadmap_id: ACS-16A` · `plan_revision: 1` · `outcome: pass` · `next: work`。仅完成正式立项。T-01 尚未开始，无执行、复审或发行结论。
-- 2026-12-26 · `stage: work` · `plan_id: PLAN-114` · `roadmap_id: ACS-16A` · `plan_revision: 1` · `outcome: execution_done` · `worktree: /home/zpm/autostack/.wt/os-114/auto-os` (`plan-114-dev`, base `b6c54d8fc1`) · 完成 T-01～T-03 及 SD-01（`docs/specs/release/acs-catalog.md`）。验证结果（Python 3.12.3, Linux ARM64, 无编译准备）：`V-01 parity` 1/1 PASS (0.0172s)；`V-02 reject` 7/7 PASS (0.0826s, max 0.0332s)；`V-03 consumers` 1/1 PASS (0.0150s)；双版本可分发样本摘要 `v0.5.0 = 6a649b4cfcd7...`, `v0.6.0-rc1 = 8f6974d912d5...` (`content_sha256 = 5428ba50fa9d...`)。`next: review`。
+- 2026-12-26 · `stage: work` · `plan_id: PLAN-114` · `roadmap_id: ACS-16A` · `plan_revision: 1` · `outcome: execution_done` · `worktree: /home/zpm/autostack/.wt/os-114/auto-os` (`plan-114-dev`, base `b6c54d8fc1`, commit `389f255f59`) · 完成 T-01～T-03 及 SD-01（`docs/specs/release/acs-catalog.md`）。验证结果（Python 3.12.3, Linux ARM64, 无编译准备）：`V-01 parity` 1/1 PASS (0.0172s)；`V-02 reject` 7/7 PASS (0.0826s, max 0.0332s)；`V-03 consumers` 1/1 PASS (0.0150s)；双版本可分发样本摘要 `v0.5.0 = 6a649b4cfcd7...`, `v0.6.0-rc1 = 8f6974d912d5...` (`content_sha256 = 5428ba50fa9d...`)。`next: review`。
+- 2026-12-26 · `stage: review` · `review_scope: final` · `plan_id: PLAN-114` · `reviewed_commit: 389f255f59` · `outcome: needs_fix` · 独立复审发现 3 项可复现问题：F-01（`verdict: "pending"` 误留非空 `evidence_digest` 违背 SD-01 §3）、F-02（`PRIVATE_PATH_PATTERNS` 漏检 `=`/`(` 等分隔符前缀的本机路径）、F-03（`load_and_verify_public_catalog` 未包装 `JSONDecodeError`/`UnicodeDecodeError`）。`next: work repair`。
+- 2026-12-26 · `stage: work` (repair round 1) · `plan_id: PLAN-114` · `outcome: execution_done` · 修复 F-01/F-02/F-03 并补充 3 项回归断言（`--case all` 10/10 PASS，均 <= 0.1s，合法样本快照字节不变）。`next: focused re-review`。
 
 ## 10. 待澄清事项
 

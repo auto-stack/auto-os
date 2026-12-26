@@ -132,8 +132,8 @@ PUBLIC_CAPABILITY_ALLOWLIST = frozenset({
 })
 
 PRIVATE_PATH_PATTERNS = (
-    re.compile(r"(^|[\s'\"])/(home|Users|root|tmp|var|etc|mnt|Volumes)/"),
-    re.compile(r"(^|[\s'\"])[A-Za-z]:[/\\]"),
+    re.compile(r"(^|[\s'\"(=:,\[])/(home|Users|root|tmp|var|etc|mnt|Volumes)/"),
+    re.compile(r"(^|[\s'\"(=:,\[])[A-Za-z]:[/\\]"),
     re.compile(r"file://"),
     re.compile(r"\\\\[A-Za-z0-9_.-]+\\"),
 )
@@ -589,8 +589,8 @@ def build_catalog(
             )
             support_status = "unsupported"
         elif ev is not None:
-            evidence_digest = ev["evidence_digest"]
             if ev["verdict"] == "pass":
+                evidence_digest = ev["evidence_digest"]
                 if interface_tier == "preview":
                     support_status = "preview"
                 elif interface_tier == "host_only":
@@ -599,9 +599,11 @@ def build_catalog(
                     support_status = "supported"
                 unsupported_reason = None
             elif ev["verdict"] == "fail":
+                evidence_digest = ev["evidence_digest"]
                 support_status = "unsupported"
                 unsupported_reason = ev.get("reason") or unsupported_reason or "acceptance check failed"
             else:
+                evidence_digest = None
                 support_status = "pending_verification"
                 unsupported_reason = None
         else:
@@ -813,7 +815,14 @@ def load_and_verify_public_catalog(
 ) -> dict[str, Any]:
     require(path.is_file() and not path.is_symlink(), f"missing or linked catalog: {path}")
     raw = path.read_bytes()
-    doc = json.loads(raw.decode("utf-8"), object_pairs_hook=_reject_duplicate_keys)
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise CatalogValidationError(f"non-UTF-8 public catalog {path}: {exc}") from exc
+    try:
+        doc = json.loads(text, object_pairs_hook=_reject_duplicate_keys)
+    except json.JSONDecodeError as exc:
+        raise CatalogValidationError(f"invalid JSON in public catalog {path}: {exc}") from exc
     return verify_public_catalog(
         doc,
         expected_version=expected_version,
