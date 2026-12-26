@@ -45,7 +45,7 @@ Auto / AutoUI 编译面，逻辑像素与物理边界统一换算，版本化状
 - `shell/desktop.at` 的 `IconPress/BlankDrop/MenuRemove` 与 AutoUI `1940ef376b` 的 `desktop_host.rs::desktop_icon_cells/parse_positions_csv/wallpaper_layout_key_for` 可定位旧入口和坐标。`desktop_surface_snapshot` 按固定的 `SHELL_BAND_H`（56）留位，行数限制为 4～24。新橱窗、按真实占位重算和整轮撤销尚待接通。`host/desktop/src/entry_migration.rs` 已处理 `kanban` → `013-todo`，应读取其结果。
 - 按[入口与资料裁定 §5](../design/strategy/desktop-organization-deskbox-reference.md)先比较 Explorer 的命名视图与共享组件。[写安全](../specs/shell/state-files.md)晚于壁纸页的整文件覆盖风险记录，需在编译宿主实查读写路径。接 UX-01 稳定区 ID，不能等 UX-03 完成才提供网格。
 
-**交付前置**　[PLAN-117](117-desktop-ux-01-window-regression.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
+**交付前置**　[PLAN-117](archive/117-desktop-ux-01-window-regression.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
 
 ## 5. 详细设计
 

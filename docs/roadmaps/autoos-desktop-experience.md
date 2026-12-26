@@ -2,7 +2,7 @@
 
 2026-12-26 · [目标设计 r1](../design/13-desktop-experience.md) · [交互原型](../design/prototypes/desktop/index.html) · [组合债](../plans/DEBTS.md#ace-desktop-interactions)
 
-**已在 auto-os 主检出取号，八案均为 drafting，尚未实施。** 共 54 项任务，其中实施与验证 38 项、独立复审 8 项、合入归档 8 项。 以 `4862b01` 的设计 13 和原路线为起点。UX 是设计编号，PLAN 是交付编号。原型只用于比较视觉与交互，产品沿用 Auto、AutoUI、编译 Shell 和当前宿主。发行时间未定。
+**已在 auto-os 主检出取号：PLAN-117（UX-01）已在 Linux 共享窗范围完成复审、合入并归档（Windows x64 125%/175% 暂缓），其余七案（PLAN-118～124）仍为 drafting，尚未实施。** 共 54 项任务，其中实施与验证 38 项、独立复审 8 项、合入归档 8 项。 以 `4862b01` 的设计 13 和原路线为起点。UX 是设计编号，PLAN 是交付编号。原型只用于比较视觉与交互，产品沿用 Auto、AutoUI、编译 Shell 和当前宿主。发行时间未定。
 
 ## 执行顺序与并行范围
 
@@ -10,7 +10,7 @@
 
 | 方向 | 正式计划 | 验收前置 | 最早可做 | 另需核验 |
 |---|---|---|---|---|
-| [UX-01](#ux-01) | [PLAN-117](../plans/117-desktop-ux-01-window-regression.md) · 两窗两区与桌面交互回归修复 | 无 | 先核组合来源，在 Windows 共享窗复现 | 同版 AutoUI、Notes、Calc 及可复建组合 |
+| [UX-01](#ux-01) | [PLAN-117](../plans/archive/117-desktop-ux-01-window-regression.md) · 两窗两区与桌面交互回归修复（Linux r2 已归档，Windows 暂缓） | 无 | Linux 已完成基线合入；Windows 恢复后补 125%/175% 共享窗验收 | 同版 AutoUI、Notes、Calc 及可复建组合 |
 | [UX-02](#ux-02) | [PLAN-118](../plans/118-desktop-ux-02-grid-migration.md) · 统一网格、应用与资料橱窗及旧布局迁移 | 117 | 117 区 ID 固定后接入 | Explorer 授权只读视图和持久化 |
 | [UX-03](#ux-03) | [PLAN-119](../plans/119-desktop-ux-03-widgets-island.md) · 可交互小组件、活动岛与共享业务状态 | 118 | 118 实例及矩形稳定后挂载 | 编译 mini 与四个应用状态回执 |
 | [UX-04](#ux-04) | [PLAN-120](../plans/120-desktop-ux-04-workspaces-motion.md) · 虚拟桌面、窗口管理与切换动效 | 117、118 | 117 后做窗口与基线，118 后接布局记忆 | 实际多窗、合成测点、Launcher |
@@ -69,9 +69,9 @@
 
 <a id="ux-01"></a>
 
-### UX-01 · [PLAN-117](../plans/117-desktop-ux-01-window-regression.md) · 复现缺口，打通两窗、两桌面
+### UX-01 · [PLAN-117](../plans/archive/117-desktop-ux-01-window-regression.md) · 复现缺口，打通两窗、两桌面
 
-Linux 共享窗已记录[初次走查](../reports/plan-117.md)、[首轮返修](../reports/plan-117-repair-01.md)和[二审反例与第二轮返修](../reports/plan-117-repair-02.md)，待独立复审。143、输出首错及断显仍在[组合台账](../plans/DEBTS.md#ace-desktop-interactions)跟踪。接入需配套编译 Shell、AutoUI 和经核验的组合。Windows 125%/175% 暂缓。后继仍以本案复审、合入结果为准，平铺、活卡、通知和跨平台放行保持原分工。
+**Linux 共享窗范围已完成第三次独立复审并合入归档**（AutoUI `master@5757db65`、AutoOS 已变基合入 `main`），详见[交付报告](../reports/plan-117-delivery.md)、[第三次正式复审](../reviews/plan-117-review-03.md)及过程记录（[初次走查](../reports/plan-117.md)、[首轮返修](../reports/plan-117-repair-01.md)、[第二轮返修](../reports/plan-117-repair-02.md)）；SD-01（[`rqhost-assembly-and-fidelity.md`](../specs/shell/rqhost-assembly-and-fidelity.md)）与 SD-02（[`showdesk-ux-polish.md`](../specs/shell/showdesk-ux-polish.md)）已随合入发布。Windows x64 125%/175% 按 r2 指示继续暂缓；历史 143 与 Spark GB10+Xvfb 偶发 `vkCreateDevice`/`InvalidSurface` 仍在[组合台账](../plans/DEBTS.md#ace-desktop-interactions)保持 `open`。接入需配套编译 Shell、AutoUI 和经核验的组合；平铺、活卡、通知和跨平台放行保持原分工。
 
 AutoOS 负责 [Shell 源码](../../shell) 与真实场景。AutoUI 负责 [宿主命令与投影](https://github.com/auto-stack/auto-ui/blob/1940ef376b292372411b740cf748c8a5ebf4ce7a/crates/auto-ui-runtime/src/ui/iced/renderer/desktop_host.rs)、[窗口可见性与输入](https://github.com/auto-stack/auto-ui/blob/1940ef376b292372411b740cf748c8a5ebf4ce7a/crates/auto-ui-runtime/src/ui/iced/renderer/desktop_rq.rs)。先锁定两仓提交、工具版本与应用组合，在隔离配置上复现。
 

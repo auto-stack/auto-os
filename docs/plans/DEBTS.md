@@ -23,9 +23,10 @@
 - **Linux 输出重开** 首次复审 B 在 1.25 倍因 InvalidSurface 后取未配置纹理而 panic 101。返修后以两档重开，A3/R3 在 1 倍仍可遇同类首错，重建一次失败后明确退出 1。AutoUI Linux iced_wgpu 负责查明首错，AutoOS 配合保留显示和驱动环境。按返修报告同序做超限、恢复、正常重开，须能解释或修复限内首错、两档稳定出首帧、故障可诊断且无未配置取帧或进程残留后再关，T-05、T-06 复核。
 - **PLAN-117 Linux 增量** [实测与重放](../reports/plan-117.md)覆盖编译 Shell、两窗跨区、输入归属和面板关闭。四张卡仍是状态入口，空曲库后通知列表仍空，平铺选择与真实矩形分列。原 Windows 记录和联合验收关闭条件保留。
 - **PLAN-117 二轮返修** [二审反例和实机复验](../reports/plan-117-repair-02.md)补充配置保真、回焦时真实按压、切换器与壁纸选择面互斥、栏边缘和退出取证。历史 143 仍需同次信号发送方与父进程等待记录。输出首错需捕获同次 Vulkan 原始错误并复验修复。保留上列关闭条件。
+- **PLAN-117 三审与 Linux r2 合入** [第三次正式复审](../reviews/plan-117-review-03.md)与[交付报告](../reports/plan-117-delivery.md)确认 Linux 共享窗 R2-01～05 及 AC-01～04 全部通过并随 AutoUI `5757db65`、AutoOS `main` 归档。143 信号对照将历史 `runC`/`runD` 无 bash `Terminated` 形态收敛至整进程组 `SIGTERM`（历史 `si_pid` 仍缺）；`diag-wgpu`/`diag-wgpu2` 现场复现 `libGLX_nvidia.so.0 vkCreateDevice` 偶发失败（解释静默软件回退）及限内 `InvalidSurface`（实证 F-08 零 panic 101、明确退出 1），随后 22/22 连续 WGPU 启动正常。143、GB10+Xvfb 偶发 Vulkan 首错及暂缓的 Windows x64 125%/175% 全部维持 `open`，不销账。
 
 - **归属** AutoOS 组合验收，关联 [PLAN-075](archive/075-ace-age-single-window-desktop-composition.md) 的 Windows 单窗合成与 [UI DEBT-024、025](https://github.com/auto-stack/auto-ui/blob/1940ef376b292372411b740cf748c8a5ebf4ce7a/docs/plans/debts.md)。
-- **立项分工** [PLAN-117](117-desktop-ux-01-window-regression.md) 复现并恢复两窗两区，[PLAN-119](119-desktop-ux-03-widgets-island.md) 验四个真实 mini，[PLAN-120](120-desktop-ux-04-workspaces-motion.md) 验 MRU 和切换，[PLAN-121](121-desktop-ux-05-notifications-acs.md) 验通知收清与复位。[PLAN-124](124-desktop-ux-08-joint-acceptance.md) 核同版录像和事件日志后再判定是否关闭。取号不改变 open 状态。
+- **立项分工** [PLAN-117](archive/117-desktop-ux-01-window-regression.md) 复现并恢复两窗两区（Linux r2 已归档，Windows 暂缓），[PLAN-119](119-desktop-ux-03-widgets-island.md) 验四个真实 mini，[PLAN-120](120-desktop-ux-04-workspaces-motion.md) 验 MRU 和切换，[PLAN-121](121-desktop-ux-05-notifications-acs.md) 验通知收清与复位。[PLAN-124](124-desktop-ux-08-joint-acceptance.md) 核同版录像和事件日志后再判定是否关闭。取号不改变 open 状态。
 - **历史证据** [UI-278 T-11](https://github.com/auto-stack/auto-ui/blob/1940ef376b292372411b740cf748c8a5ebf4ce7a/docs/plans/archive/278-m35-windows-ui-desktop-acceptance.md) 在 Windows 验证了四张状态卡和点卡开窗，记录了通知列表为空、面板自关后铃铛仍高亮。
 - **现状** 设计快照引用 `6cc5cf6e6`，立项时未能在 AutoUI 远端解析该短号。另核 [AutoUI 1940ef376b 宿主源码](https://github.com/auto-stack/auto-ui/blob/1940ef376b292372411b740cf748c8a5ebf4ce7a/crates/auto-ui-runtime/src/ui/iced/renderer/desktop_host.rs)，仍绘制状态卡，只投影工作区 1，最近窗口和通知列表均为空。本轮未实机复测。
 - **复现步骤** 子模块体检通过后在隔离账户运行 `pwsh -File scripts/desktop.ps1 -Track iced`，检查时钟卡是否走时，开便笺和计算器尝试新建工作区并切窗，用空曲库触发音乐应用的 `notify`，核对通知及 Esc、关闭按钮后的铃铛高亮。
@@ -35,9 +36,9 @@
 
 ## UX-COMPOSITION-INPUTS · Explorer 组合版本与登记不一致（open）
 
-- **PLAN-117 专树** [执行记录](../reports/plan-117.md)核实 Explorer 与 Calculator 的已交付 gitlink，按原提交校正两项登记。Linux 组合 25 项完整校验、29 个 active repo 入口、错 pin 反控已验。待合入时在最新组合复核，暂不销账。
+- **PLAN-117 专树与合入复核** [执行记录](../reports/plan-117.md)核实 Explorer 与 Calculator 的已交付 gitlink，按原提交校正两项登记。[交付报告](../reports/plan-117-delivery.md)在变基至 `origin/main@ecffc20` 后重跑组合体检：配合只读兄弟检出 `auto-tools@339b0b45`，`check-app-submodules.sh` 31/31（`0.352 s`）、`verify-app-links.py --metadata-only`（`0.056 s`）与全验 26/26（`0.177 s`）均通过；按关闭条件与独立 `auto-tools` 覆盖约束暂保持 `open`。
 
-- **归属与影响** AutoOS 组合维护者，关联 [PLAN-117](117-desktop-ux-01-window-regression.md) T-01、[PLAN-118](118-desktop-ux-02-grid-migration.md) 资料橱窗和 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)。候选身份尚不能签收。历史 [OS102-APP-LINKS](#os102-app-links) 的关闭结论保留。
+- **归属与影响** AutoOS 组合维护者，关联 [PLAN-117](archive/117-desktop-ux-01-window-regression.md) T-01、[PLAN-118](118-desktop-ux-02-grid-migration.md) 资料橱窗和 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)。候选身份尚不能签收。历史 [OS102-APP-LINKS](#os102-app-links) 的关闭结论保留。
 - **复现** 在 `4862b01` 运行 `python3 -B scripts/verify-app-links.py --metadata-only` 退出 1，报 `Incorrect gitlink apps/auto-explorer`。对比 `git ls-tree -r 4862b01` 和该提交的 `apps.pins.json`，25 项中仅 Explorer 不同，gitlink 为 `62ed98b4bc3c1dc77f07e3e035a67127299104ac`，登记为 `0afd1d5b93d35a4d8c59ec5e8194425cd3862d15`。该差异独立于是否已初始化。
 - **[PLAN-114](archive/114-acs-release-catalog.md) 复核** 在 `47448fe` 上按同一命令重放，首个失败为 `apps/auto-calc`。逐项比对 25 个 gitlink，除上述 Explorer 之外，Calc 实际为 `98f1233`，登记为 `6858886`。沿用本项关闭条件，正式快照待同版组合核定。
 - **环境** 立项主检出另有 25 个子模块未初始化，`bash scripts/check-app-submodules.sh` 退出 1。环境仅有 python3，脚本报告的 0 个 repo 不可信，按 manifest 实数为 29 个 active repo。嵌套和兄弟入口另核，见 OS101-SOURCES。未启动桌面或改 pin。

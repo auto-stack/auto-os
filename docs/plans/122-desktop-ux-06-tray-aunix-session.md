@@ -45,7 +45,7 @@ Auto / AutoUI、现有 RQHost，Windows 系统输入，Aunix COSMIC / Wayland、
 - `auto-os-distro@936e5b7` 的 `modules/desktop-cosmic.nix` 启用 COSMIC greeter、NetworkManager 和音频服务，`modules/input-method.nix` 列 `keyboard-us`（默认）、`pinyin`，Orca 需按用户设置实启。[AutoInput PLAN-022](https://github.com/auto-stack/auto-input/blob/main/docs/specs/autoime/linux-fcitx5-cosmic.md)验证独立插件组合，不能推定每张镜像有插件。Windows 直连已取号且仍 drafting。
 - 具备 UX-01 路由即可启动 A。B 复用现有发行设施。C 接 UX-04 的窗口与输入、UX-05 的通知，逐站核合成器、系统服务和发行交件。A/B 不等 C 的底层实现。
 
-**交付前置**　[PLAN-117](117-desktop-ux-01-window-regression.md)、[PLAN-120](120-desktop-ux-04-workspaces-motion.md)、[PLAN-121](121-desktop-ux-05-notifications-acs.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
+**交付前置**　[PLAN-117](archive/117-desktop-ux-01-window-regression.md)、[PLAN-120](120-desktop-ux-04-workspaces-motion.md)、[PLAN-121](121-desktop-ux-05-notifications-acs.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
 
 ## 5. 详细设计
 

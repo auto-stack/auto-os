@@ -45,7 +45,7 @@ Windows x64 Iced/RQ 共享窗、已支持的 Vue 表面、Aunix x64 COSMIC Wayla
 
 [组合债](DEBTS.md#ace-desktop-interactions)要求同版真窗录像与日志同时证明四活卡、跨区 MRU 和收键、通知收清及全关闭复位。沿 [AACE 分站交接](../design/strategy/aace-m85-delivery.md)另测引擎切换，当前生产 RACE 不提前替换。拿到 UX-01 基线可预备，正式采样等全部前置通过。
 
-**交付前置**　[PLAN-117](117-desktop-ux-01-window-regression.md)、[PLAN-118](118-desktop-ux-02-grid-migration.md)、[PLAN-119](119-desktop-ux-03-widgets-island.md)、[PLAN-120](120-desktop-ux-04-workspaces-motion.md)、[PLAN-121](121-desktop-ux-05-notifications-acs.md)、[PLAN-122](122-desktop-ux-06-tray-aunix-session.md)、[PLAN-123](123-desktop-ux-07-auto-customization.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
+**交付前置**　[PLAN-117](archive/117-desktop-ux-01-window-regression.md)、[PLAN-118](118-desktop-ux-02-grid-migration.md)、[PLAN-119](119-desktop-ux-03-widgets-island.md)、[PLAN-120](120-desktop-ux-04-workspaces-motion.md)、[PLAN-121](121-desktop-ux-05-notifications-acs.md)、[PLAN-122](122-desktop-ux-06-tray-aunix-session.md)、[PLAN-123](123-desktop-ux-07-auto-customization.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
 
 ## 5. 详细设计
 

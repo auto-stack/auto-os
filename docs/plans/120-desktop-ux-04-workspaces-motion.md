@@ -44,7 +44,7 @@ Auto / AutoUI、Iced、RQ 与共享 wgpu，沿用[合成器设计 §3、6](../de
 - [旧切换器](../specs/shell/showdesk-ux-polish.md)召唤时冻结列表、预选第二项。[旧预览](../specs/shell/dashboard.md) SD-05 在遮挡时冻结末帧。`shell/switcher.at` 已有 `Advance/Back/Pick/Escape`，`shell/shell.at` 另有工作区弹层。现版 AutoUI `1940ef376b` 的 `desktop_host.rs` 以应用名推断焦点，MRU 为空，布局名更新缺少实排证据。需用同应用多窗区分。
 - [OS-075](../reports/plan-075-delivery.md)在 225% 测过 1/4/8 窗启动、遮挡和回收。其内存与首帧结果不能替代切换延迟，保留 `OS075-RQ-LOAD` 首败。UX-01 后可先做窗口与测量，落盘和恢复等 UX-02。
 
-**交付前置**　[PLAN-117](117-desktop-ux-01-window-regression.md)、[PLAN-118](118-desktop-ux-02-grid-migration.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
+**交付前置**　[PLAN-117](archive/117-desktop-ux-01-window-regression.md)、[PLAN-118](118-desktop-ux-02-grid-migration.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
 
 ## 5. 详细设计
 

@@ -1,6 +1,6 @@
 # PLAN-117 r2 · 第二轮返修后的 Linux 正式复审（第 3 次）
 
-2026-12-26（UTC+8） · 第 3 次 · `review_scope: final` · `verdict: pass` · [共享计划](../plans/117-desktop-ux-01-window-regression.md) · [首次复审](plan-117-review.md) · [二次复审](plan-117-review-02.md)
+2026-12-26（UTC+8） · 第 3 次 · `review_scope: final` · `verdict: pass` · [归档计划](../plans/archive/117-desktop-ux-01-window-regression.md) · [首次复审](plan-117-review.md) · [二次复审](plan-117-review-02.md)
 
 **通过（Linux r2 范围内放行，交 T-06 merge 收口）。** R2-01～R2-05 全部修复项与新增对抗用例均在原专树、已签录 debug 制品与隔离 Linux X11 显示上独立复验通过，AC-01～AC-04 满足批准的 r2 Linux 验收契约，SD-01/SD-02 规范增量与实测一致。Windows x64 125%/175% 按 r2 用户指示继续暂缓；GB10+Xvfb 偶发 Vulkan 初始化失败（`vkCreateDevice`/`InvalidSurface`）与历史两次退出码 143 均取得进一步因果定位，但按组合债规则继续保持 `open`、不销账。
 

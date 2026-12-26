@@ -45,7 +45,7 @@ Auto / AutoUI、ACE 编译通知面、RQ 输入和[ACS 能力合同](../design/1
 - AutoUI `1940ef376b` 的 `desktop_host.rs::push_notes_surface` 使用默认空列表，`sync_shell_projection` 未读为零，`pump_shell` 消费 `notes_toggle` 却无逐条清除。`auto-music@34a1666` 的 `src/front/app.at` 有空库 `notify`。参见 [UI DEBT-025](https://github.com/auto-stack/auto-ui/blob/1940ef376b292372411b740cf748c8a5ebf4ce7a/docs/plans/debts.md)与[组合债](DEBTS.md#ace-desktop-interactions)。
 - [ACS-07](../roadmaps/autoos-capability-system.md#acs-07)为第二批，提供方摘要、动作、提醒调度分别验。按 [ACS-01 存量差异](DEBTS.md#acs-downloads-contract)核真实策略，保留 [Work Items](../specs/communication/work-items-featurepack-hosting.md) 文档与日程作用域。PLAN-114～116 的目录、发现与 Studio 交付不代表授权已存在。基础通知只依赖 UX-01。
 
-**交付前置**　[PLAN-117](117-desktop-ux-01-window-regression.md)、[PLAN-119](119-desktop-ux-03-widgets-island.md)、[PLAN-120](120-desktop-ux-04-workspaces-motion.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
+**交付前置**　[PLAN-117](archive/117-desktop-ux-01-window-regression.md)、[PLAN-119](119-desktop-ux-03-widgets-island.md)、[PLAN-120](120-desktop-ux-04-workspaces-motion.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
 
 ## 5. 详细设计
 
