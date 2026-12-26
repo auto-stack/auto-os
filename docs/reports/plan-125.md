@@ -1,6 +1,6 @@
 # PLAN-125 · StarryOS x86_64 来宾实测
 
-2026-12-26 · [计划](../plans/125-starryos-x86-64-native-counter.md) · [制备及复跑](../../experiments/starryos/README.md) · [已知限制](../plans/DEBTS.md#starryos-qemu-125)
+2026-12-26 · [计划](../plans/archive/125-starryos-x86-64-native-counter.md) · [制备及复跑](../../experiments/starryos/README.md) · [已知限制](../plans/DEBTS.md#starryos-qemu-125)
 
 在 x86_64 QEMU/KVM 上由 OVMF 引导 StarryOS。直接 AC 的静态 ELF 和 D06 r05 的 A2R Counter 均使用原件。来宾内启动 Weston、启动器、应用及 RQHost。宿主通过私有 QMP 注入鼠标、读取 VirtIO GPU 画面，保留串口和进程证据。支持范围是 q35、单应用和最小图形会话。未验证完整桌面、安装盘、其他架构、实机或 zCore。复审发现与重放证据见下文和[独立复审](../reviews/plan-125.md)。
 
@@ -63,7 +63,7 @@
 | 显式断连前取帧，秒 | 2.520 | 2.568 |
 | 证据检查及 9 个反例，秒 | 0.375 | 0.260 |
 
-每轮的启动、就绪等待、应用操作和收尾都包括在 QEMU 总时长中。终版 12 项单测复跑 0.083 秒，含 Python 进程 0.3818805 秒。受影响范围已执行，未执行合入阶段的统一回归。
+每轮的启动、就绪等待、应用操作和收尾都包括在 QEMU 总时长中。终版 12 项单测复跑 0.083 秒，含 Python 进程 0.3818805 秒。合入阶段的统一回归见下文。
 
 在 `starry/a7/` 和 `starry/a8/` 内分别执行 `sha256sum -c SHA256SUMS` 均通过。两份 SHA256SUMS 的摘要依次为 `b3c48bf4281d92f807d7ed5c5acc5b5761f689d4f28e134a4abb9774b1a36a3e` 和 `3536c56d6fae10d8d2afa46375bcc8da88eae5d2d8990a1d3996f26eb977702f`。两轮实施时的检查命令均为 `python3 -B check_results.py "$D" --run "$ID" --negative-controls`。此前调试轮的日志字段不全，不用于终版签收。QEMU 和临时本地镜像服务已关闭。
 
@@ -83,7 +83,7 @@
 
 ## 集成基线与合入检查
 
-独立终审覆盖 `bcfa4c6`。[两轮复审](../reviews/plan-125.md)均保留。同步远端 `bfedf5c` 后，5 个计划提交和 8 个实施及复审提交的 `git range-diff` 均为等价。对应修复为 `d114201`，受审实现为 `3ce86b7`，含终审的集成提交为 `027d4278dfdc348342682b1842da95a472dd68ed`。实验目录 Git 树 `3e8aa8e1ebfa0c0d28ee1fa2e72d87ea8c34b6e7` 未变。启动器、D06 校验器、冻结记录和实测输入均未改变，复用实测的 QEMU 记录。
+独立终审覆盖 `bcfa4c6`。[两轮复审](../reviews/plan-125.md)均保留。同步远端 `bfedf5c` 后，5 个计划提交和 8 个实施及复审提交的 `git range-diff` 均为等价。对应修复为 `d114201`，受审实现为 `3ce86b7`，含终审的集成提交为 `027d4278dfdc348342682b1842da95a472dd68ed`。实验目录 Git 树 `3e8aa8e1ebfa0c0d28ee1fa2e72d87ea8c34b6e7` 未变。启动器、D06 校验器、冻结记录和实测输入均未改变，复用实测的 QEMU 记录。经用户确认单项豁免，快进合入 `b5ed4f10b3ca73e2a2730ca88e4c3c475402839b`，更新[内核路线 K-01](../roadmaps/autoos-kernel-ports.md#k-01)。
 
 2026-12-26，13:48 至 14:07 间多次观察到其他工作树的 Cargo 任务。期间进行定向复现和独立的来宾实测。14:07:07 复核 Windows 和 WSL 占用后启动统一回归，无准备构建。以下时间含各入口进程和清理，未单独测量的阶段计入总数。详见证据根目录的 `merge-027d427*`。
 

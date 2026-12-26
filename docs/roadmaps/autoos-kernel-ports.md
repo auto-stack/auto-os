@@ -6,13 +6,13 @@
 
 | 阶段 | 交付范围 | 启动条件 | 状态 |
 |---|---|---|---|
-| [K-01](#k-01) | StarryOS x86_64 QEMU，Auto 原生程序和 AutoUI Counter | 使用已冻结的 Linux 应用与上游 QEMU 配置 | [PLAN-125](../plans/125-starryos-x86-64-native-counter.md) 已登记，待执行 |
-| [K-02](#k-02) | zCore 独立内核，复用首期应用与对照 | K-01 通过并留下可复跑的用例 | 待立项 |
+| [K-01](#k-01) | StarryOS x86_64 QEMU，Auto 原生程序和 AutoUI Counter | 使用已冻结的 Linux 应用与上游 QEMU 配置 | [PLAN-125](../plans/archive/125-starryos-x86-64-native-counter.md) 已通过 · [报告](../reports/plan-125.md) · [复审](../reviews/plan-125.md) |
+| [K-02](#k-02) | zCore 独立内核，复用首期应用与对照 | K-01 已通过，[可复跑用例](../../experiments/starryos/README.md)已交付 | 下一项，待立项 |
 | [K-03](#k-03) | AutoOS 桌面、应用与本地服务 | 对应内核通过应用验收，先在 StarryOS 上开展 | 候选 |
 | [K-04](#k-04) | Aunix 系统启动、登录与恢复 | StarryOS 完成 K-03，发行仓锁定系统输入 | 候选 |
 | [K-05](#k-05) | ARM64 虚拟机与目标设备 | StarryOS 的 x86_64 用例稳定，具备同架构 Linux 对照 | 候选 |
 
-K-01 通过后，下一项内核适配是 K-02，无需等完整发行版就绪。K-03、K-04、K-05 的范围按实测决定。K-02 与 StarryOS 桌面工作若共用启动器、通信或测试代码，先固定对照版本，串行修改、分别重放。
+下一项内核适配是 K-02，无需等完整发行版就绪。K-03、K-04、K-05 的范围按实测决定。K-02 与 StarryOS 桌面工作若共用启动器、通信或测试代码，先固定对照版本，串行修改、分别重放。
 
 <a id="k-01"></a>
 
@@ -20,7 +20,9 @@ K-01 通过后，下一项内核适配是 K-02，无需等完整发行版就绪�
 
 AutoOS 负责装配与验证。用同一份 x86_64 `hello-ac.elf` 在 Aunix 和 QEMU 引导的 StarryOS 来宾中执行，逐字节对比输出和退出状态。再用 [D06 Counter](../reports/plan-109-freeze.json) 验证动态加载、本地进程通信和窗口交互。独立窗与 RQ 窗分别从零开始，用来宾输入连续递增、复位、关闭、重开。保留应用摘要、来宾内核身份、串口、截图和进程记录。
 
-**退出条件**为 [PLAN-125 §7](../plans/125-starryos-x86-64-native-counter.md#7-验收标准) 全部通过。仅看到 shell、上游演示、静态首帧或其中一个窗口模式时，分项记录结果。首期只声明指定内核、架构与应用组合的能力。
+**已通过**　2026-12-26 在 TGOSKits `79fe5091`、QEMU/KVM q35、最小 Weston 会话下完成。Aunix 和 StarryOS 的原生输出均为 14 字节，独立窗及 RQ 窗均从 0 增至 2，复位、重开后回到 0。自动宿主回收和显式断连均通过。保留[机型、首帧与会话回收限制](../plans/DEBTS.md#starryos-qemu-125)。本次结果只覆盖 K-01。
+
+**退出条件**为 [PLAN-125 §7](../plans/archive/125-starryos-x86-64-native-counter.md#7-验收标准) 全部通过。仅看到 shell、上游演示、静态首帧或其中一个窗口模式时，分项记录结果。首期只声明指定内核、架构与应用组合的能力。
 
 <a id="k-02"></a>
 

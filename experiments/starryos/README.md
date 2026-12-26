@@ -1,6 +1,6 @@
 # StarryOS x86_64 对照实验
 
-[PLAN-125](../../docs/plans/125-starryos-x86-64-native-counter.md) 的制品、上游对照和图形来宾分开运行。所有下述构建在隔离目录进行。命令使用 Bash，Python 需要 3.10 以上，截图工具依赖 Pillow。实验会启动全系统 QEMU，不透传宿主图形套接字或真实磁盘。图形来宾的实际命令行在 `-nic none` 之后还有上游追加的 `virtio-net-pci` 和 `-netdev user`，未验证网络隔离。用新的输出目录保留每轮结果。
+[PLAN-125](../../docs/plans/archive/125-starryos-x86-64-native-counter.md) 的制品、上游对照和图形来宾分开运行。所有下述构建在隔离目录进行。命令使用 Bash，Python 需要 3.10 以上，截图工具依赖 Pillow。实验会启动全系统 QEMU，不透传宿主图形套接字或真实磁盘。图形来宾的实际命令行在 `-nic none` 之后还有上游追加的 `virtio-net-pci` 和 `-netdev user`，未验证网络隔离。用新的输出目录保留每轮结果。
 
 ## 固定输入
 

@@ -4,10 +4,10 @@
 
 ## StarryOS 的 QEMU 机型与首帧兼容性（open）
 
-- **范围** [PLAN-125](125-starryos-x86-64-native-counter.md) x86_64，TGOSKits `79fe5091`，QEMU 6.2、OVMF edk2-stable202508-r1、D06 r05。证据见[执行报告](../reports/plan-125.md)。首期使用 q35 和可见画面检查。
+- **范围** [PLAN-125](archive/125-starryos-x86-64-native-counter.md) x86_64，TGOSKits `79fe5091`，QEMU 6.2、OVMF edk2-stable202508-r1、D06 r05。证据见[执行报告](../reports/plan-125.md)。首期使用 q35 和可见画面检查。
 - **旧机型** 同一图形内核、1 GiB、单核、NVMe 原生盘、无 VirtIO 图形，`-machine pc` 缺 ACPI MCFG，`somehal::driver` 记录 `TableNotFound("MCFG")`，随后在 `drivers/rdrive/src/lib.rs:110` 报 `rdrive not init`。只切到 `-machine q35` 通过原生双流。AutoOS 装配固定 q35。若需要支持旧机型，由上游平台层处理缺表路径，原配置冷启通过 V-02 后再扩支持范围。未改内核。
 - **首帧和输入** 运行[实验](../../experiments/starryos/README.md)，在 `OS125_READY` 后立即取图。RQ 偶见“窗口未登记”，`trial` 移入鼠标后显示计数，`a3`、`a4` 也观察到画面晚于进程就绪。另在 `a1` 首次点独立窗关闭钮后窗口仍可见，再次点按正常退出。尚未定位至应用、合成器或虚拟设备。现有检查等待真实数字、正常退出和窗口消失。AutoOS 联合 AutoUI 跟踪，在同版来宾重复冷启无需鼠标唤醒且首次关窗稳定生效，并保留输入、首帧和回收时序后关闭此项。
-- **最小 init 的孤儿进程回收** 不使用 supervise.c 时，a6 的自动宿主 281 关窗后未显示在 ps，/proc/281/status 也已消失，kill -0 仍持续成功超过 5 秒。缺少 wait 状态，不能据此认定回收成功或定性为内核错误。复现可在实施分支的无托管路径直接运行 ui-desktop 启动 RQ 再关窗。首期用 PR_SET_CHILD_SUBREAPER 托管并核实 waitpid，保留启动器自动拉起行为。后续在产品会话管理器验证同等回收保证，或由上游解释并修复最小 init 下的差异，重复关窗确认宿主 wait 状态、PID 消失且能重新接管后关闭。
+- **最小 init 的孤儿进程回收** 不使用 supervise.c 时，a6 的自动宿主 281 关窗后未显示在 ps，/proc/281/status 也已消失，kill -0 仍持续成功超过 5 秒。缺少 wait 状态，不能据此认定回收成功或定性为内核错误。复现时可在同一来宾会话内跳过实验的 supervise.c，直接运行 ui-desktop 启动 RQ 再关窗。首期用 PR_SET_CHILD_SUBREAPER 托管并核实 waitpid，保留启动器自动拉起行为。后续在产品会话管理器验证同等回收保证，或由上游解释并修复最小 init 下的差异，重复关窗确认宿主 wait 状态、PID 消失且能重新接管后关闭。
 
 <a id="auto-tools-manifest-coverage"></a>
 

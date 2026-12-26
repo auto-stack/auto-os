@@ -1,7 +1,8 @@
 ---
 roadmap_id: K-01
 plan_id: PLAN-125
-status: reviewed
+status: archived
+delivered: true
 feature_name: starryos-x86-64-native-counter
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +14,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 6
+current_step: 7
 total_steps: 7
 ---
 
@@ -35,7 +36,7 @@ total_steps: 7
 
 | 用例 | 来宾内的实际路径 | 需要区分的失败 |
 |---|---|---|
-| Auto 原生 | 构建机编译 [linux_hello.at](../../../auto-lang/crates/native/tests/cases/linux_hello.at) → 来宾直接执行静态 ELF → 标准输出、标准错误及退出状态 | 架构或入口错误、初始栈、系统调用、退出异常 |
+| Auto 原生 | 构建机编译 [linux_hello.at](../../../../auto-lang/crates/native/tests/cases/linux_hello.at) → 来宾直接执行静态 ELF → 标准输出、标准错误及退出状态 | 架构或入口错误、初始栈、系统调用、退出异常 |
 | 独立窗 | `ui-desktop --launch-installed` 校验 → `autonix-counter` → Weston → VirtIO GPU | 装载器、共享库、字体、绘制、输入 |
 | RQ 窗 | 同一启动器和应用 → Unix 域套接字与共享映射 → 来宾 RQHost → Weston | 对端身份、单实例锁、帧传递、断连与清退 |
 
@@ -47,14 +48,14 @@ Linux 构建环境、x86_64 QEMU 全系统模拟、UEFI/OVMF、VirtIO GPU 与输
 
 ## 4. 需求分析与背景调查
 
-依据 2026-12-26 用户裁定、[设计 06 §1.1](../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports) 和 [K-01](../roadmaps/autoos-kernel-ports.md#k-01)。用户已授权执行首期 QEMU 和两类程序验证。主改面在 AutoOS 的实验装配与验收。外仓只读复用，后续若需修改上游或公共运行时，由主改仓另立互链计划。
+依据 2026-12-26 用户裁定、[设计 06 §1.1](../../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports) 和 [K-01](../../roadmaps/autoos-kernel-ports.md#k-01)。用户已授权执行首期 QEMU 和两类程序验证。主改面在 AutoOS 的实验装配与验收。外仓只读复用，后续若需修改上游或公共运行时，由主改仓另立互链计划。
 
 | 输入 | 已核实基线与用途 |
 |---|---|
 | 上游 | [TGOSKits `79fe5091`](https://github.com/rcore-os/tgoskits/tree/79fe50912188a2067acfe85d2a0b1c706cb39c96/os/StarryOS)。[glibc](https://github.com/rcore-os/tgoskits/tree/79fe50912188a2067acfe85d2a0b1c706cb39c96/apps/starry/glibc-dynamic-smoke) 与 [Wayland](https://github.com/rcore-os/tgoskits/blob/79fe50912188a2067acfe85d2a0b1c706cb39c96/apps/starry/wayland/README_CN.md) 各有自己的预装流程。上游结果仅供定位。 |
-| AutoLang | 检视 `4e0745ae68` 的 [ELF 生成入口](../../../auto-lang/crates/native/examples/ace-linux-hello.rs) 与 [静态 ELF 规范](../../../auto-lang/docs/specs/auto-ac/linux-native-platform.md)。[PLAN-1378](../../../auto-lang/docs/reports/plan-1378.md) 已提供 x86_64 Linux 对照。 |
-| AutoOS 与发行仓 | 在 AutoOS `6954e49` 核对 [PLAN-109](../reports/plan-109.md) 和 [D06 r05 冻结记录](../reports/plan-109-freeze.json)。发行仓 `936e5b7` 的[运行库配置](../../../auto-os-distro/modules/m35-release.nix)与[启动合同](../specs/release/linux-app-launch.md)约束装配。Counter 无服务依赖，包 ABI 为 `x86_64-unknown-linux-gnu.2.42`。 |
-| AutoUI | 检视 `6b3cde565` 的[本地传输](../../../auto-ui/crates/auto-ui-runtime/src/ui/desktop_protocol/transport.rs)和[双进程测试](../../../auto-ui/crates/auto-ui-runtime/src/ui/desktop_protocol/linux_ipc_tests.rs)。用其行为设计 IPC 用例。实际运行的应用及宿主身份按 D06 摘要核对。 |
+| AutoLang | 检视 `4e0745ae68` 的 [ELF 生成入口](../../../../auto-lang/crates/native/examples/ace-linux-hello.rs) 与 [静态 ELF 规范](../../../../auto-lang/docs/specs/auto-ac/linux-native-platform.md)。[PLAN-1378](../../../../auto-lang/docs/reports/plan-1378.md) 已提供 x86_64 Linux 对照。 |
+| AutoOS 与发行仓 | 在 AutoOS `6954e49` 核对 [PLAN-109](../../reports/plan-109.md) 和 [D06 r05 冻结记录](../../reports/plan-109-freeze.json)。发行仓 `936e5b7` 的[运行库配置](../../../../auto-os-distro/modules/m35-release.nix)与[启动合同](../../specs/release/linux-app-launch.md)约束装配。Counter 无服务依赖，包 ABI 为 `x86_64-unknown-linux-gnu.2.42`。 |
+| AutoUI | 检视 `6b3cde565` 的[本地传输](../../../../auto-ui/crates/auto-ui-runtime/src/ui/desktop_protocol/transport.rs)和[双进程测试](../../../../auto-ui/crates/auto-ui-runtime/src/ui/desktop_protocol/linux_ipc_tests.rs)。用其行为设计 IPC 用例。实际运行的应用及宿主身份按 D06 摘要核对。 |
 
 ## 5. 详细设计
 
@@ -63,15 +64,15 @@ Linux 构建环境、x86_64 QEMU 全系统模拟、UEFI/OVMF、VirtIO GPU 与输
 3. **组合图形来宾。** 将本仓拟建的 `experiments/starryos/autoos-counter/` 复制到隔离 TGOSKits 检出的 `apps/starry/autoos-counter/`。沿用上游 Wayland 的 x86_64 构建与 QEMU 配置、APK 预取和离线安装方法。每次由 `prebuild.sh` 把载荷与依赖复制到 `$STARRY_OVERLAY_DIR`。[上游构建器](https://github.com/rcore-os/tgoskits/blob/79fe50912188a2067acfe85d2a0b1c706cb39c96/scripts/axbuild/src/app/starry/rootfs.rs#L104-L169) 会重建副本，不能依赖前一次启动写入的文件。
 4. **隔离依赖。** 核对 `/lib64/ld-linux-x86-64.so.2`、glibc、OpenSSL 3、Wayland、XKB、字体及实际使用的图形库。保留需要的原路径，按进程设置库搜索路径，避免替换 Alpine 系统库。用同一用户和私有、权限 0700 的 `XDG_RUNTIME_DIR` 启动 Weston 与客户端。记录使用的 Wayland socket、进程和加载库。
 5. **验证窗口。** 保留串口，将上游的无图形输出设置改为 QEMU 本地显示或仅绑定回环地址的 VNC，驱动来宾鼠标。复用上游测试时，待其清理合成器后再启动独立的 Weston 会话。保存每步画面、PID 和应用日志。上游 `WAYLAND_TEST_PASSED` 只结束上游检查，AutoOS 案例使用独立的结束标记并核对完整证据。
-6. **区分两种宿主启动路径。** [启动器自动拉起 RQHost](../../host/desktop/src/linux_pkg.rs#L1031) 时将其标准流置空。首次使用空闲的会话目录，记录启动器报告的宿主 PID、监听端点、连接双方和进程回收。断连用例另起一轮，在相同用户和图形会话中显式运行 `"$AUTO_OS_RQHOST_LAUNCHER" rqhost`，保存其双流，确认客户端连接此实例后再向它发 SIGTERM。对照 [OS-107 的 HostLost 记录](../reports/plan-107.md)。
+6. **区分两种宿主启动路径。** [启动器自动拉起 RQHost](../../../host/desktop/src/linux_pkg.rs#L1031) 时将其标准流置空。首次使用空闲的会话目录，记录启动器报告的宿主 PID、监听端点、连接双方和进程回收。断连用例另起一轮，在相同用户和图形会话中显式运行 `"$AUTO_OS_RQHOST_LAUNCHER" rqhost`，保存其双流，确认客户端连接此实例后再向它发 SIGTERM。对照 [OS-107 的 HostLost 记录](../../reports/plan-107.md)。
 
 ### 规范增量
 
-本期只新增实验装配和已交付接口的跨内核验证，不修改应用包、Linux 启动或 RQ 协议，无规范增量。若缺少必要的内核能力，记录最小复现、责任与关闭条件到[债务台账](DEBTS.md)，受阻项保持未通过。合入时按实测范围更新设计 §1.1 与 K-01 状态。
+本期只新增实验装配和已交付接口的跨内核验证，不修改应用包、Linux 启动或 RQ 协议，无规范增量。若缺少必要的内核能力，记录最小复现、责任与关闭条件到[债务台账](../DEBTS.md)，受阻项保持未通过。合入时按实测范围更新设计 §1.1 与 K-01 状态。
 
 ## 6. 测试设计
 
-以下为实施期入口。实测命令、版本、退出码与证据见 §9 和[执行报告](../reports/plan-125.md)。复审人在同一实施树重放。
+以下为实施期入口。实测命令、版本、退出码与证据见 §9 和[执行报告](../../reports/plan-125.md)。复审人在同一实施树重放。
 
 **准备固定输入。** 从 AutoLang 根运行，`OUT` 是新建的绝对输出目录，Linux 构建机将 `ACE_LINUX_ELF_LINKER` 指向可执行的 GNU 风格 `ld.lld` 绝对路径。只取生成的 ELF 作为原生用例。
 
@@ -126,21 +127,27 @@ export AUTO_OS_RQHOST_LAUNCHER="$R/libexec/autoos/tools-checked-av/bin/auto-ui-t
 
 实施阶段在复核后的 AutoOS main 建 `D:/autostack/.wt/os-125/auto-os`，分支 `plan-125-dev`。主检出维护计划，实施和独立复审顺序使用同一专树。TGOSKits 使用独立检出。依赖按环境变量、兄弟检出、主检出解析，禁止链接。任务按下列编号记录依赖与证据。
 
-- [x] T-01 work · 核对 §4、§6 输入及 [D06 校验脚本](../../scripts/check_d06_candidate.py)，新增 `experiments/starryos/README.md`，记录 Aunix 对照与上游基线，验 V-01 / AC-01。
+- [x] T-01 work · 核对 §4、§6 输入及 [D06 校验脚本](../../../scripts/check_d06_candidate.py)，新增 `experiments/starryos/README.md`，记录 Aunix 对照与上游基线，验 V-01 / AC-01。
 - [x] T-02 work · 接 T-01，在 `experiments/starryos/` 新增制品检查与来宾原生程序脚本，交付原始双流与退出码，验 V-02 / AC-02。
 - [x] T-03 work · 接 T-02，新增 `experiments/starryos/autoos-counter/` 的构建、QEMU 配置、预装和来宾脚本。按 §5 装载同批制品、重放原生程序并加入最小 IPC 用例，验 V-02、V-03 / AC-02、AC-03。
-- [x] T-04 work · 接 T-03，补齐案例中的 Weston、两模式启动与输入记录。按 [linux_pkg.rs](../../host/desktop/src/linux_pkg.rs) 的 `resolve_and_verify`、`ensure_session_rqhost` 核对路径，验 V-04、V-05 / AC-04。
+- [x] T-04 work · 接 T-03，补齐案例中的 Weston、两模式启动与输入记录。按 [linux_pkg.rs](../../../host/desktop/src/linux_pkg.rs) 的 `resolve_and_verify`、`ensure_session_rqhost` 核对路径，验 V-04、V-05 / AC-04。
 - [x] T-05 work · 接 T-04，新增 `experiments/starryos/check_results.py` 和 `docs/reports/plan-125.md`。冷启重放并记录证据目录与摘要，验 V-06 / AC-05，汇总全部 AC。
 - [x] T-06 review · 接 T-05，独立复验同一提交的 V-01～V-06，核对原始日志、真实点击画面与进程回收，写入 `docs/reviews/plan-125.md`。
-- [ ] T-07 merge · 接复审通过的提交，执行本仓子模块健康检查，复核 AC-01～AC-05、规范增量与债务，按实际结果更新路线、归档和反链。
+- [x] T-07 merge · 接复审通过的提交，执行本仓子模块健康检查，复核 AC-01～AC-05、规范增量与债务，按实际结果更新路线、归档和反链。
 
 ## 9. 复审记录
 
-- 2026-12-26 · `stage: review` · r1 · `review_scope: final` · `outcome: pass` · `next: merge`。基线 `8bda748`，`reviewed_commit: bcfa4c61374139fd7988e3177a719b78da4b87e6`，[第二轮独立复审](../reviews/plan-125.md#第二轮--2026-12-26) `41faffebb842caedf918ca3fcfa5fd127483fa6c` 仅增评审文档。F1、F2 均关闭，T-06、V-01～V-06、AC-01～AC-05 通过。复核 a7、a8、review1，36 项反例全部拒绝，另验断连帧与原生串口变异，含关机 0.986517516 秒。无规范增量，T-07 待集成回归、子模块体检、路线、归档和清理。
+- 2026-12-26 · `stage: merge` · r1 · T-07 · `prepared`、`landed`、`canonical_verified`。独立终审通过后同步远端 `bfedf5ca18f02ddd4bc23f4bac0fa2e540c1cd26`，保留 PLAN-114、PLAN-126 和 AutoTools 登记。主检出 `7d1e96e` 快进到 `b5ed4f10b3ca73e2a2730ca88e4c3c475402839b`。变基前后专树干净、双守卫通过。受审实验目录 Git 树 `3e8aa8e1ebfa0c0d28ee1fa2e72d87ea8c34b6e7` 不变。[终审](../../reviews/plan-125.md)及[报告](../../reports/plan-125.md)落地时 Git blob 分别为 `7a157164`、`f8c404f9`。无 Spec、产品包、内核、应用协议、清单和 gitlink 增量。
+  - 两组 `git range-diff` 均逐项等价。计划 b075034→263feaa、72be6d1→0a53617、83c7b9f→b339dc0、8bda748→77966de、812c4fd→7d1e96e。专树 e2b510b→40a291d、c7c5bd4→b8ec2fe、cdccbc8→fab9228、c4a25a9→8795b73、9f16984→e1bf104、1cd936f→d114201、bcfa4c6→3ce86b7、41faffe→027d427。其后 `8d022cb`、`b5ed4f1` 只补集成记录与债务。
+  - 13:48～14:07 观察到其他工作树编译，期间并行完成定向复现和来宾实验。14:07:07 复核 Windows 和 WSL 空闲，在 `027d427` 上统一回归。无准备构建，12/12 单测（发现 0.0617929 秒，执行 0.073 秒，含进程 0.3439825 秒，最长 0.0174822 秒）。a7、a8、review1 各验真并拒绝 12 项反例，含进程分别 0.5133129、0.4886780、0.5105884 秒。D06 r05 归档和展开目录 6 应用、35 个载荷，1.1061988 秒通过。未执行外仓全量回归。
+  - 子模块体检 5.0910684 秒退出 1。对账 3.1317725 秒，26 个子模块指针一致、暂存删除 0，原 29 个入口齐全。用户于 2026-12-26 仅对本次合入豁免远端新增的 [auto-tools 缺件](../DEBTS.md#auto-tools-manifest-coverage)，原登记及缺口保留。
+  - `archived` · [设计 06](../../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports) 和 [K-01](../../roadmaps/autoos-kernel-ports.md#k-01) 仅按 x86_64 q35 单应用实测更新，K-02 zCore 待立项。保留[来宾限制](../DEBTS.md#starryos-qemu-125)。
 
-- 2026-12-26 · `stage: work` · r1 修复 1 · `outcome: pass` · `next: review`。原专树 `plan-125-dev`，基面、依赖和冻结输入不变。修复 `1cd936f`、[报告](../reports/plan-125.md) `bcfa4c61374139fd7988e3177a719b78da4b87e6`。T-02、T-05 已重放。F1 在 a7 临时副本上作 2 阳性、6 反例，最长 0.3947620 秒。a7、a8、新冷启 review1 的原件逐项验签并各拒绝 12 个反例，分别 0.959、0.871、0.943 秒。F2 错基础盘 0.415 秒拒绝，`minimal-review3` 从装盘到关机 14.548 秒，含已就绪来宾上的原生程序验证及退出清理 0.986517 秒。图形冷启 96.572 秒，逐窗工具最长 2.888 秒。V-02、V-05、V-06 / AC-02、AC-04、AC-05 及相关控制通过。原始错误、复验命令和画面见报告。待 T-06 再审及 T-07 合入门。
+- 2026-12-26 · `stage: review` · r1 · `review_scope: final` · `outcome: pass` · `next: merge`。基线 `8bda748`，`reviewed_commit: bcfa4c61374139fd7988e3177a719b78da4b87e6`，[第二轮独立复审](../../reviews/plan-125.md#第二轮--2026-12-26) `41faffebb842caedf918ca3fcfa5fd127483fa6c` 仅增评审文档。F1、F2 均关闭，T-06、V-01～V-06、AC-01～AC-05 通过。复核 a7、a8、review1，36 项反例全部拒绝，另验断连帧与原生串口变异，含关机 0.986517516 秒。无规范增量，T-07 待集成回归、子模块体检、路线、归档和清理。
 
-- 2026-12-26 · `stage: review` · r1 · `outcome: needs_fix` · `next: work`。独立终审 [第一轮](../reviews/plan-125.md) `9f16984`，主检出基线 `72be6d1`，专树 `c4a25a95ea2b1afa0cb15b5fe37cc769b18ede49`。重开 T-02（V-02 / AC-02，完整原生检查与来宾准备计时）及 T-05（V-05、V-06 / AC-04、AC-05，中断前缺画面仍通过）。保留其余原始结果，待修复、重放和独立复核。
+- 2026-12-26 · `stage: work` · r1 修复 1 · `outcome: pass` · `next: review`。原专树 `plan-125-dev`，基面、依赖和冻结输入不变。修复 `1cd936f`、[报告](../../reports/plan-125.md) `bcfa4c61374139fd7988e3177a719b78da4b87e6`。T-02、T-05 已重放。F1 在 a7 临时副本上作 2 阳性、6 反例，最长 0.3947620 秒。a7、a8、新冷启 review1 的原件逐项核对摘要并各拒绝 12 个反例，分别 0.959、0.871、0.943 秒。F2 错基础盘 0.415 秒拒绝，`minimal-review3` 从装盘到关机 14.548 秒，含已就绪来宾上的原生程序验证及退出清理 0.986517 秒。图形冷启 96.572 秒，逐窗工具最长 2.888 秒。V-02、V-05、V-06 / AC-02、AC-04、AC-05 及相关控制通过。原始错误、复验命令和画面见报告。待 T-06 再审及 T-07 合入门。
+
+- 2026-12-26 · `stage: review` · r1 · `outcome: needs_fix` · `next: work`。独立终审 [第一轮](../../reviews/plan-125.md) `9f16984`，主检出基线 `72be6d1`，专树 `c4a25a95ea2b1afa0cb15b5fe37cc769b18ede49`。重开 T-02（V-02 / AC-02，完整原生检查与来宾准备计时）及 T-05（V-05、V-06 / AC-04、AC-05，中断前缺画面仍通过）。保留其余原始结果，待修复、重放和独立复核。
 
 - 2026-12-26 · `stage: work` · r1 · `outcome: pass` · `next: review`。T-01～T-05、V-01～V-06、AC-01～AC-05 实施侧通过。专树 `D:/autostack/.wt/os-125/auto-os`，`plan-125-dev`，基面 `117a1b1`，输入和探针 `e2b510b`，装配 `c7c5bd4`，终版代码 `cdccbc8`，报告及台账 `c4a25a95ea2b1afa0cb15b5fe37cc769b18ede49`。主检出只更新 Plan。未合入或发布。专树中的 `docs/reports/plan-125.md`、`experiments/starryos/README.md` 和 `docs/plans/DEBTS.md#starryos-qemu-125` 供 T-06 复审。
   - TGOSKits `79fe50912188a2067acfe85d2a0b1c706cb39c96`，AutoLang `4e0745ae68`，发行仓 `936e5b7` 的 D06 r05，AutoUI `6b3cde565` 仅供接口核对。Windows dev 构建原生 ELF 348.4979496 秒。Aunix Live 和 StarryOS 来宾使用同七件输入。上游 Rust、glibc、Wayland 分别 1003.952、119.263、971.936 秒，全部退出 0。glibc 默认软件模拟超时，KVM 重试通过。

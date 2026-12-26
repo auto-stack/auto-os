@@ -45,7 +45,7 @@ Auto 应用和用例向下调用任务、时间、消息、面板和设置接口
 
 ## 4. 需求分析与背景调查
 
-- 立项基线 `auto-stack/auto-os@117a1b1`。主仓尚无 `experimental/auto-kernel/` 或 MCU 现行规范。用户已授权登记推送，并在专用树启动 T-01、T-02。无板时先做可独立复跑的构建与 QEMU，Windows、真机和仪器分别留缺口。[PLAN-125](125-starryos-x86-64-native-counter.md) 独立负责 StarryOS，双方无前置依赖。
+- 立项基线 `auto-stack/auto-os@117a1b1`。主仓尚无 `experimental/auto-kernel/` 或 MCU 现行规范。用户已授权登记推送，并在专用树启动 T-01、T-02。无板时先做可独立复跑的构建与 QEMU，Windows、真机和仪器分别留缺口。[PLAN-125](archive/125-starryos-x86-64-native-counter.md) 独立负责 StarryOS，双方无前置依赖。
 
 - [设计 06 §4.2～4.3](../design/06-low-power-devices-and-kernel-roadmap.md#42-源码构建形态与兼容边界) 确定 MCU 与 MMU 分形态装配。首期由 AutoOS 持有固件和用户验收，auto-lang 持有 a2c 生成合同及工具改动，AutoUI／LVGL 接入以实际使用的应用切片验收。
 - [a2c 标量认证](../../../auto-lang/docs/specs/auto-test-case/a2c-hir-scalar-certification.md) 证明指定 C11 生成路径可由宿主 `cl` 编译并与手写 C 对照。Xtensa ABI、裸机链接、外部可变内存及 ISR 环境须由本计划的新证据覆盖。[a2c freestanding 策略](../../../auto-lang/docs/design/strategy/c-ecosystem-strategy.md)

@@ -1,6 +1,6 @@
 # AutoOS 低功耗设备与内核路线
 
-**目标设计 r4 · 2026-12-26**。现有内核适配按 StarryOS、zCore 的顺序推进，[首期已立项](../roadmaps/autoos-kernel-ports.md#k-01)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
+**目标设计 r4 · 2026-12-26**。现有内核适配按 StarryOS、zCore 的顺序推进，[StarryOS 首期已通过 x86_64 QEMU 验收](../roadmaps/autoos-kernel-ports.md#k-01)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
 
 AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的设备。首个市场切入点是厂商控制应用的专用触控平板、便携终端和控制屏。这些设备需要触控、多应用或进程隔离、本地存储、联网和可靠更新，适合用同一业务流程直接对比出厂 Android。手表和眼镜沿用 AutoUI 的应用与交互模型，按各自硬件和负载决定运行哪些系统服务。
 
@@ -22,10 +22,12 @@ AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的�
 
 | 适配对象 | 选型依据与约束 |
 |---|---|
-| 第一目标 [StarryOS](https://github.com/rcore-os/tgoskits/tree/dev/os/StarryOS) | 采用清华 rCore 社区的 TGOSKits 集成仓。StarryOS 复用 ArceOS 组件，提供面向 Linux 的进程、虚存、文件与系统调用。上游分别提供 [glibc 动态装载](https://github.com/rcore-os/tgoskits/tree/dev/apps/starry/glibc-dynamic-smoke)、[Alpine 上的 Weston](https://github.com/rcore-os/tgoskits/blob/dev/apps/starry/wayland/README_CN.md) 和 [NixOS Stage-2](https://github.com/rcore-os/tgoskits/tree/dev/apps/starry/nixos) 用例。三者使用各自的装配，尚需在目标内核上实测 AutoOS。 |
+| 第一目标 [StarryOS](https://github.com/rcore-os/tgoskits/tree/dev/os/StarryOS) | 采用清华 rCore 社区的 TGOSKits 集成仓。StarryOS 复用 ArceOS 组件，提供面向 Linux 的进程、虚存、文件与系统调用。上游分别提供 [glibc 动态装载](https://github.com/rcore-os/tgoskits/tree/dev/apps/starry/glibc-dynamic-smoke)、[Alpine 上的 Weston](https://github.com/rcore-os/tgoskits/blob/dev/apps/starry/wayland/README_CN.md) 和 [NixOS Stage-2](https://github.com/rcore-os/tgoskits/tree/dev/apps/starry/nixos) 用例。三者使用各自的装配。AutoOS 首期实测见下文。 |
 | 第二目标 [zCore](https://github.com/rcore-os/zCore) | 使用能独立引导的内核及其 Linux 兼容接口。先核对 [Unix 域套接字](https://github.com/rcore-os/zCore/blob/8de51f4ee053bcaaf435897febf648bcb4d45479/linux-syscall/src/net.rs#L38-L65) 和 [文件锁](https://github.com/rcore-os/zCore/blob/8de51f4ee053bcaaf435897febf648bcb4d45479/linux-syscall/src/file/fd.rs#L126-L143)。调研版本的流式本地套接字仍在注释中，文件锁检查描述符后直接返回成功。复验要观察第二个实例确实被拒，持有者退出后可以接管。LibOS 可辅助定位问题，交付记录单列独立内核结果。 |
 
 **兼容边界分三层。** 应用层分别验直接 AC 生成的静态 ELF 和 A2R 动态链接的 Counter。独立窗由应用连接 Wayland，RQ 窗由应用通过本地 IPC 交给来宾中的 RQHost 显示。保留[包身份校验](../specs/release/linux-app-launch.md)、对端用户检查、共享映射和单实例互斥。会话层再验证桌面外壳、多应用与本地服务。发行层单独验证系统初始化、登录、设备管理、持久化和恢复。任何一层的结果只覆盖实测组合。
+
+**首期实测**　[PLAN-125](../plans/archive/125-starryos-x86-64-native-counter.md) 在 TGOSKits `79fe5091`、x86_64 QEMU/KVM、q35 和 Weston DRM/pixman 下通过。与 Aunix 使用同一份直接 AC 原生 ELF 和 D06 r05 Counter。来宾原生程序输出与退出状态一致，独立窗和 RQ 窗均可递增、复位和重开。自动宿主由会话子进程托管器回收，显式宿主断连后客户端报告 `HostLost` 并退出。该结果限于单应用的最小图形会话。完整桌面、安装盘、ARM64 与 zCore 仍待验证。见[实测报告](../reports/plan-125.md)、[独立复审](../reviews/plan-125.md)和[平台限制](../plans/DEBTS.md#starryos-qemu-125)。
 
 原版 [rCore](https://github.com/rcore-os/rCore) 已停止维护。StarryOS 的成绩只记在其自身名下。rCore 教程、uCore 与 Asterinas 保留为教学或技术参照。现有内核适配与 §4 的自研内核各有独立目标，分期与进展统一见[现有内核适配路线](../roadmaps/autoos-kernel-ports.md)。
 
@@ -119,7 +121,7 @@ ESP32 和 MMU 原型可在各自移植面独立推进。共享接口的决策用
 
 ## 5. 建议交付顺序
 
-**现有内核适配可立即独立开展。** [PLAN-125](../plans/125-starryos-x86-64-native-counter.md) 先在 x86_64 QEMU 的 StarryOS 上验 Auto 原生程序和 AutoUI Counter 双模式，随后将同一套用例用于 zCore。下列设备与自研内核里程碑不阻塞该实验。
+**现有内核适配独立推进。** StarryOS 已通过 [K-01](../roadmaps/autoos-kernel-ports.md#k-01)。下一步在 zCore 独立内核上复用同一套用例。下列设备与自研内核里程碑不阻塞该实验。
 
 1. **触控平板参考镜像。** 在一块 ARM64 触屏板完成启动、应用交互、持久化、熄屏深睡和唤醒。与出厂系统做同业务、同硬件对照，确认较少内存或较低能耗怎样影响产品配置。
 2. **原生 Wayland＋RQHost 会话。** 嵌套验证两路应用共存，实机验证 DRM/KMS 物理输出、全屏直出、视频叠加以及 GPU 回退。在此基础上按设备启用证明有收益的专用加速。

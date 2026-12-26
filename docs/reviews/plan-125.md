@@ -4,7 +4,7 @@
 
 **needs_fix**。两端实测支持原生程序、独立窗和 RQ 窗的运行结论。自动验收会漏掉整组断连画面，最小来宾自动用例也超过单例时限。K-01 保持待验收。
 
-- `stage: review` · `review_scope: final` · `plan_revision: 1` · T-06 · `next: work`。由主检出负责人将 [Plan](../plans/125-starryos-x86-64-native-counter.md) §9 补入收据，重开 T-02、T-05 及相应验证，保留其他证据。
+- `stage: review` · `review_scope: final` · `plan_revision: 1` · T-06 · `next: work`。由主检出负责人将 [Plan](../plans/archive/125-starryos-x86-64-native-counter.md) §9 补入收据，重开 T-02、T-05 及相应验证，保留其他证据。
 - 复审人为 Codex 独立代理 `/root/review125`，未参与实施。只提交本评审。原始证据位于 `D:/autostack/plan-artifacts/plan-125/`。本轮重放主机检查与 WSL 探针，逐帧复核既有来宾材料。未重启 QEMU、重编译、重装镜像或重跑发行构建。
 - 批准基准为主检出 `72be6d1a271eecf42ecdead2313598913eb49952` 的 r1 §§1–8，计划文件 Git blob `5cf42767b72402050f25a1eafb6233998d0464a0`。比对取号后原案，验收条件未变。实作专树 `D:/autostack/.wt/os-125/auto-os`，分支 `plan-125-dev`，祖先基面 `117a1b11839b0a24a3636dac5c5a6a661235b075`。开始及签署前 HEAD 一致，工作区干净。
 - `reviewed_commit: c4a25a95ea2b1afa0cb15b5fe37cc769b18ede49`，其中实施代码至 `cdccbc8`。以下行号对应此提交。
@@ -64,7 +64,7 @@ T-07 未放行。须修复 F1、F2，提交修复及实测后再独立复审。�
 **pass**。F1、F2 关闭，V-01～V-06、AC-01～AC-05 通过。T-06 完成，下一步为 T-07 合入验收。结论仅覆盖本计划的 x86_64 q35、单应用和最小图形会话。
 
 - `stage: review` · `review_scope: final` · `plan_revision: 1` · `outcome: pass` · `next: merge`。本轮仍由独立代理 `/root/review125` 执行，仅提交评审记录。主检出负责人维护 Plan §9 与状态。
-- [Plan](../plans/125-starryos-x86-64-native-counter.md) 基准 `8bda748d2301f7d013e92775e4f7a20c1038a3ba`，文件 Git blob `bc440037e78552e28a47e5c27b696ec60192a50c`，相对首轮仅增加 §9 收据。专树 `D:/autostack/.wt/os-125/auto-os`、分支 `plan-125-dev`、基面 `117a1b11839b0a24a3636dac5c5a6a661235b075`，已复核祖先关系。首轮评审提交 `9f16984`，修复 `1cd936f966c03ddc1efa08e6528f1d75cd52d38f`。
+- [Plan](../plans/archive/125-starryos-x86-64-native-counter.md) 基准 `8bda748d2301f7d013e92775e4f7a20c1038a3ba`，文件 Git blob `bc440037e78552e28a47e5c27b696ec60192a50c`，相对首轮仅增加 §9 收据。专树 `D:/autostack/.wt/os-125/auto-os`、分支 `plan-125-dev`、基面 `117a1b11839b0a24a3636dac5c5a6a661235b075`，已复核祖先关系。首轮评审提交 `9f16984`，修复 `1cd936f966c03ddc1efa08e6528f1d75cd52d38f`。
 - `reviewed_commit: bcfa4c61374139fd7988e3177a719b78da4b87e6`，检查前与签署前一致，工作区干净。复审直接检查修复差异并重放反例。新冷启由实施负责人执行，我核验原始产物、计时、串口、屏幕和控制样本，未另开虚拟机。
 
 ### 修复验证与验收边界
