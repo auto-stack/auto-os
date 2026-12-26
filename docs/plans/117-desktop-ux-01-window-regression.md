@@ -6,7 +6,7 @@ feature_name: desktop-ux-01-window-regression
 author: [Codex]
 created_at: 2026-12-26
 updated_at: 2026-12-26
-plan_revision: 1
+plan_revision: 2
 lead_repo: auto-os
 depends_on: []
 supersedes_spec_components: []
@@ -21,7 +21,7 @@ total_steps: 6
 
 ## 0. 变更摘要
 
-先在 Windows x64 的一个共享窗口内，让便笺与计算器可靠往返两个工作区。用真实键入和应用回读建立基线，给后续网格、通知与托盘提供可信的窗口身份、焦点和面板路由。
+按用户后续指示，先在 Spark Linux ARM64 的一个共享窗口内，让便笺与计算器可靠往返两个工作区。用真实键入和应用回读建立基线，给后续网格、通知与托盘提供可信的窗口身份、焦点和面板路由。
 
 ## 1. 目标
 
@@ -63,9 +63,11 @@ Auto、AutoUI 编译 Shell、生产 Rust ACE（RACE）、Iced、RenderQueue、�
 
 ## 6. 测试设计
 
-以下均待执行。work 保留候选摘要、隔离数据、操作、原始结果与首败重放，review 独立复验。按[共同验证要求](../roadmaps/autoos-desktop-experience.md#ux-checks)体检组合、分列宿主和引擎，未跑项不得判通过。
+r2 先在 Linux 上执行。Windows x64 两档缩放保留为暂缓项，不以 Linux 结果签收 Windows。work 保留候选摘要、隔离数据、操作、原始结果与首败重放，review 独立复验。按[共同验证要求](../roadmaps/autoos-desktop-experience.md#ux-checks)体检组合、分列宿主和引擎，未跑项不得判通过。
 
-先运行 `python3 -B scripts/tests/test_v_shell_age.py --candidate-dir <已核目录> --strict-shell`，再在隔离 Windows 账户运行 `pwsh -File scripts/desktop.ps1 -Track iced -CandidateDir <已核目录>`。T-02 起补 `python3 -B scripts/tests/test_desktop_ux_01.py -v`（拟新增，解析真实轨迹并用夹具反控）。
+Linux 使用同组 debug X11 制品、独立数据根和本机隔离 X11 显示。先跑同源 Shell 生成一致性、宿主和输入回归，再以 `AUTO_DESKTOP_SHARED_WINDOWS=1 AUTO_DESKTOP_RQHOST=0 bash scripts/desktop.sh iced --candidate-dir <已核目录>` 进入共享窗。保留独立窗可选。核实 X11 窗口、PID、合成、真实输入和应用状态，记录实际缩放和显示类型。首次失败分开记录平台入口、命令接收和产品结果，保留同源旧版对照。原 Linux 入口强制独立窗，须先打通共享入口才可录同路业务基线。
+
+Windows 恢复后先运行 `python3 -B scripts/tests/test_v_shell_age.py --candidate-dir <已核目录> --strict-shell`，再在隔离 Windows 账户运行 `pwsh -File scripts/desktop.ps1 -Track iced -CandidateDir <已核目录>`。T-02 起补 `python3 -B scripts/tests/test_desktop_ux_01.py -v`（拟新增，解析真实轨迹并用夹具反控）。
 
 - V-01 · AC-01。125%、175% 各录修前与修后。图标双击开便笺输入“甲乙”并置光标于中间，开计算器算 2+3，点栏回便笺插入“中”。同时核顶层窗、子 PID、键事件与“甲中乙”、5。错工具摘要应在孵化前拒绝。
 - V-02 · AC-02。先以两窗同区召唤切换器，核第二项预选、Enter 切到前一窗、Esc 取消与实际收键。建二区，移计算器，一区→二区→一区两轮。每步记录窗口矩形、可见帧、栏、MRU、前台与实际收键对象。最小化后点栏恢复，临时露桌两次。空区按键不落回隐藏窗。关闭再开，旧槽事件不得命中新代。
@@ -86,7 +88,7 @@ Auto、AutoUI 编译 Shell、生产 Rust ACE（RACE）、Iced、RenderQueue、�
 - [ ] T-01 先核 `apps.manifest`、`apps.pins.json`、gitlink 和 `ace_host.rs`，绑定工具、版本与隔离配置，录 V-01～V-04 现状及响应基线。来源不符时停在装配核对，AC-01、AC-04。
 - [ ] T-02 接 T-01，在 `shell/shell.at` 补移窗操作，与 AutoUI 对齐 `parse_desktop_bus_cmd` 及目标身份，新增 §6 轨迹测试，验 V-01、V-02 / AC-01、AC-02。
 - [ ] T-03 接 T-02，消费 AutoUI 可见集与投影修订，在 `shell/switcher.at`、`shell/desktop.at` 联调 MRU、还焦与返回，验 V-02、V-03 / AC-02、AC-03。
-- [ ] T-04 接 T-03，在 Windows 重放 V-01～V-04，拟写 `docs/reports/plan-117.md`，将受影响路径、首败及回放清单交后续计划，核 AC-01～AC-04。
+- [ ] T-04 接 T-03，在 Linux 重放 V-01～V-04，Windows 单列暂缓，拟写 `docs/reports/plan-117.md`，将受影响路径、首败及回放清单交后续计划，核 AC-01～AC-04。
 - [ ] T-05 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
 - [ ] T-06 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
 
@@ -94,6 +96,8 @@ Auto、AutoUI 编译 Shell、生产 Rust ACE（RACE）、Iced、RenderQueue、�
 
 - 2026-12-26 · `stage: new` · `PLAN-117` · `plan_revision: 1` · `outcome: pass` · `next: work`（待用户启动，前置按 §4、§8 核验）。仅完成立项自检，执行进度 0/6，无产品验收或独立复审结论。
 - 2026-12-26 · `stage: work` · `plan_revision: 1` · T-01 启动。共享计划在本仓 main，基线 `117a1b1`，实施专树 `/home/zpm/autostack/.wt/os-117/auto-os`（`plan-117-dev`），同组 AutoUI `054fe4b4`（`os-117-dev`）、AutoLang `9f5d791fd3`、AutoMan `599270e`。临时记录在 `/home/zpm/autostack/plan-artifacts/plan-117/`。本机为 Spark Linux ARM64，Windows x64 实测单列。
+
+- 2026-12-26 · r2 用户指示暂时跳过 Windows 实测，集中 Linux 端。本轮只执行 PLAN-117。采用 Spark 共享桌面，保留 V-01～V-04 全部业务判据，其他 UX 计划不启动。
 
 ## 10. 待澄清事项
 
