@@ -90,8 +90,13 @@ def check_rights(lines, log, parent, child):
             "rights.size=", "rights.changed_byte=", "dir.rmdir=", "rights.pass=", "cases=")
     # The client receives fd 4, also the server's socket number in its own
     # table. Check both reads, the write to the received file and the reply.
-    once(log, "sys_recvmsg: sockfd:3,")
-    require(log.index("sys_recvmsg:") < log.index("read: fd=FileDesc(4),"), "recvmsg timing")
+    # The server can start waiting for the reply *before* the child
+    # enters recvmsg. Require a one-byte read between recvmsg and the
+    # write through the newly received descriptor in either schedule.
+    receive = once(log, "sys_recvmsg: sockfd:3,")
+    write = once(log, "write: fd=FileDesc(4),")
+    reads = list(re.finditer(r"read: fd=FileDesc\(4\), base=0x[0-9a-f]+, len=0x1\n", log))
+    require(len(reads) == 2 and any(receive < r.start() < write for r in reads), "recvmsg timing")
     ordered(log, 'path="shared", flags=RDWR | CREATE | EXCLUSIVE, mode=0o600',
             "write: fd=FileDesc(5),", "lseek: fd=FileDesc(5), pos=Start(0)",
             'path="shared", flags=RDONLY,', "write: fd=FileDesc(4),", "write: fd=FileDesc(3),",
