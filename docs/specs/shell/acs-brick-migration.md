@@ -1,6 +1,6 @@
 # Shell 规范：ACS-15 Brick 命名迁移与兼容盘点（`acs.brick-migration/1`）
 
-- **状态**：开发中（`PLAN-138`）
+- **状态**：AutoOS 仓侧已交付（`PLAN-138`，Spark Linux ARM64 验真通过；5 个产品仓 UI 包改名待独立仓迁移后最终关闭 `ACS-15`）
 - **责任仓**：`auto-os`（`host/desktop/src/acs_brick_migration.rs`）
 - **上游路线**：[ACS 系统能力建设路线 §4 ACS-15](../../roadmaps/autoos-capability-system.md#acs-15)
 - **关联设计**：[Design 11 Brick 命名决定](../../design/11-autoos-capability-system.md#brick)

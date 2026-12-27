@@ -216,7 +216,7 @@ ACS-01 先对照 [OS 签发脚本](../../scripts/fp_provision_downloads_policy.p
 
 ### 横向迁移 · Brick 命名
 
-**ACS-15 Brick 命名迁移** · [术语已定](../design/11-autoos-capability-system.md#brick)，跨仓迁移待实施。与 P0 三项并行。后续新增可嵌入 UI 直接采用 Brick，已有产品按提供方和消费者成组迁移。
+**ACS-15 Brick 命名迁移** · [术语已定](../design/11-autoos-capability-system.md#brick) · **AutoOS 仓侧已归档（[PLAN-138](../plans/archive/138-acs-brick-naming-migration.md) / `b0e65f1` / [规范](../specs/shell/acs-brick-migration.md) / [报告](../reports/plan-138.md) / [验真脚本](../../scripts/tests/verify_acs_brick_migration.py)），跨产品仓 UI 包迁移待独立仓推进后关闭**。本仓已完成 6 组 Brick 规范表与新旧别名桥接（`acs.brick-migration/1`）、`scripts/brick_provision_downloads_policy.py` 跨平台转发入口（6 份旧 `fp_provision_*` 脚本完整保留）及根 `apps.manifest` + `scripts/`/`host/`/`shell/`/`apps/` 全量兼容与禁 `.brick/*` 自动化门禁（`wire_protocol_compat_refs = 227`、`forbidden_brick_v1_violations = 0`）；后续 5 个产品仓（`auto-notes`、`auto-get`、`auto-todo`、`auto-man`、`auto-lookup`）按提供方和消费者成组迁移并在本仓更新组合 pin 后关闭。
 
 | 现有 UI 包 | 对外名称 · 建议包名 | 提供方 → 消费方 | 必须保住的行为 |
 |---|---|---|---|
