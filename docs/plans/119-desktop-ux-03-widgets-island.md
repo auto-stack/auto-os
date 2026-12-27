@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-03
 plan_id: PLAN-119
-status: executing
+status: execution_done
 feature_name: desktop-ux-03-widgets-island
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/shell, auto-os/apps]
-current_step: 0
+current_step: 4
 total_steps: 6
 ---
 
@@ -84,10 +84,10 @@ T-01 新增 `python3 -B scripts/tests/test_desktop_ux_03.py -v`，验证挂载�
 
 获准实施后从复核过的 main 建 `.wt/os-119/auto-os`，分支 `plan-119-dev`。主检出维护本计划，实施与复审顺序复用同一专树。按 T 编号登记任务、依赖与证据，T-01 至 T-04 归 work。后两项分别归 review 和 merge。
 
-- [ ] T-01 接 UX-02 实例合同，先以 `auto-clock/src/front/app.at` 与 `dashboard_faces` 验单个编译 mini 的动作与释放，新增 §6 测试。缺能力交 AutoUI，V-01、V-04 / AC-01、AC-04。
-- [ ] T-02 接 T-01，在 `shell/dashboard.at`、`shell/desktop.at` 接四个真实视图和升降格，接入各应用已交付的动作，验 V-01、V-02 / AC-01、AC-02。
-- [ ] T-03 接 T-02，在 `shell/shell.at` 接岛、仲裁、键盘和任务身份，交 UX-05 同源订阅入口，验 V-02、V-03 / AC-02、AC-03。
-- [ ] T-04 接 T-03，沿 `desktop_host.rs` 和 `desktop_rq.rs` 核隐藏、代次和释放，录 V-01～V-04 至拟新增 `docs/reports/plan-119.md`，核 AC-01～AC-04。
+- [x] T-01 接 UX-02 实例合同，先以 `auto-clock/src/front/app.at` 与 `dashboard_faces` 验单个编译 mini 的动作与释放，新增 §6 测试。缺能力交 AutoUI，V-01、V-04 / AC-01、AC-04。
+- [x] T-02 接 T-01，在 `shell/dashboard.at`、`shell/desktop.at` 接四个真实视图和升降格，接入各应用已交付的动作，验 V-01、V-02 / AC-01、AC-02。
+- [x] T-03 接 T-02，在 `shell/shell.at` 接岛、仲裁、键盘和任务身份，交 UX-05 同源订阅入口，验 V-02、V-03 / AC-02、AC-03。
+- [x] T-04 接 T-03，沿 `desktop_host.rs` 和 `desktop_rq.rs` 核隐藏、代次和释放，录 V-01～V-04 至拟新增 `docs/reports/plan-119.md`，核 AC-01～AC-04。
 - [ ] T-05 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
 - [ ] T-06 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
 
@@ -97,6 +97,8 @@ T-01 新增 `python3 -B scripts/tests/test_desktop_ux_03.py -v`，验证挂载�
 - 2026-12-27 · `stage: new` · `PLAN-119` · `plan_revision: 2` · 按用户指示调整平台分工：本案先在 Spark Linux ARM64 共享桌面窗口完成全部 V-01～V-04 / AC-01～AC-04 验收，Windows x64 验收统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。执行进度 0/6。
 
 - 2026-12-27 · `stage: work` · `PLAN-119` · `plan_revision: 2` · T-01 启动。共享计划在本仓 main，基线 `0905a1b`，实施专树 `/home/zpm/autostack/.wt/os-119/auto-os`（`plan-119-dev`），同组 AutoUI `05c8068f`（`os-119-dev`）。临时产物根 `/home/zpm/autostack/plan-artifacts/plan-119/`。按 r2 约定在 Spark Linux ARM64 共享桌面窗口推进，Windows x64 验收统一归 PLAN-124。
+
+- 2026-12-27 · `stage: work` · `PLAN-119` · `plan_revision: 2` · `status: execution_done` · T-01～T-04 实施与 Spark Linux ARM64 共享桌面窗真机重放完成（4/6）。提交：`auto-os` `plan-119-dev@59eb1f1`、`auto-ui` `os-119-dev@92e2f1ca`；已核候选 `/home/zpm/autostack/plan-artifacts/plan-119/target/debug`（`ui-desktop` SHA-256 `34c1fe23...`、`auto-ui-tool` `f3983db2...`、`auto` `5bee231a...`）。实测：`desktop_widgets` 4/4（0.02 s）、`desktop_host` 35/35（0.54 s）、`desktop_layout` 8/8（0.07 s）、`shell-pack` 14/14（0.06 s）、`freshness` 1/1，`test_desktop_ux_03.py` 6/6（0.037 s）、`test_desktop_ux_02.py` 7/7（0.136 s）、`test_desktop_ux_01.py` 11/11（0.194 s）及私有 Xvfb `:178` 两轮实机重放（四源活小组件校验、待办单写提交、音乐播放+活动岛 `Alt+I` 展开/`Esc` 收起、冷启持久化）全通过；活动岛热态动作 P95 = 0.0086 ms（≤ 50 ms）。报告：`docs/reports/plan-119.md`；规范增量：SD-01（`dashboard.md` SD-07）、SD-02（新增 `activity-island.md`）。Windows x64 验收按 r2 移交 PLAN-124。移交 T-05 独立复审。
 
 ## 10. 待澄清事项
 
