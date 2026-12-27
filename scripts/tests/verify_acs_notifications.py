@@ -138,17 +138,21 @@ def case_v02(binary: str):
             "--max-retained", "2", "--max-age-ms", "5000",
         ])
 
-        # no_persist source must NOT be written into persisted notifications
+        # no_persist source on a FRESH dir must write ZERO files/locks/dirs!
+        fresh_eph = tmp / "fresh_no_persist"
         ephem = write_req(tmp, "ephem.json", {
             "caller": "017-chat", "principal": "alice", "event_id": "ep-1", "workspace_id": "ws-1",
             "app_id": "017-chat", "source_kind": "app", "title": "OTP", "body": "SECRET_OTP_999",
             "mandatory": False, "no_persist": True, "created_at_ms": 10_000, "return_route": None,
         })
+        er0 = op_json(binary, fresh_eph, "publish", ["--request-json", str(ephem)])
+        assert er0["persisted"] is False and not fresh_eph.exists(), er0
+
         er = op_json(binary, state, "publish", ["--request-json", str(ephem)])
         assert er["persisted"] is False and er["banner_suppressed"] is True and er["steals_focus"] is False
         assert er["redacted_display_body"] == "[Redacted]"
         raw_disk = (state / "acs-notifications-state.json").read_text(encoding="utf-8")
-        assert "SECRET_OTP_999" not in raw_disk
+        assert "SECRET_OTP_999" not in raw_disk and "ep-1" not in raw_disk
 
         # Retention count & age pruning
         for idx, ts in [(1, 10_000), (2, 11_000), (3, 18_000)]:
@@ -362,6 +366,18 @@ def case_v06(binary: str):
         sf.write_text("{corrupt2", encoding="utf-8")
         assert "corrupt_state" in op_json(binary, state, "status", [], expect_ok=False).stderr
         assert len(list(state.glob("*.corrupt.bak.*"))) == 2
+
+        # Cross-principal shared event_id & 55-char task_id & irreversible terminal state
+        long_tid = "t" * 55
+        for p in ("alice", "bob"):
+            lt = write_req(tmp, f"long_{p}.json", {
+                "caller": "auto-get", "principal": p, "provider": "auto-get", "task_id": long_tid,
+                "workspace_id": "ws-1", "title": f"Long {p}", "state": "succeeded", "progress_pct": 100,
+                "update_seq": 1, "provider_available": True, "cancel_supported": True, "updated_at_ms": 3000,
+            })
+            ltr = op_json(binary, state, "upsert-task", ["--request-json", str(lt)])
+            assert ltr["terminal_notification_emitted"] is True, ltr
+        assert len(op_json(binary, state, "list-view", ["--principal", "bob"])["items"]) == 1
 
         # Built-in verify CLI
         vp = run_cli(binary, ["--acs-notifications-verify", "--work-dir", str(tmp / "vcli")])

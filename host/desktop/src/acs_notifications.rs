@@ -2,21 +2,25 @@
 //! (`acs.notifications/1`), unblocking PLAN-121 T-03/T-04 without touching Shell UI files.
 //!
 //! Covers:
-//! 1. Host-verified notification ingestion (anti-spoof system identity), unread watermark
-//!    (opening panel does not clear unread), `9+` badge, filtered clear + undo (never
-//!    deleting newer arrivals), `no_persist` zero-disk sources, count/age retention caps,
-//!    and restart zero-replay of cleared events.
-//! 2. Protected states (lock screen, screen share, fullscreen, global/per-workspace DND):
-//!    non-mandatory banners suppressed, zero focus steal (`steals_focus == false`),
+//! 1. Host-verified notification ingestion (strict anti-spoof for System, TaskProvider,
+//!    ReminderProvider, and App callers), per-principal scoped `event_id` & FIFO
+//!    `cleared_watermark_ids`, per-principal unread watermark (opening panel does not clear
+//!    unread), `9+` badge, filtered clear + monotonic `batch_id` undo (never deleting newer
+//!    arrivals), strict zero-disk `no_persist` sources, per-principal count/age retention
+//!    caps, and restart zero-replay of cleared events.
+//! 2. Per-principal protected states (lock screen, screen share, fullscreen, global/workspace
+//!    DND): non-mandatory banners suppressed, zero focus steal (`steals_focus == false`),
 //!    lock/share body redaction, and strictly content-free audit log.
 //! 3. Task center summaries keyed by `(principal, provider, task_id)`: `auto-get` and
 //!    `auto-man` colliding local IDs isolated, monotonic `update_seq` rejecting out-of-order
-//!    progress, terminal notification emitted at most once, return-to-origin route, and
-//!    provider-authorized cancel (clearing notifications NEVER invokes provider cancel).
+//!    progress, irreversible terminal states emitting at most one bounded terminal notification
+//!    per principal, return-to-origin route, and provider-authorized cancel (clearing
+//!    notifications NEVER invokes provider cancel).
 //! 4. Provider-owned reminders (`012-clock`, `016-calendar`, `013-todo`; Shell local timers
-//!    rejected): UTC cross-timezone normalization, sleep-wakeup exactly-once catch-up,
-//!    snooze, version-monotonic reschedule invalidating old trigger time, and delete
-//!    zero-false-fire.
+//!    rejected): strict version/deletion guards on `schedule_reminder`, UTC cross-timezone
+//!    normalization, sleep-wakeup exactly-once catch-up (caller-scoped for providers),
+//!    authorized snooze, version-monotonic reschedule invalidating old trigger time, and
+//!    delete zero-false-fire.
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -32,6 +36,8 @@ pub const ACS_NOTIFICATIONS_SCHEMA: u32 = 1;
 pub const DEFAULT_UNDO_WINDOW_MS: u64 = 5_000;
 pub const DEFAULT_MAX_RETAINED_COUNT: usize = 200;
 pub const DEFAULT_MAX_RETENTION_AGE_MS: u64 = 7 * 24 * 3600 * 1000;
+pub const MAX_PRINCIPALS: usize = 128;
+pub const MAX_DND_WORKSPACES: usize = 256;
 pub const MAX_NOTIFICATIONS: usize = 512;
 pub const MAX_CLEARED_WATERMARKS: usize = 4096;
 pub const MAX_UNDO_BATCHES: usize = 32;
@@ -58,6 +64,7 @@ const ALLOWED_CALLERS: &[&str] = &[
     "auto-launcher",
 ];
 
+const ALLOWED_SHELL_CONTROL_CALLERS: &[&str] = &["desktop-host", "shell-notifications"];
 const ALLOWED_TASK_PROVIDERS: &[&str] = &["auto-get", "auto-man"];
 const ALLOWED_REMINDER_PROVIDERS: &[&str] = &["012-clock", "016-calendar", "013-todo"];
 
@@ -79,7 +86,6 @@ const ALLOWED_AUDIT_ACTIONS: &[&str] = &[
 
 const ALLOWED_AUDIT_OUTCOMES: &[&str] = &[
     "ok",
-    "ephemeral_only",
     "ignored_stale",
     "identity_spoof_denied",
     "event_already_cleared",
@@ -95,6 +101,15 @@ fn now_ms() -> u64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as u64
+}
+
+fn fnv1a_64(bytes: &[u8]) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for &b in bytes {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
 }
 
 pub fn validate_id(id: &str, label: &str) -> Result<(), NotificationsError> {
@@ -124,12 +139,35 @@ fn check_caller(caller: &str) -> Result<(), NotificationsError> {
     Ok(())
 }
 
+fn check_shell_control_caller(caller: &str) -> Result<(), NotificationsError> {
+    check_caller(caller)?;
+    if !ALLOWED_SHELL_CONTROL_CALLERS.contains(&caller) {
+        return Err(NotificationsError::CallerUnauthorized {
+            caller: caller.to_string(),
+        });
+    }
+    Ok(())
+}
+
+fn notif_key(principal: &str, event_id: &str) -> String {
+    format!("{principal}|{event_id}")
+}
+
 fn task_key(principal: &str, provider: &str, task_id: &str) -> String {
     format!("{principal}|{provider}|{task_id}")
 }
 
 fn reminder_key(principal: &str, provider: &str, object_id: &str) -> String {
     format!("{principal}|{provider}|{object_id}")
+}
+
+fn task_terminal_event_id(provider: &str, task_id: &str) -> String {
+    let direct = format!("task-term-{provider}-{task_id}");
+    if direct.len() <= 64 {
+        direct
+    } else {
+        format!("task-term-{provider}-{:016x}", fnv1a_64(task_id.as_bytes()))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -231,7 +269,7 @@ pub struct NotificationRecord {
     pub return_route: Option<ReturnRoute>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct ProtectionMode {
     pub lock_screen: bool,
     pub screen_share: bool,
@@ -240,14 +278,23 @@ pub struct ProtectionMode {
     pub dnd_workspaces: BTreeSet<String>,
 }
 
-impl Default for ProtectionMode {
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PrincipalState {
+    pub panel_open: bool,
+    pub max_retained_count: usize,
+    pub max_retention_age_ms: u64,
+    pub provider_cancel_calls: u64,
+    pub protection_mode: ProtectionMode,
+}
+
+impl Default for PrincipalState {
     fn default() -> Self {
         Self {
-            lock_screen: false,
-            screen_share: false,
-            fullscreen: false,
-            dnd_global: false,
-            dnd_workspaces: BTreeSet::new(),
+            panel_open: false,
+            max_retained_count: DEFAULT_MAX_RETAINED_COUNT,
+            max_retention_age_ms: DEFAULT_MAX_RETENTION_AGE_MS,
+            provider_cancel_calls: 0,
+            protection_mode: ProtectionMode::default(),
         }
     }
 }
@@ -343,14 +390,11 @@ struct PersistedState {
     schema_version: u32,
     contract: String,
     next_event_seq: u64,
-    panel_open: bool,
-    max_retained_count: usize,
-    max_retention_age_ms: u64,
-    provider_cancel_calls: u64,
-    ephemeral_no_persist_count: u64,
-    protection_mode: ProtectionMode,
+    next_undo_seq: u64,
+    principals: BTreeMap<String, PrincipalState>,
     notifications: Vec<NotificationRecord>,
-    cleared_watermark_ids: BTreeSet<String>,
+    /// FIFO-bounded per-principal cleared watermarks (`principal|event_id`).
+    cleared_watermark_ids: VecDeque<String>,
     undo_batches: BTreeMap<String, UndoBatch>,
     tasks: BTreeMap<String, TaskSummaryRecord>,
     reminders: BTreeMap<String, ReminderRecord>,
@@ -364,14 +408,10 @@ impl Default for PersistedState {
             schema_version: ACS_NOTIFICATIONS_SCHEMA,
             contract: ACS_NOTIFICATIONS_CONTRACT.to_string(),
             next_event_seq: 1,
-            panel_open: false,
-            max_retained_count: DEFAULT_MAX_RETAINED_COUNT,
-            max_retention_age_ms: DEFAULT_MAX_RETENTION_AGE_MS,
-            provider_cancel_calls: 0,
-            ephemeral_no_persist_count: 0,
-            protection_mode: ProtectionMode::default(),
+            next_undo_seq: 1,
+            principals: BTreeMap::new(),
             notifications: Vec::new(),
-            cleared_watermark_ids: BTreeSet::new(),
+            cleared_watermark_ids: VecDeque::new(),
             undo_batches: BTreeMap::new(),
             tasks: BTreeMap::new(),
             reminders: BTreeMap::new(),
@@ -540,14 +580,13 @@ pub struct EvaluateDueReceipt {
 pub struct NotificationsStatus {
     pub contract: String,
     pub schema_version: u32,
-    pub panel_open: bool,
+    pub principal_count: usize,
     pub notification_count: usize,
     pub cleared_watermark_count: usize,
     pub task_count: usize,
     pub reminder_count: usize,
     pub fired_receipt_count: usize,
     pub provider_cancel_calls: u64,
-    pub ephemeral_no_persist_count: u64,
     pub audit_count: usize,
 }
 
@@ -841,6 +880,22 @@ impl NotificationsService {
         Ok(())
     }
 
+    fn validate_scoped_watermark(entry: &str) -> Result<(), String> {
+        let mut parts = entry.split('|');
+        let Some(p) = parts.next() else {
+            return Err("empty watermark".into());
+        };
+        let Some(eid) = parts.next() else {
+            return Err(format!("watermark missing `|` scope: `{entry}`"));
+        };
+        if parts.next().is_some() {
+            return Err(format!("watermark has extra `|`: `{entry}`"));
+        }
+        validate_id(p, "watermark.principal").map_err(|e| e.to_string())?;
+        validate_id(eid, "watermark.event_id").map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
     fn validate_state(st: &PersistedState) -> Result<(), String> {
         if st.schema_version != ACS_NOTIFICATIONS_SCHEMA {
             return Err(format!("unsupported schema_version {}", st.schema_version));
@@ -848,11 +903,23 @@ impl NotificationsService {
         if st.contract != ACS_NOTIFICATIONS_CONTRACT {
             return Err(format!("unexpected contract `{}`", st.contract));
         }
-        if st.next_event_seq == 0 {
-            return Err("next_event_seq must be >= 1".into());
+        if st.next_event_seq == 0 || st.next_undo_seq == 0 {
+            return Err("next_event_seq and next_undo_seq must be >= 1".into());
         }
-        if st.max_retained_count == 0 || st.max_retained_count > MAX_NOTIFICATIONS {
-            return Err("max_retained_count out of bounds".into());
+        if st.principals.len() > MAX_PRINCIPALS {
+            return Err("principals exceeds MAX_PRINCIPALS".into());
+        }
+        for (p, ps) in &st.principals {
+            validate_id(p, "principal").map_err(|e| e.to_string())?;
+            if ps.max_retained_count == 0 || ps.max_retained_count > MAX_NOTIFICATIONS {
+                return Err("principal max_retained_count out of bounds".into());
+            }
+            if ps.protection_mode.dnd_workspaces.len() > MAX_DND_WORKSPACES {
+                return Err("dnd_workspaces exceeds MAX_DND_WORKSPACES".into());
+            }
+            for wid in &ps.protection_mode.dnd_workspaces {
+                validate_id(wid, "dnd_workspace").map_err(|e| e.to_string())?;
+            }
         }
         if st.notifications.len() > MAX_NOTIFICATIONS {
             return Err("notifications exceeds MAX_NOTIFICATIONS".into());
@@ -860,22 +927,31 @@ impl NotificationsService {
         if st.cleared_watermark_ids.len() > MAX_CLEARED_WATERMARKS {
             return Err("cleared_watermark_ids exceeds cap".into());
         }
-        for wid in &st.protection_mode.dnd_workspaces {
-            validate_id(wid, "dnd_workspace").map_err(|e| e.to_string())?;
+        let mut wm_set = BTreeSet::new();
+        for wm in &st.cleared_watermark_ids {
+            Self::validate_scoped_watermark(wm)?;
+            if !wm_set.insert(wm.as_str()) {
+                return Err(format!("duplicate watermark `{wm}`"));
+            }
         }
+
         let mut seen_events = BTreeSet::new();
+        let mut seen_seqs = BTreeSet::new();
         for n in &st.notifications {
             Self::validate_notification_rec(n)?;
             if n.event_seq >= st.next_event_seq {
                 return Err("notification event_seq >= next_event_seq".into());
             }
-            if !seen_events.insert(n.event_id.clone()) {
-                return Err(format!("duplicate active event_id `{}`", n.event_id));
+            if !seen_seqs.insert(n.event_seq) {
+                return Err(format!("duplicate notification event_seq {}", n.event_seq));
             }
-            if st.cleared_watermark_ids.contains(&n.event_id) {
+            let nk = notif_key(&n.owner_principal, &n.event_id);
+            if !seen_events.insert(nk.clone()) {
+                return Err(format!("duplicate active notification `{nk}`"));
+            }
+            if wm_set.contains(nk.as_str()) {
                 return Err(format!(
-                    "event_id `{}` present in both active notifications and cleared watermarks",
-                    n.event_id
+                    "notification `{nk}` present in both active notifications and cleared watermarks"
                 ));
             }
         }
@@ -891,11 +967,33 @@ impl NotificationsService {
             if batch.expires_at_ms < batch.created_at_ms {
                 return Err("undo batch expires_at_ms < created_at_ms".into());
             }
+            if batch.items.is_empty() || batch.items.len() > MAX_NOTIFICATIONS {
+                return Err("undo batch items length out of bounds".into());
+            }
+            let mut batch_seen = BTreeSet::new();
+            let mut computed_max_seq = 0u64;
             for item in &batch.items {
                 Self::validate_notification_rec(item)?;
                 if item.owner_principal != batch.owner_principal {
                     return Err("undo batch item owner mismatch".into());
                 }
+                if item.mandatory {
+                    return Err("undo batch cannot contain mandatory notifications".into());
+                }
+                if item.event_seq >= st.next_event_seq {
+                    return Err("undo batch item event_seq >= next_event_seq".into());
+                }
+                if !batch_seen.insert(item.event_id.as_str()) {
+                    return Err("undo batch contains duplicate event_id".into());
+                }
+                let nk = notif_key(&item.owner_principal, &item.event_id);
+                if seen_events.contains(&nk) {
+                    return Err("undo batch item already active in notifications".into());
+                }
+                computed_max_seq = computed_max_seq.max(item.event_seq);
+            }
+            if batch.max_seq != computed_max_seq {
+                return Err("undo batch max_seq mismatch".into());
             }
         }
         if st.tasks.len() > MAX_TASKS {
@@ -943,6 +1041,17 @@ impl NotificationsService {
         }
         if st.fired_receipts.len() > MAX_FIRED_RECEIPTS {
             return Err("fired_receipts exceeds cap".into());
+        }
+        for fr in &st.fired_receipts {
+            validate_id(&fr.owner_principal, "fired.owner_principal")
+                .map_err(|e| e.to_string())?;
+            if !ALLOWED_REMINDER_PROVIDERS.contains(&fr.provider.as_str()) {
+                return Err(format!("fired receipt invalid provider `{}`", fr.provider));
+            }
+            validate_id(&fr.object_id, "fired.object_id").map_err(|e| e.to_string())?;
+            if fr.object_version == 0 || fr.trigger_seq == 0 {
+                return Err("fired receipt object_version/trigger_seq must be > 0".into());
+            }
         }
         if st.audit.len() > MAX_AUDIT_EVENTS {
             return Err("audit exceeds MAX_AUDIT_EVENTS".into());
@@ -1032,6 +1141,43 @@ impl NotificationsService {
         });
     }
 
+    fn principal_state_ref<'a>(st: &'a PersistedState, principal: &str) -> PrincipalState {
+        st.principals.get(principal).cloned().unwrap_or_default()
+    }
+
+    fn ensure_principal_mut<'a>(
+        st: &'a mut PersistedState,
+        principal: &str,
+    ) -> Result<&'a mut PrincipalState, NotificationsError> {
+        if !st.principals.contains_key(principal) && st.principals.len() >= MAX_PRINCIPALS {
+            return Err(NotificationsError::CapacityExceeded {
+                detail: "principals at capacity".into(),
+            });
+        }
+        Ok(st.principals.entry(principal.to_string()).or_default())
+    }
+
+    fn has_watermark(st: &PersistedState, principal: &str, event_id: &str) -> bool {
+        let key = notif_key(principal, event_id);
+        st.cleared_watermark_ids.iter().any(|w| w == &key)
+    }
+
+    fn push_watermark(st: &mut PersistedState, principal: &str, event_id: &str) {
+        let key = notif_key(principal, event_id);
+        if st.cleared_watermark_ids.iter().any(|w| w == &key) {
+            return;
+        }
+        while st.cleared_watermark_ids.len() >= MAX_CLEARED_WATERMARKS {
+            st.cleared_watermark_ids.pop_front();
+        }
+        st.cleared_watermark_ids.push_back(key);
+    }
+
+    fn remove_watermark(st: &mut PersistedState, principal: &str, event_id: &str) {
+        let key = notif_key(principal, event_id);
+        st.cleared_watermark_ids.retain(|w| w != &key);
+    }
+
     fn is_suppressed(pm: &ProtectionMode, workspace_id: &str, mandatory: bool) -> bool {
         if mandatory {
             return false;
@@ -1047,29 +1193,49 @@ impl NotificationsService {
         pm.lock_screen || pm.screen_share
     }
 
-    fn prune_retention(st: &mut PersistedState, current_ts_ms: u64) {
-        // Age pruning (non-mandatory older than max_retention_age_ms)
-        let max_age = st.max_retention_age_ms;
+    /// Per-principal retention pruning (NEVER touches other principals' notifications!).
+    fn prune_retention_for_principal(
+        st: &mut PersistedState,
+        principal: &str,
+        current_ts_ms: u64,
+    ) {
+        let ps = Self::principal_state_ref(st, principal);
+        let max_age = ps.max_retention_age_ms;
+        let max_count = ps.max_retained_count;
+
         let mut kept = Vec::with_capacity(st.notifications.len());
+        let mut evicted_ids = Vec::new();
         for n in st.notifications.drain(..) {
-            let expired = !n.mandatory && current_ts_ms.saturating_sub(n.created_at_ms) > max_age;
-            if expired {
-                if st.cleared_watermark_ids.len() < MAX_CLEARED_WATERMARKS {
-                    st.cleared_watermark_ids.insert(n.event_id);
-                }
+            if n.owner_principal == principal
+                && !n.mandatory
+                && current_ts_ms.saturating_sub(n.created_at_ms) > max_age
+            {
+                evicted_ids.push(n.event_id);
             } else {
                 kept.push(n);
             }
         }
         st.notifications = kept;
+        for eid in evicted_ids {
+            Self::push_watermark(st, principal, &eid);
+        }
 
-        // Count pruning (evict oldest non-mandatory first)
-        while st.notifications.len() > st.max_retained_count {
-            if let Some(pos) = st.notifications.iter().position(|n| !n.mandatory) {
+        loop {
+            let p_count = st
+                .notifications
+                .iter()
+                .filter(|n| n.owner_principal == principal)
+                .count();
+            if p_count <= max_count {
+                break;
+            }
+            if let Some(pos) = st
+                .notifications
+                .iter()
+                .position(|n| n.owner_principal == principal && !n.mandatory)
+            {
                 let removed = st.notifications.remove(pos);
-                if st.cleared_watermark_ids.len() < MAX_CLEARED_WATERMARKS {
-                    st.cleared_watermark_ids.insert(removed.event_id);
-                }
+                Self::push_watermark(st, principal, &removed.event_id);
             } else {
                 break;
             }
@@ -1083,7 +1249,7 @@ impl NotificationsService {
             .count()
     }
 
-    /// Publish a notification with strict host identity anti-spoof, `no_persist`, DND/redaction, and retention caps.
+    /// Publish a notification with strict anti-spoof, strict zero-disk `no_persist`, DND/redaction, and per-principal retention.
     pub fn publish_notification(
         &self,
         req: PublishNotificationRequest,
@@ -1107,21 +1273,35 @@ impl NotificationsService {
             }
         }
 
-        // Anti-spoof: ONLY desktop-host may publish System notifications; non-host apps cannot impersonate another app.
-        let spoof_reason = if req.source_kind == NotificationSourceKind::System
-            && req.caller != "desktop-host"
-        {
-            Some(format!(
+        // Strict anti-spoof for ALL source_kind variants & app_id
+        let spoof_reason = match req.source_kind {
+            NotificationSourceKind::System if req.caller != "desktop-host" => Some(format!(
                 "caller `{}` cannot spoof system notification identity",
                 req.caller
-            ))
-        } else if req.caller != "desktop-host" && req.app_id != req.caller {
-            Some(format!(
+            )),
+            NotificationSourceKind::TaskProvider
+                if req.caller != "desktop-host"
+                    && !ALLOWED_TASK_PROVIDERS.contains(&req.caller.as_str()) =>
+            {
+                Some(format!(
+                    "caller `{}` cannot spoof task_provider notification",
+                    req.caller
+                ))
+            }
+            NotificationSourceKind::ReminderProvider
+                if req.caller != "desktop-host"
+                    && !ALLOWED_REMINDER_PROVIDERS.contains(&req.caller.as_str()) =>
+            {
+                Some(format!(
+                    "caller `{}` cannot spoof reminder_provider notification",
+                    req.caller
+                ))
+            }
+            _ if req.caller != "desktop-host" && req.app_id != req.caller => Some(format!(
                 "caller `{}` cannot spoof app_id `{}`",
                 req.caller, req.app_id
-            ))
-        } else {
-            None
+            )),
+            _ => None,
         };
 
         if let Some(reason) = spoof_reason {
@@ -1141,10 +1321,52 @@ impl NotificationsService {
             return Err(NotificationsError::IdentitySpoofDenied { detail: reason });
         }
 
+        // Strict zero-disk path for `no_persist == true` (NEVER creates dir, lock, state, or audit!)
+        if req.no_persist {
+            let st = if !state_file_exists_strict(&self.state_dir, "acs-notifications-state.json")? {
+                PersistedState::default()
+            } else {
+                let _lock = StateLockGuard::acquire(&self.state_dir)?;
+                self.load_locked()?
+            };
+            if Self::has_watermark(&st, &req.principal, &req.event_id) {
+                return Err(NotificationsError::EventAlreadyCleared {
+                    event_id: req.event_id,
+                });
+            }
+            if st
+                .notifications
+                .iter()
+                .any(|n| n.owner_principal == req.principal && n.event_id == req.event_id)
+            {
+                return Err(NotificationsError::DuplicateEvent {
+                    event_id: req.event_id,
+                });
+            }
+            let ps = Self::principal_state_ref(&st, &req.principal);
+            let suppressed = Self::is_suppressed(&ps.protection_mode, &req.workspace_id, req.mandatory);
+            let redacted_body = if Self::is_redacted(&ps.protection_mode) {
+                "[Redacted]".to_string()
+            } else {
+                req.body
+            };
+            let unread = Self::unread_count_for(&st, &req.principal);
+            return Ok(PublishReceipt {
+                event_id: req.event_id,
+                event_seq: st.next_event_seq,
+                persisted: false,
+                banner_suppressed: suppressed,
+                steals_focus: false,
+                redacted_display_body: redacted_body,
+                unread_count: unread,
+                badge_label: badge_label_for(unread),
+            });
+        }
+
         let _lock = StateLockGuard::acquire(&self.state_dir)?;
         let mut st = self.load_locked()?;
 
-        if st.cleared_watermark_ids.contains(&req.event_id) {
+        if Self::has_watermark(&st, &req.principal, &req.event_id) {
             Self::push_audit(
                 &mut st,
                 &req.caller,
@@ -1158,54 +1380,36 @@ impl NotificationsService {
                 event_id: req.event_id,
             });
         }
-        if st.notifications.iter().any(|n| n.event_id == req.event_id) {
+        if st
+            .notifications
+            .iter()
+            .any(|n| n.owner_principal == req.principal && n.event_id == req.event_id)
+        {
             return Err(NotificationsError::DuplicateEvent {
                 event_id: req.event_id,
             });
         }
 
-        let seq = st.next_event_seq;
-        st.next_event_seq = st.next_event_seq.saturating_add(1);
-        let suppressed = Self::is_suppressed(&st.protection_mode, &req.workspace_id, req.mandatory);
-        let redacted_body = if Self::is_redacted(&st.protection_mode) {
+        let _ = Self::ensure_principal_mut(&mut st, &req.principal)?;
+        let ps = Self::principal_state_ref(&st, &req.principal);
+        let suppressed = Self::is_suppressed(&ps.protection_mode, &req.workspace_id, req.mandatory);
+        let redacted_body = if Self::is_redacted(&ps.protection_mode) {
             "[Redacted]".to_string()
         } else {
             req.body.clone()
         };
 
-        if req.no_persist {
-            st.ephemeral_no_persist_count = st.ephemeral_no_persist_count.saturating_add(1);
-            Self::push_audit(
-                &mut st,
-                &req.caller,
-                &req.principal,
-                "publish_notification",
-                "ephemeral_only",
-                Some(&req.event_id),
-            );
-            self.save_locked(&st)?;
-            let unread = Self::unread_count_for(&st, &req.principal);
-            return Ok(PublishReceipt {
-                event_id: req.event_id,
-                event_seq: seq,
-                persisted: false,
-                banner_suppressed: suppressed,
-                steals_focus: false,
-                redacted_display_body: redacted_body,
-                unread_count: unread,
-                badge_label: badge_label_for(unread),
-            });
-        }
-
         if st.notifications.len() >= MAX_NOTIFICATIONS {
-            Self::prune_retention(&mut st, req.created_at_ms);
+            Self::prune_retention_for_principal(&mut st, &req.principal, req.created_at_ms);
             if st.notifications.len() >= MAX_NOTIFICATIONS {
                 return Err(NotificationsError::CapacityExceeded {
-                    detail: "mandatory notifications at capacity".into(),
+                    detail: "notifications at global capacity".into(),
                 });
             }
         }
 
+        let seq = st.next_event_seq;
+        st.next_event_seq = st.next_event_seq.saturating_add(1);
         st.notifications.push(NotificationRecord {
             event_id: req.event_id.clone(),
             event_seq: seq,
@@ -1220,7 +1424,11 @@ impl NotificationsService {
             created_at_ms: req.created_at_ms,
             return_route: req.return_route,
         });
-        Self::prune_retention(&mut st, req.created_at_ms);
+        Self::prune_retention_for_principal(&mut st, &req.principal, req.created_at_ms);
+        let persisted = st
+            .notifications
+            .iter()
+            .any(|n| n.owner_principal == req.principal && n.event_id == req.event_id);
 
         Self::push_audit(
             &mut st,
@@ -1235,7 +1443,7 @@ impl NotificationsService {
         Ok(PublishReceipt {
             event_id: req.event_id,
             event_seq: seq,
-            persisted: true,
+            persisted,
             banner_suppressed: suppressed,
             steals_focus: false,
             redacted_display_body: redacted_body,
@@ -1244,18 +1452,18 @@ impl NotificationsService {
         })
     }
 
-    /// Idempotently open or close the notification panel. Opening NEVER clears unread count!
+    /// Idempotently open or close the notification panel (shell/host callers only). Opening NEVER clears unread!
     pub fn set_panel_open(
         &self,
         caller: &str,
         principal: &str,
         open: bool,
     ) -> Result<NotificationListView, NotificationsError> {
-        check_caller(caller)?;
+        check_shell_control_caller(caller)?;
         validate_id(principal, "principal")?;
         let _lock = StateLockGuard::acquire(&self.state_dir)?;
         let mut st = self.load_locked()?;
-        st.panel_open = open;
+        Self::ensure_principal_mut(&mut st, principal)?.panel_open = open;
         Self::push_audit(
             &mut st,
             caller,
@@ -1268,7 +1476,7 @@ impl NotificationsService {
         Ok(Self::build_list_view(&st, principal, None, false))
     }
 
-    /// Configure protection mode (lock screen, screen share, fullscreen, global/workspace DND) and optional retention caps.
+    /// Configure per-principal protection mode and optional retention caps (shell/host callers only).
     pub fn set_protection_mode(
         &self,
         caller: &str,
@@ -1277,12 +1485,13 @@ impl NotificationsService {
         max_retained_count: Option<usize>,
         max_retention_age_ms: Option<u64>,
     ) -> Result<ProtectionMode, NotificationsError> {
-        if caller != "desktop-host" && caller != "shell-notifications" {
-            return Err(NotificationsError::CallerUnauthorized {
-                caller: caller.to_string(),
+        check_shell_control_caller(caller)?;
+        validate_id(principal, "principal")?;
+        if mode.dnd_workspaces.len() > MAX_DND_WORKSPACES {
+            return Err(NotificationsError::InvalidInput {
+                detail: format!("dnd_workspaces exceeds {MAX_DND_WORKSPACES}"),
             });
         }
-        validate_id(principal, "principal")?;
         for wid in &mode.dnd_workspaces {
             validate_id(wid, "dnd_workspace")?;
         }
@@ -1295,12 +1504,13 @@ impl NotificationsService {
         }
         let _lock = StateLockGuard::acquire(&self.state_dir)?;
         let mut st = self.load_locked()?;
-        st.protection_mode = mode.clone();
+        let ps = Self::ensure_principal_mut(&mut st, principal)?;
+        ps.protection_mode = mode.clone();
         if let Some(c) = max_retained_count {
-            st.max_retained_count = c;
+            ps.max_retained_count = c;
         }
         if let Some(a) = max_retention_age_ms {
-            st.max_retention_age_ms = a;
+            ps.max_retention_age_ms = a;
         }
         Self::push_audit(
             &mut st,
@@ -1320,8 +1530,9 @@ impl NotificationsService {
         workspace_filter: Option<&str>,
         unread_only: bool,
     ) -> NotificationListView {
+        let ps = Self::principal_state_ref(st, principal);
         let unread_count = Self::unread_count_for(st, principal);
-        let redacted = Self::is_redacted(&st.protection_mode);
+        let redacted = Self::is_redacted(&ps.protection_mode);
         let items = st
             .notifications
             .iter()
@@ -1347,7 +1558,7 @@ impl NotificationsService {
                 unread: n.unread,
                 mandatory: n.mandatory,
                 banner_suppressed: Self::is_suppressed(
-                    &st.protection_mode,
+                    &ps.protection_mode,
                     &n.workspace_id,
                     n.mandatory,
                 ),
@@ -1357,11 +1568,11 @@ impl NotificationsService {
             .collect();
         NotificationListView {
             contract: ACS_NOTIFICATIONS_CONTRACT.to_string(),
-            panel_open: st.panel_open,
+            panel_open: ps.panel_open,
             unread_count,
             badge_label: badge_label_for(unread_count),
             items,
-            provider_cancel_calls: st.provider_cancel_calls,
+            provider_cancel_calls: ps.provider_cancel_calls,
         }
     }
 
@@ -1385,7 +1596,7 @@ impl NotificationsService {
         Ok(Self::build_list_view(&st, principal, workspace_filter, unread_only))
     }
 
-    /// Clear filtered notifications (recording watermarks & undo batch). NEVER invokes provider cancel!
+    /// Clear filtered notifications (shell/host callers only). NEVER invokes provider cancel!
     pub fn clear_notifications(
         &self,
         caller: &str,
@@ -1393,7 +1604,7 @@ impl NotificationsService {
         filter: ClearFilter,
         current_ts_ms: u64,
     ) -> Result<ClearReceipt, NotificationsError> {
-        check_caller(caller)?;
+        check_shell_control_caller(caller)?;
         validate_id(principal, "principal")?;
         match &filter {
             ClearFilter::Workspace { workspace_id } => validate_id(workspace_id, "workspace_id")?,
@@ -1435,18 +1646,19 @@ impl NotificationsService {
         if !cleared.is_empty() {
             let max_seq = cleared.iter().map(|n| n.event_seq).max().unwrap_or(0);
             for n in &cleared {
-                if st.cleared_watermark_ids.len() < MAX_CLEARED_WATERMARKS {
-                    st.cleared_watermark_ids.insert(n.event_id.clone());
-                }
+                Self::push_watermark(&mut st, principal, &n.event_id);
             }
-            let bid = format!(
-                "undo-{}-{}",
-                current_ts_ms,
-                TEMP_SEQ.fetch_add(1, Ordering::Relaxed)
-            );
+            let seq = st.next_undo_seq;
+            st.next_undo_seq = st.next_undo_seq.saturating_add(1);
+            let bid = format!("undo-{current_ts_ms}-{seq}");
             while st.undo_batches.len() >= MAX_UNDO_BATCHES {
-                if let Some(first_key) = st.undo_batches.keys().next().cloned() {
-                    st.undo_batches.remove(&first_key);
+                if let Some(oldest_key) = st
+                    .undo_batches
+                    .iter()
+                    .min_by_key(|(k, b)| (b.created_at_ms, (*k).clone()))
+                    .map(|(k, _)| k.clone())
+                {
+                    st.undo_batches.remove(&oldest_key);
                 } else {
                     break;
                 }
@@ -1472,7 +1684,7 @@ impl NotificationsService {
             .filter(|n| n.owner_principal == principal)
             .count();
         let unread_count = Self::unread_count_for(&st, principal);
-        let provider_cancel_calls = st.provider_cancel_calls;
+        let provider_cancel_calls = Self::principal_state_ref(&st, principal).provider_cancel_calls;
 
         Self::push_audit(
             &mut st,
@@ -1493,7 +1705,7 @@ impl NotificationsService {
         })
     }
 
-    /// Undo a prior clear batch within its window without deleting newly arrived notifications!
+    /// Undo a prior clear batch within its window (shell/host callers only) without deleting newly arrived notifications!
     pub fn undo_clear(
         &self,
         caller: &str,
@@ -1501,7 +1713,7 @@ impl NotificationsService {
         batch_id: &str,
         current_ts_ms: u64,
     ) -> Result<UndoClearReceipt, NotificationsError> {
-        check_caller(caller)?;
+        check_shell_control_caller(caller)?;
         validate_id(principal, "principal")?;
         validate_id(batch_id, "batch_id")?;
         if !state_file_exists_strict(&self.state_dir, "acs-notifications-state.json")? {
@@ -1535,10 +1747,12 @@ impl NotificationsService {
         st.undo_batches.remove(batch_id);
         let mut restored = 0usize;
         for item in batch.items {
-            st.cleared_watermark_ids.remove(&item.event_id);
-            if !st.notifications.iter().any(|n| n.event_id == item.event_id)
-                && st.notifications.len() < MAX_NOTIFICATIONS
-            {
+            let already_active = st
+                .notifications
+                .iter()
+                .any(|n| n.owner_principal == principal && n.event_id == item.event_id);
+            if !already_active && st.notifications.len() < MAX_NOTIFICATIONS {
+                Self::remove_watermark(&mut st, principal, &item.event_id);
                 st.notifications.push(item);
                 restored += 1;
             }
@@ -1565,6 +1779,52 @@ impl NotificationsService {
         })
     }
 
+    fn emit_terminal_task_notification(
+        st: &mut PersistedState,
+        req: &UpsertTaskRequest,
+    ) -> bool {
+        let ev_id = task_terminal_event_id(&req.provider, &req.task_id);
+        if Self::has_watermark(st, &req.principal, &ev_id)
+            || st
+                .notifications
+                .iter()
+                .any(|n| n.owner_principal == req.principal && n.event_id == ev_id)
+        {
+            return false;
+        }
+        if st.notifications.len() >= MAX_NOTIFICATIONS {
+            Self::prune_retention_for_principal(st, &req.principal, req.updated_at_ms);
+            if st.notifications.len() >= MAX_NOTIFICATIONS {
+                return false;
+            }
+        }
+        let seq = st.next_event_seq;
+        st.next_event_seq = st.next_event_seq.saturating_add(1);
+        st.notifications.push(NotificationRecord {
+            event_id: ev_id.clone(),
+            event_seq: seq,
+            owner_principal: req.principal.clone(),
+            workspace_id: req.workspace_id.clone(),
+            app_id: req.provider.clone(),
+            source_kind: NotificationSourceKind::TaskProvider,
+            title: req.title.clone(),
+            body: format!("Task {:?} ({}%)", req.state, req.progress_pct),
+            unread: true,
+            mandatory: false,
+            created_at_ms: req.updated_at_ms,
+            return_route: Some(ReturnRoute {
+                workspace_id: req.workspace_id.clone(),
+                window_id: format!("win-{}", req.provider),
+                object_id: Some(req.task_id.clone()),
+                source_available: req.provider_available,
+            }),
+        });
+        Self::prune_retention_for_principal(st, &req.principal, req.updated_at_ms);
+        st.notifications
+            .iter()
+            .any(|n| n.owner_principal == req.principal && n.event_id == ev_id)
+    }
+
     /// Upsert a task summary from AutoGet or AutoMan (composite key `principal|provider|task_id`).
     pub fn upsert_task_summary(
         &self,
@@ -1582,7 +1842,10 @@ impl NotificationsService {
         }
         if req.caller != "desktop-host" && req.caller != req.provider {
             return Err(NotificationsError::IdentitySpoofDenied {
-                detail: format!("caller `{}` cannot report tasks for `{}`", req.caller, req.provider),
+                detail: format!(
+                    "caller `{}` cannot report tasks for `{}`",
+                    req.caller, req.provider
+                ),
             });
         }
         if req.progress_pct > 100 || req.update_seq == 0 {
@@ -1598,10 +1861,14 @@ impl NotificationsService {
 
         let _lock = StateLockGuard::acquire(&self.state_dir)?;
         let mut st = self.load_locked()?;
+        let _ = Self::ensure_principal_mut(&mut st, &req.principal)?;
         let key = task_key(&req.principal, &req.provider, &req.task_id);
 
         if let Some(existing) = st.tasks.get(&key).cloned() {
-            if req.update_seq <= existing.update_seq {
+            // Reject stale sequence OR any state transition out of an irreversible terminal state
+            if req.update_seq <= existing.update_seq
+                || (existing.state.is_terminal() && req.state != existing.state)
+            {
                 Self::push_audit(
                     &mut st,
                     &req.caller,
@@ -1621,52 +1888,29 @@ impl NotificationsService {
                     terminal_notification_emitted: false,
                 });
             }
-            let emit_terminal = req.state.is_terminal() && !existing.terminal_notified;
-            let terminal_notified = existing.terminal_notified || emit_terminal;
-            let rec = TaskSummaryRecord {
-                owner_principal: req.principal.clone(),
-                provider: req.provider.clone(),
-                task_id: req.task_id.clone(),
-                workspace_id: req.workspace_id.clone(),
-                title: req.title.clone(),
-                state: req.state,
-                progress_pct: req.progress_pct,
-                update_seq: req.update_seq,
-                terminal_notified,
-                provider_available: req.provider_available,
-                cancel_supported: req.cancel_supported,
-                updated_at_ms: req.updated_at_ms,
+            let emitted = if req.state.is_terminal() && !existing.terminal_notified {
+                Self::emit_terminal_task_notification(&mut st, &req)
+            } else {
+                false
             };
-            st.tasks.insert(key, rec);
-            if emit_terminal {
-                let ev_id = format!("task-term-{}-{}", req.provider, req.task_id);
-                if !st.cleared_watermark_ids.contains(&ev_id)
-                    && !st.notifications.iter().any(|n| n.event_id == ev_id)
-                    && st.notifications.len() < MAX_NOTIFICATIONS
-                {
-                    let seq = st.next_event_seq;
-                    st.next_event_seq = st.next_event_seq.saturating_add(1);
-                    st.notifications.push(NotificationRecord {
-                        event_id: ev_id,
-                        event_seq: seq,
-                        owner_principal: req.principal.clone(),
-                        workspace_id: req.workspace_id.clone(),
-                        app_id: req.provider.clone(),
-                        source_kind: NotificationSourceKind::TaskProvider,
-                        title: req.title,
-                        body: format!("Task {:?} ({}%)", req.state, req.progress_pct),
-                        unread: true,
-                        mandatory: false,
-                        created_at_ms: req.updated_at_ms,
-                        return_route: Some(ReturnRoute {
-                            workspace_id: req.workspace_id,
-                            window_id: format!("win-{}", req.provider),
-                            object_id: Some(req.task_id.clone()),
-                            source_available: req.provider_available,
-                        }),
-                    });
-                }
-            }
+            let terminal_notified = existing.terminal_notified || emitted;
+            st.tasks.insert(
+                key,
+                TaskSummaryRecord {
+                    owner_principal: req.principal.clone(),
+                    provider: req.provider.clone(),
+                    task_id: req.task_id.clone(),
+                    workspace_id: req.workspace_id.clone(),
+                    title: req.title.clone(),
+                    state: req.state,
+                    progress_pct: req.progress_pct,
+                    update_seq: req.update_seq,
+                    terminal_notified,
+                    provider_available: req.provider_available,
+                    cancel_supported: req.cancel_supported,
+                    updated_at_ms: req.updated_at_ms,
+                },
+            );
             Self::push_audit(
                 &mut st,
                 &req.caller,
@@ -1683,7 +1927,7 @@ impl NotificationsService {
                 progress_pct: req.progress_pct,
                 update_seq: req.update_seq,
                 ignored_stale: false,
-                terminal_notification_emitted: emit_terminal,
+                terminal_notification_emitted: emitted,
             });
         }
 
@@ -1692,7 +1936,11 @@ impl NotificationsService {
                 detail: "tasks at capacity".into(),
             });
         }
-        let emit_terminal = req.state.is_terminal();
+        let emitted = if req.state.is_terminal() {
+            Self::emit_terminal_task_notification(&mut st, &req)
+        } else {
+            false
+        };
         st.tasks.insert(
             key,
             TaskSummaryRecord {
@@ -1704,41 +1952,12 @@ impl NotificationsService {
                 state: req.state,
                 progress_pct: req.progress_pct,
                 update_seq: req.update_seq,
-                terminal_notified: emit_terminal,
+                terminal_notified: emitted,
                 provider_available: req.provider_available,
                 cancel_supported: req.cancel_supported,
                 updated_at_ms: req.updated_at_ms,
             },
         );
-        if emit_terminal {
-            let ev_id = format!("task-term-{}-{}", req.provider, req.task_id);
-            if !st.cleared_watermark_ids.contains(&ev_id)
-                && !st.notifications.iter().any(|n| n.event_id == ev_id)
-                && st.notifications.len() < MAX_NOTIFICATIONS
-            {
-                let seq = st.next_event_seq;
-                st.next_event_seq = st.next_event_seq.saturating_add(1);
-                st.notifications.push(NotificationRecord {
-                    event_id: ev_id,
-                    event_seq: seq,
-                    owner_principal: req.principal.clone(),
-                    workspace_id: req.workspace_id.clone(),
-                    app_id: req.provider.clone(),
-                    source_kind: NotificationSourceKind::TaskProvider,
-                    title: req.title,
-                    body: format!("Task {:?} ({}%)", req.state, req.progress_pct),
-                    unread: true,
-                    mandatory: false,
-                    created_at_ms: req.updated_at_ms,
-                    return_route: Some(ReturnRoute {
-                        workspace_id: req.workspace_id,
-                        window_id: format!("win-{}", req.provider),
-                        object_id: Some(req.task_id.clone()),
-                        source_available: req.provider_available,
-                    }),
-                });
-            }
-        }
         Self::push_audit(
             &mut st,
             &req.caller,
@@ -1755,11 +1974,11 @@ impl NotificationsService {
             progress_pct: req.progress_pct,
             update_seq: req.update_seq,
             ignored_stale: false,
-            terminal_notification_emitted: emit_terminal,
+            terminal_notification_emitted: emitted,
         })
     }
 
-    /// Resolve return-to-origin route for a `(provider, task_id)` task (read-only if missing).
+    /// Resolve return-to-origin route for a `(provider, task_id)` task (read-only).
     pub fn return_to_task(
         &self,
         caller: &str,
@@ -1820,16 +2039,18 @@ impl NotificationsService {
         let _lock = StateLockGuard::acquire(&self.state_dir)?;
         let mut st = self.load_locked()?;
         let key = task_key(principal, provider, task_id);
-        let t = st
-            .tasks
-            .get_mut(&key)
-            .ok_or_else(|| NotificationsError::TaskNotFound {
-                provider: provider.to_string(),
-                task_id: task_id.to_string(),
-            })?;
+        let (cancel_supported, is_terminal) = match st.tasks.get(&key) {
+            Some(t) => (t.cancel_supported, t.state.is_terminal()),
+            None => {
+                return Err(NotificationsError::TaskNotFound {
+                    provider: provider.to_string(),
+                    task_id: task_id.to_string(),
+                });
+            }
+        };
 
         let caller_ok = caller == "desktop-host" || caller == "shell-notifications" || caller == provider;
-        if !provider_cancel_grant || !caller_ok || !t.cancel_supported {
+        if !provider_cancel_grant || !caller_ok || !cancel_supported {
             Self::push_audit(
                 &mut st,
                 caller,
@@ -1843,17 +2064,20 @@ impl NotificationsService {
                 detail: format!("cancel requires explicit provider grant for `{provider}/{task_id}`"),
             });
         }
-        if t.state.is_terminal() {
+        if is_terminal {
             return Err(NotificationsError::TaskAlreadyTerminal {
                 provider: provider.to_string(),
                 task_id: task_id.to_string(),
             });
         }
-        t.state = TaskLifecycleState::Cancelled;
-        t.update_seq = t.update_seq.saturating_add(1);
-        t.terminal_notified = true;
-        st.provider_cancel_calls = st.provider_cancel_calls.saturating_add(1);
-        let calls = st.provider_cancel_calls;
+        if let Some(t) = st.tasks.get_mut(&key) {
+            t.state = TaskLifecycleState::Cancelled;
+            t.update_seq = t.update_seq.saturating_add(1);
+            t.terminal_notified = true;
+        }
+        let ps = Self::ensure_principal_mut(&mut st, principal)?;
+        ps.provider_cancel_calls = ps.provider_cancel_calls.saturating_add(1);
+        let calls = ps.provider_cancel_calls;
         Self::push_audit(
             &mut st,
             caller,
@@ -1872,6 +2096,7 @@ impl NotificationsService {
     }
 
     /// Register a provider-owned reminder (`012-clock`, `016-calendar`, `013-todo` ONLY; Shell timers rejected!).
+    /// Rejects resurrecting deleted reminders or regressing `object_version`.
     pub fn schedule_reminder(
         &self,
         req: ScheduleReminderRequest,
@@ -1906,11 +2131,31 @@ impl NotificationsService {
         let _lock = StateLockGuard::acquire(&self.state_dir)?;
         let mut st = self.load_locked()?;
         let key = reminder_key(&req.principal, &req.provider, &req.object_id);
-        if !st.reminders.contains_key(&key) && st.reminders.len() >= MAX_REMINDERS {
-            return Err(NotificationsError::CapacityExceeded {
-                detail: "reminders at capacity".into(),
-            });
-        }
+        let (trigger_seq, fire_count) = if let Some(existing) = st.reminders.get(&key) {
+            if existing.state == ReminderState::Deleted {
+                return Err(NotificationsError::ReminderDeleted {
+                    object_id: req.object_id,
+                });
+            }
+            if req.object_version <= existing.object_version {
+                return Err(NotificationsError::VersionRegression {
+                    current: existing.object_version,
+                    provided: req.object_version,
+                });
+            }
+            (
+                existing.trigger_seq.saturating_add(1),
+                existing.fire_count,
+            )
+        } else {
+            if st.reminders.len() >= MAX_REMINDERS {
+                return Err(NotificationsError::CapacityExceeded {
+                    detail: "reminders at capacity".into(),
+                });
+            }
+            (1, 0)
+        };
+
         let rec = ReminderRecord {
             owner_principal: req.principal.clone(),
             provider: req.provider.clone(),
@@ -1918,11 +2163,11 @@ impl NotificationsService {
             workspace_id: req.workspace_id,
             label: req.label,
             object_version: req.object_version,
-            trigger_seq: 1,
+            trigger_seq,
             fire_at_utc_ms: req.fire_at_utc_ms,
             tz_offset_minutes: req.tz_offset_minutes,
             state: ReminderState::Scheduled,
-            fire_count: 0,
+            fire_count,
         };
         st.reminders.insert(key, rec.clone());
         Self::push_audit(
@@ -1937,7 +2182,7 @@ impl NotificationsService {
         Ok(rec)
     }
 
-    /// Evaluate due reminders in UTC (handles timezone changes & sleep-wakeup catch-up, firing each valid reminder ONCE).
+    /// Evaluate due reminders in UTC (host or reminder providers only; providers only evaluate their own reminders).
     pub fn evaluate_due_reminders(
         &self,
         caller: &str,
@@ -1946,6 +2191,11 @@ impl NotificationsService {
         new_tz_offset_minutes: Option<i32>,
     ) -> Result<EvaluateDueReceipt, NotificationsError> {
         check_caller(caller)?;
+        if caller != "desktop-host" && !ALLOWED_REMINDER_PROVIDERS.contains(&caller) {
+            return Err(NotificationsError::CallerUnauthorized {
+                caller: caller.to_string(),
+            });
+        }
         validate_id(principal, "principal")?;
         if let Some(tz) = new_tz_offset_minutes {
             check_tz_offset(tz)?;
@@ -1962,6 +2212,9 @@ impl NotificationsService {
         let mut fired = Vec::new();
         for rem in st.reminders.values_mut() {
             if rem.owner_principal != principal {
+                continue;
+            }
+            if caller != "desktop-host" && rem.provider != caller {
                 continue;
             }
             if let Some(tz) = new_tz_offset_minutes {
@@ -2003,7 +2256,7 @@ impl NotificationsService {
         })
     }
 
-    /// Snooze an existing non-deleted reminder to a future UTC timestamp.
+    /// Snooze an existing non-deleted reminder (shell, host, or owning provider only).
     pub fn snooze_reminder(
         &self,
         caller: &str,
@@ -2017,6 +2270,16 @@ impl NotificationsService {
         validate_id(principal, "principal")?;
         validate_id(provider, "provider")?;
         validate_id(object_id, "object_id")?;
+        if !ALLOWED_REMINDER_PROVIDERS.contains(&provider) {
+            return Err(NotificationsError::ProviderNotAllowed {
+                provider: provider.to_string(),
+            });
+        }
+        if caller != "desktop-host" && caller != "shell-notifications" && caller != provider {
+            return Err(NotificationsError::CallerUnauthorized {
+                caller: caller.to_string(),
+            });
+        }
         if snooze_until_utc_ms <= now_utc_ms {
             return Err(NotificationsError::InvalidInput {
                 detail: "snooze_until_utc_ms must be strictly greater than now_utc_ms".into(),
@@ -2189,17 +2452,20 @@ impl NotificationsService {
             let _lock = StateLockGuard::acquire(&self.state_dir)?;
             self.load_locked()?
         };
+        let total_cancel_calls = st
+            .principals
+            .values()
+            .fold(0u64, |acc, p| acc.saturating_add(p.provider_cancel_calls));
         Ok(NotificationsStatus {
             contract: ACS_NOTIFICATIONS_CONTRACT.to_string(),
             schema_version: ACS_NOTIFICATIONS_SCHEMA,
-            panel_open: st.panel_open,
+            principal_count: st.principals.len(),
             notification_count: st.notifications.len(),
             cleared_watermark_count: st.cleared_watermark_ids.len(),
             task_count: st.tasks.len(),
             reminder_count: st.reminders.len(),
             fired_receipt_count: st.fired_receipts.len(),
-            provider_cancel_calls: st.provider_cancel_calls,
-            ephemeral_no_persist_count: st.ephemeral_no_persist_count,
+            provider_cancel_calls: total_cancel_calls,
             audit_count: st.audit.len(),
         })
     }
@@ -2551,7 +2817,6 @@ pub fn run_notifications_verify_cli(args: &[String]) -> Result<(), String> {
     ensure_private_dir_step_by_step(&work_dir, "work_dir").map_err(|e| e.to_string())?;
     let svc = NotificationsService::new(work_dir.join("state"));
 
-    // 1. Publish, panel open preserves unread, clear + undo
     let p = svc
         .publish_notification(PublishNotificationRequest {
             caller: "auto-music".into(),
@@ -2578,7 +2843,6 @@ pub fn run_notifications_verify_cli(args: &[String]) -> Result<(), String> {
         return Err("opening panel must not clear unread".into());
     }
 
-    // 2. Colliding task IDs across auto-get & auto-man
     svc.upsert_task_summary(UpsertTaskRequest {
         caller: "auto-get".into(),
         principal: "u1".into(),
@@ -2610,7 +2874,6 @@ pub fn run_notifications_verify_cli(args: &[String]) -> Result<(), String> {
     })
     .map_err(|e| e.to_string())?;
 
-    // 3. Reminder sleep catch-up fires once
     svc.schedule_reminder(ScheduleReminderRequest {
         caller: "012-clock".into(),
         principal: "u1".into(),
@@ -2661,7 +2924,6 @@ mod tests {
         ));
         let svc = NotificationsService::new(dir.clone());
 
-        // Anti-spoof: app cannot publish System notification
         let spoof = svc.publish_notification(PublishNotificationRequest {
             caller: "auto-music".into(),
             principal: "alice".into(),
@@ -2680,9 +2942,8 @@ mod tests {
             spoof,
             Err(NotificationsError::IdentitySpoofDenied { .. })
         ));
-        assert!(!dir.exists(), "failing spoof on missing dir must not create dir");
+        assert!(!dir.exists());
 
-        // Publish 2 items, open panel (unread remains 2)
         for i in 1..=2 {
             svc.publish_notification(PublishNotificationRequest {
                 caller: "auto-music".into(),
@@ -2703,13 +2964,11 @@ mod tests {
         let open_v = svc.set_panel_open("shell-notifications", "alice", true).unwrap();
         assert_eq!(open_v.unread_count, 2);
 
-        // Clear all, publish new item during undo window, then undo -> all 3 present!
         let clr = svc
             .clear_notifications("shell-notifications", "alice", ClearFilter::All, 2000)
             .unwrap();
         assert_eq!(clr.cleared_count, 2);
         assert_eq!(clr.provider_cancel_calls, 0);
-        // Replay of cleared event rejected
         assert!(matches!(
             svc.publish_notification(PublishNotificationRequest {
                 caller: "auto-music".into(),
@@ -2727,7 +2986,6 @@ mod tests {
             }),
             Err(NotificationsError::EventAlreadyCleared { .. })
         ));
-        // New item arrives before undo
         svc.publish_notification(PublishNotificationRequest {
             caller: "auto-music".into(),
             principal: "alice".into(),
@@ -2754,7 +3012,6 @@ mod tests {
         assert_eq!(undo.restored_count, 2);
         assert_eq!(undo.total_count, 3);
 
-        // Lock screen redacts title & body and suppresses banners
         svc.set_protection_mode(
             "desktop-host",
             "alice",
@@ -2767,9 +3024,11 @@ mod tests {
         )
         .unwrap();
         let lv = svc.list_view("alice", None, false).unwrap();
-        assert!(lv.items.iter().all(|i| i.display_body == "[Redacted]" && i.banner_suppressed && !i.steals_focus));
+        assert!(lv
+            .items
+            .iter()
+            .all(|i| i.display_body == "[Redacted]" && i.banner_suppressed && !i.steals_focus));
 
-        // Audit strictly content-free
         let audit_raw = serde_json::to_string(&svc.audit_tail(50).unwrap()).unwrap();
         assert!(!audit_raw.contains("SENSITIVE_BODY"));
 
@@ -2785,7 +3044,6 @@ mod tests {
         ));
         let svc = NotificationsService::new(dir.clone());
 
-        // Same local task_id across auto-get & auto-man stay isolated
         svc.upsert_task_summary(UpsertTaskRequest {
             caller: "auto-get".into(),
             principal: "alice".into(),
@@ -2801,7 +3059,6 @@ mod tests {
             updated_at_ms: 1000,
         })
         .unwrap();
-        // Out-of-order seq=1 ignored
         let stale = svc
             .upsert_task_summary(UpsertTaskRequest {
                 caller: "auto-get".into(),
@@ -2820,20 +3077,17 @@ mod tests {
             .unwrap();
         assert!(stale.ignored_stale && stale.progress_pct == 60);
 
-        // Unauthorized cancel fails with 0 provider calls
         assert!(matches!(
             svc.cancel_task("shell-notifications", "alice", "auto-get", "same-1", false),
             Err(NotificationsError::CancelUnauthorized { .. })
         ));
         assert_eq!(svc.status().unwrap().provider_cancel_calls, 0);
 
-        // Authorized cancel succeeds
         let c = svc
             .cancel_task("shell-notifications", "alice", "auto-get", "same-1", true)
             .unwrap();
         assert_eq!(c.provider_cancel_calls, 1);
 
-        // Shell cannot fake reminders
         assert!(matches!(
             svc.schedule_reminder(ScheduleReminderRequest {
                 caller: "shell-notifications".into(),
@@ -2849,7 +3103,6 @@ mod tests {
             Err(NotificationsError::ProviderNotAllowed { .. })
         ));
 
-        // Calendar reminder rescheduled -> old time does NOT fire; deleted -> never fires
         svc.schedule_reminder(ScheduleReminderRequest {
             caller: "016-calendar".into(),
             principal: "alice".into(),
@@ -2874,7 +3127,6 @@ mod tests {
         assert_eq!(d_new.fired.len(), 1);
         assert_eq!(d_new.fired[0].object_version, 2);
 
-        // Delete prevents any future fire
         svc.schedule_reminder(ScheduleReminderRequest {
             caller: "013-todo".into(),
             principal: "alice".into(),
@@ -2893,6 +3145,226 @@ mod tests {
             .evaluate_due_reminders("013-todo", "alice", 40_000, None)
             .unwrap();
         assert!(d_del.fired.is_empty());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn acs07_review_hardening_principal_isolation_long_task_authz_and_zero_disk_ephemeral() {
+        let dir = std::env::temp_dir().join(format!(
+            "acs-notif-u3-{}-{}",
+            std::process::id(),
+            TEMP_SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        let svc = NotificationsService::new(dir.clone());
+
+        // P1-7: no_persist on non-existent dir writes ZERO files/dirs!
+        let eph = svc
+            .publish_notification(PublishNotificationRequest {
+                caller: "017-chat".into(),
+                principal: "alice".into(),
+                event_id: "otp-1".into(),
+                workspace_id: "ws-1".into(),
+                app_id: "017-chat".into(),
+                source_kind: NotificationSourceKind::App,
+                title: "OTP".into(),
+                body: "123456".into(),
+                mandatory: false,
+                no_persist: true,
+                created_at_ms: 1000,
+                return_route: None,
+            })
+            .unwrap();
+        assert!(!eph.persisted);
+        assert!(!dir.exists());
+
+        // P0-1: alice & bob share same event_id independently; bob future timestamp does NOT wipe alice!
+        svc.publish_notification(PublishNotificationRequest {
+            caller: "auto-music".into(),
+            principal: "alice".into(),
+            event_id: "shared-1".into(),
+            workspace_id: "ws-1".into(),
+            app_id: "auto-music".into(),
+            source_kind: NotificationSourceKind::App,
+            title: "Alice".into(),
+            body: "A".into(),
+            mandatory: false,
+            no_persist: false,
+            created_at_ms: 10_000,
+            return_route: None,
+        })
+        .unwrap();
+        svc.publish_notification(PublishNotificationRequest {
+            caller: "auto-music".into(),
+            principal: "bob".into(),
+            event_id: "shared-1".into(),
+            workspace_id: "ws-1".into(),
+            app_id: "auto-music".into(),
+            source_kind: NotificationSourceKind::App,
+            title: "Bob".into(),
+            body: "B".into(),
+            mandatory: false,
+            no_persist: false,
+            created_at_ms: 1_000_000_000_000,
+            return_route: None,
+        })
+        .unwrap();
+        assert_eq!(svc.list_view("alice", None, false).unwrap().items.len(), 1);
+
+        // P0-2 & P2-8: 55-char task_id terminal succeeds & is irreversible; both principals notified!
+        let long_id = "t".repeat(55);
+        let t_a = svc
+            .upsert_task_summary(UpsertTaskRequest {
+                caller: "auto-get".into(),
+                principal: "alice".into(),
+                provider: "auto-get".into(),
+                task_id: long_id.clone(),
+                workspace_id: "ws-1".into(),
+                title: "Done A".into(),
+                state: TaskLifecycleState::Succeeded,
+                progress_pct: 100,
+                update_seq: 1,
+                provider_available: true,
+                cancel_supported: true,
+                updated_at_ms: 11_000,
+            })
+            .unwrap();
+        assert!(t_a.terminal_notification_emitted);
+        let t_b = svc
+            .upsert_task_summary(UpsertTaskRequest {
+                caller: "auto-get".into(),
+                principal: "bob".into(),
+                provider: "auto-get".into(),
+                task_id: long_id.clone(),
+                workspace_id: "ws-1".into(),
+                title: "Done B".into(),
+                state: TaskLifecycleState::Succeeded,
+                progress_pct: 100,
+                update_seq: 1,
+                provider_available: true,
+                cancel_supported: true,
+                updated_at_ms: 11_000,
+            })
+            .unwrap();
+        assert!(t_b.terminal_notification_emitted);
+        // Terminal -> Running rejected as stale
+        let rev = svc
+            .upsert_task_summary(UpsertTaskRequest {
+                caller: "auto-get".into(),
+                principal: "alice".into(),
+                provider: "auto-get".into(),
+                task_id: long_id,
+                workspace_id: "ws-1".into(),
+                title: "Revert".into(),
+                state: TaskLifecycleState::Running,
+                progress_pct: 50,
+                update_seq: 2,
+                provider_available: true,
+                cancel_supported: true,
+                updated_at_ms: 12_000,
+            })
+            .unwrap();
+        assert!(rev.ignored_stale && rev.state == TaskLifecycleState::Succeeded);
+
+        // P0-3: app caller rejected from clear, snooze, evaluate-due, and spoofing task_provider
+        assert!(matches!(
+            svc.clear_notifications("auto-music", "alice", ClearFilter::All, 15_000),
+            Err(NotificationsError::CallerUnauthorized { .. })
+        ));
+        assert!(matches!(
+            svc.evaluate_due_reminders("auto-music", "alice", 99_999, None),
+            Err(NotificationsError::CallerUnauthorized { .. })
+        ));
+        assert!(matches!(
+            svc.publish_notification(PublishNotificationRequest {
+                caller: "auto-music".into(),
+                principal: "alice".into(),
+                event_id: "sp-tp".into(),
+                workspace_id: "ws-1".into(),
+                app_id: "auto-music".into(),
+                source_kind: NotificationSourceKind::TaskProvider,
+                title: "Spoof".into(),
+                body: "Spoof".into(),
+                mandatory: false,
+                no_persist: false,
+                created_at_ms: 15_000,
+                return_route: None,
+            }),
+            Err(NotificationsError::IdentitySpoofDenied { .. })
+        ));
+
+        // P1-4: schedule_reminder cannot resurrect deleted reminder
+        svc.schedule_reminder(ScheduleReminderRequest {
+            caller: "013-todo".into(),
+            principal: "alice".into(),
+            provider: "013-todo".into(),
+            object_id: "del-1".into(),
+            workspace_id: "ws-1".into(),
+            label: "Del".into(),
+            object_version: 1,
+            fire_at_utc_ms: 50_000,
+            tz_offset_minutes: 0,
+        })
+        .unwrap();
+        svc.delete_reminder("013-todo", "alice", "013-todo", "del-1", 2)
+            .unwrap();
+        assert!(matches!(
+            svc.schedule_reminder(ScheduleReminderRequest {
+                caller: "013-todo".into(),
+                principal: "alice".into(),
+                provider: "013-todo".into(),
+                object_id: "del-1".into(),
+                workspace_id: "ws-1".into(),
+                label: "Resurrect".into(),
+                object_version: 1,
+                fire_at_utc_ms: 50_000,
+                tz_offset_minutes: 0,
+            }),
+            Err(NotificationsError::ReminderDeleted { .. })
+        ));
+
+        // P1-5: Same-timestamp clears generate distinct monotonic batch_ids across principals
+        let c1 = svc
+            .clear_notifications("shell-notifications", "alice", ClearFilter::All, 20_000)
+            .unwrap();
+        let c2 = svc
+            .clear_notifications("shell-notifications", "bob", ClearFilter::All, 20_000)
+            .unwrap();
+        assert_ne!(c1.batch_id, c2.batch_id);
+
+        // P2-9: Per-principal protection mode isolation
+        svc.set_protection_mode(
+            "desktop-host",
+            "alice",
+            ProtectionMode {
+                lock_screen: true,
+                ..Default::default()
+            },
+            None,
+            None,
+        )
+        .unwrap();
+        svc.set_protection_mode(
+            "desktop-host",
+            "bob",
+            ProtectionMode::default(),
+            None,
+            None,
+        )
+        .unwrap();
+        svc.undo_clear(
+            "shell-notifications",
+            "alice",
+            c1.batch_id.as_deref().unwrap(),
+            20_500,
+        )
+        .unwrap();
+        assert!(svc
+            .list_view("alice", None, false)
+            .unwrap()
+            .items
+            .iter()
+            .all(|i| i.display_body == "[Redacted]"));
 
         let _ = fs::remove_dir_all(&dir);
     }
