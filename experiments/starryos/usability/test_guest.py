@@ -28,7 +28,11 @@ def invoke(root, script, prelude=''):
         body = body.replace('1000:1000:700', f'{os.getuid()}:{os.getgid()}:700')
         body = body.replace('"$(id -u)" = 1000', f'"$(id -u)" = {os.getuid()}')
         body = body.replace('"$(id -g)" = 1000', f'"$(id -g)" = {os.getgid()}')
-        prelude += """wget() { echo '{"ok":true}'; }\n"""
+        # Use the same retry counts on a faster polling clock. Keep real
+        # process signals, child statuses and socket lifetime.
+        prelude += """wget() { echo '{"ok":true}'; }
+sleep() { /bin/sleep 0.2; }
+"""
     p = subprocess.Popen(['busybox', 'ash', '-c', prelude + body], cwd=root,
                          start_new_session=True, text=True, stdout=subprocess.PIPE,
                          stderr=subprocess.STDOUT)
@@ -67,7 +71,7 @@ def executable(path, code):
     path.chmod(0o700)
 
 
-def session(root, fail=False):
+def session(root, mode='normal'):
     run = root / 'run/user/1000'
     run.mkdir(parents=True, mode=0o700)
     home = root / 'home/auto'
@@ -78,18 +82,26 @@ def session(root, fail=False):
     (root / 'opt/autoos-gnu').mkdir(parents=True)
     (root / 'opt/autoos-gnu/env.sh').write_text('export TEST_GNU=1\n')
     executable(root / SW / 'bin/auto-os-config-back-server', 'import time; time.sleep(20)')
-    executable(root / TOOL, 'raise SystemExit(23)' if fail else """
+    executable(root / TOOL, f'mode = {mode!r}\n' + """
 from pathlib import Path
 import os, socket, sys, time
 assert sys.argv[1:] == ['rqhost']
+if mode == 'rq_exit':
+    raise SystemExit(23)
 ipc = Path(os.environ['XDG_RUNTIME_DIR']) / 'autoos-rq'
 ipc.mkdir(mode=0o700)
 s = socket.socket(socket.AF_UNIX)
+print('[rqhost] serving on autodesk-rqhost', flush=True)
+if mode != 'idle':
+    print('[rqhost] adopt launcher -> autodesk-rqhost-app-1', flush=True)
+    print('[rqhost] first frame `launcher`', flush=True)
 s.bind(str(ipc / 'autodesk-rqhost.sock'))
+if mode != 'normal':
+    time.sleep(20)
 while not (ipc.parent / 'closed').exists():
     time.sleep(0.01)
 """)
-    executable(root / 'opt/k03b/k03b-desktop', """
+    executable(root / 'opt/k03b/k03b-desktop', f'mode = {mode!r}\n' + """
 from pathlib import Path
 import os, sys, time
 assert len(sys.argv) == 1 and os.environ['TEST_GNU'] == '1'
@@ -98,7 +110,7 @@ assert os.environ['AUTOOS_CONFIG_ROOT'] == str(Path.cwd() / '.config/autoos')
 run = Path(os.environ['XDG_RUNTIME_DIR'])
 (run / 'closed').touch()
 pid = int((run / 'rq.pid').read_text())
-while Path(f'/proc/{pid}').exists():
+while mode == 'normal' and Path(f'/proc/{pid}').exists():
     time.sleep(0.01)
 """)
     with socket.socket(socket.AF_UNIX) as sock:
@@ -106,14 +118,19 @@ while Path(f'/proc/{pid}').exists():
         sock.bind(str(root / 'run/k03b/wayland-0'))
         rc, log = invoke(root, 'user-session.sh')
     assert saved.read_text() == 'preserve'
-    expected = {'config': 143, 'rq': 23 if fail else 0}
-    if fail:
+    expected = {'config': 143, 'rq': 143, 'desktop': 0}
+    if mode == 'rq_exit':
         assert rc != 0 and 'K03B_USER_FAIL stage=rq' in log, (rc, log)
         assert not (run / 'desktop.pid').exists()
+        expected = {'config': 143, 'rq': 23}
+    elif mode == 'stuck':
+        assert rc != 0 and 'K03B_RQ_UNEXPECTED_TERM' in log, (rc, log)
     else:
         assert rc == 0 and 'K03B_DESKTOP_MODE=installed' in log, (rc, log)
         assert not (run / 'autoos-rq').exists()
-        expected['desktop'] = 0
+        assert ('K03B_RQ_IDLE_STOP' in log) == (mode == 'idle'), log
+        if mode == 'normal':
+            expected['rq'] = 0
     for role, code in expected.items():
         pid = int((run / f'{role}.pid').read_text())
         assert not Path(f'/proc/{pid}').exists(), log
@@ -125,7 +142,9 @@ if __name__ == '__main__':
     if not os.getuid() or not __debug__:
         raise SystemExit('Run as an ordinary user with assertions enabled')
     for case, fn in [('duplicate', duplicate), ('unsafe_runtime', unsafe_runtime),
-                     ('session', session), ('rq_exit', lambda p: session(p, True))]:
+                     ('session', session), ('rq_exit', lambda p: session(p, 'rq_exit')),
+                     ('idle', lambda p: session(p, 'idle')),
+                     ('stuck', lambda p: session(p, 'stuck'))]:
         t = time.monotonic()
         ok = False
         try:
