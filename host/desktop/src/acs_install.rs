@@ -67,6 +67,8 @@ const WRITE_CAPABLE_CALLERS: &[&str] = &[
     "installfp",
 ];
 
+const RUNNER_CALLERS: &[&str] = &["desktop-host", "auto-man"];
+
 const ALLOWED_PROVIDERS: &[&str] = &["nix", "winget", "auto-pacs"];
 const ALLOWED_SCOPES: &[&str] = &["user"];
 
@@ -171,6 +173,16 @@ fn check_caller_write(caller: &str, op_name: &str) -> Result<EntryPoint, Install
     Ok(ep)
 }
 
+fn check_caller_runner(caller: &str) -> Result<EntryPoint, InstallCoordError> {
+    let ep = check_caller_read(caller)?;
+    if !RUNNER_CALLERS.contains(&caller) {
+        return Err(InstallCoordError::PermissionDenied {
+            detail: format!("caller `{caller}` is not an authoritative install runner (`auto-man`/`desktop-host`)"),
+        });
+    }
+    Ok(ep)
+}
+
 fn entry_point_for_caller(caller: &str) -> EntryPoint {
     match caller {
         "auto-cli" | "auto-man" => EntryPoint::Cli,
@@ -191,10 +203,11 @@ fn compute_confirmation_digest(
     target_version: &str,
     scope: &str,
     catalog_revision: &str,
+    catalog_gen: u64,
     state_token: &str,
 ) -> String {
     let canonical = format!(
-        "{principal}|{plan_id}|{}|{provider}|{package_id}|{target_version}|{scope}|{catalog_revision}|{state_token}",
+        "{principal}|{plan_id}|{}|{provider}|{package_id}|{target_version}|{scope}|{catalog_revision}|{catalog_gen}|{state_token}",
         op.as_str()
     );
     sha256_hex(canonical.as_bytes())
@@ -398,6 +411,7 @@ pub struct PlanRecord {
     pub current_version: Option<String>,
     pub target_version: String,
     pub catalog_revision: String,
+    pub catalog_gen: u64,
     pub state_token: String,
     pub confirmation_digest: String,
     pub requires_elevation: bool,
@@ -483,6 +497,7 @@ struct PersistedState {
     contract: String,
     catalog_schema: String,
     catalog_revision: String,
+    catalog_gen: u64,
     next_plan_seq: u64,
     next_task_seq: u64,
     backend_call_count: u64,
@@ -498,6 +513,7 @@ impl Default for PersistedState {
             contract: ACS_INSTALL_CONTRACT.to_string(),
             catalog_schema: AUTO_INSTALL_CATALOG_SCHEMA.to_string(),
             catalog_revision: "rev-0".to_string(),
+            catalog_gen: 0,
             next_plan_seq: 1,
             next_task_seq: 1,
             backend_call_count: 0,
@@ -877,6 +893,8 @@ impl InstallCoordinatorService {
         if st.principals.len() > MAX_PRINCIPALS {
             return Err("principals exceeds MAX_PRINCIPALS".into());
         }
+        let mut max_plan_num: u64 = 0;
+        let mut max_task_num: u64 = 0;
         for (p, ps) in &st.principals {
             validate_id(p, "principal").map_err(|e| e.to_string())?;
             if ps.state_rev == 0 || ps.state_token != format!("st-{}", ps.state_rev) {
@@ -887,6 +905,9 @@ impl InstallCoordinatorService {
             }
             for w in &ps.open_windows {
                 validate_id(w, "window_id").map_err(|e| e.to_string())?;
+            }
+            if ps.inventory.len() > MAX_CATALOG_ITEMS {
+                return Err("inventory exceeds MAX_CATALOG_ITEMS".into());
             }
             for (ik, ir) in &ps.inventory {
                 if ik != &ir.id {
@@ -915,17 +936,28 @@ impl InstallCoordinatorService {
                     return Err("plan interface/schema invalid".into());
                 }
                 validate_id(&plan.plan_id, "plan_id").map_err(|e| e.to_string())?;
+                if let Some(n) = plan.plan_id.strip_prefix("plan-").and_then(|s| s.parse::<u64>().ok()) {
+                    max_plan_num = max_plan_num.max(n);
+                }
                 validate_id(&plan.id, "plan.id").map_err(|e| e.to_string())?;
                 validate_id(&plan.package_id, "plan.package_id").map_err(|e| e.to_string())?;
                 validate_id(&plan.target_version, "plan.target_version")
                     .map_err(|e| e.to_string())?;
+                if let Some(ref cv) = plan.current_version {
+                    validate_id(cv, "plan.current_version").map_err(|e| e.to_string())?;
+                }
+                validate_id(&plan.catalog_revision, "plan.catalog_revision")
+                    .map_err(|e| e.to_string())?;
+                validate_id(&plan.state_token, "plan.state_token").map_err(|e| e.to_string())?;
                 if !ALLOWED_PROVIDERS.contains(&plan.provider.as_str())
                     || !ALLOWED_SCOPES.contains(&plan.scope.as_str())
                 {
                     return Err("plan provider/scope invalid".into());
                 }
-                if plan.expires_at_ms < plan.created_at_ms {
-                    return Err("plan expires_at_ms < created_at_ms".into());
+                if plan.expires_at_ms < plan.created_at_ms
+                    || plan.expires_at_ms > plan.created_at_ms.saturating_add(PLAN_TTL_MS)
+                {
+                    return Err("plan expires_at_ms out of allowed TTL window".into());
                 }
                 let expected_digest = compute_confirmation_digest(
                     &plan.owner_principal,
@@ -936,6 +968,7 @@ impl InstallCoordinatorService {
                     &plan.target_version,
                     &plan.scope,
                     &plan.catalog_revision,
+                    plan.catalog_gen,
                     &plan.state_token,
                 );
                 if plan.confirmation_digest != expected_digest {
@@ -955,11 +988,28 @@ impl InstallCoordinatorService {
                     return Err("task interface/schema invalid".into());
                 }
                 validate_id(&task.task_id, "task_id").map_err(|e| e.to_string())?;
+                if let Some(n) = task.task_id.strip_prefix("task-").and_then(|s| s.parse::<u64>().ok()) {
+                    max_task_num = max_task_num.max(n);
+                }
                 validate_id(&task.plan_id, "task.plan_id").map_err(|e| e.to_string())?;
                 validate_id(&task.id, "task.id").map_err(|e| e.to_string())?;
                 validate_id(&task.package_id, "task.package_id").map_err(|e| e.to_string())?;
                 validate_id(&task.target_version, "task.target_version")
                     .map_err(|e| e.to_string())?;
+                if let Some(ref bv) = task.before_version {
+                    validate_id(bv, "task.before_version").map_err(|e| e.to_string())?;
+                }
+                if let Some(ref av) = task.after_version {
+                    validate_id(av, "task.after_version").map_err(|e| e.to_string())?;
+                }
+                if let Some(ref ik) = task.idempotency_key {
+                    validate_id(ik, "task.idempotency_key").map_err(|e| e.to_string())?;
+                }
+                if let Some(ref fr) = task.failure_reason {
+                    if fr.len() > MAX_TEXT_BYTES {
+                        return Err("task.failure_reason exceeds MAX_TEXT_BYTES".into());
+                    }
+                }
                 if !ALLOWED_PROVIDERS.contains(&task.provider.as_str())
                     || !ALLOWED_SCOPES.contains(&task.scope.as_str())
                 {
@@ -968,16 +1018,44 @@ impl InstallCoordinatorService {
                 if task.attempts == 0 {
                     return Err("task attempts must be >= 1".into());
                 }
-                if task.state == TaskState::Succeeded && task.retryable {
-                    return Err("succeeded task cannot be retryable".into());
+                if task.retryable && !matches!(task.state, TaskState::Failed | TaskState::Interrupted)
+                {
+                    return Err("retryable may only be true for Failed or Interrupted tasks".into());
                 }
+                if task.state == TaskState::Succeeded && task.failure_reason.is_some() {
+                    return Err("succeeded task cannot carry failure_reason".into());
+                }
+            }
+            if ps.idempotency_index.len() > MAX_TASKS_PER_PRINCIPAL {
+                return Err("idempotency_index exceeds cap".into());
             }
             for (ik, bind) in &ps.idempotency_index {
                 validate_id(ik, "idempotency_key").map_err(|e| e.to_string())?;
-                if !ps.tasks.contains_key(&bind.task_id) {
+                validate_id(&bind.plan_id, "bind.plan_id").map_err(|e| e.to_string())?;
+                validate_id(&bind.id, "bind.id").map_err(|e| e.to_string())?;
+                validate_id(&bind.target_version, "bind.target_version")
+                    .map_err(|e| e.to_string())?;
+                if !ALLOWED_SCOPES.contains(&bind.scope.as_str()) {
+                    return Err("bind.scope invalid".into());
+                }
+                let Some(t) = ps.tasks.get(&bind.task_id) else {
                     return Err("idempotency_index references missing task".into());
+                };
+                if t.plan_id != bind.plan_id
+                    || t.op != bind.op
+                    || t.id != bind.id
+                    || t.target_version != bind.target_version
+                    || t.scope != bind.scope
+                {
+                    return Err("idempotency_index binding disagrees with referenced task".into());
                 }
             }
+        }
+        if st.next_plan_seq <= max_plan_num {
+            return Err("next_plan_seq must exceed max existing plan sequence".into());
+        }
+        if st.next_task_seq <= max_task_num {
+            return Err("next_task_seq must exceed max existing task sequence".into());
         }
         if st.audit.len() > MAX_AUDIT_EVENTS {
             return Err("audit exceeds MAX_AUDIT_EVENTS".into());
@@ -1117,6 +1195,7 @@ impl InstallCoordinatorService {
     /// Host admin updates the trusted software catalog (`auto-install-catalog/1`).
     pub fn set_catalog(&self, req: SetCatalogRequest) -> Result<InstallStatus, InstallCoordError> {
         check_interface_version(&req.interface_version)?;
+        let _ = check_caller_read(&req.caller)?;
         if req.caller != "desktop-host" {
             return Err(InstallCoordError::PermissionDenied {
                 detail: "only `desktop-host` may update the trusted catalog".into(),
@@ -1149,6 +1228,7 @@ impl InstallCoordinatorService {
         let mut st = self.load_locked()?;
         st.catalog_schema = req.catalog_schema;
         st.catalog_revision = req.catalog_revision;
+        st.catalog_gen = st.catalog_gen.saturating_add(1);
         st.catalog = map;
         st.backend_call_count = st.backend_call_count.saturating_add(1);
         Self::push_audit(
@@ -1170,14 +1250,26 @@ impl InstallCoordinatorService {
         req: SeedInventoryRequest,
     ) -> Result<InventoryView, InstallCoordError> {
         check_interface_version(&req.interface_version)?;
+        let _ = check_caller_read(&req.caller)?;
         if req.caller != "desktop-host" {
             return Err(InstallCoordError::PermissionDenied {
                 detail: "only `desktop-host` may seed observed inventory".into(),
             });
         }
         validate_id(&req.principal, "principal")?;
+        if req.records.len() > MAX_CATALOG_ITEMS {
+            return Err(InstallCoordError::CapacityExceeded {
+                detail: "seed_inventory records exceeds MAX_CATALOG_ITEMS".into(),
+            });
+        }
+        let mut seen = BTreeSet::new();
         for r in &req.records {
             validate_id(&r.id, "record.id")?;
+            if !seen.insert(r.id.as_str()) {
+                return Err(InstallCoordError::InvalidSchema {
+                    detail: format!("duplicate inventory record id `{}`", r.id),
+                });
+            }
             validate_id(&r.package_id, "record.package_id")?;
             validate_id(&r.version, "record.version")?;
             if !ALLOWED_PROVIDERS.contains(&r.provider.as_str()) {
@@ -1195,6 +1287,16 @@ impl InstallCoordinatorService {
         let _lock = StateLockGuard::acquire(&self.state_dir)?;
         let mut st = self.load_locked()?;
         let ps = Self::ensure_principal_mut(&mut st, &req.principal)?;
+        let new_count = req
+            .records
+            .iter()
+            .filter(|r| !ps.inventory.contains_key(&r.id))
+            .count();
+        if ps.inventory.len().saturating_add(new_count) > MAX_CATALOG_ITEMS {
+            return Err(InstallCoordError::CapacityExceeded {
+                detail: "principal inventory exceeds MAX_CATALOG_ITEMS".into(),
+            });
+        }
         for r in req.records {
             ps.inventory.insert(r.id.clone(), r);
         }
@@ -1330,6 +1432,11 @@ impl InstallCoordinatorService {
                 detail: format!("`{app_id}` is not supported on this platform"),
             });
         }
+        if item.item_kind == ItemKind::Environment && !item.support_install {
+            return Err(InstallCoordError::UnsupportedAction {
+                detail: format!("environment `{app_id}` is not ready for installation actions"),
+            });
+        }
         if scope != item.scope {
             return Err(InstallCoordError::UnsupportedScope {
                 scope: scope.to_string(),
@@ -1404,6 +1511,7 @@ impl InstallCoordinatorService {
         }
         let state_token = ps.state_token.clone();
         let catalog_revision = st.catalog_revision.clone();
+        let catalog_gen = st.catalog_gen;
         let seq = st.next_plan_seq;
         st.next_plan_seq = st.next_plan_seq.saturating_add(1);
         let plan_id = format!("plan-{seq}");
@@ -1416,6 +1524,7 @@ impl InstallCoordinatorService {
             &item.version,
             &item.scope,
             &catalog_revision,
+            catalog_gen,
             &state_token,
         );
         let plan = PlanRecord {
@@ -1432,6 +1541,7 @@ impl InstallCoordinatorService {
             current_version: existing.map(|e| e.version),
             target_version: item.version,
             catalog_revision,
+            catalog_gen,
             state_token,
             confirmation_digest: digest,
             requires_elevation: false,
@@ -1518,9 +1628,9 @@ impl InstallCoordinatorService {
 
         let _lock = StateLockGuard::acquire(&self.state_dir)?;
         let mut st = self.load_locked()?;
-        st.backend_call_count = st.backend_call_count.saturating_add(1);
 
         let catalog_revision = st.catalog_revision.clone();
+        let catalog_gen = st.catalog_gen;
         let ps = st
             .principals
             .get(principal)
@@ -1536,7 +1646,7 @@ impl InstallCoordinatorService {
                 plan_id: plan_id.to_string(),
             })?;
 
-        // Check confirmation target binding FIRST
+        // Check confirmation target binding FIRST (zero backend_call_count increment on rejection!)
         if confirmed_digest != plan.confirmation_digest {
             Self::push_audit(
                 &mut st,
@@ -1563,6 +1673,7 @@ impl InstallCoordinatorService {
                     && bind.scope == plan.scope
                 {
                     let existing_task = ps.tasks.get(&bind.task_id).unwrap();
+                    st.backend_call_count = st.backend_call_count.saturating_add(1);
                     Self::push_audit(
                         &mut st,
                         caller,
@@ -1620,7 +1731,16 @@ impl InstallCoordinatorService {
                 plan_id: plan.plan_id,
             });
         }
-        if catalog_revision != plan.catalog_revision || ps.state_token != plan.state_token {
+        // Reject catalog revision/generation drift, state_token drift, or concurrent active task for same app
+        let active_conflict = ps
+            .tasks
+            .values()
+            .any(|t| t.id == plan.id && t.state.is_active());
+        if catalog_revision != plan.catalog_revision
+            || catalog_gen != plan.catalog_gen
+            || ps.state_token != plan.state_token
+            || active_conflict
+        {
             Self::push_audit(
                 &mut st,
                 caller,
@@ -1632,7 +1752,41 @@ impl InstallCoordinatorService {
             );
             self.save_locked(&st)?;
             return Err(InstallCoordError::StateChanged {
-                detail: "catalog_revision or state_token changed since preview; run plan again".into(),
+                detail: if active_conflict {
+                    format!("an active task already exists for `{}`; wait before submitting another plan", plan.id)
+                } else {
+                    "catalog or inventory state changed since preview; run plan again".into()
+                },
+            });
+        }
+        // Re-verify live catalog item matches planned target & policy
+        let Some(live_item) = st.catalog.get(&plan.id) else {
+            return Err(InstallCoordError::StateChanged {
+                detail: format!("`{}` removed from catalog since preview", plan.id),
+            });
+        };
+        if live_item.item_kind == ItemKind::SystemInstaller {
+            return Err(InstallCoordError::SystemInstallerSeparated {
+                detail: format!("`{}` is a system installer", plan.id),
+            });
+        }
+        if live_item.availability == Availability::Unsupported {
+            return Err(InstallCoordError::PlatformUnsupported {
+                detail: format!("`{}` is no longer supported", plan.id),
+            });
+        }
+        if live_item.item_kind == ItemKind::Environment && !live_item.support_install {
+            return Err(InstallCoordError::UnsupportedAction {
+                detail: format!("environment `{}` is not ready", plan.id),
+            });
+        }
+        if live_item.provider != plan.provider
+            || live_item.package_id != plan.package_id
+            || live_item.scope != plan.scope
+            || live_item.version != plan.target_version
+        {
+            return Err(InstallCoordError::StateChanged {
+                detail: "catalog item target changed since preview".into(),
             });
         }
         if ps.tasks.len() >= MAX_TASKS_PER_PRINCIPAL {
@@ -1644,6 +1798,13 @@ impl InstallCoordinatorService {
         let seq = st.next_task_seq;
         st.next_task_seq = st.next_task_seq.saturating_add(1);
         let task_id = format!("task-{seq}");
+        if ps.tasks.contains_key(&task_id) {
+            return Err(InstallCoordError::CorruptState {
+                detail: format!("task_id `{task_id}` sequence collision"),
+                quarantine_path: None,
+            });
+        }
+        st.backend_call_count = st.backend_call_count.saturating_add(1);
         let task = TaskRecord {
             interface: AUTO_INSTALL_INTERFACE.to_string(),
             schema_version: ACS_INSTALL_SCHEMA,
@@ -1707,8 +1868,8 @@ impl InstallCoordinatorService {
         })
     }
 
-    /// Drive a queued/running task to terminal reconciliation. ONLY `Succeed` mutates inventory!
-    /// `Fail`, `Cancel`, and `Interrupt` NEVER mark the software as installed!
+    /// Drive a queued/running task to terminal reconciliation (authoritative runners `auto-man`/`desktop-host` ONLY).
+    /// Re-verifies live catalog policy and inventory ownership before applying `Succeed`!
     pub fn drive_task(
         &self,
         caller: &str,
@@ -1720,7 +1881,7 @@ impl InstallCoordinatorService {
         now_ts: u64,
     ) -> Result<TaskRecord, InstallCoordError> {
         check_interface_version(interface_version)?;
-        let ep = check_caller_write(caller, "drive")?;
+        let ep = check_caller_runner(caller)?;
         validate_id(principal, "principal")?;
         validate_id(task_id, "task_id")?;
         if let Some(fr) = failure_reason {
@@ -1738,32 +1899,112 @@ impl InstallCoordinatorService {
 
         let _lock = StateLockGuard::acquire(&self.state_dir)?;
         let mut st = self.load_locked()?;
-        st.backend_call_count = st.backend_call_count.saturating_add(1);
 
-        let ps = st
+        let task_snap = st
             .principals
-            .get_mut(principal)
+            .get(principal)
+            .and_then(|p| p.tasks.get(task_id))
+            .cloned()
             .ok_or_else(|| InstallCoordError::TaskUnknown {
                 task_id: task_id.to_string(),
             })?;
-        let task = ps
-            .tasks
-            .get_mut(task_id)
-            .ok_or_else(|| InstallCoordError::TaskUnknown {
-                task_id: task_id.to_string(),
-            })?;
-        if task.state.is_terminal() {
+        if task_snap.state.is_terminal() {
             return Err(InstallCoordError::TaskAlreadyTerminal {
                 task_id: task_id.to_string(),
             });
         }
 
-        let op = task.op;
-        let app_id = task.id.clone();
-        let provider = task.provider.clone();
-        let package_id = task.package_id.clone();
-        let scope = task.scope.clone();
-        let target_version = task.target_version.clone();
+        let op = task_snap.op;
+        let app_id = task_snap.id.clone();
+        let provider = task_snap.provider.clone();
+        let package_id = task_snap.package_id.clone();
+        let scope = task_snap.scope.clone();
+        let target_version = task_snap.target_version.clone();
+
+        // Before applying `Succeed`, re-verify live catalog item & live inventory ownership/preconditions!
+        if outcome == DriveOutcome::Succeed {
+            let Some(live_item) = st.catalog.get(&app_id) else {
+                return Err(InstallCoordError::StateChanged {
+                    detail: format!("`{app_id}` no longer exists in live catalog"),
+                });
+            };
+            if live_item.item_kind == ItemKind::SystemInstaller {
+                return Err(InstallCoordError::SystemInstallerSeparated {
+                    detail: format!("`{app_id}` is classified as system_installer in live catalog"),
+                });
+            }
+            if live_item.availability == Availability::Unsupported {
+                return Err(InstallCoordError::PlatformUnsupported {
+                    detail: format!("`{app_id}` is unsupported in live catalog"),
+                });
+            }
+            if live_item.item_kind == ItemKind::Environment && !live_item.support_install {
+                return Err(InstallCoordError::UnsupportedAction {
+                    detail: format!("environment `{app_id}` is not ready in live catalog"),
+                });
+            }
+            if live_item.provider != provider
+                || live_item.package_id != package_id
+                || live_item.scope != scope
+                || (matches!(op, InstallOp::Install | InstallOp::Update)
+                    && live_item.version != target_version)
+            {
+                return Err(InstallCoordError::StateChanged {
+                    detail: "live catalog target drifted since plan creation".into(),
+                });
+            }
+            let op_supported = match op {
+                InstallOp::Install => live_item.support_install,
+                InstallOp::Update => live_item.support_update,
+                InstallOp::Uninstall => live_item.support_uninstall,
+            };
+            if !op_supported {
+                return Err(InstallCoordError::UnsupportedAction {
+                    detail: format!("op `{}` no longer supported for `{app_id}`", op.as_str()),
+                });
+            }
+
+            let live_inv = st
+                .principals
+                .get(principal)
+                .and_then(|p| p.inventory.get(&app_id));
+            if let Some(rec) = live_inv {
+                if rec.ownership != Ownership::Managed {
+                    return Err(InstallCoordError::NotManaged {
+                        detail: format!(
+                            "live inventory for `{app_id}` is owned by `{:?}` (read-only)",
+                            rec.ownership
+                        ),
+                    });
+                }
+            }
+            match op {
+                InstallOp::Install => {
+                    if live_inv.is_some() {
+                        return Err(InstallCoordError::StateChanged {
+                            detail: format!("`{app_id}` is already installed in live inventory"),
+                        });
+                    }
+                }
+                InstallOp::Update | InstallOp::Uninstall => {
+                    let Some(rec) = live_inv else {
+                        return Err(InstallCoordError::StateChanged {
+                            detail: format!("`{app_id}` is no longer installed in live inventory"),
+                        });
+                    };
+                    if Some(rec.version.as_str()) != task_snap.before_version.as_deref() {
+                        return Err(InstallCoordError::StateChanged {
+                            detail: format!("installed version of `{app_id}` changed before execution"),
+                        });
+                    }
+                }
+            }
+        }
+
+        st.backend_call_count = st.backend_call_count.saturating_add(1);
+        let ps = st.principals.get_mut(principal).unwrap();
+        let live_after_ver = ps.inventory.get(&app_id).map(|r| r.version.clone());
+        let task = ps.tasks.get_mut(task_id).unwrap();
 
         let outcome_str = match outcome {
             DriveOutcome::Succeed => {
@@ -1797,7 +2038,7 @@ impl InstallCoordinatorService {
             DriveOutcome::FailRetryable => {
                 task.state = TaskState::Failed;
                 task.retryable = true;
-                task.after_version = task.before_version.clone();
+                task.after_version = live_after_ver;
                 task.failure_reason = Some(
                     failure_reason
                         .unwrap_or("transient provider failure")
@@ -1809,7 +2050,7 @@ impl InstallCoordinatorService {
             DriveOutcome::FailFatal => {
                 task.state = TaskState::Failed;
                 task.retryable = false;
-                task.after_version = task.before_version.clone();
+                task.after_version = live_after_ver;
                 task.failure_reason = Some(
                     failure_reason
                         .unwrap_or("fatal provider verification failure")
@@ -1821,7 +2062,7 @@ impl InstallCoordinatorService {
             DriveOutcome::Cancel => {
                 task.state = TaskState::Cancelled;
                 task.retryable = false;
-                task.after_version = task.before_version.clone();
+                task.after_version = live_after_ver;
                 task.failure_reason = Some("cancelled before activation".to_string());
                 task.updated_at_ms = now_ts;
                 "cancelled"
@@ -1829,8 +2070,9 @@ impl InstallCoordinatorService {
             DriveOutcome::Interrupt => {
                 task.state = TaskState::Interrupted;
                 task.retryable = true;
-                task.after_version = task.before_version.clone();
-                task.failure_reason = Some("interrupted during execution; reconcile required".to_string());
+                task.after_version = live_after_ver;
+                task.failure_reason =
+                    Some("interrupted during execution; reconcile required".to_string());
                 task.updated_at_ms = now_ts;
                 "interrupted"
             }
@@ -1912,7 +2154,7 @@ impl InstallCoordinatorService {
         Ok(new_plan)
     }
 
-    /// Track opening a UI window (manager or embedded).
+    /// Track opening a UI window (write-capable UI/host callers only; readonly callers rejected).
     pub fn open_window(
         &self,
         caller: &str,
@@ -1921,7 +2163,7 @@ impl InstallCoordinatorService {
         window_id: &str,
     ) -> Result<WindowLifecycleReceipt, InstallCoordError> {
         check_interface_version(interface_version)?;
-        let ep = check_caller_read(caller)?;
+        let ep = check_caller_write(caller, "open_window")?;
         validate_id(principal, "principal")?;
         validate_id(window_id, "window_id")?;
 
@@ -1954,7 +2196,8 @@ impl InstallCoordinatorService {
         })
     }
 
-    /// Close a UI window: NEVER cancels submitted tasks; `can_exit` is true only when no windows & no active tasks remain.
+    /// Close a UI window (write-capable UI/host callers only): NEVER cancels submitted tasks;
+    /// closing an unopened window or unknown principal does not create phantom principal entries.
     pub fn close_window(
         &self,
         caller: &str,
@@ -1963,7 +2206,7 @@ impl InstallCoordinatorService {
         window_id: &str,
     ) -> Result<WindowLifecycleReceipt, InstallCoordError> {
         check_interface_version(interface_version)?;
-        let ep = check_caller_read(caller)?;
+        let ep = check_caller_write(caller, "close_window")?;
         validate_id(principal, "principal")?;
         validate_id(window_id, "window_id")?;
 
@@ -1977,20 +2220,29 @@ impl InstallCoordinatorService {
         }
         let _lock = StateLockGuard::acquire(&self.state_dir)?;
         let mut st = self.load_locked()?;
-        let ps = Self::ensure_principal_mut(&mut st, principal)?;
-        ps.open_windows.remove(window_id);
+        let Some(ps) = st.principals.get_mut(principal) else {
+            return Ok(WindowLifecycleReceipt {
+                window_id: window_id.to_string(),
+                open_windows: 0,
+                active_tasks: 0,
+                can_exit: true,
+            });
+        };
+        let existed = ps.open_windows.remove(window_id);
         let open_windows = ps.open_windows.len();
         let active_tasks = ps.tasks.values().filter(|t| t.state.is_active()).count();
-        Self::push_audit(
-            &mut st,
-            caller,
-            principal,
-            ep,
-            "close_window",
-            "ok",
-            Some(window_id),
-        );
-        self.save_locked(&st)?;
+        if existed {
+            Self::push_audit(
+                &mut st,
+                caller,
+                principal,
+                ep,
+                "close_window",
+                "ok",
+                Some(window_id),
+            );
+            self.save_locked(&st)?;
+        }
         Ok(WindowLifecycleReceipt {
             window_id: window_id.to_string(),
             open_windows,
@@ -2699,6 +2951,82 @@ mod tests {
         assert!(matches!(
             svc.retry_task("auto-store", "alice", AUTO_INSTALL_INTERFACE, &sub.task_id, 1400),
             Err(InstallCoordError::UnsupportedAction { .. })
+        ));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn acs04_review_hardening_runner_authz_drift_recheck_concurrent_and_readonly_windows() {
+        let dir = std::env::temp_dir().join(format!(
+            "acs-install-u3-{}-{}",
+            std::process::id(),
+            TEMP_SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        let svc = InstallCoordinatorService::new(dir.clone());
+        seed_std_catalog(&svc);
+
+        // P0-1: UI/embedded caller CANNOT call drive_task
+        let p = svc
+            .create_plan("installfp", "alice", AUTO_INSTALL_INTERFACE, InstallOp::Install, "auto-scape", "user", 1000)
+            .unwrap();
+        let sub = svc
+            .submit_plan("installfp", "alice", AUTO_INSTALL_INTERFACE, &p.plan_id, &p.confirmation_digest, Some("k1"), 1100)
+            .unwrap();
+        assert!(matches!(
+            svc.drive_task("installfp", "alice", AUTO_INSTALL_INTERFACE, &sub.task_id, DriveOutcome::Succeed, None, 1200),
+            Err(InstallCoordError::PermissionDenied { .. })
+        ));
+
+        // P0-2: Second concurrent plan for same app rejected while task-1 is active
+        let p2 = svc
+            .create_plan("auto-store", "alice", AUTO_INSTALL_INTERFACE, InstallOp::Install, "auto-scape", "user", 1250)
+            .unwrap();
+        assert!(matches!(
+            svc.submit_plan("auto-store", "alice", AUTO_INSTALL_INTERFACE, &p2.plan_id, &p2.confirmation_digest, Some("k2"), 1300),
+            Err(InstallCoordError::StateChanged { .. })
+        ));
+
+        // P0-2: If live inventory discovers Ownership::System while task queued, drive Succeed rejects NotManaged!
+        svc.seed_inventory(SeedInventoryRequest {
+            caller: "desktop-host".into(),
+            principal: "alice".into(),
+            interface_version: AUTO_INSTALL_INTERFACE.into(),
+            records: vec![InstalledRecord {
+                id: "auto-scape".into(),
+                provider: "auto-pacs".into(),
+                package_id: "auto-scape".into(),
+                scope: "user".into(),
+                version: "0.2.0".into(),
+                ownership: Ownership::System,
+            }],
+        })
+        .unwrap();
+        assert!(matches!(
+            svc.drive_task("auto-man", "alice", AUTO_INSTALL_INTERFACE, &sub.task_id, DriveOutcome::Succeed, None, 1400),
+            Err(InstallCoordError::NotManaged { .. })
+        ));
+
+        // P1-3: readonly-viewer rejected on open_window / close_window
+        assert!(matches!(
+            svc.open_window("readonly-viewer", "alice", AUTO_INSTALL_INTERFACE, "w-ro"),
+            Err(InstallCoordError::PermissionDenied { .. })
+        ));
+        assert!(matches!(
+            svc.close_window("readonly-viewer", "alice", AUTO_INSTALL_INTERFACE, "w-ro"),
+            Err(InstallCoordError::PermissionDenied { .. })
+        ));
+
+        // P2-8: autonix-installer gets SystemInstallerSeparated on set_catalog
+        assert!(matches!(
+            svc.set_catalog(SetCatalogRequest {
+                caller: "autonix-installer".into(),
+                interface_version: AUTO_INSTALL_INTERFACE.into(),
+                catalog_schema: AUTO_INSTALL_CATALOG_SCHEMA.into(),
+                catalog_revision: "rev-x".into(),
+                items: vec![],
+            }),
+            Err(InstallCoordError::SystemInstallerSeparated { .. })
         ));
 
         let _ = fs::remove_dir_all(&dir);

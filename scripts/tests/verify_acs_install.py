@@ -205,13 +205,16 @@ def case_v02(binary: str):
         ], expect_ok=False)
         assert "idempotency_conflict" in conf.stderr, conf.stderr
 
-        # Catalog drift invalidates unsubmitted p2 with state_changed
-        seed_catalog(binary, tmp, state, rev="rev-2")
+        # Catalog drift (including same-revision mutation!) invalidates unsubmitted p2 with state_changed
+        calls_before_reject = op_json(binary, state, "status", [])["backend_call_count"]
+        seed_catalog(binary, tmp, state, rev="rev-1", scape_ver="0.9.9")
+        calls_after_seed = op_json(binary, state, "status", [])["backend_call_count"]
         drift = op_json(binary, state, "submit", [
             "--caller", "auto-store", "--principal", "alice", "--plan-id", p2["plan_id"],
             "--confirm-digest", p2["confirmation_digest"], "--key", "k-drift", "--now-ms", "10400"
         ], expect_ok=False)
         assert "state_changed" in drift.stderr, drift.stderr
+        assert op_json(binary, state, "status", [])["backend_call_count"] == calls_after_seed, "rejected submit must not bump backend_call_count"
 
 
 def case_v03(binary: str):
@@ -233,6 +236,13 @@ def case_v03(binary: str):
         # Close window while task queued -> can_exit=false, active_tasks=1, task still queued!
         cls = op_json(binary, state, "close-window", ["--caller", "auto-store", "--principal", "alice", "--window-id", "win-store-1"])
         assert cls["open_windows"] == 0 and cls["active_tasks"] == 1 and cls["can_exit"] is False, cls
+
+        # UI caller (installfp) CANNOT drive tasks directly (P0-1)
+        ui_drv = op_json(binary, state, "drive", [
+            "--caller", "installfp", "--principal", "alice", "--task-id", sub["task_id"],
+            "--outcome", "succeed", "--now-ms", "10400"
+        ], expect_ok=False)
+        assert "permission_denied" in ui_drv.stderr, ui_drv.stderr
 
         # Background worker finishes task while window closed
         op_json(binary, state, "drive", [
@@ -335,6 +345,10 @@ def case_v05(binary: str):
             "--op", "install", "--id", "auto-scape", "--now-ms", "10000"
         ], expect_ok=False)
         assert "permission_denied" in ro.stderr, ro.stderr
+        ro_w = op_json(binary, state, "open-window", [
+            "--caller", "readonly-viewer", "--principal", "alice", "--window-id", "w-ro"
+        ], expect_ok=False)
+        assert "permission_denied" in ro_w.stderr, ro_w.stderr
         assert op_json(binary, state, "status", [])["backend_call_count"] == calls_before
 
 

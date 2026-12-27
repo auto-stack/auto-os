@@ -22,7 +22,7 @@
 ## 3. 窗口生命周期、对账终态与重试
 
 1. 关闭窗口（`close-window`）绝不取消已提交任务；`can_exit` 仅在 `open_windows == 0 && !has_active_tasks` 时为 `true`。重开任意入口均读回同一权威任务与清单。
-2. 仅 `drive` 对账为 `succeeded` 时更新 `inventory` 与 `state_token`；`failed`、`cancelled`、`interrupted` 绝不将软件标记为已安装（升级/卸载失败时既有已安装版本保持不变）；终态不可逆。
+2. `drive` 仅限权威执行器（`auto-man`/`desktop-host`）调用，UI 与嵌入入口不得自驱或伪造成功；写入前重新核对实时目录与归属（拒绝越权接管 `System`/`External` 或已被重分类为系统安装器/不支持的条目）；仅 `succeeded` 更新 `inventory` 与 `state_token`，`failed`、`cancelled`、`interrupted` 绝不将软件标记为已安装（升级/卸载失败时既有已安装版本保持不变）；终态不可逆。
 3. `retry` 仅允许用于 `failed`/`interrupted` 且 `retryable = true` 的任务，仅返回绑定当前状态的新 `Plan`，不自动提交或激活；成功、已取消或不可重试任务返回 `unsupported_action`。
 
 ## 4. 平台验证边界
