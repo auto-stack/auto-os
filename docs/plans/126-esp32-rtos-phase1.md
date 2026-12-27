@@ -364,6 +364,7 @@ Linux AArch64、IDF v5.5.2、Xtensa GCC 14.2.0 `-Og -mabi=call0`、QEMU esp_deve
 - **验证证据（`OUT=$A/out/a2lvgl-ui-r01`）**：
   - 严格 `-std=c11 -ffreestanding -Wall -Werror` 检查：`tab5_ui_gen.c` 零告警通过 Host GCC、Xtensa ESP32-S3 GCC 14.2.0 与 RISC-V ESP32-P4/C6 GCC 14.2.0。
   - `verify_ui.py r01`：**PASS**（0.335 s，4 帧 1280×720 PNG 视觉复核清晰无溢出、100 次 Light-sleep 唤醒、冷启 NVRAM 恢复、单比特损坏回退、丢事件负控及 8 个 P4/C6 `ilp32` 软浮点目标文件全绿）。
+- **M-05 Wave 2 第二类 20 族 LVGL 控件补齐与 Widgets Gallery 闭环**：在 `auto-ui`（`plan-126-a2lvgl`）补齐 `checkbox`、`input`/`textarea`、`select`/`dropdown`、`roller`、`tabs`/`tab`、`list`/`list-item`、`scroll`、`grid`、`separator`/`spacer`、`badge`/`avatar`/`icon`、`dialog`/`modal`/`toast`、`table`、`calendar`、`chart`（line/bar/scatter）、`arc`/`gauge`/`spinner`、`radio-group`/`toggle-group`、`accordion`（`tests/a2lvgl.rs` **6/6 PASS**）；在 `auto-os` 新增 [core/widgets_gallery.at](../../experimental/auto-kernel/core/widgets_gallery.at) 与 [prepare_gallery.sh](../../experimental/auto-kernel/esp32/scripts/prepare_gallery.sh) / [verify_gallery.py](../../experimental/auto-kernel/esp32/scripts/verify_gallery.py)，1280×720 LVGL v9.2.2 仿真 **PASS**（0.204 s，4 帧 PNG 视觉复核无截断/溢出，`lv_mem` 53.6 KiB，碎片率 1%），生成物通过 Host / Xtensa S3 / RISC-V P4 & C6 `-std=c11 -ffreestanding -Wall -Werror`（P4/C6 `widgets_gallery_gen.o` 21,082 B `.text`、0 B `.data/.bss`），且原 Tab5 应用复验（`a2lvgl-ui-r02`）逐像素不变。
 
 ## 10. 待澄清事项
 

@@ -67,13 +67,14 @@
 ## M-05 · `a2lvgl` 编译器后端（AURA → 静态 LVGL C，原型仿真已闭环）
 
 - **已交付证据（2026-12-27）**：
-  - **`auto-ui`（分支 `plan-126-a2lvgl` `2757d6a7`）**：在 `crates/auto-ui-compiler/src/ui_gen/lvgl/{mod,expr,style}.rs` 实现 `LvglGenerator`（`BackendGenerator` + `generate_split`）与独立 `a2lvgl` CLI（`src/bin/a2lvgl.rs`）：
-    - **首期控件与语法全覆盖**：`screen` / `col` / `row` / `card` / `center`（`LV_LAYOUT_FLEX`）、`text`（含 f-string 插值与 `%` 转义）、`button`（支持静态与条件标签）、`progress` / `bar`、`slider`、`switch`、内联条件显隐（`LV_OBJ_FLAG_HIDDEN`）、顶层多屏切换（`lv_screen_load`）、`style` recipe 去糖及条件深/浅色样式。
+  - **`auto-ui`（分支 `plan-126-a2lvgl`）**：在 `crates/auto-ui-compiler/src/ui_gen/lvgl/{mod,expr,style,widgets}.rs` 实现 `LvglGenerator`（`BackendGenerator` + `generate_split`）与独立 `a2lvgl` CLI（`src/bin/a2lvgl.rs`）：
+    - **首期 + 第二类 20 族控件全覆盖**：`screen` / `col` / `row` / `card` / `center` / `grid`（`LV_LAYOUT_GRID`）/ `scroll`、`text`（含 f-string 与 `text-wrap`）/ `icon`（`LV_SYMBOL_*`）/ `badge` / `avatar` / `separator` / `spacer`、`button` / `checkbox` / `switch` / `slider` / `progress` / `arc` / `spinner`、`input` / `textarea` / `select` / `dropdown` / `roller`、`radio-group` / `toggle-group`、`tabs`（`lv_tabview`）/ `list` / `accordion`、`table` / `calendar` / `chart`（`line`/`bar`/`scatter`）、`dialog` / `modal` / `toast`（浮动零重建浮层）、`style` recipe 与条件深/浅色样式。
     - **静态零重建更新**：编译生成固定 `struct <Name>Ui` 句柄表与编译期精确依赖位掩码 `DIRTY_*`，`<prefix>_apply_dirty()` 原地增量更新，零 `malloc`、零 `lv_obj_clean`、零 `<stdio.h>` / FreeRTOS 依赖。
-    - **整数事件桥接**：`msg { ... }` 变体自动生成 `1..=N` 枚举并通过统一回调 `emit_event(event_id, arg, ctx)` 投递至 `a2c` 有界 FIFO。
-    - **编译器回归**：`tests/a2lvgl.rs` **4/4 PASS**（含确定性双跑断言），`auto-ui-compiler --lib` **1,231/1,231 PASS**。
-  - **`auto-os`（`plan-126-dev`）**：新增声明式 [core/tab5_ui.at](../../experimental/auto-kernel/core/tab5_ui.at)，由 `prepare_app.py` 调用 `a2lvgl` 自动发射 `tab5_ui_gen.h` + `tab5_ui_gen.c` 并记录 SHA-256 至 `receipt.json`；原 210 行手写 [tab5_ui.c](../../experimental/auto-kernel/esp32/ui/tab5_ui.c) 缩减为薄状态桥接层（`_Static_assert` 校验事件枚举对齐，零手写 LVGL 控件代码）。
-  - **端到端验证**：生成物通过 Host GCC、Xtensa ESP32-S3 GCC 14.2.0、RISC-V ESP32-P4/C6 GCC 14.2.0 严格 `-std=c11 -ffreestanding -Wall -Werror` 检查；1280×720 LVGL v9.2.2 宿主仿真（4 帧 PNG 视觉核验、100 次 Light-sleep 唤醒、冷启 NVRAM 恢复、单比特损坏回退、丢事件负控）与 8 个 P4/C6 裸机 `ilp32` 目标文件全部通过。
+    - **整数事件桥接**：`msg { ... }` 变体自动生成 `1..=N` 枚举并通过统一回调 `emit_event(event_id, arg, ctx)` 与 `.rodata` 事件-参数对表投递至 `a2c` 有界 FIFO。
+    - **编译器回归**：`tests/a2lvgl.rs` **6/6 PASS**（含确定性双跑断言），`auto-ui-compiler --lib` **1,231/1,231 PASS**。
+  - **`auto-os`（`plan-126-dev`）**：
+    - Tab5 应用：声明式 [core/tab5_ui.at](../../experimental/auto-kernel/core/tab5_ui.at) 自动发射 `tab5_ui_gen.{h,c}` 替换手写 [tab5_ui.c](../../experimental/auto-kernel/esp32/ui/tab5_ui.c)（`_Static_assert` 校验事件对齐）。
+    - **Widgets Gallery**：新增 [core/widgets_gallery.at](../../experimental/auto-kernel/core/widgets_gallery.at) + [prepare_gallery.sh](../../experimental/auto-kernel/esp32/scripts/prepare_gallery.sh) + [verify_gallery.py](../../experimental/auto-kernel/esp32/scripts/verify_gallery.py)，在 1280×720 LVGL v9.2.2 模拟器中一次跑通全部 20 族控件交互、4 帧视觉核验与 P4/C6/S3 `-Wall -Werror` 检查（P4/C6 编译仅 21 KiB `.text`、运行时 `lv_mem` 53.6 KiB、碎片率 1%）。
 - **剩余退出条件**：接入 Tab5 真机完成 M-04 MIPI-DSI 屏触实机验收，并与 `a2vue` / `a2rust` 交互语义对照收口。
 
 <a id="m-06"></a>
