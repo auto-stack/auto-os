@@ -8,7 +8,7 @@
 |---|---|---|---|
 | [K-01](#k-01) | StarryOS x86_64 QEMU，Auto 原生程序和 AutoUI Counter | 使用已冻结的 Linux 应用与上游 QEMU 配置 | [PLAN-125](../plans/archive/125-starryos-x86-64-native-counter.md) 已通过 · [报告](../reports/plan-125.md) · [复审](../reviews/plan-125.md) |
 | [K-02](#k-02) | zCore 独立内核，复用首期应用与对照 | K-01 已通过，[可复跑用例](../../experiments/starryos/README.md)已交付 | [PLAN-142](../plans/archive/142-zcore-x86-64-native-counter.md) 已通过并归档 · [报告](../reports/plan-142.md) · [复审](../reviews/plan-142.md) |
-| [K-03](#k-03) | AutoOS 桌面、应用与本地服务 | 对应内核通过应用验收，先在 StarryOS 上开展 | [PLAN-144](../plans/archive/144-starryos-desktop-session.md) · Weston 会话已归档，桌面适配继续 |
+| [K-03](#k-03) | AutoOS 桌面、应用与本地服务 | 对应内核通过应用验收，先在 StarryOS 上开展 | [PLAN-144](../plans/archive/144-starryos-desktop-session.md) · Weston 会话已归档，[K-03B](#k-03b) 推进日常操作 |
 | [K-04](#k-04) | Aunix 系统启动、登录与恢复 | StarryOS 完成 K-03，发行仓锁定系统输入 | 候选 |
 | [K-05](#k-05) | ARM64 虚拟机与目标设备 | StarryOS 的 x86_64 用例稳定，具备同架构 Linux 对照 | 候选 |
 
@@ -45,6 +45,12 @@ AutoOS 负责装配与验证。用同一份 x86_64 `hello-ac.elf` 在 Aunix 和 
 先在 StarryOS 来宾的 Wayland 会话启动 AutoOS Shell 与 RQHost。用 Launcher 启动 Notes 和 Explorer，验证切窗与输入归属、保存后重开、关闭一个应用后另一个仍可操作。再接 AutoTerm 的 PTY 和设置服务的本地请求，验证服务重启后恢复。每个内核单独保留结果，复用 [Aunix 已验业务](../reports/plan-109.md)作为对照。
 
 **退出条件**为一次完整的启动、并发操作、数据回读和会话退出，且进程、窗口和输入均可核对。使用 Weston 的会话与 AutoOS 自有合成器接管物理输出分别验收。
+
+<a id="k-03b"></a>
+
+### K-03B · 普通用户的 StarryOS 桌面
+
+[PLAN-145](../plans/145-starryos-desktop-usability.md) 从一次性 root 会话推进到开机自动进入普通用户桌面。先验证可写系统盘、Shell 图标与安装菜单，再核对独立窗、RQ 窗、笔记、终端和设置。以同盘关机再开机后读回用户内容和可重复装配为退出条件。自有合成器直驱和 zCore 桌面仍分别验收。
 
 <a id="k-04"></a>
 
