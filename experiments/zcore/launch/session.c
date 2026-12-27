@@ -17,7 +17,8 @@
 #define ROOT "/opt/autoos"
 #define TOOL ROOT "/libexec/autoos/tools-checked-av/bin/auto-ui-tool"
 #define GNU "/opt/autoos-gnu"
-#define LOG(...) do { printf("OS127_SESSION " __VA_ARGS__); putchar('\n'); } while (0)
+/* One complete record, including its delimiter, on the shared UART. */
+#define LOG(fmt, ...) printf("OS127_SESSION " fmt "\n", __VA_ARGS__)
 
 static void check(int ok, const char *name) {
     if (!ok) { perror(name); exit(125); }

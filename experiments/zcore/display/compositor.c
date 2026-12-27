@@ -20,7 +20,9 @@
 
 typedef struct wl_client Client;
 typedef struct wl_resource Res;
-#define LOG(...) do { fprintf(stderr, "OS127_DISPLAY " __VA_ARGS__); fputc('\n', stderr); } while (0)
+/* Keep the delimiter in the same short write as the frame or input event.
+ * The other processes on this UART can run between two stdio calls. */
+#define LOG(fmt, ...) fprintf(stderr, "OS127_DISPLAY " fmt "\n", __VA_ARGS__)
 enum { WIDTH = 800, HEIGHT = 600, BAR = 26, CLOSE = 26 };
 static struct wl_display *display;
 static int fb, mouse, px = WIDTH/2, py = HEIGHT/2;
