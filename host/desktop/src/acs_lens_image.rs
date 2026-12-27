@@ -1197,6 +1197,8 @@ impl LensImageService {
                     | "run_ocr"
                     | "edit_text"
                     | "add_annotation"
+                    | "remove_annotation"
+                    | "release_session"
                     | "copy_text"
                     | "save_notes_image"
                     | "reopen_notes"
@@ -1960,13 +1962,26 @@ impl LensImageService {
         session_id: &str,
         edited_text: String,
     ) -> Result<ImageSession, LensImageError> {
+        self.set_ocr_edit(caller, principal, session_id, Some(edited_text))
+    }
+
+    /// Sets or clears (`None`) user proofreading edit without ever altering `original_ocr_text`.
+    pub fn set_ocr_edit(
+        &self,
+        caller: &str,
+        principal: &str,
+        session_id: &str,
+        edited_text: Option<String>,
+    ) -> Result<ImageSession, LensImageError> {
         Self::check_lens_caller(caller)?;
         validate_id(principal, "principal")?;
         validate_id(session_id, "session_id")?;
-        if edited_text.len() > MAX_TEXT_BYTES {
-            return Err(LensImageError::InvalidInput {
-                detail: format!("edited_text exceeds {MAX_TEXT_BYTES} bytes"),
-            });
+        if let Some(ref txt) = edited_text {
+            if txt.len() > MAX_TEXT_BYTES {
+                return Err(LensImageError::InvalidInput {
+                    detail: format!("edited_text exceeds {MAX_TEXT_BYTES} bytes"),
+                });
+            }
         }
 
         let _lock = StateLockGuard::acquire(&self.state_dir)?;
@@ -1992,7 +2007,7 @@ impl LensImageService {
                 detail: "principal does not own image session".into(),
             });
         }
-        sess.edited_text = Some(edited_text);
+        sess.edited_text = edited_text;
         st.sessions.insert(sess.session_id.clone(), sess.clone());
         Self::push_audit(
             &mut st,
@@ -2006,6 +2021,132 @@ impl LensImageService {
         )?;
         self.save_locked(&st)?;
         Ok(sess)
+    }
+
+    /// Removes a specific user annotation by ID (used when undoing workspace annotations).
+    pub fn remove_annotation(
+        &self,
+        caller: &str,
+        principal: &str,
+        session_id: &str,
+        annotation_id: &str,
+    ) -> Result<ImageSession, LensImageError> {
+        Self::check_lens_caller(caller)?;
+        validate_id(principal, "principal")?;
+        validate_id(session_id, "session_id")?;
+        validate_id(annotation_id, "annotation_id")?;
+        let _lock = StateLockGuard::acquire(&self.state_dir)?;
+        let (mut st, _) = self.load_locked()?;
+        let Some(mut sess) = st.sessions.get(session_id).cloned() else {
+            return Err(LensImageError::SessionNotFound {
+                session_id: session_id.into(),
+            });
+        };
+        if sess.owner_principal != principal {
+            Self::push_audit(
+                &mut st,
+                caller,
+                principal,
+                "remove_annotation",
+                "cross_principal_denied",
+                sess.redacted,
+                0,
+                0,
+            )?;
+            self.save_locked(&st)?;
+            return Err(LensImageError::CrossPrincipalDenied {
+                detail: "principal does not own image session".into(),
+            });
+        }
+        sess.annotations
+            .retain(|a| a.annotation_id != annotation_id);
+        st.sessions.insert(sess.session_id.clone(), sess.clone());
+        Self::push_audit(
+            &mut st,
+            caller,
+            principal,
+            "remove_annotation",
+            "ok",
+            sess.redacted,
+            sess.ocr_boxes.len(),
+            0,
+        )?;
+        self.save_locked(&st)?;
+        Ok(sess)
+    }
+
+    /// Releases an ephemeral image session and safely unlinks its image file from `images/`,
+    /// leaving all committed Notes records and `notes-attachments/` completely intact.
+    pub fn release_session(
+        &self,
+        caller: &str,
+        principal: &str,
+        session_id: &str,
+    ) -> Result<bool, LensImageError> {
+        Self::check_lens_caller(caller)?;
+        validate_id(principal, "principal")?;
+        validate_id(session_id, "session_id")?;
+        let _lock = StateLockGuard::acquire(&self.state_dir)?;
+        let (mut st, _) = self.load_locked()?;
+        let Some(sess) = st.sessions.get(session_id).cloned() else {
+            return Ok(false);
+        };
+        if sess.owner_principal != principal {
+            Self::push_audit(
+                &mut st,
+                caller,
+                principal,
+                "release_session",
+                "cross_principal_denied",
+                sess.redacted,
+                0,
+                0,
+            )?;
+            self.save_locked(&st)?;
+            return Err(LensImageError::CrossPrincipalDenied {
+                detail: "principal does not own image session".into(),
+            });
+        }
+        if !valid_stored_rel_path(&sess.stored_rel_path, "images/") {
+            return Err(LensImageError::PathRejected {
+                detail: "invalid session image relative path".into(),
+            });
+        }
+        let img_path = self.state_dir.join(&sess.stored_rel_path);
+        let safe_img = validate_path_no_symlinks_to_leaf(&img_path, "session-image")?;
+        let mut removed_file = false;
+        match fs::symlink_metadata(&safe_img) {
+            Ok(meta) if !meta.file_type().is_symlink() && meta.file_type().is_file() => {
+                fs::remove_file(&safe_img).map_err(|e| LensImageError::IoFailed {
+                    detail: format!("unlink ephemeral session image: {e}"),
+                })?;
+                removed_file = true;
+            }
+            Ok(_) => {
+                return Err(LensImageError::PathRejected {
+                    detail: "ephemeral session image is symlink or non-regular".into(),
+                });
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                return Err(LensImageError::IoFailed {
+                    detail: format!("stat ephemeral session image: {e}"),
+                });
+            }
+        }
+        st.sessions.remove(session_id);
+        Self::push_audit(
+            &mut st,
+            caller,
+            principal,
+            "release_session",
+            "ok",
+            sess.redacted,
+            0,
+            0,
+        )?;
+        self.save_locked(&st)?;
+        Ok(removed_file)
     }
 
     /// Adds a separate user annotation anchored inside image bounds.

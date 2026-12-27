@@ -27,7 +27,7 @@ use crate::acs_lens_handoff::{
     RedeemHandoffRequest, RegisterSurfaceRequest, SaveNotesTextRequest,
 };
 use crate::acs_lens_image::{
-    CaptureFromScreenshotRequest, ConfigureOcrRequest, LensImageService,
+    CaptureFromScreenshotRequest, ConfigureOcrRequest, LensImageError, LensImageService,
     NotesNestedReceiptBody, OpenLocalImageRequest, SaveNotesImageRequest,
 };
 use crate::acs_screenshot::LogicalRect;
@@ -156,9 +156,12 @@ fn parse_semver(ver: &str) -> Result<(u32, u32, u32), LensAppError> {
         });
     }
     let parse_part = |s: &str| -> Result<u32, LensAppError> {
-        if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
+        if s.is_empty()
+            || !s.bytes().all(|b| b.is_ascii_digit())
+            || (s.len() > 1 && s.starts_with('0'))
+        {
             return Err(LensAppError::InvalidInput {
-                detail: format!("invalid semver component '{s}'"),
+                detail: format!("invalid canonical semver component '{s}'"),
             });
         }
         s.parse::<u32>().map_err(|_| LensAppError::InvalidInput {
@@ -170,6 +173,74 @@ fn parse_semver(ver: &str) -> Result<(u32, u32, u32), LensAppError> {
         parse_part(parts[1])?,
         parse_part(parts[2])?,
     ))
+}
+
+fn is_valid_window_id(id: &str) -> bool {
+    let Some(hex) = id.strip_prefix("win-") else {
+        return false;
+    };
+    hex.len() == 32
+        && hex
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn valid_image_rel_path(rel: &str, mime: &str) -> bool {
+    let expected_ext = match mime {
+        "image/png" => ".png",
+        "image/webp" => ".webp",
+        _ => return false,
+    };
+    if !rel.starts_with("images/")
+        || !rel.ends_with(expected_ext)
+        || rel.contains("..")
+        || rel.contains('\\')
+    {
+        return false;
+    }
+    let rest = &rel["images/".len()..];
+    !rest.is_empty()
+        && !rest.contains('/')
+        && rest
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+}
+
+fn subdir_exists_strict(path: &Path, label: &str) -> Result<bool, LensAppError> {
+    let safe = validate_path_no_symlinks_to_leaf(path, label)?;
+    match fs::symlink_metadata(&safe) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.is_dir() {
+                return Err(LensAppError::PathRejected {
+                    detail: format!("{label} is symlink or non-directory"),
+                });
+            }
+            Ok(true)
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(LensAppError::IoFailed {
+            detail: format!("stat {label}: {e}"),
+        }),
+    }
+}
+
+fn state_file_exists_strict(state_dir: &Path) -> Result<bool, LensAppError> {
+    let safe = validate_path_no_symlinks_to_leaf(state_dir, "state-dir")?;
+    let path = safe.join("acs-lens-app-state.json");
+    match fs::symlink_metadata(&path) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+                return Err(LensAppError::PathRejected {
+                    detail: "state file is symlink or non-regular file".into(),
+                });
+            }
+            Ok(true)
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(LensAppError::IoFailed {
+            detail: format!("stat state file: {e}"),
+        }),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -805,6 +876,10 @@ impl StandaloneLensAppService {
     }
 
     pub fn discover(&self) -> Result<LauncherAppRegistration, LensAppError> {
+        // Read-only discover: never create lock/state files on an existing empty dir.
+        if !state_file_exists_strict(&self.state_dir)? {
+            return Ok(Self::discover_default());
+        }
         let _lock = StateLockGuard::acquire(&self.state_dir)?;
         let (st, _) = self.load_locked()?;
         let mut reg = Self::discover_default();
@@ -816,20 +891,22 @@ impl StandaloneLensAppService {
     }
 
     fn validate_state(st: &PersistedLensAppState) -> bool {
+        let Ok(cur_sv) = parse_semver(&st.installed_version) else {
+            return false;
+        };
+        if let Some(ref prev) = st.previous_version {
+            let Ok(prev_sv) = parse_semver(prev) else {
+                return false;
+            };
+            if prev_sv >= cur_sv {
+                return false;
+            }
+        }
         if st.version != 1
             || st.next_audit_seq == 0
             || st.next_audit_seq == u64::MAX
             || st.manifest_schema_version != SUPPORTED_MANIFEST_SCHEMA
-            || parse_semver(&st.installed_version).is_err()
-            || st
-                .previous_version
-                .as_deref()
-                .map(|v| parse_semver(v).is_err())
-                .unwrap_or(false)
-            || !matches!(
-                st.preferences.default_copy_source.as_str(),
-                "original" | "edited"
-            )
+            || st.preferences.default_copy_source != "original"
             || st.upgrade_history.len() > MAX_UPGRADE_HISTORY
             || st.active_sessions.len() > MAX_WINDOWS
             || st.closed_window_ids.len() > 256
@@ -837,55 +914,114 @@ impl StandaloneLensAppService {
         {
             return false;
         }
+        for t in &st.upgrade_history {
+            if parse_semver(&t.from_version).is_err()
+                || parse_semver(&t.to_version).is_err()
+                || !matches!(t.action.as_str(), "upgrade" | "rollback")
+            {
+                return false;
+            }
+        }
+        let mut closed_set = BTreeSet::new();
+        for cid in &st.closed_window_ids {
+            if !is_valid_window_id(cid) || st.active_sessions.contains_key(cid) {
+                return false;
+            }
+            closed_set.insert(cid.as_str());
+        }
         for (k, s) in &st.active_sessions {
             if k != &s.window_id
-                || validate_id(&s.window_id, "window_id").is_err()
+                || !is_valid_window_id(&s.window_id)
+                || closed_set.contains(s.window_id.as_str())
                 || validate_id(&s.owner_principal, "owner_principal").is_err()
-                || validate_id(&s.launched_by, "launched_by").is_err()
+                || !matches!(
+                    s.launched_by.as_str(),
+                    LAUNCHER_CALLER | ACS_LENS_APP_ID | HOST_ADMIN_CALLER
+                )
                 || parse_semver(&s.app_version).is_err()
             {
                 return false;
             }
             if let Some(ref item) = s.item {
+                let valid_anns = |anns: &[WorkspaceAnnotation]| -> bool {
+                    anns.len() <= MAX_ANNOTATIONS
+                        && anns.iter().all(|a| {
+                            validate_id(&a.annotation_id, "annotation_id").is_ok()
+                                && !a.label.trim().is_empty()
+                                && a.label.len() <= 512
+                        })
+                };
+                let valid_undo = |stack: &[UndoEntry]| -> bool {
+                    stack.len() <= MAX_UNDO_STEPS
+                        && stack.iter().all(|u| match u {
+                            UndoEntry::RestoreEditedText { previous } => previous
+                                .as_deref()
+                                .map(|p| p.len() <= MAX_TEXT_BYTES)
+                                .unwrap_or(true),
+                            UndoEntry::RemoveAnnotation { annotation_id } => {
+                                validate_id(annotation_id, "annotation_id").is_ok()
+                            }
+                        })
+                };
                 match item {
                     WorkspaceItem::Text {
                         handoff_snapshot_id,
+                        source_app,
+                        source_title,
+                        source_locator_available,
+                        source_locator,
                         original_text,
+                        structured_summary,
                         edited_text,
                         annotations,
                         undo_stack,
-                        source_locator_available,
-                        source_locator,
-                        ..
+                        saved_notes_record_id,
                     } => {
                         if validate_id(handoff_snapshot_id, "snapshot_id").is_err()
+                            || validate_id(source_app, "source_app").is_err()
+                            || source_title.len() > 1024
+                            || structured_summary.len() > 1024
                             || original_text.trim().is_empty()
                             || original_text.len() > MAX_TEXT_BYTES
                             || edited_text
                                 .as_deref()
                                 .map(|t| t.len() > MAX_TEXT_BYTES)
                                 .unwrap_or(false)
-                            || annotations.len() > MAX_ANNOTATIONS
-                            || undo_stack.len() > MAX_UNDO_STEPS
+                            || saved_notes_record_id
+                                .as_deref()
+                                .map(|id| validate_id(id, "record_id").is_err())
+                                .unwrap_or(false)
+                            || !valid_anns(annotations)
+                            || !valid_undo(undo_stack)
                             || (!source_locator_available && source_locator.is_some())
+                            || (*source_locator_available
+                                && source_locator
+                                    .as_deref()
+                                    .map(|l| l.trim().is_empty() || l.len() > 2048)
+                                    .unwrap_or(true))
                         {
                             return false;
                         }
                     }
                     WorkspaceItem::Image {
                         image_session_id,
+                        mime,
                         width,
                         height,
                         dpr_pct,
                         image_sha256,
+                        stored_rel_path,
                         original_ocr_text,
                         edited_text,
                         annotations,
                         undo_stack,
                         ocr_available,
+                        saved_notes_note_id,
                         ..
                     } => {
                         if validate_id(image_session_id, "image_session_id").is_err()
+                            || !matches!(mime.as_str(), "image/png" | "image/webp")
+                            || !valid_image_rel_path(stored_rel_path, mime)
                             || *width == 0
                             || *height == 0
                             || !(50..=400).contains(dpr_pct)
@@ -894,13 +1030,21 @@ impl StandaloneLensAppService {
                                 .bytes()
                                 .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
                             || (!ocr_available && original_ocr_text.is_some())
-                            || (*ocr_available && original_ocr_text.is_none())
+                            || (*ocr_available
+                                && original_ocr_text
+                                    .as_deref()
+                                    .map(|t| t.len() > MAX_TEXT_BYTES)
+                                    .unwrap_or(true))
                             || edited_text
                                 .as_deref()
                                 .map(|t| t.len() > MAX_TEXT_BYTES)
                                 .unwrap_or(false)
-                            || annotations.len() > MAX_ANNOTATIONS
-                            || undo_stack.len() > MAX_UNDO_STEPS
+                            || saved_notes_note_id
+                                .as_deref()
+                                .map(|id| validate_id(id, "note_id").is_err())
+                                .unwrap_or(false)
+                            || !valid_anns(annotations)
+                            || !valid_undo(undo_stack)
                         {
                             return false;
                         }
@@ -1149,6 +1293,86 @@ impl StandaloneLensAppService {
         Ok(sess)
     }
 
+    /// Releases ephemeral upstream records & files for a workspace item (both on
+    /// item replacement and on `close_session`), preserving committed Notes records.
+    fn cleanup_workspace_item(
+        &self,
+        principal: &str,
+        window_id: &str,
+        item: &WorkspaceItem,
+    ) -> Result<(bool, usize, bool), LensAppError> {
+        let mut removed = 0usize;
+        match item {
+            WorkspaceItem::Text {
+                handoff_snapshot_id,
+                saved_notes_record_id,
+                ..
+            } => {
+                let draft_path = self.workspace_dir(window_id).join("unsaved-draft.txt");
+                if let Ok(safe_draft) = validate_path_no_symlinks_to_leaf(&draft_path, "draft") {
+                    if let Ok(meta) = fs::symlink_metadata(&safe_draft) {
+                        if !meta.file_type().is_symlink()
+                            && meta.file_type().is_file()
+                            && fs::remove_file(&safe_draft).is_ok()
+                        {
+                            removed += 1;
+                        }
+                    }
+                }
+                if subdir_exists_strict(&self.handoff_dir(), "handoff-dir")? {
+                    let h = LensHandoffService::new(self.handoff_dir()).map_err(|e| {
+                        LensAppError::UpstreamFailed {
+                            detail: e.to_string(),
+                        }
+                    })?;
+                    let _ = h.release_ephemeral_snapshot(
+                        ACS_LENS_APP_ID,
+                        principal,
+                        handoff_snapshot_id,
+                    );
+                }
+                Ok((
+                    saved_notes_record_id.is_none(),
+                    removed,
+                    saved_notes_record_id.is_some(),
+                ))
+            }
+            WorkspaceItem::Image {
+                image_session_id,
+                stored_rel_path,
+                mime,
+                saved_notes_note_id,
+                ..
+            } => {
+                if !valid_image_rel_path(stored_rel_path, mime) {
+                    return Err(LensAppError::PathRejected {
+                        detail: "invalid workspace image relative path".into(),
+                    });
+                }
+                if subdir_exists_strict(&self.image_dir(), "image-dir")? {
+                    let img_svc = LensImageService::new(self.image_dir()).map_err(|e| {
+                        LensAppError::UpstreamFailed {
+                            detail: e.to_string(),
+                        }
+                    })?;
+                    if img_svc
+                        .release_session(ACS_LENS_APP_ID, principal, image_session_id)
+                        .map_err(|e| LensAppError::UpstreamFailed {
+                            detail: e.to_string(),
+                        })?
+                    {
+                        removed += 1;
+                    }
+                }
+                Ok((
+                    saved_notes_note_id.is_none(),
+                    removed,
+                    saved_notes_note_id.is_some(),
+                ))
+            }
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn select_text(
         &self,
@@ -1184,12 +1408,13 @@ impl StandaloneLensAppService {
         }
 
         // Genuinely orchestrate ACS-21B (`LensHandoffService`) -> ACS-21A (`extract_lens_context_pure`).
+        // Use a fresh per-handoff surface_id so multi-source select_text in one window never collides.
         let handoff_svc = LensHandoffService::new(self.handoff_dir()).map_err(|e| {
             LensAppError::UpstreamFailed {
                 detail: e.to_string(),
             }
         })?;
-        let surface_id = format!("ws-{}", &window_id[4..16]);
+        let surface_id = format!("ws-{}", random_hex_128());
         handoff_svc
             .register_surface(RegisterSurfaceRequest {
                 caller: source_app.into(),
@@ -1233,7 +1458,9 @@ impl StandaloneLensAppService {
             })?;
 
         let mut sess = sess_snap;
-        // Write ephemeral preview draft inside workspace dir (purged on close_session!).
+        if let Some(ref prev_item) = sess.item {
+            let _ = self.cleanup_workspace_item(principal, &sess.window_id, prev_item);
+        }
         let draft_path = self.workspace_dir(&sess.window_id).join("unsaved-draft.txt");
         atomic_write_private_file(&draft_path, delivered.selected_text.as_bytes(), "draft")?;
 
@@ -1337,9 +1564,18 @@ impl StandaloneLensAppService {
                 detail: e.to_string(),
             })?;
         if run_ocr_if_available {
-            if let Ok(with_ocr) = img_svc.run_ocr(ACS_LENS_APP_ID, principal, &img_sess.session_id) {
-                img_sess = with_ocr;
+            match img_svc.run_ocr(ACS_LENS_APP_ID, principal, &img_sess.session_id) {
+                Ok(with_ocr) => img_sess = with_ocr,
+                Err(LensImageError::OcrUnavailable { .. }) => {}
+                Err(e) => {
+                    return Err(LensAppError::UpstreamFailed {
+                        detail: e.to_string(),
+                    });
+                }
             }
+        }
+        if let Some(ref prev_item) = sess.item {
+            let _ = self.cleanup_workspace_item(principal, &sess.window_id, prev_item);
         }
 
         sess.item = Some(WorkspaceItem::Image {
@@ -1404,9 +1640,18 @@ impl StandaloneLensAppService {
                 detail: e.to_string(),
             })?;
         if run_ocr_if_available {
-            if let Ok(with_ocr) = img_svc.run_ocr(ACS_LENS_APP_ID, principal, &img_sess.session_id) {
-                img_sess = with_ocr;
+            match img_svc.run_ocr(ACS_LENS_APP_ID, principal, &img_sess.session_id) {
+                Ok(with_ocr) => img_sess = with_ocr,
+                Err(LensImageError::OcrUnavailable { .. }) => {}
+                Err(e) => {
+                    return Err(LensAppError::UpstreamFailed {
+                        detail: e.to_string(),
+                    });
+                }
             }
+        }
+        if let Some(ref prev_item) = sess.item {
+            let _ = self.cleanup_workspace_item(principal, &sess.window_id, prev_item);
         }
 
         sess.item = Some(WorkspaceItem::Image {
@@ -1489,7 +1734,12 @@ impl StandaloneLensAppService {
                     }
                 })?;
                 img_svc
-                    .edit_ocr_text(ACS_LENS_APP_ID, principal, image_session_id, edited.clone())
+                    .set_ocr_edit(
+                        ACS_LENS_APP_ID,
+                        principal,
+                        image_session_id,
+                        Some(edited.clone()),
+                    )
                     .map_err(|e| LensAppError::UpstreamFailed {
                         detail: e.to_string(),
                     })?;
@@ -1527,20 +1777,9 @@ impl StandaloneLensAppService {
         let _lock = StateLockGuard::acquire(&self.state_dir)?;
         let (mut st, _) = self.load_locked()?;
         let mut sess = Self::get_owned_session(&st, window_id, principal)?.clone();
-        let ann_id = format!("wann-{}", random_hex_128());
-        let ann = WorkspaceAnnotation {
-            annotation_id: ann_id.clone(),
-            label,
-            created_at_ms: now_ms(),
-        };
         match sess.item.as_mut() {
             None => return Err(LensAppError::EmptyWorkspace),
             Some(WorkspaceItem::Text {
-                annotations,
-                undo_stack,
-                ..
-            })
-            | Some(WorkspaceItem::Image {
                 annotations,
                 undo_stack,
                 ..
@@ -1550,13 +1789,64 @@ impl StandaloneLensAppService {
                         detail: "annotation cap reached".into(),
                     });
                 }
+                let ann_id = format!("wann-{}", random_hex_128());
                 if undo_stack.len() >= MAX_UNDO_STEPS {
                     undo_stack.remove(0);
                 }
                 undo_stack.push(UndoEntry::RemoveAnnotation {
-                    annotation_id: ann_id,
+                    annotation_id: ann_id.clone(),
                 });
-                annotations.push(ann);
+                annotations.push(WorkspaceAnnotation {
+                    annotation_id: ann_id,
+                    label,
+                    created_at_ms: now_ms(),
+                });
+            }
+            Some(WorkspaceItem::Image {
+                image_session_id,
+                annotations,
+                undo_stack,
+                ..
+            }) => {
+                if annotations.len() >= MAX_ANNOTATIONS {
+                    return Err(LensAppError::CapacityExceeded {
+                        detail: "annotation cap reached".into(),
+                    });
+                }
+                // Sync annotation to upstream LensImageService so Notes receipt records exact annotations_count!
+                let img_svc = LensImageService::new(self.image_dir()).map_err(|e| {
+                    LensAppError::UpstreamFailed {
+                        detail: e.to_string(),
+                    }
+                })?;
+                let updated = img_svc
+                    .add_annotation(
+                        ACS_LENS_APP_ID,
+                        principal,
+                        image_session_id,
+                        0,
+                        0,
+                        label.clone(),
+                    )
+                    .map_err(|e| LensAppError::UpstreamFailed {
+                        detail: e.to_string(),
+                    })?;
+                let ann_id = updated
+                    .annotations
+                    .last()
+                    .map(|a| a.annotation_id.clone())
+                    .unwrap_or_else(|| format!("wann-{}", random_hex_128()));
+                if undo_stack.len() >= MAX_UNDO_STEPS {
+                    undo_stack.remove(0);
+                }
+                undo_stack.push(UndoEntry::RemoveAnnotation {
+                    annotation_id: ann_id.clone(),
+                });
+                annotations.push(WorkspaceAnnotation {
+                    annotation_id: ann_id,
+                    label,
+                    created_at_ms: now_ms(),
+                });
             }
         }
         st.active_sessions.insert(sess.window_id.clone(), sess.clone());
@@ -1612,24 +1902,36 @@ impl StandaloneLensAppService {
                 let Some(entry) = undo_stack.pop() else {
                     return Err(LensAppError::NothingToUndo);
                 };
+                let img_svc = LensImageService::new(self.image_dir()).map_err(|e| {
+                    LensAppError::UpstreamFailed {
+                        detail: e.to_string(),
+                    }
+                })?;
                 match entry {
                     UndoEntry::RestoreEditedText { previous } => {
-                        *edited_text = previous.clone();
-                        if let Some(prev_txt) = previous {
-                            let img_svc = LensImageService::new(self.image_dir()).map_err(|e| {
-                                LensAppError::UpstreamFailed {
-                                    detail: e.to_string(),
-                                }
-                            })?;
-                            let _ = img_svc.edit_ocr_text(
+                        img_svc
+                            .set_ocr_edit(
                                 ACS_LENS_APP_ID,
                                 principal,
                                 image_session_id,
-                                prev_txt,
-                            );
-                        }
+                                previous.clone(),
+                            )
+                            .map_err(|e| LensAppError::UpstreamFailed {
+                                detail: e.to_string(),
+                            })?;
+                        *edited_text = previous;
                     }
                     UndoEntry::RemoveAnnotation { annotation_id } => {
+                        img_svc
+                            .remove_annotation(
+                                ACS_LENS_APP_ID,
+                                principal,
+                                image_session_id,
+                                &annotation_id,
+                            )
+                            .map_err(|e| LensAppError::UpstreamFailed {
+                                detail: e.to_string(),
+                            })?;
                         annotations.retain(|a| a.annotation_id != annotation_id);
                     }
                 }
@@ -1819,9 +2121,15 @@ impl StandaloneLensAppService {
             }
             Some(WorkspaceItem::Image {
                 stored_rel_path,
+                mime,
                 image_sha256,
                 ..
             }) => {
+                if !valid_image_rel_path(stored_rel_path, mime) {
+                    return Err(LensAppError::PathRejected {
+                        detail: "invalid workspace image relative path".into(),
+                    });
+                }
                 let raw = read_regular_file_bounded(
                     &self.image_dir().join(stored_rel_path),
                     crate::acs_lens_image::MAX_IMAGE_FILE_BYTES,
@@ -1971,40 +2279,36 @@ impl StandaloneLensAppService {
         st.closed_window_ids.push_back(window_id.into());
 
         let mut removed = 0usize;
-        let ws_dir = self.workspace_dir(window_id);
-        if ws_dir.is_dir() {
-            if let Ok(entries) = fs::read_dir(&ws_dir) {
-                removed += entries.count();
-            }
-            let _ = fs::remove_dir_all(&ws_dir);
-        }
-
         let mut unsaved_purged = false;
         let mut committed_preserved = false;
         if let Some(ref item) = sess.item {
-            match item {
-                WorkspaceItem::Text {
-                    saved_notes_record_id,
-                    ..
-                } => {
-                    unsaved_purged = saved_notes_record_id.is_none();
-                    committed_preserved = saved_notes_record_id.is_some();
+            let (up, r, cp) = self.cleanup_workspace_item(principal, window_id, item)?;
+            unsaved_purged = up;
+            removed += r;
+            committed_preserved = cp;
+        }
+
+        let ws_dir = self.workspace_dir(window_id);
+        let safe_ws = validate_path_no_symlinks_to_leaf(&ws_dir, "workspace-dir")?;
+        match fs::symlink_metadata(&safe_ws) {
+            Ok(meta) => {
+                if meta.file_type().is_symlink() || !meta.is_dir() {
+                    return Err(LensAppError::PathRejected {
+                        detail: "workspace directory replaced by symlink or non-directory".into(),
+                    });
                 }
-                WorkspaceItem::Image {
-                    stored_rel_path,
-                    saved_notes_note_id,
-                    ..
-                } => {
-                    if saved_notes_note_id.is_none() {
-                        unsaved_purged = true;
-                        let ephem_img = self.image_dir().join(stored_rel_path);
-                        if ephem_img.is_file() && fs::remove_file(&ephem_img).is_ok() {
-                            removed += 1;
-                        }
-                    } else {
-                        committed_preserved = true;
-                    }
+                if let Ok(entries) = fs::read_dir(&safe_ws) {
+                    removed += entries.count();
                 }
+                fs::remove_dir_all(&safe_ws).map_err(|e| LensAppError::IoFailed {
+                    detail: format!("remove workspace dir: {e}"),
+                })?;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                return Err(LensAppError::IoFailed {
+                    detail: format!("stat workspace dir: {e}"),
+                });
             }
         }
 
@@ -2178,10 +2482,15 @@ impl StandaloneLensAppService {
                 caller: caller.into(),
             });
         }
-        let _lock = StateLockGuard::acquire(&self.state_dir)?;
-        let (st, _) = self.load_locked()?;
+        let installed_version = if state_file_exists_strict(&self.state_dir)? {
+            let _lock = StateLockGuard::acquire(&self.state_dir)?;
+            let (st, _) = self.load_locked()?;
+            st.installed_version
+        } else {
+            "1.0.0".into()
+        };
 
-        let text_records = if self.handoff_dir().exists() {
+        let text_records = if subdir_exists_strict(&self.handoff_dir(), "handoff-dir")? {
             let h = LensHandoffService::new(self.handoff_dir()).map_err(|e| {
                 LensAppError::UpstreamFailed {
                     detail: e.to_string(),
@@ -2196,7 +2505,7 @@ impl StandaloneLensAppService {
             Vec::new()
         };
 
-        let image_records = if self.image_dir().exists() {
+        let image_records = if subdir_exists_strict(&self.image_dir(), "image-dir")? {
             let im = LensImageService::new(self.image_dir()).map_err(|e| {
                 LensAppError::UpstreamFailed {
                     detail: e.to_string(),
@@ -2214,7 +2523,7 @@ impl StandaloneLensAppService {
         Ok(ReopenAllNotesReport {
             contract: ACS_LENS_APP_CONTRACT.into(),
             principal: principal.into(),
-            installed_version: st.installed_version,
+            installed_version,
             text_records_count: text_records.len(),
             image_records_count: image_records.len(),
             text_records,
@@ -2227,6 +2536,9 @@ impl StandaloneLensAppService {
         limit: usize,
     ) -> Result<(Vec<LensAppAuditEvent>, bool), LensAppError> {
         let cap = limit.clamp(1, MAX_AUDIT_EVENTS);
+        if !state_file_exists_strict(&self.state_dir)? {
+            return Ok((Vec::new(), false));
+        }
         let _lock = StateLockGuard::acquire(&self.state_dir)?;
         let (st, quarantined) = self.load_locked()?;
         let skip = st.audit.len().saturating_sub(cap);
@@ -2522,6 +2834,15 @@ pub fn run_lens_app_op_cli(args: &[String]) -> Result<(), String> {
             StandaloneLensAppService::check_app_caller(caller).map_err(|e| e.to_string())?;
             validate_id(principal, "principal").map_err(|e| e.to_string())?;
             validate_id(&model_id, "model_id").map_err(|e| e.to_string())?;
+            if languages.is_empty()
+                || languages.len() > 16
+                || languages.iter().any(|l| validate_id(l, "lang").is_err())
+            {
+                return Err("languages must be 1..=16 valid locale identifiers".into());
+            }
+            if accuracy_ref.trim().is_empty() || accuracy_ref.len() > 256 {
+                return Err("accuracy_sample_ref must be 1..=256 non-blank characters".into());
+            }
             let sd = PathBuf::from(required_flag(&flags, "--state-dir")?);
             let svc = StandaloneLensAppService::new(sd).map_err(|e| e.to_string())?;
             let cfg = svc
@@ -3009,9 +3330,29 @@ pub fn run_lens_app_op_cli(args: &[String]) -> Result<(), String> {
                 .transpose()?
                 .unwrap_or(false);
             StandaloneLensAppService::check_lifecycle_caller(caller).map_err(|e| e.to_string())?;
-            parse_semver(&target_version).map_err(|e| e.to_string())?;
+            let target_sv = parse_semver(&target_version).map_err(|e| e.to_string())?;
             let sd = PathBuf::from(required_flag(&flags, "--state-dir")?);
-            let svc = StandaloneLensAppService::new(sd).map_err(|e| e.to_string())?;
+            let safe_sd =
+                validate_path_no_symlinks_to_leaf(&sd, "state-dir").map_err(|e| e.to_string())?;
+            if !safe_sd.exists() {
+                if schema_version != SUPPORTED_MANIFEST_SCHEMA {
+                    return Err(LensAppError::IncompatibleManifest { schema_version }.to_string());
+                }
+                if target_sv <= (1, 0, 0) {
+                    return Err(LensAppError::InvalidVersionTransition {
+                        current: "1.0.0".into(),
+                        target: target_version,
+                    }
+                    .to_string());
+                }
+                if simulate_failure {
+                    return Err(LensAppError::UpgradeFailed {
+                        detail: "simulated package verification failure".into(),
+                    }
+                    .to_string());
+                }
+            }
+            let svc = StandaloneLensAppService::new(safe_sd).map_err(|e| e.to_string())?;
             let reg = svc
                 .upgrade_app(caller, target_version, schema_version, simulate_failure)
                 .map_err(|e| e.to_string())?;
@@ -3026,7 +3367,12 @@ pub fn run_lens_app_op_cli(args: &[String]) -> Result<(), String> {
             let caller = required_flag(&flags, "--caller")?;
             StandaloneLensAppService::check_lifecycle_caller(caller).map_err(|e| e.to_string())?;
             let sd = PathBuf::from(required_flag(&flags, "--state-dir")?);
-            let svc = StandaloneLensAppService::new(sd).map_err(|e| e.to_string())?;
+            let safe_sd =
+                validate_path_no_symlinks_to_leaf(&sd, "state-dir").map_err(|e| e.to_string())?;
+            if !state_file_exists_strict(&safe_sd).map_err(|e| e.to_string())? {
+                return Err(LensAppError::RollbackUnavailable.to_string());
+            }
+            let svc = StandaloneLensAppService::new(safe_sd).map_err(|e| e.to_string())?;
             let reg = svc.rollback_app(caller).map_err(|e| e.to_string())?;
             println!(
                 "{}",
@@ -3430,6 +3776,139 @@ mod tests {
 
         let rep = svc.reopen_all_notes(NOTES_CALLER, "alice").unwrap();
         assert_eq!(rep.image_records_count, 1);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn acs_lens_app_review_hardening_undo_sync_multisource_cleanup_and_quarantine() {
+        let dir = temp_dir("hardening");
+        let svc = StandaloneLensAppService::new(dir.clone()).unwrap();
+
+        // P2-1: Read-only discover/audit on existing empty dir creates ZERO lock/state files.
+        assert_eq!(svc.discover().unwrap().installed_version, "1.0.0");
+        assert_eq!(svc.audit_tail(10).unwrap().0.len(), 0);
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+
+        // P2-3: Leading-zero semver rejected.
+        assert!(parse_semver("01.01.00").is_err());
+
+        // P0-2 + P1-3: Image edit -> undo to None + annotation synced cleanly to Notes!
+        svc.configure_offline_ocr(
+            ACS_LENS_APP_ID,
+            "alice",
+            "offline-v1".into(),
+            vec!["en".into()],
+            "bench-v1".into(),
+        )
+        .unwrap();
+        let s = svc.launch_session(LAUNCHER_CALLER, "alice", false).unwrap();
+        let cap1 = svc
+            .capture_region(
+                ACS_LENS_APP_ID,
+                "alice",
+                &s.window_id,
+                100,
+                LogicalRect {
+                    x: 0,
+                    y: 0,
+                    width: 40,
+                    height: 30,
+                },
+                None,
+                true,
+                true,
+            )
+            .unwrap();
+        let img1_rel = match cap1.item {
+            Some(WorkspaceItem::Image { stored_rel_path, .. }) => stored_rel_path,
+            _ => panic!("expected image"),
+        };
+        // Capturing a second image in the same window purges img1 immediately (P1-2)!
+        svc.capture_region(
+            ACS_LENS_APP_ID,
+            "alice",
+            &s.window_id,
+            100,
+            LogicalRect {
+                x: 0,
+                y: 0,
+                width: 50,
+                height: 40,
+            },
+            None,
+            true,
+            true,
+        )
+        .unwrap();
+        assert!(!dir.join("image-svc").join(&img1_rel).exists());
+
+        svc.edit_workspace_text(
+            ACS_LENS_APP_ID,
+            "alice",
+            &s.window_id,
+            "WRONG_UNDONE_EDIT_999".into(),
+        )
+        .unwrap();
+        svc.undo_workspace(ACS_LENS_APP_ID, "alice", &s.window_id)
+            .unwrap();
+        svc.add_workspace_annotation(ACS_LENS_APP_ID, "alice", &s.window_id, "keep-ann".into())
+            .unwrap();
+        svc.save_to_notes_workspace(
+            ACS_LENS_APP_ID,
+            "alice",
+            &s.window_id,
+            "img-sync-1".into(),
+            String::new(),
+            true,
+        )
+        .unwrap();
+        let rep = svc.reopen_all_notes(NOTES_CALLER, "alice").unwrap();
+        assert_eq!(rep.image_records_count, 1);
+        assert_eq!(rep.image_records[0].note.edited_text, None);
+        assert_eq!(rep.image_records[0].note.annotations_count, 1);
+
+        // P1-1: Multi-source select_text in the same window succeeds without surface collision.
+        svc.select_text(
+            ACS_LENS_APP_ID,
+            "alice",
+            &s.window_id,
+            HandoffSourceKind::AutouiText,
+            "auto-os-config",
+            "First source".into(),
+            "T1".into(),
+            false,
+            None,
+        )
+        .unwrap();
+        svc.select_text(
+            ACS_LENS_APP_ID,
+            "alice",
+            &s.window_id,
+            HandoffSourceKind::AutouiText,
+            "shell-notifications",
+            "UNSAVED_SECRET_DRAFT_ABC".into(),
+            "T2".into(),
+            false,
+            None,
+        )
+        .unwrap();
+
+        // P1-2: Closing session purges unsaved text from upstream handoff-svc state too!
+        svc.close_session(ACS_LENS_APP_ID, "alice", &s.window_id)
+            .unwrap();
+        let handoff_raw =
+            fs::read_to_string(dir.join("handoff-svc").join("acs-lens-handoff-state.json"))
+                .unwrap();
+        assert!(!handoff_raw.contains("UNSAVED_SECRET_DRAFT_ABC"));
+
+        // P0-1 & P1-4: Tampered stored_rel_path & previous_version quarantined cleanly.
+        let st_path = dir.join("acs-lens-app-state.json");
+        let mut raw: serde_json::Value =
+            serde_json::from_slice(&fs::read(&st_path).unwrap()).unwrap();
+        raw["previous_version"] = serde_json::json!("9.9.9");
+        fs::write(&st_path, serde_json::to_vec(&raw).unwrap()).unwrap();
+        let (_, q) = svc.audit_tail(10).unwrap();
+        assert!(q, "previous_version >= installed_version must trigger quarantine");
         let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -131,6 +131,24 @@ def case_v02_text_edit_undo_copy_save_and_notes(binary: str, tmp: Path) -> None:
     )
     assert_eq(s_txt["item"]["original_text"], orig_text, "original text preserved")
 
+    # Multi-source select_text in the same window must succeed cleanly (no surface collision)
+    s_txt2 = op_ok(
+        binary,
+        [
+            "select-text",
+            "--state-dir", str(sd),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--window-id", wid,
+            "--source-kind", "autoui_text",
+            "--source-app", "shell-notifications",
+            "--text", orig_text,
+            "--title", "系统通知",
+            "--locator-available", "false",
+        ],
+    )
+    assert_eq(s_txt2["item"]["source_app"], "shell-notifications", "multi-source select_text succeeded")
+
     # Edit & annotate -> default copy via ACS-12 returns original_text
     op_ok(
         binary,
@@ -309,6 +327,40 @@ def case_v03_image_capture_ocr_open_and_notes(binary: str, tmp: Path) -> None:
     assert_eq(cap["item"]["ocr_available"], True, "offline OCR ran")
     assert "Bottom Region Text" in cap["item"]["original_ocr_text"]
 
+    # Edit image OCR -> undo back to None + add annotation -> Notes must see edited_text=None and annotations_count=1!
+    op_ok(
+        binary,
+        [
+            "edit-text",
+            "--state-dir", str(sd),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--window-id", wid,
+            "--edited-text", "WRONG_UNDONE_EDIT_999",
+        ],
+    )
+    op_ok(
+        binary,
+        [
+            "undo",
+            "--state-dir", str(sd),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--window-id", wid,
+        ],
+    )
+    op_ok(
+        binary,
+        [
+            "add-annotation",
+            "--state-dir", str(sd),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--window-id", wid,
+            "--label", "重点标注",
+        ],
+    )
+
     # Save image to Notes (nested receipt) + retry idempotency
     r1 = op_ok(
         binary,
@@ -323,6 +375,8 @@ def case_v03_image_capture_ocr_open_and_notes(binary: str, tmp: Path) -> None:
             "--include-ocr", "true",
         ],
     )
+    assert_eq(r1["receipt"]["note"]["edited_text"], None, "undone edit must NOT leak into Notes")
+    assert_eq(r1["receipt"]["note"]["annotations_count"], 1, "image annotation synced into Notes")
     r2 = op_ok(
         binary,
         [
@@ -409,6 +463,44 @@ def case_v04_exit_cleanup_and_zero_global_history(binary: str, tmp: Path) -> Non
     assert_eq(cl_u["global_capture_history_count"], 0, "0 global capture history")
     assert not ephem_img.exists(), "unsaved ephemeral image removed on exit"
     assert not (sd / "workspaces" / s_u["window_id"]).exists(), "workspace dir removed on exit"
+
+    # Unsaved text draft must also be purged from upstream handoff-svc state on close_session!
+    s_ut = op_ok(
+        binary,
+        [
+            "launch-session",
+            "--state-dir", str(sd),
+            "--caller", "auto-launcher",
+            "--principal", "alice",
+            "--autoscape-running", "false",
+        ],
+    )
+    op_ok(
+        binary,
+        [
+            "select-text",
+            "--state-dir", str(sd),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--window-id", s_ut["window_id"],
+            "--source-kind", "autoui_text",
+            "--source-app", "auto-os-config",
+            "--text", "UNSAVED_SECRET_DRAFT_ABC",
+            "--title", "Ephemeral",
+        ],
+    )
+    op_ok(
+        binary,
+        [
+            "close-session",
+            "--state-dir", str(sd),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--window-id", s_ut["window_id"],
+        ],
+    )
+    handoff_state = (sd / "handoff-svc" / "acs-lens-handoff-state.json").read_text(encoding="utf-8")
+    assert "UNSAVED_SECRET_DRAFT_ABC" not in handoff_state, "unsaved text leaked in handoff-svc"
 
     # Closed window rejected on reuse
     op_err(
@@ -564,6 +656,16 @@ def case_v05_upgrade_and_rollback_lifecycle(binary: str, tmp: Path) -> None:
             "upgrade-app",
             "--state-dir", str(sd),
             "--caller", "auto-launcher",
+            "--target-version", "01.01.00",
+        ],
+        "invalid canonical semver",
+    )
+    op_err(
+        binary,
+        [
+            "upgrade-app",
+            "--state-dir", str(sd),
+            "--caller", "auto-launcher",
             "--target-version", "1.1.0",
             "--simulate-failure", "true",
         ],
@@ -627,6 +729,29 @@ def case_v06_audit_quarantine_security_and_self_verify(binary: str, tmp: Path) -
     empty_a = op_ok(binary, ["audit-tail", "--state-dir", str(never_dir)])
     assert_eq(empty_a["count"], 0, "empty audit")
     assert not never_dir.exists(), "read-only audit must not create dir"
+    op_err(
+        binary,
+        ["rollback-app", "--state-dir", str(never_dir), "--caller", "auto-launcher"],
+        "rollback unavailable",
+    )
+    assert not never_dir.exists(), "rollback on nonexistent dir must not create dir"
+
+    # Existing empty dir read-only discover/audit creates ZERO lock/state files
+    empty_existing = tmp / "empty_existing"
+    empty_existing.mkdir()
+    op_ok(binary, ["discover", "--state-dir", str(empty_existing)])
+    op_ok(binary, ["audit-tail", "--state-dir", str(empty_existing)])
+    assert_eq(list(empty_existing.iterdir()), [], "read-only ops on empty dir must write 0 locks")
+
+    # Dangling symlink for handoff-svc rejected cleanly on reopen-notes
+    dang_dir = tmp / "dangling_sd"
+    dang_dir.mkdir()
+    os.symlink(tmp / "nonexistent_target", dang_dir / "handoff-svc")
+    op_err(
+        binary,
+        ["reopen-notes", "--state-dir", str(dang_dir), "--caller", "015-notes", "--principal", "alice"],
+        "symlink",
+    )
 
     # 2. Content-free audit & tampered state quarantine
     sd = tmp / "state_v06"

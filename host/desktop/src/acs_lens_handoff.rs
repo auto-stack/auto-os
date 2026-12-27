@@ -1037,6 +1037,7 @@ impl LensHandoffService {
                     | "revoke_handoff"
                     | "source_event"
                     | "inspect_snapshot"
+                    | "release_ephemeral_snapshot"
                     | "save_notes_text"
                     | "reopen_notes"
             ) {
@@ -1817,6 +1818,77 @@ impl LensHandoffService {
         )?;
         self.save_locked(&st)?;
         Ok(snap)
+    }
+
+    /// Purges an ephemeral delivered snapshot, its one-shot handoff record, and
+    /// its now-unreferenced surface from `handoff-svc` state (leaving all committed
+    /// Notes records completely intact). Used by standalone AutoLens on exit / replace.
+    pub fn release_ephemeral_snapshot(
+        &self,
+        caller: &str,
+        principal: &str,
+        snapshot_id: &str,
+    ) -> Result<bool, HandoffError> {
+        validate_id(caller, "caller")?;
+        validate_id(principal, "principal")?;
+        validate_id(snapshot_id, "snapshot_id")?;
+        if caller != LENS_RECEIVER_APP && caller != HOST_ADMIN_CALLER {
+            return Err(HandoffError::WrongReceiver {
+                receiver: caller.into(),
+            });
+        }
+        let _lock = StateLockGuard::acquire(&self.state_dir)?;
+        let (mut st, _) = self.load_locked()?;
+        let Some(snap) = st.snapshots.get(snapshot_id).cloned() else {
+            return Ok(false);
+        };
+        if snap.owner_principal != principal {
+            Self::push_audit(
+                &mut st,
+                caller,
+                principal,
+                "release_ephemeral_snapshot",
+                "cross_principal_denied",
+                Some(snap.source_kind),
+                0,
+            )?;
+            self.save_locked(&st)?;
+            return Err(HandoffError::CrossPrincipalDenied {
+                detail: "principal cannot release another principal's snapshot".into(),
+            });
+        }
+        st.snapshots.remove(snapshot_id);
+        st.handoffs.remove(&snap.handoff_id);
+        let surface_still_referenced = st
+            .handoffs
+            .values()
+            .any(|h| h.surface_id == snap.surface_id)
+            || st
+                .snapshots
+                .values()
+                .any(|s| s.surface_id == snap.surface_id);
+        if !surface_still_referenced {
+            st.surfaces.remove(&snap.surface_id);
+            if st
+                .active_window_by_principal
+                .get(principal)
+                .map(String::as_str)
+                == Some(snap.surface_id.as_str())
+            {
+                st.active_window_by_principal.remove(principal);
+            }
+        }
+        Self::push_audit(
+            &mut st,
+            caller,
+            principal,
+            "release_ephemeral_snapshot",
+            "ok",
+            Some(snap.source_kind),
+            0,
+        )?;
+        self.save_locked(&st)?;
+        Ok(true)
     }
 
     pub fn revoke_handoff(&self, req: RevokeHandoffRequest) -> Result<HandoffRecord, HandoffError> {
