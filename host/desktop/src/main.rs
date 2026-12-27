@@ -31,6 +31,7 @@ pub mod acs_discovery;
 pub mod acs_fileshare;
 pub mod acs_lens;
 pub mod acs_lens_handoff;
+pub mod acs_lens_image;
 pub mod acs_media_print;
 pub mod acs_screenshot;
 pub mod acs_search_ai;
@@ -215,6 +216,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-lens-handoff-verify") {
         acs_lens_handoff::run_lens_handoff_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-141 (ACS-21C): Image capture reuse (ACS-13), local PNG/WebP, optional offline OCR & Notes nested receipt CLI
+    if args.iter().any(|a| a == "--acs-lens-image-op") {
+        acs_lens_image::run_lens_image_op_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-lens-image-verify") {
+        acs_lens_image::run_lens_image_verify_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
