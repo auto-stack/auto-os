@@ -1,0 +1,39 @@
+# Shell 规范：ACS-15 Brick 命名迁移与兼容盘点（`acs.brick-migration/1`）
+
+- **状态**：开发中（`PLAN-138`）
+- **责任仓**：`auto-os`（`host/desktop/src/acs_brick_migration.rs`）
+- **上游路线**：[ACS 系统能力建设路线 §4 ACS-15](../../roadmaps/autoos-capability-system.md#acs-15)
+- **关联设计**：[Design 11 Brick 命名决定](../../design/11-autoos-capability-system.md#brick)
+
+---
+
+## 1. Brick 规范名与旧 UI 包兼容映射
+
+| 规范 Brick 包名 | 对外名称 | 旧 UI 包别名 | 提供方 → 消费方 | 必须保住的兼容协议（禁止引入 `.brick/1`） | 跨仓迁移状态 |
+|---|---|---|---|---|---|
+| `notes-brick` | Notes Brick | `notesfp` | AutoNotes → Reader | `notes.fpack/1`、`/api/fp/` | AutoOS 兼容桥已就绪；`auto-notes` 产品仓待独立迁移 |
+| `download-brick` | Download Brick | `downloadsfp` | AutoGet → Explorer | `downloads.fpack/1`、`/api/fp/` | AutoOS 兼容桥与脚本转发已就绪；`auto-get` 产品仓待独立迁移 |
+| `todo-brick` | Todo Brick | `workitemsfp` | AutoTodo → Notes、Calendar | `work-items.fpack/1`、`/api/fp/` | AutoOS 兼容桥已就绪；`auto-todo` 产品仓待独立迁移 |
+| `install-brick` | Install Brick | `installfp` | AutoMan → 嵌入宿主 | `auto.install/1` | AutoOS 兼容桥已就绪；`auto-man` 产品仓待独立迁移 |
+| `lookup-brick` | Lookup Brick | `lookupfp` | AutoLookup → Reader、AutoInput | `quick-lookup.fpack/1` | AutoOS 兼容桥已就绪；`auto-lookup` 产品仓待独立迁移 |
+| `sticker-brick` | Sticker Brick | *（无，首版即统一）* | AutoOS Sticker Service → AutoInput、AutoChat | `acs.stickers/1` + `acs.fileshare/1` | 首版即按 Brick 统一交付（`PLAN-135`） |
+
+---
+
+## 2. 兼容协议与旧入口盘点（ACS-15 §3）
+
+1. **线缆协议与端点（永久兼容，不引入 `.brick/1`）**：
+   - `notes.fpack/1`、`downloads.fpack/1`、`work-items.fpack/1`、`quick-lookup.fpack/1`、`auto.install/1`、`acs.stickers/1`
+   - 既有 HTTP 端点 `/api/fp/` 与环境键（`AUTO_OS_FP_*` / `AUTO_FP_*`）继续受认。
+   - 既有通信规格（`docs/specs/communication/featurepack-v0.md`、`downloads-featurepack-hosting.md`、`quick-lookup-featurepack.md`、`work-items-featurepack-hosting.md`）保留为协议兼容基准。
+2. **签发与运维脚本（新入口转发 + 旧入口保留）**：
+   - 既有 6 份脚本原样保留：`scripts/fp_provision_downloads_policy.py`、`scripts/fp_provision_downloads_policy.ps1`、`scripts/fp_provision_policy.sh`、`scripts/fp_provision_policy.ps1`、`scripts/fp_provision_work_items_policy.sh`、`scripts/fp_provision_work_items_policy.ps1`。
+   - 新增 Brick 命名转发入口：`scripts/brick_provision_downloads_policy.py`（零重复逻辑，直接转发至 `scripts/fp_provision_downloads_policy.py`）。
+
+---
+
+## 3. CLI、门禁与退场条件
+
+- CLI 入口：`ui-desktop --acs-brick-audit --op <catalog|resolve|audit|verify> [--name <id>] [--repo-root <dir>]`
+- 端到端门禁：`scripts/tests/verify_acs_brick_migration.py`（V-01..V-06）
+- **ACS-15 最终关闭条件**：本仓（`auto-os`）盘点、别名桥接、脚本转发与残余门禁由 `PLAN-138` 交付归档；5 个产品仓（`auto-notes`、`auto-get`、`auto-todo`、`auto-man`、`auto-lookup`）按独立 clone 流程完成 UI 包改名与兼容复核、且 `auto-os` 更新组合 pin 后，再在路线表中将 `ACS-15` 整体标记关闭。

@@ -25,6 +25,7 @@ mod ace_host;
 mod ace_min;
 pub mod acs;
 pub mod acs_ape_sample;
+pub mod acs_brick_migration;
 pub mod acs_clipboard;
 pub mod acs_discovery;
 pub mod acs_fileshare;
@@ -189,6 +190,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-media-print-verify") {
         acs_media_print::run_media_print_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-138 (ACS-15): Brick naming migration registry, alias resolver & residual audit CLI
+    if args.iter().any(|a| a == "--acs-brick-audit") {
+        acs_brick_migration::run_brick_audit_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
