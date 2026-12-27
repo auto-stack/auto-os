@@ -37,15 +37,35 @@ python3 -B scripts/verify_rv32.py "$OUT_RV" r02 --icount-shift 4
 - 覆盖 22 项检查：`B-{p4,c6,c3}-config`（三目标单核 FreeRTOS 基线与合并镜像，含 P4 的 `0x2000` bootloader 偏移与 16 MiB Flash）、`L-{p4,c6,c3}-closure` 与 `N-*-archive` / `N-*-abi`（RV32 `ilp32` 软浮点闭环审计，拒绝硬浮点 `ilp32f` 与归档注入的 `vTaskStartScheduler`）、`Q-base-c3` / `Q-own-c3` / `Q-batch-c3` / `Q-wrap-c3`（`qemu-system-riscv32` 冷启、TG0/T0 抢占、同步让出、130 周期分批追赶与 54 位计数器回绕）以及 7 项运行时负控（`N-irq-c3`、`N-yield-c3`、`N-soft-frame-c3`、`N-frame-c3`、`N-loss-c3`、`N-double-c3`、`N-stale-c3`）。
 - 移植层位于 [port/riscv32/](port/riscv32/)：`soc.h` 按芯片分别对接 C3 INTC、C6 PLIC 与 P4 CLIC 阈值屏蔽；`entry.S` 使用 144 B RV32 上下文帧与 `mret` 统一切换；`boot_{p4,c6,c3}.ld` 避开各芯片 ROM 共享缓冲区并将 `os126_elf_hash` 置于镜像偏移 `0x20`。
 
-### 2. Tab5 同源 Auto 应用与 LVGL v9.2.2 宿主仿真（M-03 / M-04 仿真段）
+### 2. Tab5 同源 Auto 应用与 LVGL v9.2.2 全栈验证（M-03 ～ M-05）
 
-使用官方 LVGL v9.2.2（`LV_USE_OS = LV_OS_NONE`，零 FreeRTOS 依赖），在 Linux 1280×720 RGB565 软件帧缓冲上用真实 LVGL 指针点击、虚拟时钟、固定记录持久化文件与 100 次 Light-sleep/RTC 唤醒循环验证 [app_shell.at](../core/app_shell.at) 与可移植适配器 [tab5_ui.c](ui/tab5_ui.c)，并同步用 `riscv32-esp-elf-gcc -mabi=ilp32 -ffreestanding` 交叉编译检查 ESP32-P4 与 ESP32-C6 目标对象（无宿主/FreeRTOS 符号泄漏）：
+使用官方 LVGL v9.2.2（`LV_USE_OS = LV_OS_NONE`，零 FreeRTOS 依赖）与 `a2lvgl` 声明式编译器，已打通从官方单组件 Demo、6 应用桌面套件到 **AutoOS 内核 (`kernel.at`) + LVGL 多任务融合** 及 **M5Stack Tab5 实板可烧录固件** 的完整链路：
 
-```bash
-OUT_UI="$A/ui/verified"
-bash scripts/prepare_ui.sh "$OUT_UI"
-python3 -B scripts/verify_ui.py "$OUT_UI" r01
-```
+- **M-03 / M-04 基础仿真**（[app_shell.at](../core/app_shell.at) + [tab5_ui.c](ui/tab5_ui.c)）：
+  ```bash
+  bash scripts/prepare_ui.sh "$A/ui/verified" && python3 -B scripts/verify_ui.py "$A/ui/verified" r01
+  ```
+- **路线 1：官方 8 个无修改 AutoUI Demo（`001-helloworld` ～ `008-pricing-table`）**：
+  ```bash
+  bash scripts/prepare_demos.sh "$A/out/a2lvgl-demos" && python3 -B scripts/verify_demos.py "$A/out/a2lvgl-demos"
+  ```
+- **路线 2：Tab5 6 应用声明式套件（[tab5_suite.at](../core/tab5_suite.at)）+ 原生 X11 桌面实时交互预览**：
+  ```bash
+  bash scripts/prepare_suite.sh "$A/out/a2lvgl-suite" && python3 -B scripts/verify_suite.py "$A/out/a2lvgl-suite"
+  bash scripts/run_x11.sh tab5-suite "$A/out/x11-preview"   # 支持 001..008 / gallery / tab5-suite
+  ```
+- **路线 3：AutoOS RTOS 内核（[kernel.at](../core/kernel.at)）+ LVGL 多任务统一运行时（[unified/rtos_ui_bridge.c](unified/rtos_ui_bridge.c)）**：
+  所有触摸点击、按钮事件与 100 ms LVGL 定时器均通过整数打包经 `fn_send()` 进入 AutoOS 内核 IPC 队列，唤醒高优先级 Task 2（UI）并通过 `fn_dispatch()` 调度，低优先级 Task 1（后台周期任务）按 `fn_sleep(1, 100)` 唤醒，双任务阻塞后进入 `fn_idle()` / O(1) `fn_advance()` 无滴答空闲；同步完成 Host / ESP32-S3 / ESP32-P4 / ESP32-C6 四架构 `-std=c11 -ffreestanding -Wall -Werror` 与零符号泄漏审计：
+  ```bash
+  bash scripts/prepare_unified.sh "$A/out/unified-r01" && python3 -B scripts/verify_unified.py "$A/out/unified-r01"
+  ```
+- **路线 4：M5Stack Tab5 可烧录 ESP-IDF v5.5.2 `esp32p4` 固件（[tab5_fw/](tab5_fw/)）**：
+  完全离线编译，集成真实 Tab5 BSP（I2C0 GPIO 31/32、PI4IOE5V6408 `0x43`/`0x44`、MIPI-DSI PHY LDO ch3 2500 mV、2-lane 720×1280 DPI 双 PSRAM 帧缓冲 + DMA2D、ILI9881C+GT911 / ST7123 TDDI 自动探测、ESP32-P4 硬件 PPA 90° 横屏旋转、LEDC GPIO 22 背光、NVS 持久化、USB Serial/JTAG 单线控制台）与统一 AutoOS RTOS + 6 应用套件，直接产出 ELF 与合并 16 MiB `flash.bin`：
+  ```bash
+  bash scripts/prepare_tab5_fw.sh "$A/out/tab5-fw-r01"
+  # 上电接 USB-C 后单命令烧录并查看串口日志：
+  esptool.py --chip esp32p4 -p /dev/ttyACM0 -b 460800 write_flash 0x0 "$A/out/tab5-fw-r01/flash.bin"
+  ```
 
 ### 3. ESP32-S3（Xtensa 保留回归）
 
