@@ -1,6 +1,6 @@
 # PLAN-142 · x86_64 Linux 接口探针
 
-[`probe.c`](probe.c) 只使用 Linux ABI 头文件和原始系统调用。入口从初始栈读取参数，代码和数据按 PC 相对寻址。这样在检查固定地址 ET_EXEC 装载问题时，仍可独立观察内核接口。原生应用的验收使用[计划](../../../docs/plans/142-zcore-x86-64-native-counter.md)中冻结的原件。
+[`probe.c`](probe.c) 只使用 Linux ABI 头文件和原始系统调用。入口从初始栈读取参数，代码和数据按 PC 相对寻址。这样在检查固定地址 ET_EXEC 装载问题时，仍可独立观察内核接口。原生应用的验收使用[计划](../../../docs/plans/archive/142-zcore-x86-64-native-counter.md)中冻结的原件。
 
 ## 单独制备
 

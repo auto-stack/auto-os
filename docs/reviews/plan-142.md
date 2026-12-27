@@ -1,6 +1,6 @@
 # PLAN-142 · zCore x86_64 独立内核与 Counter · K-02 终审
 
-[计划](../plans/142-zcore-x86-64-native-counter.md) · [实测报告](../reports/plan-142.md) · 终审沿用原执行编号，合入时按下文约定换号。
+[计划](../plans/archive/142-zcore-x86-64-native-counter.md) · [实测报告](../reports/plan-142.md) · 终审沿用原执行编号，合入时按下文约定换号。
 
 **通过。** 2026-12-27，原登记 PLAN-127 r1，T-08，`stage: review`，`review_scope: final`，`outcome: pass`。AC-01～05 / V-01～06 均成立。可登记 `reviewed`，8/9，下一步 T-09。结论只覆盖本地适配的 x86_64 单核 QEMU 组合。上游原版在取指时失败。
 

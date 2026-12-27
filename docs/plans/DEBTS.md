@@ -4,7 +4,7 @@
 
 ## zCore 独立内核的通信、图形和进程兼容性（open）
 
-[PLAN-142](142-zcore-x86-64-native-counter.md) · [实测与编号](../reports/plan-142.md) · [复现命令](../../experiments/zcore/README.md)。AutoOS 内核适配负责人维护 x86_64 实验补丁、来宾装配与回归，内核接口对应 rcore-os/zCore 的 Linux 层及驱动。未向上游提交修改。
+[PLAN-142](archive/142-zcore-x86-64-native-counter.md) · [实测与编号](../reports/plan-142.md) · [复现命令](../../experiments/zcore/README.md)。AutoOS 内核适配负责人维护 x86_64 实验补丁、来宾装配与回归，内核接口对应 rcore-os/zCore 的 Linux 层及驱动。未向上游提交修改。
 
 - **上游差异与兼容范围**　上游 8de51f4 的固定地址取指、退出状态、非零身份、Unix 流、传 fd、共享映射和事件循环缺口均有来宾复现。14 个实验补丁只覆盖当前 x86_64 单核路径。`clone(0x4111)` 已挂起父线程至 exec 或退出，地址空间仍隔离。未覆盖共享 VM 传回 exec 错误、只读文件映射中途截断后的 SIGBUS。mprotect、共享 futex、完整权限模型、阻塞锁、通用信号和 SO_SNDTIMEO 等不完整。不能据此运行不受信任的负载。升级或替换补丁时重放双流、异常退出、安装正反例、锁竞争、对端、传 fd 与进程回收。
 - **图形路径**　历史的无首帧阻断已解除。原版 Weston 路径尚缺 signalfd4 和 DRM 设备。已验证的是来宾内单窗口软件合成、fb0 和 PS/2。独立窗 480×680 在 800×600 屏幕裁掉底部，控件完整。保留全窗可视、DRM 和多窗口的范围差异。扩大支持前另验分辨率、输入、缓冲生命周期和额外设备。

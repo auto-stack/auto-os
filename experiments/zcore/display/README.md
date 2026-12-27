@@ -1,6 +1,6 @@
 # 单窗口 Wayland 合成器
 
-[PLAN-142](../../../docs/plans/142-zcore-x86-64-native-counter.md) 的 x86_64 单窗口诊断入口。仅在来宾使用真实的 Linux 用户态套接字、共享内存、fbdev 和 evdev。合成器不读取应用包、计数值、测试坐标或宿主显示服务。启动器、Counter 和 RQHost 使用各自的原始 ELF。
+[PLAN-142](../../../docs/plans/archive/142-zcore-x86-64-native-counter.md) 的 x86_64 单窗口诊断入口。仅在来宾使用真实的 Linux 用户态套接字、共享内存、fbdev 和 evdev。合成器不读取应用包、计数值、测试坐标或宿主显示服务。启动器、Counter 和 RQHost 使用各自的原始 ELF。
 
 ## 制备
 

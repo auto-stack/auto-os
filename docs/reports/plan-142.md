@@ -1,8 +1,18 @@
 # PLAN-142 · zCore 独立内核阶段实测
 
+## 2026-12-27 · T-08 独立复审与 T-09 合入
+
+[归档计划](../plans/archive/142-zcore-x86-64-native-counter.md) · [独立复审](../reviews/plan-142.md) · [K-02](../roadmaps/autoos-kernel-ports.md#k-02)
+
+独立终审通过 AC-01～05 和 V-01～06。复核两轮原始计时、串口、截图及文件清单，离线命令行复验 18/18 通过（1.699 秒），拒绝 9/9 反例（0.814 秒）。内存复验接受 10/10 份有效记录，拒绝 72/72 份变异记录（0.399 秒）。适用范围限于本地补丁和本报告的 x86_64 单核 QEMU 配置。
+
+同步远端 `d5b144a` 时发现 PLAN-127 已归档为 ACS 剪贴板服务。保留其原件，通过 `scripts/new-plan.sh` 将 zCore 登记为 PLAN-142。`git range-diff` 核对变基两段历史（0.542 秒），原 `c6cc9de` 与变基后的 `a1d54ff` 具有相同的 zCore 实验树。终审后仅调整文档和登记，`main` 快进至 `8dc76e2`。
+
+合入前补齐独立仓 `../auto-tools`（`339b0b4`），按远端固定版本同步组合检出。体检通过（8.125 秒），26 个子模块及 31 个清单仓完整，无豁免。合入后核对 42 个非文档文件、K-01 对照、冻结清单和验收条款均未变（1.991 秒）。复用下文两轮完整来宾验收，本次复审与合入未重新构建或启动 QEMU。
+
 ## 2026-12-27 · T-07 冷启动复测
 
-[PLAN-142](../plans/142-zcore-x86-64-native-counter.md) 最初以 PLAN-127 执行，终审后因远端同号归档改号。原始日志与制备目录不变。
+[PLAN-142](../plans/archive/142-zcore-x86-64-native-counter.md) 最初以 PLAN-127 执行，终审后因远端同号归档改号。原始日志与制备目录不变。
 
 **工作阶段和 [T-08 独立复审](../reviews/plan-142.md)通过。** g1、g2 同一构建连续两轮，各 10 次冷启动、9 个完整用例、4 组证据检查。每轮 32 个反例均被拒绝。外层实测分别为 39.279 和 48.642 秒，合计墙钟 87.922 秒。没有跳过或豁免超限用例。最慢为 g2-rq 的 9.228746416 秒。
 
@@ -128,7 +138,7 @@ d1 总墙钟 51.450 秒，14/14 通过。复用 k30 和 full31。错内核、错
 
 以下为十个补丁时的快照，包含当时的阻断与下一步。当前状态见上文。
 
-2026-12-26 · [K-02](../roadmaps/autoos-kernel-ports.md#k-02) · [计划](../plans/142-zcore-x86-64-native-counter.md) · [构建与复测](../../experiments/zcore/README.md) · [未关闭问题](../plans/DEBTS.md#zcore-qemu-142)
+2026-12-26 · [K-02](../roadmaps/autoos-kernel-ports.md#k-02) · [计划](../plans/archive/142-zcore-x86-64-native-counter.md) · [构建与复测](../../experiments/zcore/README.md) · [未关闭问题](../plans/DEBTS.md#zcore-qemu-142)
 
 **三项中一项通过。** x86_64 QEMU 的本地适配版通过原生程序验收。两个模式均通过安装预检并执行到真实 Counter，均未得到窗口。K-02 仍在 T-04，未申请终审。
 

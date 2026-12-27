@@ -121,9 +121,9 @@ ESP32 和 MMU 原型可在各自移植面独立推进。共享接口的决策用
 
 ## 5. 建议交付顺序
 
-**第二期实测**　[PLAN-142](../plans/142-zcore-x86-64-native-counter.md) 在 x86_64 QEMU 上以 rboot 引导本地适配的 zCore Linux 裸机模式。与首期使用同一份原生程序、安装态 Counter、启动器和 RQHost。来宾内单窗口 Wayland 合成器使用共享内存、fb0 和 PS/2 输入。原生双流、两种窗口的递增、复位、关闭重开，以及自动宿主回收和显式宿主断连均已连续两轮通过。每次冷启仍从独立副本运行。自动宿主须在 5 秒内就绪，每例的 10 秒预算覆盖输入、证据验证和清理。K-02 已通过独立复审，待合入。见[阶段报告](../reports/plan-142.md)和[限制](../plans/DEBTS.md#zcore-qemu-142)。
+**第二期实测**　[PLAN-142](../plans/archive/142-zcore-x86-64-native-counter.md) 在 x86_64 QEMU 上以 rboot 引导本地适配的 zCore Linux 裸机模式。与首期使用同一份原生程序、安装态 Counter、启动器和 RQHost。来宾内单窗口 Wayland 合成器使用共享内存、fb0 和 PS/2 输入。原生双流、两种窗口的递增、复位、关闭重开，以及自动宿主回收和显式宿主断连均已连续两轮通过。每次冷启仍从独立副本运行。自动宿主须在 5 秒内就绪，每例的 10 秒预算覆盖输入、证据验证和清理。K-02 已通过独立复审，合入并归档。见[阶段报告](../reports/plan-142.md)和[限制](../plans/DEBTS.md#zcore-qemu-142)。
 
-**现有内核适配独立推进。** StarryOS 已通过 [K-01](../roadmaps/autoos-kernel-ports.md#k-01)。[PLAN-142](../plans/142-zcore-x86-64-native-counter.md) 在 zCore 独立内核上复用同一套用例。下列设备与自研内核里程碑不阻塞该实验。
+**现有内核适配独立推进。** StarryOS 已通过 [K-01](../roadmaps/autoos-kernel-ports.md#k-01)。[PLAN-142](../plans/archive/142-zcore-x86-64-native-counter.md) 在 zCore 独立内核上复用同一套用例。下列设备与自研内核里程碑不阻塞该实验。
 
 1. **触控平板参考镜像。** 在一块 ARM64 触屏板完成启动、应用交互、持久化、熄屏深睡和唤醒。与出厂系统做同业务、同硬件对照，确认较少内存或较低能耗怎样影响产品配置。
 2. **原生 Wayland＋RQHost 会话。** 嵌套验证两路应用共存，实机验证 DRM/KMS 物理输出、全屏直出、视频叠加以及 GPU 回退。在此基础上按设备启用证明有收益的专用加速。

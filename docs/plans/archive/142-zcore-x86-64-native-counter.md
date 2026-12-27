@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-02
 plan_id: PLAN-142
-status: reviewed
+status: archived
 feature_name: zcore-x86-64-native-counter
 author: [Codex]
 created_at: 2026-12-26
@@ -13,17 +13,17 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 8
+current_step: 9
 total_steps: 9
 ---
 
 # [PLAN-142] zCore 独立内核 · x86_64 QEMU 上的 Auto 原生程序与 AutoUI Counter
 
-本计划原以 PLAN-127 执行和终审。同步时远端已归档 [ACS 剪贴板 PLAN-127](archive/127-acs-clipboard-service.md)，因此通过仓库取号器改为 PLAN-142。K-02、r1 验收和批准快照不变。分支、运行编号、临时路径及历史收据中的 127 沿用当时的标识。
+本计划原以 PLAN-127 执行和终审。同步时远端已归档 [ACS 剪贴板 PLAN-127](127-acs-clipboard-service.md)，因此通过仓库取号器改为 PLAN-142。K-02、r1 验收和批准快照不变。分支、运行编号、临时路径及历史收据中的 127 沿用当时的标识。
 
 ## 0. 变更摘要
 
-复用 [PLAN-125](archive/125-starryos-x86-64-native-counter.md) 的制品和验收条件。用 OVMF 和 rboot 在 QEMU 内引导 zCore 的 Linux 兼容模式，按实际来宾行为分别报告原生 ELF、独立窗口、RQ 窗口的结果。对缺失能力先做最小复现，再用可回退的实验补丁验证。
+复用 [PLAN-125](125-starryos-x86-64-native-counter.md) 的制品和验收条件。用 OVMF 和 rboot 在 QEMU 内引导 zCore 的 Linux 兼容模式，按实际来宾行为分别报告原生 ELF、独立窗口、RQ 窗口的结果。对缺失能力先做最小复现，再用可回退的实验补丁验证。
 
 ## 1. 目标
 
@@ -41,7 +41,7 @@ Rust nightly-2026-09-01、rust-src、x86_64-unknown-uefi、GNU Make、GCC、SFS�
 
 ## 4. 需求分析与背景调查
 
-依据 [设计 06 §1.1](../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports)、[K-02](../roadmaps/autoos-kernel-ports.md#k-02)、[Linux 应用启动合同](../specs/release/linux-app-launch.md) 和 [K-01 实测](../reports/plan-125.md)。用户 2026-12-26 确认登记后立即执行并尽可能跑通三项。本仓负责装配、探针、复现、独立内核实验补丁及结论。只在隔离副本验证上游差异，不改公共接口、产品包、第三方远端或组合 pin。仅本阶段验证，不含完整桌面、安装、移植其他 ISA 或发布。K-01 的单次合入豁免不沿用。
+依据 [设计 06 §1.1](../../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports)、[K-02](../../roadmaps/autoos-kernel-ports.md#k-02)、[Linux 应用启动合同](../../specs/release/linux-app-launch.md) 和 [K-01 实测](../../reports/plan-125.md)。用户 2026-12-26 确认登记后立即执行并尽可能跑通三项。本仓负责装配、探针、复现、独立内核实验补丁及结论。只在隔离副本验证上游差异，不改公共接口、产品包、第三方远端或组合 pin。仅本阶段验证，不含完整桌面、安装、移植其他 ISA 或发布。K-01 的单次合入豁免不沿用。
 
 - 已核实 [zCore master 8de51f4](https://github.com/rcore-os/zCore/tree/8de51f4ee053bcaaf435897febf648bcb4d45479)、[rboot bf91bac](https://github.com/rcore-os/rboot/tree/bf91bac237c76ecb1fa766090f893dbaf15f73a3)。[裸机入口](https://github.com/rcore-os/zCore/blob/8de51f4ee053bcaaf435897febf648bcb4d45479/zCore/Makefile#L374-L389)经 SFS 和 ROOTPROC 启动，[上游 CI](https://github.com/rcore-os/zCore/actions/runs/34034666655) 只能作平台参考。
 - [Linux 装载器](https://github.com/rcore-os/zCore/blob/8de51f4ee053bcaaf435897febf648bcb4d45479/linux-object/src/loader/mod.rs)和 VMAR 的地址计算需用固定地址 ET_EXEC 实测。原生程序含绝对调用，必须核实实际执行及输出，另测故障进程不能充当正常退出。
@@ -50,19 +50,19 @@ Rust nightly-2026-09-01、rust-src、x86_64-unknown-uefi、GNU Make、GCC、SFS�
 
 ## 5. 详细设计
 
-1. 复用 [K-01 输入检查](../../experiments/starryos/prepare_inputs.py)、[GNU 库清单](../../experiments/starryos/prepare_gnu.sha256)与 [D06 r05](../reports/plan-109-freeze.json)。七件清单 SHA-256 为 `5cd05abed2978d7981d55e54593fb75aaa3fa51f51ce7a3637673d7a9d85972e`。原生 ELF 为 `11877c66cd142f0a19acb49972f08d88a4d2d585796fabbd8f09d9cce7348bd8`，Counter 为 `407860966ca727a5e95a791f1c5136cb7ec8d110486e49469a03121bde2d9f0f`。Aunix 使用同件的原始对照，若变更输入则重建双端对照。
+1. 复用 [K-01 输入检查](../../../experiments/starryos/prepare_inputs.py)、[GNU 库清单](../../../experiments/starryos/prepare_gnu.sha256)与 [D06 r05](../../reports/plan-109-freeze.json)。七件清单 SHA-256 为 `5cd05abed2978d7981d55e54593fb75aaa3fa51f51ce7a3637673d7a9d85972e`。原生 ELF 为 `11877c66cd142f0a19acb49972f08d88a4d2d585796fabbd8f09d9cce7348bd8`，Counter 为 `407860966ca727a5e95a791f1c5136cb7ec8d110486e49469a03121bde2d9f0f`。Aunix 使用同件的原始对照，若变更输入则重建双端对照。
 2. 实测原版和必要的增量补丁。定位到具体程序头、系统调用或设备。先用最小失败例和正例隔离，再复跑原程序。不修改已签收 ELF。若触及装载地址，回归 ET_EXEC 和 ET_DYN、边界、错误路径与退出信号。
-3. 将每个原始调用做成可单独运行的探针，避免第一个未实现调用终止所有后项。用非零 UID 双进程验证 PID、UID、双向消息、锁与文件映射，另验通过 SCM_RIGHTS 接收的描述符能读写同一对象。修复后再跑 [完整 IPC](../../experiments/starryos/autoos-counter/ipc.c)。
+3. 将每个原始调用做成可单独运行的探针，避免第一个未实现调用终止所有后项。用非零 UID 双进程验证 PID、UID、双向消息、锁与文件映射，另验通过 SCM_RIGHTS 接收的描述符能读写同一对象。修复后再跑 [完整 IPC](../../../experiments/starryos/autoos-counter/ipc.c)。
 4. 检查 PT_INTERP、TLS、动态库、线程、进程和信号。以 `ui-desktop` 做两模式预检、破坏副本反例和真实启动，指定冻结的 `AUTO_OS_RQHOST_LAUNCHER`。分别保留应用入口和合成器的失败，不把 IPC 故障推断成已实测的窗口结果。
 5. 优先复用 Weston DRM/pixman。若目标只具备 fbdev，则在来宾内评估软件合成器接 framebuffer 和真实输入，仍须执行原 Wayland 客户端与 RQ 传输。核对启动器、客户端、套接字、自动与显式宿主、映射、回收和可见操作。任何桥接若改变公共语义须先修订计划。
 
 ### 规范增量
 
-本期实验验证既有合同，无规范增量。按实测结果更新设计 06 与 K-02。受阻项在[台账](DEBTS.md)记录版本、复现、责任与关闭条件，验收保持未通过。
+本期实验验证既有合同，无规范增量。按实测结果更新设计 06 与 K-02。受阻项在[台账](../DEBTS.md)记录版本、复现、责任与关闭条件，验收保持未通过。
 
 ## 6. 测试设计
 
-下列用例登记时均未执行。基线为 AutoOS `308d5b9`、[PLAN-125 §6](archive/125-starryos-x86-64-native-counter.md#6-测试设计)。WSL 在独立检出准备 rboot、内核和新的 rootfs，避免覆盖既有盘。参考入口如下，实际参数和补丁见 T-01 记录。
+下列用例登记时均未执行。基线为 AutoOS `308d5b9`、[PLAN-125 §6](125-starryos-x86-64-native-counter.md#6-测试设计)。WSL 在独立检出准备 rboot、内核和新的 rootfs，避免覆盖既有盘。参考入口如下，实际参数和补丁见 T-01 记录。
 
 ```bash
 # zCore 根目录。R 指向核对过的 payload。
@@ -106,11 +106,15 @@ export AUTO_OS_RQHOST_LAUNCHER="$R/libexec/autoos/tools-checked-av/bin/auto-ui-t
 - [x] T-06 work · 接 T-05，验证自动和显式 RQHost、断连与回收，V-05 / AC-04。
 - [x] T-07 work · 接 T-02～06，新增证据检查、两轮冷启、反例和 `docs/reports/plan-127.md`，V-06 / AC-05。阶段结果随时补记。
 - [x] T-08 review · 接 T-07，独立复核同一提交、两端原始记录和反例，V-01～06 / AC-01～05。
-- [ ] T-09 merge · 接终审通过，执行子模块健康检查、合入回归、路线与归档核验。
+- [x] T-09 merge · 接终审通过，执行子模块健康检查、合入回归、路线与归档核验。
 
 ## 9. 复审记录
 
-- 2026-12-27 · `stage: review` · `review_scope: final` · `outcome: pass` · r1 · T-08 · 8/9 · `next: T-09`。[独立复审](../reviews/plan-142.md)由未参与实现的 `/root/final127` 完成。共享基线 `48a8d4e`，实施基面 `8cbb75c`，`reviewed_commit: c6cc9de0d9d1ef06d7ad041f28fdd4d08f24a53c`，原复审文档提交 `6fda881`。V-01～06 / AC-01～05 通过。核准在冲突处理中调整文档编号，保留实验标识、批准快照、验收和原始证据。无规范增量。
+- 2026-12-27 · `stage: merge` · T-09 · r1 · **9/9** · `prepared` → `landed` → `canonical_verified`。见[交付报告](../../reports/plan-142.md)与[独立复审](../../reviews/plan-142.md)。归档后核对提交与清理。
+  - 从 `d5b144a` 同步。保留已归档的 ACS 计划、报告和复审，使用取号器为 K-02 登记 142。变基前后工作树干净，两种链接检查通过。逐提交比较两段变基，`c6cc9de` → `a1d54ff`，原实验树相同。换号与引用调整后从 `a89e181` 快进至 `8dc76e2`。145 份原有未提交文件的 SHA-256 一致。
+  - 合入前体检 8.125 秒，26 个子模块、31 个清单仓均通过。落地主检出检查 1.991 秒，验收正文一致，42 个非文档文件及 K-01 对照、冻结清单未变，83 个本地引用和 13 个锚点有效。核对 Git 对象，设计 06 为 `3fd0fe6`，内核路线为 `b000632`，报告为 `d1620cc`，复审为 `62abe10`。无规范变更，沿用终审核验的两轮完整冷启动证据。
+
+- 2026-12-27 · `stage: review` · `review_scope: final` · `outcome: pass` · r1 · T-08 · 8/9 · `next: T-09`。[独立复审](../../reviews/plan-142.md)由未参与实现的 `/root/final127` 完成。共享基线 `48a8d4e`，实施基面 `8cbb75c`，`reviewed_commit: c6cc9de0d9d1ef06d7ad041f28fdd4d08f24a53c`，原复审文档提交 `6fda881`。V-01～06 / AC-01～05 通过。核准在冲突处理中调整文档编号，保留实验标识、批准快照、验收和原始证据。无规范增量。
 
 - 2026-12-27 · `stage: work` · PLAN-127 r1 · **7/9** · `outcome: pass` · `next: T-08`。T-07 完成，V-01～06 / AC-01～05 的工作阶段证据已就绪。独立复审、合入回归、归档和推送未执行。执行分支和待复审提交为 `D:/autostack/.wt/os-127/auto-os`、`plan-127-dev`、`c6cc9de0d9d1ef06d7ad041f28fdd4d08f24a53c`。接 `9795dc9`，内核和验据 `ce71e5e`、来宾串口 `a3ed00a`、计时内清理 ESP `4d376a7`。按计划更新设计 06、K-02、债务和实测报告，无规范增量。
   - 上游 `8de51f4ee053bcaaf435897febf648bcb4d45479`，rboot `bf91bac237c76ecb1fa766090f893dbaf15f73a3`。14 个补丁重放树 `ba980a52a1b1c6b27264237e7d1b71fcd625313a`。nightly-2026-09-01、QEMU 6.2 KVM、x86_64 单核 3 GiB。未改 D06 r05、Auto ELF、Counter、启动器、RQHost、握手或监听期限。Aunix 沿用 K-01 同件原始证据，校验原对照日志和制备记录 0.215 秒，未重启 Aunix。
