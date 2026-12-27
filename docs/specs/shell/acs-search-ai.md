@@ -1,6 +1,6 @@
 # Shell 规范：ACS-10 AI 与授权搜索（`acs.search-ai/1`）
 
-- **状态**：开发中（`PLAN-136`）
+- **状态**：已交付（`PLAN-136`，Spark Linux ARM64 验真通过；Windows/Aunix 实窗 Launcher/AutoAI 渲染与模型推理后端待目标主机签收）
 - **责任仓**：`auto-os`（`host/desktop/src/acs_search_ai.rs`）
 - **上游路线**：[ACS 系统能力建设路线 §4 ACS-10](../../roadmaps/autoos-capability-system.md#acs-07)
 - **关联设计**：[Design 11 AutoOS 系统能力体系](../../design/11-autoos-capability-system.md)
