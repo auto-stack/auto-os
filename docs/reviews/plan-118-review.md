@@ -1,6 +1,6 @@
 # PLAN-118 r2 · Linux 独立正式复审（第 1 次）
 
-2026-12-27 · 第 1 次 · `review_scope: final` · `verdict: needs_fix` · [计划](../plans/118-desktop-ux-02-grid-migration.md) · [实施报告](../reports/plan-118.md)
+2026-12-27 · 第 1 次 · `review_scope: final` · `verdict: needs_fix` · [计划](../plans/archive/118-desktop-ux-02-grid-migration.md) · [实施报告](../reports/plan-118.md)
 
 **结论：`needs_fix`（退回 `executing` 返修，不放行合并）。** 本轮独立复审在冻结基线与已签录 debug 制品上复验了全部 Rust 单测、Python 端到端测试、组合健康检查与全新私有显示 `Xvfb :177` 实机重放：纯逻辑单源库 `ui::desktop_layout`（几何换算、编辑事务模型、目录授权代理、旧布局预演、锁内合并与原子持久化）及 CLI 夹具 `--ux02-op` 均编译通过、实测绿灯且所有新增用例远低于 10 s 上限；然而，**真实共享桌面宿主面（`desktop_host.rs` / `desktop_grid.rs` / `shell/desktop.at` / `shell/dashboard.at`）尚未真正消费新网格与橱窗引擎**——实时桌面仍直接渲染旧 `desktop-storage.json` 固定 8 列 1×1 图标，编辑提交与 `.bak` 恢复在真窗中零视觉生效；应用/资料橱窗零真窗接入；且核心库内存在两处高危契约缺陷（`commit_dissolve` 永久丢弃 `staged` 成员、`resolve_folder_entry_readonly` 遗漏 `(dev, ino)` 身份复核）及一处并发标量静默丢写（`merge_disjoint_or_conflict`）与三处规范增量锚点/排版错误。
 
@@ -163,7 +163,7 @@
 
 # PLAN-118 r2 · 第二轮返修后的 Linux 独立正式复审（第 2 次）
 
-2026-12-27 · 第 2 次 · `review_scope: final` · `verdict: needs_fix` · [计划](../plans/118-desktop-ux-02-grid-migration.md) · [实施报告](../reports/plan-118.md)
+2026-12-27 · 第 2 次 · `review_scope: final` · `verdict: needs_fix` · [计划](../plans/archive/118-desktop-ux-02-grid-migration.md) · [实施报告](../reports/plan-118.md)
 
 **结论：`needs_fix`（发现 1 项第二轮返修引入的高危回归 `R2-01`；首轮 `F-01`～`F-05` 全部已闭环）。** 首轮五项发现（`F-01`～`F-05`）经源码逐行审计、全部 Rust/Python 单测（含 4 项新增回归用例）及私有 `Xvfb :177` 实机重放确认闭环；但独立复审在 `desktop_grid.rs:239-251`（`find_best_fallback_key`）中发现一处字符串解析缺陷，并在 `Xvfb :177` 真窗实测复现：**窗口缩放（`1280×800 → 1100×700`）后点击「整理桌面」，桌面可见对象数直接归零（`visible: 5 → 0, staged: 0`），按 `Esc` 放弃后仍保持 `visible: 0`**，直接违反 AC-01（换屏/缩放不丢对象）与 AC-02（取消零副作用）。修复极局部（`LayoutKey::decode` 去前缀 + `enter_edit` 不预改 `self.doc`），补齐单测与真窗回归即可进入第三轮收口。
 
@@ -255,7 +255,7 @@
 
 # PLAN-118 r2 · 第三轮返修后的 Linux 独立正式复审（第 3 次 / Final Pass）
 
-2026-12-27 · 第 3 次 · `review_scope: final` · `verdict: pass` · [计划](../plans/118-desktop-ux-02-grid-migration.md) · [实施报告](../reports/plan-118.md)
+2026-12-27 · 第 3 次 · `review_scope: final` · `verdict: pass` · [计划](../plans/archive/118-desktop-ux-02-grid-migration.md) · [实施报告](../reports/plan-118.md)
 
 **结论：`pass`（Spark Linux ARM64 r2 范围内正式通过，放行至 `T-07 merge` 收口）。** 第二轮唯一阻塞项 `R2-01` 已在 `auto-ui@1308cc1b` / `auto-os@a3657d0` 中根修闭环：新增 `LayoutKey::decode` 严格剥离 `ws:`/`out:` 前缀并供 `find_best_fallback_key` 复用，同时将 `enter_edit` 改为在克隆草稿上调用 `ensure_sheet`（`EditSession::start_with_draft`）确保取消整理零副作用；私有 `Xvfb :177` 原反例（`1280×800 → 1100×700` 缩放后右键「整理桌面」→ `Esc`）复测确认 `visible=5, staged=0` 全程保持（从第二轮的 `0` 恢复至预期 `5`），全部 AC-01～AC-05 / V-01～V-05 与 SD-01～SD-03 满足批准的 `plan_revision: 2` 契约。Windows x64 共享窗验收按 r2 约定继续移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)，本复审不以 Linux 结果签收 Windows。
 

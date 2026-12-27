@@ -45,7 +45,7 @@ Auto / AutoUI、ACE 编译包、RQ 表面与资源寿命、[Work Items 服务](.
 - AutoUI `1940ef376b` 的 `crates/auto-ui-runtime/src/ui/iced/renderer/desktop_host.rs` 用 `app_declares_mini` 扫文本，`dashboard_faces/dashboard_cards` 只给 running 或 placeholder 卡。`shell/dashboard.at` 的 `RebuildFaces` 只负责面板状态。当前 `view_desktop` 在窗口之上叠加 Dashboard，独立组件需要改回可被窗口遮挡的桌面层。见 [DEBT-024](https://github.com/auto-stack/auto-ui/blob/1940ef376b292372411b740cf748c8a5ebf4ce7a/docs/plans/debts.md) 与[组合债](DEBTS.md#ace-desktop-interactions)。
 - 按 OS gitlink 查各仓 `src/front/app.at`。`auto-clock@bb8684d`、`auto-todo@6333ada` 声明宽 3，Todo 只画 `n_next/tree_rows`，需应用新增勾选动作。`auto-music@34a1666` 已有 `PlayPause` 等按钮，`auto-monitor@8472ea2` 绑定监视值。声明存在不代表当前编译宿主能派发。先接 UX-02 插槽与稳定实例。
 
-**交付前置**　[PLAN-118](118-desktop-ux-02-grid-migration.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
+**交付前置**　[PLAN-118](archive/118-desktop-ux-02-grid-migration.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
 
 ## 5. 详细设计
 

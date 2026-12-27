@@ -45,7 +45,7 @@ Auto 源包、AutoUI 编译五面、ACE 工具链、类型化消息与 RQ 受限
 - [编译兼容合同](../specs/shell/ace-desktop-and-app-compatibility.md)只覆盖批准的面与轨道。[主题策略](../specs/shell/host-theme-policy-and-delivery.md)保留用户覆盖。[ACS 扩展边界](../design/11-autoos-capability-system.md)没有授予任意桌面源码执行权。`auto-os-config/auto/src/front/desktop_page.at` 与 `desktop_store.at` 已有设置接缝。
 - 接 UX-02 几何、UX-03 组件实例、UX-04 窗口、UX-05 通知、UX-06 状态及保留区。接口稳定可做内置试验，最终交付需分项通过，未交隔离能力不得解锁用户源码。
 
-**交付前置**　[PLAN-118](118-desktop-ux-02-grid-migration.md)、[PLAN-119](119-desktop-ux-03-widgets-island.md)、[PLAN-120](120-desktop-ux-04-workspaces-motion.md)、[PLAN-121](121-desktop-ux-05-notifications-acs.md)、[PLAN-122](122-desktop-ux-06-tray-aunix-session.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
+**交付前置**　[PLAN-118](archive/118-desktop-ux-02-grid-migration.md)、[PLAN-119](119-desktop-ux-03-widgets-island.md)、[PLAN-120](120-desktop-ux-04-workspaces-motion.md)、[PLAN-121](121-desktop-ux-05-notifications-acs.md)、[PLAN-122](122-desktop-ux-06-tray-aunix-session.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
 
 ## 5. 详细设计
 
