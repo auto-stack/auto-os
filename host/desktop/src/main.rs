@@ -29,6 +29,7 @@ pub mod acs_brick_migration;
 pub mod acs_clipboard;
 pub mod acs_discovery;
 pub mod acs_fileshare;
+pub mod acs_lens;
 pub mod acs_media_print;
 pub mod acs_screenshot;
 pub mod acs_search_ai;
@@ -195,6 +196,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // PLAN-138 (ACS-15): Brick naming migration registry, alias resolver & residual audit CLI
     if args.iter().any(|a| a == "--acs-brick-audit") {
         acs_brick_migration::run_brick_audit_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-139 (ACS-21A): Offline, zero-UI, zero-index-write Lens Cap (`acs.lens/1`) CLI
+    if args.iter().any(|a| a == "--acs-lens-op") {
+        acs_lens::run_lens_op_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-lens-verify") {
+        acs_lens::run_lens_verify_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
