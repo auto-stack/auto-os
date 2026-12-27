@@ -92,6 +92,37 @@ def case_v01_acs13_capture_and_refusal_zero_files(binary: str, tmp: Path) -> Non
     )
     assert not deny_dir.exists(), "denied capture must write 0 dirs / 0 files"
 
+    # Existing empty state_dir refusal also writes 0 files / 0 locks
+    empty_dir = tmp / "empty_refuse_state"
+    empty_dir.mkdir()
+    op_err(
+        binary,
+        [
+            "capture-screenshot",
+            "--state-dir", str(empty_dir),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--confirmed", "false",
+        ],
+        "capture refused",
+    )
+    assert_eq(list(empty_dir.iterdir()), [], "empty dir refusal must write 0 files/locks")
+
+    # Huge coordinates rejected cleanly (no OOM/panic) without creating state_dir
+    huge_dir = tmp / "huge_coord_state"
+    op_err(
+        binary,
+        [
+            "capture-screenshot",
+            "--state-dir", str(huge_dir),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--region", "2000000000,2000000000,80,60",
+        ],
+        "exceeds",
+    )
+    assert not huge_dir.exists(), "invalid region must not create state_dir"
+
     # 2. Confirmed ACS-13 mixed-DPI (150%) + negative coords + irreversible redaction
     sd = tmp / "state_v01"
     sess = op_ok(
@@ -171,6 +202,61 @@ def case_v02_local_png_webp_and_svg_reject(binary: str, tmp: Path) -> None:
     assert_eq(s_webp["mime"], "image/webp", "webp mime")
     assert_eq([s_webp["width"], s_webp["height"]], [256, 144], "webp dims")
 
+    # Valid 26-byte VP8L WebP accepted
+    vp8l_26 = (
+        b"RIFF"
+        + struct.pack("<I", 18)
+        + b"WEBP"
+        + b"VP8L"
+        + struct.pack("<I", 5)
+        + b"\x2f\x00\x00\x00\x00\x00"
+    )
+    vp8l_file = tmp / "tiny_1x1.webp"
+    vp8l_file.write_bytes(vp8l_26)
+    s_vp8l = op_ok(
+        binary,
+        [
+            "open-local-image",
+            "--state-dir", str(sd),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--file", str(vp8l_file),
+        ],
+    )
+    assert_eq([s_vp8l["width"], s_vp8l["height"]], [1, 1], "26-byte VP8L accepted")
+
+    # Corrupt VP8X (bad chunk_size & trailing unframed <svg>) rejected
+    bad_vp8x = bytearray(make_minimal_webp_vp8x(16, 16))
+    bad_vp8x[16:20] = struct.pack("<I", 0xFFFFFFFF)
+    bad_vp8x_file = tmp / "bad_chunk.webp"
+    bad_vp8x_file.write_bytes(bad_vp8x)
+    op_err(
+        binary,
+        [
+            "open-local-image",
+            "--state-dir", str(sd),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--file", str(bad_vp8x_file),
+        ],
+        "unsupported image format",
+    )
+    junk_vp8x = bytearray(make_minimal_webp_vp8x(16, 16)) + b"<svg>junk</svg>"
+    junk_vp8x[4:8] = struct.pack("<I", len(junk_vp8x) - 8)
+    junk_file = tmp / "junk_trailing.webp"
+    junk_file.write_bytes(junk_vp8x)
+    op_err(
+        binary,
+        [
+            "open-local-image",
+            "--state-dir", str(sd),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--file", str(junk_file),
+        ],
+        "unsupported image format",
+    )
+
     # SVG derived card MUST be rejected as pixel image
     fake_svg = tmp / "derived_card.svg"
     fake_svg.write_text('<svg xmlns="http://www.w3.org/2000/svg"></svg>', encoding="utf-8")
@@ -185,6 +271,23 @@ def case_v02_local_png_webp_and_svg_reject(binary: str, tmp: Path) -> None:
         ],
         "unsupported image format",
     )
+
+    # FIFO passed to --file rejected without creating fresh state_dir
+    fifo_img = tmp / "img.fifo"
+    os.mkfifo(fifo_img)
+    no_sd = tmp / "no_fifo_sd"
+    op_err(
+        binary,
+        [
+            "open-local-image",
+            "--state-dir", str(no_sd),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--file", str(fifo_img),
+        ],
+        "regular",
+    )
+    assert not no_sd.exists(), "FIFO image input must not create state_dir"
 
 
 def case_v03_absent_ocr_keeps_image_usable(binary: str, tmp: Path) -> None:
@@ -470,9 +573,86 @@ def case_v05_notes_nested_receipt_idempotency_and_reopen(binary: str, tmp: Path)
     )
     assert_eq(bob_reopen["count"], 0, "bob isolated from alice")
 
+    # 6. Idempotency mismatch when session edited_text changes before retry with include_ocr=true
+    op_ok(
+        binary,
+        [
+            "configure-ocr",
+            "--state-dir", str(sd),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--model-id", "offline-v1",
+            "--offline-only", "true",
+            "--languages", "en",
+            "--accuracy-ref", "bench-v1",
+        ],
+    )
+    op_ok(
+        binary,
+        [
+            "run-ocr",
+            "--state-dir", str(sd),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--session-id", sess["session_id"],
+        ],
+    )
+    op_ok(
+        binary,
+        [
+            "save-notes-image",
+            "--state-dir", str(sd),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--session-id", sess["session_id"],
+            "--request-id", "debts-req-ocr",
+            "--note", "",
+            "--include-ocr", "true",
+        ],
+    )
+    op_ok(
+        binary,
+        [
+            "edit-text",
+            "--state-dir", str(sd),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--session-id", sess["session_id"],
+            "--edited-text", "mutated edit",
+        ],
+    )
+    op_err(
+        binary,
+        [
+            "save-notes-image",
+            "--state-dir", str(sd),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--session-id", sess["session_id"],
+            "--request-id", "debts-req-ocr",
+            "--note", "",
+            "--include-ocr", "true",
+        ],
+        "different payload",
+    )
+
+    # 7. Reopen fails on 1-byte tampered disk attachment
+    att_rel = r1["receipt"]["attachment"]["stored_rel_path"]
+    att_path = sd / att_rel
+    orig_bytes = att_path.read_bytes()
+    tampered = bytearray(orig_bytes)
+    tampered[-1] ^= 0xFF
+    att_path.write_bytes(tampered)
+    op_err(
+        binary,
+        ["reopen-notes", "--state-dir", str(sd), "--caller", "015-notes", "--principal", "alice"],
+        "integrity",
+    )
+    att_path.write_bytes(orig_bytes)
+
 
 def case_v06_audit_quarantine_security_and_self_verify(binary: str, tmp: Path) -> None:
-    # 1. Unauthorized caller creates zero directories
+    # 1. Unauthorized caller and read-only ops on non-existent state_dir create zero directories
     never_dir = tmp / "never_dir"
     op_err(
         binary,
@@ -480,8 +660,17 @@ def case_v06_audit_quarantine_security_and_self_verify(binary: str, tmp: Path) -
         "unauthorized",
     )
     assert not never_dir.exists(), "unauthorized op must not create state_dir"
+    empty_ro = op_ok(
+        binary,
+        ["reopen-notes", "--state-dir", str(never_dir), "--caller", "015-notes", "--principal", "alice"],
+    )
+    assert_eq(empty_ro["count"], 0, "empty reopen count")
+    assert not never_dir.exists(), "read-only reopen-notes must not create state_dir"
+    empty_au = op_ok(binary, ["audit-tail", "--state-dir", str(never_dir)])
+    assert_eq(empty_au["count"], 0, "empty audit count")
+    assert not never_dir.exists(), "read-only audit-tail must not create state_dir"
 
-    # 2. Content-free audit + tampered state quarantine
+    # 2. Content-free audit (including copy_text & cross-principal denials) + tampered session quarantine
     sd = tmp / "state_v06"
     sess = op_ok(
         binary,
@@ -492,6 +681,30 @@ def case_v06_audit_quarantine_security_and_self_verify(binary: str, tmp: Path) -
             "--principal", "alice",
             "--region", "0,0,40,30",
         ],
+    )
+    op_err(
+        binary,
+        [
+            "edit-text",
+            "--state-dir", str(sd),
+            "--caller", "auto-lens",
+            "--principal", "bob",
+            "--session-id", sess["session_id"],
+            "--edited-text", "hack",
+        ],
+        "cross-principal",
+    )
+    op_err(
+        binary,
+        [
+            "copy-text",
+            "--state-dir", str(sd),
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--session-id", sess["session_id"],
+            "--mode", "default",
+        ],
+        "ocr_unavailable",
     )
     op_ok(
         binary,
@@ -506,16 +719,20 @@ def case_v06_audit_quarantine_security_and_self_verify(binary: str, tmp: Path) -
         ],
     )
     audit = op_ok(binary, ["audit-tail", "--state-dir", str(sd), "--limit", "20"])
+    ops_seen = [e["operation"] for e in audit["events"]]
+    assert "copy_text" in ops_seen and "edit_text" in ops_seen, f"missing audit ops: {ops_seen}"
     raw_audit = json.dumps(audit)
     for leak in ("SECRET_NOTE_PAYLOAD_7744", str(tmp)):
         assert leak not in raw_audit, f"audit leaked {leak!r}"
 
     state_file = sd / "acs-lens-image-state.json"
     forged = json.loads(state_file.read_text(encoding="utf-8"))
-    forged["audit"][0]["outcome"] = "FORGED_OUTCOME"
+    forged["sessions"][sess["session_id"]]["ocr_status"] = "unavailable"
+    forged["sessions"][sess["session_id"]]["live_ocr_used"] = False
+    forged["sessions"][sess["session_id"]]["original_ocr_text"] = "FORGED_SUMMARY_AS_OCR"
     state_file.write_text(json.dumps(forged), encoding="utf-8")
     q = op_ok(binary, ["audit-tail", "--state-dir", str(sd)])
-    assert_eq(q["quarantined_corrupt_state"], True, "tampered audit quarantined")
+    assert_eq(q["quarantined_corrupt_state"], True, "tampered session OCR quarantined")
     assert_eq(len(list(sd.glob("*.corrupt.bak"))), 1, "1 .corrupt.bak")
 
     # 3. FIFO / symlink / '..' / bare '/' rejected

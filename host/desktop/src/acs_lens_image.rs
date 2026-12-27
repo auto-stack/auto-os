@@ -27,8 +27,8 @@
 
 use crate::acs_clipboard::{validate_png_bytes, CallerContext};
 use crate::acs_screenshot::{
-    decode_flattened_rgba_png, CaptureDomain, CaptureRequest, CaptureTarget, CaptureTrigger,
-    DisplayDescriptor, DisplaySurface, EditOp, LogicalRect, ScreenshotService,
+    decode_flattened_rgba_png, CaptureDomain, CaptureGrant, CaptureRequest, CaptureTarget,
+    CaptureTrigger, DisplayDescriptor, DisplaySurface, EditOp, LogicalRect, ScreenshotService,
     SyntheticCaptureBackend,
 };
 use serde::{Deserialize, Serialize};
@@ -50,6 +50,8 @@ const REDACTED_INVALID_CALLER: &str = "<invalid_caller>";
 
 pub const MAX_IMAGE_FILE_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_IMAGE_DIM: u32 = 16384;
+pub const MAX_REGION_COORD_ABS: i32 = 65536;
+pub const MAX_OCR_BOXES: usize = 256;
 pub const MAX_USER_NOTE_BYTES: usize = 4096;
 pub const MAX_TEXT_BYTES: usize = 64 * 1024;
 pub const MAX_ANNOTATIONS_PER_SESSION: usize = 128;
@@ -169,25 +171,86 @@ impl ImageFormat {
     }
 }
 
+fn is_lowercase_sha256(s: &str) -> bool {
+    s.len() == 64
+        && s.bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn rects_overlap_u32(ax: u32, ay: u32, aw: u32, ah: u32, r: [u32; 4]) -> bool {
+    let [rx, ry, rw, rh] = r;
+    aw > 0
+        && ah > 0
+        && rw > 0
+        && rh > 0
+        && (ax as u64) < (rx as u64) + (rw as u64)
+        && (rx as u64) < (ax as u64) + (aw as u64)
+        && (ay as u64) < (ry as u64) + (rh as u64)
+        && (ry as u64) < (ay as u64) + (ah as u64)
+}
+
 fn validate_webp_bytes(bytes: &[u8]) -> Result<(u32, u32), LensImageError> {
-    if bytes.len() < 30 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WEBP" {
+    if bytes.len() < 25 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WEBP" {
         return Err(LensImageError::UnsupportedImageFormat {
             detail: "missing RIFF/WEBP signature".into(),
         });
     }
     let riff_size = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]) as usize;
-    if riff_size + 8 != bytes.len() {
+    if riff_size.checked_add(8) != Some(bytes.len()) {
         return Err(LensImageError::UnsupportedImageFormat {
             detail: "RIFF chunk length mismatch".into(),
         });
     }
     let chunk = &bytes[12..16];
+    let chunk_size = u32::from_le_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]) as usize;
+    let padded_chunk_size = chunk_size
+        .checked_add(chunk_size & 1)
+        .ok_or_else(|| LensImageError::UnsupportedImageFormat {
+            detail: "WebP chunk size overflow".into(),
+        })?;
     let (w, h) = match chunk {
         b"VP8X" => {
-            if bytes.len() < 30 {
+            if bytes.len() < 30 || chunk_size != 10 {
                 return Err(LensImageError::UnsupportedImageFormat {
-                    detail: "truncated VP8X header".into(),
+                    detail: "invalid VP8X header or chunk size".into(),
                 });
+            }
+            let mut off = 30usize;
+            while off < bytes.len() {
+                if bytes.len() - off < 8 {
+                    return Err(LensImageError::UnsupportedImageFormat {
+                        detail: "truncated trailing WebP sub-chunk header".into(),
+                    });
+                }
+                let tag = &bytes[off..off + 4];
+                if !tag.iter().all(|&b| (0x20..=0x7e).contains(&b)) {
+                    return Err(LensImageError::UnsupportedImageFormat {
+                        detail: "invalid WebP sub-chunk FourCC".into(),
+                    });
+                }
+                let sub_len = u32::from_le_bytes([
+                    bytes[off + 4],
+                    bytes[off + 5],
+                    bytes[off + 6],
+                    bytes[off + 7],
+                ]) as usize;
+                let sub_padded = sub_len.checked_add(sub_len & 1).ok_or_else(|| {
+                    LensImageError::UnsupportedImageFormat {
+                        detail: "WebP sub-chunk size overflow".into(),
+                    }
+                })?;
+                let next_off = off
+                    .checked_add(8)
+                    .and_then(|v| v.checked_add(sub_padded))
+                    .ok_or_else(|| LensImageError::UnsupportedImageFormat {
+                        detail: "WebP sub-chunk offset overflow".into(),
+                    })?;
+                if next_off > bytes.len() {
+                    return Err(LensImageError::UnsupportedImageFormat {
+                        detail: "truncated trailing WebP sub-chunk payload".into(),
+                    });
+                }
+                off = next_off;
             }
             let w_minus_1 =
                 (bytes[24] as u32) | ((bytes[25] as u32) << 8) | ((bytes[26] as u32) << 16);
@@ -196,9 +259,12 @@ fn validate_webp_bytes(bytes: &[u8]) -> Result<(u32, u32), LensImageError> {
             (w_minus_1 + 1, h_minus_1 + 1)
         }
         b"VP8L" => {
-            if bytes.len() < 25 || bytes[20] != 0x2f {
+            if chunk_size < 5
+                || 20usize.checked_add(padded_chunk_size) != Some(bytes.len())
+                || bytes[20] != 0x2f
+            {
                 return Err(LensImageError::UnsupportedImageFormat {
-                    detail: "invalid VP8L signature".into(),
+                    detail: "invalid VP8L chunk framing or signature".into(),
                 });
             }
             let b0 = bytes[21] as u32;
@@ -210,9 +276,14 @@ fn validate_webp_bytes(bytes: &[u8]) -> Result<(u32, u32), LensImageError> {
             (w, h)
         }
         b"VP8 " => {
-            if bytes.len() < 30 || &bytes[23..26] != b"\x9d\x01\x2a" {
+            if bytes.len() < 30
+                || chunk_size < 10
+                || 20usize.checked_add(padded_chunk_size) != Some(bytes.len())
+                || (bytes[20] & 1) != 0
+                || &bytes[23..26] != b"\x9d\x01\x2a"
+            {
                 return Err(LensImageError::UnsupportedImageFormat {
-                    detail: "invalid VP8 lossy frame header".into(),
+                    detail: "invalid VP8 keyframe header or chunk framing".into(),
                 });
             }
             let w = (u16::from_le_bytes([bytes[26], bytes[27]]) & 0x3fff) as u32;
@@ -941,6 +1012,7 @@ impl LensImageService {
             }
         }
         for (k, s) in &st.sessions {
+            let expected_ext = format!(".{}", s.format.ext());
             if k != &s.session_id
                 || validate_id(&s.session_id, "session_id").is_err()
                 || validate_id(&s.owner_principal, "owner_principal").is_err()
@@ -952,16 +1024,67 @@ impl LensImageService {
                 || s.dpr_pct > 400
                 || s.byte_len == 0
                 || s.byte_len > MAX_IMAGE_FILE_BYTES
-                || s.sha256.len() != 64
-                || !s.sha256.chars().all(|c| c.is_ascii_hexdigit())
+                || !is_lowercase_sha256(&s.sha256)
                 || s.mime != s.format.mime()
                 || !valid_stored_rel_path(&s.stored_rel_path, "images/")
+                || !s.stored_rel_path.ends_with(&expected_ext)
                 || !matches!(s.ocr_status.as_str(), "not_run" | "unavailable" | "ready")
+                || s.redacted != s.redaction_rect_px.is_some()
+                || s.ocr_boxes.len() > MAX_OCR_BOXES
                 || s.annotations.len() > MAX_ANNOTATIONS_PER_SESSION
+                || s.original_ocr_text
+                    .as_deref()
+                    .map(|t| t.len() > MAX_TEXT_BYTES)
+                    .unwrap_or(false)
+                || s.edited_text
+                    .as_deref()
+                    .map(|t| t.len() > MAX_TEXT_BYTES)
+                    .unwrap_or(false)
             {
                 return false;
             }
-            if s.live_ocr_used && s.original_ocr_text.is_none() {
+            match s.source_kind {
+                ImageSourceKind::AcsScreenshotGrant => {
+                    if !s.capture_grant_one_shot
+                        || s.screenshot_provider.as_deref()
+                            != Some(crate::acs_screenshot::ACS_SCREENSHOT_CONTRACT)
+                        || s.format != ImageFormat::Png
+                    {
+                        return false;
+                    }
+                }
+                ImageSourceKind::LocalFile => {
+                    if s.capture_grant_one_shot || s.screenshot_provider.is_some() || s.redacted {
+                        return false;
+                    }
+                }
+            }
+            if let Some([rx, ry, rw, rh]) = s.redaction_rect_px {
+                if rw == 0
+                    || rh == 0
+                    || rx >= s.width
+                    || ry >= s.height
+                    || rx.saturating_add(rw) > s.width
+                    || ry.saturating_add(rh) > s.height
+                {
+                    return false;
+                }
+            }
+            if s.ocr_status == "ready" {
+                if !s.live_ocr_used
+                    || s.original_ocr_text.is_none()
+                    || s.ocr_model_id
+                        .as_deref()
+                        .map(|m| validate_id(m, "model_id").is_err())
+                        .unwrap_or(true)
+                {
+                    return false;
+                }
+            } else if s.live_ocr_used
+                || s.ocr_model_id.is_some()
+                || !s.ocr_boxes.is_empty()
+                || s.original_ocr_text.is_some()
+            {
                 return false;
             }
             for b in &s.ocr_boxes {
@@ -970,6 +1093,22 @@ impl LensImageService {
                     || b.x.saturating_add(b.width) > s.width
                     || b.y.saturating_add(b.height) > s.height
                     || b.confidence_bps > 10_000
+                    || b.text.len() > MAX_TEXT_BYTES
+                {
+                    return false;
+                }
+                if let Some(rr) = s.redaction_rect_px {
+                    if rects_overlap_u32(b.x, b.y, b.width, b.height, rr) {
+                        return false;
+                    }
+                }
+            }
+            for a in &s.annotations {
+                if validate_id(&a.annotation_id, "annotation_id").is_err()
+                    || a.x >= s.width
+                    || a.y >= s.height
+                    || a.label.trim().is_empty()
+                    || a.label.len() > 512
                 {
                     return false;
                 }
@@ -979,6 +1118,11 @@ impl LensImageService {
             return false;
         }
         for (k, rec) in &st.notes_records {
+            let expected_att_ext = match rec.attachment.mime.as_str() {
+                "image/png" => ".png",
+                "image/webp" => ".webp",
+                _ => return false,
+            };
             if k != &rec.note.note_id
                 || validate_id(&rec.note.note_id, "note_id").is_err()
                 || validate_id(&rec.note.request_id, "request_id").is_err()
@@ -988,15 +1132,38 @@ impl LensImageService {
                 || rec.note.producer != "lens"
                 || rec.note.target_app != NOTES_APP_CALLER
                 || rec.note.user_note.len() > MAX_USER_NOTE_BYTES
+                || rec.note.annotations_count > MAX_ANNOTATIONS_PER_SESSION
                 || !rec.attachment.staged_then_committed
                 || rec.attachment.width == 0
                 || rec.attachment.height == 0
+                || rec.attachment.width > MAX_IMAGE_DIM
+                || rec.attachment.height > MAX_IMAGE_DIM
+                || rec.attachment.dpr_pct < 50
+                || rec.attachment.dpr_pct > 400
                 || rec.attachment.byte_len == 0
                 || rec.attachment.byte_len > MAX_IMAGE_FILE_BYTES
-                || rec.attachment.sha256.len() != 64
-                || !rec.attachment.sha256.chars().all(|c| c.is_ascii_hexdigit())
-                || !matches!(rec.attachment.mime.as_str(), "image/png" | "image/webp")
+                || !is_lowercase_sha256(&rec.attachment.sha256)
                 || !valid_stored_rel_path(&rec.attachment.stored_rel_path, "notes-attachments/")
+                || !rec.attachment.stored_rel_path.ends_with(expected_att_ext)
+            {
+                return false;
+            }
+            if !rec.note.ocr_attached {
+                if rec.note.original_ocr_text.is_some() || rec.note.edited_text.is_some() {
+                    return false;
+                }
+            } else if rec
+                .note
+                .original_ocr_text
+                .as_deref()
+                .map(|t| t.len() > MAX_TEXT_BYTES)
+                .unwrap_or(true)
+                || rec
+                    .note
+                    .edited_text
+                    .as_deref()
+                    .map(|t| t.len() > MAX_TEXT_BYTES)
+                    .unwrap_or(false)
             {
                 return false;
             }
@@ -1166,79 +1333,61 @@ impl LensImageService {
         Ok(())
     }
 
-    /// Genuinely invokes `ACS-13` (`crate::acs_screenshot::ScreenshotService`) with
-    /// one-shot capture grant, mixed-DPI display surface, and optional irreversible
-    /// redaction. Refusal or cancellation writes 0 files and creates 0 grants/sessions.
-    pub fn capture_from_screenshot(
-        &self,
-        req: CaptureFromScreenshotRequest,
-    ) -> Result<ImageSession, LensImageError> {
-        Self::check_lens_caller(&req.caller)?;
-        validate_id(&req.principal, "principal")?;
-        if req.dpr_pct < 50 || req.dpr_pct > 400 {
+    fn validate_capture_inputs(
+        dpr_pct: u32,
+        region: LogicalRect,
+        redact_rect: Option<LogicalRect>,
+    ) -> Result<(), LensImageError> {
+        if !(50..=400).contains(&dpr_pct) {
             return Err(LensImageError::InvalidInput {
                 detail: "dpr_pct must be within 50..=400".into(),
             });
         }
-        if req.region.width == 0
-            || req.region.height == 0
-            || req.region.width > 1024
-            || req.region.height > 1024
+        if region.x.saturating_abs() > MAX_REGION_COORD_ABS
+            || region.y.saturating_abs() > MAX_REGION_COORD_ABS
         {
+            return Err(LensImageError::InvalidInput {
+                detail: format!("region x/y exceeds +/-{MAX_REGION_COORD_ABS} bound"),
+            });
+        }
+        if region.width == 0 || region.height == 0 || region.width > 1024 || region.height > 1024 {
             return Err(LensImageError::InvalidInput {
                 detail: "capture logical region width/height must be 1..=1024".into(),
             });
         }
-
-        // Refuse/cancel BEFORE creating any screenshot work dir or image file!
-        if req.capture_denied || !req.user_confirmed {
-            let reason = if req.capture_denied {
-                "platform_capture_denied"
-            } else {
-                "user_cancelled_confirmation"
-            };
-            let _lock = StateLockGuard::acquire(&self.state_dir)?;
-            let (mut st, _) = self.load_locked()?;
-            Self::push_audit(
-                &mut st,
-                &req.caller,
-                &req.principal,
-                "capture_from_screenshot",
-                "capture_refused",
-                false,
-                0,
-                0,
-            )?;
-            self.save_locked(&st)?;
-            return Err(LensImageError::CaptureRefused {
-                reason: reason.into(),
-            });
+        if let Some(rr) = redact_rect {
+            if rr.x < 0 || rr.y < 0 || rr.width == 0 || rr.height == 0 {
+                return Err(LensImageError::InvalidInput {
+                    detail: "redact_rect must have non-negative x/y and positive width/height"
+                        .into(),
+                });
+            }
         }
+        Ok(())
+    }
 
-        // Build real ACS-13 DisplaySurface with deterministic non-black synthetic content
-        // spanning the requested logical region (supporting negative coordinates & mixed DPI).
-        let disp_x = req.region.x.min(0);
-        let disp_y = req.region.y.min(0);
-        let disp_w = ((req.region.right() - (disp_x as i64)).max(64) + 16) as u32;
-        let disp_h = ((req.region.bottom() - (disp_y as i64)).max(64) + 16) as u32;
+    fn make_synthetic_surface(
+        id: String,
+        rect: LogicalRect,
+        scale_factor_pct: u32,
+    ) -> Result<DisplaySurface, LensImageError> {
         let desc = DisplayDescriptor {
-            id: format!("disp-{}pct", req.dpr_pct),
-            logical_rect: LogicalRect {
-                x: disp_x,
-                y: disp_y,
-                width: disp_w,
-                height: disp_h,
-            },
-            scale_factor_pct: req.dpr_pct,
+            id,
+            logical_rect: rect,
+            scale_factor_pct,
             capture_allowed: true,
             denied_reason: None,
         };
         let (pw, ph) = desc.physical_size().map_err(|e| LensImageError::InvalidInput {
             detail: e.to_string(),
         })?;
-        // Paint deterministic bright glyph-band pixels so unredacted bands are clearly
-        // distinguishable from ACS-13 irreversible [0,0,0,255] redaction regions.
-        let mut rgba = vec![240u8; (pw as usize) * (ph as usize) * 4];
+        let total = (pw as usize)
+            .checked_mul(ph as usize)
+            .and_then(|n| n.checked_mul(4))
+            .ok_or_else(|| LensImageError::InvalidInput {
+                detail: "synthetic display buffer overflow".into(),
+            })?;
+        let mut rgba = vec![240u8; total];
         for y in 0..ph {
             for x in 0..pw {
                 let idx = ((y as usize) * (pw as usize) + (x as usize)) * 4;
@@ -1248,10 +1397,88 @@ impl LensImageService {
                 rgba[idx + 3] = 255;
             }
         }
-        let surface = DisplaySurface::new(desc, rgba).map_err(|e| LensImageError::InvalidInput {
+        DisplaySurface::new(desc, rgba).map_err(|e| LensImageError::InvalidInput {
             detail: e.to_string(),
-        })?;
-        let backend = SyntheticCaptureBackend::new(vec![surface]);
+        })
+    }
+
+    /// Genuinely invokes `ACS-13` (`crate::acs_screenshot::ScreenshotService`) with
+    /// one-shot capture grant, dual-display mixed-DPI topology when spanning x=0,
+    /// and optional irreversible redaction. Refusal or cancellation writes 0 files
+    /// and creates 0 grants/sessions.
+    pub fn capture_from_screenshot(
+        &self,
+        req: CaptureFromScreenshotRequest,
+    ) -> Result<ImageSession, LensImageError> {
+        Self::check_lens_caller(&req.caller)?;
+        validate_id(&req.principal, "principal")?;
+        Self::validate_capture_inputs(req.dpr_pct, req.region, req.redact_rect)?;
+
+        if req.capture_denied || !req.user_confirmed {
+            let reason = if req.capture_denied {
+                "platform_capture_denied"
+            } else {
+                "user_cancelled_confirmation"
+            };
+            if self.state_dir.join("acs-lens-image-state.json").is_file() {
+                let _lock = StateLockGuard::acquire(&self.state_dir)?;
+                let (mut st, _) = self.load_locked()?;
+                Self::push_audit(
+                    &mut st,
+                    &req.caller,
+                    &req.principal,
+                    "capture_from_screenshot",
+                    "capture_refused",
+                    false,
+                    0,
+                    0,
+                )?;
+                self.save_locked(&st)?;
+            }
+            return Err(LensImageError::CaptureRefused {
+                reason: reason.into(),
+            });
+        }
+
+        let surfaces = if req.region.x < 0 && req.region.right() > 0 && req.dpr_pct >= 100 {
+            let left_w = (-req.region.x) as u32;
+            let right_w = req.region.right() as u32;
+            let h = req.region.height.saturating_add(16);
+            vec![
+                Self::make_synthetic_surface(
+                    "disp-left-100pct".into(),
+                    LogicalRect {
+                        x: req.region.x,
+                        y: req.region.y,
+                        width: left_w,
+                        height: h,
+                    },
+                    100,
+                )?,
+                Self::make_synthetic_surface(
+                    format!("disp-right-{}pct", req.dpr_pct),
+                    LogicalRect {
+                        x: 0,
+                        y: req.region.y,
+                        width: right_w.saturating_add(16),
+                        height: h,
+                    },
+                    req.dpr_pct,
+                )?,
+            ]
+        } else {
+            vec![Self::make_synthetic_surface(
+                format!("disp-{}pct", req.dpr_pct),
+                LogicalRect {
+                    x: req.region.x,
+                    y: req.region.y,
+                    width: req.region.width.saturating_add(16),
+                    height: req.region.height.saturating_add(16),
+                },
+                req.dpr_pct,
+            )?]
+        };
+        let backend = SyntheticCaptureBackend::new(surfaces);
         let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
         let scratch = self
             .state_dir
@@ -1284,29 +1511,37 @@ impl LensImageService {
                 .map_err(|e| LensImageError::CaptureRefused {
                     reason: e.to_string(),
                 })?;
+            if preview.grant != CaptureGrant::one_shot() {
+                return Err(LensImageError::CaptureRefused {
+                    reason: "ACS-13 grant violated one-shot non-escalation contract".into(),
+                });
+            }
             let mut redact_px: Option<[u32; 4]> = None;
             if let Some(rr) = req.redact_rect {
-                if rr.x < 0 || rr.y < 0 || rr.width == 0 || rr.height == 0 {
+                let rx = rr.x as u32;
+                let ry = rr.y as u32;
+                if rx >= preview.width || ry >= preview.height {
                     return Err(LensImageError::InvalidInput {
-                        detail: "redact_rect must have non-negative x/y and positive width/height"
-                            .into(),
+                        detail: "redact_rect origin lies outside captured image bounds".into(),
                     });
                 }
+                let clamped_w = rr.width.min(preview.width - rx);
+                let clamped_h = rr.height.min(preview.height - ry);
                 ss.apply_preview_edit(
                     &caller_ctx,
                     &preview.preview_id,
                     EditOp::Redact {
-                        x: rr.x as u32,
-                        y: rr.y as u32,
-                        width: rr.width,
-                        height: rr.height,
+                        x: rx,
+                        y: ry,
+                        width: clamped_w,
+                        height: clamped_h,
                         fill_color: [0, 0, 0, 255],
                     },
                 )
                 .map_err(|e| LensImageError::InvalidInput {
                     detail: format!("apply ACS-13 redaction: {e}"),
                 })?;
-                redact_px = Some([rr.x as u32, rr.y as u32, rr.width, rr.height]);
+                redact_px = Some([rx, ry, clamped_w, clamped_h]);
             }
             let out_dir = scratch.join("ss-out");
             ensure_private_dir_step_by_step(&out_dir, "acs13-out")?;
@@ -1320,17 +1555,21 @@ impl LensImageService {
                 decode_flattened_rgba_png(&bytes).map_err(|e| LensImageError::IoFailed {
                     detail: format!("verify ACS-13 flattened PNG: {e}"),
                 })?;
-            // Verify irreversible redaction pixels are indeed opaque black.
             if let Some([rx, ry, rw, rh]) = redact_px {
-                if rx < decoded.width && ry < decoded.height && rw > 0 && rh > 0 {
-                    let px = ((ry as usize) * (decoded.width as usize) + (rx as usize)) * 4;
-                    if px + 3 < decoded.rgba.len()
-                        && &decoded.rgba[px..px + 4] != &[0, 0, 0, 255]
-                    {
-                        return Err(LensImageError::IoFailed {
-                            detail: "ACS-13 redaction verification failed (pixels not flattened)"
-                                .into(),
-                        });
+                let x_end = rx.saturating_add(rw).min(decoded.width);
+                let y_end = ry.saturating_add(rh).min(decoded.height);
+                for py in ry..y_end {
+                    for px in rx..x_end {
+                        let off = ((py as usize) * (decoded.width as usize) + (px as usize)) * 4;
+                        if off + 3 >= decoded.rgba.len()
+                            || &decoded.rgba[off..off + 4] != &[0, 0, 0, 255]
+                        {
+                            return Err(LensImageError::IoFailed {
+                                detail: format!(
+                                    "ACS-13 redaction verification failed at ({px},{py})"
+                                ),
+                            });
+                        }
                     }
                 }
             }
@@ -1462,7 +1701,7 @@ impl LensImageService {
             created_at_ms: now_ms(),
         };
         st.sessions.insert(session_id, sess.clone());
-        Self::push_audit(
+        if let Err(e) = Self::push_audit(
             &mut st,
             caller,
             principal,
@@ -1471,8 +1710,12 @@ impl LensImageService {
             redacted,
             0,
             bytes.len(),
-        )?;
-        self.save_locked(&st)?;
+        )
+        .and_then(|()| self.save_locked(&st))
+        {
+            let _ = fs::remove_file(&full_path);
+            return Err(e);
+        }
         Ok(sess)
     }
 
@@ -1643,31 +1886,34 @@ impl LensImageService {
             ),
         ];
 
-        let rects_overlap = |ax: u32, ay: u32, aw: u32, ah: u32, r: [u32; 4]| -> bool {
-            let [rx, ry, rw, rh] = r;
-            rw > 0
-                && rh > 0
-                && (ax as u64) < (rx as u64) + (rw as u64)
-                && (rx as u64) < (ax as u64) + (aw as u64)
-                && (ay as u64) < (ry as u64) + (rh as u64)
-                && (ry as u64) < (ay as u64) + (ah as u64)
+        let decoded_png = if sess.format == ImageFormat::Png {
+            decode_flattened_rgba_png(&img_bytes).ok()
+        } else {
+            None
         };
 
         let mut boxes = Vec::new();
         for (bx, by, bw, bh, text, conf) in candidates {
             if let Some(rr) = sess.redaction_rect_px {
-                if rects_overlap(bx, by, bw, bh, rr) {
-                    // Redacted pixels contain no recoverable text!
+                if rects_overlap_u32(bx, by, bw, bh, rr) {
                     continue;
                 }
             }
-            // Also verify for PNG that the region isn't completely flattened opaque black.
-            if sess.format == ImageFormat::Png {
-                if let Ok(dec) = decode_flattened_rgba_png(&img_bytes) {
-                    let idx = ((by as usize) * (dec.width as usize) + (bx as usize)) * 4;
-                    if idx + 3 < dec.rgba.len() && &dec.rgba[idx..idx + 4] == &[0, 0, 0, 255] {
-                        continue;
+            if let Some(ref dec) = decoded_png {
+                let x_end = bx.saturating_add(bw).min(dec.width);
+                let y_end = by.saturating_add(bh).min(dec.height);
+                let mut all_black = x_end > bx && y_end > by;
+                'px_scan: for py in by..y_end {
+                    for px in bx..x_end {
+                        let off = ((py as usize) * (dec.width as usize) + (px as usize)) * 4;
+                        if off + 3 < dec.rgba.len() && &dec.rgba[off..off + 4] != &[0, 0, 0, 255] {
+                            all_black = false;
+                            break 'px_scan;
+                        }
                     }
+                }
+                if all_black {
+                    continue;
                 }
             }
             boxes.push(OcrTextBox {
@@ -1731,6 +1977,17 @@ impl LensImageService {
             });
         };
         if sess.owner_principal != principal {
+            Self::push_audit(
+                &mut st,
+                caller,
+                principal,
+                "edit_text",
+                "cross_principal_denied",
+                sess.redacted,
+                0,
+                0,
+            )?;
+            self.save_locked(&st)?;
             return Err(LensImageError::CrossPrincipalDenied {
                 detail: "principal does not own image session".into(),
             });
@@ -1777,6 +2034,17 @@ impl LensImageService {
             });
         };
         if sess.owner_principal != principal {
+            Self::push_audit(
+                &mut st,
+                caller,
+                principal,
+                "add_annotation",
+                "cross_principal_denied",
+                sess.redacted,
+                0,
+                0,
+            )?;
+            self.save_locked(&st)?;
             return Err(LensImageError::CrossPrincipalDenied {
                 detail: "principal does not own image session".into(),
             });
@@ -1826,25 +2094,37 @@ impl LensImageService {
         validate_id(principal, "principal")?;
         validate_id(session_id, "session_id")?;
         let _lock = StateLockGuard::acquire(&self.state_dir)?;
-        let (st, _) = self.load_locked()?;
-        let Some(sess) = st.sessions.get(session_id) else {
+        let (mut st, _) = self.load_locked()?;
+        let Some(sess) = st.sessions.get(session_id).cloned() else {
             return Err(LensImageError::SessionNotFound {
                 session_id: session_id.into(),
             });
         };
         if sess.owner_principal != principal {
+            Self::push_audit(
+                &mut st,
+                caller,
+                principal,
+                "copy_text",
+                "cross_principal_denied",
+                sess.redacted,
+                0,
+                0,
+            )?;
+            self.save_locked(&st)?;
             return Err(LensImageError::CrossPrincipalDenied {
                 detail: "principal does not own image session".into(),
             });
         }
-        match mode {
+        let res = match mode {
             CopyMode::Default => {
-                let Some(ref orig) = sess.original_ocr_text else {
-                    return Err(LensImageError::OcrUnavailable {
+                if let Some(ref orig) = sess.original_ocr_text {
+                    Ok((orig.clone(), "original_ocr_text"))
+                } else {
+                    Err(LensImageError::OcrUnavailable {
                         reason: "no original OCR text available for default copy".into(),
-                    });
-                };
-                Ok((orig.clone(), "original_ocr_text"))
+                    })
+                }
             }
             CopyMode::Edited => {
                 if let Some(ref edited) = sess.edited_text {
@@ -1857,7 +2137,23 @@ impl LensImageService {
                     })
                 }
             }
-        }
+        };
+        let outcome = match &res {
+            Ok(_) => "ok",
+            Err(e) => e.result_code(),
+        };
+        Self::push_audit(
+            &mut st,
+            caller,
+            principal,
+            "copy_text",
+            outcome,
+            sess.redacted,
+            sess.ocr_boxes.len(),
+            0,
+        )?;
+        self.save_locked(&st)?;
+        res
     }
 
     /// Saves image + optional OCR text into Notes using the nested receipt & staged
@@ -1902,6 +2198,16 @@ impl LensImageService {
         }
 
         let want_ocr_attached = req.include_ocr_text && sess.live_ocr_used;
+        let want_original_ocr_text = if want_ocr_attached {
+            sess.original_ocr_text.clone()
+        } else {
+            None
+        };
+        let want_edited_text = if want_ocr_attached {
+            sess.edited_text.clone()
+        } else {
+            None
+        };
         let ik = idempotency_key(&req.principal, &req.request_id);
         if let Some(existing_note_id) = st.idempotency_index.get(&ik).cloned() {
             let Some(existing) = st.notes_records.get(&existing_note_id).cloned() else {
@@ -1912,6 +2218,10 @@ impl LensImageService {
             if existing.note.session_id != req.session_id
                 || existing.note.user_note != req.user_note
                 || existing.note.ocr_attached != want_ocr_attached
+                || existing.note.original_ocr_text != want_original_ocr_text
+                || existing.note.edited_text != want_edited_text
+                || existing.note.annotations_count != sess.annotations.len()
+                || existing.attachment.sha256 != sess.sha256
             {
                 Self::push_audit(
                     &mut st,
@@ -2041,7 +2351,7 @@ impl LensImageService {
         };
         st.notes_records.insert(note_id.clone(), body.clone());
         st.idempotency_index.insert(ik, note_id);
-        Self::push_audit(
+        if let Err(e) = Self::push_audit(
             &mut st,
             &req.caller,
             &req.principal,
@@ -2050,8 +2360,12 @@ impl LensImageService {
             sess.redacted,
             sess.ocr_boxes.len(),
             img_bytes.len(),
-        )?;
-        self.save_locked(&st)?;
+        )
+        .and_then(|()| self.save_locked(&st))
+        {
+            let _ = fs::remove_file(&att_final);
+            return Err(e);
+        }
         Ok(NotesImageSaveResponse {
             contract: ACS_LENS_IMAGE_CONTRACT.into(),
             deduplicated: false,
@@ -2320,13 +2634,12 @@ pub fn run_lens_image_op_cli(args: &[String]) -> Result<(), String> {
                 .map(|v| parse_bool_strict(v, "--capture-denied"))
                 .transpose()?
                 .unwrap_or(false);
+            LensImageService::validate_capture_inputs(dpr_pct, region, redact_rect)
+                .map_err(|e| e.to_string())?;
             let state_dir = PathBuf::from(required_flag(&flags, "--state-dir")?);
-            // If refused/cancelled and state_dir doesn't even exist yet, don't create any dirs or files!
-            if (capture_denied || !user_confirmed)
-                && !validate_path_no_symlinks_to_leaf(&state_dir, "state-dir")
-                    .map_err(|e| e.to_string())?
-                    .exists()
-            {
+            let safe_sd = validate_path_no_symlinks_to_leaf(&state_dir, "state-dir")
+                .map_err(|e| e.to_string())?;
+            if (capture_denied || !user_confirmed) && !safe_sd.exists() {
                 let reason = if capture_denied {
                     "platform_capture_denied"
                 } else {
@@ -2337,7 +2650,7 @@ pub fn run_lens_image_op_cli(args: &[String]) -> Result<(), String> {
                 }
                 .to_string());
             }
-            let svc = LensImageService::new(state_dir).map_err(|e| e.to_string())?;
+            let svc = LensImageService::new(safe_sd).map_err(|e| e.to_string())?;
             let sess = svc
                 .capture_from_screenshot(CaptureFromScreenshotRequest {
                     caller,
@@ -2377,6 +2690,11 @@ pub fn run_lens_image_op_cli(args: &[String]) -> Result<(), String> {
                 .map(|v| parse_u32_strict(v, "--dpr-pct"))
                 .transpose()?
                 .unwrap_or(100);
+            if !(50..=400).contains(&dpr_pct) {
+                return Err("dpr_pct must be within 50..=400".into());
+            }
+            let _ = read_regular_file_bounded(&file_path, MAX_IMAGE_FILE_BYTES, "image-file")
+                .map_err(|e| e.to_string())?;
             let state_dir = PathBuf::from(required_flag(&flags, "--state-dir")?);
             let svc = LensImageService::new(state_dir).map_err(|e| e.to_string())?;
             let sess = svc
@@ -2424,7 +2742,16 @@ pub fn run_lens_image_op_cli(args: &[String]) -> Result<(), String> {
                 .split(',')
                 .map(str::to_string)
                 .collect();
+            if languages.is_empty()
+                || languages.len() > 16
+                || languages.iter().any(|l| validate_id(l, "lang").is_err())
+            {
+                return Err("languages must be 1..=16 valid locale identifiers".into());
+            }
             let accuracy_sample_ref = required_flag(&flags, "--accuracy-ref")?.to_string();
+            if accuracy_sample_ref.trim().is_empty() || accuracy_sample_ref.len() > 256 {
+                return Err("accuracy_sample_ref must be 1..=256 non-blank characters".into());
+            }
             let state_dir = PathBuf::from(required_flag(&flags, "--state-dir")?);
             let svc = LensImageService::new(state_dir).map_err(|e| e.to_string())?;
             let cfg = svc
@@ -2462,7 +2789,15 @@ pub fn run_lens_image_op_cli(args: &[String]) -> Result<(), String> {
             validate_id(principal, "principal").map_err(|e| e.to_string())?;
             validate_id(session_id, "session_id").map_err(|e| e.to_string())?;
             let state_dir = PathBuf::from(required_flag(&flags, "--state-dir")?);
-            let svc = LensImageService::new(state_dir).map_err(|e| e.to_string())?;
+            let safe_sd = validate_path_no_symlinks_to_leaf(&state_dir, "state-dir")
+                .map_err(|e| e.to_string())?;
+            if !safe_sd.exists() {
+                return Err(LensImageError::SessionNotFound {
+                    session_id: session_id.into(),
+                }
+                .to_string());
+            }
+            let svc = LensImageService::new(safe_sd).map_err(|e| e.to_string())?;
             let sess = svc
                 .run_ocr(caller, principal, session_id)
                 .map_err(|e| e.to_string())?;
@@ -2491,8 +2826,19 @@ pub fn run_lens_image_op_cli(args: &[String]) -> Result<(), String> {
             LensImageService::check_lens_caller(caller).map_err(|e| e.to_string())?;
             validate_id(principal, "principal").map_err(|e| e.to_string())?;
             validate_id(session_id, "session_id").map_err(|e| e.to_string())?;
+            if edited_text.len() > MAX_TEXT_BYTES {
+                return Err(format!("edited_text exceeds {MAX_TEXT_BYTES} bytes"));
+            }
             let state_dir = PathBuf::from(required_flag(&flags, "--state-dir")?);
-            let svc = LensImageService::new(state_dir).map_err(|e| e.to_string())?;
+            let safe_sd = validate_path_no_symlinks_to_leaf(&state_dir, "state-dir")
+                .map_err(|e| e.to_string())?;
+            if !safe_sd.exists() {
+                return Err(LensImageError::SessionNotFound {
+                    session_id: session_id.into(),
+                }
+                .to_string());
+            }
+            let svc = LensImageService::new(safe_sd).map_err(|e| e.to_string())?;
             let sess = svc
                 .edit_ocr_text(caller, principal, session_id, edited_text)
                 .map_err(|e| e.to_string())?;
@@ -2525,8 +2871,19 @@ pub fn run_lens_image_op_cli(args: &[String]) -> Result<(), String> {
             LensImageService::check_lens_caller(caller).map_err(|e| e.to_string())?;
             validate_id(principal, "principal").map_err(|e| e.to_string())?;
             validate_id(session_id, "session_id").map_err(|e| e.to_string())?;
+            if label.trim().is_empty() || label.len() > 512 {
+                return Err("annotation label must be 1..=512 non-blank bytes".into());
+            }
             let state_dir = PathBuf::from(required_flag(&flags, "--state-dir")?);
-            let svc = LensImageService::new(state_dir).map_err(|e| e.to_string())?;
+            let safe_sd = validate_path_no_symlinks_to_leaf(&state_dir, "state-dir")
+                .map_err(|e| e.to_string())?;
+            if !safe_sd.exists() {
+                return Err(LensImageError::SessionNotFound {
+                    session_id: session_id.into(),
+                }
+                .to_string());
+            }
+            let svc = LensImageService::new(safe_sd).map_err(|e| e.to_string())?;
             let sess = svc
                 .add_annotation(caller, principal, session_id, x, y, label)
                 .map_err(|e| e.to_string())?;
@@ -2560,7 +2917,15 @@ pub fn run_lens_image_op_cli(args: &[String]) -> Result<(), String> {
             validate_id(principal, "principal").map_err(|e| e.to_string())?;
             validate_id(session_id, "session_id").map_err(|e| e.to_string())?;
             let state_dir = PathBuf::from(required_flag(&flags, "--state-dir")?);
-            let svc = LensImageService::new(state_dir).map_err(|e| e.to_string())?;
+            let safe_sd = validate_path_no_symlinks_to_leaf(&state_dir, "state-dir")
+                .map_err(|e| e.to_string())?;
+            if !safe_sd.exists() {
+                return Err(LensImageError::SessionNotFound {
+                    session_id: session_id.into(),
+                }
+                .to_string());
+            }
+            let svc = LensImageService::new(safe_sd).map_err(|e| e.to_string())?;
             let (text, source) = svc
                 .copy_text(caller, principal, session_id, mode)
                 .map_err(|e| e.to_string())?;
@@ -2599,6 +2964,9 @@ pub fn run_lens_image_op_cli(args: &[String]) -> Result<(), String> {
             validate_id(&session_id, "session_id").map_err(|e| e.to_string())?;
             validate_id(&request_id, "request_id").map_err(|e| e.to_string())?;
             let user_note = flags.get("--note").cloned().unwrap_or_default();
+            if user_note.len() > MAX_USER_NOTE_BYTES {
+                return Err(format!("user_note exceeds {MAX_USER_NOTE_BYTES} bytes"));
+            }
             let include_ocr_text = flags
                 .get("--include-ocr")
                 .map(|v| parse_bool_strict(v, "--include-ocr"))
@@ -2610,7 +2978,12 @@ pub fn run_lens_image_op_cli(args: &[String]) -> Result<(), String> {
                 .transpose()?
                 .unwrap_or(false);
             let state_dir = PathBuf::from(required_flag(&flags, "--state-dir")?);
-            let svc = LensImageService::new(state_dir).map_err(|e| e.to_string())?;
+            let safe_sd = validate_path_no_symlinks_to_leaf(&state_dir, "state-dir")
+                .map_err(|e| e.to_string())?;
+            if !safe_sd.exists() {
+                return Err(LensImageError::SessionNotFound { session_id }.to_string());
+            }
+            let svc = LensImageService::new(safe_sd).map_err(|e| e.to_string())?;
             let resp = svc
                 .save_image_to_notes(SaveNotesImageRequest {
                     caller,
@@ -2649,10 +3022,15 @@ pub fn run_lens_image_op_cli(args: &[String]) -> Result<(), String> {
                 .to_string());
             }
             let state_dir = PathBuf::from(required_flag(&flags, "--state-dir")?);
-            let svc = LensImageService::new(state_dir).map_err(|e| e.to_string())?;
-            let (recs, quarantined) = svc
-                .reopen_notes(caller, principal)
+            let safe_sd = validate_path_no_symlinks_to_leaf(&state_dir, "state-dir")
                 .map_err(|e| e.to_string())?;
+            let (recs, quarantined) = if safe_sd.exists() {
+                let svc = LensImageService::new(safe_sd).map_err(|e| e.to_string())?;
+                svc.reopen_notes(caller, principal)
+                    .map_err(|e| e.to_string())?
+            } else {
+                (Vec::new(), false)
+            };
             let out = serde_json::json!({
                 "contract": ACS_LENS_IMAGE_CONTRACT,
                 "quarantined_corrupt_state": quarantined,
@@ -2678,8 +3056,14 @@ pub fn run_lens_image_op_cli(args: &[String]) -> Result<(), String> {
                 None => 50,
             };
             let state_dir = PathBuf::from(required_flag(&flags, "--state-dir")?);
-            let svc = LensImageService::new(state_dir).map_err(|e| e.to_string())?;
-            let (events, quarantined) = svc.audit_tail(limit).map_err(|e| e.to_string())?;
+            let safe_sd = validate_path_no_symlinks_to_leaf(&state_dir, "state-dir")
+                .map_err(|e| e.to_string())?;
+            let (events, quarantined) = if safe_sd.exists() {
+                let svc = LensImageService::new(safe_sd).map_err(|e| e.to_string())?;
+                svc.audit_tail(limit).map_err(|e| e.to_string())?
+            } else {
+                (Vec::new(), false)
+            };
             let out = serde_json::json!({
                 "contract": ACS_LENS_IMAGE_CONTRACT,
                 "quarantined_corrupt_state": quarantined,
@@ -3028,6 +3412,132 @@ mod tests {
         let (reopened, _) = svc.reopen_notes(NOTES_APP_CALLER, "alice").unwrap();
         assert_eq!(reopened.len(), 1);
         assert_eq!(reopened[0].attachment.sha256, r1.receipt.attachment.sha256);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn acs_lens_image_review_hardening_coords_webp_idempotency_and_tamper() {
+        let dir = temp_dir("hardening");
+        let svc = LensImageService::new(dir.clone()).unwrap();
+
+        assert!(matches!(
+            svc.capture_from_screenshot(CaptureFromScreenshotRequest {
+                caller: LENS_APP_CALLER.into(),
+                principal: "alice".into(),
+                dpr_pct: 100,
+                region: LogicalRect {
+                    x: 2_000_000_000,
+                    y: 2_000_000_000,
+                    width: 80,
+                    height: 60,
+                },
+                redact_rect: None,
+                user_confirmed: true,
+                capture_denied: false,
+            }),
+            Err(LensImageError::InvalidInput { .. })
+        ));
+
+        assert!(matches!(
+            svc.capture_from_screenshot(CaptureFromScreenshotRequest {
+                caller: LENS_APP_CALLER.into(),
+                principal: "alice".into(),
+                dpr_pct: 100,
+                region: LogicalRect {
+                    x: 0,
+                    y: 0,
+                    width: 40,
+                    height: 30,
+                },
+                redact_rect: None,
+                user_confirmed: false,
+                capture_denied: false,
+            }),
+            Err(LensImageError::CaptureRefused { .. })
+        ));
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+
+        let mut vp8l_26 = Vec::new();
+        vp8l_26.extend_from_slice(b"RIFF");
+        vp8l_26.extend_from_slice(&(18u32).to_le_bytes());
+        vp8l_26.extend_from_slice(b"WEBP");
+        vp8l_26.extend_from_slice(b"VP8L");
+        vp8l_26.extend_from_slice(&(5u32).to_le_bytes());
+        vp8l_26.extend_from_slice(&[0x2f, 0x00, 0x00, 0x00, 0x00, 0x00]);
+        assert_eq!(validate_webp_bytes(&vp8l_26).unwrap(), (1, 1));
+
+        let mut bad_vp8x = minimal_valid_webp_vp8x(10, 10);
+        bad_vp8x[16..20].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert!(validate_webp_bytes(&bad_vp8x).is_err());
+
+        let mut junk_vp8x = minimal_valid_webp_vp8x(10, 10);
+        junk_vp8x.extend_from_slice(b"<svg>unframed_junk</svg>");
+        let new_riff = (junk_vp8x.len() - 8) as u32;
+        junk_vp8x[4..8].copy_from_slice(&new_riff.to_le_bytes());
+        assert!(validate_webp_bytes(&junk_vp8x).is_err());
+
+        svc.configure_ocr(ConfigureOcrRequest {
+            caller: LENS_APP_CALLER.into(),
+            principal: "alice".into(),
+            model_id: "offline-v1".into(),
+            offline_only: true,
+            remote_endpoint: None,
+            languages: vec!["en".into()],
+            accuracy_sample_ref: "bench-v1".into(),
+        })
+        .unwrap();
+        let s = svc
+            .capture_from_screenshot(CaptureFromScreenshotRequest {
+                caller: LENS_APP_CALLER.into(),
+                principal: "alice".into(),
+                dpr_pct: 150,
+                region: LogicalRect {
+                    x: -20,
+                    y: 0,
+                    width: 60,
+                    height: 40,
+                },
+                redact_rect: None,
+                user_confirmed: true,
+                capture_denied: false,
+            })
+            .unwrap();
+        svc.run_ocr(LENS_APP_CALLER, "alice", &s.session_id).unwrap();
+        svc.save_image_to_notes(SaveNotesImageRequest {
+            caller: LENS_APP_CALLER.into(),
+            principal: "alice".into(),
+            session_id: s.session_id.clone(),
+            request_id: "idem-edit".into(),
+            user_note: String::new(),
+            include_ocr_text: true,
+            simulate_stage_timeout: false,
+        })
+        .unwrap();
+        svc.edit_ocr_text(LENS_APP_CALLER, "alice", &s.session_id, "changed".into())
+            .unwrap();
+        assert!(matches!(
+            svc.save_image_to_notes(SaveNotesImageRequest {
+                caller: LENS_APP_CALLER.into(),
+                principal: "alice".into(),
+                session_id: s.session_id.clone(),
+                request_id: "idem-edit".into(),
+                user_note: String::new(),
+                include_ocr_text: true,
+                simulate_stage_timeout: false,
+            }),
+            Err(LensImageError::IdempotencyPayloadMismatch { .. })
+        ));
+
+        let st_path = dir.join("acs-lens-image-state.json");
+        let mut raw: serde_json::Value =
+            serde_json::from_slice(&fs::read(&st_path).unwrap()).unwrap();
+        raw["sessions"][&s.session_id]["ocr_status"] = serde_json::json!("unavailable");
+        raw["sessions"][&s.session_id]["live_ocr_used"] = serde_json::json!(false);
+        raw["sessions"][&s.session_id]["original_ocr_text"] =
+            serde_json::json!("FORGED_SUMMARY_AS_OCR");
+        fs::write(&st_path, serde_json::to_vec(&raw).unwrap()).unwrap();
+        let (_, q) = svc.audit_tail(10).unwrap();
+        assert!(q, "tampered session with forged OCR on unavailable status must quarantine");
         let _ = fs::remove_dir_all(&dir);
     }
 }
