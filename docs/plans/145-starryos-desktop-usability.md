@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 1
+current_step: 5
 total_steps: 9
 ---
 
@@ -80,16 +80,22 @@ Windows、WSL Ubuntu-22.04、QEMU/KVM q35、x86_64 UEFI、VirtIO GPU、Alpine Op
 ## 8. 执行步骤
 
 - [x] T-01 work · 固定来源、制盘和隔离启动路径，验证拒绝错误输入。AC-01。
-- [ ] T-02 work · 接 T-01，验证 OpenRC 自启、非 root 会话、权限及失败回收。AC-01。
-- [ ] T-03 work · 接 T-01，接通 Launcher 与安装应用入口、资源、标题、输出。AC-02。
-- [ ] T-04 work · 接 T-02、03，实测独立与 RQ 窗口操作、应用退出、会话清理。AC-03。
-- [ ] T-05 work · 接 T-02、03，完成业务链及同盘二次冷启动，回读笔记和设置。AC-04。
+- [x] T-02 work · 接 T-01，验证 OpenRC 自启、非 root 会话、权限及失败回收。AC-01。
+- [x] T-03 work · 接 T-01，接通 Launcher 与安装应用入口、资源、标题、输出。AC-02。
+- [x] T-04 work · 接 T-02、03，实测独立与 RQ 窗口操作、应用退出、会话清理。AC-03。
+- [x] T-05 work · 接 T-02、03，完成业务链及同盘二次冷启动，回读笔记和设置。AC-04。
 - [ ] T-06 work · 接 T-01～05，以正式装配重建并复验，核对清单及未登记补件。AC-05。
 - [ ] T-07 work · 接 T-06，汇总复跑说明、实测报告、债务及路线影响。AC-01～05。
 - [ ] T-08 review · 接 T-07，独立终审并逐项判定。AC-01～05。
 - [ ] T-09 merge · 接 T-08 通过与交付授权，核对闸门、合入、归档及清理。AC-01～05。
 
 ## 9. 复审记录
+
+- 2026-12-28 · `stage: work` · PLAN-145 r1 · **5/9** · `outcome: blocked` · `next: T-06`。实施树 `D:/autostack/.wt/os-145/auto-os`，分支 `plan-145-dev`，实施基面 `d3f273fa464fcd2422a2b7eb74f712c12ff1adc1`，当前 `50fb7689400f661fdc09ea11988dd2bcbb2b66a6`。实测、复跑和台账见实施树的 `docs/reports/plan-145.md`、`experiments/starryos/usability/README.md`、`docs/plans/DEBTS.md#starryos-usability-145`。尚未合入或推送本计划。
+- **T-02～03 / AC-01～02**　d2 r3 同盘回读成功，83.067 秒。d3 采用修复版用户脚本 `83292c61` 和 宿主 `b9a4ee5f`，制盘 36.388 秒，底盘摘要 `65a1c0a1227945d048b24a9bc19e3f0dd1eaa8c3c90e6b806e790ba8eb38d261`。开发构建依赖来自 PLAN-144 的私有离线导出，源清单 `cdb74928`。增量构建 25.642 秒、测试制备 3.222 秒。脚本拒绝错误权限和重复启动。Weston 保持设备权限，UID 1000 运行桌面、业务与服务。启动器 267/269 依次执行 286/288、380/381、418/420，校验器 PID 与适配层 exec 一致，分别显示备忘录、文件管理器、终端。六快捷方式均可见，Counter 及设置改排第二列。原始安装菜单和包不变。
+- **T-04～05 / AC-03～04**　手动来宾 r4 全程 332.743 秒，r5 为 91.679 秒。r4 的独立窗与 RQ 窗都验证聚焦、切换、移动、拖放缩放、最小化、恢复、最大化与关闭。Notes 关闭后 Explorer 刷新并筛到 proof.txt。自动进入真实 PTY 的用户会话，设置页点击 bottom 再 top 后 API 和文件一致。r5 先查摘要与服务，再双击读到 starry145b、secondboot。两轮笔记库、设置、终端文件均为 1000:1000、0600，摘要分别为 `626747d2`、`58ff5c56`、`e9828408`，重启前后一致。**只确认设置持久值**，重开 GUI 仍选底部，任务栏未上移。r4 活跃 RQHost 自然退出 0，末窗客户端 HostLost 另记。r5 空闲 RQHost 仅有一行监听记录，受控 TERM 143，命中 K03B_RQ_IDLE_STOP，两次 K03B_CLOSED 均 0。r4 首个合并点击未建笔记，以 persist.png 为准，r5 首次截图早于应用首帧，以 readnote.png 为准。
+- **定向复核**　制盘 `test_image.py` 4/4 最终 0.239 秒，监督 `test_guest.py` 6/6 外层 3.445 秒（duplicate 0.019、unsafe_runtime 0.014、session 0.674、rq_exit 0.430、idle 0.868、stuck 1.281）。QMP `test_input.py` 9/9 外层 0.559 秒，逐项 0.001～0.064 秒。宿主 8/8 共 0.035 秒，最长 0.016 秒，逐项见实施树 README-desktop.md。重启复核工具初版将保存前空库和保存后的摘要要求相同，r2 失败 0.353 秒。改为写入轮取最后一次、只读轮要求每次都一致，r2/3 和 r4/5 分别通过 0.061、0.555 秒。四个反例换盘、换库、错误回收、关闭失败均拒绝，各 0.058、0.016、0.012、0.012 秒。五轮的 99 帧和原始记录共 159 件已复制到本机登记目录，SHA256SUMS 复核含复制 1.671 秒。运行均已关闭。
+- **T-06 / AC-05 预检未满足**　现有 `scripts/check_d06_candidate.py` 只读验证冻结 r05 的 35 件、6 应用通过（旧脚本 WSL 跨盘 11.423 秒，Windows 原生 0.962 秒）。0.271 秒清单比对证实 d3 所用的额外宿主和六份会话菜单均未列入正式候选。前序 r1 的原发行工具缺内部 Shell 入口。需在 auto-os-distro 装配流程中生成包含桌面、菜单、资源和依赖的新候选，然后在干净目标验证 V-01、02～06，保留原 r05。当前授权范围内未修改来源仓或另立发行冻结版本。Windows 观察到其他仓测试和构建，仅做定向工作，未启动统一验收。T-06～09、独立复审及合入闸门均保留。
 
 - 2026-12-28 · `stage: work` · PLAN-145 r1 · **1/9** · T-01 通过。实施基面 `d3f273f`，提交 `825fcf3`、`b73703e`、`119eab8`。只读来源 PLAN-144 的 `~/os143/d2/session.img`，制盘后重算 23.032 秒，SHA-256 仍为 `2b797df9aeb354765bd9365b2f178e4c7d03885fe28aa5bf29f377f5c97f4ba4`。冻结 r05 的六份 pac、前端入口、主题及位图共 40 项，按 Git 对象导出 0.759 秒。隔离目录 Windows `D:/autostack/plan-artifacts/plan-145`、WSL Ubuntu-22.04 `~/os145`。V-01 `test_image.py` 4/4（摘要、输出重用、越界、清单 0.021732、0.005807、0.000204、0.005792 秒，外层 1.780 秒），宿主 5/5 含未知 id 和菜单篡改，合计 0.037541 秒。QMP 离线 `test_input.py` 9/9 共 0.211 秒，最大 0.140 秒，初版文件打开参数错误已修正。
 - T-02～05 进行中。d1/d2 制盘单调钟 32.703/30.045 秒。首次对照 r1 手动会话 127.794 秒，自动启动 UID 1000，拒绝重入，旧入口 11 图标。未开 RQ 窗的空闲宿主受控终止 143 触发 `K03B_CLOSED rc=1`。不抹除失败。d2 使用中间版用户脚本 `def94717`，原菜单及新宿主 `4678553f`，r2 手动会话 293.576 秒。六图标，Shell 220 → RQ Launcher 258/261 → Notes 331/333、Explorer 419/420。经桌面直接打开 AutoTerm 461/462，PTY 463。记录 `~/os145/r2/{serial.log,events.jsonl,actions.jsonl}`。设置 PUT 在真实 PTY 交互执行，桌面、RQHost、Weston 收回均 0，配置服务由监督进程 TERM 收回 143。已发现 Launcher 派生标题继承和末项图标遮挡，另盘验证。
