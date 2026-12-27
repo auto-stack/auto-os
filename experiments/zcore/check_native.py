@@ -40,7 +40,7 @@ def ordered(text, *tokens):
     require(positions == sorted(positions), f"event order near {tokens[0]!r}")
 
 
-def check_argv(text, run):
+def check_argv(text, run, input_device="virtio"):
     # The bundle can be copied. All original VM paths must still identify
     # exactly the same absolute run directory and its ESP.
     require(len(text.splitlines()) == 1, "multiple QEMU commands")
@@ -55,8 +55,13 @@ def check_argv(text, run):
     require(re.fullmatch(r"[1-9]\d*[MG]?", ram), "QEMU memory")
     graphics = []
     if "-vga" in argv:
-        graphics = ["-vga", "virtio", "-device", "virtio-keyboard-pci",
-                    "-device", "virtio-tablet-pci", "-qmp", f"unix:{out}/qmp,server=on,wait=off"]
+        require(input_device in {"virtio", "ps2"}, "unknown input device")
+        graphics = ["-vga", "virtio"]
+        if input_device == "virtio":
+            graphics.extend(["-device", "virtio-keyboard-pci", "-device", "virtio-tablet-pci"])
+        graphics.extend(["-qmp", f"unix:{out}/qmp,server=on,wait=off"])
+    else:
+        require(input_device != "ps2", "missing guest display")
     require(argv == [
         "qemu-system-x86_64", "-machine", "q35", *cpu, "-smp", "1", "-m", ram,
         "-no-reboot", "-display", "none", "-monitor", "none", "-nic", "none", *graphics,
@@ -68,10 +73,11 @@ def check_argv(text, run):
     return firmware
 
 
-def check_boot(root, cmd, kernel_sha, image_sha, efi_sha=RBOOT):
+def check_boot(root, cmd, kernel_sha, image_sha, efi_sha=RBOOT, *, log="info", input_device="virtio"):
+    require(log in {"info", "warn", "error"} and cmd.startswith(f"LOG={log}:"), "boot log level")
     require((root / "revision").read_bytes() == (REVISION + "\n").encode(), "revision")
     require((root / "qemu.rc").read_bytes() == b"0\n", "QEMU status")
-    firmware = check_argv((root / "qemu.argv").read_text(), root.name)
+    firmware = check_argv((root / "qemu.argv").read_text(), root.name, input_device)
     hashes = {}
     for row in (root / "boot.sha256").read_text().splitlines():
         sha, name = row.split("  ", 1)

@@ -40,8 +40,13 @@ cpu=(-cpu Haswell,+smap,-check,+fsgsbase)
 if [[ ${KVM:-0} == 1 ]]; then cpu=(-accel kvm -cpu host,migratable=no,+invtsc); fi
 display=()
 if [[ ${GRAPHIC:-off} == on ]]; then
-    display=(-vga virtio -device virtio-keyboard-pci -device virtio-tablet-pci
-             -qmp "unix:$out/qmp,server=on,wait=off")
+    display=(-vga virtio)
+    if [[ ${INPUT:-virtio} == virtio ]]; then
+        display+=(-device virtio-keyboard-pci -device virtio-tablet-pci)
+    else
+        [[ $INPUT == ps2 ]]
+    fi
+    display+=(-qmp "unix:$out/qmp,server=on,wait=off")
 fi
 argv=(qemu-system-x86_64 -machine q35 "${cpu[@]}" -smp 1 -m "${RAM:-1G}" -no-reboot
     -display none -monitor none -nic none "${display[@]}"
