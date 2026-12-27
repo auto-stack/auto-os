@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 0
+current_step: 1
 total_steps: 9
 ---
 
@@ -79,7 +79,7 @@ Windows、WSL Ubuntu-22.04、QEMU/KVM q35、x86_64 UEFI、VirtIO GPU、Alpine Op
 
 ## 8. 执行步骤
 
-- [ ] T-01 work · 固定来源、制盘和隔离启动路径，验证拒绝错误输入。AC-01。
+- [x] T-01 work · 固定来源、制盘和隔离启动路径，验证拒绝错误输入。AC-01。
 - [ ] T-02 work · 接 T-01，验证 OpenRC 自启、非 root 会话、权限及失败回收。AC-01。
 - [ ] T-03 work · 接 T-01，接通 Launcher 与安装应用入口、资源、标题、输出。AC-02。
 - [ ] T-04 work · 接 T-02、03，实测独立与 RQ 窗口操作、应用退出、会话清理。AC-03。
@@ -90,6 +90,9 @@ Windows、WSL Ubuntu-22.04、QEMU/KVM q35、x86_64 UEFI、VirtIO GPU、Alpine Op
 - [ ] T-09 merge · 接 T-08 通过与交付授权，核对闸门、合入、归档及清理。AC-01～05。
 
 ## 9. 复审记录
+
+- 2026-12-28 · `stage: work` · PLAN-145 r1 · **1/9** · T-01 通过。实施基面 `d3f273f`，提交 `825fcf3`、`b73703e`、`119eab8`。只读来源 PLAN-144 的 `~/os143/d2/session.img`，制盘后重算 23.032 秒，SHA-256 仍为 `2b797df9aeb354765bd9365b2f178e4c7d03885fe28aa5bf29f377f5c97f4ba4`。冻结 r05 的六份 pac、前端入口、主题及位图共 40 项，按 Git 对象导出 0.759 秒。隔离目录 Windows `D:/autostack/plan-artifacts/plan-145`、WSL Ubuntu-22.04 `~/os145`。V-01 `test_image.py` 4/4（摘要、输出重用、越界、清单 0.021732、0.005807、0.000204、0.005792 秒，外层 1.780 秒），宿主 5/5 含未知 id 和菜单篡改，合计 0.037541 秒。QMP 离线 `test_input.py` 9/9 共 0.211 秒，最大 0.140 秒，初版文件打开参数错误已修正。
+- T-02～05 进行中。d1/d2 制盘单调钟 32.703/30.045 秒。首次对照 r1 手动会话 127.794 秒，自动启动 UID 1000，拒绝重入，旧入口 11 图标。未开 RQ 窗的空闲宿主受控终止 143 触发 `K03B_CLOSED rc=1`。不抹除失败。d2 使用中间版用户脚本 `def94717`，原菜单及新宿主 `4678553f`，r2 手动会话 293.576 秒。六图标，Shell 220 → RQ Launcher 258/261 → Notes 331/333、Explorer 419/420。经桌面直接打开 AutoTerm 461/462，PTY 463。记录 `~/os145/r2/{serial.log,events.jsonl,actions.jsonl}`。设置 PUT 在真实 PTY 交互执行，桌面、RQHost、Weston 收回均 0，配置服务由监督进程 TERM 收回 143。已发现 Launcher 派生标题继承和末项图标遮挡，另盘验证。
 
 - 2026-12-28 · `stage: work` · PLAN-145 r1 · **0/9** · 开始 T-01。批准基线 §0～8、10 为 `fe9f07c58c7515260fa590ef81d858b563eba52a`，全文 SHA-256 `5919ef149da8132bd6f1a1bfbb4db6b208b211c2b5c939839bb013d105f90def`。共享计划在主检出，实施树 `D:/autostack/.wt/os-145/auto-os`，分支 `plan-145-dev`。
 
