@@ -29,6 +29,7 @@ pub mod acs_brick_migration;
 pub mod acs_clipboard;
 pub mod acs_discovery;
 pub mod acs_fileshare;
+pub mod acs_install;
 pub mod acs_lens;
 pub mod acs_lens_app;
 pub mod acs_lens_handoff;
@@ -255,6 +256,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-notifications-verify") {
         acs_notifications::run_notifications_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-147 (ACS-04): Unified software install entry coordination CLI (`acs.install/1` / `auto.install/1`)
+    if args.iter().any(|a| a == "--acs-install-op") {
+        acs_install::run_install_op_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-install-verify") {
+        acs_install::run_install_verify_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
