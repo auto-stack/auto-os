@@ -30,6 +30,7 @@ pub mod acs_clipboard;
 pub mod acs_discovery;
 pub mod acs_fileshare;
 pub mod acs_lens;
+pub mod acs_lens_handoff;
 pub mod acs_media_print;
 pub mod acs_screenshot;
 pub mod acs_search_ai;
@@ -205,6 +206,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-lens-verify") {
         acs_lens::run_lens_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-140 (ACS-21B): Cross-app one-shot text handoff & attachment-free Notes save CLI
+    if args.iter().any(|a| a == "--acs-lens-handoff-op") {
+        acs_lens_handoff::run_lens_handoff_op_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-lens-handoff-verify") {
+        acs_lens_handoff::run_lens_handoff_verify_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
