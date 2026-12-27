@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | [M-01](#m-01) | 双架构 RTOS 核心、a2c 闭环与 QEMU 抢占（S3 24/24 + Tab5 P4/C6/C3 RV32 22/22） | `auto-os` | 独立基线 | [PLAN-126](../plans/126-esp32-rtos-phase1.md) T-01～04 QEMU 已绿，待真机收口 |
 | [M-02](#m-02) | M5Stack Tab5（ESP32-P4）USB-C 真机冷启、CLIC 抢占与 360 MHz 对齐 | `auto-os` | 依赖 M-01 + Tab5 实物接入 | 待真机执行（PLAN-126 T-01/T-04 真机段） |
-| [M-03](#m-03) | 内核服务扩展（多静态任务 / `next_deadline` 休眠 / 同源应用与设置）+ `a2c` 裸机去债（OS126-A2C） | `auto-os`、`auto-lang` | **可与 M-02 并行**，不依赖真机 | **进行中**：`core/app_shell.at` 同源状态机/8 槽 FIFO/`app_next_deadline`/固定记录设置已完成；`OS126-A2C` 语言侧去债待办 |
+| [M-03](#m-03) | 内核服务扩展（多静态任务 / `next_deadline` 休眠 / 同源应用与设置）+ `a2c` 裸机去债（OS126-A2C） | `auto-os`、`auto-lang` | **可与 M-02 并行**，不依赖真机 | **已闭环（仿真与工具侧）**：`core/app_shell.at` 同源应用/8 槽 FIFO/`app_next_deadline`/固定记录设置已完成；`auto-lang` `6857e0fbb0` 修复 freestanding 生成头，移除 `port/compat/intrin.h` 并通过三套 `-Werror` 全绿回归 |
 | [M-04](#m-04) | LVGL v9 接入：Linux 软件帧缓冲闭环仿真 → Tab5 720P MIPI-DSI + PPA + 触控 + Light-sleep | `auto-os` | 仿真段依赖 M-03；真机段依赖 M-02 + M-03 | **仿真段已绿**：LVGL v9.2.2 1280×720 触控/持久化/100 次休眠唤醒 + P4/C6 交叉编译已通过；待 Tab5 真机 MIPI-DSI 接入 |
 | [M-05](#m-05) | `a2lvgl` 编译器后端（AURA → 静态 LVGL C 树 + dirty bitmask + 事件队列桥接） | `auto-ui`、`auto-lang` | 依赖 M-03 的 `a2c` 合同；**可与 M-04 并行起步** | 候选（待立项） |
 | [M-06](#m-06) | Tab5 双芯片协作（P4 + C6 SDIO 无线）、小桌面外壳与按需极简自研渲染器评估 | `auto-os`、`auto-ui` | 依赖 M-04、M-05 | 候选 |
@@ -42,16 +42,15 @@
 
 <a id="m-03"></a>
 
-## M-03 · 内核服务扩展与 `a2c` 裸机去债（不依赖真机，可立即推进）
+## M-03 · 内核服务扩展与 `a2c` 裸机去债（仿真与工具侧已闭环）
 
-- **交付内容（两项可独立并行）**：
-  1. **Auto 内核与同源应用切片（`auto-os`）**：
-     - 扩展 `experimental/auto-kernel/core/kernel.at`：支持 ≥3 个静态任务（如 UI 任务、控制/采样子任务、Idle）、更大容量的静态有界 FIFO（支持 `event_id + payload`），并新增 `next_deadline()` 查询接口供底层计算 Tickless / Light-sleep 定时唤醒。
-     - 用 Auto 编写首期同源应用状态机（启动页、参数调节、熄屏/唤醒状态）与固定记录设置（含校验和及损坏回退默认值），在 Linux 宿主重放与 QEMU 中验证确定性轨迹。
-  2. **`a2c` 裸机生成头清理（`auto-lang`，关闭 [OS126-A2C](../plans/DEBTS.md#os126-a2c)）**：
-     - 修复 `auto-lang/crates/a2x-c/src/runtime.rs`：纯标量/freestanding 目标不再无条件发射 `#include <intrin.h>` 与 pthread 类型，修正 `INT64_MIN` 字面量告警。
-     - 在 `auto-os` 移除 `port/compat/intrin.h` 后，使用严格 `-Werror` 重跑 S3 (24/24) 与 RV32 (22/22) 全部检查。
-- **退出条件**：扩展后的 Auto 内核 + 应用状态机在宿主重放与双架构 QEMU 全绿；`OS126-A2C` 技术债关闭且移除兼容头。
+- **已交付证据（2026-12-27）**：
+  1. **Auto 内核与同源应用切片（`auto-os` `60655d7`）**：
+     - 完成 [core/app_shell.at](../../experimental/auto-kernel/core/app_shell.at)：支持 8 槽静态有界 FIFO（`event_id + payload`）、`app_next_deadline()` 休眠定时查询、首期同源应用状态机（启动页 / 亮度与主题调节 / 熄屏定时唤醒）及带校验和与单比特损坏回退的 4 字固定记录持久化。
+  2. **`a2c` 裸机生成头清理（`auto-lang` `6857e0fbb0`，闭合 [OS126-A2C](../plans/DEBTS.md#os126-a2c) 工具侧）**：
+     - 修复 `auto-lang/crates/a2x-c/src/runtime.rs` 与 `foreign.rs`：`<intrin.h>` 与 `_mul128`/`_umul128` 限 `_MSC_VER`，GCC/Clang 使用 `__builtin_mul_overflow` 并提供 C11 回退；`i64::MIN` 改发 `INT64_MIN`；裸机不引入 `<stdio.h>` 与 `<pthread.h>`。
+     - `auto-os` 删除 `port/compat/intrin.h`，并在 `prepare.sh` / `prepare_rv32.sh` / `prepare_ui.sh` 接入严格 `-std=c11 -ffreestanding -Werror` 门禁，S3 (24/24)、RV32 (22/22) 与 Tab5 UI LVGL v9 全部通过。
+- **退出条件**：已满足仿真与工具侧全部退出条件；后续按 M-04 真机段与 M-05（`a2lvgl`）演进。
 
 <a id="m-04"></a>
 

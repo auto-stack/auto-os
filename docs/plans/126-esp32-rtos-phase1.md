@@ -343,6 +343,18 @@ Linux AArch64、IDF v5.5.2、Xtensa GCC 14.2.0 `-Og -mabi=call0`、QEMU esp_deve
   - **ESP32-S3 (Xtensa) 保留回归**（`OUT=$A/s3-regression/verified`，`scripts/prepare.sh` + `scripts/verify.py`）：`r01` **24/24 PASS**（3.173 s），`r02 --icount-shift 4` **24/24 PASS**（4.630 s），自研 `own.elf`/`batch.elf`/`wrap.elf` 摘要（`762f0ae03a65` / `d58be3429e0d` / `e84066d9ed88`）逐字节不变。
 - **边界与下一步**：官方 `qemu-system-riscv32` 仅提供 `esp32c3` 机型，P4/C6 的运行态与 MIPI-DSI 屏/触控/LVGL（后续计划经 `a2c` 生成 LVGL 代码）及实机量测待接入 Tab5 USB-C 后在真机验证。
 
+### 2026-12-27 · M-03/M-04 仿真切片与 OS126-A2C 工具侧去债
+
+`stage: work` · `PLAN-126 r1` · `status: executing` · `current_step: 1/6`。完成 [MCU RTOS 与 LVGL 路线](../roadmaps/autoos-mcu-rtos-lvgl.md) 的 M-03（同源应用与 `OS126-A2C` 工具侧去债）及 M-04 宿主仿真段：
+
+- **M-03/M-04 同源应用与 LVGL v9.2.2 仿真（`60655d7`）**：新增 [core/app_shell.at](../../experimental/auto-kernel/core/app_shell.at)（8 槽 FIFO、`app_next_deadline` 休眠定时、启动/调节/熄屏状态机与带校验和的 4 字固定记录设置）与 [ui/](../../experimental/auto-kernel/esp32/ui/) 下的纯 C 无 FreeRTOS LVGL v9.2.2 适配器与 1280×720 宿主仿真器，自动验证触控切页/调亮度/切主题/写入持久化/冷启回读/单比特损坏回退、100 次 Light-sleep 唤醒、丢事件负控，以及 P4/C6 裸机 `ilp32` 交叉编译。
+- **OS126-A2C 工具侧闭环（`auto-lang` `6857e0fbb0`）**：修复 `crates/a2x-c/src/runtime.rs` 与 `foreign.rs`，使 `a2x_c_runtime.h`（`75a9e394c6b7`）与 `foreign_imports.h`（`618765f2d13d`）原生通过 Host GCC、Xtensa GCC 14.2.0 与 RISC-V GCC 14.2.0 的 `-std=c11 -ffreestanding -Wall -Werror`（`ace-a2x-c` 19/19 通过）。`auto-os` 删除 `port/compat/intrin.h` 并在三个 `prepare*.sh` 中固化 `-Werror` 门禁。
+- **去债后三套全绿复验**（`A=/home/zpm/autostack/plan-artifacts/plan-126/out/`）：
+  - **ESP32-S3 Xtensa**（`a2c-s3-r01`）：`r01` **24/24 PASS**（3.039 s），`r02 --icount-shift 4` **24/24 PASS**（4.808 s）。
+  - **Tab5 P4/C6 & C3 RV32 QEMU**（`a2c-rv32-r01`）：`r01` **22/22 PASS**（0.999 s），`r02 --icount-shift 4` **22/22 PASS**（1.421 s）。
+  - **Tab5 LVGL v9.2.2 仿真 + P4/C6 交叉编译**（`a2c-ui-r01`）：`r01` **PASS**（0.293 s，4 帧 1280×720、100 次唤醒、丢事件负控与 6 个 `ilp32` 目标文件全部通过）。
+  - 生成 C 逻辑体（内核 `b97b864f33c7` / 应用 `562e957d6fc8`）逐字节不变；[OS126-A2C](DEBTS.md#os126-a2c) 仅保留 Windows 原生与实物板平台缺口。
+
 ## 10. 待澄清事项
 
 - **T-01 板级负责人**以库存板、量测设备和基线测点为依据固定板号、预算及实验模式。Light-sleep 首期指定 RTC 定时唤醒，触摸只验活动与恢复后的交互。

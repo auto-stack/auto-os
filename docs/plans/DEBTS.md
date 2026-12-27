@@ -2,12 +2,11 @@
 
 <a id="os126-a2c"></a>
 
-## OS126-A2C · ESP32-S3 生成头的可移植性与硬件验证（open）
+## OS126-A2C · ESP32 生成头的可移植性（工具侧已闭环）与硬件验证（open：仅余平台缺口）
 
-- **归属** [PLAN-126](126-esp32-rtos-phase1.md) T-01～05。AutoOS 维护板级探针，auto-lang 负责后续生成合同。语言仓本轮未改动。
-- **复现** 在 `plan-126-dev` 的 `experimental/auto-kernel/esp32` 按 README 制备 `$OUT` 后执行 `xtensa-esp32s3-elf-gcc -std=c11 -mabi=call0 -ffreestanding -fsyntax-only "$OUT/generator/generated.c"`。auto-lang `a1b4432ae1` 的 `crates/a2x-c/src/runtime.rs` 对纯 i32 也发出 `#include <intrin.h>`，缺头编译失败。加 `-Iport/compat -Werror` 后未用的 i64 范围判断含 `-9223372036854775808LL`，GCC 14.2.0 拒绝。导入头还引用 pthread 类型。当前只给未用乘法函数提供声明，原样编译 i32 片段，链接排除宿主运行时。导入清单记录 AArch64 宿主，不能据此宣称 Xtensa 已获语言侧认证。
-- **工具关闭条件** 由语言侧关联计划提供只含所需类型与辅助函数的可移植生成头，明确 Xtensa ABI 边界。移除兼容头后在宿主及目标严格编译，同一生成物重跑双向调用、禁止归档、错误 ABI 与独立启动负控。
-- **平台缺口** Spark 无 Windows 原生执行端，未发现 ESP32-S3 串口、实物屏触、逻辑分析仪及电流仪。补录库存板、测点与仪器，完成 Windows 原生仿真和同板双镜像冷启动、抢占恢复、睡眠与量测，按 AC-01、03～05 分项关闭。QEMU 仅提供模拟证据。
+- **归属** [PLAN-126](126-esp32-rtos-phase1.md) T-01～05。AutoOS 维护板级探针，auto-lang 维护生成头合同。
+- **原复现与工具侧修复（2026-12-27 已闭环）** 原先 auto-lang `a1b4432ae1` 的 `crates/a2x-c/src/runtime.rs` 对非 MSVC 裸机无条件发出 `#include <intrin.h>`、`i64` 最小字面量 `-9223372036854775808LL` 触发 GCC 14.2.0 `-Werror` 拒绝，`foreign_imports.h` 在裸机引用 `<pthread.h>`。auto-lang `6857e0fbb0` 已修复 `crates/a2x-c/src/runtime.rs` 与 `foreign.rs`：`#include <intrin.h>` 与 `_mul128`/`_umul128` 限 `_MSC_VER`，GCC/Clang 改用 `__builtin_mul_overflow` 并提供 ISO C11 回退；`i64::MIN` 改发 `INT64_MIN`；无 mark 裸机头跳过 `<stdio.h>`；`__STDC_HOSTED__ == 0` 跳过 `<pthread.h>`，同步重钉 `CERTIFICATION_C_RUNTIME_SHA256`（`75a9e394c6b7`）与 `cover-977` 黄金样例（`ace-a2x-c` 19/19 通过）。AutoOS 已删除 `port/compat/intrin.h` 并在 `prepare.sh` / `prepare_rv32.sh` / `prepare_ui.sh` 接入严格 `-std=c11 -ffreestanding -Wall -Werror`（生成头）与 `-Werror`（`generated.c`）门禁，零告警通过 Host GCC、Xtensa GCC 14.2.0 与 RISC-V GCC 14.2.0 复验：ESP32-S3 `verify.py` 两轮 24/24、Tab5 P4/C6 & C3 `verify_rv32.py` 两轮 22/22、Tab5 LVGL v9 `verify_ui.py` 全绿（含双向调用、禁止归档、错误 ABI 与丢事件负控）。注：导入清单仍记录发码宿主 ABI，Xtensa/RV32 证据来自交叉编译与客户机执行，不扩大为语言侧通用目标认证。
+- **剩余平台缺口（open）** Spark 无 Windows 原生执行端，实物 Tab5（ESP32-P4 + C6）与 ESP32-S3 尚未接入串口、实物屏触、逻辑分析仪及电流仪。待接入实物板与仪器后完成 Windows 原生仿真和同板双镜像冷启动、抢占恢复、睡眠与量测，按 AC-01、03～05 分项关闭。QEMU 与宿主仿真仅提供模拟证据。
 
 <a id="ace-desktop-interactions"></a>
 

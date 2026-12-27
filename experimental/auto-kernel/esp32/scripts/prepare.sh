@@ -22,9 +22,14 @@ cd "$out/port"
 # or outside it; DWARF paths feed the ELF hash embedded in the ROM image.
 builtin=$(realpath "$("$x-gcc" -print-file-name=include)")
 flags=(-I"$p" -std=c11 -Og -g -Wall -Werror=implicit-function-declaration -Werror=incompatible-pointer-types
-       -I"$p/compat" -I"$p/generator" -I"$g" -ffile-prefix-map="$root"=esp32
+       -I"$p/generator" -I"$g" -ffile-prefix-map="$root"=esp32
        -ffile-prefix-map="$out/port"=artifacts/port -ffile-prefix-map="$g"=artifacts/generator
        -ffile-prefix-map="$builtin"=xtensa-include)
+# Strict freestanding C11 check on unmodified a2c headers & generated.c (OS126-A2C).
+printf '#include "a2x_c_runtime.h"\n#include "foreign_imports.h"\n' | gcc -I"$g" -std=c11 -ffreestanding -Wall -Werror -x c -fsyntax-only -
+gcc -std=c11 -ffreestanding -Werror -fsyntax-only "$g/generated.c"
+printf '#include "a2x_c_runtime.h"\n#include "foreign_imports.h"\n' | "$x-gcc" -I"$g" -std=c11 -mabi=call0 -ffreestanding -Wall -Werror -x c -fsyntax-only -
+"$x-gcc" -std=c11 -mabi=call0 -ffreestanding -Werror -fsyntax-only "$g/generated.c"
 host=("$p/schedule.c" "$p/observe.c" "$g/generated.c")
 gcc "${flags[@]}" "${host[@]}" -o host
 gcc "${flags[@]}" "${host[@]}" "$root/scripts/wrong_return.c" -Wl,--wrap=port_observe -o wrong_return

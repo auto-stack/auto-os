@@ -32,7 +32,9 @@ fi
 # 3. Build host simulator + dropped-event negative control.
 app_cflags=(-O2 -g -std=c11 -Wall -Werror=implicit-function-declaration -Werror=incompatible-pointer-types
             -I"$u" -I"$lvgl" -DLV_CONF_INCLUDE_SIMPLE
-            -I"$root/port/compat" -I"$root/port/generator" -I"$g")
+            -I"$root/port/generator" -I"$g")
+printf '#include "a2x_c_runtime.h"\n#include "foreign_imports.h"\n' | gcc -I"$g" -std=c11 -ffreestanding -Wall -Werror -x c -fsyntax-only -
+gcc -std=c11 -ffreestanding -Werror -fsyntax-only "$g/generated.c"
 gcc "${app_cflags[@]}" "$g/generated.c" "$u/app_port.c" "$u/tab5_ui.c" "$u/host_lvgl_sim.c" \
     "$out/lvgl_host/liblvgl.a" -lm -o "$out/host/host_lvgl_sim"
 gcc "${app_cflags[@]}" -DOS126_UI_DROP_EVENTS "$g/generated.c" "$u/app_port.c" "$u/tab5_ui.c" "$u/host_lvgl_sim.c" \
@@ -46,8 +48,10 @@ if command -v "$rv_cc" >/dev/null 2>&1; then
         march=${spec#*:}
         rv_flags=(-O2 -g -std=c11 -ffreestanding -fno-stack-protector "-march=$march" -mabi=ilp32
                   -I"$u" -I"$lvgl" -DLV_CONF_INCLUDE_SIMPLE
-                  -I"$root/port/compat" -I"$root/port/generator" -I"$g"
+                  -I"$root/port/generator" -I"$g"
                   -Werror=implicit-function-declaration -Werror=incompatible-pointer-types)
+        printf '#include "a2x_c_runtime.h"\n#include "foreign_imports.h"\n' | "$rv_cc" -I"$g" -std=c11 -ffreestanding "-march=$march" -mabi=ilp32 -Wall -Werror -x c -fsyntax-only -
+        "$rv_cc" -std=c11 -ffreestanding "-march=$march" -mabi=ilp32 -Werror -fsyntax-only "$g/generated.c"
         "$rv_cc" "${rv_flags[@]}" -c "$g/generated.c" -o "$out/$tag/generated.o"
         "$rv_cc" "${rv_flags[@]}" -c "$u/app_port.c"  -o "$out/$tag/app_port.o"
         "$rv_cc" "${rv_flags[@]}" -c "$u/tab5_ui.c"   -o "$out/$tag/tab5_ui.o"

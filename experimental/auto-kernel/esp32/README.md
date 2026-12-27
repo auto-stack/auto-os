@@ -141,7 +141,7 @@ Linux 重放覆盖优先级、FIFO 首尾回绕、计时回绕时消息先到和
 
 ### 生成物边界
 
-- a2c 的 import manifest 使用发码宿主 ABI，Xtensa 证据来自实际交叉编译和客户机执行。只用原始 `generated.c` 与生成头，保留 `foreign_runtime.c` 用于验源并排除出链接。私有 `a2x_result` 在两端均为 8 字节、4 字节对齐。非 MSVC 的 [intrin.h](port/compat/intrin.h) 仅声明未用的 64 位乘法函数，无替代实现。生成头仍有 i64 最小值常量告警，不扩展到 i64、异步、通用 freestanding 或语言层 Xtensa 认证。
+- a2c 的 import manifest 使用发码宿主 ABI，Xtensa 与 RISC-V 证据来自实际交叉编译和客户机执行。只用原始 `generated.c` 与生成头（`a2x_c_runtime.h` / `foreign_imports.h`），保留 `foreign_runtime.c` 用于验源并排除出链接。私有 `a2x_result` 在两端均为 8 字节、4 字节对齐。自 `auto-lang` `6857e0fbb0` 起生成头已原生支持 `-std=c11 -ffreestanding -Wall -Werror`（无 `<intrin.h>` / `<pthread.h>` / `INT64_MIN` 告警），已移除原 `port/compat/intrin.h` 兼容头并在 `prepare.sh` / `prepare_rv32.sh` / `prepare_ui.sh` 中强制门禁检查；当前仍不扩展到异步运行时或语言层目标认证。
 
 ## 仍需独立验收
 

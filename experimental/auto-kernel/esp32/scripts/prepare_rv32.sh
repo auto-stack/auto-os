@@ -34,12 +34,15 @@ done
 time python3 -B port/generator/prepare.py "$g"
 
 builtin=$(realpath "$("$cc" -print-file-name=include)")
-common_flags=(-I"$rv" -I"$p" -I"$p/compat" -I"$p/generator" -I"$g"
+common_flags=(-I"$rv" -I"$p" -I"$p/generator" -I"$g"
               -std=c11 -Og -g -Wall -Werror=implicit-function-declaration -Werror=incompatible-pointer-types
               -ffile-prefix-map="$root"=esp32
               -ffile-prefix-map="$out/port"=artifacts/port
               -ffile-prefix-map="$g"=artifacts/generator
               -ffile-prefix-map="$builtin"=riscv32-include)
+# Strict freestanding C11 check on unmodified a2c headers & generated.c (OS126-A2C).
+printf '#include "a2x_c_runtime.h"\n#include "foreign_imports.h"\n' | "$cc" -I"$g" -march=rv32imafc_zicsr_zifencei -mabi=ilp32 -std=c11 -ffreestanding -Wall -Werror -x c -fsyntax-only -
+"$cc" -march=rv32imafc_zicsr_zifencei -mabi=ilp32 -std=c11 -ffreestanding -Werror -fsyntax-only "$g/generated.c"
 
 build_chip_base() {
     local chip=$1 macro=$2 march=$3 ld=$4 flash_sz=$5 pad=$6
