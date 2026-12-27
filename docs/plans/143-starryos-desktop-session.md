@@ -1,11 +1,11 @@
 ---
 roadmap_id: K-03
 plan_id: PLAN-143
-status: execution_done
+status: reviewed
 feature_name: starryos-desktop-session
 author: [Codex]
 created_at: 2026-12-27
-updated_at: 2026-12-27
+updated_at: 2026-12-28
 plan_revision: 1
 lead_repo: auto-os
 depends_on: [PLAN-125]
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 7
+current_step: 8
 total_steps: 9
 ---
 
@@ -88,10 +88,12 @@ x86_64 QEMU/KVM q35、OVMF、NVMe、virtio-gpu/tablet/keyboard、StarryOS、West
 - [x] T-05 work · 接 T-02 可先核对 PTY，接 T-03 做 AutoTerm 实际输入与退出。V-04，AC-04。
 - [x] T-06 work · 接 T-02 独立验证配置服务及恢复。V-05，AC-04。
 - [x] T-07 work · 接 T-03～06，在同一会话重放并退出，整理 docs/reports/plan-143.md、限制与路线。V-06，AC-01～05。
-- [ ] T-08 review · 接 T-07，独立复核批准快照、实现及 V-01～06，提交 docs/reviews/plan-143.md，判定 AC-01～05。
+- [x] T-08 review · 接 T-07，独立复核批准快照、实现及 V-01～06，提交 docs/reviews/plan-143.md，判定 AC-01～05。
 - [ ] T-09 merge · 接 T-08 通过，健康闸门、受影响回归、快进、归档、链接核对及清理。AC-01～05。
 
 ## 9. 复审记录
+
+- 2026-12-28 · `stage: review` · `review_scope: final` · PLAN-143 r1 · **8/9** · `outcome: pass` · `next: T-09`。用户授权通过后同步、合入、归档和推送。独立终审人 `/root/independent143` 在原实施树复核 AC-01～05 与 V-01～06，详见[独立复审](../reviews/plan-143.md)。共享计划 `74d45c1`，批准快照 `42ec62d`，实施基面 `8cef80e`，`reviewed_commit: 2f8f06a3c164592a2614d9027997b96556146477`。复审提交 `79ca94a` 只增加复审报告。无规范增量。
 
 - 2026-12-27 · `stage: work` · PLAN-143 r1 · **7/9** · `outcome: pass` · `next: T-08`。T-01～07 完成。实施树 `D:/autostack/.wt/os-143/auto-os`，分支 `plan-143-dev`，基面 `8cef80e`，实现 `ecc97576d768d1c447260114dabf2a4023de5922`，报告及待复审提交 `2f8f06a3c164592a2614d9027997b96556146477`。复审使用该树的 `docs/reports/plan-143.md`、`experiments/starryos/session/README.md` 与主检出本计划。审批基线仍为 `42ec62d`，未改变验收。已更新实施树的设计 06、K-03、DEBTS，无规范增量。未合入、归档或推送。
   - V-01 / AC-01 续验。保留原 35 件、12 菜单及 459 个 K-01 依赖。冻结 auto-ui `9263a5d1f`、auto-lang `6766cd8286`、auto-web `41f490c`、auto-down `48cd962` 源码导出 2.901 秒。首次完整工具构建等待跨盘缓存 151.717 秒后中止，复制并校验私有缓存 11.755 秒。Linux dev 完整工具关闭默认特性报 E0425、E0658，160.061 秒。改为仅给桌面补充同源入口，`shell_entry.py` 1.291 秒，`cargo +stable build --offline --locked -j 6 -p shell-pack --bin k03-shell` 增量 37.503 秒。工具 SHA-256 `215a7a087410e3fe74bb1f38f9296254e22cf3bfb29e27f0bb0ff12ac28e17ea`。r2 镜像 9.855 秒。额外反例脚本 `extra.py` 4/4 拒绝，2.990 秒含启动与清理：bad-shell-hash 1.580623、missing-shell-pin 0.683991、unexpected-source 0.336257、working-checkout 0.360590。未跳过。定向验证，未运行统一测试、发行构建或 auto-lang 测试。
