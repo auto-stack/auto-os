@@ -29,6 +29,7 @@ pub mod acs_clipboard;
 pub mod acs_discovery;
 pub mod acs_fileshare;
 pub mod acs_screenshot;
+pub mod acs_search_ai;
 pub mod acs_settings;
 pub mod acs_stickers;
 pub mod acs_syslog;
@@ -165,6 +166,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-stickers-verify") {
         acs_stickers::run_stickers_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-136 (ACS-10): Per-source authorized local search & explicitly enabled cancellable AI CLI
+    if args.iter().any(|a| a == "--acs-search-ai-op") {
+        acs_search_ai::run_search_ai_op_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-search-ai-verify") {
+        acs_search_ai::run_search_ai_verify_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
