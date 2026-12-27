@@ -59,6 +59,7 @@
 - **归属** AutoScape 与 AutoNotes 核对实现，AutoOS 负责组合验收。关联 [AutoScape 044](../../../auto-scape/docs/plans/archive/044-autolens-and-hybrid-vector-memory.md)、[048](../../../auto-scape/docs/plans/archive/048-live-web-page-loops.md) 和 [ACS-21](../roadmaps/autoos-capability-system.md#acs-21)。
 - **复现** 对照[源码与替身](../reports/autolens-selection-audit.md#notes)。AutoScape `8020c14` 的区域 SVG 路径先写文件再处理记忆，选文隐私测试未覆盖该路径。测试替身返回顶层数字 ID，Notes `4e3d47e` 用嵌套回执，正文与附件分步提交。此为静态核对，当前组合的浏览器 `c53af8d` 尚无该模块。
 - **关闭条件** 在隔离数据根分别验证隐私选区和区域采集的文件、索引、网络请求。普通会话对真实 Notes 核对正文和附件回执、空批注、格式、拒绝、超时与同 ID 重试，重开后只存在一份有效记录。未验证路径不登记为已接入。
+- **阶段进展（PLAN-139 / PLAN-140 / PLAN-141 · Spark Linux ARM64 宿主合同已验真，保持 open 待产品仓组合 pin 闭环）** AutoOS 宿主侧已通过 [PLAN-139](archive/139-acs-lens-cap-extraction.md)（`acs.lens/1` 写前隐私门禁 + `derived_svg_card` 显式归类）、[PLAN-140](archive/140-acs-lens-text-handoff.md)（`acs.lens-handoff/1` 无附件纯文字 Notes 收存合同）与 [PLAN-141](archive/141-acs-lens-image-and-ocr.md)（`acs.lens-image/1` 复用 ACS-13 真实像素截图 + Notes `4e3d47e` 嵌套回执与先暂存后提交、空批注、超时回滚、同 `request_id` 幂等及重开磁盘 SHA-256 核验）完成 Spark 宿主侧契约验收；本项继续保持 `open`，待 `auto-scape` 改链共享 `acs.lens/1` 且 AutoOS 组合更新真实 `auto-scape` + `auto-notes` pin 并完成双实仓联验后关闭。
 
 <a id="acs-downloads-contract"></a>
 
