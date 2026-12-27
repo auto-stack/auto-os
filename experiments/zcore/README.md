@@ -168,13 +168,15 @@ for case_id in native verify-independent verify-rq bad-independent bad-rq ipc in
     if [[ $case_id == bad-* ]]; then image=session-bad.img; fi
     id="$round-$case_id"
     time IMAGE="$B/$image" IMAGE_SHA256=$(pin "$image") \
-        python3 -B "$H/zcore/run_case.py" "$case_id" "$B/$id"
+        python3 -B "$H/zcore/run_case.py" "$case_id" "$B/$id" --discard-esp
 done
 for mode in independent rq explicit ipc; do
     time python3 -B "$H/zcore/check_controls.py" "$B/$round-$mode" --mode "$mode" \
         --kernel-sha256 "$KERNEL_SHA256" --image-sha256 "$(pin session.img)" --efi-sha256 "$EFI_SHA256"
 done
 ```
+
+`--discard-esp` 在检查器复读验证后删除本例生成的 ESP 副本，清理用时包含在单例预算内，保留制备原件、清单、日志和截图。连续冷启时可把输出目录放在可用空间充足的 Linux tmpfs，完成后将记录复制到持久目录。后续离线检查显示 `esp=manifest-only`。需要现场保留每份 ESP 时省略此选项。
 
 自动宿主必须由启动器探测成功，来宾报告监听用时不超过 5000 毫秒。检查器另验客户端控制与应用连接、宿主的 Wayland 对端、末窗关闭和两个进程的 wait。移除探测连接、把用时改成 5001 毫秒或追加超时记录，均须拒绝。PS/2 按下和松开以合成器回报为准，数字变化仍以真实 QMP 截图为准。未改变冻结的启动器期限、客户端握手、关窗和重开行为。
 

@@ -11,7 +11,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from check_native import RBOOT, require
+from check_native import CONFIG, EFI, IMAGE, KERNEL, RBOOT, require
 
 HERE = Path(__file__).resolve().parent
 MODES = ("independent", "rq", "explicit")
@@ -45,6 +45,8 @@ def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=CASES)
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--discard-esp", action="store_true",
+                        help="remove only this run's private boot copies after full verification")
     args = parser.parse_args()
     case, root = args.case, args.directory.absolute()
     for key in ("KERNEL", "KERNEL_SHA256", "IMAGE", "IMAGE_SHA256", "PATCH_SHA256", "Z"):
@@ -76,6 +78,16 @@ def run():
     start = time.monotonic_ns()
     subprocess.run([sys.executable, "-B", HERE / f"check_{checker}.py", root, *options], check=True)
     report("assert", start)
+    if args.discard_esp:
+        # Unlink only the four generated files in each newly created ESP.
+        # Keep the preparation inputs, manifests, logs and screenshots.
+        start = time.monotonic_ns()
+        for run_dir in ([root, rights] if case == "ipc" else [root]):
+            for name in (CONFIG, EFI, KERNEL, IMAGE):
+                (run_dir / name).unlink()
+            for directory in ("esp/EFI/Boot", "esp/EFI/zCore", "esp/EFI", "esp"):
+                (run_dir / directory).rmdir()
+        report("cleanup", start)
     require(time.monotonic_ns() - START <= 10_000_000_000, "case exceeded 10 seconds")
 
 
