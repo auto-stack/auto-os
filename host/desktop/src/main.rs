@@ -28,6 +28,7 @@ pub mod acs_ape_sample;
 pub mod acs_clipboard;
 pub mod acs_discovery;
 pub mod acs_fileshare;
+pub mod acs_media_print;
 pub mod acs_screenshot;
 pub mod acs_search_ai;
 pub mod acs_settings;
@@ -175,6 +176,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-search-ai-verify") {
         acs_search_ai::run_search_ai_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-137 (ACS-11): Media focus (`acs.media-focus/1`) & document print output (`acs.print-output/1`) CLI
+    if args.iter().any(|a| a == "--acs-media-op") {
+        acs_media_print::run_media_op_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-print-op") {
+        acs_media_print::run_print_op_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-media-print-verify") {
+        acs_media_print::run_media_print_verify_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
