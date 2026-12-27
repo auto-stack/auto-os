@@ -18,8 +18,8 @@
 
 | 制品 | 宿主/引擎分类 | BLAKE3 | SHA-256 |
 | --- | --- | --- | --- |
-| `ui-desktop` | AutoOS 宿主 | `26957a4e977b7a6a30143fac266ec8631a43688ecec6550d816fefb97fc3987f` | `38a662a49728bc3490933bd2915558895eed0fbf229ae6f8bde4ed8b9bb0ae68` |
-| `auto-ui-tool` | AutoUI 引擎 | `74971eacd398ecbb843165f3d86ebd6df60e336876ed1ce4e900e3131c7467e4` | `fe3402580482921742b4fd8326eebfc772859a7f43b81b0bc131db114cdd361f` |
+| `ui-desktop` | AutoOS 宿主 | `4c3afb5bdd8b05e350c9a2df8bfcf7d23f0cafaa9720ac48f9f58c86a604f6e6` | `43b502d3bc6695db88010e4aae697f797f67fb4351de023d2eca6835020f2e35` |
+| `auto-ui-tool` | AutoUI 引擎 | `b4cfd39f05c8b6009bd19213cc787d6e1d7448c399b52952cccf35d47705967c` | `35275046c447a255026ca2723035b6de4e9515912e4548a4eb7f17a3ef1cd9ff` |
 | `auto` | AutoMan CLI (`599270e`) | `7101ee57193457d206a3db649325c303a0c753c619e52b38fc0c1c84284c0f3e` | `5bee231a7b8ad2f01a42b4406e94c7fa263e4efcec432fc9b348461b45e3c9ea` |
 
 ### 1.2 组合与源码一致性体检
@@ -62,7 +62,7 @@
 
 | 套件 | 命令摘要 | 结果 | 用时 |
 | --- | --- | --- | --- |
-| AutoUI `desktop_layout` | `cargo test -p auto-ui-runtime --features linux-x11 --lib desktop_layout -- --test-threads=1` | 7/7 PASS | 0.08 s |
+| AutoUI `desktop_layout` | `cargo test -p auto-ui-runtime --features linux-x11 --lib desktop_layout -- --test-threads=1` | 8/8 PASS | 0.08 s |
 | AutoUI `desktop_host` | `cargo test -p auto-ui-runtime --features linux-x11 --lib desktop_host -- --test-threads=1` | 34/34 PASS | 0.47 s |
 | AutoUI `desktop_config` | `cargo test -p auto-ui-runtime --lib desktop_config -- --test-threads=1` | 30/30 PASS | 0.27 s |
 | AutoUI `shell-pack` | `cargo test -p shell-pack -- --test-threads=1` | 14/14 PASS | 0.04 s |
@@ -119,6 +119,7 @@
 | `F-03` | 接通活态 `AppShowcase` / `FolderShowcase`（Explorer Seam-B）渲染与控制面；修复 `commit_dissolve` 保留 `preview.staged` 溢出成员至确定性槽位（零丢项）；`resolve_folder_entry_readonly` 每次访问强制复核 `(dev, ino)` 身份（`FolderProxyError::IdentityMismatch`）。 | `f03_dissolve_on_crowded_grid_preserves_staged_members`、`f03_resolve_folder_entry_rejects_inode_swap`、`grid_state_live_surface_drag_ghost_showcases_and_context_sync` |
 | `F-04` | `select_workspace`、`apply_wallpaper`、`poll_appearance` 均调用 `self.grid.sync_context` + `push_desktop_surface`；`merge_disjoint_or_conflict` 补全 `single_click_open`/`hidden_ids`/`keep_legacy_order_used` 三路合并与冲突拒绝；`FallbackLegacy` 带 `corrupt_backup` 显式设 `notice` 并不静默覆写；`dashboard_faces()` 与 `shell/dashboard.at` 对齐 `2`/`3` 迁移跨度及显式空 `enabled`。 | `f04_merge_disjoint_preserves_and_conflicts_top_level_fields`、`grid_state_live_surface_drag_ghost_showcases_and_context_sync` |
 | `F-05` | `showdesk-icons.md` 修正为 `GridMetrics::physical_rect`；`showdesk-wallpaper.md` 将 `SD-06` 移至 `SD-05` 验证行之后；`dashboard.md` 调整节序为 `SD-05 → SD-06`。 | 规范三文件复核 |
+| `R2-01` | 新增 `LayoutKey::decode` 严格剥离 `ws:`/`out:` 前缀修复跨输出档 `find_best_fallback_key` 匹配；`enter_edit` 改在克隆草稿上调用 `ensure_sheet`（`EditSession::start_with_draft`），保证 `Esc`/`cancel_edit` 对 `self.doc` 零副作用。 | `r2_01_layout_key_decode_roundtrip`、`desktop_host` 34/34 + Xvfb `:176` `1280×800 → 1100×700` 实测 `visible: 5` 零丢失 |
 
 ## 6. 已知限制与后续交接
 
