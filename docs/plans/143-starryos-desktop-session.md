@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-03
 plan_id: PLAN-143
-status: drafting
+status: executing
 feature_name: starryos-desktop-session
 author: [Codex]
 created_at: 2026-12-27
@@ -92,6 +92,8 @@ x86_64 QEMU/KVM q35、OVMF、NVMe、virtio-gpu/tablet/keyboard、StarryOS、West
 - [ ] T-09 merge · 接 T-08 通过，健康闸门、受影响回归、快进、归档、链接核对及清理。AC-01～05。
 
 ## 9. 复审记录
+
+- 2026-12-27 · `stage: work` · r1 · 0/9 · 进入 T-01。批准快照 `42ec62d941fefb7742fa61ca3cc3ea3e5690eba1`，计划文件 SHA-256 `d1eab9ed08797798a92d0cdaeab9f145b5c07c89d442c9351c79fb0095b62393`。
 
 - 2026-12-27 · `stage: new` · PLAN-143 r1 · `outcome: pass` · `next: work`。用户授权调研、登记和开始执行 K-03。主仓 `79cc7f1`，§0～8 为本次实施基线，未运行本计划用例。
 
