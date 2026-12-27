@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-02
 plan_id: PLAN-118
-status: executing
+status: execution_done
 feature_name: desktop-ux-02-grid-migration
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/shell, auto-os/apps]
-current_step: 4
+current_step: 5
 total_steps: 7
 ---
 
@@ -92,7 +92,7 @@ T-01 新增 `python3 -B scripts/tests/test_desktop_ux_02.py -v` 跑几何、导�
 - [x] T-02 接 T-01，落实 `desktop_layout.rs`、`shell/desktop.at` 和 AutoUI 共用矩形，交付对象、占格与实例接口，验 V-01 / AC-01。
 - [x] T-03 接 T-02，在 `shell/desktop.at`、`shell/shell.at` 接整理、橱窗与暂存，消费已验证 Explorer 只读视图，验 V-02、V-03 / AC-02、AC-03。
 - [x] T-04 接 T-02，接 `shell/dashboard.at` 的旧跨度与 `desktop_layout.rs` 预演、持久化及恢复，验 V-04、V-05 / AC-04、AC-05。
-- [ ] T-05 接 T-03、T-04，在真窗重放 V-01～V-05，在拟新增 `docs/reports/plan-118.md` 给出迁移对账与跨屏证据，核 AC-01～AC-05。
+- [x] T-05 接 T-03、T-04，在真窗重放 V-01～V-05，在拟新增 `docs/reports/plan-118.md` 给出迁移对账与跨屏证据，核 AC-01～AC-05。
 - [ ] T-06 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
 - [ ] T-07 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
 
@@ -110,6 +110,8 @@ T-01 新增 `python3 -B scripts/tests/test_desktop_ux_02.py -v` 跑几何、导�
 - 2026-12-27 · `stage: work` · `PLAN-118` · `plan_revision: 2` · `status: execution_done` · 第二轮返修闭环 F-01～F-05（5/7）：`auto-os` `plan-118-dev@40d0f2c`、`auto-ui` `os-118-dev@58536c2f`；重签候选 `ui-desktop` SHA-256 `38a662a4...`、`auto-ui-tool` `fe340258...`、`auto` `5bee231a...`。实测：`desktop_layout` 7/7（0.08 s）、`desktop_host` 34/34（0.47 s）、`desktop_config` 30/30（0.27 s）、`shell-pack` 14/14（0.04 s）、`freshness` 1/1（1.64 s）、`test_desktop_ux_02.py` 7/7（0.145 s）、`test_desktop_ux_01.py` 11/11（0.197 s）及 Xvfb `:176` 三轮真窗重放全绿。移交 T-06 第二轮独立复审。
 
 - 2026-12-27 · `stage: review` · `PLAN-118` · `plan_revision: 2` · `review_scope: final` · `outcome: needs_fix` · 第二轮独立复审（基线 `auto-os@40d0f2c` / `auto-ui@58536c2f`，复审仅文档提交 `489f890`，正式记录 [plan-118-review.md](../reviews/plan-118-review.md)）：首轮 `F-01`～`F-05` 全部闭环；Xvfb `:177` 缩窗反例（`1280×800 → 1100×700` 后进整理态）实测检出唯一阻断回归 `R2-01`：`desktop_grid.rs::find_best_fallback_key` 切分 `LayoutKey` 未去 `ws:`/`out:` 前缀且 `enter_edit()` 提前改写 `self.doc`，导致缩窗进整理与 Esc 后 `visible: 5 → 0`。重开 T-05（进度 4/7），回返 `/auto-plan:work` 精修 R2-01。
+
+- 2026-12-27 · `stage: work` · `PLAN-118` · `plan_revision: 2` · `status: execution_done` · 第三轮返修闭环 R2-01（5/7）：`auto-os` `plan-118-dev@a3657d0`、`auto-ui` `os-118-dev@1308cc1b`；重签候选 `ui-desktop` SHA-256 `43b502d3...`、`auto-ui-tool` `35275046...`、`auto` `5bee231a...`。`desktop_layout` 8/8、`desktop_host` 34/34、`test_desktop_ux_02.py` 7/7、`test_desktop_ux_01.py` 11/11 全绿，Xvfb `:176` `1280×800 → 1100×700` 缩窗后 `edit_enter`/`edit_esc_discard` 均保持 `visible: 5` 零丢失。移交 T-06 第三轮独立复审。
 
 ## 10. 待澄清事项
 
