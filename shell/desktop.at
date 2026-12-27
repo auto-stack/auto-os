@@ -46,6 +46,8 @@ widget DesktopSurface {
         // PLAN-035 T-11：桌面右键菜单「桌面小组件」开关（dashboard_toggle
         // v1.8 词面；可见性判据 = 宿主投影 __wm_dashboard）。
         ToggleDashboardBlank,
+        // PLAN-118 (UX-02)：空白右键进入/切换统一网格整理模式（宿主事务收口）。
+        EditDesktopBlank,
         PickerPreview(str),
         PickerBack,
         PickerNav(str),
@@ -217,7 +219,11 @@ widget DesktopSurface {
                                             onclick: .MenuRemove
                                             style: "w-full h-8 px-2 text-sm text-left rounded-md bg-transparent text-muted-foreground hover:bg-primary/10"
                                         }
-                                        button (text: "更换壁纸…", variant: "ghost") {
+                                        button (text: "整理桌面", variant: "ghost") {
+                    onclick: .EditDesktopBlank
+                    style: "w-full h-8 px-2 text-sm text-left rounded-md bg-transparent text-foreground hover:bg-primary/10"
+                }
+                button (text: "更换壁纸…", variant: "ghost") {
                                             onclick: .MenuWallpaper
                                             style: "w-full h-8 px-2 text-sm text-left rounded-md bg-transparent text-muted-foreground hover:bg-primary/10"
                                         }
@@ -295,6 +301,10 @@ widget DesktopSurface {
                     text "桌面小组件" {
                         style: "text-sm text-foreground"
                     }
+                }
+                button (text: "整理桌面", variant: "ghost") {
+                    onclick: .EditDesktopBlank
+                    style: "w-full h-8 px-2 text-sm text-left rounded-md bg-transparent text-foreground hover:bg-primary/10"
                 }
                 button (text: "更换壁纸…", variant: "ghost") {
                     onclick: .MenuWallpaperBlank
@@ -628,6 +638,10 @@ widget DesktopSurface {
         .ToggleDashboardBlank -> {
             .blank_menu = ""
             .SendCmd("dashboard_toggle")
+        }
+        .EditDesktopBlank -> {
+            .blank_menu = ""
+            .SendCmd("desktop_edit_toggle")
         }
 
         // PLAN-019 v1.7：壁纸 picker 消息族（语义宿主收口——本面只发

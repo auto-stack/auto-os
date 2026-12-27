@@ -81,6 +81,38 @@
   回退 lucide（既有语义）。写安全契约（锁/原子替换/合并写）归
   `state-files.md`。
 
+## SD-05 统一混排网格、整理事务、暂存与橱窗（PLAN-118 / UX-02）
+
+- **统一混排网格（AC-01）**：1×1 快捷方式、应用橱窗（如 4×4 = 344×312、
+  8×3 = 696×232）、资料橱窗（4×2 = 344×152 至 8×4 = 696×312）与独立小组件
+  （如 3×2 = 256×152）共用一套整数格网格。可用宽高 `W/H` 扣除任务栏、岛与
+  安全区留白后整格居中；`cols = floor((W+8)/88)`、`rows = floor((H+8)/80)`，
+  下限 0；跨度 `w×h` 内容逻辑尺寸为 `(88w−8)×(80h−8)`。125%～200% 缩放下，
+  绘制、命中与辅助技术共用单次物理边界取整（`GridMetrics::item_physical_rect`），
+  共享边与间隙像素零重叠、零错位。
+- **无损适配与暂存（AC-01）**：换屏、旋转、换栏或缩至 `0×0` 可用格时，采用
+  只读适配视图：依次尝试原位、按曼哈顿距离找最近空位（同距按行再按列）、
+  注明原因后落入暂存队列；临时适配**不覆盖**已持久布局，接回原屏恢复原位。
+- **整理事务与编辑冻结合同（AC-02）**：任务栏笔钮（`DesktopEditToggle`）、
+  空白/图标右键「整理桌面」（`EditDesktopBlank`）或长按进入整理态，并立即
+  冻结业务点击（`edit_freeze_activate`，编辑态零子应用误启）。沿用 6px 拾取
+  阈值（5px 不拾起、6px 启拖）；支持锁定项拒移、多选整组原子碰撞校验、显式
+  等尺寸交换、把手缩放、键盘等价（方向键移动、`Shift+方向键` 缩放、`Enter`
+  编辑、`Delete` 仅移除引用不卸载、`Ctrl+Z/Y` 撤销重做、`Esc` 先取消手势再
+  放弃本轮整理）、失焦收口，以及点击「完成」才提交唯一递增修订。
+- **应用橱窗与资料橱窗只读接缝（AC-03）**：
+  - 应用橱窗支持命名、折叠、排序、显式移入/复制与预览拆散（拆散可完整找回）。
+  - 资料橱窗经 T-01 探针确认 `apps/auto-explorer/src/front/app.at` 未暴露独立
+    命名 `view box`（Seam A 不可用），采用 **Seam B**（复用 Explorer
+    `file_icon.at`/`fs_util.at` 词表 + 宿主只读目录授权代理）：拒绝授权桌面
+    目录、拒绝 `..` 与符号链接越界，每次访问复核设备/inode 身份与权限；卸盘
+    转 `Disconnected`、撤权转 `Revoked` 并即时清空可见条目与缩略图缓存、保留
+    橱窗引用供重选；移除或拆散橱窗绝不修改原目录文件。
+- **实现锚**：auto-ui `crates/auto-ui-runtime/src/ui/desktop_layout.rs` +
+  `crates/auto-ui-runtime/src/ui/iced/renderer/desktop_grid.rs`；auto-os
+  `shell/desktop.at`、`shell/shell.at`、`host/desktop/src/desktop_layout.rs`；
+  验证夹具 `scripts/tests/test_desktop_ux_02.py`。
+
 ## 验证
 
 - 代码标记（HEAD 复核）：shell.at 7 枚 iconfile 按钮全 ghost、`mt-[3px]`
