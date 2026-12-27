@@ -7,7 +7,7 @@
 | 阶段 | 交付范围 | 启动条件 | 状态 |
 |---|---|---|---|
 | [K-01](#k-01) | StarryOS x86_64 QEMU，Auto 原生程序和 AutoUI Counter | 使用已冻结的 Linux 应用与上游 QEMU 配置 | [PLAN-125](../plans/archive/125-starryos-x86-64-native-counter.md) 已通过 · [报告](../reports/plan-125.md) · [复审](../reviews/plan-125.md) |
-| [K-02](#k-02) | zCore 独立内核，复用首期应用与对照 | K-01 已通过，[可复跑用例](../../experiments/starryos/README.md)已交付 | [PLAN-127](../plans/127-zcore-x86-64-native-counter.md) 执行中，适配版原生和两种窗口均有正例，冷启稳定性与耗时待收口 |
+| [K-02](#k-02) | zCore 独立内核，复用首期应用与对照 | K-01 已通过，[可复跑用例](../../experiments/starryos/README.md)已交付 | [PLAN-127](../plans/127-zcore-x86-64-native-counter.md) 工作阶段完成，两轮冷启通过，待独立复审与合入 |
 | [K-03](#k-03) | AutoOS 桌面、应用与本地服务 | 对应内核通过应用验收，先在 StarryOS 上开展 | 候选 |
 | [K-04](#k-04) | Aunix 系统启动、登录与恢复 | StarryOS 完成 K-03，发行仓锁定系统输入 | 候选 |
 | [K-05](#k-05) | ARM64 虚拟机与目标设备 | StarryOS 的 x86_64 用例稳定，具备同架构 Linux 对照 | 候选 |
@@ -30,7 +30,7 @@ AutoOS 负责装配与验证。用同一份 x86_64 `hello-ac.elf` 在 Aunix 和 
 
 [PLAN-127](../plans/127-zcore-x86-64-native-counter.md) 固定 x86_64、ELF 摘要和交互步骤，使用 [zCore 的 Linux 兼容模式](https://github.com/rcore-os/zCore/blob/master/README-arch.md)独立引导来宾。上游原版在固定地址 ELF 上取指失败。[本地适配版](../../experiments/zcore/README.md)可直接运行原生程序，并由冻结的安装入口分别启动 Counter 独立窗和 RQ 窗。两种模式都已观察到 0 → 1 → 2 → 重置 0、关闭和新进程重开为 0。
 
-来宾以 UID 1000 运行，使用 Unix 套接字、对端凭据、传 fd、共享映射和事件循环。来宾内 Wayland 合成器写入 fb0，PS/2 接收 QMP 输入。自动 RQHost 在末窗关闭后由监督进程回收，显式宿主收到 SIGTERM 后客户端报告 HostLost 并退出。仍有冷启时自动宿主超过就绪期限、完整场景超过 10 秒的问题。下一步在 T-07 复验冷启稳定性和耗时，再提交独立复审。详见[阶段实测](../reports/plan-127.md)与[关闭条件](../plans/DEBTS.md#zcore-qemu-127)。
+来宾以 UID 1000 运行，使用 Unix 套接字、对端凭据、传 fd、共享映射和事件循环。来宾内 Wayland 合成器写入 fb0，PS/2 接收 QMP 输入。自动 RQHost 在末窗关闭后由监督进程回收，显式宿主收到 SIGTERM 后客户端报告 HostLost 并退出。T-07 连续两轮共 20 次冷启，自动宿主四次监听耗时 118～152 毫秒，完整单例最长 9.229 秒。下一步由 T-08 独立复核冻结输入、运行记录和反例。详见[阶段实测](../reports/plan-127.md)与[兼容范围](../plans/DEBTS.md#zcore-qemu-127)。
 
 上游 x86_64 裸机路径使用 Make、rboot 和 SFS。先用原版内核定位固定地址 ELF、动态装载和系统调用差异，再分别核验 framebuffer、输入与合成器。使用原包和来宾内的窗口，保留上游与适配版的分项证据。
 

@@ -1,6 +1,6 @@
 # AutoOS 低功耗设备与内核路线
 
-**目标设计 r5 · 2026-12-27**。现有内核适配按 StarryOS、zCore 的顺序推进，[StarryOS 首期已通过 x86_64 QEMU 验收](../roadmaps/autoos-kernel-ports.md#k-01)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
+**目标设计 r6 · 2026-12-27**。现有内核适配按 StarryOS、zCore 的顺序推进，[StarryOS 首期已通过 x86_64 QEMU 验收](../roadmaps/autoos-kernel-ports.md#k-01)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
 
 AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的设备。首个市场切入点是厂商控制应用的专用触控平板、便携终端和控制屏。这些设备需要触控、多应用或进程隔离、本地存储、联网和可靠更新，适合用同一业务流程直接对比出厂 Android。手表和眼镜沿用 AutoUI 的应用与交互模型，按各自硬件和负载决定运行哪些系统服务。
 
@@ -121,7 +121,7 @@ ESP32 和 MMU 原型可在各自移植面独立推进。共享接口的决策用
 
 ## 5. 建议交付顺序
 
-**第二期实测**　[PLAN-127](../plans/127-zcore-x86-64-native-counter.md) 在 x86_64 QEMU 上以 rboot 引导本地适配的 zCore Linux 裸机模式。与首期使用同一份原生程序、安装态 Counter、启动器和 RQHost。来宾内单窗口 Wayland 合成器使用共享内存、fb0 和 PS/2 输入。原生双流、两种窗口的递增、复位、关闭重开，以及自动宿主回收和显式宿主断连均有正例。自动宿主就绪时延和冷启成本仍待解决，K-02 保持执行中。见[阶段报告](../reports/plan-127.md)和[限制](../plans/DEBTS.md#zcore-qemu-127)。
+**第二期实测**　[PLAN-127](../plans/127-zcore-x86-64-native-counter.md) 在 x86_64 QEMU 上以 rboot 引导本地适配的 zCore Linux 裸机模式。与首期使用同一份原生程序、安装态 Counter、启动器和 RQHost。来宾内单窗口 Wayland 合成器使用共享内存、fb0 和 PS/2 输入。原生双流、两种窗口的递增、复位、关闭重开，以及自动宿主回收和显式宿主断连均已连续两轮通过。每次冷启仍从独立副本运行。自动宿主须在 5 秒内就绪，每例的 10 秒预算覆盖输入、证据验证和清理。K-02 已完成工作阶段，待独立复审与合入。见[阶段报告](../reports/plan-127.md)和[限制](../plans/DEBTS.md#zcore-qemu-127)。
 
 **现有内核适配独立推进。** StarryOS 已通过 [K-01](../roadmaps/autoos-kernel-ports.md#k-01)。[PLAN-127](../plans/127-zcore-x86-64-native-counter.md) 在 zCore 独立内核上复用同一套用例。下列设备与自研内核里程碑不阻塞该实验。
 
