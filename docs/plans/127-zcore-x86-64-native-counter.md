@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-02
 plan_id: PLAN-127
-status: executing
+status: execution_done
 feature_name: zcore-x86-64-native-counter
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 6
+current_step: 7
 total_steps: 9
 ---
 
@@ -102,11 +102,18 @@ export AUTO_OS_RQHOST_LAUNCHER="$R/libexec/autoos/tools-checked-av/bin/auto-ui-t
 - [x] T-04 work · 接 T-01、T-03，GNU 依赖、动态加载、两模式预检、真实通信及必要的内核适配，V-03 / AC-03。
 - [x] T-05 work · 接 T-04，来宾合成与输入、安装态独立窗、真实 QMP 交互，V-04 / AC-04。
 - [x] T-06 work · 接 T-05，验证自动和显式 RQHost、断连与回收，V-05 / AC-04。
-- [ ] T-07 work · 接 T-02～06，新增证据检查、两轮冷启、反例和 `docs/reports/plan-127.md`，V-06 / AC-05。阶段结果随时补记。
+- [x] T-07 work · 接 T-02～06，新增证据检查、两轮冷启、反例和 `docs/reports/plan-127.md`，V-06 / AC-05。阶段结果随时补记。
 - [ ] T-08 review · 接 T-07，独立复核同一提交、两端原始记录和反例，V-01～06 / AC-01～05。
 - [ ] T-09 merge · 接终审通过，执行子模块健康检查、合入回归、路线与归档核验。
 
 ## 9. 复审记录
+
+- 2026-12-27 · `stage: work` · PLAN-127 r1 · **7/9** · `outcome: pass` · `next: T-08`。T-07 完成，V-01～06 / AC-01～05 的工作阶段证据已就绪。独立复审、合入回归、归档和推送未执行。执行分支和待复审提交为 `D:/autostack/.wt/os-127/auto-os`、`plan-127-dev`、`c6cc9de0d9d1ef06d7ad041f28fdd4d08f24a53c`。接 `9795dc9`，内核和验据 `ce71e5e`、来宾串口 `a3ed00a`、计时内清理 ESP `4d376a7`。按计划更新设计 06、K-02、债务和实测报告，无规范增量。
+  - 上游 `8de51f4ee053bcaaf435897febf648bcb4d45479`，rboot `bf91bac237c76ecb1fa766090f893dbaf15f73a3`。14 个补丁重放树 `ba980a52a1b1c6b27264237e7d1b71fcd625313a`。nightly-2026-09-01、QEMU 6.2 KVM、x86_64 单核 3 GiB。未改 D06 r05、Auto ELF、Counter、启动器、RQHost、握手或监听期限。Aunix 沿用 K-01 同件原始证据，校验原对照日志和制备记录 0.215 秒，未重启 Aunix。
+  - k30 `6a499906608d056376719e685a7a762ef10b59ab08959a8ce28946dff88a23dd`，full31 `0f5c4ee4b49bfe57ec79c73003bfd65ed0e294bcd2152afb521dc1cf8fea0f5d`，bad31 `7512d377edc6e251200eef88aefd3ae865dfaf0914b35ed204ae9b86dcc938b6`。按实施分支 `experiments/zcore/README.md` 的 T-07 命令运行 `run_case.py CASE DIR --discard-esp` 和 `check_controls.py`，每次新建私有 ESP。内核按需读动态 ELF、单核驱动锁缓存 APIC ID、派生时等到 exec 或退出。两个辅助程序把记录和换行一起写出。WSL tmpfs 中验后清理副本，保留制备原件和原始记录。
+  - 统一制备前等待约 961 秒。用户仅本次授权与其他仓并行，未豁免计时或功能。独立重放 0.654 秒，首组制备 33.699 秒含未优化 dev 增量内核 8.120 秒，刷新镜像制备 37.059 秒，最终脚本制备 0.240 秒。发现未单测。诊断 p1、a1、a2 和前三处失败均保留。r1 显式首帧与其他输出穿插，30.523 秒失败，原件无效导致其控制组停止，7 个反例未运行。r2 通过。f1 自动 RQ 13.954 秒、f2 双启动 IPC 10.618 秒超限。完整逐例墙钟和分项见实施分支 `docs/reports/plan-127.md`。
+  - 最终 g1、g2 连续两轮共 87.922 秒，分别 39.279、48.642 秒。20 次冷启，18/18 完整用例和 8/8 控制组通过，64/64 反例拒绝，无跳过。原生 3.163 / 2.179 秒，预检与损坏副本 3.413～4.962 秒，IPC 联合传 fd 4.403 / 4.331 秒，独立 4.637 / 5.038 秒，自动 RQ 6.778 / 9.229 秒，显式断连 3.452 / 5.831 秒。四次自动监听 152、118、121、143 毫秒。最慢 9.228746416 秒计入子进程、操作、复读验据和清理，清理分项 0.012398～0.026664 秒。补充 d1 错件、原生失败及接口 14/14 通过，共 51.450 秒，最长 7.736583963 秒。
+  - 现场 `D:/autostack/plan-artifacts/plan-127/t07/evidence/`。比较 20 个启动目录与 92 条调用记录 0.064 秒，复制并整理 129.906 秒，Windows 复核 SHA256SUMS 1227/1227 用时 0.953 秒。文档 16 个本地链接、92 项时间、10 条首帧记录及空白检查 0.525 秒。首次只看稀疏工作树漏掉 PLAN-126，改从 Git 树核验。保留通用 CLONE_VM、文件截断、信号、权限及完整桌面等差异，见实施分支 `docs/plans/DEBTS.md#zcore-qemu-127`。T-08 复核同一提交与两端原始证据，T-09 再做子模块健康检查及合入回归。
 
 - 2026-12-27 · `stage: work` · PLAN-127 r1 · **6/9** · `outcome: needs_fix` · `next: T-07`。三项工作负载已在 x86_64 QEMU 实机跑通，自动宿主就绪有失败，完整冷启动耗时超限。保持 executing。未申请复审、合入或推送。
   - 实施分支 `plan-127-dev`，`D:/autostack/.wt/os-127/auto-os`。接上轮 `6866901`，T-04 `12cd2a2`、T-05 / T-06 `e388078`、热路径和验据 `aae5530`、传 fd 检查 `72e88ae`、报告及控制检查 `9795dc9929a538bb3403edcd36c8f316f77f2a44`。对应分支见 docs/reports/plan-127.md、experiments/zcore/README.md 和 docs/plans/DEBTS.md#zcore-qemu-127。沿用上轮 zCore、rboot、Rust、D06 r05 和 Aunix 基线，未改冻结程序或延长协议超时。13 个实验补丁从上游重放与 k27 实测源码一致。
