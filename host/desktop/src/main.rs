@@ -39,6 +39,7 @@ pub mod acs_search_ai;
 pub mod acs_settings;
 pub mod acs_stickers;
 pub mod acs_syslog;
+pub mod acs_text_surface;
 mod entry_migration;
 mod health;
 mod linux_pkg;
@@ -235,6 +236,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-lens-app-verify") {
         acs_lens_app::run_lens_app_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-145 (ACS-20B): Shared desktop composite text surfaces, cross-block selection & pickup CLI
+    if args.iter().any(|a| a == "--acs-text-surface-op") {
+        acs_text_surface::run_text_surface_op_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-text-surface-verify") {
+        acs_text_surface::run_text_surface_verify_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
