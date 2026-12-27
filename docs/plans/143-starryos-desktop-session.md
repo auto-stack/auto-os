@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-03
 plan_id: PLAN-143
-status: executing
+status: execution_done
 feature_name: starryos-desktop-session
 author: [Codex]
 created_at: 2026-12-27
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 3
+current_step: 7
 total_steps: 9
 ---
 
@@ -58,16 +58,16 @@ x86_64 QEMU/KVM q35、OVMF、NVMe、virtio-gpu/tablet/keyboard、StarryOS、West
 
 ## 6. 测试设计
 
-工作阶段从仓根运行，`P` 为 plan-109/auto-os-distro/r05/d06-pack，`K` 为仅本计划所有的新制备根。以下均为拟执行命令或交互步骤，实际运行、失败和时间记 §9。每个新增自动用例含准备、子进程、清理不超过 10 秒。制备和真实交互全程分开计时，保留完整会话墙钟。既有证据仅用于未变输入。
+工作阶段从仓根运行，`P` 为 plan-109/auto-os-distro/r05/d06-pack，`K` 为仅本计划所有的新制备根。以下为复跑命令或交互步骤，实际运行、失败和时间见 §9。每个新增自动用例含准备、子进程、清理不超过 10 秒。制备和真实交互全程分开计时，保留完整会话墙钟。既有证据仅用于未变输入。
 
-| 检查 | work 操作与判据 | 初态 |
+| 检查 | work 操作与判据 | 工作阶段 |
 |---|---|---|
-| V-01 | `python3 -B experiments/starryos/session/prepare.py "$P" "$K/stage"`。核对冻结包、输出和目录。反例覆盖错误身份、内容变化、既有目标和未发布半成品 | 待执行 |
-| V-02 | 按新增 README 私有制盘，启动 q35。串口核对内核、Wayland、宿主、Shell 子进程与可见桌面。仅有进程、空桌面或空菜单不通过 | 待执行 |
-| V-03 | 经 Launcher 启动两应用，输入标记、切换、保存、重开、关闭一窗后继续操作。用截图、保存文件和进程链排除假成功 | 待执行 |
-| V-04 | AutoTerm 实测 `tty`、`stty size`、标记写入、交互中断与退出，观察实际 PTY、子进程及写出文件。串口命令不能替代 | 待执行 |
-| V-05 | `GET/PUT /api/config/desktop`。验证有效值、无效值拒绝且未写盘、停服请求失败、重启后新进程读回、再次写入 | 待执行 |
-| V-06 | 同一启动贯通 V-02～05，正常退出，逐一核对 PID、socket 和窗口。留存完整命令、逐项耗时、截图、串口及输入摘要，缺任一关键证据保持未通过 | 待执行 |
+| V-01 | `python3 -B experiments/starryos/session/prepare.py "$P" "$K/stage"`。核对冻结包、输出和目录。反例覆盖错误身份、内容变化、既有目标和未发布半成品 | 通过，10+4 项对照 |
+| V-02 | 按新增 README 私有制盘，启动 q35。串口核对内核、Wayland、宿主、Shell 子进程与可见桌面。仅有进程、空桌面或空菜单不通过 | r1 失败，r2 补件通过 |
+| V-03 | 经 Launcher 启动两应用，输入标记、切换、保存、重开、关闭一窗后继续操作。用截图、保存文件和进程链排除假成功 | r2 通过 |
+| V-04 | AutoTerm 实测 `tty`、`stty size`、标记写入、交互中断与退出，观察实际 PTY、子进程及写出文件。串口命令不能替代 | r2 通过 |
+| V-05 | `GET/PUT /api/config/desktop`。验证有效值、无效值拒绝且未写盘、停服请求失败、重启后新进程读回、再次写入 | r1、r2 通过 |
+| V-06 | 同一启动贯通 V-02～05，正常退出，逐一核对 PID、socket 和窗口。留存完整命令、逐项耗时、截图、串口及输入摘要，缺任一关键证据保持未通过 | r1 失败，r2 通过 |
 
 ## 7. 验收标准
 
@@ -83,15 +83,21 @@ x86_64 QEMU/KVM q35、OVMF、NVMe、virtio-gpu/tablet/keyboard、StarryOS、West
 
 - [x] T-01 work · 核对冻结输入、发行菜单、K-01 引导和 Aunix 对照，写入 session/README.md 及阶段报告。V-01～06，AC-01。
 - [x] T-02 work · 接 T-01，新增 session/prepare.py、反例并制备隔离来宾。V-01，AC-01。
-- [ ] T-03 work · 接 T-02，新增会话启动与观察入口，实测桌面、Shell、RQHost 和 Launcher。V-02，AC-02。
-- [ ] T-04 work · 接 T-03，验证菜单、并窗、焦点、保存重开及单窗关闭。V-03，AC-03。
-- [ ] T-05 work · 接 T-02 可先核对 PTY，接 T-03 做 AutoTerm 实际输入与退出。V-04，AC-04。
+- [x] T-03 work · 接 T-02，新增会话启动与观察入口，实测桌面、Shell、RQHost 和 Launcher。V-02，AC-02。
+- [x] T-04 work · 接 T-03，验证菜单、并窗、焦点、保存重开及单窗关闭。V-03，AC-03。
+- [x] T-05 work · 接 T-02 可先核对 PTY，接 T-03 做 AutoTerm 实际输入与退出。V-04，AC-04。
 - [x] T-06 work · 接 T-02 独立验证配置服务及恢复。V-05，AC-04。
-- [ ] T-07 work · 接 T-03～06，在同一会话重放并退出，整理 docs/reports/plan-143.md、限制与路线。V-06，AC-01～05。
+- [x] T-07 work · 接 T-03～06，在同一会话重放并退出，整理 docs/reports/plan-143.md、限制与路线。V-06，AC-01～05。
 - [ ] T-08 review · 接 T-07，独立复核批准快照、实现及 V-01～06，提交 docs/reviews/plan-143.md，判定 AC-01～05。
 - [ ] T-09 merge · 接 T-08 通过，健康闸门、受影响回归、快进、归档、链接核对及清理。AC-01～05。
 
 ## 9. 复审记录
+
+- 2026-12-27 · `stage: work` · PLAN-143 r1 · **7/9** · `outcome: pass` · `next: T-08`。T-01～07 完成。实施树 `D:/autostack/.wt/os-143/auto-os`，分支 `plan-143-dev`，基面 `8cef80e`，实现 `ecc97576d768d1c447260114dabf2a4023de5922`，报告及待复审提交 `2f8f06a3c164592a2614d9027997b96556146477`。复审使用该树的 `docs/reports/plan-143.md`、`experiments/starryos/session/README.md` 与主检出本计划。审批基线仍为 `42ec62d`，未改变验收。已更新实施树的设计 06、K-03、DEBTS，无规范增量。未合入、归档或推送。
+  - V-01 / AC-01 续验。保留原 35 件、12 菜单及 459 个 K-01 依赖。冻结 auto-ui `9263a5d1f`、auto-lang `6766cd8286`、auto-web `41f490c`、auto-down `48cd962` 源码导出 2.901 秒。首次完整工具构建等待跨盘缓存 151.717 秒后中止，复制并校验私有缓存 11.755 秒。Linux dev 完整工具关闭默认特性报 E0425、E0658，160.061 秒。改为仅给桌面补充同源入口，`shell_entry.py` 1.291 秒，`cargo +stable build --offline --locked -j 6 -p shell-pack --bin k03-shell` 增量 37.503 秒。工具 SHA-256 `215a7a087410e3fe74bb1f38f9296254e22cf3bfb29e27f0bb0ff12ac28e17ea`。r2 镜像 9.855 秒。额外反例脚本 `extra.py` 4/4 拒绝，2.990 秒含启动与清理：bad-shell-hash 1.580623、missing-shell-pin 0.683991、unexpected-source 0.336257、working-checkout 0.360590。未跳过。定向验证，未运行统一测试、发行构建或 auto-lang 测试。
+  - V-02～06 / AC-02～05。WSL Ubuntu-22.04 `~/os143/r2` 的一次真实交互 227.136 秒（QEMU 运行墙钟含人工观察和退出，主机校验另计且未单独测时）。Shell 201 连接桌面 196 并绘制，显式 RQHost 188 接纳 Launcher 222。Launcher 打开独立窗 Notes 239、Explorer 258，分别搜索 starry、run。关 Notes 后 Explorer 可筛选 os。重开 285 读回 starry143 和 round2k03，数据库三次摘要一致。AutoTerm 308 的 /dev/pts/0 中断成功，读回 pty143，退出 37 并回收。配置后端 342 → 345，拒绝非法值，停服连接失败，再启读回并再写。V-05 单例 0.17 秒含清理。提早退出检查拒绝，末窗关闭后 Launcher 记录 EOF HostLost，Launcher、RQHost、桌面及 Weston 均 wait 0。确认进程消失后清除本实验 socket、锁和运行目录。退出后 47 件摘要一致。
+  - 两轮独立记录于 `D:/autostack/plan-artifacts/plan-143/`。r2 的 33 次 QMP 取证操作内部最长 3.946677 秒，逐动作耗时、输入及帧见 `r2/actions.jsonl`、`r2/events.jsonl`。两轮共 68 张截图复核 0.064 秒。r2 四份来宾日志提取 0.027 秒，复制和清单复核 r2 1.459 秒、prep 1.050 秒。三份清单 105 件及关键断言复核 0.025 秒。主检出子模块健康检查 4.322 秒通过。37 个引用、8 个锚点、镜像与脚本身份、语法和空白核验 0.119 秒。历史 Aunix 对照复用，未复跑。
+  - 范围限 x86_64 q35、root、Weston、原包加独立 Shell 工具。缺少发行版 Shell 入口、空开发注册表、部分图标占位、窗口标题继承及非特权会话均已登记。K-03 的直驱和 zCore 验收仍待开展。
 
 - 2026-12-27 · `stage: work` · r1 · 3/9 · `outcome: needs_fix` · `next: T-03`。实施树 `D:/autostack/.wt/os-143/auto-os`，分支 `plan-143-dev`，基面 `8cef80e`。T-01 调研 `c395fe6`，T-02 制备与 T-06 服务 `c4d1295`。首轮 `~/os143/r1`，Windows 副本 `D:/autostack/plan-artifacts/plan-143/r1`，46 项摘要核对 1.038 秒（含复制及生成）。
   - V-01 从冻结 D06 r05 原件独立制备 123.844 秒，35 载荷、12 菜单、6 条可发现命令。私有镜像制备 16.219 秒，K-01 的 459 个依赖、D06 47 件及辅助文件共 512 件。使用 `python3 -B experiments/starryos/session/test_prepare.py "$P"`，10/10，运行 0.160 秒，含启动和发现共 7.947 秒。每例从 setup 至 cleanup 计时，单位秒。changed_template 0.001093，existing_output 0.000534，incomplete_transfer 0.015232，inside_pack 0.000555，menu_matrix 0.000756，rq_only 0.000729，truncated_archive 0.137294，wrong_app_id 0.001843，wrong_index 0.000651，wrong_release 0.000911。无跳过。V-05 GCC 静态开发制备 17.848 秒；来宾 `time sh /opt/k03/config.sh` 0.14 秒，含两次启停、合法及拒绝读写、文件和备份检查，PID 217 → 223。以上为定向检查，未启动统一测试。
