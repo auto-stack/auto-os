@@ -32,7 +32,7 @@ def manifest(path, expected):
     return [line.split("  ", 1) for line in path.read_text().splitlines()]
 
 
-def build(stage, k01, tgoskits, out):
+def build(stage, k01, tgoskits, out, shell_tool=None, shell_sha256=None):
     if out.exists() or out.is_symlink():
         raise ValueError(f"refusing existing output: {out}")
     files = {}
@@ -52,6 +52,13 @@ def build(stage, k01, tgoskits, out):
         files["opt/autoos-tests/" + name] = HERE.parent / "autoos-counter" / name
     with tempfile.TemporaryDirectory(dir=out.parent, prefix=".k03-disk-") as tmp:
         root = Path(tmp)
+        if shell_tool is not None or shell_sha256 is not None:
+            if not shell_tool or not shell_sha256:
+                raise ValueError("require both --shell-tool and --shell-sha256")
+            verify(shell_tool, shell_sha256)
+            files["opt/k03/bin/k03-shell"] = shell_tool.absolute()
+            (root / "shell.sha256").write_text(f"{shell_sha256}  bin/k03-shell\n")
+            files["opt/k03/shell.sha256"] = root / "shell.sha256"
         disk = root / "session.img"
         shutil.copyfile(tgoskits / "target/axbuild/rootfs/rootfs-x86_64-alpine.img", disk)
         verify(disk, BASE)
@@ -83,5 +90,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("stage", "k01", "tgoskits", "out"):
         parser.add_argument(key, type=Path)
-    args = parser.parse_args()
-    build(*(p.absolute() for p in vars(args).values()))
+    parser.add_argument("--shell-tool", type=Path)
+    parser.add_argument("--shell-sha256")
+    build(**vars(parser.parse_args()))
