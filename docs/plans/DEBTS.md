@@ -1,5 +1,15 @@
 # Known debt and verification limits
 
+<a id="starryos-session-143"></a>
+
+## StarryOS 的桌面会话装配（open）
+
+[PLAN-144](144-starryos-desktop-session.md) · [实测与输入](../reports/plan-144.md) · [复跑](../../experiments/starryos/session/README.md)。AutoOS 装配负责人维护来宾和同源工具对照，桌面呈现由 AutoUI 与应用入口共同核对。
+
+- **发行工具缺少 Shell 子进程入口。** 用 D06 r05 的原工具启动桌面，`--internal-desktop-shell` 返回 2，只有空宿主。保留原工具给 RQHost，单独装入 `k03-shell` 后可显示并交互。冻结版完整工具在 Linux 关闭默认特性构建时亦有 E0425 和 E0658。关闭条件为正式制品同时具备 Shell 和 RQHost 入口，在同一发行校验下复跑 V-02～06，不再需要额外工具。
+- **桌面显示及入口。** 1024×768 输出时默认 1280×800 窗口部分遮挡，需用 Super 拖动。主题包缺失，七个 lucide 图标显示占位。空开发注册表仍投影 11 个默认快捷方式。经安装态 Launcher 打开的 Notes、Explorer 和 AutoTerm 标题沿用“启动器”。关闭条件为正式装配的快捷方式与可用应用一致，图标可辨，当前输出下可操作且标题反映对应应用。会话中使用安装入口直接启动 Launcher，未验证 Shell 图标到 ACE 应用的路径。
+- **会话所有权与权限。** 交互 shell 过迟 wait 曾返回 127。实验监督进程立即等待并在末窗退出后清理仅本次使用的 socket 与锁。最后一个 RQ 窗口手动关闭时客户端可记 HostLost，服务端记录末窗退出，实测两进程均为 0。当前以 root 在一次性来宾内验证。正式会话需确认普通用户私有目录的生命周期、重登、正常关闭和异常断连可区分，启动失败可回收。具体复现见报告 r1 和 r2。
+
 <a id="zcore-qemu-142"></a>
 
 ## zCore 独立内核的通信、图形和进程兼容性（open）
