@@ -24,7 +24,7 @@
 
 1. **线缆协议与端点（永久兼容，不引入 `.brick/1`）**：
    - `notes.fpack/1`、`downloads.fpack/1`、`work-items.fpack/1`、`quick-lookup.fpack/1`、`auto.install/1`、`acs.stickers/1`
-   - 既有 HTTP 端点 `/api/fp/` 与环境键（`AUTO_OS_FP_*` / `AUTO_FP_*`）继续受认。
+   - 既有 HTTP 端点 `/api/fp/` 与 `apps.manifest` 中的既有环境键（`NOTES_FP_CRED`、`WORK_ITEMS_FP_CRED`、`TODO_FP_POLICY`、`DOWNLOADS_FP_CRED`、`DOWNLOADS_POLICY`、`AUTOGET_HANDOFF_CRED`、`AUTO_LOOKUP_FP_POLICY`、`AUTO_LOOKUP_FP_CRED`）继续受认。
    - 既有通信规格（`docs/specs/communication/featurepack-v0.md`、`downloads-featurepack-hosting.md`、`quick-lookup-featurepack.md`、`work-items-featurepack-hosting.md`）保留为协议兼容基准。
 2. **签发与运维脚本（新入口转发 + 旧入口保留）**：
    - 既有 6 份脚本原样保留：`scripts/fp_provision_downloads_policy.py`、`scripts/fp_provision_downloads_policy.ps1`、`scripts/fp_provision_policy.sh`、`scripts/fp_provision_policy.ps1`、`scripts/fp_provision_work_items_policy.sh`、`scripts/fp_provision_work_items_policy.ps1`。
@@ -34,6 +34,6 @@
 
 ## 3. CLI、门禁与退场条件
 
-- CLI 入口：`ui-desktop --acs-brick-audit --op <catalog|resolve|audit|verify> [--name <id>] [--repo-root <dir>]`
+- CLI 入口：`ui-desktop --acs-brick-audit --op <catalog|resolve|check_protocol|audit|verify> [--name <id>] [--protocol <proto>] [--repo-root <dir>]`
 - 端到端门禁：`scripts/tests/verify_acs_brick_migration.py`（V-01..V-06）
 - **ACS-15 最终关闭条件**：本仓（`auto-os`）盘点、别名桥接、脚本转发与残余门禁由 `PLAN-138` 交付归档；5 个产品仓（`auto-notes`、`auto-get`、`auto-todo`、`auto-man`、`auto-lookup`）按独立 clone 流程完成 UI 包改名与兼容复核、且 `auto-os` 更新组合 pin 后，再在路线表中将 `ACS-15` 整体标记关闭。

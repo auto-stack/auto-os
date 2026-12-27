@@ -31,7 +31,7 @@ total_steps: 5
    - 固化全部 6 组 Brick 描述符（`notes-brick` ← `notesfp`、`download-brick` ← `downloadsfp`、`todo-brick` ← `workitemsfp`、`install-brick` ← `installfp`、`lookup-brick` ← `lookupfp`、`sticker-brick` 首版即统一无旧包），记录提供方、消费宿主、必保行为与兼容协议（`notes.fpack/1`、`downloads.fpack/1`、`work-items.fpack/1`、`auto.install/1`、`quick-lookup.fpack/1`、`acs.stickers/1`）；
    - `resolve_brick_name` 同时接受新 Brick 名与旧包名，解析到同一规范描述符并标记 `resolved_via_legacy_alias`；显式校验零 `.brick/1` 协议。
 2. **AutoOS 仓 `fp`/`fpack`/`FeaturePack` 全量残余与兼容门禁（`audit_autoos_repo`）**：
-   - 安全遍历 `scripts/`、`docs/specs/`、`host/desktop/src/`（全祖先链防符号链接与 `..`），自动核验：
+   - 安全遍历根 `apps.manifest` 以及 `scripts/`、`host/`、`shell/`、`apps/`（全祖先链防符号链接与 `..`），并核验 4 份既有通信兼容规格，自动检查：
      - 全部 6 份既有 `scripts/fp_provision_*.{ps1,py,sh}` 兼容脚本完好存在；
      - 新 Brick 转发入口 `scripts/brick_provision_downloads_policy.py` 存在且可转发至旧脚本；
      - 全部 4 份既有通信兼容规格（`featurepack-v0.md`、`downloads-featurepack-hosting.md`、`quick-lookup-featurepack.md`、`work-items-featurepack-hosting.md`）受纳为 `wire_protocol_compat`；

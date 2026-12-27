@@ -139,11 +139,26 @@ def case_v04_negative_mutations_fail_closed(desktop_bin: Path) -> None:
         ok_rep = run_json_cli(desktop_bin, ["--acs-brick-audit", "--op", "audit", "--repo-root", str(root)])
         assert ok_rep["ok"] is True
 
-        # Mutation 1: forbidden `.brick/1` wire protocol introduced -> MUST fail closed
+        # Mutation 1a: same-line bare prose + concrete `.brick/1` -> MUST fail closed
         bad_proto = root / "scripts" / "rogue.py"
-        bad_proto.write_text('WIRE = "downloads.brick/1"\n', encoding="utf-8")
+        bad_proto.write_text('# forbid .brick/1; WIRE = "downloads.brick/1"\n', encoding="utf-8")
+        run_expect_fail(desktop_bin, ["--acs-brick-audit", "--op", "audit", "--repo-root", str(root)])
+        # Mutation 1b: non-v1 `.brick/2` -> MUST fail closed
+        bad_proto.write_text('WIRE = "downloads.brick/2"\n', encoding="utf-8")
         run_expect_fail(desktop_bin, ["--acs-brick-audit", "--op", "audit", "--repo-root", str(root)])
         bad_proto.unlink()
+
+        # Mutation 1c: root `apps.manifest`, `host/`, and `shell/` violations -> MUST fail closed
+        for rel_bad, content in (
+            ("apps.manifest", '{"health_interface": "downloads.brick/1"}\n'),
+            ("host/quick-lookup/src/http.rs", 'const P: &str = "quick-lookup.brick/1";\n'),
+            ("shell/shell.at", 'let p = "notes.brick/1"\n'),
+        ):
+            fp = root / rel_bad
+            fp.parent.mkdir(parents=True, exist_ok=True)
+            fp.write_text(content, encoding="utf-8")
+            run_expect_fail(desktop_bin, ["--acs-brick-audit", "--op", "audit", "--repo-root", str(root)])
+            fp.unlink()
 
         # Mutation 2: legacy script deleted -> MUST fail closed
         (root / "scripts" / "fp_provision_policy.sh").unlink()
@@ -161,24 +176,66 @@ def case_v05_brick_wrapper_forwarding_parity(desktop_bin: Path) -> None:
     assert p_old.returncode == 0 and p_new.returncode == 0
     assert "downloads" in p_new.stdout.lower()
 
-    # Run BOTH against isolated policy dirs and verify identical provisioned output!
+    # Run BOTH against isolated policy paths with REAL fp_provision_downloads_policy.py flags and assert rc==0 + identical schema!
     root = Path(tempfile.mkdtemp(prefix="autoos-acs15-v05-"))
     try:
-        out_old = root / "old.json"
-        out_new = root / "new.json"
+        out_old = root / "old-policy.json"
+        out_new = root / "new-policy.json"
+        exp_root = root / "explorer"
+        ctr_root = root / "center"
+        scp_root = root / "scape"
+        for d in (exp_root, ctr_root, scp_root):
+            d.mkdir()
+        common_args = [
+            "--explorer-root", str(exp_root),
+            "--center-root", str(ctr_root),
+            "--scape-root", str(scp_root),
+        ]
         r1 = subprocess.run(
-            [sys.executable, str(legacy), "--policy-file", str(out_old), "--caller-id", "auto-scape", "--write-policy"],
+            [sys.executable, str(legacy), "--policy-path", str(out_old), *common_args],
             capture_output=True,
             text=True,
             timeout=5.0,
         )
         r2 = subprocess.run(
-            [sys.executable, str(wrapper), "--policy-file", str(out_new), "--caller-id", "auto-scape", "--write-policy"],
+            [sys.executable, str(wrapper), "--policy-path", str(out_new), *common_args],
             capture_output=True,
             text=True,
             timeout=5.0,
         )
-        assert r1.returncode == r2.returncode, f"wrapper rc mismatch: old={r1.returncode} ({r1.stderr}) new={r2.returncode} ({r2.stderr})"
+        assert r1.returncode == 0, f"legacy provisioning failed: rc={r1.returncode} stderr={r1.stderr!r}"
+        assert r2.returncode == 0, f"brick wrapper provisioning failed: rc={r2.returncode} stderr={r2.stderr!r}"
+        assert out_old.is_file() and out_new.is_file()
+
+        j_old = json.loads(out_old.read_text(encoding="utf-8"))
+        j_new = json.loads(out_new.read_text(encoding="utf-8"))
+        assert set(j_old.keys()) == set(j_new.keys())
+        by_old = {e["principal"]: e for e in j_old["entries"]}
+        by_new = {e["principal"]: e for e in j_new["entries"]}
+        assert set(by_old.keys()) == set(by_new.keys()) and len(by_old) >= 3
+        for pname in by_old:
+            p1, p2 = by_old[pname], by_new[pname]
+            assert p1.get("source_app_id") == p2.get("source_app_id")
+            assert p1["operations"] == p2["operations"]
+            assert p1.get("global_operations") == p2.get("global_operations")
+            assert p1["dir_scopes"] == p2["dir_scopes"]
+            assert len(p1["cred"]) == 64 and len(p2["cred"]) == 64
+
+        # Verify --check parity on the newly provisioned file
+        c1 = subprocess.run(
+            [sys.executable, str(legacy), "--policy-path", str(out_new), "--check"],
+            capture_output=True,
+            text=True,
+            timeout=5.0,
+        )
+        c2 = subprocess.run(
+            [sys.executable, str(wrapper), "--policy-path", str(out_new), "--check"],
+            capture_output=True,
+            text=True,
+            timeout=5.0,
+        )
+        assert c1.returncode == 0 and c2.returncode == 0
+        assert json.loads(c1.stdout)["status"] == json.loads(c2.stdout)["status"] == "unified_direct_submit"
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -198,6 +255,8 @@ def case_v06_cli_and_path_security_guards(desktop_bin: Path) -> None:
             ["--acs-brick-audit", "--op", "bogus"],
             ["--acs-brick-audit", "--op"],
             ["--acs-brick-audit", "--op", "catalog", "--unknown", "1"],
+            ["--acs-brick-audit", "--op", "catalog", "--name", "notes-brick"],
+            ["--acs-brick-audit", "--op", "check_protocol", "--protocol", "  notes.fpack/1  "],
         ):
             run_expect_fail(desktop_bin, bad)
     finally:

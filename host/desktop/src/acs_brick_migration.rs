@@ -171,7 +171,7 @@ pub fn canonical_brick_catalog() -> Vec<BrickDescriptor> {
             display_name: "Todo Brick".to_string(),
             legacy_package: Some("workitemsfp".to_string()),
             provider_repo: "auto-todo".to_string(),
-            consumers: vec!["015-notes".to_string(), "012-calendar".to_string()],
+            consumers: vec!["015-notes".to_string(), "016-calendar".to_string()],
             wire_protocol: "work-items.fpack/1".to_string(),
             preserved_behavior: "Both action-item and schedule views available with unchanged permission scope".to_string(),
             cross_repo_status: CrossRepoMigrationStatus::AutoOsBridgeReadyProductRepoPending,
@@ -209,17 +209,20 @@ pub fn canonical_brick_catalog() -> Vec<BrickDescriptor> {
     ]
 }
 
-/// Validates a wire protocol string is compatible and NOT a forbidden `.brick/1` protocol.
+/// Validates a wire protocol string is compatible and NOT a forbidden `.brick/*` protocol.
 pub fn validate_wire_protocol_compat(protocol: &str) -> Result<(), BrickMigrationError> {
-    let p = protocol.trim();
-    if p.is_empty() || p.len() > 64 || p.chars().any(|c| c.is_control()) {
+    if protocol.is_empty()
+        || protocol != protocol.trim()
+        || protocol.len() > 64
+        || protocol.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
         return Err(BrickMigrationError::InvalidIdentifier {
-            detail: "invalid wire protocol".to_string(),
+            detail: "invalid wire protocol (no empty, whitespace, or control chars)".to_string(),
         });
     }
-    if p.to_ascii_lowercase().contains(".brick/") {
+    if protocol.to_ascii_lowercase().contains(".brick/") {
         return Err(BrickMigrationError::ForbiddenProtocol {
-            protocol: p.to_string(),
+            protocol: protocol.to_string(),
         });
     }
     Ok(())
@@ -295,23 +298,71 @@ fn is_regular_non_symlink(path: &Path) -> bool {
     }
 }
 
-/// Checks if a line introduces a concrete `.brick/1` protocol identifier (e.g.,
-/// `"downloads.brick/1"`, `notes.brick/1`) rather than prose forbidding `.brick/1`.
-fn find_forbidden_brick_v1_token(line: &str) -> Option<String> {
+/// Finds EVERY concrete `<ident>.brick/<ver>` protocol identifier on a line
+/// (skipping bare prose mentions like `不引入 .brick/1` where no identifier precedes `.brick/`).
+fn find_forbidden_brick_tokens(line: &str) -> Vec<String> {
     let low = line.to_ascii_lowercase();
-    let idx = low.find(".brick/1")?;
-    // Extract identifier immediately preceding `.brick/1`
-    let before = &low[..idx];
-    let ident_len = before
-        .bytes()
-        .rev()
-        .take_while(|b| b.is_ascii_alphanumeric() || *b == b'-' || *b == b'_')
-        .count();
-    if ident_len == 0 {
-        return None; // bare `.brick/1` prose mention like `不引入 .brick/1`
+    let mut found = Vec::new();
+    for (idx, _) in low.match_indices(".brick/") {
+        let before = &low[..idx];
+        let ident_len = before
+            .bytes()
+            .rev()
+            .take_while(|b| b.is_ascii_alphanumeric() || *b == b'-' || *b == b'_')
+            .count();
+        if ident_len == 0 {
+            continue;
+        }
+        let after_start = idx + ".brick/".len();
+        let ver_len = low[after_start..]
+            .bytes()
+            .take_while(|b| b.is_ascii_alphanumeric() || *b == b'.' || *b == b'-' || *b == b'_')
+            .count();
+        if ver_len == 0 {
+            continue;
+        }
+        found.push(low[idx - ident_len..after_start + ver_len].to_string());
     }
-    let start = idx - ident_len;
-    Some(low[start..idx + ".brick/1".len()].to_string())
+    found
+}
+
+fn scan_single_file_for_protocols(
+    root: &Path,
+    path: &Path,
+    wire_refs: &mut usize,
+    violations: &mut Vec<ForbiddenProtocolViolation>,
+) {
+    let Ok(m) = std::fs::symlink_metadata(path) else {
+        return;
+    };
+    if m.file_type().is_symlink() || !m.file_type().is_file() || m.len() > MAX_SCAN_FILE_BYTES {
+        return;
+    }
+    let rel_str = path
+        .strip_prefix(root)
+        .unwrap_or(path)
+        .to_string_lossy()
+        .replace('\\', "/");
+    if rel_str == "host/desktop/src/acs_brick_migration.rs"
+        || rel_str == "scripts/tests/verify_acs_brick_migration.py"
+    {
+        return;
+    }
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return;
+    };
+    for (i, line) in text.lines().enumerate() {
+        if line.contains(".fpack/1") || line.contains("/api/fp/") {
+            *wire_refs = wire_refs.saturating_add(1);
+        }
+        for tok in find_forbidden_brick_tokens(line) {
+            violations.push(ForbiddenProtocolViolation {
+                rel_path: rel_str.clone(),
+                line: i + 1,
+                token: tok,
+            });
+        }
+    }
 }
 
 fn scan_dir_for_protocols(
@@ -350,7 +401,6 @@ fn scan_dir_for_protocols(
                 continue;
             }
             if m.file_type().is_dir() {
-                // Skip build targets & git internals & archived history
                 let name = entry.file_name();
                 if matches!(
                     name.to_str(),
@@ -368,32 +418,7 @@ fn scan_dir_for_protocols(
             if !matches!(ext, "rs" | "py" | "sh" | "ps1" | "json" | "toml" | "at" | "manifest") {
                 continue;
             }
-            let rel_str = path
-                .strip_prefix(root)
-                .unwrap_or(&path)
-                .to_string_lossy()
-                .replace('\\', "/");
-            // Do not flag the auditor's own test fixtures inside acs_brick_migration.rs or verify_acs_brick_migration.py
-            if rel_str == "host/desktop/src/acs_brick_migration.rs"
-                || rel_str == "scripts/tests/verify_acs_brick_migration.py"
-            {
-                continue;
-            }
-            let Ok(text) = std::fs::read_to_string(&path) else {
-                continue;
-            };
-            for (i, line) in text.lines().enumerate() {
-                if line.contains(".fpack/1") || line.contains("/api/fp/") {
-                    *wire_refs = wire_refs.saturating_add(1);
-                }
-                if let Some(tok) = find_forbidden_brick_v1_token(line) {
-                    violations.push(ForbiddenProtocolViolation {
-                        rel_path: rel_str.clone(),
-                        line: i + 1,
-                        token: tok,
-                    });
-                }
-            }
+            scan_single_file_for_protocols(root, &path, wire_refs, violations);
         }
     }
     Ok(())
@@ -440,7 +465,9 @@ pub fn audit_autoos_repo(repo_root: &Path) -> Result<RepoBrickAuditReport, Brick
 
     let mut wire_refs = 0usize;
     let mut violations = Vec::new();
-    for sub in ["scripts", "host/desktop/src", "apps"] {
+    // Explicitly scan root `apps.manifest` plus active code/script/shell/app trees
+    scan_single_file_for_protocols(&abs, &abs.join("apps.manifest"), &mut wire_refs, &mut violations);
+    for sub in ["scripts", "host", "shell", "apps"] {
         scan_dir_for_protocols(&abs, sub, &mut wire_refs, &mut violations)?;
     }
 
@@ -524,6 +551,15 @@ fn require_flag<'a>(flags: &'a BTreeMap<String, String>, key: &str) -> Result<&'
         .ok_or_else(|| format!("missing required flag '{key}'"))
 }
 
+fn reject_extra_flags(flags: &BTreeMap<String, String>, allowed: &[&str]) -> Result<(), String> {
+    for k in flags.keys() {
+        if !allowed.contains(&k.as_str()) {
+            return Err(format!("unexpected flag '{k}' for this --op"));
+        }
+    }
+    Ok(())
+}
+
 pub fn run_brick_audit_cli(args: &[String]) -> Result<(), String> {
     let flags = parse_cli_flags(
         args,
@@ -533,6 +569,7 @@ pub fn run_brick_audit_cli(args: &[String]) -> Result<(), String> {
     let op = require_flag(&flags, "--op")?;
     match op {
         "catalog" => {
+            reject_extra_flags(&flags, &["--op"])?;
             let catalog = canonical_brick_catalog();
             println!(
                 "{}",
@@ -546,12 +583,14 @@ pub fn run_brick_audit_cli(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         "resolve" => {
+            reject_extra_flags(&flags, &["--op", "--name"])?;
             let name = require_flag(&flags, "--name")?;
             let res = resolve_brick_name(name).map_err(|e| e.to_string())?;
             println!("{}", serde_json::to_string_pretty(&res).unwrap());
             Ok(())
         }
         "check_protocol" => {
+            reject_extra_flags(&flags, &["--op", "--protocol"])?;
             let proto = require_flag(&flags, "--protocol")?;
             validate_wire_protocol_compat(proto).map_err(|e| e.to_string())?;
             println!(
@@ -566,6 +605,7 @@ pub fn run_brick_audit_cli(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         "audit" | "verify" => {
+            reject_extra_flags(&flags, &["--op", "--repo-root"])?;
             let repo_root = PathBuf::from(require_flag(&flags, "--repo-root")?);
             let report = audit_autoos_repo(&repo_root).map_err(|e| e.to_string())?;
             println!("{}", serde_json::to_string_pretty(&report).unwrap());
@@ -618,15 +658,30 @@ mod tests {
         assert!(r_stk.brick.legacy_package.is_none());
         assert_eq!(r_stk.brick.cross_repo_status, CrossRepoMigrationStatus::UnifiedPreRelease);
 
-        // Unknown / invalid names & forbidden `.brick/1` wire protocols rejected
+        // Unknown / invalid names & forbidden `.brick/*` wire protocols rejected
         assert_eq!(resolve_brick_name("bogus-brick").unwrap_err().error_code(), "unknown_brick");
         assert_eq!(resolve_brick_name("..").unwrap_err().error_code(), "invalid_identifier");
         assert_eq!(
             validate_wire_protocol_compat("downloads.brick/1").unwrap_err().error_code(),
             "forbidden_protocol"
         );
-        assert!(find_forbidden_brick_v1_token("const P = \"notes.brick/1\";").is_some());
-        assert!(find_forbidden_brick_v1_token("// 现行协议继续兼容，不引入 .brick/1").is_none());
+        assert_eq!(
+            validate_wire_protocol_compat("downloads.brick/2").unwrap_err().error_code(),
+            "forbidden_protocol"
+        );
+        assert_eq!(
+            validate_wire_protocol_compat("  notes.fpack/1  ").unwrap_err().error_code(),
+            "invalid_identifier"
+        );
+        assert_eq!(
+            find_forbidden_brick_tokens("const P = \"notes.brick/1\";"),
+            vec!["notes.brick/1".to_string()]
+        );
+        assert_eq!(
+            find_forbidden_brick_tokens("# forbid .brick/1; PROTO = \"downloads.brick/1\" and \"todo.brick/2\""),
+            vec!["downloads.brick/1".to_string(), "todo.brick/2".to_string()]
+        );
+        assert!(find_forbidden_brick_tokens("// 现行协议继续兼容，不引入 .brick/1").is_empty());
     }
 
     #[test]
@@ -647,13 +702,16 @@ mod tests {
         assert_eq!(ok_rep.legacy_scripts_preserved.len(), 6);
         assert_eq!(ok_rep.forbidden_brick_v1_violations.len(), 0);
 
-        // Inject forbidden `.brick/1` -> audit fails closed
+        // Inject forbidden `.brick/1` & `.brick/2` in scripts AND root apps.manifest -> audit fails closed!
         let bad_file = tmp.join("scripts/bad_proto.py");
-        std::fs::write(&bad_file, "PROTO = 'downloads.brick/1'\n").unwrap();
+        std::fs::write(&bad_file, "# forbid .brick/1; PROTO = 'downloads.brick/2'\n").unwrap();
+        let bad_manifest = tmp.join("apps.manifest");
+        std::fs::write(&bad_manifest, "{\"health_interface\": \"notes.brick/1\"}\n").unwrap();
         let bad_rep = audit_autoos_repo(&tmp).unwrap();
         assert!(!bad_rep.ok);
-        assert_eq!(bad_rep.forbidden_brick_v1_violations.len(), 1);
+        assert_eq!(bad_rep.forbidden_brick_v1_violations.len(), 2);
         let _ = std::fs::remove_file(&bad_file);
+        let _ = std::fs::remove_file(&bad_manifest);
 
         // Delete a legacy script -> audit fails closed
         std::fs::remove_file(tmp.join(LEGACY_PROVISION_SCRIPTS[0])).unwrap();
