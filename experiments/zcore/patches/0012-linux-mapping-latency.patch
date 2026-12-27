@@ -1,0 +1,110 @@
+diff --git a/kernel-hal/src/bare/arch/x86_64/cpu.rs b/kernel-hal/src/bare/arch/x86_64/cpu.rs
+index 64b4021..48d10c8 100644
+--- a/kernel-hal/src/bare/arch/x86_64/cpu.rs
++++ b/kernel-hal/src/bare/arch/x86_64/cpu.rs
+@@ -5,6 +5,12 @@ use raw_cpuid::CpuId;
+ hal_fn_impl! {
+     impl mod crate::hal_fn::cpu {
+         fn cpu_id() -> u8 {
++            // In a single-CPU build the BSP is the only possible caller.
++            // CPUID can trap to the hypervisor on each invocation.
++            if option_env!("SMP") == Some("1") {
++                static BSP_ID: spin::Once<u8> = spin::Once::new();
++                return *BSP_ID.call_once(|| CpuId::new().get_feature_info().unwrap().initial_local_apic_id());
++            }
+             CpuId::new()
+                 .get_feature_info()
+                 .unwrap()
+diff --git a/kernel-hal/src/bare/arch/x86_64/tlb.rs b/kernel-hal/src/bare/arch/x86_64/tlb.rs
+index 7ba7fc3..72b3d71 100644
+--- a/kernel-hal/src/bare/arch/x86_64/tlb.rs
++++ b/kernel-hal/src/bare/arch/x86_64/tlb.rs
+@@ -71,6 +71,10 @@ pub(super) fn init() {
+ }
+ 
+ pub(super) fn shootdown() {
++    // Local invalidation has already happened in flush_tlb.
++    if option_env!("SMP") == Some("1") {
++        return;
++    }
+     let current = super::cpu::cpu_id() as usize;
+     let targets = super::smp::ONLINE.load(Ordering::Acquire) & !(1 << current);
+     let mut requests = [0; MAX_CORE_NUM];
+diff --git a/linux-syscall/src/lib.rs b/linux-syscall/src/lib.rs
+index bffd141..5c713ae 100644
+--- a/linux-syscall/src/lib.rs
++++ b/linux-syscall/src/lib.rs
+@@ -163,7 +163,7 @@ impl Syscall<'_> {
+ 
+             // schedule
+             Sys::SCHED_YIELD => { kernel_hal::thread::yield_now().await; Ok(0) },
+-            Sys::SCHED_GETAFFINITY => self.unimplemented("sched_getaffinity", Ok(0)),
++            Sys::SCHED_GETAFFINITY => self.sys_getaffinity(a0, a1, a2.into()),
+             Sys::SCHED_SETAFFINITY => self.unimplemented("sched_setaffinity", Ok(0)),
+ 
+             // socket
+diff --git a/linux-syscall/src/task.rs b/linux-syscall/src/task.rs
+index d635f09..07f4113 100644
+--- a/linux-syscall/src/task.rs
++++ b/linux-syscall/src/task.rs
+@@ -45,6 +45,22 @@ impl Syscall<'_> {
+     }
+ 
+ 
++    /// Return the currently available mask for the caller on a single CPU.
++    pub fn sys_getaffinity(&self, tid: usize, size: usize, mut out: UserOutPtr<usize>) -> SysResult {
++        if kernel_hal::cpu::cpu_count() != 1 {
++            return Err(LxError::ENOSYS);
++        }
++        if tid != 0 && tid != self.thread.id() as usize && tid != self.zircon_process().id() as usize {
++            return Err(LxError::ESRCH);
++        }
++        let word = size_of::<usize>();
++        if size < word || !size.is_multiple_of(word) {
++            return Err(LxError::EINVAL);
++        }
++        out.write(1)?;
++        Ok(word)
++    }
++
+     /// `fork` creates a new process by duplicating the calling process
+     /// (see [linux man fork(2)](https://www.man7.org/linux/man-pages/man2/fork.2.html)).
+     /// The new process is referred to as the child process.
+diff --git a/zircon-object/src/vm/vmar.rs b/zircon-object/src/vm/vmar.rs
+index 848a826..de9842e 100644
+--- a/zircon-object/src/vm/vmar.rs
++++ b/zircon-object/src/vm/vmar.rs
+@@ -555,12 +555,27 @@ impl VmAddressRegion {
+         // TODO: randomize
+         debug_assert!(check_aligned(offset_hint, align));
+         debug_assert!(check_aligned(len, align));
+-        // brute force:
+-        // try each area's end address as the start
+-        core::iter::once(offset_hint)
+-            .chain(inner.children.iter().map(|map| map.end_addr() - self.addr))
+-            .chain(inner.mappings.iter().map(|map| map.end_addr() - self.addr))
+-            .find(|&offset| self.test_map(inner, offset, len, align))
++        // The VMAR lock protects the layout. Snapshot each interval once
++        // instead of acquiring N mapping locks for every candidate stack.
++        let mut ranges = Vec::with_capacity(inner.children.len() + inner.mappings.len());
++        for child in &inner.children {
++            ranges.push((child.addr - self.addr, child.end_addr() - self.addr));
++        }
++        for map in &inner.mappings {
++            let area = map.inner.lock();
++            ranges.push((area.addr - self.addr, area.end_addr() - self.addr));
++        }
++        ranges.sort_unstable();
++        let mut offset = offset_hint;
++        for (begin, end) in ranges {
++            if offset.checked_add(len)? <= begin {
++                return Some(offset);
++            }
++            if offset < end {
++                offset = end.checked_next_multiple_of(align)?;
++            }
++        }
++        (offset.checked_add(len)? <= self.size).then_some(offset)
+     }
+ 
+     fn end_addr(&self) -> VirtAddr {
