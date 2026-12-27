@@ -123,7 +123,7 @@ check_run ipc ip1 session.img --rights-dir "$B/fd1" --rights-image-sha256 "$(pin
 check_run controls ip1 session.img --mode ipc
 ```
 
-图形会话使用[单窗口合成器](display/README.md)，QEMU 的 QMP 套接字路径需适合 Linux 的 Unix 地址长度。合成器只接收来宾 Wayland 图像并输出到 fb0。脚本读取真实屏幕、发送相对鼠标事件，显式模式在首帧验证后按下 F8。来宾监督进程只对自己创建的显式宿主发 SIGTERM。分别以 independent、rq、explicit 三种模式和新的运行编号执行，第二轮仍从新的 ESP 启动。完整冷启的耗时单列，当前超过 10 秒。
+图形会话使用[单窗口合成器](display/README.md)，QEMU 的 QMP 套接字路径需适合 Linux 的 Unix 地址长度。合成器只接收来宾 Wayland 图像并输出到 fb0。脚本读取真实屏幕、发送相对鼠标事件，显式模式在首帧验证后按下 F8。来宾监督进程只对自己创建的显式宿主发 SIGTERM。分别以 independent、rq、explicit 三种模式和新的运行编号执行，第二轮仍从新的 ESP 启动。
 
 ```bash
 id=w1
@@ -139,6 +139,44 @@ check_run controls "$id" session.img --mode "$mode"
 ```
 
 离线检查同时核对引导、身份、连接、窗口归属、输入和回收。截图数字使用 K-01 已验的三个 RGB 摘要。反例在临时副本上逐项变更，保留原件。只看 QEMU 退出码、窗口首帧或 HostLost 字符串都会漏掉失败。来宾日志中的 `failed to read client connection` 在连接关闭时也会出现，必须核对先后顺序、帧、程序退出和 wait。
+
+## T-07 冷启与计时
+
+在制备时记录补丁全量差异，与本次内核的摘要一起保管。运行时不得重新生成预期值。WSL 可将测试脚本原样放到本地文件系统，避免 Python 导入多次跨盘等待。下列命令在准备工作完成后执行一次，保留同目录下的 K-01 像素判据。
+
+```bash
+git -C "$Z" diff --binary HEAD > "$B/kernel.patch"
+(cd "$B" && sha256sum kernel.patch >> prepared.sha256)
+export PATCH_SHA256=$(pin kernel.patch)
+H="$B/harness"
+mkdir -p "$H/zcore" "$H/starryos"
+(
+    cd "$S/.."
+    cp zcore/{boot.sh,*.py} "$H/zcore/"
+    cp starryos/check_results.py "$H/starryos/"
+    sha256sum zcore/{boot.sh,*.py} starryos/check_results.py > "$H/pins"
+    cd "$H" && sha256sum -c pins
+)
+```
+
+[run_case.py](run_case.py) 每次只跑一例，使用已制备的 KERNEL、KERNEL_SHA256、EFI_SHA256 和 PATCH_SHA256。每例从新目录复制 ESP，实测包含启动前校验、QEMU、输入、关机、驱动退出、复读 ESP 和全部断言。IPC 例包含两次独立引导和联合检查。使用外层进程墙钟判定 10.000 秒上限，脚本同时输出纳秒分项。不要将整轮计作单例。每轮依次运行下列项目，两轮使用不同前缀，保留所有失败目录。
+
+```bash
+round=r1  # 第二轮改为 r2
+for case_id in native verify-independent verify-rq bad-independent bad-rq ipc independent rq explicit; do
+    image=session.img
+    if [[ $case_id == bad-* ]]; then image=session-bad.img; fi
+    id="$round-$case_id"
+    time IMAGE="$B/$image" IMAGE_SHA256=$(pin "$image") \
+        python3 -B "$H/zcore/run_case.py" "$case_id" "$B/$id"
+done
+for mode in independent rq explicit ipc; do
+    time python3 -B "$H/zcore/check_controls.py" "$B/$round-$mode" --mode "$mode" \
+        --kernel-sha256 "$KERNEL_SHA256" --image-sha256 "$(pin session.img)" --efi-sha256 "$EFI_SHA256"
+done
+```
+
+自动宿主必须由启动器探测成功，来宾报告监听用时不超过 5000 毫秒。检查器另验客户端控制与应用连接、宿主的 Wayland 对端、末窗关闭和两个进程的 wait。移除探测连接、把用时改成 5001 毫秒或追加超时记录，均须拒绝。PS/2 按下和松开以合成器回报为准，数字变化仍以真实 QMP 截图为准。未改变冻结的启动器期限、客户端握手、关窗和重开行为。
 
 ## 单独定位图形接口
 

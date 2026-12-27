@@ -39,6 +39,7 @@ def check_lifecycle(serial, mode):
                     r"\1\n\2\n", serial, count=1)
     explicit = mode == "explicit"
     automatic = mode == "rq"
+    require("did not listen within" not in serial, "launcher reported a readiness timeout")
     render = "independent" if mode == "independent" else "rq"
     rounds = 1 if explicit else 2
     used = set()
@@ -113,8 +114,11 @@ def check_lifecycle(serial, mode):
         remember(launcher, child)
         if automatic:
             remember(wrapper)
-            host = only(rf"rqhost session host absent; spawned {re.escape(TOOL)} "
-                        rf"pid={PID} listening after \d+ms", part, "automatic RQHost")[1]
+            ready = only(rf"rqhost session host absent; spawned {re.escape(TOOL)} "
+                         rf"pid={PID} listening after (\d+)ms\b", part, "automatic RQHost")
+            host, elapsed = ready.groups()
+            require(int(elapsed) <= 5000, "automatic RQHost exceeded 5000ms")
+            connections.append(("autoos-rq/autodesk-rqhost.sock", launcher, host, "probe"))
             remember(host)
             require(part.index(f"pid={host} listening after") < launched.start(),
                     "counter launched before ready host")
@@ -127,9 +131,9 @@ def check_lifecycle(serial, mode):
         require(w == 480 and h > 100 and 0 <= x <= 800-w and 26 <= y <= 600-100
                 and (cx, cy) == (x + w - 13, y - 13), "window geometry")
         origins.append((x, y))
-        connections.append(("wayland-0", host, compositor))
+        connections.append(("wayland-0", host, compositor, "display"))
         if render == "rq":
-            connections.append(("autoos-rq/autodesk-rqhost.sock", child, host))
+            connections.append(("autoos-rq/autodesk-rqhost.sock", child, host, "client"))
         ordered(part, f"spawn pid={wrapper} path={cmd}", launched[0], render_line, frame[0])
         unmapped = only(r"OS127_DISPLAY unmapped frames=[1-9]\d*", part, "window removal")
         if explicit:
@@ -177,15 +181,15 @@ def check_peers(kernel, connections, uid):
     # Auto-launchers can establish additional readiness connections. The
     # installed client itself must connect to its selected server, and the
     # surface must come from that host on the compositor's socket.
-    if all(name == "wayland-0" for name, _, _ in connections):
+    if all(role == "display" for _, _, _, role in connections):
         require('unix connected path="/tmp/os127-runtime/autoos-rq/' not in kernel,
                 "independent run used RQ")
-    for name, client, server in connections:
+    for name, client, server, role in connections:
         prefix = f'unix connected path="/tmp/os127-runtime/{name}" client=[{client}, '
         records = [line.split(prefix, 1)[1] for line in kernel.splitlines() if prefix in line]
         expected = f"{uid}, {uid}] server=[{server}, {uid}, {uid}]"
         require(records and all(s == expected for s in records), "wrong or missing peer " + name)
-        if name.endswith(".sock"):
+        if role == "client":
             app = re.findall(rf'unix connected path="/tmp/os127-runtime/autoos-rq/'
                              rf'autodesk-rqhost-app-[1-9]\d*\.sock" client=\[{client}, ([^\n]+)',
                              kernel)

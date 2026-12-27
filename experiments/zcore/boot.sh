@@ -20,19 +20,34 @@ sed -e 's|^initramfs=.*|initramfs=\\EFI\\zCore\\x86_64.img|' \
     -e "s|^cmdline=.*|cmdline=LOG=${LOG:-info}:OS127_RUN=$run:ROOTPROC=$init|" \
     "$Z/zCore/rboot.conf" > "$esp/Boot/rboot.conf"
 cp "$esp/Boot/rboot.conf" "$out/"
-( cd "$out" && sha256sum esp/EFI/{Boot,zCore}/* "$Z/rboot/OVMF.fd" > boot.sha256 )
-# Take the expected digests from the completed preparation step, never from
-# the files passed to this invocation. Verify the actual private boot copies.
+# Hash the private copies once before boot. Keep the post-run verification
+# independent: the checkers re-read the ESP and the caller supplies its pins.
 : "${KERNEL_SHA256:?expected ELF hash}" "${IMAGE_SHA256:?expected SFS hash}"
 [[ $KERNEL_SHA256 =~ ^[0-9a-f]{64}$ && $IMAGE_SHA256 =~ ^[0-9a-f]{64}$ ]]
 (
     cd "$out"
-    sha256sum --quiet -c - <<EOF
-$KERNEL_SHA256  esp/EFI/zCore/zcore.elf
-$IMAGE_SHA256  esp/EFI/zCore/x86_64.img
-${EFI_SHA256:-3fe3af6fc20513321dddfcbf22c66f57c40d1b29c1ee2baeba280a887971eb88}  esp/EFI/Boot/BootX64.efi
-e411ef46168de96e67d702e5c58c8c0425123947e94b5bef27ecd9ff58da9895  $Z/rboot/OVMF.fd
-EOF
+    python3 - "$KERNEL_SHA256" "$IMAGE_SHA256" \
+        "${EFI_SHA256:-3fe3af6fc20513321dddfcbf22c66f57c40d1b29c1ee2baeba280a887971eb88}" \
+        "$Z/rboot/OVMF.fd" <<'PY_HASH' >boot.sha256
+import hashlib
+import sys
+
+kernel, image, efi, firmware = sys.argv[1:]
+for name, expected in [
+    ("esp/EFI/Boot/BootX64.efi", efi),
+    ("esp/EFI/Boot/rboot.conf", None),
+    ("esp/EFI/zCore/x86_64.img", image),
+    ("esp/EFI/zCore/zcore.elf", kernel),
+    (firmware, "e411ef46168de96e67d702e5c58c8c0425123947e94b5bef27ecd9ff58da9895"),
+]:
+    digest = hashlib.sha256()
+    with open(name, "rb") as handle:
+        while chunk := handle.read(1024 * 1024):
+            digest.update(chunk)
+    print(digest.hexdigest(), name, sep="  ")
+    if expected is not None and digest.hexdigest() != expected:
+        sys.exit("SHA256 mismatch: " + name)
+PY_HASH
 )
 git -C "$Z" diff --binary HEAD >"$out/kernel.patch"
 git -C "$Z" rev-parse HEAD > "$out/revision"

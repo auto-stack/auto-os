@@ -2,6 +2,7 @@
 """V-06 negative controls. Mutate one small copy, never an ESP or the source run."""
 import argparse
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -14,6 +15,7 @@ CASES = {
     "explicit": [("active.png", None), ("serial.log", "stop host="),
                  ("serial.log", "exit=HostLost"), ("qmp.jsonl", "f8")],
     "rq": [("serial.log", "role=adopted"), ("serial.log", "child_pid="),
+           ("serial.log", "5001ms"), ("serial.log", "timeout"), ("kernel.log", "probe-only"),
            ("kernel.log", "autodesk-rqhost-app-"), ("kernel.log", "autodesk-rqhost.sock"),
            ("two.png", None), ("reopened.png", None)],
     "independent": [("serial.log", "close x="), ("one.png", None),
@@ -48,9 +50,12 @@ def run(args):
                 raise ValueError(f"wrong verdict for {label} {result.stdout} {result.stderr}")
             print(label, (result.stdout or result.stderr).strip())
 
+        original = time.monotonic_ns()
         check("original", good=True)
+        print(f"control_ns original {time.monotonic_ns() - original}")
         for name, token in CASES[args.mode] + [
                 ("serial.log", "OS127_RUN="), ("serial.log", "StarryOS"), ("serial.log", "smoke")]:
+            start = time.monotonic_ns()
             path = root / name
             data = path.read_bytes()
             if token is None:
@@ -59,6 +64,16 @@ def run(args):
                 path.write_bytes(data + b"\nStarryOS\n")
             elif token == "smoke":
                 path.write_bytes(b"zCore upstream smoke PASS\n")
+            elif token == "5001ms":
+                path.write_bytes(re.sub(rb"listening after \d+ms", b"listening after 5001ms",
+                                        data, count=1))
+            elif token == "timeout":
+                path.write_bytes(data + b"\n[auto-os-launch] did not listen within 5000ms\n")
+            elif token == "probe-only":
+                # Drop just the launcher's ping. Preserve client control and app connections.
+                launcher = re.search(rb"spawned launcher_pid=(\d+)", (root / "serial.log").read_bytes())
+                ping = b'autodesk-rqhost.sock" client=[' + launcher[1] + b','
+                path.write_bytes(data.replace(ping, b"MISSING"))
             else:
                 # A launcher readiness ping and client handshake share the
                 # control socket. Remove its path everywhere for this case.
@@ -69,6 +84,7 @@ def run(args):
                 path.write_bytes(changed)
             check(token or name)
             path.write_bytes(data)
+            print(f"control_ns {token or name} {time.monotonic_ns() - start}")
     print(f"OS127_CONTROLS_PASS {args.mode} elapsed={time.monotonic() - started:.6f}")
 
 

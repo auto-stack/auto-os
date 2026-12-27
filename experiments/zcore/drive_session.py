@@ -22,7 +22,7 @@ def wait_for(condition, seconds):
             raise RuntimeError("guest stopped")
         if time.monotonic() >= until:
             raise TimeoutError("waiting for " + condition.__name__)
-        time.sleep(.04)
+        time.sleep(.012)
 
 
 def serial():
@@ -50,7 +50,8 @@ def request(name, **args):
 
 def show(step, expected):
     # Initial Wayland buffers may have been committed before the first draw.
-    for _ in range(32):
+    until = time.monotonic() + 8
+    while time.monotonic() < until:
         dump = root / "live.ppm"
         request("screendump", filename=str(dump))
         path = root / (step + ".png")
@@ -62,7 +63,7 @@ def show(step, expected):
         if number == expected and (origin is None) == (expected is None):
             print(step, origin, number, flush=True)
             return
-        time.sleep(.25)
+        time.sleep(.025)
     raise RuntimeError(f"{step}: unexpected Counter state {origin}, {number}")
 
 
@@ -77,16 +78,19 @@ def move(x, y):
             for axis, delta in zip("xy", (dx, dy))])
         px += dx
         py += dy
-        time.sleep(.055)
+        time.sleep(.016)
 
 
 def click(x, y):
     move(x, y)
-    time.sleep(.16)
-    for down, delay in [(True, .07), (False, .35)]:
+    # Wait for the guest to receive each edge, then let show() observe
+    # rendering. A QMP reply alone only acknowledges input injection.
+    for down in (True, False):
+        edge = f"OS127_DISPLAY button={int(down)} x={x} y={y}\n"
+        before = serial().count(edge)
         request("input-send-event", events=[
             {"type": "btn", "data": {"button": "left", "down": down}}])
-        time.sleep(delay)
+        wait_for(lambda: serial().count(edge) > before, 3)
 
 
 def drive(mode):
