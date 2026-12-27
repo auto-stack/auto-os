@@ -1,6 +1,6 @@
 # K-03 会话实验
 
-[PLAN-144](../../../docs/plans/144-starryos-desktop-session.md) · [阶段报告](../../../docs/reports/plan-144.md) · [K-01 依赖来源](../README.md)
+[PLAN-144](../../../docs/plans/archive/144-starryos-desktop-session.md) · [阶段报告](../../../docs/reports/plan-144.md) · [K-01 依赖来源](../README.md)
 
 本目录在 x86_64 StarryOS 的 Weston 会话中验证桌面。使用 D06 r05 的程序，所有实验均在独立磁盘写层完成。K-01 继续使用原来的 Counter 入口。
 

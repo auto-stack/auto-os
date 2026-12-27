@@ -1,6 +1,6 @@
 # PLAN-144 · StarryOS 的 Weston 桌面会话终审
 
-[计划](../plans/144-starryos-desktop-session.md) · [实测报告](../reports/plan-144.md) · [复跑步骤](../../experiments/starryos/session/README.md) · [装配限制](../plans/DEBTS.md#starryos-session-143)
+[计划](../plans/archive/144-starryos-desktop-session.md) · [实测报告](../reports/plan-144.md) · [复跑步骤](../../experiments/starryos/session/README.md) · [装配限制](../plans/DEBTS.md#starryos-session-143)
 
 **通过。** 2026-12-28，原登记 PLAN-143 r1，T-08，`stage: review`，`review_scope: final`，`outcome: pass`。V-01～06 支持 AC-01～05，可登记 `reviewed`、8/9，移交 T-09。结论限于 StarryOS x86_64、QEMU/KVM q35、root、Weston、D06 r05 加同源 Shell 入口。只用原发行工具的首轮仍判失败。
 

@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-03
 plan_id: PLAN-144
-status: reviewed
+status: archived
 feature_name: starryos-desktop-session
 author: [Codex]
 created_at: 2026-12-27
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 8
+current_step: 9
 total_steps: 9
 ---
 
@@ -21,9 +21,9 @@ total_steps: 9
 
 ## 0. 变更摘要
 
-本计划最初以 PLAN-143 实施并独立终审。2026-12-28 同步远端时，ACS-22 已按 [PLAN-143](archive/143-acs-standalone-autolens.md) 归档，依次取号为 PLAN-144。仅调整登记、报告路径和链接。旧回执、工作目录、证据编号与测试文本保留原值，均指本次 StarryOS 实验。
+本计划最初以 PLAN-143 实施并独立终审。2026-12-28 同步远端时，ACS-22 已按 [PLAN-143](143-acs-standalone-autolens.md) 归档，依次取号为 PLAN-144。仅调整登记、报告路径和链接。旧回执、工作目录、证据编号与测试文本保留原值，均指本次 StarryOS 实验。
 
-从单应用扩展到同一来宾中可操作、可退出的桌面。先用 K-01 的 Weston，按桌面、应用、服务和退出逐项取证。本轮已获授权在 auto-os 登记并执行。独立复审、合入、归档和推送另行交接。
+从单应用扩展到同一来宾中可操作、可退出的桌面。先用 K-01 的 Weston，按桌面、应用、服务和退出逐项取证。本轮已获授权在 auto-os 登记并执行。交付结果见[实测报告](../../reports/plan-144.md)及[终审](../../reviews/plan-144.md)。
 
 ## 1. 目标
 
@@ -39,20 +39,20 @@ x86_64 QEMU/KVM q35、OVMF、NVMe、virtio-gpu/tablet/keyboard、StarryOS、West
 
 ## 4. 需求分析与背景调查
 
-- [设计 06 §1.1](../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports)、[路线 K-03](../roadmaps/autoos-kernel-ports.md#k-03)、[Linux 安装入口](../specs/release/linux-app-launch.md)。主仓基线 `79cc7f1`。仅新增实验与文档，不改 app、制品、运行时或发行仓。与桌面 UX 计划隔离。
-- [K-01 实测](../reports/plan-125.md)使用 [TGOSKits 79fe5091](https://github.com/rcore-os/tgoskits/tree/79fe50912188a2067acfe85d2a0b1c706cb39c96/apps/starry/wayland)。保留 q35、字体和进程回收约束。[K-02](../reports/plan-142.md) 的单窗诊断合成器不能证明多窗口能力。上游 devpts 及 tty ioctl 代码仅说明可开始 PTY 实测。
-- [Aunix 业务 C03-A～C07-A](../reports/plan-109.md) 是分项历史对照。[冻结清单](../reports/plan-109-freeze.json) 绑定 35 个载荷及工具。已知 Notes 独立窗曾空白、Launcher 目录选择和设置主题回读曾有问题。独立记录复现，避免把旧问题直接归因于内核。没有现成的完整会话通过结论。
+- [设计 06 §1.1](../../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports)、[路线 K-03](../../roadmaps/autoos-kernel-ports.md#k-03)、[Linux 安装入口](../../specs/release/linux-app-launch.md)。主仓基线 `79cc7f1`。仅新增实验与文档，不改 app、制品、运行时或发行仓。与桌面 UX 计划隔离。
+- [K-01 实测](../../reports/plan-125.md)使用 [TGOSKits 79fe5091](https://github.com/rcore-os/tgoskits/tree/79fe50912188a2067acfe85d2a0b1c706cb39c96/apps/starry/wayland)。保留 q35、字体和进程回收约束。[K-02](../../reports/plan-142.md) 的单窗诊断合成器不能证明多窗口能力。上游 devpts 及 tty ioctl 代码仅说明可开始 PTY 实测。
+- [Aunix 业务 C03-A～C07-A](../../reports/plan-109.md) 是分项历史对照。[冻结清单](../../reports/plan-109-freeze.json) 绑定 35 个载荷及工具。已知 Notes 独立窗曾空白、Launcher 目录选择和设置主题回读曾有问题。独立记录复现，避免把旧问题直接归因于内核。没有现成的完整会话通过结论。
 - 冻结 auto-os `2170bb77e` 的 `host/desktop/src/main.rs` 在桌面初始化前分派 `--launch-installed`。该命令成功不能证明 Shell 启动。auto-ui `9263a5d` 的 `iced/renderer/desktop_host.rs` 通过工具子进程运行 Shell。auto-launcher `1e379d9` 的 `src/back/api.at` 读 `LAUNCHER_APP_DIR` 的独立窗菜单，`src/front/app.at` 按菜单 Exec 启动。目录缺失可能显示开发清单，必须证明实际子进程及参数。
 
 ## 5. 详细设计
 
-新增 `experiments/starryos/session/`，沿用 [K-01](../../experiments/starryos/README.md) 的机型和离线依赖，保持原用例不变。
+新增 `experiments/starryos/session/`，沿用 [K-01](../../../experiments/starryos/README.md) 的机型和离线依赖，保持原用例不变。
 
-1. 用 [发行校验器](../../scripts/check_d06_candidate.py) 校验冻结索引、档案、各 ELF 和服务，按哈希发布私有副本。使用真实菜单或按已验发行模板重定位绝对路径，记录差异和渲染模式。禁止修改包内程序或绕过身份检查。镜像从只读基线复制，独立 ESP、vars、磁盘写层、HOME 和 XDG 目录，隔离网络，只允许来宾本地请求。
+1. 用 [发行校验器](../../../scripts/check_d06_candidate.py) 校验冻结索引、档案、各 ELF 和服务，按哈希发布私有副本。使用真实菜单或按已验发行模板重定位绝对路径，记录差异和渲染模式。禁止修改包内程序或绕过身份检查。镜像从只读基线复制，独立 ESP、vars、磁盘写层、HOME 和 XDG 目录，隔离网络，只允许来宾本地请求。
 2. 先证实内核、Weston socket、输出及 RQHost，再判定 Shell 的 broker 握手和实际画面。Launcher 通过安装入口以 RQ 窗运行。禁止用 Weston 桌面、启动器单窗或独立手工启动的应用替代 Shell 或菜单派生关系。记录 UID 与权限边界。
 3. 用 QMP 真实键鼠操作并保存前后帧、焦点观测及 PID。Notes 输入唯一标记并保存，Explorer 验证受控目录操作。两窗切换时另一窗不得误收输入。读回文件并重开应用验证。单独记录重复实例、丢首帧、HostLost。
 4. AutoTerm 通过冻结库连接 PTY，检查交互命令回显之外的执行结果及宿主回收。设置后端在回环地址 17701 服务，用独立配置根写入、停服、重启新 PID、再读写。验证调用失败与错误值拒绝。关联服务日志及落盘内容。退出按拥有者逐个关窗并 wait，核对进程和端点，不用关机替代退出。
-5. 无法继续时查明最早失败层，保留通过对照、失败命令和日志，登记到 [DEBTS](DEBTS.md)，后续不依赖项仍可单测。若需改跨仓代码、冻结版本或范围，先明确影响再决策。更新设计 06、路线 K-03 和阶段报告，各自记录实际验证边界。
+5. 无法继续时查明最早失败层，保留通过对照、失败命令和日志，登记到 [DEBTS](../DEBTS.md)，后续不依赖项仍可单测。若需改跨仓代码、冻结版本或范围，先明确影响再决策。更新设计 06、路线 K-03 和阶段报告，各自记录实际验证边界。
 
 ### 规范增量
 
@@ -91,11 +91,15 @@ x86_64 QEMU/KVM q35、OVMF、NVMe、virtio-gpu/tablet/keyboard、StarryOS、West
 - [x] T-06 work · 接 T-02 独立验证配置服务及恢复。V-05，AC-04。
 - [x] T-07 work · 接 T-03～06，在同一会话重放并退出，整理 docs/reports/plan-144.md、限制与路线。V-06，AC-01～05。
 - [x] T-08 review · 接 T-07，独立复核批准快照、实现及 V-01～06，提交 docs/reviews/plan-144.md，判定 AC-01～05。
-- [ ] T-09 merge · 接 T-08 通过，健康闸门、受影响回归、快进、归档、链接核对及清理。AC-01～05。
+- [x] T-09 merge · 接 T-08 通过，健康闸门、受影响回归、快进、归档、链接核对及清理。AC-01～05。
 
 ## 9. 复审记录
 
-- 2026-12-28 · `stage: review` · `review_scope: final` · PLAN-143 r1 · **8/9** · `outcome: pass` · `next: T-09`。用户授权通过后同步、合入、归档和推送。独立终审人 `/root/independent143` 在原实施树复核 AC-01～05 与 V-01～06，详见[独立复审](../reviews/plan-144.md)。共享计划 `74d45c1`，批准快照 `42ec62d`，实施基面 `8cef80e`，`reviewed_commit: 2f8f06a3c164592a2614d9027997b96556146477`。复审提交 `79ca94a` 只增加复审报告。无规范增量。
+- 2026-12-28 · `stage: merge` · PLAN-144 r1（原 PLAN-143）· **9/9** · `prepared`。终审通过后备份原分支，主检出与远端 `f28cb29` 同步，保留远端 ACS-22 的计划、报告和复审。按脚本另取 144，审定的 AC 和验证输入不变。原提交见下方回执和本机 `delivery/approved.bundle`。
+- `landed` · 工作树变基前后通过双重链接扫描。将 StarryOS 报告和复审移到 144，处理路线表冲突。子模块体检 31 项、缺件 0，合入前用时 3.522 秒。由主检出 `54c29f9` 快进至 `delivery_commit: d5747cb7ee36a4cdbf71ff94325d4139b81e5595`，含实测提交 `4d44821`。
+- `canonical_verified` · 15 个实施文件逐一比对，除文书改号外一致，正文 AC、脚本、冻结输入均未变。复用终审的 10+4 项检查和原始两轮来宾证据。合入复核 105 项摘要和 r2 进程退出共 0.171 秒。检查时 Windows 有其他 Cargo 工作，未启动统一测试或制备，未重复构建和启动来宾。远端 ACS 三份文档保持原字节，145 个未提交文件原样保留。设计 06 与 K-03 只确认 Weston 子项，规范无增量。
+
+- 2026-12-28 · `stage: review` · `review_scope: final` · PLAN-143 r1 · **8/9** · `outcome: pass` · `next: T-09`。用户授权通过后同步、合入、归档和推送。独立终审人 `/root/independent143` 在原实施树复核 AC-01～05 与 V-01～06，详见[独立复审](../../reviews/plan-144.md)。共享计划 `74d45c1`，批准快照 `42ec62d`，实施基面 `8cef80e`，`reviewed_commit: 2f8f06a3c164592a2614d9027997b96556146477`。复审提交 `79ca94a` 只增加复审报告。无规范增量。
 
 - 2026-12-27 · `stage: work` · PLAN-143 r1 · **7/9** · `outcome: pass` · `next: T-08`。T-01～07 完成。实施树 `D:/autostack/.wt/os-143/auto-os`，分支 `plan-143-dev`，基面 `8cef80e`，实现 `ecc97576d768d1c447260114dabf2a4023de5922`，报告及待复审提交 `2f8f06a3c164592a2614d9027997b96556146477`。复审使用该树的 `docs/reports/plan-144.md`、`experiments/starryos/session/README.md` 与主检出本计划。审批基线仍为 `42ec62d`，未改变验收。已更新实施树的设计 06、K-03、DEBTS，无规范增量。未合入、归档或推送。
   - V-01 / AC-01 续验。保留原 35 件、12 菜单及 459 个 K-01 依赖。冻结 auto-ui `9263a5d1f`、auto-lang `6766cd8286`、auto-web `41f490c`、auto-down `48cd962` 源码导出 2.901 秒。首次完整工具构建等待跨盘缓存 151.717 秒后中止，复制并校验私有缓存 11.755 秒。Linux dev 完整工具关闭默认特性报 E0425、E0658，160.061 秒。改为仅给桌面补充同源入口，`shell_entry.py` 1.291 秒，`cargo +stable build --offline --locked -j 6 -p shell-pack --bin k03-shell` 增量 37.503 秒。工具 SHA-256 `215a7a087410e3fe74bb1f38f9296254e22cf3bfb29e27f0bb0ff12ac28e17ea`。r2 镜像 9.855 秒。额外反例脚本 `extra.py` 4/4 拒绝，2.990 秒含启动与清理：bad-shell-hash 1.580623、missing-shell-pin 0.683991、unexpected-source 0.336257、working-checkout 0.360590。未跳过。定向验证，未运行统一测试、发行构建或 auto-lang 测试。

@@ -4,7 +4,7 @@
 
 ## StarryOS 的桌面会话装配（open）
 
-[PLAN-144](144-starryos-desktop-session.md) · [实测与输入](../reports/plan-144.md) · [复跑](../../experiments/starryos/session/README.md)。AutoOS 装配负责人维护来宾和同源工具对照，桌面呈现由 AutoUI 与应用入口共同核对。
+[PLAN-144](archive/144-starryos-desktop-session.md) · [实测与输入](../reports/plan-144.md) · [复跑](../../experiments/starryos/session/README.md)。AutoOS 装配负责人维护来宾和同源工具对照，桌面呈现由 AutoUI 与应用入口共同核对。
 
 - **发行工具缺少 Shell 子进程入口。** 用 D06 r05 的原工具启动桌面，`--internal-desktop-shell` 返回 2，只有空宿主。保留原工具给 RQHost，单独装入 `k03-shell` 后可显示并交互。冻结版完整工具在 Linux 关闭默认特性构建时亦有 E0425 和 E0658。关闭条件为正式制品同时具备 Shell 和 RQHost 入口，在同一发行校验下复跑 V-02～06，不再需要额外工具。
 - **桌面显示及入口。** 1024×768 输出时默认 1280×800 窗口部分遮挡，需用 Super 拖动。主题包缺失，七个 lucide 图标显示占位。空开发注册表仍投影 11 个默认快捷方式。经安装态 Launcher 打开的 Notes、Explorer 和 AutoTerm 标题沿用“启动器”。关闭条件为正式装配的快捷方式与可用应用一致，图标可辨，当前输出下可操作且标题反映对应应用。会话中使用安装入口直接启动 Launcher，未验证 Shell 图标到 ACE 应用的路径。

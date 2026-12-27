@@ -1,8 +1,8 @@
 # PLAN-144 · StarryOS 桌面会话实测
 
-[执行计划](../plans/144-starryos-desktop-session.md) · [复跑入口](../../experiments/starryos/session/README.md) · [K-03](../roadmaps/autoos-kernel-ports.md#k-03)
+[执行计划](../plans/archive/144-starryos-desktop-session.md) · [复跑入口](../../experiments/starryos/session/README.md) · [K-03](../roadmaps/autoos-kernel-ports.md#k-03)
 
-**工作阶段结果**　2026-12-27，x86_64 QEMU/KVM、StarryOS、Alpine 和 Weston。原 D06 r05 单独使用时 Shell 启动失败。补充同源编译的 Shell 入口后，同一次启动完成桌面、应用、PTY、本地服务和退出。独立复审与合入待办。实验使用来宾 root，未验证普通用户、登录、重启持久化、物理输出接管或 zCore 桌面。
+**交付范围**　2026-12-27，x86_64 QEMU/KVM、StarryOS、Alpine 和 Weston。原 D06 r05 单独使用时 Shell 启动失败。补充同源编译的 Shell 入口后，同一次启动完成桌面、应用、PTY、本地服务和退出。[独立复审](../reviews/plan-144.md)通过，已合入 main。实验使用来宾 root，未验证普通用户、登录、重启持久化、物理输出接管或 zCore 桌面。
 
 ## 2026-12-27 · T-01 制备前调查
 
@@ -50,3 +50,9 @@
 | 复核 | 68 张 PNG 尺寸、摘要与动作次序核对 0.064。提取并校验四份来宾日志 0.027。r1、r2、制备记录复制及校验分别 1.038、1.459、1.050。Windows 复核三份清单、进程链、ELF、数据库和退出记录 0.025 |
 
 证据位于 `D:/autostack/plan-artifacts/plan-143/{prep,r1,r2}`，重放根为 WSL `~/os143`。r2 下保留 `argv`、`commands`、`events.jsonl`、`actions.jsonl`、截图、串口及 Weston、桌面、Launcher、RQHost 原始日志。串口 SHA-256 为 `3380d4987a5c63f89b3c9f0ee5ce267ed707118c7ca65961398045ade239d34b`，48 项清单本身为 `46af1fef55b725712013235797c1618068963fca87131a7f97e9dfe393056f77`。首轮 46 项和制备 11 项单独保留。
+
+## 交付核对
+
+2026-12-28，StarryOS 实验原登记为 PLAN-143，远端该号已由 ACS-22 使用。正式归档为 PLAN-144 r1，原提交、来宾数据和实测目录沿用实验编号。原终审对象 `2f8f06a`，复审提交 `79ca94a`，解决文书同名后交付 `d5747cb7ee36a4cdbf71ff94325d4139b81e5595`。验收、程序和冻结输入不变。
+
+独立复审重跑制备 10/10（0.960 秒）及反例 4/4（3.767 秒）。合入前子模块体检 3.522 秒，复核 105 项摘要和进程链 0.171 秒。沿用两轮实测，首轮原工具失败记录保留。
