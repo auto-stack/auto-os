@@ -249,3 +249,56 @@
 
 - **共享计划状态更新（由协调者在 `auto-os` `main` 登记）**：维持/退回 `status: executing`，仅重开受 `R2-01` 影响的 `T-02`（或 `T-04`/`T-05`，`T-01`/`T-03` 可保持完成，或仅重开 `T-05` + 受影响项），在 §9 登记本轮 `stage: review` `verdict: needs_fix` 回执并指向本文件。
 - **第三轮聚焦复审范围**：修复 `R2-01` 并重签候选二进制后，第三轮仅需复验 `R2-01` 代码修复、新增 `LayoutKey::decode` 与缩放继承单测、`desktop_host` / `desktop_layout` 套件及 `Xvfb :177` 含缩放反例重放即可直接放行进入 `T-07 merge`。
+
+
+---
+
+# PLAN-118 r2 · 第三轮返修后的 Linux 独立正式复审（第 3 次 / Final Pass）
+
+2026-12-27 · 第 3 次 · `review_scope: final` · `verdict: pass` · [计划](../plans/118-desktop-ux-02-grid-migration.md) · [实施报告](../reports/plan-118.md)
+
+**结论：`pass`（Spark Linux ARM64 r2 范围内正式通过，放行至 `T-07 merge` 收口）。** 第二轮唯一阻塞项 `R2-01` 已在 `auto-ui@1308cc1b` / `auto-os@a3657d0` 中根修闭环：新增 `LayoutKey::decode` 严格剥离 `ws:`/`out:` 前缀并供 `find_best_fallback_key` 复用，同时将 `enter_edit` 改为在克隆草稿上调用 `ensure_sheet`（`EditSession::start_with_draft`）确保取消整理零副作用；私有 `Xvfb :177` 原反例（`1280×800 → 1100×700` 缩放后右键「整理桌面」→ `Esc`）复测确认 `visible=5, staged=0` 全程保持（从第二轮的 `0` 恢复至预期 `5`），全部 AC-01～AC-05 / V-01～V-05 与 SD-01～SD-03 满足批准的 `plan_revision: 2` 契约。Windows x64 共享窗验收按 r2 约定继续移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)，本复审不以 Linux 结果签收 Windows。
+
+---
+
+## R3-A. 冻结基线与重签制品核验
+
+- **批准计划快照**：共享主检出 `auto-os` `main@8cca3af`（`plan_revision: 2`，`status: execution_done`，`current_step: 5/7`），只读核验未修改主检出。
+- **实施专树与 `reviewed_commit`（冻结不变）**：
+  - `auto-os`（`plan-118-dev`）：`a3657d0bc7987826adeb0e6ee7574274238835b1`（clean；本复审结论单独 doc-only 追加提交）
+  - `auto-ui`（`os-118-dev`）：`1308cc1b676489d5d6053b8781b68be4df033997`（clean）
+- **重签候选目录核验（`/home/zpm/autostack/plan-artifacts/plan-118/target/debug`）**：
+  - `ui-desktop` SHA-256：`43b502d3bc6695db88010e4aae697f797f67fb4351de023d2eca6835020f2e35`（与 `ace-candidate.json` 一致，PASS）
+  - `auto-ui-tool` SHA-256：`35275046c447a255026ca2723035b6de4e9515912e4548a4eb7f17a3ef1cd9ff`（与 `ace-candidate.json` 一致，PASS）
+  - `auto` SHA-256：`5bee231a7b8ad2f01a42b4406e94c7fa263e4efcec432fc9b348461b45e3c9ea`（与 `ace-candidate.json` 一致，PASS）
+
+---
+
+## R3-B. `R2-01` 闭环验证与聚焦复测结果
+
+| 发现 | 修复锚点 | 复验结果 |
+|---|---|---|
+| `R2-01` | `desktop_layout.rs::LayoutKey::decode` + `EditSession::start_with_draft`、`desktop_grid.rs::find_best_fallback_key` + `enter_edit`、单测 `r2_01_layout_key_decode_roundtrip` 与 `grid_state_live_surface_drag_ghost_showcases_and_context_sync` 扩展 | **CLOSED**：`1280×800 → 1100×700` 真窗缩放后 `edit_enter` 与 `edit_esc_discard` 均实录 `cols:12, rows:7, visible:5, staged:0`；`cancel_edit` 后 `doc.sheets` 零变更 |
+
+### R3-B.1 本轮实际运行测试与耗时（全部 ≤10.000 s）
+
+| 测试模块 / 用例 | 结果与计数 | 实测墙钟耗时 | 备注 / 复用未受影响证据 |
+|---|---|---|---|
+| `auto-ui-runtime --features linux-x11 --lib desktop_layout` | 8 passed, 0 failed, 1185 filtered | 0.365 s（测试体 0.05 s） | 含新增 `r2_01_layout_key_decode_roundtrip`（0.320 s wall / 0.00 s test，≤10 s PASS） |
+| `auto-ui-runtime --features linux-x11 --lib desktop_host` | 34 passed, 0 failed, 1159 filtered | 0.741 s（测试体 0.42 s） | 含扩展 `grid_state_live_surface_drag_ghost_showcases_and_context_sync`（0.328 s wall / 0.06 s test，≤10 s PASS） |
+| `scripts/tests/test_desktop_ux_02.py`（`UI_DESKTOP_BIN`） | 7 passed, 0 failed | 0.137 s（最慢用例 0.081 s） | 无隐式编译，全用例 ≤10 s PASS |
+| `scripts/tests/test_desktop_ux_01.py` | 11 passed, 0 failed | 0.176 s（最慢用例 0.173 s） | 回归保护 PASS |
+| 私有 `Xvfb :177` 三轮真窗重放（含 `1100×700` 缩放反例） | **3/3 全通过**（Run1 8.655 s `visible=5`；Run2 7.408 s 幂等 `migration_count=1` + 缩放 `1100×700` 后 `edit_enter` / `edit_esc_discard` 均 `visible=5, staged=0`；Run3 5.616 s `.bak` 自愈 + `.corrupt.bak` 22 B；`Xvfb :177` 干净终止） | 22.482 s | 全程单一顶层共享窗 `0x400002 'AutoOS Desktop'`，0 业务误启 |
+| 复用未受影响的第二轮证据（`desktop_config` 30/30、`shell-pack` 14/14、`test_shell_pack_lib_freshness` 1/1、`verify-app-links.py --metadata-only` 26/26） | 已复用（第三轮 diff 仅触及 `desktop_layout.rs`、`desktop_grid.rs`、`desktop_host.rs` 测试与 `docs/reports/plan-118.md`，未改 `shell/*.at`、`desktop_config` 或子模块） | 复用 R2 冻结结果 | 边界正当 |
+
+---
+
+## R3-C. 规范增量与待收口门禁（交 `T-07 merge`）
+
+- **冻结文档增量（批准随 `T-07 merge` 发布）**：
+  - `SD-01`：`docs/specs/shell/showdesk-icons.md`（`## SD-05`，已修正 `GridMetrics::physical_rect`）
+  - `SD-02`：`docs/specs/shell/showdesk-wallpaper.md`（`## SD-06`，已归位 SD-05 验证条目）
+  - `SD-03`：`docs/specs/shell/dashboard.md`（`## SD-06`，已调整为 `SD-05` → `SD-06`）
+  - `supersedes_spec_components: []`、`new_spec_components: []`、`touched_goals: []`（均无 `.autoos/specs.json` 写入）。
+- **待 `T-07 merge` 收口门禁**：合入 `auto-ui` (`os-118-dev@1308cc1b`) 与 `auto-os` (`plan-118-dev` 含本复审文档提交)、组合与新鲜度终核、更新 `docs/roadmaps/autoos-desktop-experience.md#ux-02` 状态/限制与报告链接、归档 PLAN-118 并清理 `.wt/os-118` 专树。
+- **已知范围外移交项**：Windows x64 共享窗（125%/175%、`scripts/desktop.ps1`、`--strict-shell`、Narrator）按 r2 移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)；组件活视图与系统岛移交 [PLAN-119](../plans/119-desktop-ux-03-widgets-island.md)。
