@@ -3,7 +3,7 @@
 #   bash prepare_session.sh "$O/staged-replay" "$O/combined-replay"
 #   bash pack_aux.sh "$O/combined-replay" "$O/combined-replay.img"
 #   bash refresh_aux.sh "$old_image" "$new_image" session="$O/combined-replay/bin/session"
-# For a full16 base also pass diag-timer=.../bin/diag-timer when updating to full19.
+# When updating both helpers, pass both session=... and compositor=....
 set -euo pipefail
 export LC_ALL=C
 umask 022
@@ -58,7 +58,7 @@ gcc "${common[@]}" "${dyn[@]}" "$s/launch/session.c" -o "$root/bin/session"
 raw=(-Os -ffreestanding -fno-stack-protector -fPIE -nostdlib -static-pie -Wl,--build-id=none)
 gcc "${common[@]}" "${raw[@]}" "$s/probes/mouse.c" -o "$root/bin/mouse"
 gcc "${common[@]}" "${raw[@]}" "$s/probes/timer.c" -o "$root/bin/diag-timer"
-# Mirror display/build.sh with DWARF paths normalized to the measured full19
+# Mirror display/build.sh with DWARF paths normalized to the original
 # build. Both -fdebug-prefix-map targets are metadata only, never read/written.
 (
     mkdir disp

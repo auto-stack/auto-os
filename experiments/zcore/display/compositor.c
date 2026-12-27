@@ -33,7 +33,7 @@ struct surface {
     struct wl_listener lost_buffer;
     struct wl_list callbacks;
     uint32_t configure, frames, pending_ack;
-    bool attached, entered;
+    bool attached, entered, close_pressed;
     int x, y, w, h;
 };
 static struct surface *active;
@@ -94,10 +94,18 @@ static void send_input(bool moved, int button) {
     struct surface *s = active;
     if (!s || !s->wl || !s->top) return;
     bool over = inside(s);
-    if (button == 1 && px >= s->x + s->w - CLOSE && px < s->x + s->w &&
-            py >= s->y - BAR && py < s->y) {
-        LOG("close x=%d y=%d", px, py);
-        xdg_toplevel_send_close(s->top);
+    bool on_close = px >= s->x + s->w - CLOSE && px < s->x + s->w &&
+                    py >= s->y - BAR && py < s->y;
+    // Capture the press in the decoration. Release outside cancels the close.
+    if (button == 1 && on_close) s->close_pressed = true;
+    if (s->close_pressed) {
+        if (button == 0) {
+            s->close_pressed = false;
+            if (on_close) {
+                LOG("close x=%d y=%d", px, py);
+                xdg_toplevel_send_close(s->top);
+            }
+        }
         return;
     }
     Res *p;

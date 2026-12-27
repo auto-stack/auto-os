@@ -33,6 +33,10 @@ def only(pattern, text, label):
 
 
 def check_lifecycle(serial, mode):
+    # Both writers emit the trailing newline separately. Only split
+    # complete startup records whose PID and UID are checked below.
+    serial = re.sub(r"(?m)^(OS127_SESSION spawn pid=[0-9]+ path=/bin/compositor)(OS127_DISPLAY ready socket=wayland-0 pid=[0-9]+ uid=[0-9]+)\n\n",
+                    r"\1\n\2\n", serial, count=1)
     explicit = mode == "explicit"
     automatic = mode == "rq"
     render = "independent" if mode == "independent" else "rq"
@@ -91,13 +95,14 @@ def check_lifecycle(serial, mode):
         cmd = "/bin/adopt-dyn" if automatic else LAUNCHER
         wrapper = only(rf"OS127_SESSION spawn pid={PID} path={re.escape(cmd)}\b",
                        part, "session child")[1]
-        # The child can write its render line between two writes by the
-        # launcher. Rejoin only that exact two-line split in this round.
-        # Both records still have to match in full after deinterleaving.
+        # The child may start printing before the launcher finishes its
+        # multi-write log line. Only the exact known child messages can
+        # interrupt that record. Keep them and verify the entire launch.
         render_line = f"[render] render-mode: {render} (CLI)"
+        theme_line = "[native-theme] 嵌入包注册 owner=auto-ui pkg=themes v=0.2.0 digest=9fa07742dc68… families=2"
         part = re.sub(r"(?m)^(\[auto-os-launch\] spawned launcher_pid=.*)"
-                      + re.escape(render_line) + r"\n(.+)$",
-                      rf"\1\2\n{render_line}", part, count=1)
+                      + "(" + re.escape(render_line) + "(?:\n" + re.escape(theme_line) + r")?)\n(.+)$",
+                      r"\1\3\n\2", part, count=1)
         once(part, f"\n{render_line}\n")
         launched = only(rf"(?m)^\[auto-os-launch\] spawned launcher_pid={PID} child_pid={PID} "
                         rf"app_id=counter render_mode={render} target={re.escape(TARGET)} "

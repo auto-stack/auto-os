@@ -44,10 +44,13 @@ static int collect(pid_t pid, const char *role) {
     LOG("wait role=%s pid=%d status=%d rc=%d",role,child,status,rc);
     return rc;
 }
-static void explicit_stop(int host) {
+static void explicit_stop(int host, int client) {
     int k=open("/dev/input/event1",O_RDONLY|O_CLOEXEC|O_NONBLOCK);
     check(k>=0,"keyboard");
     for (;;) {
+        int status;
+        check(waitpid(client,&status,WNOHANG)==0 && waitpid(host,&status,WNOHANG)==0,
+              "RQ session ended before F8");
         struct input_event ev[8];
         int n=read(k,ev,sizeof ev);
         if(n<0 && errno!=EAGAIN) check(0,"key-read");
@@ -59,7 +62,7 @@ static void explicit_stop(int host) {
                 return;
             }
         }
-        usleep(20000);
+        usleep(150000);
     }
 }
 int main(int argc,char **argv) {
@@ -96,7 +99,11 @@ int main(int argc,char **argv) {
     int host=-1;
     if(explicit) {
         host=spawn((char *[]){TOOL,"rqhost",NULL});
-        for (int i=0;access(RT "/autoos-rq/autodesk-rqhost.sock",F_OK) && i<400;i++) usleep(25000);
+        for (int i=0;access(RT "/autoos-rq/autodesk-rqhost.sock",F_OK);i++) {
+            int status;
+            check(waitpid(host,&status,WNOHANG)==0 && i<400, "host not ready");
+            usleep(25000);
+        }
     }
     for(int round=1;round <= (explicit?1:2);++round) {
         char *args[]={"/bin/adopt-dyn",ROOT "/bin/ui-desktop","--launch-installed","counter",
@@ -105,15 +112,14 @@ int main(int argc,char **argv) {
         LOG("round=%d mode=%s",round,argv[1]);
         int child=spawn(args+((rq&&!explicit)?0:1));
         if(explicit) {
-            explicit_stop(host);
-            collect(host,"explicit-host");
+            explicit_stop(host, child);
+            check(collect(host,"explicit-host")==128+SIGTERM, "unexpected host status");
         }
         int rc=collect(child,(rq&&!explicit)?"supervisor":"launcher");
-        if (rc && !explicit) return rc;
+        if (rc) return rc;
         if (round==1 && !explicit) sleep(1);
     }
     LOG("finished mode=%s",argv[1]);
     check(!kill(display,SIGTERM),"stop display");
-    collect(display,"compositor");
-    return 0;
+    return collect(display,"compositor")==128+SIGTERM ? 0 : 1;
 }

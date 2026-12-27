@@ -2,7 +2,7 @@
 
 [PLAN-127](../../docs/plans/127-zcore-x86-64-native-counter.md) · [实测和限制](../../docs/reports/plan-127.md) · [待解决问题](../../docs/plans/DEBTS.md#zcore-qemu-127)
 
-在 OVMF → rboot → zCore Linux 裸机模式下使用 PLAN-125 的 D06 r05 原件。原生 AC 程序通过，两种 Counter 模式的安装预检通过，窗口仍受阻。补丁仅供实验。QEMU 使用只读 FAT、副本中的 SFS 和来宾 framebuffer，无宿主图形服务或网络。一次启动只运行一个 ROOTPROC。
+在 OVMF → rboot → zCore Linux 裸机模式下使用 PLAN-125 的 D06 r05 原件。原生 AC 程序与 Counter 的独立窗、RQ 窗均有实测通过记录。补丁仅供实验。QEMU 使用只读 FAT、副本中的 SFS 和来宾 framebuffer，无宿主图形服务或网络。一次启动只运行一个 ROOTPROC。
 
 ## 单独准备
 
@@ -52,8 +52,8 @@ boot_guest() {
 export KERNEL="$B/vanilla.elf" KERNEL_SHA256=$(pin vanilla.elf)
 boot_guest vanilla full.img supervise
 # 原版留证后再应用补丁，保证 kernel.patch 与实测内核一致。
-for p in "$S"/patches/*.patch; do git -C "$Z" apply --whitespace=error "$p"; done
-git -C "$Z" diff --check
+for p in "$S"/patches/*.patch; do git -C "$Z" apply --index --whitespace=error "$p"; done
+git -C "$Z" diff --cached --check
 build_kernel GRAPHIC=on
 cp "$Z/target/x86_64/debug/zcore" "$B/adapted.elf"
 (cd "$B" && sha256sum adapted.elf >> prepared.sha256)
@@ -81,11 +81,64 @@ for m in independent rq; do
     check_run verify "verify-$m" full.img --mode "$m"
     boot_guest "bad-$m" negative.img "launch?$m?verify"
     check_run verify "bad-$m" negative.img --mode "$m" --negative
-    boot_guest "live-$m" full.img "launch?$m?launch"
+    # 该基础盘未启动合成器。安装态联验使用下一节的会话盘。
 done
 ```
 
-每次使用新目录，上一轮记录不可覆盖。boot.sh 的退出码只代表 QEMU 进程。用 [原生监督](native/README.md)、[分项探针](probes/README.md)、[安装入口](launch/README.md) 区分两条输出流、命令、父子进程、退出状态和真实接口效果。两个 Python 检查器只读取单次证据，无隐式编译。原始 ESP 在场时重算四件摘要，文本归档显示 `esp=manifest-only`，仍须核对外部制备清单。完整的图形启动是独立集成诊断，耗时及失败见报告。不得把预检或启动日志作为窗口验收。
+每次使用新目录，上一轮记录不可覆盖。boot.sh 的退出码只代表 QEMU 进程。用 [原生监督](native/README.md)、[分项探针](probes/README.md)、[安装入口](launch/README.md) 区分两条输出流、命令、父子进程、退出状态和真实接口效果。Python 检查器只读取单次证据，无隐式编译。原始 ESP 在场时重算四件摘要，文本归档显示 `esp=manifest-only`，仍须核对外部制备清单。完整的图形启动是独立集成诊断，耗时及失败见报告。不得把预检或启动日志作为窗口验收。
+
+## 安装态会话
+
+使用前面已编译的 `adapted.elf`、同一组 `S`、`Z`、`K1`、`B` 和辅助函数。再准备 Pillow、pkg-config、libwayland-dev、wayland-protocols 和 wayland-scanner。制备和启动分开。先从锁定的 358 个文件重建基础目录，加入七个辅助程序和一个经摘要校验的服务器库。不要改动已有的原生程序、客户端、宿主、包清单或启动器。
+
+```bash
+bash "$S/stage.sh" "$K1/inputs" "$K1/gnu-replay" "$B/tools" "$B/staged"
+bash "$S/prepare_session.sh" "$B/staged" "$B/combined"
+bash "$S/pack_aux.sh" "$B/combined" "$B/session.img"
+python3 "$S/negative_image.py" "$B/session.img" \
+  "$K1/inputs/payload/share/autoos/packages/counter/bin/autonix-counter" "$B/session-bad.img"
+(cd "$B" && sha256sum session.img session-bad.img >> prepared.sha256)
+```
+
+实测从已制备的 366 件盘复制后更新两个辅助程序，也可使用以下增量入口。脚本只允许指定的辅助程序，拒绝覆盖，逐件回读并比较其余文件。新镜像另行登记摘要。只在预制阶段执行这一步。
+
+```bash
+bash "$S/refresh_aux.sh" "$B/session.img" "$B/next.img" \
+  session="$B/combined/bin/session" compositor="$B/combined/bin/compositor"
+```
+
+V-02 与 V-03 同盘独立冷启。每次更换运行编号，原生和安装检查保持默认输入及 info。通信检查另用 PS/2。ipc-dyn 和 adopt-dyn 直接由 PLAN-125 的 ipc.c 和 supervise.c 链接冻结的 GNU 运行库。使用原探针验证通过 SCM_RIGHTS 接收的描述符。
+
+```bash
+boot_guest n1 session.img supervise
+check_run native n1 session.img
+boot_guest iv1 session.img 'launch?independent?verify'
+check_run verify iv1 session.img --mode independent
+boot_guest rb1 session-bad.img 'launch?rq?verify'
+check_run verify rb1 session-bad.img --mode rq --negative
+# 交换 independent 和 rq，换新编号分别复验正反例。
+INPUT=ps2 boot_guest ip1 session.img ipc-dyn
+INPUT=ps2 boot_guest fd1 session.img 'probe?rights'
+check_run ipc ip1 session.img --rights-dir "$B/fd1" --rights-image-sha256 "$(pin session.img)"
+check_run controls ip1 session.img --mode ipc
+```
+
+图形会话使用[单窗口合成器](display/README.md)，QEMU 的 QMP 套接字路径需适合 Linux 的 Unix 地址长度。合成器只接收来宾 Wayland 图像并输出到 fb0。脚本读取真实屏幕、发送相对鼠标事件，显式模式在首帧验证后按下 F8。来宾监督进程只对自己创建的显式宿主发 SIGTERM。分别以 independent、rq、explicit 三种模式和新的运行编号执行，第二轮仍从新的 ESP 启动。完整冷启的耗时单列，当前超过 10 秒。
+
+```bash
+id=w1
+mode=independent
+LOG=warn INPUT=ps2 boot_guest "$id" session.img "session?$mode" &
+job=$!
+driver=0
+python3 -B "$S/drive_session.py" "$B/$id" "$mode" || driver=$?
+wait "$job"
+test "$driver" = 0
+check_run session "$id" session.img --mode "$mode"
+check_run controls "$id" session.img --mode "$mode"
+```
+
+离线检查同时核对引导、身份、连接、窗口归属、输入和回收。截图数字使用 K-01 已验的三个 RGB 摘要。反例在临时副本上逐项变更，保留原件。只看 QEMU 退出码、窗口首帧或 HostLost 字符串都会漏掉失败。来宾日志中的 `failed to read client connection` 在连接关闭时也会出现，必须核对先后顺序、帧、程序退出和 wait。
 
 ## 单独定位图形接口
 

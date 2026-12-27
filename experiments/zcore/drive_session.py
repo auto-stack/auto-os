@@ -83,14 +83,18 @@ def move(x, y):
 def click(x, y):
     move(x, y)
     time.sleep(.16)
-    for down, delay in [(True, .13), (False, .48)]:
+    for down, delay in [(True, .07), (False, .35)]:
         request("input-send-event", events=[
             {"type": "btn", "data": {"button": "left", "down": down}}])
         time.sleep(delay)
 
 
 def drive(mode):
-    wait_for(lambda: "frame=1 pid=" in serial(), 95)
+    # A serial read can end in the middle of the first frame record.
+    def first_frame():
+        return re.search(r"OS127_DISPLAY frame=1 pid=\d+ uid=\d+ x=\d+ y=\d+ "
+                         r"width=480 height=\d+ close=\d+,\d+\n", serial())
+    wait_for(first_frame, 95)
     if f"OS127_SESSION mode={mode} " not in serial():
         raise RuntimeError("wrong guest mode")
     if mode == "explicit":
@@ -112,7 +116,7 @@ def drive(mode):
     move(cx + 64, cy)  # park clear of the next window
     wait_for(lambda: "OS127_DISPLAY unmapped" in serial(), 10)
     show("closed", None)
-    wait_for(lambda: serial().count("frame=1 pid=") >= 2, 95)
+    wait_for(lambda: len(re.findall(r"frame=1 pid=[^\n]+close=\d+,\d+\n", serial())) >= 2, 95)
     show("reopened", 0)
     click(cx, cy)
 

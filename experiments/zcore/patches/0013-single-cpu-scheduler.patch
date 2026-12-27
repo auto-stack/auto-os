@@ -1,0 +1,45 @@
+diff --git a/linux-syscall/src/vm.rs b/linux-syscall/src/vm.rs
+index 52d47be..d7caf46 100644
+--- a/linux-syscall/src/vm.rs
++++ b/linux-syscall/src/vm.rs
+@@ -172,10 +172,13 @@ impl Syscall<'_> {
+             if flags.contains(MmapFlags::SHARED) {
+                 vmo.share_on_fork(|_| {});
+             } else if cfg!(all(target_arch = "x86_64", target_os = "none")) {
+-                // Reserve private stacks and arenas, then commit on first touch.
+-                // Eager zero-fill here can stall the only CPU during IPC.
++                // glibc uses MAP_STACK for a thread stack and its static TLS.
++                // Populate ordinary stacks in one VMAR transaction. One fault
++                // per TLS page can delay the first message on a new connection.
++                // Keep large reservations (notably malloc arenas) demand-paged.
++                let populate = flags.contains(MmapFlags::STACK) && len <= 4 * 1024 * 1024;
+                 return Ok(vmar.map_ext(vmar_offset, vmo, 0, len, MMUFlags::RXW,
+-                    prot.to_flags(), false, false, false)?);
++                    prot.to_flags(), false, populate, false)?);
+             }
+             let addr = vmar.map(vmar_offset, vmo.clone(), 0, vmo.len(), prot.to_flags())?;
+             Ok(addr)
+@@ -271,6 +274,7 @@ bitflags! {
+         const FIXED = 1 << 4;
+         /// The mapping is not backed by any file. (non-POSIX)
+         const ANONYMOUS = MMAP_ANONYMOUS;
++        const STACK = 0x20000;
+     }
+ }
+ 
+diff --git a/vendor/preemptive-scheduler/src/arch/x86_64/mod.rs b/vendor/preemptive-scheduler/src/arch/x86_64/mod.rs
+index 048047f..896a73c 100644
+--- a/vendor/preemptive-scheduler/src/arch/x86_64/mod.rs
++++ b/vendor/preemptive-scheduler/src/arch/x86_64/mod.rs
+@@ -13,6 +13,11 @@ unsafe extern "C" {
+ }
+ 
+ pub(crate) fn cpu_id() -> u8 {
++    // On a single-CPU build the boot APIC ID never changes.
++    if option_env!("SMP") == Some("1") {
++        static BSP_ID: spin::Once<u8> = spin::Once::new();
++        return *BSP_ID.call_once(|| raw_cpuid::CpuId::new().get_feature_info().unwrap().initial_local_apic_id());
++    }
+     raw_cpuid::CpuId::new()
+         .get_feature_info()
+         .unwrap()
