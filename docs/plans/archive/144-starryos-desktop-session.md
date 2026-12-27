@@ -95,6 +95,10 @@ x86_64 QEMU/KVM q35、OVMF、NVMe、virtio-gpu/tablet/keyboard、StarryOS、West
 
 ## 9. 复审记录
 
+- 2026-12-28 · `stage: merge` · PLAN-144 r1 · **9/9** · `archived` · `archive_commit: efaa8ba6ece648d0da050b552c9b123a8161ae4a`，远端 main 已核对。归档正文及关联文件中 55 个本地链接、10 个锚点通过。
+- `cleaned` · 新一轮 PowerShell 与 Bash 守卫通过后移除已合入的 os-143 实施树、空组目录与 plan-143-dev 分支。复核 145 份未提交原件后清掉临时副本。保留登记 `os-144` 的具名证据，含旧编号 143 的两盘、构建输入、原始日志及 Git 交付凭证，由 AutoOS 装配与 AutoUI 在[会话兼容项](../DEBTS.md#starryos-session-143)关闭并验证替代装配后释放。
+- `outcome: pass` · 交付、归档及清理完成。
+
 - 2026-12-28 · `stage: merge` · PLAN-144 r1（原 PLAN-143）· **9/9** · `prepared`。终审通过后备份原分支，主检出与远端 `f28cb29` 同步，保留远端 ACS-22 的计划、报告和复审。按脚本另取 144，审定的 AC 和验证输入不变。原提交见下方回执和本机 `delivery/approved.bundle`。
 - `landed` · 工作树变基前后通过双重链接扫描。将 StarryOS 报告和复审移到 144，处理路线表冲突。子模块体检 31 项、缺件 0，合入前用时 3.522 秒。由主检出 `54c29f9` 快进至 `delivery_commit: d5747cb7ee36a4cdbf71ff94325d4139b81e5595`，含实测提交 `4d44821`。
 - `canonical_verified` · 15 个实施文件逐一比对，除文书改号外一致，正文 AC、脚本、冻结输入均未变。复用终审的 10+4 项检查和原始两轮来宾证据。合入复核 105 项摘要和 r2 进程退出共 0.171 秒。检查时 Windows 有其他 Cargo 工作，未启动统一测试或制备，未重复构建和启动来宾。远端 ACS 三份文档保持原字节，145 个未提交文件原样保留。设计 06 与 K-03 只确认 Weston 子项，规范无增量。
