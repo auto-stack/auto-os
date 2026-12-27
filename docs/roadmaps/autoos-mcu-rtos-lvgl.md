@@ -12,7 +12,7 @@
 | [M-02](#m-02) | M5Stack Tab5（ESP32-P4）USB-C 真机冷启、CLIC 抢占与 360 MHz 对齐 | `auto-os` | 依赖 M-01 + Tab5 实物接入 | 待真机执行（PLAN-126 T-01/T-04 真机段） |
 | [M-03](#m-03) | 内核服务扩展（多静态任务 / `next_deadline` 休眠 / 同源应用与设置）+ `a2c` 裸机去债（OS126-A2C） | `auto-os`、`auto-lang` | **可与 M-02 并行**，不依赖真机 | **已闭环（仿真与工具侧）**：`core/app_shell.at` 同源应用/8 槽 FIFO/`app_next_deadline`/固定记录设置已完成；`auto-lang` `6857e0fbb0` 修复 freestanding 生成头，移除 `port/compat/intrin.h` 并通过三套 `-Werror` 全绿回归 |
 | [M-04](#m-04) | LVGL v9 接入：Linux 软件帧缓冲闭环仿真 → Tab5 720P MIPI-DSI + PPA + 触控 + Light-sleep | `auto-os` | 仿真段依赖 M-03；真机段依赖 M-02 + M-03 | **仿真段已绿**：LVGL v9.2.2 1280×720 触控/持久化/100 次休眠唤醒 + P4/C6 交叉编译已通过；待 Tab5 真机 MIPI-DSI 接入 |
-| [M-05](#m-05) | `a2lvgl` 编译器后端（AURA → 静态 LVGL C 树 + dirty bitmask + 事件队列桥接） | `auto-ui`、`auto-lang` | 依赖 M-03 的 `a2c` 合同；**可与 M-04 并行起步** | 候选（待立项） |
+| [M-05](#m-05) | `a2lvgl` 编译器后端（AURA → 静态 LVGL C 树 + dirty bitmask + 事件队列桥接） | `auto-ui`、`auto-lang` | 依赖 M-03 的 `a2c` 合同；**可与 M-04 并行起步** | **原型已闭环（仿真与交叉编译全绿）**：`auto-ui-compiler::ui_gen::lvgl` + `a2lvgl` CLI 已落地，`core/tab5_ui.at` 全自动生成 Tab5 3 屏 UI 并替换手写 LVGL 树，待 Tab5 真机联调 |
 | [M-06](#m-06) | Tab5 双芯片协作（P4 + C6 SDIO 无线）、小桌面外壳与按需极简自研渲染器评估 | `auto-os`、`auto-ui` | 依赖 M-04、M-05 | 候选 |
 
 > 候选阶段（M-05、M-06）暂不预分配全局 Plan 编号；跨仓改动由各责任仓独立立项并在接口层冻结产物摘要对接。
@@ -64,15 +64,17 @@
 
 <a id="m-05"></a>
 
-## M-05 · `a2lvgl` 编译器后端（AURA → 静态 LVGL C）
+## M-05 · `a2lvgl` 编译器后端（AURA → 静态 LVGL C，原型仿真已闭环）
 
-- **交付内容（主责 `auto-ui` `crates/auto-ui-compiler/src/ui_gen/lvgl/` + `auto-lang` `a2x-c`）**：
-  - 将 AURA `WidgetDecl`（`model` / `view` / `on`）编译为纯 C11 + LVGL v9 代码：
-    - **首期控件子集**：`col` / `row`（`LV_LAYOUT_FLEX`）、`text`（`lv_label`）、`button`（`lv_button`）、`slider` / `switch`、基础样式 token（颜色、间距、圆角、字号）。
-    - **静态零重建更新**：生成固定 `struct <Widget>_ui` 持有 `lv_obj_t *` 句柄，状态更新仅置位编译期 `dirty_mask`，统一 `apply_dirty()` 精准更新对应 LVGL 控件属性。
-    - **整数事件桥接**：控件回调仅向有界 FIFO 投递 `int32_t event_id`（及标量值），由 `a2c` 生成的 `on` 状态机串行处理。
-  - 用同一份 AutoUI 源码同时验证：宿主 LVGL 仿真、Tab5 真机运行，并对照现有 `a2vue` / `a2rust` 交互语义。
-- **退出条件**：M-04 的首期启动页与设置调节应用完全由 `a2lvgl` 从 `.at` 自动生成（禁止手改生成 C），通过宿主仿真与 Tab5 真机验收。
+- **已交付证据（2026-12-27）**：
+  - **`auto-ui`（分支 `plan-126-a2lvgl` `2757d6a7`）**：在 `crates/auto-ui-compiler/src/ui_gen/lvgl/{mod,expr,style}.rs` 实现 `LvglGenerator`（`BackendGenerator` + `generate_split`）与独立 `a2lvgl` CLI（`src/bin/a2lvgl.rs`）：
+    - **首期控件与语法全覆盖**：`screen` / `col` / `row` / `card` / `center`（`LV_LAYOUT_FLEX`）、`text`（含 f-string 插值与 `%` 转义）、`button`（支持静态与条件标签）、`progress` / `bar`、`slider`、`switch`、内联条件显隐（`LV_OBJ_FLAG_HIDDEN`）、顶层多屏切换（`lv_screen_load`）、`style` recipe 去糖及条件深/浅色样式。
+    - **静态零重建更新**：编译生成固定 `struct <Name>Ui` 句柄表与编译期精确依赖位掩码 `DIRTY_*`，`<prefix>_apply_dirty()` 原地增量更新，零 `malloc`、零 `lv_obj_clean`、零 `<stdio.h>` / FreeRTOS 依赖。
+    - **整数事件桥接**：`msg { ... }` 变体自动生成 `1..=N` 枚举并通过统一回调 `emit_event(event_id, arg, ctx)` 投递至 `a2c` 有界 FIFO。
+    - **编译器回归**：`tests/a2lvgl.rs` **4/4 PASS**（含确定性双跑断言），`auto-ui-compiler --lib` **1,231/1,231 PASS**。
+  - **`auto-os`（`plan-126-dev`）**：新增声明式 [core/tab5_ui.at](../../experimental/auto-kernel/core/tab5_ui.at)，由 `prepare_app.py` 调用 `a2lvgl` 自动发射 `tab5_ui_gen.h` + `tab5_ui_gen.c` 并记录 SHA-256 至 `receipt.json`；原 210 行手写 [tab5_ui.c](../../experimental/auto-kernel/esp32/ui/tab5_ui.c) 缩减为薄状态桥接层（`_Static_assert` 校验事件枚举对齐，零手写 LVGL 控件代码）。
+  - **端到端验证**：生成物通过 Host GCC、Xtensa ESP32-S3 GCC 14.2.0、RISC-V ESP32-P4/C6 GCC 14.2.0 严格 `-std=c11 -ffreestanding -Wall -Werror` 检查；1280×720 LVGL v9.2.2 宿主仿真（4 帧 PNG 视觉核验、100 次 Light-sleep 唤醒、冷启 NVRAM 恢复、单比特损坏回退、丢事件负控）与 8 个 P4/C6 裸机 `ilp32` 目标文件全部通过。
+- **剩余退出条件**：接入 Tab5 真机完成 M-04 MIPI-DSI 屏触实机验收，并与 `a2vue` / `a2rust` 交互语义对照收口。
 
 <a id="m-06"></a>
 

@@ -1,0 +1,125 @@
+// Declarative AutoUI view for M5Stack Tab5 (1280x720) -- compiled by `a2lvgl` (M-05)
+// into freestanding zero-rebuild LVGL v9 C (`tab5_ui_gen.h` + `tab5_ui_gen.c`).
+// Paired with same-source `core/app_shell.at` (compiled by `a2c`) via integer event IDs
+// and compile-time DIRTY_* bitmasks.
+
+style btn_primary = "w-[260px] h-[72px] bg-[#2563eb] rounded-[14px]"
+style btn_action  = "h-[64px] rounded-[14px]"
+style ctrl_row    = "h-[76px] justify-evenly items-center"
+
+widget Tab5App {
+    msg {
+        SplashEnter,
+        BrightInc,
+        BrightDec,
+        ThemeToggle,
+        SaveSettings,
+        SleepNow
+    }
+
+    model {
+        var screen int = 0
+        var brightness int = 70
+        var dark_mode bool = false
+        var status_text str = "Default"
+        var wake_count int = 0
+    }
+
+    view {
+        col {
+            // Screen 0: Splash screen (1280x720)
+            if .screen == 0 {
+                screen {
+                    id: "splash_root"
+                    style: "bg-[#0b1220]"
+                    card {
+                        id: "splash_card"
+                        style: "w-[680px] h-[380px] center bg-[#162238] border-[2px] border-[#2563eb] rounded-[24px] items-center justify-center gap-y-[28px]"
+                        text "AutoOS Tab5" {
+                            id: "splash_title"
+                            style: "text-3xl text-[#f8fafc]"
+                        }
+                        text "Auto RTOS + a2lvgl + LVGL v9.2.2  (ESP32-P4 1280x720)" {
+                            id: "splash_sub"
+                            style: "text-base text-[#93c5fd]"
+                        }
+                        button "Enter Control" {
+                            id: "btn_enter"
+                            style: btn_primary
+                            onclick: .SplashEnter
+                        }
+                    }
+                }
+            }
+
+            // Screen 1: Control & persistent settings screen (1280x720)
+            if .screen == 1 {
+                screen {
+                    id: "ctrl_root"
+                    style: if .dark_mode { "bg-[#101826]" } else { "bg-[#f2f5f9]" }
+                    card {
+                        id: "ctrl_card"
+                        style: [
+                            "w-[960px] h-[520px] center rounded-[24px] border border-[#334155] p-[32px] justify-evenly items-center",
+                            if .dark_mode { "bg-[#1d293d]" } else { "bg-[#ffffff]" }
+                        ]
+                        text "AutoOS Tab5 Control" {
+                            id: "lbl_header"
+                            style: ["text-3xl", if .dark_mode { "text-[#f8fafc]" } else { "text-[#0f172a]" }]
+                        }
+                        text f"Settings: ${.status_text}  |  Wakes: ${.wake_count}" {
+                            id: "lbl_status"
+                            style: ["text-base", if .dark_mode { "text-[#94a3b8]" } else { "text-[#475569]" }]
+                        }
+                        text f"Brightness: ${.brightness}%" {
+                            id: "lbl_bright"
+                            style: ["text-2xl", if .dark_mode { "text-[#f8fafc]" } else { "text-[#0f172a]" }]
+                        }
+                        progress (id: "bar_bright", value: .brightness, min: 0, max: 100, indicator: "#38bdf8") {
+                            style: "w-[760px] h-[28px] bg-[#334155]"
+                        }
+                        row {
+                            style: [ctrl_row, "w-[760px]"]
+                            button "Brightness -" {
+                                id: "btn_dec"
+                                style: [btn_action, "w-[240px] bg-[#475569]"]
+                                onclick: .BrightDec
+                            }
+                            button "Brightness +" {
+                                id: "btn_inc"
+                                style: [btn_action, "w-[240px] bg-[#0284c7]"]
+                                onclick: .BrightInc
+                            }
+                        }
+                        row {
+                            style: [ctrl_row, "w-[840px]"]
+                            button (label: if .dark_mode { "Theme: Dark" } else { "Theme: Light" }) {
+                                id: "btn_theme"
+                                style: [btn_action, "w-[240px] bg-[#6366f1]"]
+                                onclick: .ThemeToggle
+                            }
+                            button "Save" {
+                                id: "btn_save"
+                                style: [btn_action, "w-[200px] bg-[#16a34a]"]
+                                onclick: .SaveSettings
+                            }
+                            button "Light-Sleep" {
+                                id: "btn_sleep"
+                                style: [btn_action, "w-[240px] bg-[#d97706]"]
+                                onclick: .SleepNow
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Screen 2: Blank black screen for RTC Light-sleep
+            if .screen == 2 {
+                screen {
+                    id: "sleep_root"
+                    style: "bg-[#000000]"
+                }
+            }
+        }
+    }
+}

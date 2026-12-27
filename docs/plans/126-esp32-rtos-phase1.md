@@ -355,6 +355,16 @@ Linux AArch64、IDF v5.5.2、Xtensa GCC 14.2.0 `-Og -mabi=call0`、QEMU esp_deve
   - **Tab5 LVGL v9.2.2 仿真 + P4/C6 交叉编译**（`a2c-ui-r01`）：`r01` **PASS**（0.293 s，4 帧 1280×720、100 次唤醒、丢事件负控与 6 个 `ilp32` 目标文件全部通过）。
   - 生成 C 逻辑体（内核 `b97b864f33c7` / 应用 `562e957d6fc8`）逐字节不变；[OS126-A2C](DEBTS.md#os126-a2c) 仅保留 Windows 原生与实物板平台缺口。
 
+### 2026-12-27 · M-05 `a2lvgl` 编译器后端与 Tab5 声明式 UI 自动生成闭环
+
+`stage: work` · `PLAN-126 r1` · `status: executing` · `current_step: 1/6`。推进 [MCU RTOS 与 LVGL 路线](../roadmaps/autoos-mcu-rtos-lvgl.md#m-05) M-05，用编译器输出完全替换手写 LVGL 控件树：
+
+- **`auto-ui` 编译器后端（分支 `plan-126-a2lvgl` `2757d6a7`）**：新增 `crates/auto-ui-compiler/src/ui_gen/lvgl/{mod,expr,style}.rs` 与 `src/bin/a2lvgl.rs`，支持将 AURA `widget`（`screen` / `col` / `row` / `card` / `text` / `button` / `progress` / `slider` / `switch`、`style` recipe、深浅色条件样式、f-string 插值与多屏切换）编译为静态零重建 LVGL v9 C11（`struct <Name>Ui` + 精确 `DIRTY_*` 掩码 + 整数事件回调）。`tests/a2lvgl.rs` **4/4 PASS**，`auto-ui-compiler --lib` **1,231/1,231 PASS**。
+- **Tab5 声明式 UI 接入**：新增 [core/tab5_ui.at](../../experimental/auto-kernel/core/tab5_ui.at)，由 [prepare_app.py](../../experimental/auto-kernel/esp32/ui/generator/prepare_app.py) 调用 `a2lvgl`（耗时 0.312 s）无修改发射 `tab5_ui_gen.h`（`73ea02a72845`）与 `tab5_ui_gen.c`（`7ef868037746`）；[tab5_ui.c](../../experimental/auto-kernel/esp32/ui/tab5_ui.c) 缩减为纯状态桥接层（`_Static_assert` 校验事件枚举与 `app_shell.at` 对齐，零手写 LVGL 控件代码）。
+- **验证证据（`OUT=$A/out/a2lvgl-ui-r01`）**：
+  - 严格 `-std=c11 -ffreestanding -Wall -Werror` 检查：`tab5_ui_gen.c` 零告警通过 Host GCC、Xtensa ESP32-S3 GCC 14.2.0 与 RISC-V ESP32-P4/C6 GCC 14.2.0。
+  - `verify_ui.py r01`：**PASS**（0.335 s，4 帧 1280×720 PNG 视觉复核清晰无溢出、100 次 Light-sleep 唤醒、冷启 NVRAM 恢复、单比特损坏回退、丢事件负控及 8 个 P4/C6 `ilp32` 软浮点目标文件全绿）。
+
 ## 10. 待澄清事项
 
 - **T-01 板级负责人**以库存板、量测设备和基线测点为依据固定板号、预算及实验模式。Light-sleep 首期指定 RTC 定时唤醒，触摸只验活动与恢复后的交互。

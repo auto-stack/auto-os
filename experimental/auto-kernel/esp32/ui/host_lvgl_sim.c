@@ -186,7 +186,7 @@ int main(int argc, char **argv)
     uint32_t h1 = fb_checksum();
 
     /* 2. Real LVGL touch click on Enter button -> Control screen. */
-    touch_click_widget(&ui, ui.btn_enter);
+    touch_click_widget(&ui, ui.gen.btn_enter);
     CHECK(ok(fn_app_screen()) == 1, "control screen after Enter click");
     save_ppm("frame_02_control_light.ppm");
     uint32_t h2 = fb_checksum();
@@ -194,10 +194,10 @@ int main(int argc, char **argv)
     CHECK(h2 != h1 && light_corner > 0x8000u, "light screen rendered");
 
     /* 3. Real LVGL touch clicks: Brightness + twice (70->90), Theme -> Dark, Save. */
-    touch_click_widget(&ui, ui.btn_inc);
-    touch_click_widget(&ui, ui.btn_inc);
-    touch_click_widget(&ui, ui.btn_theme);
-    touch_click_widget(&ui, ui.btn_save);
+    touch_click_widget(&ui, ui.gen.btn_inc);
+    touch_click_widget(&ui, ui.gen.btn_inc);
+    touch_click_widget(&ui, ui.gen.btn_theme);
+    touch_click_widget(&ui, ui.gen.btn_save);
     CHECK(ok(fn_app_brightness()) == 90 && ui.current_backlight == 90, "brightness 90");
     CHECK(ok(fn_app_theme()) == 1, "dark theme");
     CHECK(ok(fn_app_settings_status()) == 3 && app_nv_commits == 1, "settings saved");
@@ -209,7 +209,7 @@ int main(int argc, char **argv)
     /* 4. Light-sleep & RTC timer wakeup: 100 cycles including 16-bit tick wraparound! */
     for (int cycle = 0; cycle < 100; ++cycle) {
         if (cycle == 0) {
-            touch_click_widget(&ui, ui.btn_sleep);
+            touch_click_widget(&ui, ui.gen.btn_sleep);
         } else {
             CHECK(ok(fn_app_enqueue(EVT_SLEEP_NOW, 50)) == 0, "enqueue sleep");
             render_frame(&ui);
@@ -244,7 +244,7 @@ int main(int argc, char **argv)
     CHECK(ok(fn_app_queue_depth()) == 8 && ok(fn_app_queue_drops()) == 1, "fifo full stats");
     render_frame(&ui);
     CHECK(ok(fn_app_brightness()) == 100 && ok(fn_app_queue_depth()) == 0, "clamped at 100");
-    uint32_t session1_dirty = ui.dirty_applies;
+    uint32_t session1_dirty = ui.gen.dirty_applies;
     lv_deinit();
 
     /* 6. Cold power-cycle restart: settings must restore from nvram.bin (brightness=90, Dark). */
@@ -252,7 +252,7 @@ int main(int argc, char **argv)
     CHECK(ok(fn_app_screen()) == 0, "reboot starts on splash");
     CHECK(ok(fn_app_brightness()) == 90 && ok(fn_app_theme()) == 1, "restored settings");
     CHECK(ok(fn_app_settings_status()) == 2, "restored status");
-    touch_click_widget(&ui, ui.btn_enter);
+    touch_click_widget(&ui, ui.gen.btn_enter);
     CHECK(ok(fn_app_screen()) == 1, "entered control after reboot");
     lv_deinit();
 

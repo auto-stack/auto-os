@@ -13,7 +13,7 @@ u="$root/ui"
 g="$out/generator"
 mkdir -p "$out/host" "$out/lvgl_host" "$out/p4" "$out/c6"
 
-# 1. Emit unmodified C from core/app_shell.at via a2c.
+# 1. Emit unmodified C from core/app_shell.at (a2c) and core/tab5_ui.at (a2lvgl).
 time python3 -B "$u/generator/prepare_app.py" "$g"
 
 # 2. Build LVGL v9.2.2 core library for Linux host (zero FreeRTOS, LV_OS_NONE).
@@ -35,12 +35,17 @@ app_cflags=(-O2 -g -std=c11 -Wall -Werror=implicit-function-declaration -Werror=
             -I"$root/port/generator" -I"$g")
 printf '#include "a2x_c_runtime.h"\n#include "foreign_imports.h"\n' | gcc -I"$g" -std=c11 -ffreestanding -Wall -Werror -x c -fsyntax-only -
 gcc -std=c11 -ffreestanding -Werror -fsyntax-only "$g/generated.c"
-gcc "${app_cflags[@]}" "$g/generated.c" "$u/app_port.c" "$u/tab5_ui.c" "$u/host_lvgl_sim.c" \
+# Strict freestanding C11 -Wall -Werror check on a2lvgl-generated UI (M-05).
+gcc -std=c11 -ffreestanding -Wall -Werror -I"$u" -I"$lvgl" -DLV_CONF_INCLUDE_SIMPLE -I"$g" -fsyntax-only "$g/tab5_ui_gen.c"
+if command -v xtensa-esp32s3-elf-gcc >/dev/null 2>&1; then
+    xtensa-esp32s3-elf-gcc -std=c11 -mabi=call0 -ffreestanding -Wall -Werror -I"$u" -I"$lvgl" -DLV_CONF_INCLUDE_SIMPLE -I"$g" -fsyntax-only "$g/tab5_ui_gen.c"
+fi
+gcc "${app_cflags[@]}" "$g/generated.c" "$g/tab5_ui_gen.c" "$u/app_port.c" "$u/tab5_ui.c" "$u/host_lvgl_sim.c" \
     "$out/lvgl_host/liblvgl.a" -lm -o "$out/host/host_lvgl_sim"
-gcc "${app_cflags[@]}" -DOS126_UI_DROP_EVENTS "$g/generated.c" "$u/app_port.c" "$u/tab5_ui.c" "$u/host_lvgl_sim.c" \
+gcc "${app_cflags[@]}" -DOS126_UI_DROP_EVENTS "$g/generated.c" "$g/tab5_ui_gen.c" "$u/app_port.c" "$u/tab5_ui.c" "$u/host_lvgl_sim.c" \
     "$out/lvgl_host/liblvgl.a" -lm -o "$out/host/host_lvgl_drop"
 
-# 4. Cross-compile the exact same Auto generated.c + app_port.c + tab5_ui.c for Tab5 ESP32-P4 & C6 (freestanding ilp32).
+# 4. Cross-compile the exact same Auto generated.c + a2lvgl tab5_ui_gen.c + app_port.c + tab5_ui.c for Tab5 ESP32-P4 & C6 (freestanding ilp32).
 rv_cc=riscv32-esp-elf-gcc
 if command -v "$rv_cc" >/dev/null 2>&1; then
     for spec in "p4:rv32imafc_zicsr_zifencei" "c6:rv32imac_zicsr_zifencei"; do
@@ -52,9 +57,11 @@ if command -v "$rv_cc" >/dev/null 2>&1; then
                   -Werror=implicit-function-declaration -Werror=incompatible-pointer-types)
         printf '#include "a2x_c_runtime.h"\n#include "foreign_imports.h"\n' | "$rv_cc" -I"$g" -std=c11 -ffreestanding "-march=$march" -mabi=ilp32 -Wall -Werror -x c -fsyntax-only -
         "$rv_cc" -std=c11 -ffreestanding "-march=$march" -mabi=ilp32 -Werror -fsyntax-only "$g/generated.c"
-        "$rv_cc" "${rv_flags[@]}" -c "$g/generated.c" -o "$out/$tag/generated.o"
-        "$rv_cc" "${rv_flags[@]}" -c "$u/app_port.c"  -o "$out/$tag/app_port.o"
-        "$rv_cc" "${rv_flags[@]}" -c "$u/tab5_ui.c"   -o "$out/$tag/tab5_ui.o"
+        "$rv_cc" -std=c11 -ffreestanding "-march=$march" -mabi=ilp32 -Wall -Werror -I"$u" -I"$lvgl" -DLV_CONF_INCLUDE_SIMPLE -I"$g" -fsyntax-only "$g/tab5_ui_gen.c"
+        "$rv_cc" "${rv_flags[@]}" -c "$g/generated.c"    -o "$out/$tag/generated.o"
+        "$rv_cc" "${rv_flags[@]}" -c "$g/tab5_ui_gen.c"  -o "$out/$tag/tab5_ui_gen.o"
+        "$rv_cc" "${rv_flags[@]}" -c "$u/app_port.c"     -o "$out/$tag/app_port.o"
+        "$rv_cc" "${rv_flags[@]}" -c "$u/tab5_ui.c"      -o "$out/$tag/tab5_ui.o"
     done
 fi
 echo "PREPARE_UI_OK out=$out"

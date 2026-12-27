@@ -98,7 +98,7 @@ def main():
 
     cross = {}
     for chip in ("p4", "c6"):
-        for obj in ("generated.o", "app_port.o", "tab5_ui.o"):
+        for obj in ("generated.o", "tab5_ui_gen.o", "app_port.o", "tab5_ui.o"):
             cross[f"{chip}/{obj}"] = check_rv32_obj(out / chip / obj)
 
     summary = {
