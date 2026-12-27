@@ -8,6 +8,8 @@ import sys
 from tempfile import TemporaryDirectory
 import time
 
+from check_native import RBOOT
+
 CASES = {
     "explicit": [("active.png", None), ("serial.log", "stop host="),
                  ("serial.log", "exit=HostLost"), ("qmp.jsonl", "f8")],
@@ -25,7 +27,8 @@ def run(args):
     started = time.monotonic()
     checker = "ipc" if args.mode == "ipc" else "session"
     runner = Path(__file__).with_name(f"check_{checker}.py")
-    options = ["--kernel-sha256", args.kernel_sha256, "--image-sha256", args.image_sha256]
+    options = ["--kernel-sha256", args.kernel_sha256, "--image-sha256", args.image_sha256,
+               "--efi-sha256", args.efi_sha256]
     if checker == "session":
         options.extend(["--mode", args.mode])
     with TemporaryDirectory(prefix="zcore-evidence-") as tmp:
@@ -75,4 +78,5 @@ if __name__ == "__main__":
     parser.add_argument("--mode", choices=CASES, required=True)
     parser.add_argument("--kernel-sha256", required=True)
     parser.add_argument("--image-sha256", required=True)
+    parser.add_argument("--efi-sha256", default=RBOOT)
     run(parser.parse_args())
