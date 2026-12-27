@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-02
 plan_id: PLAN-127
-status: execution_done
+status: reviewed
 feature_name: zcore-x86-64-native-counter
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 7
+current_step: 8
 total_steps: 9
 ---
 
@@ -103,10 +103,12 @@ export AUTO_OS_RQHOST_LAUNCHER="$R/libexec/autoos/tools-checked-av/bin/auto-ui-t
 - [x] T-05 work · 接 T-04，来宾合成与输入、安装态独立窗、真实 QMP 交互，V-04 / AC-04。
 - [x] T-06 work · 接 T-05，验证自动和显式 RQHost、断连与回收，V-05 / AC-04。
 - [x] T-07 work · 接 T-02～06，新增证据检查、两轮冷启、反例和 `docs/reports/plan-127.md`，V-06 / AC-05。阶段结果随时补记。
-- [ ] T-08 review · 接 T-07，独立复核同一提交、两端原始记录和反例，V-01～06 / AC-01～05。
+- [x] T-08 review · 接 T-07，独立复核同一提交、两端原始记录和反例，V-01～06 / AC-01～05。
 - [ ] T-09 merge · 接终审通过，执行子模块健康检查、合入回归、路线与归档核验。
 
 ## 9. 复审记录
+
+- 2026-12-27 · `stage: review` · `review_scope: final` · `outcome: pass` · r1 · T-08 · 8/9 · `next: T-09`。[独立复审](../reviews/plan-142.md)由未参与实现的 `/root/final127` 完成。共享基线 `48a8d4e`，实施基面 `8cbb75c`，`reviewed_commit: c6cc9de0d9d1ef06d7ad041f28fdd4d08f24a53c`，原复审文档提交 `6fda881`。V-01～06 / AC-01～05 通过。核准在冲突处理中调整文档编号，保留实验标识、批准快照、验收和原始证据。无规范增量。
 
 - 2026-12-27 · `stage: work` · PLAN-127 r1 · **7/9** · `outcome: pass` · `next: T-08`。T-07 完成，V-01～06 / AC-01～05 的工作阶段证据已就绪。独立复审、合入回归、归档和推送未执行。执行分支和待复审提交为 `D:/autostack/.wt/os-127/auto-os`、`plan-127-dev`、`c6cc9de0d9d1ef06d7ad041f28fdd4d08f24a53c`。接 `9795dc9`，内核和验据 `ce71e5e`、来宾串口 `a3ed00a`、计时内清理 ESP `4d376a7`。按计划更新设计 06、K-02、债务和实测报告，无规范增量。
   - 上游 `8de51f4ee053bcaaf435897febf648bcb4d45479`，rboot `bf91bac237c76ecb1fa766090f893dbaf15f73a3`。14 个补丁重放树 `ba980a52a1b1c6b27264237e7d1b71fcd625313a`。nightly-2026-09-01、QEMU 6.2 KVM、x86_64 单核 3 GiB。未改 D06 r05、Auto ELF、Counter、启动器、RQHost、握手或监听期限。Aunix 沿用 K-01 同件原始证据，校验原对照日志和制备记录 0.215 秒，未重启 Aunix。
