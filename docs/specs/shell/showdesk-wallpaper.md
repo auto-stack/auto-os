@@ -128,6 +128,10 @@
   整文件覆盖写（config.at 键级合并不覆盖此文件）——多实例并行下外部
   改写会被运行实例内存态整体写回（PLAN-043 复审 F-R1 实证）；根修 =
   单实例防御 + storage 合并写（移交候选，非本 spec 契约）。
+- 验证：desktop_config 作用域 19/19（槽往返/单值播种/boot 取槽/播种
+  不碰邻槽 + `save_merges_external_field_changes` 合并回归带新字段）；
+  实机深浅切换跟随（MCP acceptance，config 实录）。钦定值：深=
+  `D:/Down/stella-os/wallpapers/purple.png`、浅=`.../songyu.png`。
 
 ## SD-06 多维布局键继承与版本化持久化恢复（PLAN-118 / UX-02）
 
@@ -153,10 +157,6 @@
 - **实现锚**：auto-ui `crates/auto-ui-runtime/src/ui/desktop_layout.rs`（`LayoutStore` /
   `preview_legacy_migration`）、auto-os `host/desktop/src/desktop_layout.rs`、
   验证夹具 `scripts/tests/test_desktop_ux_02.py`（V-04/V-05 + 真双进程并发锁测）。
-- 验证：desktop_config 作用域 19/19（槽往返/单值播种/boot 取槽/播种
-  不碰邻槽 + `save_merges_external_field_changes` 合并回归带新字段）；
-  实机深浅切换跟随（MCP acceptance，config 实录）。钦定值：深=
-  `D:/Down/stella-os/wallpapers/purple.png`、浅=`.../songyu.png`。
 
 ## 验证
 

@@ -118,25 +118,6 @@
   `__dashboard_cmd`（toggle/close/pin/unpin/span/launch 六动词，面板
   上行）+ shell `__desktop_cmd` 的 `dashboard_toggle`（dock 钮）。
 
-## SD-06 独立小组件插槽与旧配置迁移（PLAN-118 / UX-02）
-
-- **统一网格插槽（AC-01）**：桌面小组件以 `ObjectKind::Widget` 接入统一桌面网格，
-  声明 `SpanBounds { min_w, min_h, pref_w, pref_h, max_w, max_h }`（例如 3×2 =
-  256×152），不再被右上固定 8×2 外框静默裁切；屏幕空间不足时走统一暂存队列并
-  在恢复原屏后还原原位。
-- **旧配置精确映射（AC-04）**：
-  - `shell.dashboard.enabled`：**缺键**时发现全部候选小组件；**显式空串 `""`**
-    视为用户主动清空，迁入 0 个小组件（不触发默认播种）。
-  - `shell.dashboard.span.<app>`：旧值 `"1"` 与 `"2"` 均映射为跨度 `2`，`"3"`
-    映射为 `3`；非法或缺失值回退至应用源内 `dashboard span: N` 声明，再回退
-    缺省 `2`。
-  - 保留 `main`/`system` 分类筛选、原有顺序及一次性「保持旧排列」选项；已卸载
-    或缺失应用的小组件与快捷方式生成可修复占位对象（`missing_app: true`），
-    不静默丢弃用户槽位。
-- **实现锚**：auto-ui `crates/auto-ui-runtime/src/ui/desktop_layout.rs`
-  （`resolve_legacy_widget_span` / `preview_legacy_migration`）、auto-os
-  `host/desktop/src/desktop_layout.rs`、`scripts/tests/test_desktop_ux_02.py`。
-
 ## SD-05 快照冻结集（任务栏/pager 缩略末帧保留）
 
 - **冻结判据**：窗口快照对**最小化 / 隐藏 / 被更高 z 序可见窗矩形相交
@@ -154,3 +135,23 @@
   `sync_snapshot_frozen`（sync 每 tick 全量校正）+
   `service_snapshot_requests`/`SnapshotShot` 裁剪回调跳过；语义决策
   记录归 auto-lang `architecture.md` ADR-23。
+
+## SD-06 独立小组件插槽与旧配置迁移（PLAN-118 / UX-02）
+
+- **统一网格插槽（AC-01）**：桌面小组件以 `ObjectKind::Widget` 接入统一桌面网格，
+  声明 `SpanBounds { min_w, min_h, pref_w, pref_h, max_w, max_h }`（例如 3×2 =
+  256×152），不再被右上固定 8×2 外框静默裁切；屏幕空间不足时走统一暂存队列并
+  在恢复原屏后还原原位。
+- **旧配置精确映射（AC-04）**：
+  - `shell.dashboard.enabled`：**缺键**时发现全部候选小组件；**显式空串 `""`**
+    视为用户主动清空，迁入 0 个小组件（不触发默认播种）。
+  - `shell.dashboard.span.<app>`：旧值 `"1"` 与 `"2"` 均映射为跨度 `2`，`"3"`
+    映射为 `3`；非法或缺失值回退至应用源内 `dashboard span: N` 声明，再回退
+    缺省 `2`。
+  - 保留 `main`/`system` 分类筛选、原有顺序及一次性「保持旧排列」选项；已卸载
+    或缺失应用的小组件与快捷方式生成可修复占位对象（`missing_app: true`），
+    不静默丢弃用户槽位。
+- **实现锚**：auto-ui `crates/auto-ui-runtime/src/ui/desktop_layout.rs`
+  （`resolve_legacy_widget_span` / `preview_legacy_migration`）、auto-os
+  `host/desktop/src/desktop_layout.rs`、`shell/dashboard.at`、
+  `scripts/tests/test_desktop_ux_02.py`。

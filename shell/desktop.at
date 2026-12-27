@@ -498,12 +498,12 @@ widget DesktopSurface {
         }
 
         // 双击启动/聚焦（472 activate 两臂动词复用——宿主臂已备）。
+        // PLAN-118 (F-02)：整理模式下由宿主冻结业务启动且不置 launching 残态。
         .ActivateApp(app) -> {
             .SendCmd("activate\t" + app)
-            // PLAN-014 W-04：启动中反馈（T-05 完成两臂——已运行应用
-            // activate = 聚焦语义，不置 launching；此处先置，RunningSync
-            // 读 __wm_running 收敛，重入双击无害幂等）。
-            .launching = app
+            if .__wm_running.contains("__editing__") == false {
+                .launching = app
+            }
         }
 
         // 右键图标：开菜单（记录目标条目）。
@@ -595,34 +595,20 @@ widget DesktopSurface {
             }
         }
 
-        // 菜单：从桌面移除 = shell.desktop.hidden 续写（pinned/custom 通用；
-        // boot 合并臂排除 hidden id——下次启动生效，487 pinned 同语义）。
-        // PLAN-014 W-05'：追加前去重（逗号域串包裹 contains——重复移除
-        // 同 id 不产生重份；handler 侧 contains 可用，view 条件才是死点）。
+        // PLAN-118 (UX-02 / F-02)：移除入口交宿主统一写入 desktop-layout.json，
+        // 禁止双写旧 desktop-storage.json，且移除仅去桌面引用、不卸载应用。
         .MenuRemove -> {
             if .menu_id != "" {
-                var hay str = "," + .__desktop_hidden + ","
-                var needle str = "," + .menu_id + ","
-                if hay.contains(needle) == false {
-                    if .__desktop_hidden == "" {
-                        .__desktop_hidden = .menu_id
-                    } else {
-                        .__desktop_hidden = .__desktop_hidden + "," + .menu_id
-                    }
-                    storage.set("shell.desktop.hidden", .__desktop_hidden)
-                }
+                .SendCmd("desktop_icon_remove\t" + .menu_id)
                 .menu_id = ""
             }
         }
 
-        // PLAN-014 W-05'：恢复默认图标 = hidden 单源清空（storage 落盘 +
-        // 本地底稿清空）+ refresh_desktop_icons 即时重注入（宿主重读
-        // storage 重算格子表——storage 已清故即时臂与重启全量回同效）。
+        // PLAN-118 (UX-02 / F-02)：恢复默认图标交宿主统一恢复 desktop-layout.json，
+        // 禁止双写旧 desktop-storage.json。
         .ResetIconsBlank -> {
             .blank_menu = ""
-            .__desktop_hidden = ""
-            storage.set("shell.desktop.hidden", "")
-            .SendCmd("refresh_desktop_icons")
+            .SendCmd("desktop_icons_reset")
         }
 
         // 菜单：更换壁纸 → wallpaper_pick（PLAN-019 v1.7 组合动词 = 借
@@ -641,6 +627,8 @@ widget DesktopSurface {
         }
         .EditDesktopBlank -> {
             .blank_menu = ""
+            .menu_id = ""
+            .launching = ""
             .SendCmd("desktop_edit_toggle")
         }
 

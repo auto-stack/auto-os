@@ -18,8 +18,8 @@
 
 | 制品 | 宿主/引擎分类 | BLAKE3 | SHA-256 |
 | --- | --- | --- | --- |
-| `ui-desktop` | AutoOS 宿主 | `b40f9047249adb14c8636fe9fb0b86d23f4076e55171a28c1a05739510b11539` | `283c5678796d60fa7db59ff660b44d25d7313dcf2643c820d45dd897716b78d0` |
-| `auto-ui-tool` | AutoUI 引擎 | `69f1e11e15d3a0694500c8deb9e23d2ef79240a68c64faaa5d5105f3de2f8313` | `409c92e43d9d4ea20401655df600a15dd7bd84c8713a78b40f579035572ec4c8` |
+| `ui-desktop` | AutoOS 宿主 | `26957a4e977b7a6a30143fac266ec8631a43688ecec6550d816fefb97fc3987f` | `38a662a49728bc3490933bd2915558895eed0fbf229ae6f8bde4ed8b9bb0ae68` |
+| `auto-ui-tool` | AutoUI 引擎 | `74971eacd398ecbb843165f3d86ebd6df60e336876ed1ce4e900e3131c7467e4` | `fe3402580482921742b4fd8326eebfc772859a7f43b81b0bc131db114cdd361f` |
 | `auto` | AutoMan CLI (`599270e`) | `7101ee57193457d206a3db649325c303a0c753c619e52b38fc0c1c84284c0f3e` | `5bee231a7b8ad2f01a42b4406e94c7fa263e4efcec432fc9b348461b45e3c9ea` |
 
 ### 1.2 组合与源码一致性体检
@@ -62,13 +62,13 @@
 
 | 套件 | 命令摘要 | 结果 | 用时 |
 | --- | --- | --- | --- |
-| AutoUI `desktop_layout` | `cargo test -p auto-ui-runtime --lib desktop_layout -- --test-threads=1` | 4/4 PASS | 0.05 s |
-| AutoUI `desktop_host` | `cargo test -p auto-ui-runtime --lib desktop_host -- --test-threads=1` | 33/33 PASS | 0.87 s |
-| AutoUI `desktop_config` | `cargo test -p auto-ui-runtime --lib desktop_config -- --test-threads=1` | 30/30 PASS | 0.29 s |
-| AutoUI `shell-pack` | `cargo test -p shell-pack -- --test-threads=1` | 14/14 PASS | 0.06 s |
-| AutoUI `shell-pack` 新鲜度 | `cargo test -p auto-ui-tools --lib test_shell_pack_lib_freshness` | 1/1 PASS | 1.62 s |
-| UX-02 Python 端到端 | `UI_DESKTOP_BIN=... python3 -B scripts/tests/test_desktop_ux_02.py -v` | 7/7 PASS | 0.181 s |
-| UX-01 回归保护 | `UI_DESKTOP_BIN=... python3 -B scripts/tests/test_desktop_ux_01.py -v` | 11/11 PASS | 0.205 s |
+| AutoUI `desktop_layout` | `cargo test -p auto-ui-runtime --features linux-x11 --lib desktop_layout -- --test-threads=1` | 7/7 PASS | 0.08 s |
+| AutoUI `desktop_host` | `cargo test -p auto-ui-runtime --features linux-x11 --lib desktop_host -- --test-threads=1` | 34/34 PASS | 0.47 s |
+| AutoUI `desktop_config` | `cargo test -p auto-ui-runtime --lib desktop_config -- --test-threads=1` | 30/30 PASS | 0.27 s |
+| AutoUI `shell-pack` | `cargo test -p shell-pack -- --test-threads=1` | 14/14 PASS | 0.04 s |
+| AutoUI `shell-pack` 新鲜度 | `cargo test -p auto-ui-tools --lib test_shell_pack_lib_freshness` | 1/1 PASS | 1.64 s |
+| UX-02 Python 端到端 | `UI_DESKTOP_BIN=... python3 -B scripts/tests/test_desktop_ux_02.py -v` | 7/7 PASS | 0.145 s |
+| UX-01 回归保护 | `UI_DESKTOP_BIN=... python3 -B scripts/tests/test_desktop_ux_01.py -v` | 11/11 PASS | 0.197 s |
 
 ### 4.2 V-01～V-05 关键指标对账（来源：`plan-artifacts/plan-118/ux02-ops-metrics.json`）
 
@@ -110,7 +110,17 @@
 
 ---
 
-## 5. 已知限制与后续交接
+## 5. 首轮复审（R1）问题闭环记录（F-01～F-05）
+
+| 编号 | 返修内容 | 验证锚点 |
+| --- | --- | --- |
+| `F-01` | `desktop_surface_snapshot()` 改由 `self.grid.build_surface_cells(&self.registry)` 单源驱动（不再在活渲染读旧 `desktop-storage.json`），`view_desktop()` 挂载 `desktop_objects_view`（按 `GridMetrics::physical_rect` 渲染多格橱窗与 `col >= 8` 快捷方式）及 `overlay_view`（实时拖影、整理条、暂存与恢复提示横幅）。 | `desktop_host::tests::grid_state_live_surface_drag_ghost_showcases_and_context_sync` + Xvfb `:176` |
+| `F-02` | `PointerMoved` 实时驱动 `update_drag_pointer`（6px 门控实拖幽灵与冲突高亮）；`PointerPressed` 对 Dashboard 卡片补齐 `is_editing()` 冻结；`shell/desktop.at` `.EditDesktopBlank` 清 `.menu_id`/`.launching`、`.ActivateApp` 编辑态不置 `.launching`、`.MenuRemove`/`.ResetIconsBlank` 改发 `desktop_icon_remove`/`desktop_icons_reset` 消除对旧 `desktop-storage.json` 双写。 | `desktop_host` 34/34、`shell-pack` 14/14 + freshness 1/1 |
+| `F-03` | 接通活态 `AppShowcase` / `FolderShowcase`（Explorer Seam-B）渲染与控制面；修复 `commit_dissolve` 保留 `preview.staged` 溢出成员至确定性槽位（零丢项）；`resolve_folder_entry_readonly` 每次访问强制复核 `(dev, ino)` 身份（`FolderProxyError::IdentityMismatch`）。 | `f03_dissolve_on_crowded_grid_preserves_staged_members`、`f03_resolve_folder_entry_rejects_inode_swap`、`grid_state_live_surface_drag_ghost_showcases_and_context_sync` |
+| `F-04` | `select_workspace`、`apply_wallpaper`、`poll_appearance` 均调用 `self.grid.sync_context` + `push_desktop_surface`；`merge_disjoint_or_conflict` 补全 `single_click_open`/`hidden_ids`/`keep_legacy_order_used` 三路合并与冲突拒绝；`FallbackLegacy` 带 `corrupt_backup` 显式设 `notice` 并不静默覆写；`dashboard_faces()` 与 `shell/dashboard.at` 对齐 `2`/`3` 迁移跨度及显式空 `enabled`。 | `f04_merge_disjoint_preserves_and_conflicts_top_level_fields`、`grid_state_live_surface_drag_ghost_showcases_and_context_sync` |
+| `F-05` | `showdesk-icons.md` 修正为 `GridMetrics::physical_rect`；`showdesk-wallpaper.md` 将 `SD-06` 移至 `SD-05` 验证行之后；`dashboard.md` 调整节序为 `SD-05 → SD-06`。 | 规范三文件复核 |
+
+## 6. 已知限制与后续交接
 
 - **Windows x64 验收**：按 `plan_revision: 2` 约定，本轮在 Spark Linux ARM64 共享桌面窗口完成全部 V-01～V-05 与 AC-01～AC-05 验收；Windows x64 共享窗（125%/175%、`scripts/desktop.ps1`、`--strict-shell`、Narrator）统一移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)，本报告不以 Linux 结果签收 Windows。
 - **活视图与组件交互**：独立小组件插槽已完成统一网格接入，组件活内容与系统岛交互由后续 [PLAN-119](../plans/119-desktop-ux-03-widgets-island.md) 承接。

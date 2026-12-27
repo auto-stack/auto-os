@@ -54,7 +54,7 @@ widget DashboardPanel {
         var face_titles = []
         var face_icons = []
         var face_statuses = []      // running | hatched | placeholder
-        var face_spans = []         // "1" | "2"
+        var face_spans = []         // PLAN-118: unified grid span "2" | "3" (legacy "1" migrated to "2")
         var face_tabs = []          // "main" | "system"（R9：未声明此变量时
                                     // write_state_vec 静默失败，视图按 tab
                                     // 过滤会滤光所有 face——两个 tab 全空根因）
