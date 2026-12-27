@@ -880,7 +880,7 @@ impl LensHandoffService {
         {
             return false;
         }
-        // Validate surfaces
+        // Validate surfaces + exact active_window_by_principal bijection
         for (k, s) in &st.surfaces {
             if k != &s.surface_id
                 || validate_id(&s.surface_id, "surface_id").is_err()
@@ -891,9 +891,19 @@ impl LensHandoffService {
             {
                 return false;
             }
+            let is_active = st
+                .active_window_by_principal
+                .get(&s.owner_principal)
+                .map(String::as_str)
+                == Some(s.surface_id.as_str());
+            if s.active_focused != is_active {
+                return false;
+            }
         }
-        // Validate active window pointers
         for (principal, sid) in &st.active_window_by_principal {
+            if validate_id(principal, "principal").is_err() {
+                return false;
+            }
             let Some(surf) = st.surfaces.get(sid) else {
                 return false;
             };
@@ -901,21 +911,35 @@ impl LensHandoffService {
                 return false;
             }
         }
+        let valid_locator = |avail: bool, loc: &Option<String>| -> bool {
+            if !avail {
+                return loc.is_none();
+            }
+            let Some(s) = loc.as_deref() else {
+                return false;
+            };
+            !s.trim().is_empty()
+                && s.len() <= MAX_LOCATOR_BYTES
+                && !s.bytes().any(|b| b == 0 || b == b'\r' || b == b'\n')
+                && !is_sensitive_url(s)
+        };
         // Validate handoffs
         for (k, h) in &st.handoffs {
             if k != &h.handoff_id
                 || validate_id(&h.handoff_id, "handoff_id").is_err()
                 || validate_id(&h.owner_principal, "owner_principal").is_err()
+                || validate_id(&h.surface_id, "surface_id").is_err()
                 || !h.source_kind.allows_source_app(&h.source_app)
+                || h.surface_revision == 0
                 || h.receiver_app != LENS_RECEIVER_APP
                 || h.selected_text.trim().is_empty()
                 || h.selected_text.len() > MAX_SELECTION_BYTES
+                || h.source_title.len() > MAX_TITLE_BYTES
                 || h.selection_sha256 != sha256_hex(h.selected_text.as_bytes())
                 || h.reads_prior_window_history
                 || h.expires_at_ms < h.created_at_ms
-                || (!h.source_locator_available && h.source_locator.is_some())
-                || (h.source_locator_available
-                    && h.source_locator.as_deref().unwrap_or("").is_empty())
+                || h.expires_at_ms.saturating_sub(h.created_at_ms) > MAX_TTL_MS
+                || !valid_locator(h.source_locator_available, &h.source_locator)
             {
                 return false;
             }
@@ -923,24 +947,35 @@ impl LensHandoffService {
                 let Some(ref snap_id) = h.delivered_snapshot_id else {
                     return false;
                 };
-                if !st.snapshots.contains_key(snap_id) {
+                let Some(snap) = st.snapshots.get(snap_id) else {
+                    return false;
+                };
+                if snap.handoff_id != h.handoff_id || snap.owner_principal != h.owner_principal {
                     return false;
                 }
+            } else if h.delivered_snapshot_id.is_some() {
+                return false;
             }
         }
         // Validate snapshots
         for (k, snap) in &st.snapshots {
             if k != &snap.snapshot_id
                 || validate_id(&snap.snapshot_id, "snapshot_id").is_err()
+                || validate_id(&snap.handoff_id, "handoff_id").is_err()
                 || validate_id(&snap.owner_principal, "owner_principal").is_err()
+                || validate_id(&snap.surface_id, "surface_id").is_err()
+                || !snap.source_kind.allows_source_app(&snap.source_app)
+                || snap.captured_surface_revision == 0
                 || snap.receiver_app != LENS_RECEIVER_APP
                 || snap.reads_prior_window_history
                 || !snap.immutable
                 || snap.selected_text.trim().is_empty()
+                || snap.selected_text.len() > MAX_SELECTION_BYTES
+                || snap.source_title.len() > MAX_TITLE_BYTES
                 || snap.selection_sha256 != sha256_hex(snap.selected_text.as_bytes())
-                || (!snap.source_locator_available && snap.source_locator.is_some())
-                || (snap.source_locator_available
-                    && snap.source_locator.as_deref().unwrap_or("").is_empty())
+                || !valid_locator(snap.source_locator_available, &snap.source_locator)
+                || snap.structured_preview.capabilities.live_ocr
+                || snap.structured_preview.privacy.index_written
             {
                 return false;
             }
@@ -954,15 +989,18 @@ impl LensHandoffService {
                 || validate_id(&rec.record_id, "record_id").is_err()
                 || validate_id(&rec.request_id, "request_id").is_err()
                 || validate_id(&rec.owner_principal, "owner_principal").is_err()
+                || validate_id(&rec.snapshot_id, "snapshot_id").is_err()
+                || !rec.source_kind.allows_source_app(&rec.source_app)
                 || rec.producer != "lens"
                 || rec.target_app != NOTES_TARGET_APP
                 || !rec.attachments.is_empty()
                 || rec.attachments_count != 0
                 || rec.selected_text.trim().is_empty()
+                || rec.selected_text.len() > MAX_SELECTION_BYTES
+                || rec.source_title.len() > MAX_TITLE_BYTES
+                || rec.user_note.len() > MAX_USER_NOTE_BYTES
                 || rec.selection_sha256 != sha256_hex(rec.selected_text.as_bytes())
-                || (!rec.source_locator_available && rec.source_locator.is_some())
-                || (rec.source_locator_available
-                    && rec.source_locator.as_deref().unwrap_or("").is_empty())
+                || !valid_locator(rec.source_locator_available, &rec.source_locator)
             {
                 return false;
             }
@@ -979,6 +1017,7 @@ impl LensHandoffService {
                 || ev.seq >= st.next_audit_seq
                 || ev.reads_prior_window_history
                 || ev.attachments_count != 0
+                || ev.selection_bytes > MAX_SELECTION_BYTES
             {
                 return false;
             }
@@ -1000,6 +1039,30 @@ impl LensHandoffService {
                     | "inspect_snapshot"
                     | "save_notes_text"
                     | "reopen_notes"
+            ) {
+                return false;
+            }
+            if !matches!(
+                ev.outcome.as_str(),
+                "ok" | "unauthorized_source"
+                    | "wrong_receiver"
+                    | "cross_principal_denied"
+                    | "empty_selection"
+                    | "history_access_forbidden"
+                    | "privacy_refused"
+                    | "handoff_not_found"
+                    | "snapshot_not_found"
+                    | "surface_not_found"
+                    | "already_redeemed"
+                    | "handoff_expired"
+                    | "clock_regressed"
+                    | "handoff_revoked"
+                    | "source_invalidated"
+                    | "idempotency_payload_mismatch"
+                    | "capacity_exceeded"
+                    | "invalid_input"
+                    | "path_rejected"
+                    | "io_failed"
             ) {
                 return false;
             }
@@ -1043,8 +1106,9 @@ impl LensHandoffService {
             _ => {
                 let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
                 let bak = safe_dir.join(format!(
-                    "acs-lens-handoff-state.json.{}-{seq}.corrupt.bak",
-                    now_ms()
+                    "acs-lens-handoff-state.json.{}-{}-{seq}.corrupt.bak",
+                    now_ms(),
+                    std::process::id()
                 ));
                 if let Ok(meta) = fs::symlink_metadata(&bak) {
                     if meta.file_type().is_symlink() || meta.is_dir() {
@@ -1128,7 +1192,7 @@ impl LensHandoffService {
 
         let _lock = StateLockGuard::acquire(&self.state_dir)?;
         let (mut st, _) = self.load_locked()?;
-        if let Some(existing) = st.surfaces.get(&req.surface_id) {
+        let next_revision = if let Some(existing) = st.surfaces.get(&req.surface_id).cloned() {
             if existing.owner_principal != req.principal {
                 Self::push_audit(
                     &mut st,
@@ -1144,11 +1208,45 @@ impl LensHandoffService {
                     detail: "surface_id belongs to another principal".into(),
                 });
             }
-        } else if st.surfaces.len() >= MAX_SURFACES {
-            return Err(HandoffError::CapacityExceeded {
-                detail: format!("surface cap ({MAX_SURFACES}) reached"),
-            });
-        }
+            if existing.source_app != req.source_app || existing.source_kind != req.source_kind {
+                Self::push_audit(
+                    &mut st,
+                    &req.caller,
+                    &req.principal,
+                    "register_surface",
+                    "unauthorized_source",
+                    Some(req.source_kind),
+                    0,
+                )?;
+                self.save_locked(&st)?;
+                return Err(HandoffError::UnauthorizedSource {
+                    detail: format!(
+                        "surface '{}' is already bound to '{}' ({:?})",
+                        req.surface_id, existing.source_app, existing.source_kind
+                    ),
+                });
+            }
+            // Same-app re-registration invalidates any undelivered pending handoffs and bumps revision.
+            for h in st.handoffs.values_mut() {
+                if h.surface_id == req.surface_id && h.status == HandoffStatus::Pending {
+                    h.status = HandoffStatus::Invalidated;
+                    h.invalidation_reason = Some("revision_changed".into());
+                }
+            }
+            existing
+                .revision
+                .checked_add(1)
+                .ok_or_else(|| HandoffError::InvalidInput {
+                    detail: "surface revision overflow".into(),
+                })?
+        } else {
+            if st.surfaces.len() >= MAX_SURFACES {
+                return Err(HandoffError::CapacityExceeded {
+                    detail: format!("surface cap ({MAX_SURFACES}) reached"),
+                });
+            }
+            1
+        };
 
         if req.focused {
             if let Some(prev_id) = st
@@ -1167,6 +1265,19 @@ impl LensHandoffService {
                     }
                 }
             }
+        } else if st
+            .active_window_by_principal
+            .get(&req.principal)
+            .map(String::as_str)
+            == Some(req.surface_id.as_str())
+        {
+            st.active_window_by_principal.remove(&req.principal);
+            for h in st.handoffs.values_mut() {
+                if h.surface_id == req.surface_id && h.status == HandoffStatus::Pending {
+                    h.status = HandoffStatus::Invalidated;
+                    h.invalidation_reason = Some("window_switched".into());
+                }
+            }
         }
 
         let surface = SourceSurfaceState {
@@ -1174,7 +1285,7 @@ impl LensHandoffService {
             owner_principal: req.principal.clone(),
             source_kind: req.source_kind,
             source_app: req.source_app,
-            revision: 1,
+            revision: next_revision,
             active_focused: req.focused,
             destroyed: false,
         };
@@ -1578,7 +1689,11 @@ impl LensHandoffService {
             );
         }
 
-        // Verify live source surface hasn't switched, refreshed, or been destroyed.
+        // Verify live source surface hasn't switched, refreshed, changed owner/app, or been destroyed.
+        let active_for_principal = st
+            .active_window_by_principal
+            .get(&h.owner_principal)
+            .map(String::as_str);
         match st.surfaces.get(&h.surface_id) {
             None => {
                 h.status = HandoffStatus::Invalidated;
@@ -1602,7 +1717,22 @@ impl LensHandoffService {
                     },
                 );
             }
-            Some(surf) if !surf.active_focused => {
+            Some(surf)
+                if surf.owner_principal != h.owner_principal
+                    || surf.source_app != h.source_app
+                    || surf.source_kind != h.source_kind =>
+            {
+                h.status = HandoffStatus::Invalidated;
+                h.invalidation_reason = Some("source_changed".into());
+                return deny(
+                    &mut st,
+                    Some(h),
+                    HandoffError::SourceInvalidated {
+                        reason: "source_changed".into(),
+                    },
+                );
+            }
+            Some(surf) if !surf.active_focused || active_for_principal != Some(h.surface_id.as_str()) => {
                 h.status = HandoffStatus::Invalidated;
                 h.invalidation_reason = Some("window_switched".into());
                 return deny(
@@ -1637,14 +1767,16 @@ impl LensHandoffService {
             );
         }
 
-        let synthetic_url = h
-            .source_locator
-            .clone()
-            .unwrap_or_else(|| format!("autoui://{}/{}", h.source_app, h.surface_id));
+        // Honest locator: pass "" when source_locator_available=false (never fabricate autoui://).
+        let preview_url = if h.source_locator_available {
+            h.source_locator.as_deref().unwrap_or("")
+        } else {
+            ""
+        };
         let preview = extract_lens_context_pure(
             LENS_RECEIVER_APP,
             LensSourceChannel::LensApp,
-            &synthetic_url,
+            preview_url,
             &h.source_title,
             &h.selected_text,
             false,
@@ -1750,7 +1882,17 @@ impl LensHandoffService {
         validate_id(&req.principal, "principal")?;
         validate_id(&req.surface_id, "surface_id")?;
         if let Some(ref next_id) = req.next_active_surface_id {
+            if req.event != SourceEventKind::SwitchWindow {
+                return Err(HandoffError::InvalidInput {
+                    detail: "--next-active-surface is only valid with --event switch_window".into(),
+                });
+            }
             validate_id(next_id, "next_active_surface_id")?;
+            if next_id == &req.surface_id {
+                return Err(HandoffError::InvalidInput {
+                    detail: "next_active_surface_id cannot equal surface_id being switched away from".into(),
+                });
+            }
         }
 
         let _lock = StateLockGuard::acquire(&self.state_dir)?;
@@ -1771,31 +1913,56 @@ impl LensHandoffService {
             });
         }
 
+        let mut invalidated_surfaces: BTreeSet<String> = BTreeSet::new();
+        invalidated_surfaces.insert(surf.surface_id.clone());
+
         match req.event {
             SourceEventKind::SwitchWindow => {
-                surf.active_focused = false;
-                if st.active_window_by_principal.get(&req.principal) == Some(&surf.surface_id) {
-                    st.active_window_by_principal.remove(&req.principal);
-                }
+                // Validate next_active_surface_id BEFORE mutating anything.
                 if let Some(ref next_id) = req.next_active_surface_id {
-                    let Some(next_surf) = st.surfaces.get_mut(next_id) else {
+                    let Some(next_surf) = st.surfaces.get(next_id) else {
                         return Err(HandoffError::SurfaceNotFound {
                             surface_id: next_id.clone(),
                         });
                     };
-                    if next_surf.owner_principal != req.principal || next_surf.destroyed {
-                        return Err(HandoffError::InvalidInput {
-                            detail: "next_active_surface_id is invalid or destroyed".into(),
+                    if next_surf.owner_principal != req.principal {
+                        return Err(HandoffError::CrossPrincipalDenied {
+                            detail: "next_active_surface_id belongs to another principal".into(),
                         });
                     }
-                    next_surf.active_focused = true;
-                    st.active_window_by_principal
-                        .insert(req.principal.clone(), next_id.clone());
+                    if next_surf.destroyed {
+                        return Err(HandoffError::InvalidInput {
+                            detail: "next_active_surface_id is destroyed".into(),
+                        });
+                    }
+                }
+                surf.active_focused = false;
+                st.surfaces.insert(surf.surface_id.clone(), surf.clone());
+                if st.active_window_by_principal.get(&req.principal) == Some(&surf.surface_id) {
+                    st.active_window_by_principal.remove(&req.principal);
+                }
+                if let Some(ref next_id) = req.next_active_surface_id {
+                    // Unfocus any previously active surface for this principal too!
+                    if let Some(prev_active) = st
+                        .active_window_by_principal
+                        .insert(req.principal.clone(), next_id.clone())
+                    {
+                        if &prev_active != next_id {
+                            if let Some(prev_surf) = st.surfaces.get_mut(&prev_active) {
+                                prev_surf.active_focused = false;
+                            }
+                            invalidated_surfaces.insert(prev_active);
+                        }
+                    }
+                    if let Some(next_surf) = st.surfaces.get_mut(next_id) {
+                        next_surf.active_focused = true;
+                    }
                 }
             }
             SourceEventKind::DestroySource => {
                 surf.destroyed = true;
                 surf.active_focused = false;
+                st.surfaces.insert(surf.surface_id.clone(), surf.clone());
                 if st.active_window_by_principal.get(&req.principal) == Some(&surf.surface_id) {
                     st.active_window_by_principal.remove(&req.principal);
                 }
@@ -1811,13 +1978,13 @@ impl LensHandoffService {
                         detail: "surface revision overflow".into(),
                     }
                 })?;
+                st.surfaces.insert(surf.surface_id.clone(), surf.clone());
             }
         }
-        st.surfaces.insert(surf.surface_id.clone(), surf.clone());
 
         let mut invalidated = 0usize;
         for h in st.handoffs.values_mut() {
-            if h.surface_id == surf.surface_id && h.status == HandoffStatus::Pending {
+            if invalidated_surfaces.contains(&h.surface_id) && h.status == HandoffStatus::Pending {
                 h.status = HandoffStatus::Invalidated;
                 h.invalidation_reason = Some(req.event.reason_str().into());
                 invalidated += 1;
@@ -2176,6 +2343,21 @@ pub fn run_lens_handoff_op_cli(args: &[String]) -> Result<(), String> {
                 .map(|v| parse_bool_strict(v, "--focused"))
                 .transpose()?
                 .unwrap_or(true);
+            // Validate caller/IDs/source allowlist BEFORE creating state_dir on disk.
+            validate_id(&caller, "caller").map_err(|e| e.to_string())?;
+            validate_id(&principal, "principal").map_err(|e| e.to_string())?;
+            validate_id(&surface_id, "surface_id").map_err(|e| e.to_string())?;
+            validate_id(&source_app, "source_app").map_err(|e| e.to_string())?;
+            if !source_kind.allows_source_app(&source_app)
+                || (caller != source_app && caller != HOST_ADMIN_CALLER)
+            {
+                return Err(HandoffError::UnauthorizedSource {
+                    detail: format!(
+                        "caller '{caller}' cannot register {source_kind:?} surface for '{source_app}'"
+                    ),
+                }
+                .to_string());
+            }
             let svc = LensHandoffService::new(state_dir).map_err(|e| e.to_string())?;
             let surf = svc
                 .register_surface(RegisterSurfaceRequest {
@@ -2328,6 +2510,9 @@ pub fn run_lens_handoff_op_cli(args: &[String]) -> Result<(), String> {
             let caller = required_flag(&flags, "--caller")?.to_string();
             let principal = required_flag(&flags, "--principal")?.to_string();
             let handoff_id = required_flag(&flags, "--handoff-id")?.to_string();
+            validate_id(&caller, "caller").map_err(|e| e.to_string())?;
+            validate_id(&principal, "principal").map_err(|e| e.to_string())?;
+            validate_id(&handoff_id, "handoff_id").map_err(|e| e.to_string())?;
             let svc = LensHandoffService::new(state_dir).map_err(|e| e.to_string())?;
             let rec = svc
                 .revoke_handoff(RevokeHandoffRequest {
@@ -2362,6 +2547,18 @@ pub fn run_lens_handoff_op_cli(args: &[String]) -> Result<(), String> {
             let event = SourceEventKind::parse(required_flag(&flags, "--event")?)
                 .map_err(|e| e.to_string())?;
             let next_active_surface_id = flags.get("--next-active-surface").cloned();
+            validate_id(&caller, "caller").map_err(|e| e.to_string())?;
+            validate_id(&principal, "principal").map_err(|e| e.to_string())?;
+            validate_id(&surface_id, "surface_id").map_err(|e| e.to_string())?;
+            if let Some(ref next_id) = next_active_surface_id {
+                if event != SourceEventKind::SwitchWindow {
+                    return Err("--next-active-surface is only valid with --event switch_window".into());
+                }
+                validate_id(next_id, "next_active_surface_id").map_err(|e| e.to_string())?;
+                if next_id == &surface_id {
+                    return Err("next_active_surface_id cannot equal surface_id".into());
+                }
+            }
             let svc = LensHandoffService::new(state_dir).map_err(|e| e.to_string())?;
             let (surf, invalidated) = svc
                 .notify_source_event(SourceEventRequest {
@@ -2397,6 +2594,15 @@ pub fn run_lens_handoff_op_cli(args: &[String]) -> Result<(), String> {
             let caller = required_flag(&flags, "--caller")?;
             let principal = required_flag(&flags, "--principal")?;
             let snapshot_id = required_flag(&flags, "--snapshot-id")?;
+            validate_id(caller, "caller").map_err(|e| e.to_string())?;
+            validate_id(principal, "principal").map_err(|e| e.to_string())?;
+            validate_id(snapshot_id, "snapshot_id").map_err(|e| e.to_string())?;
+            if caller != LENS_RECEIVER_APP && caller != HOST_ADMIN_CALLER {
+                return Err(HandoffError::WrongReceiver {
+                    receiver: caller.into(),
+                }
+                .to_string());
+            }
             let svc = LensHandoffService::new(state_dir).map_err(|e| e.to_string())?;
             let snap = svc
                 .inspect_snapshot(caller, principal, snapshot_id)
@@ -2426,6 +2632,16 @@ pub fn run_lens_handoff_op_cli(args: &[String]) -> Result<(), String> {
             let snapshot_id = required_flag(&flags, "--snapshot-id")?.to_string();
             let request_id = required_flag(&flags, "--request-id")?.to_string();
             let user_note = flags.get("--note").cloned().unwrap_or_default();
+            validate_id(&caller, "caller").map_err(|e| e.to_string())?;
+            validate_id(&principal, "principal").map_err(|e| e.to_string())?;
+            validate_id(&snapshot_id, "snapshot_id").map_err(|e| e.to_string())?;
+            validate_id(&request_id, "request_id").map_err(|e| e.to_string())?;
+            if caller != LENS_RECEIVER_APP {
+                return Err(HandoffError::WrongReceiver { receiver: caller }.to_string());
+            }
+            if user_note.len() > MAX_USER_NOTE_BYTES {
+                return Err(format!("user_note exceeds {MAX_USER_NOTE_BYTES} bytes"));
+            }
             let svc = LensHandoffService::new(state_dir).map_err(|e| e.to_string())?;
             let receipt = svc
                 .save_text_only_to_notes(SaveNotesTextRequest {
@@ -2455,6 +2671,14 @@ pub fn run_lens_handoff_op_cli(args: &[String]) -> Result<(), String> {
             let state_dir = PathBuf::from(required_flag(&flags, "--state-dir")?);
             let caller = required_flag(&flags, "--caller")?;
             let principal = required_flag(&flags, "--principal")?;
+            validate_id(caller, "caller").map_err(|e| e.to_string())?;
+            validate_id(principal, "principal").map_err(|e| e.to_string())?;
+            if !matches!(caller, NOTES_TARGET_APP | LENS_RECEIVER_APP | HOST_ADMIN_CALLER) {
+                return Err(HandoffError::UnauthorizedSource {
+                    detail: format!("caller '{caller}' cannot read Notes records"),
+                }
+                .to_string());
+            }
             let svc = LensHandoffService::new(state_dir).map_err(|e| e.to_string())?;
             let (records, quarantined) = svc
                 .reopen_notes_records(caller, principal)
@@ -3019,6 +3243,176 @@ mod tests {
         let (after_recs, quarantined) = svc.reopen_notes_records("015-notes", "alice").unwrap();
         assert!(quarantined);
         assert!(after_recs.is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn acs_lens_handoff_review_hardening_focus_bijection_hijack_locator_and_audit() {
+        let dir = temp_dir("hardening");
+        let svc = LensHandoffService::new(dir.clone()).unwrap();
+
+        // P0-1: Re-registering focused surface with focused=false must NOT corrupt state.
+        svc.register_surface(RegisterSurfaceRequest {
+            caller: "auto-os-config".into(),
+            principal: "alice".into(),
+            surface_id: "token-panel".into(),
+            source_kind: HandoffSourceKind::AutouiText,
+            source_app: "auto-os-config".into(),
+            focused: true,
+        })
+        .unwrap();
+        let h1 = svc
+            .create_handoff(CreateHandoffRequest {
+                caller: "auto-os-config".into(),
+                principal: "alice".into(),
+                surface_id: "token-panel".into(),
+                receiver_app: LENS_RECEIVER_APP.into(),
+                selected_text: "Token panel label".into(),
+                source_title: String::new(),
+                source_locator_available: false,
+                source_locator: None,
+                in_private: false,
+                protected_field: false,
+                prior_window_history_requested: false,
+                ttl_ms: 10_000,
+                now_ms_override: Some(1_000),
+            })
+            .unwrap();
+        let snap1 = svc
+            .redeem_handoff(RedeemHandoffRequest {
+                caller: LENS_RECEIVER_APP.into(),
+                principal: "alice".into(),
+                handoff_id: h1.handoff_id,
+                now_ms_override: Some(1_100),
+            })
+            .unwrap();
+        // P1-3: No synthetic autoui:// URL and no false-positive sensitive_url from surface_id.
+        assert_eq!(snap1.structured_preview.url, "");
+        assert!(!snap1.structured_preview.privacy.sensitive_url);
+        assert!(snap1.structured_preview.privacy.persistence_allowed);
+
+        svc.save_text_only_to_notes(SaveNotesTextRequest {
+            caller: LENS_RECEIVER_APP.into(),
+            principal: "alice".into(),
+            snapshot_id: snap1.snapshot_id,
+            request_id: "keep-note-1".into(),
+            user_note: "must survive".into(),
+        })
+        .unwrap();
+
+        // Unfocus via register_surface(focused=false) -> saved note must survive unquarantined!
+        svc.register_surface(RegisterSurfaceRequest {
+            caller: "auto-os-config".into(),
+            principal: "alice".into(),
+            surface_id: "token-panel".into(),
+            source_kind: HandoffSourceKind::AutouiText,
+            source_app: "auto-os-config".into(),
+            focused: false,
+        })
+        .unwrap();
+        let (recs, q) = svc.reopen_notes_records("015-notes", "alice").unwrap();
+        assert!(!q, "register_surface(focused=false) must not corrupt state");
+        assert_eq!(recs.len(), 1);
+
+        // P0-2: SwitchWindow with next_active_surface_id == surface_id rejected.
+        svc.register_surface(RegisterSurfaceRequest {
+            caller: "auto-os-config".into(),
+            principal: "alice".into(),
+            surface_id: "token-panel".into(),
+            source_kind: HandoffSourceKind::AutouiText,
+            source_app: "auto-os-config".into(),
+            focused: true,
+        })
+        .unwrap();
+        assert!(matches!(
+            svc.notify_source_event(SourceEventRequest {
+                caller: "desktop-host".into(),
+                principal: "alice".into(),
+                surface_id: "token-panel".into(),
+                event: SourceEventKind::SwitchWindow,
+                next_active_surface_id: Some("token-panel".into()),
+            }),
+            Err(HandoffError::InvalidInput { .. })
+        ));
+
+        // P1-2: Cross-app surface hijack rejected.
+        assert!(matches!(
+            svc.register_surface(RegisterSurfaceRequest {
+                caller: "auto-scape".into(),
+                principal: "alice".into(),
+                surface_id: "token-panel".into(),
+                source_kind: HandoffSourceKind::AutoscapeWeb,
+                source_app: "auto-scape".into(),
+                focused: true,
+            }),
+            Err(HandoffError::UnauthorizedSource { .. })
+        ));
+
+        // P1-1: SwitchWindow from unfocused s2 -> s3 MUST unfocus active token-panel and invalidate its pending handoff.
+        svc.register_surface(RegisterSurfaceRequest {
+            caller: "auto-scape".into(),
+            principal: "alice".into(),
+            surface_id: "s2".into(),
+            source_kind: HandoffSourceKind::AutoscapeWeb,
+            source_app: "auto-scape".into(),
+            focused: false,
+        })
+        .unwrap();
+        svc.register_surface(RegisterSurfaceRequest {
+            caller: "auto-scape".into(),
+            principal: "alice".into(),
+            surface_id: "s3".into(),
+            source_kind: HandoffSourceKind::AutoscapeWeb,
+            source_app: "auto-scape".into(),
+            focused: false,
+        })
+        .unwrap();
+        let h_pend = svc
+            .create_handoff(CreateHandoffRequest {
+                caller: "auto-os-config".into(),
+                principal: "alice".into(),
+                surface_id: "token-panel".into(),
+                receiver_app: LENS_RECEIVER_APP.into(),
+                selected_text: "pending".into(),
+                source_title: "t".into(),
+                source_locator_available: false,
+                source_locator: None,
+                in_private: false,
+                protected_field: false,
+                prior_window_history_requested: false,
+                ttl_ms: 10_000,
+                now_ms_override: Some(2_000),
+            })
+            .unwrap();
+        let (_, inv) = svc
+            .notify_source_event(SourceEventRequest {
+                caller: "desktop-host".into(),
+                principal: "alice".into(),
+                surface_id: "s2".into(),
+                event: SourceEventKind::SwitchWindow,
+                next_active_surface_id: Some("s3".into()),
+            })
+            .unwrap();
+        assert_eq!(inv, 1);
+        assert!(matches!(
+            svc.redeem_handoff(RedeemHandoffRequest {
+                caller: LENS_RECEIVER_APP.into(),
+                principal: "alice".into(),
+                handoff_id: h_pend.handoff_id,
+                now_ms_override: Some(2_100),
+            }),
+            Err(HandoffError::SourceInvalidated { ref reason }) if reason == "window_switched"
+        ));
+
+        // P2-1: Tampered audit outcome must be quarantined.
+        let state_path = dir.join("acs-lens-handoff-state.json");
+        let mut raw: serde_json::Value =
+            serde_json::from_slice(&fs::read(&state_path).unwrap()).unwrap();
+        raw["audit"][0]["outcome"] = serde_json::json!("FORGED_SECRET_OUTCOME");
+        fs::write(&state_path, serde_json::to_vec(&raw).unwrap()).unwrap();
+        let (_, q_audit) = svc.audit_tail(10).unwrap();
+        assert!(q_audit, "forged audit outcome must trigger quarantine");
+
         let _ = fs::remove_dir_all(&dir);
     }
 }

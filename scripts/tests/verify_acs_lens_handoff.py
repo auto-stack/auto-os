@@ -11,6 +11,7 @@ Cases:
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -518,6 +519,104 @@ def case_v03_invalidation_and_snapshot_immutability(binary: str, tmp: Path) -> N
     assert_eq(inspected["selection_sha256"], snap["selection_sha256"], "snapshot sha256 immutable")
     assert_eq(inspected["immutable"], True, "immutable flag")
 
+    # 4. Regression checks: register_surface(focused=false), self-switch, unfocused->s3 switch, cross-app hijack
+    op_ok(
+        binary,
+        [
+            "register-surface",
+            "--state-dir", sd,
+            "--caller", "auto-os-config",
+            "--principal", "alice",
+            "--surface-id", "token-panel",
+            "--source-kind", "autoui_text",
+            "--source-app", "auto-os-config",
+            "--focused", "true",
+        ],
+    )
+    h_tok = op_ok(
+        binary,
+        [
+            "create-handoff",
+            "--state-dir", sd,
+            "--caller", "auto-os-config",
+            "--principal", "alice",
+            "--surface-id", "token-panel",
+            "--text", "No synthetic url",
+            "--locator-available", "false",
+            "--now-ms", "5000",
+        ],
+    )
+    snap_tok = op_ok(
+        binary,
+        [
+            "redeem-handoff",
+            "--state-dir", sd,
+            "--caller", "auto-lens",
+            "--principal", "alice",
+            "--handoff-id", h_tok["handoff_id"],
+            "--now-ms", "5100",
+        ],
+    )
+    assert_eq(snap_tok["structured_preview"]["url"], "", "no synthetic autoui:// URL")
+    assert_eq(snap_tok["structured_preview"]["privacy"]["sensitive_url"], False, "no false sensitive_url")
+
+    # Re-register focused surface as unfocused must NOT corrupt state
+    op_ok(
+        binary,
+        [
+            "register-surface",
+            "--state-dir", sd,
+            "--caller", "auto-os-config",
+            "--principal", "alice",
+            "--surface-id", "token-panel",
+            "--source-kind", "autoui_text",
+            "--source-app", "auto-os-config",
+            "--focused", "false",
+        ],
+    )
+    # Cross-app hijack must fail
+    op_err(
+        binary,
+        [
+            "register-surface",
+            "--state-dir", sd,
+            "--caller", "auto-scape",
+            "--principal", "alice",
+            "--surface-id", "token-panel",
+            "--source-kind", "autoscape_web",
+            "--source-app", "auto-scape",
+            "--focused", "true",
+        ],
+        "unauthorized source",
+    )
+    # Self-switch rejected; --next-active-surface on bump_revision rejected
+    op_err(
+        binary,
+        [
+            "source-event",
+            "--state-dir", sd,
+            "--caller", "desktop-host",
+            "--principal", "alice",
+            "--surface-id", "token-panel",
+            "--event", "switch_window",
+            "--next-active-surface", "token-panel",
+        ],
+        "cannot equal",
+    )
+    op_err(
+        binary,
+        [
+            "source-event",
+            "--state-dir", sd,
+            "--caller", "auto-os-config",
+            "--principal", "alice",
+            "--surface-id", "token-panel",
+            "--event", "bump_revision",
+            "--next-active-surface", "tab-a",
+        ],
+        "only valid with",
+    )
+
 
 def case_v04_privacy_and_protected_fields(binary: str, tmp: Path) -> None:
     sd = str(tmp / "state")
@@ -714,8 +813,14 @@ def case_v06_audit_quarantine_cli_and_symlinks(binary: str, tmp: Path) -> None:
     assert not never_dir.exists(), "discover must not create state-dir"
     op_err(binary, ["bogus-op", "--state-dir", str(never_dir)], "unknown")
     assert not never_dir.exists(), "bogus op must not create state-dir"
+    op_err(
+        binary,
+        ["reopen-notes", "--state-dir", str(never_dir), "--caller", "evil-app", "--principal", "alice"],
+        "unauthorized",
+    )
+    assert not never_dir.exists(), "unauthorized reopen-notes must not create state-dir"
 
-    # 2. Content-free audit + invalid caller redaction + permissions
+    # 2. Content-free audit + invalid caller redaction + permissions + concurrent one-shot race
     sd = tmp / "state_v06"
     op_err(
         binary,
@@ -729,7 +834,52 @@ def case_v06_audit_quarantine_cli_and_symlinks(binary: str, tmp: Path) -> None:
         ],
         "invalid",
     )
-    audit = op_ok(binary, ["audit-tail", "--state-dir", str(sd), "--limit", "10"])
+    op_ok(
+        binary,
+        [
+            "register-surface",
+            "--state-dir", str(sd),
+            "--caller", "auto-scape",
+            "--principal", "alice",
+            "--surface-id", "race-s1",
+            "--source-kind", "autoscape_web",
+            "--source-app", "auto-scape",
+            "--focused", "true",
+        ],
+    )
+    h_race = op_ok(
+        binary,
+        [
+            "create-handoff",
+            "--state-dir", str(sd),
+            "--caller", "auto-scape",
+            "--principal", "alice",
+            "--surface-id", "race-s1",
+            "--text", "Concurrent one-shot",
+            "--now-ms", "9000",
+        ],
+    )
+
+    def race_redeem(_i: int) -> int:
+        return run_bin(
+            binary,
+            [
+                "--acs-lens-handoff-op",
+                "redeem-handoff",
+                "--state-dir", str(sd),
+                "--caller", "auto-lens",
+                "--principal", "alice",
+                "--handoff-id", h_race["handoff_id"],
+                "--now-ms", "9100",
+            ],
+        ).returncode
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        rcs = list(pool.map(race_redeem, range(4)))
+    assert_eq(rcs.count(0), 1, f"exactly 1 concurrent redeem must succeed, got {rcs}")
+    assert_eq(len([c for c in rcs if c != 0]), 3, "3 concurrent redeems must fail")
+
+    audit = op_ok(binary, ["audit-tail", "--state-dir", str(sd), "--limit", "20"])
     raw_audit = json.dumps(audit)
     for leak in ("secret-caller.corp", "token99", "TOP_SECRET_SELECTION_XYZ", str(tmp)):
         assert leak not in raw_audit, f"audit leaked {leak!r}"
@@ -740,13 +890,19 @@ def case_v06_audit_quarantine_cli_and_symlinks(binary: str, tmp: Path) -> None:
         assert_eq(stat.S_IMODE(sd.stat().st_mode), 0o700, "state_dir 0o700")
         assert_eq(stat.S_IMODE(state_file.stat().st_mode), 0o600, "state file 0o600")
 
-    # 3. Tampered valid JSON state quarantined to .corrupt.bak
+    # 3. Tampered valid JSON audit outcome quarantined to .corrupt.bak
     forged = json.loads(state_file.read_text(encoding="utf-8"))
-    forged["next_audit_seq"] = 18446744073709551615  # u64::MAX
+    forged["audit"][0]["outcome"] = "FORGED_OUTCOME_SECRET"
     state_file.write_text(json.dumps(forged), encoding="utf-8")
     q = op_ok(binary, ["audit-tail", "--state-dir", str(sd)])
-    assert_eq(q["quarantined_corrupt_state"], True, "tampered state quarantined")
+    assert_eq(q["quarantined_corrupt_state"], True, "tampered audit outcome quarantined")
     assert_eq(len(list(sd.glob("*.corrupt.bak"))), 1, "1 .corrupt.bak file")
+
+    # 4. FIFO at state file rejected immediately without hanging
+    fifo_dir = tmp / "fifo_sd"
+    fifo_dir.mkdir()
+    os.mkfifo(fifo_dir / "acs-lens-handoff-state.json")
+    op_err(binary, ["audit-tail", "--state-dir", str(fifo_dir)], "non-regular")
 
     # 4. Symlink / '..' / bare '/' rejected
     real_dir = tmp / "real_sd"
