@@ -30,6 +30,7 @@ pub mod acs_clipboard;
 pub mod acs_discovery;
 pub mod acs_fileshare;
 pub mod acs_lens;
+pub mod acs_lens_app;
 pub mod acs_lens_handoff;
 pub mod acs_lens_image;
 pub mod acs_media_print;
@@ -225,6 +226,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-lens-image-verify") {
         acs_lens_image::run_lens_image_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-143 (ACS-22): Standalone AutoLens host orchestration, Launcher registration & lifecycle CLI
+    if args.iter().any(|a| a == "--acs-lens-app-op") {
+        acs_lens_app::run_lens_app_op_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-lens-app-verify") {
+        acs_lens_app::run_lens_app_verify_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
