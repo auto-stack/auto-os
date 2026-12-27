@@ -19,7 +19,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -28,10 +28,13 @@ pub const ACS_LENS_CONTRACT: &str = "acs.lens/1";
 pub const ACS_LENS_PROVIDER_ID: &str = "os-desktop:acs-lens";
 pub const ACS_SCREENSHOT_PROVIDER_CONTRACT: &str = "acs.screenshot/1";
 pub const MAX_LENS_AUDIT_EVENTS: usize = 1024;
+pub const MAX_AUDIT_STATE_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_URL_BYTES: usize = 4096;
 pub const MAX_TITLE_BYTES: usize = 1024;
 pub const MAX_BODY_BYTES: usize = 256 * 1024;
 pub const MAX_NOTE_BYTES: usize = 4096;
+pub const MAX_REGION_COORD_ABS: f64 = 65536.0;
+const REDACTED_INVALID_CALLER: &str = "<invalid_caller>";
 
 pub const ALLOWED_LENS_CALLERS: &[&str] = &[
     "018-book-reader",
@@ -67,12 +70,26 @@ fn sha256_hex(bytes: &[u8]) -> String {
     out
 }
 
+/// Escapes XML entities and strips XML 1.0 disallowed control characters so
+/// derived SVG output is always well-formed XML.
 fn xml_escape(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&apos;")
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        let disallowed_xml = (c < '\u{20}' && !matches!(c, '\t' | '\n' | '\r'))
+            || matches!(c, '\u{7F}' | '\u{FFFE}' | '\u{FFFF}');
+        if disallowed_xml {
+            continue;
+        }
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            other => out.push(other),
+        }
+    }
+    out
 }
 
 fn is_cjk(c: char) -> bool {
@@ -152,6 +169,14 @@ pub fn validate_id(id: &str, label: &str) -> Result<(), LensError> {
         });
     }
     Ok(())
+}
+
+fn sanitize_audit_caller(caller: &str) -> String {
+    if validate_id(caller, "caller").is_ok() {
+        caller.to_string()
+    } else {
+        REDACTED_INVALID_CALLER.to_string()
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -289,6 +314,11 @@ impl LensRegion {
         {
             return Err(LensError::InvalidRegion {
                 detail: "region coordinates, dimensions, and dpr must be finite numbers".into(),
+            });
+        }
+        if self.x.abs() > MAX_REGION_COORD_ABS || self.y.abs() > MAX_REGION_COORD_ABS {
+            return Err(LensError::InvalidRegion {
+                detail: format!("region x/y exceeds +/-{MAX_REGION_COORD_ABS} bound"),
             });
         }
         if self.width <= 0.0 || self.height <= 0.0 {
@@ -454,7 +484,7 @@ struct PersistedLensAuditState {
 }
 
 // ---------------------------------------------------------------------------
-// Path / Lock / Atomic Write Security Helpers
+// Path / Lock / Bounded Read / Atomic Write Security Helpers
 // ---------------------------------------------------------------------------
 
 fn validate_path_no_symlinks_to_leaf(path: &Path, label: &str) -> Result<PathBuf, LensError> {
@@ -473,6 +503,7 @@ fn validate_path_no_symlinks_to_leaf(path: &Path, label: &str) -> Result<PathBuf
             .join(path)
     };
     let mut cur = PathBuf::new();
+    let mut has_normal = false;
     for comp in abs.components() {
         match comp {
             Component::ParentDir => {
@@ -482,16 +513,32 @@ fn validate_path_no_symlinks_to_leaf(path: &Path, label: &str) -> Result<PathBuf
             }
             Component::CurDir => continue,
             other => {
+                if matches!(other, Component::Normal(_)) {
+                    has_normal = true;
+                }
                 cur.push(other.as_os_str());
-                if let Ok(meta) = fs::symlink_metadata(&cur) {
-                    if meta.file_type().is_symlink() {
+                match fs::symlink_metadata(&cur) {
+                    Ok(meta) => {
+                        if meta.file_type().is_symlink() {
+                            return Err(LensError::PathRejected {
+                                detail: format!("{label} traverses symlink component"),
+                            });
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(e) => {
                         return Err(LensError::PathRejected {
-                            detail: format!("{label} traverses symlink component"),
+                            detail: format!("cannot stat {label} component: {e}"),
                         });
                     }
                 }
             }
         }
+    }
+    if !has_normal {
+        return Err(LensError::PathRejected {
+            detail: format!("{label} cannot target filesystem root"),
+        });
     }
     Ok(cur)
 }
@@ -515,12 +562,22 @@ fn ensure_private_dir_step_by_step(dir: &Path, label: &str) -> Result<PathBuf, L
                 }
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                match fs::create_dir(&cur) {
+                let mut builder = fs::DirBuilder::new();
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::DirBuilderExt;
+                    builder.mode(0o700);
+                }
+                match builder.create(&cur) {
                     Ok(()) => {
                         #[cfg(unix)]
                         {
                             use std::os::unix::fs::PermissionsExt;
-                            let _ = fs::set_permissions(&cur, fs::Permissions::from_mode(0o700));
+                            fs::set_permissions(&cur, fs::Permissions::from_mode(0o700)).map_err(
+                                |pe| LensError::IoFailed {
+                                    detail: format!("chmod {label}: {pe}"),
+                                },
+                            )?;
                         }
                     }
                     Err(ce) if ce.kind() == std::io::ErrorKind::AlreadyExists => {
@@ -550,36 +607,94 @@ fn ensure_private_dir_step_by_step(dir: &Path, label: &str) -> Result<PathBuf, L
     Ok(checked)
 }
 
+/// Safely reads a regular non-symlink file with TOCTOU `(dev, ino)` check and
+/// strict byte cap (prevents FIFO hangs and unbounded reads on growing/proc files).
+fn read_regular_file_bounded(
+    path: &Path,
+    max_bytes: usize,
+    label: &str,
+) -> Result<Vec<u8>, LensError> {
+    let safe = validate_path_no_symlinks_to_leaf(path, label)?;
+    let path_meta = fs::symlink_metadata(&safe).map_err(|e| LensError::IoFailed {
+        detail: format!("stat {label}: {e}"),
+    })?;
+    if path_meta.file_type().is_symlink() || !path_meta.file_type().is_file() {
+        return Err(LensError::PathRejected {
+            detail: format!("{label} must be a regular non-symlink file"),
+        });
+    }
+    let file = File::open(&safe).map_err(|e| LensError::IoFailed {
+        detail: format!("open {label}: {e}"),
+    })?;
+    let fd_meta = file.metadata().map_err(|e| LensError::IoFailed {
+        detail: format!("fstat {label}: {e}"),
+    })?;
+    if !fd_meta.file_type().is_file() {
+        return Err(LensError::PathRejected {
+            detail: format!("{label} opened descriptor is not a regular file"),
+        });
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if fd_meta.dev() != path_meta.dev() || fd_meta.ino() != path_meta.ino() {
+            return Err(LensError::PathRejected {
+                detail: format!("{label} changed identity during open (TOCTOU)"),
+            });
+        }
+    }
+    let mut buf = Vec::new();
+    let cap = (max_bytes as u64).saturating_add(1);
+    file.take(cap)
+        .read_to_end(&mut buf)
+        .map_err(|e| LensError::IoFailed {
+            detail: format!("read {label}: {e}"),
+        })?;
+    if buf.len() > max_bytes {
+        return Err(LensError::InvalidInput {
+            detail: format!("{label} exceeds {max_bytes} bytes"),
+        });
+    }
+    Ok(buf)
+}
+
 fn atomic_write_private_file(path: &Path, bytes: &[u8], label: &str) -> Result<(), LensError> {
     let parent = path.parent().ok_or_else(|| LensError::PathRejected {
         detail: format!("{label} missing parent directory"),
     })?;
     ensure_private_dir_step_by_step(parent, label)?;
     if let Ok(meta) = fs::symlink_metadata(path) {
-        if meta.file_type().is_symlink() || meta.is_dir() {
+        if meta.file_type().is_symlink() || !meta.file_type().is_file() {
             return Err(LensError::PathRejected {
-                detail: format!("{label} target is symlink or directory"),
+                detail: format!("{label} target is symlink or non-regular file"),
             });
         }
     }
     let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
     let tmp = parent.join(format!(".acs-lens-tmp-{}-{seq}", std::process::id()));
-    let mut f = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&tmp)
-        .map_err(|e| LensError::IoFailed {
-            detail: format!("create temp for {label}: {e}"),
-        })?;
+    let mut opts = OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut f = opts.open(&tmp).map_err(|e| LensError::IoFailed {
+        detail: format!("create temp for {label}: {e}"),
+    })?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        f.set_permissions(fs::Permissions::from_mode(0o600))
-            .map_err(|e| LensError::IoFailed {
+        if let Err(e) = f.set_permissions(fs::Permissions::from_mode(0o600)) {
+            drop(f);
+            let _ = fs::remove_file(&tmp);
+            return Err(LensError::IoFailed {
                 detail: format!("chmod temp for {label}: {e}"),
-            })?;
+            });
+        }
     }
     if let Err(e) = f.write_all(bytes).and_then(|()| f.sync_all()) {
+        drop(f);
         let _ = fs::remove_file(&tmp);
         return Err(LensError::IoFailed {
             detail: format!("write temp for {label}: {e}"),
@@ -600,47 +715,53 @@ struct AuditLockGuard {
 
 impl AuditLockGuard {
     fn acquire(state_dir: &Path) -> Result<Self, LensError> {
-        let lock_path = state_dir.join("acs-lens-audit.lock");
+        let safe_dir = validate_path_no_symlinks_to_leaf(state_dir, "state-dir")?;
+        let lock_path = safe_dir.join("acs-lens-audit.lock");
         for _ in 0..200 {
             if let Ok(meta) = fs::symlink_metadata(&lock_path) {
-                if meta.file_type().is_symlink() || meta.is_dir() {
+                if meta.file_type().is_symlink() || !meta.file_type().is_file() {
                     return Err(LensError::PathRejected {
-                        detail: "audit lock path is symlink or directory".into(),
+                        detail: "audit lock path is symlink or non-regular file".into(),
                     });
                 }
             }
-            let file = OpenOptions::new()
-                .read(true)
-                .write(true)
-                .create(true)
-                .truncate(false)
-                .open(&lock_path)
-                .map_err(|e| LensError::IoFailed {
-                    detail: format!("open audit lock: {e}"),
-                })?;
+            let mut opts = OpenOptions::new();
+            opts.read(true).write(true).create(true).truncate(false);
             #[cfg(unix)]
             {
-                use std::os::unix::fs::PermissionsExt;
-                let _ = file.set_permissions(fs::Permissions::from_mode(0o600));
+                use std::os::unix::fs::OpenOptionsExt;
+                opts.mode(0o600);
             }
+            let file = opts.open(&lock_path).map_err(|e| LensError::IoFailed {
+                detail: format!("open audit lock: {e}"),
+            })?;
             match file.try_lock() {
                 Ok(()) => {
+                    let fd_meta = file.metadata().map_err(|e| LensError::IoFailed {
+                        detail: format!("fstat audit lock: {e}"),
+                    })?;
+                    let path_meta =
+                        fs::symlink_metadata(&lock_path).map_err(|e| LensError::IoFailed {
+                            detail: format!("lstat audit lock: {e}"),
+                        })?;
+                    if !fd_meta.file_type().is_file()
+                        || path_meta.file_type().is_symlink()
+                        || !path_meta.file_type().is_file()
+                    {
+                        return Err(LensError::PathRejected {
+                            detail: "audit lock raced with non-regular file or symlink".into(),
+                        });
+                    }
                     #[cfg(unix)]
                     {
-                        use std::os::unix::fs::MetadataExt;
-                        let fd_meta = file.metadata().map_err(|e| LensError::IoFailed {
-                            detail: format!("fstat audit lock: {e}"),
-                        })?;
-                        let path_meta =
-                            fs::symlink_metadata(&lock_path).map_err(|e| LensError::IoFailed {
-                                detail: format!("lstat audit lock: {e}"),
-                            })?;
-                        if path_meta.file_type().is_symlink()
-                            || fd_meta.dev() != path_meta.dev()
-                            || fd_meta.ino() != path_meta.ino()
-                        {
+                        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+                        if fd_meta.dev() != path_meta.dev() || fd_meta.ino() != path_meta.ino() {
                             continue;
                         }
+                        file.set_permissions(fs::Permissions::from_mode(0o600))
+                            .map_err(|e| LensError::IoFailed {
+                                detail: format!("chmod audit lock: {e}"),
+                            })?;
                     }
                     return Ok(Self { _file: file });
                 }
@@ -686,6 +807,11 @@ fn validate_text_inputs(url: &str, title: &str, body: &str) -> Result<(), LensEr
         });
     }
     Ok(())
+}
+
+/// AutoScape 044/048 direct pure helper signature matching `docs/specs/shell/acs-lens-cap.md` §3.
+pub fn extract_lens_context(url: &str, title: &str, body: &str) -> LensContextSnapshot {
+    extract_lens_context_pure("auto-lens", LensSourceChannel::LensApp, url, title, body, false)
 }
 
 /// Pure, deterministic, offline, zero-UI, zero-I/O structured extraction
@@ -842,7 +968,11 @@ impl LensService {
     }
 
     fn validate_audit_state(state: &PersistedLensAuditState) -> bool {
-        if state.version != 1 || state.events.len() > MAX_LENS_AUDIT_EVENTS {
+        if state.version != 1
+            || state.events.len() > MAX_LENS_AUDIT_EVENTS
+            || state.next_seq == 0
+            || state.next_seq == u64::MAX
+        {
             return false;
         }
         let mut prev_seq = 0u64;
@@ -853,18 +983,45 @@ impl LensService {
             if ev.index_written || ev.network_used {
                 return false;
             }
+            if ev.caller != REDACTED_INVALID_CALLER && validate_id(&ev.caller, "caller").is_err() {
+                return false;
+            }
+            if LensSourceChannel::parse(&ev.source_channel).is_err() {
+                return false;
+            }
+            if !matches!(ev.operation.as_str(), "extract" | "render_derived_svg_card") {
+                return false;
+            }
+            if !matches!(
+                ev.outcome.as_str(),
+                "ok" | "unauthorized_caller"
+                    | "privacy_refused"
+                    | "invalid_input"
+                    | "invalid_region"
+                    | "path_rejected"
+                    | "io_failed"
+            ) {
+                return false;
+            }
+            if !matches!(
+                ev.artifact_kind.as_str(),
+                "structured_snapshot_only" | "derived_svg_card"
+            ) {
+                return false;
+            }
             prev_seq = ev.seq;
         }
-        state.next_seq >= 1 && (state.events.is_empty() || state.next_seq > prev_seq)
+        state.events.is_empty() || state.next_seq > prev_seq
     }
 
     fn load_audit_locked(state_dir: &Path) -> Result<(PersistedLensAuditState, bool), LensError> {
-        let path = state_dir.join("acs-lens-audit.json");
+        let safe_dir = validate_path_no_symlinks_to_leaf(state_dir, "state-dir")?;
+        let path = safe_dir.join("acs-lens-audit.json");
         match fs::symlink_metadata(&path) {
             Ok(meta) => {
-                if meta.file_type().is_symlink() || meta.is_dir() {
+                if meta.file_type().is_symlink() || !meta.file_type().is_file() {
                     return Err(LensError::PathRejected {
-                        detail: "audit state path is symlink or directory".into(),
+                        detail: "audit state path is symlink or non-regular file".into(),
                     });
                 }
             }
@@ -884,14 +1041,30 @@ impl LensService {
                 });
             }
         }
-        let raw = fs::read(&path).map_err(|e| LensError::IoFailed {
-            detail: format!("read audit state: {e}"),
-        })?;
-        match serde_json::from_slice::<PersistedLensAuditState>(&raw) {
-            Ok(st) if Self::validate_audit_state(&st) => Ok((st, false)),
+        let raw_res = read_regular_file_bounded(&path, MAX_AUDIT_STATE_BYTES, "audit-state");
+        let parsed = match raw_res {
+            Ok(raw) => serde_json::from_slice::<PersistedLensAuditState>(&raw).ok(),
+            Err(LensError::InvalidInput { .. }) => None, // oversized corrupt file -> quarantine
+            Err(e) => return Err(e),
+        };
+        match parsed {
+            Some(st) if Self::validate_audit_state(&st) => Ok((st, false)),
             _ => {
-                let bak = state_dir.join(format!("acs-lens-audit.json.{}.corrupt.bak", now_ms()));
-                let _ = fs::rename(&path, &bak);
+                let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
+                let bak = safe_dir.join(format!(
+                    "acs-lens-audit.json.{}-{seq}.corrupt.bak",
+                    now_ms()
+                ));
+                if let Ok(meta) = fs::symlink_metadata(&bak) {
+                    if meta.file_type().is_symlink() || meta.is_dir() {
+                        return Err(LensError::PathRejected {
+                            detail: "corrupt backup target is symlink or directory".into(),
+                        });
+                    }
+                }
+                fs::rename(&path, &bak).map_err(|e| LensError::IoFailed {
+                    detail: format!("quarantine corrupt audit state: {e}"),
+                })?;
                 Ok((
                     PersistedLensAuditState {
                         version: 1,
@@ -908,11 +1081,15 @@ impl LensService {
         // Hard invariant: acs.lens/1 NEVER writes an index or uses network.
         ev.index_written = false;
         ev.network_used = false;
+        ev.caller = sanitize_audit_caller(&ev.caller);
         if let Some(ref state_dir) = self.audit_state_dir {
             let _lock = AuditLockGuard::acquire(state_dir)?;
             let (mut st, _) = Self::load_audit_locked(state_dir)?;
+            let next = st.next_seq.checked_add(1).ok_or_else(|| LensError::IoFailed {
+                detail: "audit sequence counter overflow".into(),
+            })?;
             ev.seq = st.next_seq;
-            st.next_seq = st.next_seq.saturating_add(1);
+            st.next_seq = next;
             if st.events.len() >= MAX_LENS_AUDIT_EVENTS {
                 st.events.pop_front();
             }
@@ -923,8 +1100,14 @@ impl LensService {
             atomic_write_private_file(&state_dir.join("acs-lens-audit.json"), &bytes, "audit-state")?;
             return Ok(());
         }
+        let next = self
+            .next_mem_seq
+            .checked_add(1)
+            .ok_or_else(|| LensError::IoFailed {
+                detail: "in-memory audit sequence overflow".into(),
+            })?;
         ev.seq = self.next_mem_seq;
-        self.next_mem_seq = self.next_mem_seq.saturating_add(1);
+        self.next_mem_seq = next;
         if self.in_memory_audit.len() >= MAX_LENS_AUDIT_EVENTS {
             self.in_memory_audit.pop_front();
         }
@@ -952,7 +1135,7 @@ impl LensService {
             let _ = self.record_audit(LensAuditEvent {
                 seq: 0,
                 timestamp_ms: now_ms(),
-                caller: req.caller.chars().take(64).collect(),
+                caller: sanitize_audit_caller(&req.caller),
                 source_channel: req.source_channel.as_str().into(),
                 operation: "extract".into(),
                 outcome: err.result_code().into(),
@@ -1042,7 +1225,7 @@ impl LensService {
             let _ = self.record_audit(LensAuditEvent {
                 seq: 0,
                 timestamp_ms: now_ms(),
-                caller: req.caller.chars().take(64).collect(),
+                caller: sanitize_audit_caller(&req.caller),
                 source_channel: req.source_channel.as_str().into(),
                 operation: "render_derived_svg_card".into(),
                 outcome: err.result_code().into(),
@@ -1109,7 +1292,21 @@ impl LensService {
             &req.body,
             req.in_private,
         );
-        let svg_path = lens_dir.join(format!("{}.svg", snap.capture_id));
+        // Prevent same-millisecond overwrite collisions for identical body text.
+        let base_id = snap.capture_id.clone();
+        let mut svg_path = lens_dir.join(format!("{base_id}.svg"));
+        if fs::symlink_metadata(&svg_path).is_ok() {
+            loop {
+                let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
+                let candidate_id = format!("{base_id}-{seq}");
+                let candidate_path = lens_dir.join(format!("{candidate_id}.svg"));
+                if fs::symlink_metadata(&candidate_path).is_err() {
+                    snap.capture_id = candidate_id;
+                    svg_path = candidate_path;
+                    break;
+                }
+            }
+        }
 
         let w = req.region.width.round().max(120.0) as i32;
         let h = req.region.height.round().max(80.0) as i32;
@@ -1269,16 +1466,9 @@ fn read_body_arg(flags: &BTreeMap<String, String>) -> Result<String, String> {
         (Some(_), Some(_)) => Err("specify only one of --body or --body-file".into()),
         (Some(body), None) => Ok(body.clone()),
         (None, Some(path)) => {
-            let safe = validate_path_no_symlinks_to_leaf(Path::new(path), "body-file")
+            let bytes = read_regular_file_bounded(Path::new(path), MAX_BODY_BYTES, "body-file")
                 .map_err(|e| e.to_string())?;
-            let meta = fs::symlink_metadata(&safe).map_err(|e| format!("stat body-file: {e}"))?;
-            if meta.file_type().is_symlink() || !meta.is_file() {
-                return Err("body-file must be a regular non-symlink file".into());
-            }
-            if meta.len() > MAX_BODY_BYTES as u64 {
-                return Err(format!("body-file exceeds {MAX_BODY_BYTES} bytes"));
-            }
-            fs::read_to_string(&safe).map_err(|e| format!("read body-file: {e}"))
+            String::from_utf8(bytes).map_err(|e| format!("body-file is not valid UTF-8: {e}"))
         }
         (None, None) => Err("missing required --body or --body-file".into()),
     }
@@ -1308,12 +1498,12 @@ pub fn run_lens_op_cli(args: &[String]) -> Result<(), String> {
     let op = flags
         .get("--acs-lens-op")
         .ok_or_else(|| "missing --acs-lens-op".to_string())?;
-    let state_dir = flags.get("--state-dir").map(PathBuf::from);
-    let mut svc = LensService::new(state_dir).map_err(|e| e.to_string())?;
 
+    // Dispatch & validate ALL flags before creating any state directory on disk!
     match op.as_str() {
         "discover" => {
-            reject_extra_flags(&flags, &["--acs-lens-op", "--state-dir"])?;
+            reject_extra_flags(&flags, &["--acs-lens-op"])?;
+            let svc = LensService::new(None).map_err(|e| e.to_string())?;
             let cap = svc.discover_capability();
             println!(
                 "{}",
@@ -1362,6 +1552,8 @@ pub fn run_lens_op_cli(args: &[String]) -> Result<(), String> {
                 .map(|v| parse_bool_strict(v, "--persist-requested"))
                 .transpose()?
                 .unwrap_or(false);
+            let state_dir = flags.get("--state-dir").map(PathBuf::from);
+            let mut svc = LensService::new(state_dir).map_err(|e| e.to_string())?;
             let snap = svc
                 .extract(LensExtractRequest {
                     caller,
@@ -1428,6 +1620,8 @@ pub fn run_lens_op_cli(args: &[String]) -> Result<(), String> {
                 .transpose()?
                 .unwrap_or_default();
             let note = flags.get("--note").cloned().unwrap_or_default();
+            let state_dir = flags.get("--state-dir").map(PathBuf::from);
+            let mut svc = LensService::new(state_dir).map_err(|e| e.to_string())?;
             let snap = svc
                 .render_derived_svg_card(DerivedSvgCardRequest {
                     caller,
@@ -1464,6 +1658,8 @@ pub fn run_lens_op_cli(args: &[String]) -> Result<(), String> {
                 }
                 None => 50,
             };
+            let state_dir = flags.get("--state-dir").map(PathBuf::from);
+            let svc = LensService::new(state_dir).map_err(|e| e.to_string())?;
             let (events, quarantined) = svc.audit_tail(limit).map_err(|e| e.to_string())?;
             let out = serde_json::json!({
                 "contract": ACS_LENS_CONTRACT,
@@ -1629,7 +1825,7 @@ mod tests {
         let body = concat!(
             "# 标题一\n",
             "## Heading Two\n",
-            "See [Docs](https://a.test/docs) and [Spec](https://a.test/spec)\n",
+            "See [Docs](https://a.test/docs) and [Spec](https://a.test/spec) and [](https://empty-label) and [empty-target]()\n",
             "```rust\n",
             "# not a heading\n",
             "[not](https://ignored.test)\n",
@@ -1637,14 +1833,7 @@ mod tests {
             "```\n",
             "系统能力提取与结构化分析，系统能力保持离线。\n"
         );
-        let snap = extract_lens_context_pure(
-            "auto-scape",
-            LensSourceChannel::BrowserContextMenu,
-            "https://a.test/page",
-            "AutoLens 测试",
-            body,
-            false,
-        );
+        let snap = extract_lens_context("https://a.test/page", "AutoLens 测试", body);
         assert_eq!(snap.contract, ACS_LENS_CONTRACT);
         assert_eq!(
             snap.headings,
@@ -1675,6 +1864,17 @@ mod tests {
         assert!(!snap.capabilities.hybrid_memory_index);
         assert_eq!(snap.artifact_kind, LensArtifactKind::StructuredSnapshotOnly);
         assert!(!snap.is_raw_pixel_screenshot);
+    }
+
+    #[test]
+    fn acs_lens_unclosed_fence_empty_title_and_cjk_240_summary() {
+        let long_cjk = "中文内容测试".repeat(60); // 360 Unicode chars
+        let body = format!("{long_cjk}\n```python\n# inside unclosed fence\nx = 1\n");
+        let snap = extract_lens_context("https://a.test/fallback", "   ", &body);
+        assert_eq!(snap.title, "https://a.test/fallback");
+        assert!(snap.code_blocks.is_empty(), "unclosed fence must not emit partial block");
+        assert!(snap.headings.is_empty(), "unclosed fence lines must not parse as headings");
+        assert_eq!(snap.summary.chars().count(), 240);
     }
 
     #[test]
@@ -1731,7 +1931,7 @@ mod tests {
         assert!(snap.privacy.sensitive_url);
         assert!(!snap.privacy.index_written);
 
-        // With persist_requested=true, sensitive URL is refused.
+        // With persist_requested=true, both sensitive URL and in_private are refused.
         let err3 = svc
             .extract(LensExtractRequest {
                 caller: "auto-lens".into(),
@@ -1743,76 +1943,135 @@ mod tests {
                 persist_requested: true,
             })
             .unwrap_err();
-        assert!(matches!(err3, LensError::PrivacyRefused { .. }));
+        assert!(matches!(err3, LensError::PrivacyRefused { ref reason } if reason == "sensitive_url"));
+
+        let err4 = svc
+            .extract(LensExtractRequest {
+                caller: "auto-lens".into(),
+                source_channel: LensSourceChannel::LensApp,
+                url: "https://docs.autostack.local/normal".into(),
+                title: "Incognito".into(),
+                body: "private".into(),
+                in_private: true,
+                persist_requested: true,
+            })
+            .unwrap_err();
+        assert!(matches!(err4, LensError::PrivacyRefused { ref reason } if reason == "in_private_session"));
     }
 
     #[test]
-    fn acs_lens_derived_svg_card_escapes_xml_and_marks_kind() {
+    fn acs_lens_derived_svg_card_escapes_xml_strips_ctrl_and_avoids_same_ms_collision() {
         let out = temp_dir("svg");
         let mut svc = LensService::new(None).unwrap();
-        let snap = svc
+        let snap1 = svc
             .render_derived_svg_card(DerivedSvgCardRequest {
                 caller: "auto-scape".into(),
                 source_channel: LensSourceChannel::BrowserContextMenu,
                 url: "https://docs.autostack.local/p?a=1&b=2".into(),
-                title: "<b>Title</b> & 'quote'".into(),
-                body: "Body <tag> \"text\"".into(),
+                title: "<b>Title\u{0007}</b> & 'quote'".into(),
+                body: "Body\u{0001} <tag> \"text\"".into(),
                 in_private: false,
                 region: LensRegion::default(),
-                note: "<script>evil()</script>".into(),
+                note: "<script>evil()\u{0008}</script>".into(),
                 output_dir: out.clone(),
             })
             .unwrap();
-        assert_eq!(snap.artifact_kind, LensArtifactKind::DerivedSvgCard);
-        assert!(!snap.is_raw_pixel_screenshot);
-        let path = snap.artifact_path.unwrap();
-        let content = fs::read_to_string(&path).unwrap();
+        let snap2 = svc
+            .render_derived_svg_card(DerivedSvgCardRequest {
+                caller: "auto-scape".into(),
+                source_channel: LensSourceChannel::BrowserContextMenu,
+                url: "https://docs.autostack.local/p?a=1&b=2".into(),
+                title: "Second".into(),
+                body: "Body\u{0001} <tag> \"text\"".into(),
+                in_private: false,
+                region: LensRegion::default(),
+                note: "second note".into(),
+                output_dir: out.clone(),
+            })
+            .unwrap();
+        assert_eq!(snap1.artifact_kind, LensArtifactKind::DerivedSvgCard);
+        assert!(!snap1.is_raw_pixel_screenshot);
+        let p1 = snap1.artifact_path.unwrap();
+        let p2 = snap2.artifact_path.unwrap();
+        assert_ne!(p1, p2, "same-ms captures must not overwrite each other");
+        assert!(p1.is_file() && p2.is_file());
+        let content = fs::read_to_string(&p1).unwrap();
         assert!(content.contains("data-artifact-kind=\"derived_svg_card\""));
         assert!(content.contains("data-raw-pixel-screenshot=\"false\""));
         assert!(content.contains("<metadata>artifact_kind=derived_svg_card;is_raw_pixel_screenshot=false;pixel_provider=acs.screenshot/1</metadata>"));
         assert!(!content.contains("<script>"));
+        assert!(!content.contains('\u{0007}'));
+        assert!(!content.contains('\u{0001}'));
+        assert!(!content.contains('\u{0008}'));
         assert!(content.contains("&lt;script&gt;evil()&lt;/script&gt;"));
         assert!(content.contains("&apos;quote&apos;"));
         let _ = fs::remove_dir_all(&out);
     }
 
     #[test]
-    fn acs_lens_caller_acl_and_content_free_audit_quarantine() {
-        let state = temp_dir("audit");
+    fn acs_lens_review_hardening_caller_redaction_tampered_audit_cli_and_bounds() {
+        let state = temp_dir("hardening");
         let mut svc = LensService::new(Some(state.clone())).unwrap();
+
+        // P1-1: Invalid caller containing URL/secret must NOT leak into audit log.
         let err = svc
             .extract(LensExtractRequest {
-                caller: "untrusted-plugin".into(),
+                caller: "https://secret-leak.internal/path/token123".into(),
                 source_channel: LensSourceChannel::LensApp,
-                url: "https://secret-host.internal/private-doc".into(),
-                title: "TopSecretTitle".into(),
-                body: "TopSecretBodyPayload".into(),
+                url: "https://docs.autostack.local/ok".into(),
+                title: "t".into(),
+                body: "b".into(),
                 in_private: false,
                 persist_requested: false,
             })
             .unwrap_err();
-        assert!(matches!(err, LensError::UnauthorizedCaller { .. }));
-
+        assert!(matches!(err, LensError::InvalidInput { .. }));
         let audit_raw = fs::read_to_string(state.join("acs-lens-audit.json")).unwrap();
-        assert!(!audit_raw.contains("secret-host.internal"));
-        assert!(!audit_raw.contains("TopSecretTitle"));
-        assert!(!audit_raw.contains("TopSecretBodyPayload"));
+        assert!(!audit_raw.contains("secret-leak.internal"));
+        assert!(!audit_raw.contains("token123"));
+        assert!(audit_raw.contains(REDACTED_INVALID_CALLER));
 
-        // Corrupt state -> quarantined to .corrupt.bak
-        fs::write(state.join("acs-lens-audit.json"), b"{corrupt").unwrap();
+        // P1-2: Tampered-but-valid JSON with forged operation/artifact_kind/channel must be quarantined.
+        let tampered = serde_json::json!({
+            "version": 1,
+            "next_seq": 2,
+            "events": [{
+                "seq": 1,
+                "timestamp_ms": 1,
+                "caller": "auto-lens",
+                "source_channel": "bogus_channel",
+                "operation": "evil_op",
+                "outcome": "ok",
+                "artifact_kind": "raw_pixel_screenshot",
+                "in_private": false,
+                "sensitive_url": false,
+                "index_written": false,
+                "network_used": false,
+                "headings_count": 0,
+                "links_count": 0,
+                "code_blocks_count": 0,
+                "keywords_count": 0,
+                "bytes_written": 0
+            }]
+        });
+        fs::write(
+            state.join("acs-lens-audit.json"),
+            serde_json::to_vec(&tampered).unwrap(),
+        )
+        .unwrap();
         let (events, quarantined) = svc.audit_tail(10).unwrap();
-        assert!(quarantined);
+        assert!(quarantined, "tampered audit JSON must be quarantined");
         assert!(events.is_empty());
-        let has_bak = fs::read_dir(&state)
-            .unwrap()
-            .filter_map(|e| e.ok())
-            .any(|e| e.file_name().to_string_lossy().ends_with(".corrupt.bak"));
-        assert!(has_bak);
-        let _ = fs::remove_dir_all(&state);
-    }
 
-    #[test]
-    fn acs_lens_strict_cli_and_region_validation() {
+        // P2-3: Unbounded region x/y rejected.
+        let huge_x = LensRegion {
+            x: 1e300,
+            ..LensRegion::default()
+        };
+        assert!(matches!(
+            huge_x.validate(),
+            Err(LensError::InvalidRegion { .. })
+        ));
         let bad_region = LensRegion {
             width: 0.0,
             ..LensRegion::default()
@@ -1830,7 +2089,63 @@ mod tests {
             Err(LensError::InvalidRegion { .. })
         ));
         assert!(parse_region_spec("0,0,100,100,1280,800,1.5,invalid_cs").is_err());
+
+        // Strict CLI parser unit checks + P1-4 no state-dir creation on invalid op/discover.
+        let parsed = parse_cli_flags(
+            &[
+                "ui-desktop".into(),
+                "--acs-lens-op".into(),
+                "discover".into(),
+            ],
+            &["--acs-lens-op"],
+            &[],
+        )
+        .unwrap();
+        assert_eq!(parsed.get("--acs-lens-op").map(String::as_str), Some("discover"));
+        assert!(parse_cli_flags(
+            &["ui-desktop".into(), "--acs-lens-op".into()],
+            &["--acs-lens-op"],
+            &[]
+        )
+        .is_err());
+        assert!(parse_cli_flags(
+            &[
+                "ui-desktop".into(),
+                "--acs-lens-op".into(),
+                "discover".into(),
+                "--acs-lens-op".into(),
+                "extract".into()
+            ],
+            &["--acs-lens-op"],
+            &[]
+        )
+        .is_err());
+        assert!(reject_extra_flags(&parsed, &["--other"]).is_err());
+
+        let never_created = temp_dir("never_created");
+        assert!(run_lens_op_cli(&[
+            "ui-desktop".into(),
+            "--acs-lens-op".into(),
+            "bogus".into(),
+            "--state-dir".into(),
+            never_created.to_string_lossy().into(),
+        ])
+        .is_err());
+        assert!(!never_created.exists(), "invalid op must not create state_dir");
+        assert!(run_lens_op_cli(&[
+            "ui-desktop".into(),
+            "--acs-lens-op".into(),
+            "discover".into(),
+            "--state-dir".into(),
+            never_created.to_string_lossy().into(),
+        ])
+        .is_err());
+        assert!(!never_created.exists(), "discover must not create state_dir");
+
+        // Bare root path rejected.
+        assert!(validate_path_no_symlinks_to_leaf(Path::new("/"), "out-dir").is_err());
         assert!(validate_id("..", "caller").is_err());
         assert!(validate_id(" auto-lens", "caller").is_err());
+        let _ = fs::remove_dir_all(&state);
     }
 }

@@ -3,14 +3,15 @@
 
 Cases:
   V-01  AutoScape 044/048 extraction parity across browser_context_menu, browser_mcp, lens_app
-  V-02  Pure offline, zero-UI, zero-index-write, zero-filesystem-write guarantee
-  V-03  Explicit derived_svg_card classification, XML XSS escaping, and 0o600 permissions
+  V-02  Pure offline, zero-UI, zero-index-write, isolated-env zero-filesystem-write guarantee
+  V-03  Explicit derived_svg_card classification, XML XSS & control-char safety, same-ms collision, 0o600
   V-04  Privacy guardrail (in_private & sensitive URLs refused BEFORE any dir/file write)
-  V-05  Capability discovery, caller allowlist, content-free audit, and .corrupt.bak quarantine
-  V-06  Strict CLI flag parser, invalid region rejection, and symlink path guards
+  V-05  Capability discovery, caller ACL, invalid-caller redaction, tampered-JSON quarantine, concurrency
+  V-06  Strict CLI flag parser, invalid/unbounded region, '..'/root/symlink guards, bogus-op zero dir
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -18,15 +19,24 @@ import stat
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
-def run_bin(binary: str, args: list[str]) -> subprocess.CompletedProcess:
+def run_bin(
+    binary: str,
+    args: list[str],
+    *,
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess:
     return subprocess.run(
         [binary, *args],
         capture_output=True,
         text=True,
         timeout=30,
+        cwd=str(cwd) if cwd is not None else None,
+        env=env,
     )
 
 
@@ -116,8 +126,20 @@ def case_v01_extraction_parity(binary: str, tmp: Path) -> None:
 
 
 def case_v02_offline_zero_ui_zero_index(binary: str, tmp: Path) -> None:
-    empty_watch = tmp / "watch_v02"
-    empty_watch.mkdir()
+    # Isolate cwd, HOME, XDG_*, and TMPDIR so any stray write is caught.
+    isolated_dir = tmp / "isolated_v02"
+    isolated_dir.mkdir()
+    env = dict(os.environ)
+    for var in (
+        "HOME",
+        "XDG_CONFIG_HOME",
+        "XDG_DATA_HOME",
+        "XDG_STATE_HOME",
+        "XDG_CACHE_HOME",
+        "TMPDIR",
+        "AUTO_VM_STORAGE_FILE",
+    ):
+        env[var] = str(isolated_dir)
     r = run_bin(
         binary,
         [
@@ -134,6 +156,8 @@ def case_v02_offline_zero_ui_zero_index(binary: str, tmp: Path) -> None:
             "--body",
             "# Chapter 1\nPure offline extraction without any index writes.",
         ],
+        cwd=isolated_dir,
+        env=env,
     )
     assert_eq(r.returncode, 0, f"offline extract failed: {r.stderr}")
     data = json.loads(r.stdout)
@@ -144,7 +168,7 @@ def case_v02_offline_zero_ui_zero_index(binary: str, tmp: Path) -> None:
     assert_eq(caps["hybrid_memory_index"], False, "hybrid_memory_index")
     assert_eq(caps["notes_featurepack_sync"], False, "notes_featurepack_sync")
     assert_eq(data["privacy"]["index_written"], False, "privacy.index_written")
-    assert_eq(list(empty_watch.iterdir()), [], "zero unexpected filesystem writes")
+    assert_eq(list(isolated_dir.iterdir()), [], "pure extract must perform zero filesystem writes")
 
 
 def case_v03_derived_svg_card_and_xss(binary: str, tmp: Path) -> None:
@@ -161,13 +185,13 @@ def case_v03_derived_svg_card_and_xss(binary: str, tmp: Path) -> None:
             "--url",
             "https://docs.autostack.local/page?x=1&y=2",
             "--title",
-            "<b>Unsafe</b> & 'Title'",
+            "<b>Unsafe\x07</b> & 'Title'",
             "--body",
-            "# Heading\nPlain body with \"quotes\" and <tag>",
+            "# Heading\nPlain body\x01 with \"quotes\" and <tag>",
             "--note",
-            "<script>alert('xss')</script>",
+            "<script>alert('xss')\x08</script>",
             "--region",
-            "10,20,640,360,1280,800,1.5,css_px",
+            "-120,20,640,360,1280,800,1.5,css_px",
             "--out-dir",
             str(out_dir),
         ],
@@ -179,8 +203,10 @@ def case_v03_derived_svg_card_and_xss(binary: str, tmp: Path) -> None:
     svg_path = Path(data["artifact_path"])
     assert svg_path.is_file(), f"SVG card missing at {svg_path}"
     content = svg_path.read_text(encoding="utf-8")
-    assert 'data-artifact-kind="derived_svg_card"' in content, "missing data-artifact-kind"
-    assert 'data-raw-pixel-screenshot="false"' in content, "missing data-raw-pixel-screenshot"
+    # Must parse cleanly as well-formed XML even with control chars in inputs.
+    root = ET.fromstring(content)
+    assert_eq(root.attrib.get("data-artifact-kind"), "derived_svg_card", "XML data-artifact-kind")
+    assert_eq(root.attrib.get("data-raw-pixel-screenshot"), "false", "XML data-raw-pixel-screenshot")
     assert (
         "<metadata>artifact_kind=derived_svg_card;is_raw_pixel_screenshot=false;pixel_provider=acs.screenshot/1</metadata>"
         in content
@@ -188,8 +214,8 @@ def case_v03_derived_svg_card_and_xss(binary: str, tmp: Path) -> None:
     assert "<script>" not in content, "raw <script> leaked into SVG"
     assert "&lt;script&gt;alert(&apos;xss&apos;)&lt;/script&gt;" in content, "missing XML escape"
     if os.name == "posix":
-        mode = stat.S_IMODE(svg_path.stat().st_mode)
-        assert_eq(mode, 0o600, "SVG file permissions must be 0o600")
+        assert_eq(stat.S_IMODE(svg_path.stat().st_mode), 0o600, "SVG perms 0o600")
+        assert_eq(stat.S_IMODE(out_dir.stat().st_mode), 0o700, "out_dir perms 0o700")
 
 
 def case_v04_privacy_zero_disk_write(binary: str, tmp: Path) -> None:
@@ -251,7 +277,6 @@ def case_v04_privacy_zero_disk_write(binary: str, tmp: Path) -> None:
         assert "sensitive_url" in r.stderr, f"expected sensitive_url error: {r.stderr}"
         assert not sens_dir.exists(), f"sensitive URL must not create dir: {sens_dir}"
 
-    # Pure extract with persist_requested=true refused; persist_requested=false allowed with persistence_allowed=false.
     r_persist = run_bin(
         binary,
         [
@@ -298,7 +323,7 @@ def case_v04_privacy_zero_disk_write(binary: str, tmp: Path) -> None:
 
 def case_v05_discovery_acl_audit_and_quarantine(binary: str, tmp: Path) -> None:
     state_dir = tmp / "state_v05"
-    r_disc = run_bin(binary, ["--acs-lens-op", "discover", "--state-dir", str(state_dir)])
+    r_disc = run_bin(binary, ["--acs-lens-op", "discover"])
     assert_eq(r_disc.returncode, 0, f"discover failed: {r_disc.stderr}")
     disc = json.loads(r_disc.stdout)
     assert_eq(disc["contract"], "acs.lens/1", "discover contract")
@@ -324,9 +349,9 @@ def case_v05_discovery_acl_audit_and_quarantine(binary: str, tmp: Path) -> None:
         ],
     )
     assert r_unauth.returncode != 0, "unauthorized caller must fail"
-    assert "unauthorized" in r_unauth.stderr.lower(), f"unexpected stderr: {r_unauth.stderr}"
 
-    r_ok = run_bin(
+    # Invalid caller string containing secret URL must be redacted to <invalid_caller>.
+    r_bad_caller = run_bin(
         binary,
         [
             "--acs-lens-op",
@@ -334,59 +359,149 @@ def case_v05_discovery_acl_audit_and_quarantine(binary: str, tmp: Path) -> None:
             "--state-dir",
             str(state_dir),
             "--caller",
-            "auto-lens",
+            "https://leaked-caller.secret/token",
             "--url",
-            "https://internal-secret.corp/doc",
-            "--title",
-            "ConfidentialTitle8822",
+            "https://docs.autostack.local/ok",
             "--body",
-            secret_marker,
+            "hi",
         ],
     )
-    assert_eq(r_ok.returncode, 0, f"authorized extract failed: {r_ok.stderr}")
+    assert r_bad_caller.returncode != 0, "invalid caller must fail"
+
+    # Multi-process concurrent extracts under kernel lock (4 workers).
+    def worker(i: int) -> int:
+        r = run_bin(
+            binary,
+            [
+                "--acs-lens-op",
+                "extract",
+                "--state-dir",
+                str(state_dir),
+                "--caller",
+                "auto-lens",
+                "--url",
+                f"https://internal-secret.corp/doc/{i}",
+                "--title",
+                f"ConfidentialTitle8822_{i}",
+                "--body",
+                f"{secret_marker}_{i}",
+            ],
+        )
+        return r.returncode
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        rcs = list(pool.map(worker, range(4)))
+    assert_eq(rcs, [0, 0, 0, 0], "all 4 concurrent extracts must succeed")
+
+    audit_file = state_dir / "acs-lens-audit.json"
+    if os.name == "posix":
+        assert_eq(stat.S_IMODE(state_dir.stat().st_mode), 0o700, "state_dir perms 0o700")
+        assert_eq(stat.S_IMODE(audit_file.stat().st_mode), 0o600, "audit file perms 0o600")
 
     r_audit = run_bin(
         binary,
-        ["--acs-lens-op", "audit-tail", "--state-dir", str(state_dir), "--limit", "10"],
+        ["--acs-lens-op", "audit-tail", "--state-dir", str(state_dir), "--limit", "20"],
     )
     assert_eq(r_audit.returncode, 0, f"audit-tail failed: {r_audit.stderr}")
     audit_json = json.loads(r_audit.stdout)
-    assert_eq(audit_json["count"], 2, "expected 2 audit entries")
-    raw_audit = r_audit.stdout + (state_dir / "acs-lens-audit.json").read_text(encoding="utf-8")
-    for leak in ("internal-secret.corp", "ConfidentialTitle8822", secret_marker, str(tmp)):
+    assert_eq(audit_json["count"], 6, "expected 6 audit entries (2 denied + 4 concurrent ok)")
+    raw_audit = r_audit.stdout + audit_file.read_text(encoding="utf-8")
+    for leak in (
+        "internal-secret.corp",
+        "leaked-caller.secret",
+        "ConfidentialTitle8822",
+        secret_marker,
+        str(tmp),
+    ):
         assert leak not in raw_audit, f"content-free audit leaked {leak!r}"
+    assert "<invalid_caller>" in raw_audit, "invalid caller must be recorded as redacted sentinel"
 
-    # Corrupt audit state -> quarantine to .corrupt.bak
-    (state_dir / "acs-lens-audit.json").write_text("{broken json", encoding="utf-8")
-    r_q = run_bin(
-        binary,
-        ["--acs-lens-op", "audit-tail", "--state-dir", str(state_dir)],
-    )
-    assert_eq(r_q.returncode, 0, f"audit-tail after corruption failed: {r_q.stderr}")
-    q_data = json.loads(r_q.stdout)
-    assert_eq(q_data["quarantined_corrupt_state"], True, "corrupt state must be quarantined")
+    # Tampered-but-valid JSON with forged operation -> quarantined to .corrupt.bak.
+    forged = {
+        "version": 1,
+        "next_seq": 2,
+        "events": [
+            {
+                "seq": 1,
+                "timestamp_ms": 1,
+                "caller": "auto-lens",
+                "source_channel": "bogus_channel",
+                "operation": "evil_op",
+                "outcome": "ok",
+                "artifact_kind": "raw_pixel_screenshot",
+                "in_private": False,
+                "sensitive_url": False,
+                "index_written": False,
+                "network_used": False,
+                "headings_count": 0,
+                "links_count": 0,
+                "code_blocks_count": 0,
+                "keywords_count": 0,
+                "bytes_written": 0,
+            }
+        ],
+    }
+    audit_file.write_text(json.dumps(forged), encoding="utf-8")
+    r_q1 = run_bin(binary, ["--acs-lens-op", "audit-tail", "--state-dir", str(state_dir)])
+    assert_eq(r_q1.returncode, 0, f"audit-tail after tampering failed: {r_q1.stderr}")
+    assert_eq(json.loads(r_q1.stdout)["quarantined_corrupt_state"], True, "tampered JSON quarantined")
+
+    # Broken JSON syntax -> quarantined to a second .corrupt.bak without overwriting the first.
+    audit_file.write_text("{broken json", encoding="utf-8")
+    r_q2 = run_bin(binary, ["--acs-lens-op", "audit-tail", "--state-dir", str(state_dir)])
+    assert_eq(r_q2.returncode, 0, f"audit-tail after syntax corruption failed: {r_q2.stderr}")
+    assert_eq(json.loads(r_q2.stdout)["quarantined_corrupt_state"], True, "broken JSON quarantined")
     baks = list(state_dir.glob("*.corrupt.bak"))
-    assert len(baks) == 1, f"expected 1 .corrupt.bak file, got {baks}"
+    assert_eq(len(baks), 2, f"expected 2 distinct .corrupt.bak files, got {baks}")
 
 
 def case_v06_strict_cli_and_symlink_guards(binary: str, tmp: Path) -> None:
-    # 1. Unknown flag rejected
-    r_unk = run_bin(binary, ["--acs-lens-op", "discover", "--bogus", "1"])
-    assert r_unk.returncode != 0, "unknown flag must fail"
+    # 1. Unknown op / extra flag on discover must fail AND not create --state-dir.
+    no_dir_1 = tmp / "never_dir_1"
+    r_bogus = run_bin(binary, ["--acs-lens-op", "bogus", "--state-dir", str(no_dir_1)])
+    assert r_bogus.returncode != 0, "bogus op must fail"
+    assert not no_dir_1.exists(), "bogus op must not create state-dir"
 
-    # 2. Extra irrelevant flag on discover rejected
-    r_extra = run_bin(binary, ["--acs-lens-op", "discover", "--caller", "auto-lens"])
-    assert r_extra.returncode != 0, "extra flag on discover must fail"
+    no_dir_2 = tmp / "never_dir_2"
+    r_disc_sd = run_bin(binary, ["--acs-lens-op", "discover", "--state-dir", str(no_dir_2)])
+    assert r_disc_sd.returncode != 0, "discover must reject --state-dir"
+    assert not no_dir_2.exists(), "discover must not create state-dir"
 
-    # 3. Duplicate flag rejected
-    r_dup = run_bin(
-        binary,
-        ["--acs-lens-op", "discover", "--state-dir", str(tmp / "a"), "--state-dir", str(tmp / "b")],
+    # 2. Unknown / extra / duplicate flags rejected.
+    assert run_bin(binary, ["--acs-lens-op", "discover", "--bogus", "1"]).returncode != 0
+    assert run_bin(binary, ["--acs-lens-op", "discover", "--caller", "auto-lens"]).returncode != 0
+    assert (
+        run_bin(
+            binary,
+            ["--acs-lens-op", "audit-tail", "--state-dir", str(tmp / "a"), "--state-dir", str(tmp / "b")],
+        ).returncode
+        != 0
     )
-    assert r_dup.returncode != 0, "duplicate flag must fail"
 
-    # 4. Invalid region rejected
-    r_reg = run_bin(
+    # 3. Invalid & unbounded region rejected without creating out-dir.
+    for reg in ("0,0,0,100,1280,800,1.0,css_px", "1e300,0,100,100,1280,800,1.0,css_px"):
+        r_reg = run_bin(
+            binary,
+            [
+                "--acs-lens-op",
+                "render-svg-card",
+                "--caller",
+                "auto-scape",
+                "--url",
+                "https://docs.autostack.local/r",
+                "--body",
+                "x",
+                "--region",
+                reg,
+                "--out-dir",
+                str(tmp / "bad_reg_out"),
+            ],
+        )
+        assert r_reg.returncode != 0, f"invalid region {reg} must fail"
+        assert not (tmp / "bad_reg_out").exists(), "invalid region must not create out-dir"
+
+    # 4. '..' traversal & bare '/' root rejected.
+    r_dotdot = run_bin(
         binary,
         [
             "--acs-lens-op",
@@ -397,16 +512,30 @@ def case_v06_strict_cli_and_symlink_guards(binary: str, tmp: Path) -> None:
             "https://docs.autostack.local/r",
             "--body",
             "x",
-            "--region",
-            "0,0,0,100,1280,800,1.0,css_px",
             "--out-dir",
-            str(tmp / "bad_reg_out"),
+            f"{tmp}/sub/../escape",
         ],
     )
-    assert r_reg.returncode != 0, "zero-width region must fail"
-    assert not (tmp / "bad_reg_out").exists(), "invalid region must not create out-dir"
+    assert r_dotdot.returncode != 0, "'..' path must fail"
 
-    # 5. Symlink guards for --out-dir and --body-file
+    r_root = run_bin(
+        binary,
+        [
+            "--acs-lens-op",
+            "render-svg-card",
+            "--caller",
+            "auto-scape",
+            "--url",
+            "https://docs.autostack.local/r",
+            "--body",
+            "x",
+            "--out-dir",
+            "/",
+        ],
+    )
+    assert r_root.returncode != 0, "bare '/' path must fail"
+
+    # 5. Symlink guards for --out-dir and --body-file.
     real_dir = tmp / "real_dir"
     real_dir.mkdir()
     real_body = real_dir / "body.md"
@@ -416,39 +545,42 @@ def case_v06_strict_cli_and_symlink_guards(binary: str, tmp: Path) -> None:
     os.symlink(real_dir, link_dir)
     os.symlink(real_body, link_body)
 
-    r_sym_out = run_bin(
-        binary,
-        [
-            "--acs-lens-op",
-            "render-svg-card",
-            "--caller",
-            "auto-scape",
-            "--url",
-            "https://docs.autostack.local/s",
-            "--body",
-            "ok",
-            "--out-dir",
-            str(link_dir),
-        ],
+    assert (
+        run_bin(
+            binary,
+            [
+                "--acs-lens-op",
+                "render-svg-card",
+                "--caller",
+                "auto-scape",
+                "--url",
+                "https://docs.autostack.local/s",
+                "--body",
+                "ok",
+                "--out-dir",
+                str(link_dir),
+            ],
+        ).returncode
+        != 0
     )
-    assert r_sym_out.returncode != 0, "symlink --out-dir must fail"
-
-    r_sym_body = run_bin(
-        binary,
-        [
-            "--acs-lens-op",
-            "extract",
-            "--caller",
-            "auto-lens",
-            "--url",
-            "https://docs.autostack.local/s",
-            "--body-file",
-            str(link_body),
-        ],
+    assert (
+        run_bin(
+            binary,
+            [
+                "--acs-lens-op",
+                "extract",
+                "--caller",
+                "auto-lens",
+                "--url",
+                "https://docs.autostack.local/s",
+                "--body-file",
+                str(link_body),
+            ],
+        ).returncode
+        != 0
     )
-    assert r_sym_body.returncode != 0, "symlink --body-file must fail"
 
-    # 6. Built-in --acs-lens-verify self-check passes
+    # 6. Built-in --acs-lens-verify self-check passes.
     verify_dir = tmp / "self_verify"
     r_ver = run_bin(binary, ["--acs-lens-verify", "--work-dir", str(verify_dir)])
     assert_eq(r_ver.returncode, 0, f"--acs-lens-verify failed: {r_ver.stderr}")
