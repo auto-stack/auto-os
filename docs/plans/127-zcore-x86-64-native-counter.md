@@ -5,7 +5,7 @@ status: executing
 feature_name: zcore-x86-64-native-counter
 author: [Codex]
 created_at: 2026-12-26
-updated_at: 2026-12-26
+updated_at: 2026-12-27
 plan_revision: 1
 lead_repo: auto-os
 depends_on: [PLAN-125]
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 3
+current_step: 6
 total_steps: 9
 ---
 
@@ -99,14 +99,20 @@ export AUTO_OS_RQHOST_LAUNCHER="$R/libexec/autoos/tools-checked-av/bin/auto-ui-t
 - [x] T-01 work · 核验输入及上游，新增 `experiments/zcore/README.md`、制备和启动入口，独立引导与对照，V-01 / AC-01。
 - [x] T-02 work · 接 T-01，原生程序、双流监督与退出反例，必要时在 `experiments/zcore/patches/` 保存最小装载修复，V-02 / AC-02。
 - [x] T-03 work · 接 T-01，新增 `experiments/zcore/probes/`，独立复现 IPC、进程和设备问题，逐项核对返回与实际效果，V-03 / AC-03。
-- [ ] T-04 work · 接 T-01、T-03，GNU 依赖、动态加载、两模式预检、真实通信及必要的内核适配，V-03 / AC-03。
-- [ ] T-05 work · 接 T-04，来宾合成与输入、安装态独立窗、真实 QMP 交互，V-04 / AC-04。
-- [ ] T-06 work · 接 T-05，验证自动和显式 RQHost、断连与回收，V-05 / AC-04。
+- [x] T-04 work · 接 T-01、T-03，GNU 依赖、动态加载、两模式预检、真实通信及必要的内核适配，V-03 / AC-03。
+- [x] T-05 work · 接 T-04，来宾合成与输入、安装态独立窗、真实 QMP 交互，V-04 / AC-04。
+- [x] T-06 work · 接 T-05，验证自动和显式 RQHost、断连与回收，V-05 / AC-04。
 - [ ] T-07 work · 接 T-02～06，新增证据检查、两轮冷启、反例和 `docs/reports/plan-127.md`，V-06 / AC-05。阶段结果随时补记。
 - [ ] T-08 review · 接 T-07，独立复核同一提交、两端原始记录和反例，V-01～06 / AC-01～05。
 - [ ] T-09 merge · 接终审通过，执行子模块健康检查、合入回归、路线与归档核验。
 
 ## 9. 复审记录
+
+- 2026-12-27 · `stage: work` · PLAN-127 r1 · **6/9** · `outcome: needs_fix` · `next: T-07`。三项工作负载已在 x86_64 QEMU 实机跑通，自动宿主就绪有失败，完整冷启动耗时超限。保持 executing。未申请复审、合入或推送。
+  - 实施分支 `plan-127-dev`，`D:/autostack/.wt/os-127/auto-os`。接上轮 `6866901`，T-04 `12cd2a2`、T-05 / T-06 `e388078`、热路径和验据 `aae5530`、传 fd 检查 `72e88ae`、报告及控制检查 `9795dc9929a538bb3403edcd36c8f316f77f2a44`。对应分支见 docs/reports/plan-127.md、experiments/zcore/README.md 和 docs/plans/DEBTS.md#zcore-qemu-127。沿用上轮 zCore、rboot、Rust、D06 r05 和 Aunix 基线，未改冻结程序或延长协议超时。13 个实验补丁从上游重放与 k27 实测源码一致。
+  - T-04 / V-03 通过。GNU 安装预检两模式各两次通过，单字节反例四次拒绝。非零身份、SO_PEERCRED、双向 Unix 流、锁竞争和重取、共享映射、SCM_RIGHTS 通过。原生 n27 / n28 两次新 ESP 4.758 / 6.776 秒，stdout 为约定的 14 字节、stderr 空、退出 0。完整 IPC 两次 4.801 / 10.763 秒，传 fd 6.474 / 8.543 秒。探针独立核对 epoll、eventfd、timerfd、memfd、socketpair 与 subreaper。
+  - T-05 / T-06 功能通过。来宾内单窗口 Wayland 合成器、fb0 与 PS/2，原始启动器和 Counter 以 UID 1000 运行。同一 k27 / full26 上独立 w27 / w29 为 27.434 / 28.758 秒，自动 RQ a27 / a29 为 52.033 / 88.608 秒，均完成 0 → 1 → 2 → Reset 0 → 关闭 → 新 PID 重开 0 → 关闭和 wait。显式 e27 / e28 为 26.377 / 30.213 秒，首帧后 F8 触发定向 SIGTERM，宿主 wait 143、客户端 HostLost、启动器退出 0。独立窗超出 800×600 的下缘有裁切，控件完整。无 DRM 或完整桌面验收。
+  - T-07 / V-06 已收集两组通过记录和反例。a28 的宿主 1262 超过 5 秒才可用，随后完成交互但该轮仍拒绝。w28 读取不完整串口行，人工接续触发重复 QMP 握手，同样拒绝，修正后另起 w29。两组各 29 个反例均遭拒。29 个最终版启动目录的源码记录一致，`D:/autostack/plan-artifacts/plan-127/t04/SHA256SUMS` 共 1095 项复核通过。离线验据和完整启动分别计时。auto-plan-work 的单例 10.000 秒限制尚未满足，未豁免。下次先测大 ELF 重复映射和线程就绪开销，再复跑连续两轮并核对各例总耗时。T-08 / T-09 保留，未运行统一合入回归。
 
 - 2026-12-26 · `stage: work` · PLAN-127 r1 · **3/9** · `outcome: blocked` · `next: T-04`。计划仍为 executing，三项工作负载中原生一项通过。用户授权登记后立即执行，未要求本次终审、合入或推送。无需改变验收条件。
   - 实施分支 `plan-127-dev` 位于 `D:/autostack/.wt/os-127/auto-os`。基线 `8cbb75c`，来宾与实验补丁 `3c4cec2`，制备和离线验据 `d90d772`，报告、K-02 状态和债务 `6866901ad2db5f110d18802002442d5e92e164c6`。该分支的 `experiments/zcore/README.md` 含重建命令，`docs/reports/plan-127.md` 列出每个运行编号、摘要和计时，`docs/plans/DEBTS.md#zcore-qemu-127` 记录分项复现及关闭条件。未改 auto-lang 或上游远端。
