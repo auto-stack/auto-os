@@ -1,0 +1,596 @@
+// AutoOS M5Stack Tab5 Multi-App Suite (1280x720, M-05 Route 2 showcase).
+//
+// 100% pure declarative AutoUI compiled directly by `a2lvgl` into freestanding C11
+// with ZERO handwritten C business logic (`app_init_self`).
+// Exercises:
+//   - Bounded compile-time `for` loops inside `grid` (Launcher 3x2, Calculator 4x4, Minesweeper 5x5)
+//   - Native `timer { Tick (every_ms: 100) }` -> `lv_timer_t *` driving Clock/Stopwatch & Streaming Chart
+//   - `computed {}` derived properties with automatic transitive `DIRTY_*` dependency masks
+//   - Fixed-size model arrays (`board[25]`, `mines[25]`, `adj[25]`, `app_names[6]`, `calc_keys[16]`)
+//   - `on {}` state machine + `is` pattern matching + live `design {}` Dark/Light theme switching
+
+style nav_btn = "px-4 py-2 rounded-lg bg-secondary text-secondary-foreground text-sm"
+style tile_card = "p-5 rounded-2xl bg-card border border-border items-center justify-center gap-2"
+style kpi_card = "p-4 rounded-xl bg-card border border-border flex-1 gap-1"
+style calc_btn = "h-[68px] rounded-xl bg-secondary text-secondary-foreground text-2xl"
+
+widget App {
+    msg {
+        OpenApp(int),
+        GoHome,
+        ToggleTheme,
+        Tick,
+        // Calculator
+        CalcKey(int),
+        // Stopwatch
+        SwToggle,
+        SwReset,
+        SwLap,
+        // Weather
+        PickCity(int),
+        ToggleUnit,
+        // Telemetry Chart
+        ChartToggle,
+        ChartReset,
+        // Minesweeper 5x5
+        MineTap(int),
+        MineModeToggle,
+        MineReset
+    }
+
+    model {
+        var dark_mode bool = true
+        var theme_name str = "Auto"
+        var active_app int = 0
+        var uptime_s int = 0
+        var sub_ticks int = 0
+
+        // App 0: Launcher metadata (fixed arrays)
+        var app_titles = ["Calculator", "Stopwatch", "Weather", "Telemetry", "Minesweeper", "System Info"]
+        var app_subs = ["4x4 Keypad Engine", "100ms LVGL Timer", "Multi-City Forecast", "Live Streaming Chart", "5x5 Logic Puzzle", "Tab5 P4+C6 Specs"]
+
+        // App 1: Calculator state
+        var calc_keys = ["7", "8", "9", "/", "4", "5", "6", "*", "1", "2", "3", "-", "C", "0", "=", "+"]
+        var calc_val int = 0
+        var calc_acc int = 0
+        var calc_op int = 0
+        var calc_fresh bool = true
+        var calc_expr str = "Ready"
+
+        // App 2: Clock & Stopwatch state (100ms timer ticks)
+        var sw_running bool = false
+        var sw_tenths int = 0
+        var sw_laps int = 0
+        var sw_last_lap int = 0
+
+        // App 3: Weather state
+        var city_idx int = 0
+        var use_fahrenheit bool = false
+        var city_names = ["Beijing", "Tokyo", "San Francisco", "London"]
+        var city_temp_c = [18, 22, 16, 12]
+        var city_hum = [42, 65, 71, 80]
+        var city_wind = [14, 19, 24, 16]
+        var city_cond = ["Sunny & Clear", "Partly Cloudy", "Coastal Breeze", "Light Rain"]
+
+        // App 4: Live Telemetry Chart state
+        var chart_running bool = true
+        var chart_seq int = 0
+        var cpu_sample int = 38
+        var ram_pct int = 44
+
+        // App 5: Minesweeper 5x5 (fixed arrays: 0=hidden, 1=open, 2=flagged; 5 deterministic mines)
+        var mine_state = [
+            0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0
+        ]
+        var mine_map = [
+            0, 0, 1, 0, 0,
+            0, 0, 0, 0, 1,
+            1, 0, 0, 0, 0,
+            0, 0, 0, 1, 0,
+            0, 1, 0, 0, 0
+        ]
+        var mine_adj = [
+            " ", "1", "*", "2", "1",
+            "1", "2", "1", "2", "*",
+            "*", "1", "1", "2", "2",
+            "2", "2", "2", "*", "1",
+            "1", "*", "2", "1", "1"
+        ]
+        var mine_flag_mode bool = false
+        var mine_status int = 0
+        var mine_opened int = 0
+        var mine_flags int = 0
+    }
+
+    design {
+        theme: .theme_name
+        mode: if .dark_mode { "dark" } else { "light" }
+    }
+
+    computed {
+        sw_mins => .sw_tenths / 600
+        sw_secs => (.sw_tenths / 10) % 60
+        sw_d => .sw_tenths % 10
+        cur_city => .city_names[.city_idx]
+        cur_temp => if .use_fahrenheit { (.city_temp_c[.city_idx] * 9) / 5 + 32 } else { .city_temp_c[.city_idx] }
+        cur_unit => if .use_fahrenheit { "F" } else { "C" }
+        cur_hum => .city_hum[.city_idx]
+        cur_wind => .city_wind[.city_idx]
+        cur_cond => .city_cond[.city_idx]
+        mines_left => 5 - .mine_flags
+    }
+
+    timer {
+        Tick (every_ms: 100)
+    }
+
+    view {
+        screen {
+            id: "suite_root"
+            style: "bg-background text-foreground"
+            col {
+                style: "w-full h-full p-4 gap-4"
+
+                // ==================== Top Tab5 OS Status Bar ====================
+                row {
+                    style: "w-full h-[56px] px-5 bg-card border border-border rounded-xl items-center justify-between"
+                    row {
+                        style: "items-center gap-3"
+                        button "Home" {
+                            id: "btn_home"
+                            style: "px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm"
+                            onclick: .GoHome
+                        }
+                        text "AutoOS Tab5 Suite" {
+                            style: "text-xl font-bold text-foreground"
+                        }
+                        badge (text: "ESP32-P4 + C6", variant: "primary") {}
+                    }
+                    row {
+                        style: "items-center gap-3"
+                        text f"Up: ${.uptime_s}s" {
+                            id: "lbl_uptime"
+                            style: "text-sm text-muted-foreground"
+                        }
+                        button (label: if .dark_mode { "Theme: Dark" } else { "Theme: Light" }) {
+                            id: "btn_theme"
+                            style: nav_btn
+                            onclick: .ToggleTheme
+                        }
+                    }
+                }
+
+                // ==================== App 0: Launcher Home (for-loop 3x2 grid) ====================
+                if .active_app == 0 {
+                    col {
+                        style: "w-full gap-4"
+                        text "Select an AutoUI + LVGL Embedded App" {
+                            style: "text-2xl font-bold text-foreground"
+                        }
+                        grid (id: "launcher_grid", cols: 3, gap: 20) {
+                            style: "w-full"
+                            for i in 0..6 {
+                                col {
+                                    style: tile_card
+                                    onclick: .OpenApp(i + 1)
+                                    text .app_titles[i] {
+                                        style: "text-2xl font-bold text-primary"
+                                    }
+                                    text .app_subs[i] {
+                                        style: "text-sm text-muted-foreground"
+                                    }
+                                    button "Launch" {
+                                        style: "w-[140px] h-[40px] rounded-lg bg-primary text-primary-foreground mt-2"
+                                        onclick: .OpenApp(i + 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ==================== App 1: Calculator (for-loop 4x4 keypad) ====================
+                if .active_app == 1 {
+                    col {
+                        style: "w-full items-center gap-4"
+                        col {
+                            style: "w-[460px] p-6 rounded-2xl bg-card border border-border gap-4"
+                            text .calc_expr {
+                                id: "lbl_calc_expr"
+                                style: "w-full text-right text-sm text-muted-foreground"
+                            }
+                            text f"${.calc_val}" {
+                                id: "lbl_calc_val"
+                                style: "w-full text-right text-4xl font-bold text-foreground"
+                            }
+                            grid (id: "calc_grid", cols: 4, gap: 10) {
+                                style: "w-full"
+                                for k in 0..16 {
+                                    button .calc_keys[k] {
+                                        style: calc_btn
+                                        onclick: .CalcKey(k)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ==================== App 2: Clock & Stopwatch (100ms lv_timer) ====================
+                if .active_app == 2 {
+                    col {
+                        style: "w-full items-center gap-5"
+                        col {
+                            style: "w-[620px] p-8 rounded-2xl bg-card border border-border items-center gap-5"
+                            text "Precision Stopwatch (100ms LVGL Timer)" {
+                                style: "text-xl font-bold text-muted-foreground"
+                            }
+                            text f"${.sw_mins}m ${.sw_secs}.${.sw_d}s" {
+                                id: "lbl_sw_time"
+                                style: "text-4xl font-bold text-primary"
+                            }
+                            row {
+                                style: "gap-4"
+                                button (label: if .sw_running { "Pause" } else { "Start" }) {
+                                    id: "btn_sw_toggle"
+                                    style: "w-[160px] h-[54px] rounded-xl bg-primary text-primary-foreground text-lg"
+                                    onclick: .SwToggle
+                                }
+                                button "Lap" {
+                                    id: "btn_sw_lap"
+                                    style: "w-[130px] h-[54px] rounded-xl bg-accent text-accent-foreground text-lg"
+                                    onclick: .SwLap
+                                }
+                                button "Reset" {
+                                    id: "btn_sw_reset"
+                                    style: "w-[130px] h-[54px] rounded-xl bg-secondary text-secondary-foreground text-lg"
+                                    onclick: .SwReset
+                                }
+                            }
+                            text f"Laps: ${.sw_laps}  |  Last Lap: ${.sw_last_lap} ds" {
+                                id: "lbl_sw_lap"
+                                style: "text-base text-muted-foreground"
+                            }
+                        }
+                    }
+                }
+
+                // ==================== App 3: Weather Station ====================
+                if .active_app == 3 {
+                    col {
+                        style: "w-full gap-5"
+                        row {
+                            style: "w-full items-center justify-between"
+                            row {
+                                style: "gap-2"
+                                for c in 0..4 {
+                                    button .city_names[c] {
+                                        style: "px-4 py-2 rounded-lg bg-secondary text-secondary-foreground"
+                                        onclick: .PickCity(c)
+                                    }
+                                }
+                            }
+                            button (label: if .use_fahrenheit { "Unit: F" } else { "Unit: C" }) {
+                                id: "btn_w_unit"
+                                style: "px-5 py-2 rounded-lg bg-primary text-primary-foreground"
+                                onclick: .ToggleUnit
+                            }
+                        }
+                        col {
+                            style: "w-full p-6 rounded-2xl bg-card border border-border gap-4"
+                            row {
+                                style: "w-full items-center justify-between"
+                                col {
+                                    style: "gap-1"
+                                    text .cur_city {
+                                        id: "lbl_w_city"
+                                        style: "text-3xl font-bold text-foreground"
+                                    }
+                                    text .cur_cond {
+                                        id: "lbl_w_cond"
+                                        style: "text-lg text-muted-foreground"
+                                    }
+                                }
+                                text f"${.cur_temp} ${.cur_unit}" {
+                                    id: "lbl_w_temp"
+                                    style: "text-4xl font-bold text-primary"
+                                }
+                            }
+                            row {
+                                style: "w-full gap-4"
+                                col {
+                                    style: kpi_card
+                                    text "Humidity" { style: "text-sm text-muted-foreground" }
+                                    text f"${.cur_hum}%" { style: "text-2xl font-bold text-foreground" }
+                                }
+                                col {
+                                    style: kpi_card
+                                    text "Wind Speed" { style: "text-sm text-muted-foreground" }
+                                    text f"${.cur_wind} km/h" { style: "text-2xl font-bold text-foreground" }
+                                }
+                                col {
+                                    style: kpi_card
+                                    text "Air Quality" { style: "text-sm text-muted-foreground" }
+                                    text "Good (28)" { style: "text-2xl font-bold text-success" }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ==================== App 4: Live Telemetry Charts ====================
+                if .active_app == 4 {
+                    col {
+                        style: "w-full gap-4"
+                        row {
+                            style: "w-full items-center justify-between"
+                            text f"Live MCU Telemetry (Samples: ${.chart_seq})" {
+                                id: "lbl_chart_hdr"
+                                style: "text-2xl font-bold text-foreground"
+                            }
+                            row {
+                                style: "gap-2"
+                                button (label: if .chart_running { "Pause Stream" } else { "Resume Stream" }) {
+                                    id: "btn_chart_toggle"
+                                    style: "px-4 py-2 rounded-lg bg-primary text-primary-foreground"
+                                    onclick: .ChartToggle
+                                }
+                                button "Reset" {
+                                    id: "btn_chart_reset"
+                                    style: nav_btn
+                                    onclick: .ChartReset
+                                }
+                            }
+                        }
+                        row {
+                            style: "w-full gap-5"
+                            col {
+                                style: "flex-1 p-5 rounded-2xl bg-card border border-border gap-3"
+                                text f"ESP32-P4 CPU Load: ${.cpu_sample}%" {
+                                    id: "lbl_cpu_val"
+                                    style: "text-lg font-bold text-foreground"
+                                }
+                                chart (id: "cht_live", type: "line", min: 0, max: 100, count: 16, points: [28, 34, 41, 37, 45, 52, 48, 39, 44, 58, 62, 51, 46, 40, 36, 38], value: .cpu_sample, color: "#38bdf8") {
+                                    style: "w-full h-[280px]"
+                                }
+                            }
+                            col {
+                                style: "w-[320px] p-5 rounded-2xl bg-card border border-border items-center gap-4"
+                                text "RAM Utilization" {
+                                    style: "text-lg font-bold text-foreground"
+                                }
+                                gauge (id: "g_ram", min: 0, max: 100, value: .ram_pct, indicator: "#22c55e") {
+                                    style: "w-[170px] h-[170px]"
+                                }
+                                text f"${.ram_pct}% PSRAM Free" {
+                                    style: "text-base text-muted-foreground"
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ==================== App 5: Minesweeper 5x5 (for-loop + fixed arrays) ====================
+                if .active_app == 5 {
+                    col {
+                        style: "w-full items-center gap-4"
+                        row {
+                            style: "w-[680px] items-center justify-between p-4 rounded-xl bg-card border border-border"
+                            text f"Mines Left: ${.mines_left}" {
+                                id: "lbl_m_left"
+                                style: "text-base font-bold text-foreground"
+                            }
+                            text (text: if .mine_status == 1 { "YOU WIN!" } else if .mine_status == 2 { "BOOM! Hit Mine" } else { "Playing 5x5" }) {
+                                id: "lbl_m_stat"
+                                style: "text-base font-bold text-primary"
+                            }
+                            row {
+                                style: "gap-2"
+                                button (label: if .mine_flag_mode { "Mode: Flag" } else { "Mode: Reveal" }) {
+                                    id: "btn_m_mode"
+                                    style: "px-3 py-2 rounded-lg bg-accent text-accent-foreground text-sm"
+                                    onclick: .MineModeToggle
+                                }
+                                button "Reset" {
+                                    id: "btn_m_reset"
+                                    style: nav_btn
+                                    onclick: .MineReset
+                                }
+                            }
+                        }
+                        grid (id: "mine_grid", cols: 5, gap: 8) {
+                            style: "w-[420px]"
+                            for idx in 0..25 {
+                                button (label: if .mine_state[idx] == 2 { "F" } else if .mine_state[idx] == 0 { "?" } else if .mine_map[idx] == 1 { "*" } else { .mine_adj[idx] }) {
+                                    style: "h-[64px] rounded-xl bg-secondary text-secondary-foreground text-xl font-bold"
+                                    onclick: .MineTap(idx)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ==================== App 6: Tab5 System Info ====================
+                if .active_app == 6 {
+                    col {
+                        style: "w-full p-6 rounded-2xl bg-card border border-border gap-4"
+                        text "M5Stack Tab5 Hardware & AutoOS Stack" {
+                            style: "text-2xl font-bold text-foreground"
+                        }
+                        table (id: "tbl_specs", col_width: 340) {
+                            table-row {
+                                table-cell (text: "Component") {}
+                                table-cell (text: "Specification") {}
+                            }
+                            table-row {
+                                table-cell (text: "Main SoC") {}
+                                table-cell (text: "ESP32-P4NRW32 (Dual RV32 400MHz)") {}
+                            }
+                            table-row {
+                                table-cell (text: "Wireless Co-MCU") {}
+                                table-cell (text: "ESP32-C6-MINI-1U (Wi-Fi 6 / BLE 5)") {}
+                            }
+                            table-row {
+                                table-cell (text: "Display") {}
+                                table-cell (text: "5.0 in 1280x720 MIPI-DSI Touch") {}
+                            }
+                            table-row {
+                                table-cell (text: "UI Pipeline") {}
+                                table-cell (text: "AutoUI (.at) -> a2lvgl -> LVGL v9.2.2") {}
+                            }
+                            table-row {
+                                table-cell (text: "Uptime") {}
+                                table-cell (text: f"${.uptime_s} seconds") {}
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    on {
+        .OpenApp(id) -> { .active_app = id }
+        .GoHome -> { .active_app = 0 }
+        .ToggleTheme -> { .dark_mode = !.dark_mode }
+
+        .Tick -> {
+            .sub_ticks += 1
+            if (.sub_ticks % 10) == 0 {
+                .uptime_s += 1
+            }
+            if .sw_running {
+                .sw_tenths += 1
+            }
+            if .chart_running && (.sub_ticks % 3) == 0 {
+                .chart_seq += 1
+                .cpu_sample = 25 + ((.chart_seq * 19 + 7) % 62)
+                .ram_pct = 38 + ((.chart_seq * 7) % 25)
+            }
+        }
+
+        // Calculator 4x4 keypad dispatch (0..15)
+        .CalcKey(k) -> {
+            var digit = -1
+            is k {
+                0 -> { digit = 7 }
+                1 -> { digit = 8 }
+                2 -> { digit = 9 }
+                4 -> { digit = 4 }
+                5 -> { digit = 5 }
+                6 -> { digit = 6 }
+                8 -> { digit = 1 }
+                9 -> { digit = 2 }
+                10 -> { digit = 3 }
+                13 -> { digit = 0 }
+                else -> { digit = -1 }
+            }
+            if digit >= 0 {
+                if .calc_fresh {
+                    .calc_val = digit
+                    .calc_fresh = false
+                } else {
+                    .calc_val = .calc_val * 10 + digit
+                }
+            } else if k == 12 {
+                // C (Clear)
+                .calc_val = 0
+                .calc_acc = 0
+                .calc_op = 0
+                .calc_fresh = true
+                .calc_expr = "Cleared"
+            } else if k == 15 || k == 11 || k == 7 || k == 3 {
+                // + (15), - (11), * (7), / (3)
+                .calc_acc = .calc_val
+                .calc_op = k
+                .calc_fresh = true
+                is k {
+                    15 -> { .calc_expr = "Add (+)" }
+                    11 -> { .calc_expr = "Subtract (-)" }
+                    7 -> { .calc_expr = "Multiply (*)" }
+                    else -> { .calc_expr = "Divide (/)" }
+                }
+            } else if k == 14 {
+                // = (Equals)
+                is .calc_op {
+                    15 -> { .calc_val = .calc_acc + .calc_val }
+                    11 -> { .calc_val = .calc_acc - .calc_val }
+                    7 -> { .calc_val = .calc_acc * .calc_val }
+                    3 -> {
+                        if .calc_val != 0 {
+                            .calc_val = .calc_acc / .calc_val
+                        }
+                    }
+                    else -> { }
+                }
+                .calc_op = 0
+                .calc_fresh = true
+                .calc_expr = "Result ="
+            }
+        }
+
+        // Stopwatch
+        .SwToggle -> { .sw_running = !.sw_running }
+        .SwReset -> {
+            .sw_running = false
+            .sw_tenths = 0
+            .sw_laps = 0
+            .sw_last_lap = 0
+        }
+        .SwLap -> {
+            .sw_laps += 1
+            .sw_last_lap = .sw_tenths
+        }
+
+        // Weather
+        .PickCity(c) -> { .city_idx = c }
+        .ToggleUnit -> { .use_fahrenheit = !.use_fahrenheit }
+
+        // Telemetry Chart
+        .ChartToggle -> { .chart_running = !.chart_running }
+        .ChartReset -> {
+            .chart_seq = 0
+            .cpu_sample = 30
+            .ram_pct = 40
+        }
+
+        // Minesweeper 5x5
+        .MineModeToggle -> { .mine_flag_mode = !.mine_flag_mode }
+        .MineReset -> {
+            for i in 0..25 {
+                .mine_state[i] = 0
+            }
+            .mine_status = 0
+            .mine_opened = 0
+            .mine_flags = 0
+            .mine_flag_mode = false
+        }
+        .MineTap(idx) -> {
+            if .mine_status == 0 {
+                if .mine_flag_mode {
+                    if .mine_state[idx] == 0 {
+                        .mine_state[idx] = 2
+                        .mine_flags += 1
+                    } else if .mine_state[idx] == 2 {
+                        .mine_state[idx] = 0
+                        .mine_flags -= 1
+                    }
+                } else if .mine_state[idx] == 0 {
+                    .mine_state[idx] = 1
+                    if .mine_map[idx] == 1 {
+                        .mine_status = 2
+                    } else {
+                        .mine_opened += 1
+                        if .mine_opened >= 20 {
+                            .mine_status = 1
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
