@@ -55,6 +55,25 @@ def files_for(registry, desktop, desktop_sha256):
     return files
 
 
+def add_menus(stage, tmp, files):
+    """Create only derived menu copies. Verify the original frozen D06 inputs."""
+    manifest = stage / 'SHA256SUMS'
+    verify(manifest, '9532a77362ef682a2ac75483263b358b9ec997ba534181d6ce96f20471d3cfc5')
+    hashes = {p: h for h, p in (s.split('  ') for s in manifest.read_text().splitlines())}
+    original = b'\nExec=/run/current-system/sw/bin/ui-desktop '
+    for app in ('config', 'counter', 'explorer', 'launcher', 'notes', 'term'):
+        name = f'autonix-{app}-independent.desktop'
+        rel = 'share/applications/' + name
+        source = stage / 'payload' / rel
+        verify(source, hashes[rel])
+        raw = source.read_bytes()
+        if raw.count(original) != 1:
+            raise ValueError(f'unexpected application entry: {app}')
+        dest = tmp / name
+        dest.write_bytes(raw.replace(original, b'\nExec=/opt/k03b/k03b-desktop ', 1))
+        files['opt/k03b/launcher-menu/' + name] = dest
+
+
 def inject(files, disk):
     commands, dirs = [], {'/', '/opt'}
     for name, src in sorted(files.items()):
@@ -73,7 +92,7 @@ def inject(files, disk):
         raise RuntimeError(f'debugfs: {errors[:4]} {r.stdout[-160:]}')
 
 
-def build(source, registry, k01, out, desktop=None, desktop_sha256=None):
+def build(source, registry, k01, out, desktop=None, desktop_sha256=None, stage=None):
     if plain(out).exists():
         raise ValueError(f'existing output: {out}')
     if not plain(source).is_file():
@@ -85,6 +104,10 @@ def build(source, registry, k01, out, desktop=None, desktop_sha256=None):
     with tempfile.TemporaryDirectory(dir=out.parent, prefix='.k03b-') as tmp:
         d = Path(tmp) / 'disk'
         d.mkdir(mode=0o700)
+        if desktop:
+            if not stage:
+                raise ValueError('the installed desktop requires --stage for the session menu')
+            add_menus(stage, Path(tmp), files)
         disk = d / 'base.img'
         shutil.copyfile(source, disk)
         verify(disk, BASE)
@@ -108,5 +131,6 @@ if __name__ == '__main__':
         parser.add_argument(key, type=Path)
     parser.add_argument('--desktop', type=Path)
     parser.add_argument('--desktop-sha256')
+    parser.add_argument('--stage', type=Path, help='frozen K-03A stage directory')
     build(**vars(parser.parse_args()))
     print(f'preparation elapsed={time.monotonic()-start:.3f}s')

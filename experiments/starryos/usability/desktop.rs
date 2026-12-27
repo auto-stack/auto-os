@@ -5,12 +5,21 @@ use auto_ui_runtime::ui::{
     app_registry::{scan_apps, ScanOptions},
     iced::{run_desktop_with_options, DesktopOptions},
 };
-use std::{env, fs, path::PathBuf, process::Command, sync::Arc};
+use std::{
+    env, fs,
+    os::unix::process::CommandExt,
+    path::{Path, PathBuf},
+    process::Command,
+    sync::Arc,
+};
 
 const SW: &str = "/run/current-system/sw";
 const D06_TOOL: &str = "/run/current-system/sw/libexec/autoos/tools-checked-av/bin/auto-ui-tool";
+const D06_MENUS: &str = "/run/current-system/sw/share/applications";
+const SESSION_MENUS: &str = "/opt/k03b/launcher-menu";
 const APPS: [&str; 6] = ["launcher", "notes", "explorer", "term", "config", "counter"];
 const ICONS: &str = "shell.desktop.icons";
+const POSITIONS: &str = "shell.desktop.positions";
 
 fn render_mode(app: &str) -> Result<&'static str, String> {
     match app {
@@ -23,8 +32,10 @@ fn render_mode(app: &str) -> Result<&'static str, String> {
 // Menu text is evidence, never input to a shell or an argument parser.
 // Verify the exact frozen entry, then let the original installer check
 // release, package and ELF identities again at launch time.
-fn installed_command(app: &str, menu: &str, size: &str) -> Result<Command, String> {
-    let mode = render_mode(app)?;
+fn verified_command(app: &str, mode: &str, menu: &str) -> Result<Command, String> {
+    if render_mode(app)? != mode && mode != "independent" {
+        return Err(format!("unavailable render mode {app}/{mode}"));
+    }
     let exe = format!("{SW}/bin/ui-desktop");
     let root = format!("{SW}/share/autoos/packages");
     let release = format!("{SW}/share/autoos/releases/{app}.release.json");
@@ -47,22 +58,78 @@ fn installed_command(app: &str, menu: &str, size: &str) -> Result<Command, Strin
         return Err(format!("D06 menu mismatch for {app}/{mode}"));
     }
     let mut cmd = Command::new(exe);
-    cmd.args(args)
-        .env("AUTO_UI_TOOL_BIN", D06_TOOL)
+    cmd.args(args);
+    Ok(cmd)
+}
+
+fn installed_command(app: &str, mode: &str, menu: &str, size: &str) -> Result<Command, String> {
+    let mut cmd = verified_command(app, mode, menu)?;
+    cmd.env("AUTO_UI_TOOL_BIN", D06_TOOL)
         .env("AUTO_OS_RQHOST_LAUNCHER", D06_TOOL)
-        .env("LAUNCHER_APP_DIR", format!("{SW}/share/applications"))
+        .env(
+            "LAUNCHER_APP_DIR",
+            if app == "launcher" {
+                SESSION_MENUS
+            } else {
+                D06_MENUS
+            },
+        )
         .env("AUTO_VM_WINDOW", size)
         // The ELF supplies its own pac title. Never pass the desktop's title.
         .env_remove("AUTO_VM_TITLE")
+        .env_remove("AUTO_VM_STORAGE_FILE")
         .env_remove("AUTO_UI_IN_DESKTOP");
     Ok(cmd)
 }
 
+fn read_menu(dir: &Path, app: &str, mode: &str) -> Result<String, String> {
+    let path = dir.join(format!("autonix-{app}-{mode}.desktop"));
+    fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+// A separate read-only catalog redirects only argv[0]. No package, release,
+// original menu or application binary is modified.
+fn check_catalog(original: &Path, session: &Path) -> Result<(), String> {
+    let files = fs::read_dir(session).map_err(|e| format!("{}: {e}", session.display()))?;
+    if files.count() != APPS.len() {
+        return Err("expected exactly the six session menus".into());
+    }
+    for id in APPS {
+        let menu = read_menu(original, id, "independent")?;
+        verified_command(id, "independent", &menu)?;
+        let expected = menu.replacen(
+            "Exec=/run/current-system/sw/bin/ui-desktop ",
+            "Exec=/opt/k03b/k03b-desktop ",
+            1,
+        );
+        if read_menu(session, id, "independent")? != expected {
+            return Err(format!("session menu mismatch for {id}"));
+        }
+    }
+    Ok(())
+}
+
 fn dispatch(app: &str, size: &str) -> Result<Command, String> {
     let mode = render_mode(app)?;
-    let path = format!("{SW}/share/applications/autonix-{app}-{mode}.desktop");
-    let menu = fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
-    installed_command(app, &menu, size)
+    let original = Path::new(D06_MENUS);
+    if app == "launcher" {
+        check_catalog(original, Path::new(SESSION_MENUS))?;
+    }
+    let menu = read_menu(original, app, mode)?;
+    installed_command(app, mode, &menu, size)
+}
+
+// Launcher sets its own AUTO_VM_TITLE before spawning. Remove it at that
+// second boundary and exec the unmodified D06 verifier, retaining the PID.
+fn launcher_child(args: &[String], original: &Path) -> Result<Command, String> {
+    let app = args.get(1).ok_or("missing application id")?;
+    render_mode(app)?;
+    let menu = read_menu(original, app, "independent")?;
+    let cmd = installed_command(app, "independent", &menu, &app_size()?)?;
+    if !cmd.get_args().eq(args.iter().map(std::ffi::OsStr::new)) {
+        return Err(format!("unexpected installed arguments for {app}"));
+    }
+    Ok(cmd)
 }
 
 fn window_size(size: &str) -> Result<&str, String> {
@@ -75,6 +142,20 @@ fn window_size(size: &str) -> Result<&str, String> {
     } else {
         Err(format!("invalid K03B_APP_WINDOW: {size:?}"))
     }
+}
+
+fn app_size() -> Result<String, String> {
+    let size = env::var("K03B_APP_WINDOW").unwrap_or_else(|_| "800x540".into());
+    window_size(&size)?;
+    Ok(size)
+}
+
+fn initial_positions(prior: Option<&str>) -> Option<&'static str> {
+    prior
+        .unwrap_or_default()
+        .trim()
+        .is_empty()
+        .then_some("config=1:0,counter=1:1")
 }
 
 fn icon_order(prior: &str, available: &[&str]) -> String {
@@ -90,8 +171,7 @@ fn icon_order(prior: &str, available: &[&str]) -> String {
 fn desktop() -> Result<(), String> {
     let apps =
         PathBuf::from(env::var_os("AUTO_OS_ROOT").ok_or("missing AUTO_OS_ROOT")?).join("apps");
-    let size = env::var("K03B_APP_WINDOW").unwrap_or_else(|_| "800x540".into());
-    window_size(&size)?;
+    let size = app_size()?;
     if env::var_os("AUTO_VM_STORAGE_FILE").is_none() {
         let config =
             PathBuf::from(env::var_os("XDG_CONFIG_HOME").ok_or("missing XDG_CONFIG_HOME")?);
@@ -123,6 +203,9 @@ fn desktop() -> Result<(), String> {
     if prior != icons {
         storage_host_publish(ICONS, icons.clone());
     }
+    if let Some(layout) = initial_positions(storage_host_read(POSITIONS).as_deref()) {
+        storage_host_publish(POSITIONS, layout.into());
+    }
     eprintln!(
         "[k03b] desktop pid={} icons={icons} app_window={size}",
         std::process::id()
@@ -150,6 +233,15 @@ fn main() -> Result<(), String> {
     let args: Vec<_> = env::args().skip(1).collect();
     match args.as_slice() {
         [] => desktop(),
+        [flag, ..] if flag == "--launch-installed" => {
+            let mut cmd = launcher_child(&args, Path::new(D06_MENUS))?;
+            eprintln!(
+                "[k03b] launcher child app={} exec_pid={}",
+                args[1],
+                std::process::id()
+            );
+            Err(format!("D06 exec failed: {}", cmd.exec()))
+        }
         [flag, broker] if flag == "--internal-desktop-shell" => {
             let pipe = broker
                 .strip_prefix("--autodesk-broker=")

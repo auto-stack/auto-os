@@ -18,7 +18,7 @@ mod tests {
             ("counter", "independent"),
         ] {
             let menu = fixture(&format!("autonix-{app}-{mode}.desktop"));
-            let cmd = installed_command(app, &menu, "800x540").unwrap();
+            let cmd = installed_command(app, mode, &menu, "800x540").unwrap();
             assert_eq!(cmd.get_program(), "/run/current-system/sw/bin/ui-desktop");
             let mut words = vec![cmd.get_program()];
             words.extend(cmd.get_args());
@@ -36,6 +36,15 @@ mod tests {
                 );
             }
             assert_eq!(vars[std::ffi::OsStr::new("AUTO_VM_TITLE")], None);
+            assert_eq!(vars[std::ffi::OsStr::new("AUTO_VM_STORAGE_FILE")], None);
+            assert_eq!(
+                vars[std::ffi::OsStr::new("LAUNCHER_APP_DIR")],
+                Some(std::ffi::OsStr::new(if app == "launcher" {
+                    SESSION_MENUS
+                } else {
+                    D06_MENUS
+                }))
+            );
             assert_eq!(
                 vars[std::ffi::OsStr::new("AUTO_VM_WINDOW")],
                 Some(std::ffi::OsStr::new("800x540"))
@@ -69,10 +78,80 @@ mod tests {
             original.replace("--packages-root", "--extra --packages-root"),
             format!("{original}Exec=duplicate\n"),
         ] {
-            assert!(installed_command("launcher", &bad, "800x540")
+            assert!(installed_command("launcher", "rq", &bad, "800x540")
                 .unwrap_err()
                 .contains("mismatch"));
         }
+    }
+
+    #[test]
+    fn launcher_reexec() {
+        let original = PathBuf::from(env::var_os("K03B_TEST_MENUS").unwrap());
+        for app in APPS {
+            let raw = fixture(&format!("autonix-{app}-independent.desktop"));
+            let args: Vec<String> = raw
+                .lines()
+                .find(|s| s.starts_with("Exec="))
+                .unwrap()
+                .split(' ')
+                .skip(1)
+                .map(String::from)
+                .collect();
+            let cmd = launcher_child(&args, &original).unwrap();
+            assert_eq!(cmd.get_program(), "/run/current-system/sw/bin/ui-desktop");
+            assert!(cmd.get_args().eq(args.iter().map(std::ffi::OsStr::new)));
+            for key in ["AUTO_VM_STORAGE_FILE", "AUTO_VM_TITLE"] {
+                assert!(cmd
+                    .get_envs()
+                    .any(|(name, value)| name == key && value.is_none()));
+            }
+            for index in 0..args.len() {
+                let mut changed = args.clone();
+                changed[index].push('!');
+                assert!(launcher_child(&changed, &original).is_err());
+            }
+            let mut extra = args.clone();
+            extra.push("--verify-only".into());
+            assert!(launcher_child(&extra, &original).is_err());
+            assert!(launcher_child(&args[..7], &original).is_err());
+        }
+    }
+
+    #[test]
+    fn check_launcher_catalog() {
+        let original = PathBuf::from(env::var_os("K03B_TEST_MENUS").unwrap());
+        let session = env::temp_dir().join(format!("k03b-test-menus-{}", std::process::id()));
+        fs::create_dir(&session).unwrap();
+        for app in APPS {
+            let name = format!("autonix-{app}-independent.desktop");
+            let projected = fixture(&name).replace(
+                "/run/current-system/sw/bin/ui-desktop",
+                "/opt/k03b/k03b-desktop",
+            );
+            fs::write(session.join(name), projected).unwrap();
+        }
+        check_catalog(&original, &session).unwrap();
+        let extra = session.join("unlisted.desktop");
+        fs::write(&extra, "").unwrap();
+        assert!(check_catalog(&original, &session).is_err());
+        fs::remove_file(&extra).unwrap();
+        fs::write(
+            session.join("autonix-notes-independent.desktop"),
+            fixture("autonix-notes-independent.desktop"),
+        )
+        .unwrap();
+        assert!(check_catalog(&original, &session).is_err());
+        for app in APPS {
+            fs::remove_file(session.join(format!("autonix-{app}-independent.desktop"))).unwrap();
+        }
+        fs::remove_dir(session).unwrap();
+    }
+
+    #[test]
+    fn default_icons_avoid_taskbar() {
+        assert_eq!(initial_positions(None), Some("config=1:0,counter=1:1"));
+        assert_eq!(initial_positions(Some("  ")), initial_positions(None));
+        assert_eq!(initial_positions(Some("counter=2:3,config=1:2")), None);
     }
 
     #[test]
