@@ -155,3 +155,30 @@
   （`resolve_legacy_widget_span` / `preview_legacy_migration`）、auto-os
   `host/desktop/src/desktop_layout.rs`、`shell/dashboard.at`、
   `scripts/tests/test_desktop_ux_02.py`。
+
+## SD-07 编译活视图、受管无窗会话与可遮挡桌面层（PLAN-119 / UX-03）
+
+- **声明校验门（AC-01）**：宿主扫描注册表后经 `validate_mini_view_source` +
+  `resolve_mini_source_path` 校验真实 `view mini { ... }` 块与协议版本
+  （`MINI_PROTOCOL_VERSION = 1`），仅放行已注册且后端可用的四源活视图
+  （`012-clock`、`013-todo`、`020-music-player`、`025-sys-monitor`）；未注册、
+  缺 `view mini`、版本失配或后端不可用一律具名拒绝（`MiniRejectReason`），不得以
+  静态启动卡冒充活视图。
+- **单源共享业务与幂等回执（AC-02）**：每个应用提供方独立持有业务状态与单调递增
+  `revision`（待办单写原子文件库、音乐严格 `playback_instance_count == 1`、时钟实时
+  本地时刻与民历日期、监视器实采 `/proc/stat` 与 `/proc/meminfo`）。所有变更动作携
+  `(request_id, mount_gen, expected_rev)` 返回可查询的 `ActionReceipt`；重复请求返回
+  `DuplicateNoOp`、旧修订返回 `StaleRevision`、只读项（如 `git:`）返回 `Rejected`、
+  旧代次回调返回 `StaleGeneration`，均保证零额外写入。关闭主窗保留已授权后台任务
+  （如播放中音乐），再开/升格原地复用同一会话与播放实例。
+- **图层与命中一致性（AC-01 / DEBT-024）**：独立活小组件在 `view_desktop()` 中位于
+  壁纸与桌面图标之上、应用窗口之下（`window_layers` 之前），点击经 `hit_widget_button`
+  按同一 z 序仲裁——任意可见应用窗遮挡处严格阻断小组件点击，编辑态冻结业务交互，单次
+  点击仅派发一次动作（无双触冒泡）。
+- **遮挡降耗与代次释放（AC-04）**：完全遮挡或切离工作区时立即停订 UI `Tick` 订阅
+  （隐藏期间零重绘），同时保持已授权后台播放/传输继续；重显或主题翻转立即拉取最新
+  `revision` 渲染首帧无陈旧；末视图卸载时释放全部专属表面与订阅（`exclusive_surfaces == 0`、
+  `active_subs == 0`），断线显示上次更新时间与重试入口。
+- **实现锚**：auto-ui `crates/auto-ui-runtime/src/ui/desktop_widgets.rs`、
+  `desktop_widgets_host.rs`、`desktop_host.rs`、`desktop_rq.rs`；auto-os
+  `host/desktop/src/desktop_widgets.rs`、`scripts/tests/test_desktop_ux_03.py`。
