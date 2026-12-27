@@ -1,6 +1,6 @@
 ---
 roadmap_id: K-02
-plan_id: PLAN-127
+plan_id: PLAN-142
 status: reviewed
 feature_name: zcore-x86-64-native-counter
 author: [Codex]
@@ -17,7 +17,9 @@ current_step: 8
 total_steps: 9
 ---
 
-# [PLAN-127] zCore 独立内核 · x86_64 QEMU 上的 Auto 原生程序与 AutoUI Counter
+# [PLAN-142] zCore 独立内核 · x86_64 QEMU 上的 Auto 原生程序与 AutoUI Counter
+
+本计划原以 PLAN-127 执行和终审。同步时远端已归档 [ACS 剪贴板 PLAN-127](archive/127-acs-clipboard-service.md)，因此通过仓库取号器改为 PLAN-142。K-02、r1 验收和批准快照不变。分支、运行编号、临时路径及历史收据中的 127 沿用当时的标识。
 
 ## 0. 变更摘要
 
