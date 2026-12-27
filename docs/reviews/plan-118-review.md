@@ -157,3 +157,95 @@
   - 将 `PLAN-118` `status` 退回 `executing`，重开受影响任务 `T-02`、`T-03`、`T-04`、`T-05`（`T-01` 探针与基线夹具可保留已完成，`current_step: 1/7`），并在 §9 记录本次 `stage: review` `verdict: needs_fix` 回执与本复审报告链接。
 - **返修要求**：在同一专树 `/home/zpm/autostack/.wt/os-118/{auto-os,auto-ui}` 修复 F-01～F-05，重签 debug 候选目录，按修复清单补齐新增反例单测与真窗实测，再次提交 T-06 独立复审。
 - **未关闭的后续门禁**：T-06 复审通过 → T-07 `merge`（组合终检、规范增量发布、路线更新与归档、专树清理）→ Windows x64 共享窗验收（r2 移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)）。
+
+
+---
+
+# PLAN-118 r2 · 第二轮返修后的 Linux 独立正式复审（第 2 次）
+
+2026-12-27 · 第 2 次 · `review_scope: final` · `verdict: needs_fix` · [计划](../plans/118-desktop-ux-02-grid-migration.md) · [实施报告](../reports/plan-118.md)
+
+**结论：`needs_fix`（发现 1 项第二轮返修引入的高危回归 `R2-01`；首轮 `F-01`～`F-05` 全部已闭环）。** 首轮五项发现（`F-01`～`F-05`）经源码逐行审计、全部 Rust/Python 单测（含 4 项新增回归用例）及私有 `Xvfb :177` 实机重放确认闭环；但独立复审在 `desktop_grid.rs:239-251`（`find_best_fallback_key`）中发现一处字符串解析缺陷，并在 `Xvfb :177` 真窗实测复现：**窗口缩放（`1280×800 → 1100×700`）后点击「整理桌面」，桌面可见对象数直接归零（`visible: 5 → 0, staged: 0`），按 `Esc` 放弃后仍保持 `visible: 0`**，直接违反 AC-01（换屏/缩放不丢对象）与 AC-02（取消零副作用）。修复极局部（`LayoutKey::decode` 去前缀 + `enter_edit` 不预改 `self.doc`），补齐单测与真窗回归即可进入第三轮收口。
+
+---
+
+## R2-A. 冻结基线与制品核验
+
+- **批准计划快照**：共享主检出 `auto-os` `main@7444df4`（`plan_revision: 2`，`status: execution_done`，`current_step: 5/7`），仅只读检查未触碰主检出。
+- **实施专树与 `reviewed_commit`（冻结不变）**：
+  - `auto-os`（`plan-118-dev`）：`40d0f2c29f8c2652bc151ef640933bfa7bb0f7ab`（clean；本复审记录单独 doc-only 追加提交）
+  - `auto-ui`（`os-118-dev`）：`58536c2fdc5108498b6be88e2d07dc53c53c3ba8`（clean）
+- **重签候选目录核验（`/home/zpm/autostack/plan-artifacts/plan-118/target/debug`）**：
+  - `ui-desktop` SHA-256：`38a662a49728bc3490933bd2915558895eed0fbf229ae6f8bde4ed8b9bb0ae68`（与 `ace-candidate.json` 一致，PASS）
+  - `auto-ui-tool` SHA-256：`fe3402580482921742b4fd8326eebfc772859a7f43b81b0bc131db114cdd361f`（与 `ace-candidate.json` 一致，PASS）
+  - `auto` SHA-256：`5bee231a7b8ad2f01a42b4406e94c7fa263e4efcec432fc9b348461b45e3c9ea`（与 `ace-candidate.json` 一致，PASS）
+- **仓规与健康检查**：
+  - `.autoos/specs.json` 零写入（`auto-os` 与 `auto-ui` 全范围 diff 核验 PASS）。
+  - `python3 scripts/verify-app-links.py --metadata-only`：**26/26 PASS**。
+  - 机器占用检查：运行前 `ps -ef` 确认无竞争编译/测试进程（idle）。
+
+---
+
+## R2-B. 首轮发现（F-01～F-05）闭环对账
+
+| 发现 | 违反的不变量 | 适用路径 / 消费者 / 状态 | 本轮修复与永久用例 | 当前结论 / 残留缺口 |
+|---|---|---|---|---|
+| `F-01` | 真桌面渲染与命中须消费 `DesktopGridState` 单源（AC-01/04/05） | `desktop_host.rs::desktop_surface_snapshot`、`view_desktop`、`desktop_grid.rs::build_surface_cells` / `desktop_objects_view` / `overlay_view` | `desktop_surface_snapshot()` 改为单源消费 `self.grid.build_surface_cells(&self.registry)`（零活渲染旧 storage 读）；`view_desktop()` 挂载多跨度 `desktop_objects_view`（基于 `GridMetrics::physical_rect`）与 `overlay_view`（拖影/整理条/暂存/提示横幅）；新增 `desktop_host::tests::grid_state_live_surface_drag_ghost_showcases_and_context_sync` | **已闭环**（但 `find_best_fallback_key` 引入 `R2-01` 回归） |
+| `F-02` | 编辑态实时 6px 拖影、冻结完备、菜单清理、禁双写旧 storage（AC-02） | `desktop_host.rs`（`PointerMoved`、`PointerPressed` Dashboard 分支、`DesktopIconRemove`/`DesktopIconsReset`）、`shell/desktop.at` | `PointerMoved` 实时驱动 `update_drag_pointer` 与拖影/冲突高亮；Dashboard 卡点击补齐 `is_editing()` 冻结；`.EditDesktopBlank` 清 `.menu_id`/`.launching`；`.ActivateApp` 凭 `__editing__` 标志免置 `.launching`；`.MenuRemove`/`.ResetIconsBlank` 改走宿主动词单写 `desktop-layout.json` | **已闭环** |
+| `F-03` | 应用/资料橱窗活态接入；拆散不丢暂存成员；只读打开每次复核 `(dev, ino)`（AC-03） | `desktop_layout.rs`（`commit_dissolve`、`resolve_folder_entry_readonly`）、`desktop_grid.rs`（`desktop_objects_view`、`*_live` 方法） | `commit_dissolve()` 将 `preview.staged` 物化至溢出槽位零丢项（单测 `f03_dissolve_on_crowded_grid_preserves_staged_members`）；`resolve_folder_entry_readonly()` 每次复核 `dir_identity(&root)` 拒绝替换目录（`FolderProxyError::IdentityMismatch`，单测 `f03_resolve_folder_entry_rejects_inode_swap`）；活态渲染与 Seam-B 接入 `desktop_objects_view` | **已闭环** |
+| `F-04` | 切区/换壁纸联动、并发标量不丢写、双坏降级显式提示、`dashboard.at` 衔接（AC-04/05） | `desktop_workspaces.rs`、`desktop_wallpaper.rs`、`desktop_host.rs`（`poll_appearance`、`dashboard_faces`）、`desktop_layout.rs::merge_disjoint_or_conflict`、`shell/dashboard.at` | 切区/换壁纸/轮询均调用 `sync_context` + `push_desktop_surface`；三路合并补齐 `single_click_open`/`hidden_ids`/`keep_legacy_order_used`（单测 `f04_merge_disjoint_preserves_and_conflicts_top_level_fields`）；`FallbackLegacy` 带 `corrupt_backup` 仅保留只读预演并显示横幅提示；`dashboard_faces` 与 `shell/dashboard.at` 消费迁移跨度 `2`/`3` 及显式空 `enabled` | **已闭环**（`sync_context` 跨输出继承受 `R2-01` 影响） |
+| `F-05` | 规范增量符号名、节序与段落归属正确（SD-01～SD-03） | `showdesk-icons.md`、`showdesk-wallpaper.md`、`dashboard.md` | 修正为 `GridMetrics::physical_rect`；`showdesk-wallpaper.md` 归位 SD-05 验证条目；`dashboard.md` 调整为 `SD-05` → `SD-06` | **已闭环**（待 `R2-01` 关闭后同案放行发布） |
+
+---
+
+## R2-C. 第二轮独立实测记录与耗时（全部 ≤10.000 s）
+
+### R2-C.1 套件实测汇总
+
+| 测试模块 / 实际作用域 | 结果与计数 | 准备/编译 | 测试执行 | 总墙钟耗时 |
+|---|---|---|---|---|
+| `auto-ui-runtime --features linux-x11 --lib desktop_layout` | 7 passed, 0 failed, 1185 filtered | 缓存命中 | 0.08 s | 0.458 s |
+| `auto-ui-runtime --features linux-x11 --lib desktop_host` | 34 passed, 0 failed, 1158 filtered | 缓存命中 | 0.44 s | 0.799 s |
+| `auto-ui-runtime --lib desktop_config` | 30 passed, 0 failed, 1158 filtered | 缓存命中 | 0.28 s | 0.643 s |
+| `shell-pack` | 14 passed, 0 failed | 缓存命中 | 0.03 s | 0.480 s |
+| `auto-ui-tools --lib test_shell_pack_lib_freshness` | 1 passed, 0 failed, 289 filtered | ~21.40 s（增量重编） | 1.62 s | 23.018 s |
+| `scripts/tests/test_desktop_ux_02.py`（`UI_DESKTOP_BIN`） | 7 passed, 0 failed | 0.000 s | 0.137 s | 0.137 s（最慢用例 `test_v05` 0.079 s） |
+| `scripts/tests/test_desktop_ux_01.py`（回归保护） | 11 passed, 0 failed | 0.000 s | 0.189 s | 0.189 s（最慢用例 `Assembly` 0.186 s） |
+| 私有 `Xvfb :177` 真窗重放（Run 1 基线 / Run 2 幂等+缩放反例 / Run 3 `.bak` 恢复） | Run 1 PASS（`visible=5`、`edit_enter`→`edit_freeze_activate`→`edit_esc_discard`、0 误启）；**Run 2 缩放反例命中 `R2-01`（`1100×700` 下 `edit_enter` 与 `edit_esc_discard` 均 `visible=0, staged=0`）**；Run 3 PASS（`.corrupt.bak` 22 B + `recovered layout from .bak`）；`Xvfb :177` 已干净终止 | 0.800 s | Run1 8.052 s / Run2 8.613 s / Run3 5.009 s | 22.477 s |
+
+### R2-C.2 第二轮新增用例逐项耗时（≤10.000 s 门禁）
+
+| 新增用例 ID | 验证行为与断言（Oracle） | Profile | 实测墙钟耗时 | 门禁 |
+|---|---|---|---|---|
+| `ui::desktop_layout::tests::f03_dissolve_on_crowded_grid_preserves_staged_members` | 2×2 拥挤网格拆散 6 成员应用橱窗（4 可见 + 2 溢出暂存），扩至 10×4 全找回 6 项 | dev/test | 0.355 s（测试体 0.00 s） | PASS |
+| `ui::desktop_layout::tests::f03_resolve_folder_entry_rejects_inode_swap` | 授权目录被同路径新目录替换（inode 变更）后 `resolve_folder_entry_readonly` 返回 `IdentityMismatch` | dev/test | 0.329 s（测试体 0.00 s） | PASS |
+| `ui::desktop_layout::tests::f04_merge_disjoint_preserves_and_conflicts_top_level_fields` | 并发无冲突合并 `single_click_open`/`hidden_ids`/`keep_legacy_order_used`，同键并发报 `RevisionConflict` | dev/test | 0.362 s（测试体 0.03 s） | PASS |
+| `ui::iced::renderer::desktop_host::tests::grid_state_live_surface_drag_ghost_showcases_and_context_sync` | `build_surface_cells`、5px/6px `update_drag_pointer` 拖影、`remove`/`reset`、活态应用/资料橱窗及 `sync_context` | dev/test | 0.410 s（测试体 0.06 s） | PASS |
+
+---
+
+## R2-D. 第二轮新发现（唯一阻塞项）
+
+### R2-01（Blocker · Repair Regression · AC-01 / AC-02 / AC-04 · T-02 / T-04 / T-05）`find_best_fallback_key` 未剥离 `ws:`/`out:` 前缀且 `enter_edit` 预写 `self.doc`，导致窗口缩放或换屏后进入整理/切区时桌面对象全部消失
+
+- **违反既有契约**：PLAN-118 §5.1 / §5.4 / §7 AC-01（换屏/缩放不丢对象）、AC-02（取消整理零持久副作用）、AC-04（新壁纸或新工作区只继承一次底稿）。
+- **代码根因**：
+  1. `auto-ui/crates/auto-ui-runtime/src/ui/iced/renderer/desktop_grid.rs:239-251`（`find_best_fallback_key` 第 4 分支）：`LayoutKey::encode()` 格式为 `"{user}|ws:{ws_id}|out:{profile}|{wp_key}"`（`desktop_layout.rs:458-461`），但 `find_best_fallback_key` 分割 `'|'` 后直接执行 `workspace_id: parts[1].parse().unwrap_or(1)`（未剥离 `"ws:"`，`ws >= 2` 恒错回 `1`）与 `output_profile: parts[2].to_string()`（未剥离 `"out:"`）。当 `DesktopLayoutDoc::ensure_sheet()` 再次对返回值调用 `fb.encode()` 时，拼出双重前缀 `"{user}|ws:1|out:out:1280x800@1.00|default"`，在 `self.doc.sheets` 中必然查找失败（`None`），导致插入一张**空布局页**（`placements: []`）。
+  2. `auto-ui/crates/auto-ui-runtime/src/ui/iced/renderer/desktop_grid.rs:315-317`（`enter_edit`）：在启动 `EditSession` 之前直接对 `self.doc` 调用 `self.doc.ensure_sheet(&key, fallback.as_ref())`。因此即使用户按 `Esc` 或「取消」放弃本轮整理，该空布局页仍残留在 `self.doc.sheets` 中。
+- **真窗复现（私有 `Xvfb :177` Run 2 实测）**：
+  - 启动 `1280×800`（`migration_count=1`，`visible=5`）→ X11 `XResizeWindow(wid, 1100, 700)`（日志确认 `shell faces resized to 1100x700`）→ 空白右键点击「整理桌面」→ `[ux-layout]` 实录：
+    - `{"action":"edit_enter","ws":1,"wallpaper_key":"default","cols":12,"rows":7,"editing":true,"revision":1,"visible":0,"staged":0,...}`
+    - 按 `Esc` 后仍为 `{"action":"edit_esc_discard","ws":1,"wallpaper_key":"default","cols":12,"rows":7,"editing":false,"revision":1,"visible":0,"staged":0,...}`
+  - 预期：`visible + staged == 5`（完整继承原 5 个迁移对象），且 `Esc` 后 `self.doc.sheets` 无副作用残留。
+- **二轮连续未通过诊断（按 verification-contract.md）**：
+
+| 残留不变量 | 为何前序检查遗漏 | 受影响路径 / 状态 | 最小修复与校验调整 | 当前状态 |
+|---|---|---|---|---|
+| 跨输出配置（缩放/换屏/改 DPI）首次命中新 `output_profile` 时的单次继承与 `Esc` 零副作用 | 既有单测 `grid_state_live_surface_drag_ghost_showcases_and_context_sync` 与 `run_t05_live_replay.py` 均在固定 `1280×800@1.00` 下执行，仅命中 `find_best_fallback_key` 前 3 分支，未触及第 4 分支（跨 `output_profile` 解析） | `desktop_grid.rs`：`find_best_fallback_key`、`enter_edit`、`sync_context`、`reset_hidden_shortcuts`、`attach_folder_showcase_live` | 1) 在 `desktop_layout.rs` 新增 `LayoutKey::decode(&str) -> Option<LayoutKey>`（严格剥离 `"ws:"` 与 `"out:"`）供 `find_best_fallback_key` 复用，并优先匹配同 `ws_id`/`wallpaper_key`；2) `enter_edit()` 仅在克隆草稿上 `ensure_sheet`，不预先修改 `self.doc`；3) 新增跨输出尺寸缩放后 `enter_edit` / `cancel_edit` / `sync_context` 单测与 Xvfb 缩放对照重放 | 阻塞（待返修） |
+
+---
+
+## R2-E. 后续流转建议
+
+- **共享计划状态更新（由协调者在 `auto-os` `main` 登记）**：维持/退回 `status: executing`，仅重开受 `R2-01` 影响的 `T-02`（或 `T-04`/`T-05`，`T-01`/`T-03` 可保持完成，或仅重开 `T-05` + 受影响项），在 §9 登记本轮 `stage: review` `verdict: needs_fix` 回执并指向本文件。
+- **第三轮聚焦复审范围**：修复 `R2-01` 并重签候选二进制后，第三轮仅需复验 `R2-01` 代码修复、新增 `LayoutKey::decode` 与缩放继承单测、`desktop_host` / `desktop_layout` 套件及 `Xvfb :177` 含缩放反例重放即可直接放行进入 `T-07 merge`。
