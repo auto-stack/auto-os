@@ -34,6 +34,7 @@ pub mod acs_lens_app;
 pub mod acs_lens_handoff;
 pub mod acs_lens_image;
 pub mod acs_media_print;
+pub mod acs_notifications;
 pub mod acs_screenshot;
 pub mod acs_search_ai;
 pub mod acs_settings;
@@ -245,6 +246,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-text-surface-verify") {
         acs_text_surface::run_text_surface_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-146 (ACS-07): Tasks, notifications & provider-owned reminders CLI (`acs.notifications/1`)
+    if args.iter().any(|a| a == "--acs-notifications-op") {
+        acs_notifications::run_notifications_op_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-notifications-verify") {
+        acs_notifications::run_notifications_verify_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
