@@ -1,4 +1,6 @@
-# zCore x86_64 独立内核与 Counter · K-02 终审
+# PLAN-142 · zCore x86_64 独立内核与 Counter · K-02 终审
+
+[计划](../plans/142-zcore-x86-64-native-counter.md) · [实测报告](../reports/plan-142.md) · 终审沿用原执行编号，合入时按下文约定换号。
 
 **通过。** 2026-12-27，原登记 PLAN-127 r1，T-08，`stage: review`，`review_scope: final`，`outcome: pass`。AC-01～05 / V-01～06 均成立。可登记 `reviewed`，8/9，下一步 T-09。结论只覆盖本地适配的 x86_64 单核 QEMU 组合。上游原版在取指时失败。
 
@@ -64,7 +66,7 @@ d1 的 14 例逐项计时与实测报告一致，最长 epoll 7.736583963 秒。
 
 ## 文档改面与收尾
 
-- 无阻断项。核准设计 06 的实测范围、K-02 阶段状态、实测报告、[债务台账](../plans/DEBTS.md#zcore-qemu-127) 和实验复现说明。没有改变 [Linux 应用启动合同](../specs/release/linux-app-launch.md) 的参数、校验、宿主发现、5 秒期限或断连行为。无 SD 增量，`supersedes_spec_components: []`、`new_spec_components: []`、`touched_goals: []`。
+- 无阻断项。核准设计 06 的实测范围、K-02 阶段状态、实测报告、[债务台账](../plans/DEBTS.md#zcore-qemu-142) 和实验复现说明。没有改变 [Linux 应用启动合同](../specs/release/linux-app-launch.md) 的参数、校验、宿主发现、5 秒期限或断连行为。无 SD 增量，`supersedes_spec_components: []`、`new_spec_components: []`、`touched_goals: []`。
 - 保留单窗口 fb0 的限制，480×680 独立窗在 800×600 下底缘裁切。完整 Weston / DRM、通用 CLONE_VM、文件中途截断、信号、权限、多核、完整桌面和其他 ISA 均未签收。补丁只用于隔离实验。
 - 复审时 `origin/main` 的 `6e6541431e58b1a76b29cdcd30cb7fa39d6d1ec1` 已将 127 用于已归档的 ACS 剪贴板，且其报告、复审均存在。**核准主控在同步后按仓库取号器为 zCore 无语义换号**，仅调整该计划、报告、复审的规范路径、对应文档引用和状态，保留 ACS 原文、原实验标识、历史提交、证据路径和本次批准基线。若实施、输入、验收语义有变，须复核受影响部分。
 - T-09 由主控负责同步后核对子模块健康、合入候选差异及回归、状态与链接、归档、推送及远端核验。本次终审不代签这些收尾步骤。

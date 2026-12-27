@@ -1,8 +1,10 @@
 # x86_64 QEMU 上的独立 zCore
 
-[PLAN-127](../../docs/plans/127-zcore-x86-64-native-counter.md) · [实测和限制](../../docs/reports/plan-127.md) · [待解决问题](../../docs/plans/DEBTS.md#zcore-qemu-127)
+[PLAN-142](../../docs/plans/142-zcore-x86-64-native-counter.md) · [实测和限制](../../docs/reports/plan-142.md) · [待解决问题](../../docs/plans/DEBTS.md#zcore-qemu-142)
 
 在 OVMF → rboot → zCore Linux 裸机模式下使用 PLAN-125 的 D06 r05 原件。原生 AC 程序与 Counter 的独立窗、RQ 窗均有实测通过记录。补丁仅供实验。QEMU 使用只读 FAT、副本中的 SFS 和来宾 framebuffer，无宿主图形服务或网络。一次启动只运行一个 ROOTPROC。
+
+本实验在独立复审后由 PLAN-127 换号为 PLAN-142。命令、脚本注释、OS127 日志、历史工作路径和原始证据沿用执行时的编号。
 
 ## 单独准备
 
