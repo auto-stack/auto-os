@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-03B
 plan_id: PLAN-145
-status: drafting
+status: executing
 feature_name: starryos-desktop-usability
 author: [Codex]
 created_at: 2026-12-28
@@ -90,6 +90,8 @@ Windows、WSL Ubuntu-22.04、QEMU/KVM q35、x86_64 UEFI、VirtIO GPU、Alpine Op
 - [ ] T-09 merge · 接 T-08 通过与交付授权，核对闸门、合入、归档及清理。AC-01～05。
 
 ## 9. 复审记录
+
+- 2026-12-28 · `stage: work` · PLAN-145 r1 · **0/9** · 开始 T-01。批准基线 §0～8、10 为 `fe9f07c58c7515260fa590ef81d858b563eba52a`，全文 SHA-256 `5919ef149da8132bd6f1a1bfbb4db6b208b211c2b5c939839bb013d105f90def`。共享计划在主检出，实施树 `D:/autostack/.wt/os-145/auto-os`，分支 `plan-145-dev`。
 
 - 2026-12-28 · `stage: new` · PLAN-145 r1 · **0/9** · `outcome: pass` · `next: work`。用户授权推进 K-03B。前序归档清理回执 8def036。工作范围为本仓，未授权本计划合入推送。
 
