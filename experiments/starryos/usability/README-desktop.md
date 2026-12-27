@@ -1,6 +1,6 @@
 # K-03B 实验宿主
 
-[PLAN-145](../../../docs/plans/145-starryos-desktop-usability.md) 的 T-03 使用一个额外的 Linux 开发程序。原 D06 应用、菜单、安装校验器和 RQHost 保持冻结。此产物用于验证安装入口，正式发行仍需覆盖宿主装配与复现。
+[PLAN-147](../../../docs/plans/147-starryos-desktop-usability.md) 的 T-03 使用一个额外的 Linux 开发程序。原 D06 应用、菜单、安装校验器和 RQHost 保持冻结。此产物用于验证安装入口，正式发行仍需覆盖宿主装配与复现。
 
 ## 在 Linux 私有工作目录制备
 
@@ -60,7 +60,7 @@ done
 | 修复后宿主 | `b9a4ee5fb8f031c591d4749b9674f922c97d7a4dd7ed9ac91c2a923f1acd9085` |
 | 修复后测试程序 | `08c35d6ac6dc9e94fb53c01fc4304abbce03425ca7ed8bfa98b22c40eb5cbf88` |
 
-[宿主测试](desktop_tests.rs) 逐个在新进程内运行，通过 Python 单调钟计入子进程启动、断言和回收。首轮五例含枚举 0.037541 秒，均通过。首轮上机仍出现子窗继承标题、末项文字被遮挡。增加独立的会话菜单校验与初始布局后，增量构建 25.641835 秒，测试制备 3.222234 秒。八例含枚举 0.034666 秒，均通过。记录见 `desktop-tests.log`、`desktop-build-3.log`、`desktop-test-prep-3.log` 和 `desktop-tests-3.log`。其中 launcher_reexec 核对交给 exec 的程序、参数和环境。实际换进程、标题显示和图标排布仍需来宾验收。
+[宿主测试](desktop_tests.rs) 逐个在新进程内运行，通过 Python 单调钟计入子进程启动、断言和回收。首轮五例含枚举 0.037541 秒，均通过。首轮上机仍出现子窗继承标题、末项文字被遮挡。增加独立的会话菜单校验与初始布局后，增量构建 25.641835 秒，测试制备 3.222234 秒。八例含枚举 0.034666 秒，均通过。记录见 `desktop-tests.log`、`desktop-build-3.log`、`desktop-test-prep-3.log` 和 `desktop-tests-3.log`。其中 launcher_reexec 核对交给 exec 的程序、参数和环境。实际换进程、标题显示和图标排布见[来宾实测](../../../docs/reports/plan-147.md)。
 
 | 用例 | 首轮秒数 | 修复后秒数 |
 |---|---:|---:|

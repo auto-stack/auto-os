@@ -31,6 +31,8 @@ AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的�
 
 **会话实测**　[PLAN-144](../plans/archive/144-starryos-desktop-session.md) 在 StarryOS 的 Weston 会话中同时运行 AutoOS Shell 和 RQHost。原 D06 r05 工具缺少 Shell 入口。本次已通过[独立复审](../reviews/plan-144.md)的会话在原包旁增加一个从冻结源码编译的 Shell 程序，保留原来的 RQHost 和应用。Launcher 以 RQ 窗启动，按发行菜单派生独立应用窗口。已验证 Notes 与 Explorer 的输入归属、重开读回、AutoTerm 的 PTY、设置服务重启和会话退出。限于 x86_64 QEMU 的 root 实验环境。详见[报告](../reports/plan-144.md)及[装配限制](../plans/DEBTS.md#starryos-session-143)。自有合成器直驱和 zCore 会话仍需单独验证。
 
+**普通用户实验**　[PLAN-147](../plans/147-starryos-desktop-usability.md) 用 OpenRC 自动启动 Weston，切换到 UID 1000 运行 Shell、RQHost 和应用。桌面经校验过的安装入口启动应用。两组同盘重启均能回读笔记、终端文件与设置服务值。[工作实测](../reports/plan-147.md)使用私有开发入口和派生菜单。Dock 显示与设置持久值仍有偏差，正式装配未验收。
+
 原版 [rCore](https://github.com/rcore-os/rCore) 已停止维护。StarryOS 的成绩只记在其自身名下。rCore 教程、uCore 与 Asterinas 保留为教学或技术参照。现有内核适配与 §4 的自研内核各有独立目标，分期与进展统一见[现有内核适配路线](../roadmaps/autoos-kernel-ports.md)。
 
 ## 2. 低功耗 Linux 设备发行

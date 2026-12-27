@@ -1,6 +1,8 @@
 # StarryOS 普通用户桌面实验
 
-[PLAN-145](../../../docs/plans/145-starryos-desktop-usability.md) · [实测记录](../../../docs/reports/plan-145.md) · [前序会话](../session/README.md) · [内核路线](../../../docs/roadmaps/autoos-kernel-ports.md#k-03b)
+[PLAN-147](../../../docs/plans/147-starryos-desktop-usability.md) · [实测记录](../../../docs/reports/plan-147.md) · [前序会话](../session/README.md) · [内核路线](../../../docs/roadmaps/autoos-kernel-ports.md#k-03b)
+
+本计划原登记为 145，证据目录、程序注释及测试文本保留实测时的编号。
 
 在 x86_64 的 QEMU/KVM 中，从一张干净的前序磁盘派生私有底盘和可写层。OpenRC 启动 Weston 后切换到用户 auto。根控制台仅供实验诊断与关机。使用无外部网卡的虚拟机，保留 root 控制台和自动登录，不适合作为正式登录环境。
 

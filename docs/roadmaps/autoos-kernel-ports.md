@@ -40,7 +40,7 @@ AutoOS 负责装配与验证。用同一份 x86_64 `hello-ac.elf` 在 Aunix 和 
 
 ## K-03 · 从单个窗口扩展到桌面会话
 
-**StarryOS 初次会话实测**　[PLAN-144](../plans/archive/144-starryos-desktop-session.md) 在 x86_64 QEMU 的 Weston 中完成首次桌面会话验证，已通过[独立复审](../reviews/plan-144.md)。冻结工具缺少 Shell 入口，补充同源编译的 Shell 程序后完成同次启动、双窗读写、PTY、设置服务重启和退出。范围限于 root 实验会话。普通用户、自有合成器直驱与 zCore 桌面尚未验证。见[实测报告](../reports/plan-144.md)、[复跑入口](../../experiments/starryos/session/README.md)及[已知限制](../plans/DEBTS.md#starryos-session-143)。
+**StarryOS 初次会话实测**　[PLAN-144](../plans/archive/144-starryos-desktop-session.md) 在 x86_64 QEMU 的 Weston 中完成首次桌面会话验证，已通过[独立复审](../reviews/plan-144.md)。冻结工具缺少 Shell 入口，补充同源编译的 Shell 程序后完成同次启动、双窗读写、PTY、设置服务重启和退出。范围限于 root 实验会话。普通用户进展见下文，自有合成器直驱与 zCore 桌面尚未验证。见[实测报告](../reports/plan-144.md)、[复跑入口](../../experiments/starryos/session/README.md)及[已知限制](../plans/DEBTS.md#starryos-session-143)。
 
 先在 StarryOS 来宾的 Wayland 会话启动 AutoOS Shell 与 RQHost。用 Launcher 启动 Notes 和 Explorer，验证切窗与输入归属、保存后重开、关闭一个应用后另一个仍可操作。再接 AutoTerm 的 PTY 和设置服务的本地请求，验证服务重启后恢复。每个内核单独保留结果，复用 [Aunix 已验业务](../reports/plan-109.md)作为对照。
 
@@ -51,6 +51,8 @@ AutoOS 负责装配与验证。用同一份 x86_64 `hello-ac.elf` 在 Aunix 和 
 ### K-03B · 普通用户的 StarryOS 桌面
 
 [PLAN-151](../plans/151-starryos-desktop-usability.md) 从一次性 root 会话推进到开机自动进入普通用户桌面。先验证可写系统盘、Shell 图标与安装菜单，再核对独立窗、RQ 窗、笔记、终端和设置。以同盘关机再开机后读回用户内容和可重复装配为退出条件。自有合成器直驱和 zCore 桌面仍分别验收。
+
+**阶段实测**　[六应用与两组重启记录](../reports/plan-147.md)已覆盖 1440×900 的 Weston 桌面、普通用户、RQ 与独立窗、笔记和设置服务回读。仍需核对[Dock 显示与发行装配](../plans/DEBTS.md#starryos-usability-147)。
 
 <a id="k-04"></a>
 

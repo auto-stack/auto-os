@@ -1,5 +1,15 @@
 # Known debt and verification limits
 
+<a id="starryos-usability-147"></a>
+
+## StarryOS 普通用户会话与正式装配（open）
+
+[PLAN-147](147-starryos-desktop-usability.md) · [阶段报告](../reports/plan-147.md) · [复现](../../experiments/starryos/usability/README.md)。前序实验见[会话装配](#starryos-session-143)。
+
+- **装配来源**　对照 d3 的 overlay.sha256 和 D06 r05 的 d06.json，正式 35 件中没有 k03b-desktop 及六份会话派生菜单。原宿主单独启动的失败见 PLAN-144。AutoOS 装配与 AutoUI 需形成可重建的新候选，校验内置 Shell、RQHost、菜单、资源和服务，并在无手补的新盘完成 V-02～05。保留 r05 作为回归基线。
+- **Dock 显示和持久值不同**　r4 通过普通用户的设置页切到底部再切回顶部。HTTP GET 和 config.at 都能随之变化，最后均为 top。同步关机后 r5 在打开设置前后均为 top，摘要相同，但页面高亮底部，任务栏仍在底部。见 r4/bottom.png、top.png 与 r5/dock.png、afterreload.png。AutoUI 桌面与 auto-os-config 应分别核对首次读取、页面状态和宿主应用位置，双向切换与重启后四者一致才关闭。
+- **退出与权限边界**　d1 未打开 RQ 窗时误判收尾失败，在 d3 以仅监听日志、受控 TERM 与 wait 143 复验通过。活跃 RQ 末窗回收 0 时客户端仍可能记录 HostLost，异常断连与正常退出仍需分辨。来宾 root 负责 Weston、设备和诊断控制台。正式登录、重登、权限隔离与故障恢复仍需独立验证。
+
 <a id="starryos-session-143"></a>
 
 ## StarryOS 的桌面会话装配（open）
