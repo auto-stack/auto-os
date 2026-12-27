@@ -28,6 +28,9 @@
 //     高 = 外框 + DASH_TAB_STRIP_H(28)，条行常驻占位、按钮 hover 显隐；
 //   · chrome 底板改玻璃形态（bg-white/10 + 亮边框 + backdrop-blur
 //     冻结声明）。
+// PLAN-119 (UX-03)：独立活小组件已迁入桌面层（壁纸之上、应用窗之下，由宿主
+// `DesktopWidgetsHost` 消费统一网格跨度 `2 | 3` 与可见性，退役旧顶层固定 8×2 覆层）；
+// 本组件保留面板协议壳（`dashboard_toggle`/`dashboard_close` 显隐转发与 tab 声明兼容）。
 widget DashboardPanel {
     msg { Init, Escape, Close, SelectTab(str), ShowClose, HideClose, RebuildFaces }
 
