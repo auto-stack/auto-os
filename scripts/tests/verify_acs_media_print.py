@@ -124,6 +124,19 @@ def case_m02_device_unplug_and_switch_recovery(desktop_bin: Path) -> None:
             desktop_bin,
             ["--acs-media-op", "--state-dir", str(st), "--op", "focus", "--caller", "auto-music", "--session-id", m["session_id"], "--play", "true", "--position-ms", "64200"],
         )
+        # Switch active output to bt-headset first
+        run_json_cli(
+            desktop_bin,
+            ["--acs-media-op", "--state-dir", str(st), "--op", "device_change", "--caller", "desktop-host", "--event", "output_switched", "--device-id", "bt-headset"],
+        )
+        # Unrelated device removal does NOT pause playback on bt-headset!
+        still_on = run_json_cli(
+            desktop_bin,
+            ["--acs-media-op", "--state-dir", str(st), "--op", "device_change", "--caller", "desktop-host", "--event", "device_removed", "--device-id", "unrelated-hdmi"],
+        )
+        assert still_on["state"] == "playing" and still_on["output_device"] == "bt-headset"
+
+        # Unplugging the active bt-headset safely pauses preserving position_ms
         paused = run_json_cli(
             desktop_bin,
             ["--acs-media-op", "--state-dir", str(st), "--op", "device_change", "--caller", "desktop-host", "--event", "headphones_unplugged", "--device-id", "bt-headset"],
@@ -135,6 +148,13 @@ def case_m02_device_unplug_and_switch_recovery(desktop_bin: Path) -> None:
             ["--acs-media-op", "--state-dir", str(st), "--op", "device_change", "--caller", "desktop-host", "--event", "output_switched", "--device-id", "usb-dac"],
         )
         assert recovered["state"] == "playing" and recovered["output_device"] == "usb-dac" and recovered["position_ms"] == 64200
+
+        # release_focus pauses and clears focus while keeping session registered
+        rel = run_json_cli(
+            desktop_bin,
+            ["--acs-media-op", "--state-dir", str(st), "--op", "release_focus", "--caller", "auto-music", "--session-id", m["session_id"]],
+        )
+        assert rel["has_focus"] is False and rel["state"] == "paused"
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -218,6 +238,17 @@ def case_p02_job_ownership_and_idempotent_submit(desktop_bin: Path) -> None:
         )
         assert j1_rep["job_id"] == j1["job_id"] and j1_rep["duplicate_prevented"] is True
 
+        # Reusing same idempotency_key with different payload fails closed!
+        other_sha = hashlib.sha256(b"different-doc").hexdigest()
+        run_expect_fail(
+            desktop_bin,
+            [
+                "--acs-print-op", "--state-dir", str(st), "--op", "submit",
+                "--caller", "auto-editor", "--printer-id", "laser-a", "--idempotency-key", "k1",
+                "--format", "pdf", "--sha256", other_sha, "--pages", "9", "--copies", "2",
+            ],
+        )
+
         # Cross-principal inspect / cancel / status-report denied
         for bad in (
             ["--acs-print-op", "--state-dir", str(st), "--op", "inspect", "--caller", "018-book-reader", "--job-id", j1["job_id"]],
@@ -252,7 +283,21 @@ def case_p03_unknown_outcome_never_auto_reprints(desktop_bin: Path) -> None:
             desktop_bin,
             ["--acs-print-op", "--state-dir", str(st), "--op", "report_status", "--caller", "desktop-host", "--job-id", j1["job_id"], "--status", "outcome_unknown"],
         )
-        # Re-submitting same idempotency_key AND non-explicit retry MUST fail closed!
+        # Re-submitting same idempotency_key, non-explicit retry, AND invalid transitions out of OutcomeUnknown MUST fail closed!
+        run_expect_fail(
+            desktop_bin,
+            [
+                "--acs-print-op", "--state-dir", str(st), "--op", "report_status",
+                "--caller", "desktop-host", "--job-id", j1["job_id"], "--status", "queued",
+            ],
+        )
+        run_expect_fail(
+            desktop_bin,
+            [
+                "--acs-print-op", "--state-dir", str(st), "--op", "report_status",
+                "--caller", "desktop-host", "--job-id", j1["job_id"], "--status", "cancelled",
+            ],
+        )
         run_expect_fail(
             desktop_bin,
             [

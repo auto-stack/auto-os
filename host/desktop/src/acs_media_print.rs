@@ -625,19 +625,49 @@ impl MediaFocusService {
         if validate_id(&state.active_output_device, "active_output_device").is_err() {
             return Err("invalid active_output_device".to_string());
         }
+        if state.sessions.len() > MAX_SESSIONS {
+            return Err("sessions exceeds MAX_SESSIONS".to_string());
+        }
+        if state.audit.len() > MAX_AUDIT_ENTRIES {
+            return Err("audit exceeds MAX_AUDIT_ENTRIES".to_string());
+        }
+        let mut prev_seq = 0u64;
+        for a in &state.audit {
+            if a.seq == 0 || a.seq <= prev_seq || a.seq > state.next_audit_seq {
+                return Err("media audit sequence invariant violated".to_string());
+            }
+            prev_seq = a.seq;
+        }
         if let Some(ref fid) = state.focused_session_id {
             if !state.sessions.contains_key(fid) {
                 return Err("focused_session_id does not exist in sessions".to_string());
             }
         }
+        let mut playing_count = 0usize;
         for (k, s) in &state.sessions {
             if validate_id(k, "session_id").is_err()
                 || k != &s.session_id
                 || validate_id(&s.owner_principal, "owner_principal").is_err()
                 || validate_id(&s.output_device, "output_device").is_err()
+                || s.track_index == 0
             {
                 return Err("media session invariant violated".to_string());
             }
+            let is_focused = state.focused_session_id.as_deref() == Some(k.as_str());
+            if s.state == PlaybackState::Playing {
+                playing_count += 1;
+                if !is_focused {
+                    return Err("unfocused session cannot be in Playing state".to_string());
+                }
+            }
+            if s.was_playing_before_device_change
+                && (!is_focused || s.state != PlaybackState::PausedForDeviceChange)
+            {
+                return Err("was_playing_before_device_change invariant violated".to_string());
+            }
+        }
+        if playing_count > 1 {
+            return Err("multiple sessions in Playing state".to_string());
         }
         Ok(())
     }
@@ -792,6 +822,39 @@ impl MediaFocusService {
         Ok(view)
     }
 
+    /// Releases audio/media focus for `session_id` without closing/destroying
+    /// the registered session (pauses playback if currently `Playing`).
+    pub fn release_focus(
+        &self,
+        caller: &str,
+        session_id: &str,
+        now_ms: u64,
+    ) -> Result<MediaSessionView, MediaPrintError> {
+        let caller = validate_id(caller, "caller")?;
+        let sid = validate_id(session_id, "session_id")?;
+        let _lock = StateLockGuard::acquire(&self.state_dir, "media-focus.lock", DEFAULT_LOCK_TIMEOUT)?;
+        let mut state = self.load_locked()?;
+        let Some(existing) = state.sessions.get(&sid) else {
+            return Err(MediaPrintError::SessionNotFound { session_id: sid });
+        };
+        if existing.owner_principal != caller && caller != "desktop-host" {
+            return Err(MediaPrintError::PrincipalMismatch);
+        }
+        if state.focused_session_id.as_deref() == Some(sid.as_str()) {
+            state.focused_session_id = None;
+        }
+        let sess = state.sessions.get_mut(&sid).unwrap();
+        if sess.state == PlaybackState::Playing {
+            sess.state = PlaybackState::Paused;
+        }
+        sess.was_playing_before_device_change = false;
+        let sess_clone = sess.clone();
+        let view = Self::session_view(&state, &sess_clone);
+        Self::push_audit(&mut state, now_ms, "release_focus", &caller, "released", Some(&sid), 1);
+        self.save_locked(&mut state)?;
+        Ok(view)
+    }
+
     /// Dispatches a hardware/system media key (`desktop-host` only). Strictly
     /// mutates ONLY the single currently focused session — background sessions
     /// are untouched!
@@ -876,11 +939,16 @@ impl MediaFocusService {
 
         let updated_view = match kind {
             DeviceChangeKind::HeadphonesUnplugged | DeviceChangeKind::DeviceRemoved => {
-                if let Some(ref fid) = state.focused_session_id {
-                    if let Some(sess) = state.sessions.get_mut(fid) {
-                        if sess.state == PlaybackState::Playing {
-                            sess.state = PlaybackState::PausedForDeviceChange;
-                            sess.was_playing_before_device_change = true;
+                // Only pause active playback if the removed/unplugged device IS the active output device!
+                if dev == state.active_output_device {
+                    state.active_output_device = "none-detached".to_string();
+                    if let Some(ref fid) = state.focused_session_id {
+                        if let Some(sess) = state.sessions.get_mut(fid) {
+                            sess.output_device = "none-detached".to_string();
+                            if sess.state == PlaybackState::Playing {
+                                sess.state = PlaybackState::PausedForDeviceChange;
+                                sess.was_playing_before_device_change = true;
+                            }
                         }
                     }
                 }
@@ -1083,6 +1151,19 @@ pub enum PrintJobStatus {
     Cancelled,
 }
 
+impl PrintJobStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PrintJobStatus::Queued => "queued",
+            PrintJobStatus::Printing => "printing",
+            PrintJobStatus::Completed => "completed",
+            PrintJobStatus::Failed => "failed",
+            PrintJobStatus::OutcomeUnknown => "outcome_unknown",
+            PrintJobStatus::Cancelled => "cancelled",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PrintJobView {
     pub job_id: String,
@@ -1148,6 +1229,22 @@ impl PrintOutputService {
     }
 
     fn validate_state(state: &PersistedPrintState) -> Result<(), String> {
+        if state.jobs.len() > MAX_PRINT_JOBS {
+            return Err("jobs exceeds MAX_PRINT_JOBS".to_string());
+        }
+        if state.audit.len() > MAX_AUDIT_ENTRIES {
+            return Err("audit exceeds MAX_AUDIT_ENTRIES".to_string());
+        }
+        let mut prev_seq = 0u64;
+        for a in &state.audit {
+            if a.seq == 0 || a.seq <= prev_seq || a.seq > state.next_audit_seq {
+                return Err("print audit sequence invariant violated".to_string());
+            }
+            prev_seq = a.seq;
+        }
+        if state.idempotency_index.len() != state.jobs.len() {
+            return Err("idempotency_index cardinality mismatch with jobs".to_string());
+        }
         for (k, j) in &state.jobs {
             if validate_id(k, "job_id").is_err()
                 || k != &j.job_id
@@ -1155,8 +1252,26 @@ impl PrintOutputService {
                 || validate_id(&j.printer_id, "printer_id").is_err()
                 || validate_id(&j.idempotency_key, "idempotency_key").is_err()
                 || validate_sha256_hex(&j.document_sha256).is_err()
+                || !(1..=MAX_PAGES).contains(&j.page_count)
+                || !(1..=MAX_COPIES).contains(&j.copies)
+                || j.physical_dispatches != 1
             {
                 return Err("print job invariant violated".to_string());
+            }
+            let expected_ik = format!("{}:{}", j.owner_principal, j.idempotency_key);
+            if state.idempotency_index.get(&expected_ik).map(String::as_str) != Some(k.as_str()) {
+                return Err("job missing reverse idempotency_index entry".to_string());
+            }
+            if let Some(ref repl_id) = j.replaces_job_id {
+                if validate_id(repl_id, "replaces_job_id").is_err() || repl_id == k {
+                    return Err("invalid replaces_job_id".to_string());
+                }
+                let Some(orig) = state.jobs.get(repl_id) else {
+                    return Err("replaces_job_id references missing job".to_string());
+                };
+                if orig.owner_principal != j.owner_principal {
+                    return Err("replaces_job_id crosses principal boundary".to_string());
+                }
             }
         }
         for (ik, jid) in &state.idempotency_index {
@@ -1284,6 +1399,26 @@ impl PrintOutputService {
                         job_id: existing_id,
                     });
                 }
+                if existing.printer_id != printer
+                    || existing.format != format
+                    || existing.document_sha256 != sha
+                    || existing.page_count != page_count
+                    || existing.copies != copies
+                {
+                    Self::push_audit(
+                        &mut state,
+                        now_ms,
+                        "submit_print_job",
+                        &owner,
+                        "idempotency_key_conflict",
+                        Some(&existing_id),
+                        0,
+                    );
+                    self.save_locked(&mut state)?;
+                    return Err(MediaPrintError::InvalidRequest {
+                        detail: "idempotency_key reused with different print payload".to_string(),
+                    });
+                }
                 Self::push_audit(
                     &mut state,
                     now_ms,
@@ -1349,7 +1484,36 @@ impl PrintOutputService {
             PrintJobStatus::Completed | PrintJobStatus::Cancelled | PrintJobStatus::Failed
         ) {
             return Err(MediaPrintError::JobAlreadyFinalized {
-                status: format!("{:?}", job.status).to_ascii_lowercase(),
+                status: job.status.as_str().to_string(),
+            });
+        }
+        let valid_transition = matches!(
+            (job.status, new_status),
+            (
+                PrintJobStatus::Queued,
+                PrintJobStatus::Printing
+                    | PrintJobStatus::Completed
+                    | PrintJobStatus::Failed
+                    | PrintJobStatus::OutcomeUnknown
+                    | PrintJobStatus::Cancelled
+            ) | (
+                PrintJobStatus::Printing,
+                PrintJobStatus::Completed
+                    | PrintJobStatus::Failed
+                    | PrintJobStatus::OutcomeUnknown
+                    | PrintJobStatus::Cancelled
+            ) | (
+                PrintJobStatus::OutcomeUnknown,
+                PrintJobStatus::Completed | PrintJobStatus::Failed
+            )
+        );
+        if !valid_transition {
+            return Err(MediaPrintError::InvalidRequest {
+                detail: format!(
+                    "invalid spooler status transition: {} -> {}",
+                    job.status.as_str(),
+                    new_status.as_str()
+                ),
             });
         }
         job.status = new_status;
@@ -1359,7 +1523,7 @@ impl PrintOutputService {
             now_ms,
             "report_spooler_status",
             &caller,
-            &format!("{new_status:?}").to_ascii_lowercase(),
+            new_status.as_str(),
             Some(&jid),
             1,
         );
@@ -1391,7 +1555,7 @@ impl PrintOutputService {
         if orig.owner_principal != caller && caller != "desktop-host" {
             return Err(MediaPrintError::PrincipalMismatch);
         }
-        match orig.status {
+        let audit_outcome = match orig.status {
             PrintJobStatus::OutcomeUnknown if !explicit_user_reprint => {
                 Self::push_audit(
                     &mut state,
@@ -1405,13 +1569,19 @@ impl PrintOutputService {
                 self.save_locked(&mut state)?;
                 return Err(MediaPrintError::UnknownOutcomeNoAutoReprint { job_id: jid });
             }
-            PrintJobStatus::OutcomeUnknown | PrintJobStatus::Failed => {}
-            other => {
-                return Err(MediaPrintError::JobAlreadyFinalized {
-                    status: format!("{other:?}").to_ascii_lowercase(),
+            PrintJobStatus::OutcomeUnknown => "explicit_reprint_queued",
+            PrintJobStatus::Failed => "failed_retry_queued",
+            PrintJobStatus::Queued | PrintJobStatus::Printing => {
+                return Err(MediaPrintError::InvalidRequest {
+                    detail: format!("cannot retry active job in status '{}'", orig.status.as_str()),
                 });
             }
-        }
+            PrintJobStatus::Completed | PrintJobStatus::Cancelled => {
+                return Err(MediaPrintError::JobAlreadyFinalized {
+                    status: orig.status.as_str().to_string(),
+                });
+            }
+        };
         let composite_key = format!("{}:{new_ikey}", orig.owner_principal);
         if state.idempotency_index.contains_key(&composite_key) {
             return Err(MediaPrintError::InvalidRequest {
@@ -1442,7 +1612,7 @@ impl PrintOutputService {
         let view = Self::job_view(&repl, false);
         state.jobs.insert(repl_id.clone(), repl);
         state.idempotency_index.insert(composite_key, repl_id.clone());
-        Self::push_audit(&mut state, now_ms, "retry_print_job", &caller, "explicit_reprint_queued", Some(&repl_id), 1);
+        Self::push_audit(&mut state, now_ms, "retry_print_job", &caller, audit_outcome, Some(&repl_id), 1);
         self.save_locked(&mut state)?;
         Ok(view)
     }
@@ -1465,7 +1635,7 @@ impl PrintOutputService {
         }
         if !matches!(job.status, PrintJobStatus::Queued | PrintJobStatus::Printing) {
             return Err(MediaPrintError::JobAlreadyFinalized {
-                status: format!("{:?}", job.status).to_ascii_lowercase(),
+                status: job.status.as_str().to_string(),
             });
         }
         job.status = PrintJobStatus::Cancelled;
@@ -1497,8 +1667,7 @@ impl PrintOutputService {
             .jobs
             .values()
             .filter(|j| caller == "desktop-host" || j.owner_principal == caller)
-            .map(|j| j.physical_dispatches)
-            .sum())
+            .fold(0u32, |acc, j| acc.saturating_add(j.physical_dispatches)))
     }
 }
 
@@ -1619,6 +1788,14 @@ pub fn run_media_op_cli(args: &[String]) -> Result<(), String> {
             };
             serde_json::to_value(
                 svc.acquire_focus(caller, sid, play, pos, now_ms)
+                    .map_err(|e| e.to_string())?,
+            )
+            .unwrap()
+        }
+        "release_focus" => {
+            let sid = require_flag(&flags, "--session-id")?;
+            serde_json::to_value(
+                svc.release_focus(caller, sid, now_ms)
                     .map_err(|e| e.to_string())?,
             )
             .unwrap()
@@ -1804,17 +1981,19 @@ pub fn run_media_print_verify_cli(args: &[String]) -> Result<(), String> {
         if v_key.session_id != s_video.session_id || m_check.media_key_events_received != 0 {
             return Err("media key affected non-focused session".to_string());
         }
-        // Device unplug -> pause preserving position -> restore -> resumes!
+        // Switch to bt-earbuds, unplug active bt-earbuds -> pause preserving position -> switch to usb-dac -> resumes!
         msvc.dispatch_media_key("desktop-host", MediaKey::Play, now + 5).map_err(|e| e.to_string())?;
+        msvc.handle_device_change("desktop-host", DeviceChangeKind::OutputSwitched, "bt-earbuds", now + 6)
+            .map_err(|e| e.to_string())?;
         let unplugged = msvc
-            .handle_device_change("desktop-host", DeviceChangeKind::HeadphonesUnplugged, "bt-earbuds", now + 6)
+            .handle_device_change("desktop-host", DeviceChangeKind::HeadphonesUnplugged, "bt-earbuds", now + 7)
             .map_err(|e| e.to_string())?
             .ok_or_else(|| "missing session on unplug".to_string())?;
         if unplugged.state != PlaybackState::PausedForDeviceChange || unplugged.position_ms != 45_000 {
             return Err("device unplug did not safely pause preserving position".to_string());
         }
         let restored = msvc
-            .handle_device_change("desktop-host", DeviceChangeKind::OutputSwitched, "usb-dac", now + 7)
+            .handle_device_change("desktop-host", DeviceChangeKind::OutputSwitched, "usb-dac", now + 8)
             .map_err(|e| e.to_string())?
             .ok_or_else(|| "missing session on restore".to_string())?;
         if restored.state != PlaybackState::Playing || restored.output_device != "usb-dac" || restored.position_ms != 45_000 {
@@ -1922,22 +2101,40 @@ mod tests {
         assert_eq!(m2.track_index, 1);
         assert_eq!(m2.media_key_events_received, 0);
 
-        // Headphones unplugged -> pauses safely; output switched -> recovers playing on new device!
+        // Switch to bt-1, verify unrelated device removal does NOT pause bt-1, then unplug bt-1 -> pauses safely; restore -> resumes!
         svc.acquire_focus("auto-video", &video.session_id, true, Some(15_500), now + 7).unwrap();
+        svc.handle_device_change("desktop-host", DeviceChangeKind::OutputSwitched, "bt-1", now + 8).unwrap();
+        let still_playing = svc
+            .handle_device_change("desktop-host", DeviceChangeKind::DeviceRemoved, "usb-unrelated", now + 9)
+            .unwrap()
+            .unwrap();
+        assert_eq!(still_playing.state, PlaybackState::Playing);
+        assert_eq!(still_playing.output_device, "bt-1");
+
         let paused = svc
-            .handle_device_change("desktop-host", DeviceChangeKind::HeadphonesUnplugged, "bt-1", now + 8)
+            .handle_device_change("desktop-host", DeviceChangeKind::HeadphonesUnplugged, "bt-1", now + 10)
             .unwrap()
             .unwrap();
         assert_eq!(paused.state, PlaybackState::PausedForDeviceChange);
         assert_eq!(paused.position_ms, 15_500);
 
         let rec = svc
-            .handle_device_change("desktop-host", DeviceChangeKind::DeviceRestored, "bt-1", now + 9)
+            .handle_device_change("desktop-host", DeviceChangeKind::DeviceRestored, "bt-1", now + 11)
             .unwrap()
             .unwrap();
         assert_eq!(rec.state, PlaybackState::Playing);
         assert_eq!(rec.output_device, "bt-1");
         assert_eq!(rec.position_ms, 15_500);
+
+        // release_focus clears focus without closing the session
+        let rel = svc.release_focus("auto-video", &video.session_id, now + 12).unwrap();
+        assert!(!rel.has_focus && rel.state == PlaybackState::Paused);
+        assert_eq!(
+            svc.dispatch_media_key("desktop-host", MediaKey::Play, now + 13)
+                .unwrap_err()
+                .error_code(),
+            "no_active_focus"
+        );
 
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -1996,6 +2193,117 @@ mod tests {
             .unwrap();
         assert_eq!(j2.replaces_job_id.as_deref(), Some(j1.job_id.as_str()));
         assert_eq!(svc.total_physical_dispatches_for("auto-editor").unwrap(), 2);
+
+        // P1-1: Reusing idempotency_key with different payload rejected!
+        let other_sha = sha256_hex(b"other-document");
+        assert_eq!(
+            svc.submit_print_job("auto-editor", "office-printer", "ed-key-2", DocFormat::Pdf, &other_sha, 9, 1, now + 7)
+                .unwrap_err()
+                .error_code(),
+            "invalid_request"
+        );
+        // P1-2: Invalid spooler transitions rejected (Queued->Queued, OutcomeUnknown->Queued/Cancelled)
+        assert_eq!(
+            svc.report_spooler_status("desktop-host", &j2.job_id, PrintJobStatus::Queued, now + 8)
+                .unwrap_err()
+                .error_code(),
+            "invalid_request"
+        );
+        assert_eq!(
+            svc.report_spooler_status("desktop-host", &j1.job_id, PrintJobStatus::Queued, now + 9)
+                .unwrap_err()
+                .error_code(),
+            "invalid_request"
+        );
+        assert_eq!(
+            svc.report_spooler_status("desktop-host", &j1.job_id, PrintJobStatus::Cancelled, now + 10)
+                .unwrap_err()
+                .error_code(),
+            "invalid_request"
+        );
+        // OutcomeUnknown CAN reconcile to terminal Completed/Failed
+        let reconciled = svc
+            .report_spooler_status("desktop-host", &j1.job_id, PrintJobStatus::Completed, now + 11)
+            .unwrap();
+        assert_eq!(reconciled.status, PrintJobStatus::Completed);
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn acs11_review_hardening_corrupt_invariants_for_media_and_print() {
+        let root = temp_dir("corrupt");
+        let pdir = root.join("print");
+        let psvc = PrintOutputService::new(pdir.clone()).unwrap();
+        let sha = sha256_hex(b"doc");
+        // Tampered missing reverse idempotency_index rejected as corrupt_store
+        let bad_print = serde_json::json!({
+            "next_audit_seq": 0,
+            "jobs": {
+                "pj-1": {
+                    "job_id": "pj-1",
+                    "owner_principal": "auto-editor",
+                    "printer_id": "p1",
+                    "idempotency_key": "k1",
+                    "format": "pdf",
+                    "document_sha256": sha,
+                    "page_count": 1,
+                    "copies": 1,
+                    "status": "outcome_unknown",
+                    "replaces_job_id": null,
+                    "physical_dispatches": 1,
+                    "created_at_ms": 1
+                }
+            },
+            "idempotency_index": {},
+            "audit": []
+        });
+        std::fs::write(pdir.join("print-output-state.json"), serde_json::to_vec(&bad_print).unwrap()).unwrap();
+        assert_eq!(
+            psvc.total_physical_dispatches_for("auto-editor").unwrap_err().error_code(),
+            "corrupt_store"
+        );
+
+        // Tampered two Playing sessions rejected as corrupt_store
+        let mdir = root.join("media");
+        let msvc = MediaFocusService::new(mdir.clone()).unwrap();
+        let bad_media = serde_json::json!({
+            "next_audit_seq": 0,
+            "active_output_device": "speakers-default",
+            "focused_session_id": "ms-1",
+            "sessions": {
+                "ms-1": {
+                    "session_id": "ms-1",
+                    "owner_principal": "auto-music",
+                    "kind": "music",
+                    "state": "playing",
+                    "track_index": 1,
+                    "position_ms": 0,
+                    "output_device": "speakers-default",
+                    "was_playing_before_device_change": false,
+                    "media_key_events_received": 0,
+                    "created_at_ms": 1
+                },
+                "ms-2": {
+                    "session_id": "ms-2",
+                    "owner_principal": "auto-video",
+                    "kind": "video",
+                    "state": "playing",
+                    "track_index": 1,
+                    "position_ms": 0,
+                    "output_device": "speakers-default",
+                    "was_playing_before_device_change": false,
+                    "media_key_events_received": 0,
+                    "created_at_ms": 2
+                }
+            },
+            "audit": []
+        });
+        std::fs::write(mdir.join("media-focus-state.json"), serde_json::to_vec(&bad_media).unwrap()).unwrap();
+        assert_eq!(
+            msvc.inspect_session("auto-music", "ms-1").unwrap_err().error_code(),
+            "corrupt_store"
+        );
 
         let _ = std::fs::remove_dir_all(&root);
     }
