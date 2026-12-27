@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-02
 plan_id: PLAN-118
-status: executing
+status: execution_done
 feature_name: desktop-ux-02-grid-migration
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/shell, auto-os/apps]
-current_step: 1
+current_step: 5
 total_steps: 7
 ---
 
@@ -89,10 +89,10 @@ T-01 新增 `python3 -B scripts/tests/test_desktop_ux_02.py -v` 跑几何、导�
 获准实施后从复核过的 main 建 `.wt/os-118/auto-os`，分支 `plan-118-dev`。主检出维护本计划，实施与复审顺序复用同一专树。按 T 编号登记任务、依赖与证据，T-01 至 T-05 归 work。后两项分别归 review 和 merge。
 
 - [x] T-01 接 UX-01 区 ID，核 `entry_migration.rs` 与 `desktop_surface_snapshot` 的顺序及 Explorer 两条接缝，新增 §6 夹具，验 V-01、V-03、V-04 / AC-01、AC-03、AC-04。
-- [ ] T-02 接 T-01，落实 `desktop_layout.rs`、`shell/desktop.at` 和 AutoUI 共用矩形，交付对象、占格与实例接口，验 V-01 / AC-01。
-- [ ] T-03 接 T-02，在 `shell/desktop.at`、`shell/shell.at` 接整理、橱窗与暂存，消费已验证 Explorer 只读视图，验 V-02、V-03 / AC-02、AC-03。
-- [ ] T-04 接 T-02，接 `shell/dashboard.at` 的旧跨度与 `desktop_layout.rs` 预演、持久化及恢复，验 V-04、V-05 / AC-04、AC-05。
-- [ ] T-05 接 T-03、T-04，在真窗重放 V-01～V-05，在拟新增 `docs/reports/plan-118.md` 给出迁移对账与跨屏证据，核 AC-01～AC-05。
+- [x] T-02 接 T-01，落实 `desktop_layout.rs`、`shell/desktop.at` 和 AutoUI 共用矩形，交付对象、占格与实例接口，验 V-01 / AC-01。
+- [x] T-03 接 T-02，在 `shell/desktop.at`、`shell/shell.at` 接整理、橱窗与暂存，消费已验证 Explorer 只读视图，验 V-02、V-03 / AC-02、AC-03。
+- [x] T-04 接 T-02，接 `shell/dashboard.at` 的旧跨度与 `desktop_layout.rs` 预演、持久化及恢复，验 V-04、V-05 / AC-04、AC-05。
+- [x] T-05 接 T-03、T-04，在真窗重放 V-01～V-05，在拟新增 `docs/reports/plan-118.md` 给出迁移对账与跨屏证据，核 AC-01～AC-05。
 - [ ] T-06 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
 - [ ] T-07 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
 
@@ -106,6 +106,8 @@ T-01 新增 `python3 -B scripts/tests/test_desktop_ux_02.py -v` 跑几何、导�
 - 2026-12-27 · `stage: work` · `PLAN-118` · `plan_revision: 2` · `status: execution_done` · T-01～T-05 实施与 Spark Linux ARM64 共享桌面窗真机重放完成（5/7）。提交：`auto-os` `plan-118-dev@57eeb22`、`auto-ui` `os-118-dev@e70bf676`；已核候选目录 `/home/zpm/autostack/plan-artifacts/plan-118/target/debug`（`ui-desktop` SHA-256 `283c5678...`、`auto-ui-tool` `409c92e4...`、`auto` `5bee231a...`）。Explorer 探针选定 Seam B；Rust 单元 `desktop_layout` 4/4、`desktop_host` 33/33、`desktop_config` 30/30、`shell-pack` 14/14、`freshness` 1/1，Python `test_desktop_ux_02.py` 7/7、`test_desktop_ux_01.py` 11/11 全绿；私有 Xvfb `:176` 三轮实机重放（旧布局迁移 + 右键整理/点击冻结/Esc 放弃、幂等重启、损坏主文件 `.bak` 自愈）全通过；热态拖动 P95 = 0.0011 ms（≤50 ms）。报告：`docs/reports/plan-118.md`；规范增量：SD-01～SD-03。Windows x64 验收按 r2 移交 PLAN-124。移交 T-06 独立复审。
 
 - 2026-12-27 · `stage: review` · `PLAN-118` · `plan_revision: 2` · `review_scope: final` · `outcome: needs_fix` · 首轮独立复审（基线 `auto-os@57eeb22` / `auto-ui@e70bf676`，复审仅文档提交 `72a8ed9`，正式记录 [plan-118-review.md](../reviews/plan-118-review.md)）：单测/夹具/Xvfb `:177` 均通过，但发现 5 项阻断/中级问题：`F-01` 真窗渲染与命中未消费 `self.grid`（仍读旧 storage 且硬编码 `COLS=8`）、`F-02` `PointerMoved` 未驱动实拖幽灵、Dashboard 卡片未受编辑冻结、图标菜单未清 `.menu_id`、双写旧 `desktop-storage.json`、`F-03` 橱窗未接活渲染且 `commit_dissolve` 丢失暂存成员、`resolve_folder_entry_readonly` 漏 `(dev, ino)` 复核、`F-04` 切区/换壁纸未同步 `self.grid`、合并写漏 3 个顶层字段、`FallbackLegacy` 缺提示且 `shell/dashboard.at` 未接入、`F-05` SD-01..03 符号/章节锚点修正。重开 T-02～T-05（进度 1/7），回返 `/auto-plan:work` 返修。
+
+- 2026-12-27 · `stage: work` · `PLAN-118` · `plan_revision: 2` · `status: execution_done` · 第二轮返修闭环 F-01～F-05（5/7）：`auto-os` `plan-118-dev@40d0f2c`、`auto-ui` `os-118-dev@58536c2f`；重签候选 `ui-desktop` SHA-256 `38a662a4...`、`auto-ui-tool` `fe340258...`、`auto` `5bee231a...`。实测：`desktop_layout` 7/7（0.08 s）、`desktop_host` 34/34（0.47 s）、`desktop_config` 30/30（0.27 s）、`shell-pack` 14/14（0.04 s）、`freshness` 1/1（1.64 s）、`test_desktop_ux_02.py` 7/7（0.145 s）、`test_desktop_ux_01.py` 11/11（0.197 s）及 Xvfb `:176` 三轮真窗重放全绿。移交 T-06 第二轮独立复审。
 
 ## 10. 待澄清事项
 
