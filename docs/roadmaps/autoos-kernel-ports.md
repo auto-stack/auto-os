@@ -1,6 +1,6 @@
 # AutoOS 现有内核适配路线
 
-2026-12-26 · [设计 06 §1.1](../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports) · [Linux 安装态应用合同](../specs/release/linux-app-launch.md)
+2026-12-27 · [设计 06 §1.1](../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports) · [Linux 安装态应用合同](../specs/release/linux-app-launch.md)
 
 **先支持 StarryOS，再支持 zCore。** 首期用两份现有程序回答两个问题。Auto 编译器生成的静态程序能否直接执行？带动态库、图形和输入依赖的 AutoUI 应用能否完成一次真实交互？Linux 继续作为发行主线和行为对照。这里只跟踪现有内核的适配，ESP32 RTOS 与自研 MMU 内核沿用[设计 06 §4](../design/06-low-power-devices-and-kernel-roadmap.md#4-自研内核与兼容范围)的里程碑。
 
@@ -8,11 +8,11 @@
 |---|---|---|---|
 | [K-01](#k-01) | StarryOS x86_64 QEMU，Auto 原生程序和 AutoUI Counter | 使用已冻结的 Linux 应用与上游 QEMU 配置 | [PLAN-125](../plans/archive/125-starryos-x86-64-native-counter.md) 已通过 · [报告](../reports/plan-125.md) · [复审](../reviews/plan-125.md) |
 | [K-02](#k-02) | zCore 独立内核，复用首期应用与对照 | K-01 已通过，[可复跑用例](../../experiments/starryos/README.md)已交付 | [PLAN-142](../plans/archive/142-zcore-x86-64-native-counter.md) 已通过并归档 · [报告](../reports/plan-142.md) · [复审](../reviews/plan-142.md) |
-| [K-03](#k-03) | AutoOS 桌面、应用与本地服务 | 对应内核通过应用验收，先在 StarryOS 上开展 | 候选 |
+| [K-03](#k-03) | AutoOS 桌面、应用与本地服务 | 对应内核通过应用验收，先在 StarryOS 上开展 | [PLAN-143](../plans/143-starryos-desktop-session.md) · Weston 会话已立项 |
 | [K-04](#k-04) | Aunix 系统启动、登录与恢复 | StarryOS 完成 K-03，发行仓锁定系统输入 | 候选 |
 | [K-05](#k-05) | ARM64 虚拟机与目标设备 | StarryOS 的 x86_64 用例稳定，具备同架构 Linux 对照 | 候选 |
 
-K-02 正在执行。K-03、K-04、K-05 的范围按实测决定。K-02 与 StarryOS 桌面工作若共用启动器、通信或测试代码，先固定对照版本，串行修改、分别重放。
+K-01、K-02 已归档。K-03 先复用 K-01 的 x86_64 QEMU 和 D06 r05 载荷。StarryOS 上的 Weston 会话、自有合成器直驱输出和 zCore 会话分别记录。K-04、K-05 仍为候选。
 
 <a id="k-01"></a>
 
