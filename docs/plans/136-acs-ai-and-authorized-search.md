@@ -28,7 +28,7 @@ total_steps: 5
 
 1. **分来源授权本地搜索（`host/desktop/src/acs_search_ai.rs`，`acs.search-ai/1`）**：
    - 支持分来源独立提供方（`notes`、`jade`、`launcher`、`downloads`、`settings`），不强建跨仓统一共享索引；
-   - 严格按 `(caller, source_id)` 授权表与条目级可见性（`Public` / `PrincipalScoped`）过滤，各来源仅返回当前调用者有权访问的条目，未授权来源闭环拒绝或过滤零泄露；
+   - 严格按 `(caller, source_id)` 授权表、提供方写入白名单与条目级可见性（`SourceShared` / `PrincipalScoped`）过滤，各来源仅返回当前调用者有权访问的条目，未授权来源与越权写入闭环拒绝零泄露；
    - 默认纯本地查询（`upload_content == false`、`remote_upload_bytes == 0`），任何尝试上传本地查询内容的请求闭环拒绝（`local_upload_forbidden`）。
 2. **调用方隔离缓存与撤权即时清缓存**：
    - 查询缓存严格按 `(caller, source_id, query)` 隔离；一旦对某调用方撤销某来源授权（`revoke_source_access`），立即同步清除该调用方来自该来源的全部缓存结果，后续命中或离线缓存回读均不再返回已撤权条目。

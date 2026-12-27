@@ -80,6 +80,26 @@ def case_v01_per_source_acl_and_principal_isolation(desktop_bin: Path) -> None:
                 "--title", "ACS Design Private", "--snippet", "JADE-SECRET-DATA",
             ],
         )
+        # P0-1: Unauthorized provider cannot index or overwrite jade/notes items
+        run_expect_fail(
+            desktop_bin,
+            [
+                "--acs-search-ai-op", "--state-dir", str(st), "--op", "index",
+                "--caller", "evil-app", "--source", "jade", "--item-id", "j-private",
+                "--owner", "evil-app", "--visibility", "source_shared",
+                "--title", "HACKED", "--snippet", "POISONED",
+            ],
+        )
+        run_expect_fail(
+            desktop_bin,
+            [
+                "--acs-search-ai-op", "--state-dir", str(st), "--op", "index",
+                "--caller", "015-notes", "--source", "notes", "--item-id", "n-spoof",
+                "--owner", "auto-jade", "--visibility", "principal_scoped",
+                "--title", "Spoof", "--snippet", "Spoofed owner",
+            ],
+        )
+
         # Unauthorized explicit source query fails closed
         run_expect_fail(
             desktop_bin,
@@ -134,7 +154,7 @@ def case_v02_local_zero_upload_and_revoke_purges_cache(desktop_bin: Path) -> Non
             desktop_bin,
             ["--acs-search-ai-op", "--state-dir", str(st), "--op", "grant", "--caller", "auto-launcher", "--source", "notes"],
         )
-        # Upload attempt strictly refused
+        # Upload attempt strictly refused AND audited!
         run_expect_fail(
             desktop_bin,
             [
@@ -142,6 +162,21 @@ def case_v02_local_zero_upload_and_revoke_purges_cache(desktop_bin: Path) -> Non
                 "--caller", "auto-launcher", "--sources", "notes", "--query", "Budget", "--upload", "true",
             ],
         )
+        audit_up = run_json_cli(
+            desktop_bin,
+            ["--acs-search-ai-op", "--state-dir", str(st), "--op", "audit", "--caller", "desktop-host"],
+        )
+        assert any(e["outcome_code"] == "local_upload_forbidden" for e in audit_up["entries"])
+
+        # Empty --sources / comma segments rejected instead of widening query
+        for bad_src in ("", ",,,", "notes,"):
+            run_expect_fail(
+                desktop_bin,
+                [
+                    "--acs-search-ai-op", "--state-dir", str(st), "--op", "query",
+                    "--caller", "auto-launcher", "--sources", bad_src, "--query", "Budget",
+                ],
+            )
         # Query populates cache; repeat hits cache
         r1 = run_json_cli(
             desktop_bin,
@@ -213,6 +248,10 @@ def case_v03_ai_explicit_enable_and_cancellable_stream(desktop_bin: Path) -> Non
         # Cross-caller cannot poll or cancel another caller's stream
         run_expect_fail(
             desktop_bin,
+            ["--acs-search-ai-op", "--state-dir", str(st), "--op", "ai_poll", "--caller", "evil-app", "--stream-id", stream["stream_id"]],
+        )
+        run_expect_fail(
+            desktop_bin,
             ["--acs-search-ai-op", "--state-dir", str(st), "--op", "ai_cancel", "--caller", "evil-app", "--stream-id", stream["stream_id"]],
         )
 
@@ -221,17 +260,35 @@ def case_v03_ai_explicit_enable_and_cancellable_stream(desktop_bin: Path) -> Non
             ["--acs-search-ai-op", "--state-dir", str(st), "--op", "ai_cancel", "--caller", "auto-ai", "--stream-id", stream["stream_id"]],
         )
         assert canc["status"] == "cancelled" and canc["tokens_reserved"] == 0
+        # Double-cancel and poll after cancel both fail closed
+        run_expect_fail(
+            desktop_bin,
+            ["--acs-search-ai-op", "--state-dir", str(st), "--op", "ai_cancel", "--caller", "auto-ai", "--stream-id", stream["stream_id"]],
+        )
         run_expect_fail(
             desktop_bin,
             ["--acs-search-ai-op", "--state-dir", str(st), "--op", "ai_poll", "--caller", "auto-ai", "--stream-id", stream["stream_id"]],
+        )
+        # Completing a 1-chunk stream then calling cancel fails closed!
+        s_done = run_json_cli(
+            desktop_bin,
+            ["--acs-search-ai-op", "--state-dir", str(st), "--op", "ai_start", "--caller", "auto-ai", "--prompt", "quick", "--chunks", "1"],
+        )
+        run_json_cli(
+            desktop_bin,
+            ["--acs-search-ai-op", "--state-dir", str(st), "--op", "ai_poll", "--caller", "auto-ai", "--stream-id", s_done["stream_id"]],
+        )
+        run_expect_fail(
+            desktop_bin,
+            ["--acs-search-ai-op", "--state-dir", str(st), "--op", "ai_cancel", "--caller", "auto-ai", "--stream-id", s_done["stream_id"]],
         )
         q1 = run_json_cli(
             desktop_bin,
             ["--acs-search-ai-op", "--state-dir", str(st), "--op", "quota", "--caller", "auto-ai"],
         )
-        assert q1["used_tokens"] == 25 and q1["reserved_tokens"] == 0
+        assert q1["used_tokens"] == 50 and q1["reserved_tokens"] == 0
         assert q1["used_tokens"] + q1["remaining_tokens"] == q1["quota_limit_tokens"]
-        assert q1["cancelled_streams"] == 1
+        assert q1["cancelled_streams"] == 1 and q1["completed_streams"] == 1
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -284,6 +341,15 @@ def case_v05_verify_cli_and_content_free_audit(desktop_bin: Path) -> None:
         assert rep["local_only_zero_upload_ok"] is True
         assert rep["revoke_purged_cache_entries"] >= 1
         assert rep["ai_explicit_enable_cancel_quota_ok"] is True
+
+        # Re-running verify on non-fresh state_dir fails gracefully (no Rust panic!)
+        proc2 = subprocess.run(
+            [str(desktop_bin), "--acs-search-ai-verify", "--state-dir", str(st)],
+            capture_output=True,
+            text=True,
+            timeout=5.0,
+        )
+        assert proc2.returncode != 0 and "panicked at" not in proc2.stderr
 
         audit = run_json_cli(
             desktop_bin,
