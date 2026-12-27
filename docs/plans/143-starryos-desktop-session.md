@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 0
+current_step: 3
 total_steps: 9
 ---
 
@@ -81,17 +81,21 @@ x86_64 QEMU/KVM q35、OVMF、NVMe、virtio-gpu/tablet/keyboard、StarryOS、West
 
 主检出维护本计划。实施树 `D:/autostack/.wt/os-143/auto-os`，分支 `plan-143-dev`。产物 `D:/autostack/plan-artifacts/plan-143/`，WSL 专属工作目录 `~/os143`。无原生任务面板时以此清单为准。
 
-- [ ] T-01 work · 核对冻结输入、发行菜单、K-01 引导和 Aunix 对照，写入 session/README.md 及阶段报告。V-01～06，AC-01。
-- [ ] T-02 work · 接 T-01，新增 session/prepare.py、反例并制备隔离来宾。V-01，AC-01。
+- [x] T-01 work · 核对冻结输入、发行菜单、K-01 引导和 Aunix 对照，写入 session/README.md 及阶段报告。V-01～06，AC-01。
+- [x] T-02 work · 接 T-01，新增 session/prepare.py、反例并制备隔离来宾。V-01，AC-01。
 - [ ] T-03 work · 接 T-02，新增会话启动与观察入口，实测桌面、Shell、RQHost 和 Launcher。V-02，AC-02。
 - [ ] T-04 work · 接 T-03，验证菜单、并窗、焦点、保存重开及单窗关闭。V-03，AC-03。
 - [ ] T-05 work · 接 T-02 可先核对 PTY，接 T-03 做 AutoTerm 实际输入与退出。V-04，AC-04。
-- [ ] T-06 work · 接 T-02 独立验证配置服务及恢复。V-05，AC-04。
+- [x] T-06 work · 接 T-02 独立验证配置服务及恢复。V-05，AC-04。
 - [ ] T-07 work · 接 T-03～06，在同一会话重放并退出，整理 docs/reports/plan-143.md、限制与路线。V-06，AC-01～05。
 - [ ] T-08 review · 接 T-07，独立复核批准快照、实现及 V-01～06，提交 docs/reviews/plan-143.md，判定 AC-01～05。
 - [ ] T-09 merge · 接 T-08 通过，健康闸门、受影响回归、快进、归档、链接核对及清理。AC-01～05。
 
 ## 9. 复审记录
+
+- 2026-12-27 · `stage: work` · r1 · 3/9 · `outcome: needs_fix` · `next: T-03`。实施树 `D:/autostack/.wt/os-143/auto-os`，分支 `plan-143-dev`，基面 `8cef80e`。T-01 调研 `c395fe6`，T-02 制备与 T-06 服务 `c4d1295`。首轮 `~/os143/r1`，Windows 副本 `D:/autostack/plan-artifacts/plan-143/r1`，46 项摘要核对 1.038 秒（含复制及生成）。
+  - V-01 从冻结 D06 r05 原件独立制备 123.844 秒，35 载荷、12 菜单、6 条可发现命令。私有镜像制备 16.219 秒，K-01 的 459 个依赖、D06 47 件及辅助文件共 512 件。使用 `python3 -B experiments/starryos/session/test_prepare.py "$P"`，10/10，运行 0.160 秒，含启动和发现共 7.947 秒。每例从 setup 至 cleanup 计时，单位秒。changed_template 0.001093，existing_output 0.000534，incomplete_transfer 0.015232，inside_pack 0.000555，menu_matrix 0.000756，rq_only 0.000729，truncated_archive 0.137294，wrong_app_id 0.001843，wrong_index 0.000651，wrong_release 0.000911。无跳过。V-05 GCC 静态开发制备 17.848 秒；来宾 `time sh /opt/k03/config.sh` 0.14 秒，含两次启停、合法及拒绝读写、文件和备份检查，PID 217 → 223。以上为定向检查，未启动统一测试。
+  - V-02 首轮失败，D06 工具接受 rqhost，拒绝 `--internal-desktop-shell`，退出 2。V-03、04 在同一 Weston 中独立完成，待随完整 Shell 重放。V-06 首轮关窗后进程消失，但交互 shell 提前收尸，两个 wait 返回 127，残留 socket。整轮人工交互 519.651 秒，35 帧、34 次输入工具操作，最长 4.070317 秒。下一步单独制备冻结源码对应的 Shell 工具，原 35 件不变。
 
 - 2026-12-27 · `stage: work` · r1 · 0/9 · 进入 T-01。批准快照 `42ec62d941fefb7742fa61ca3cc3ea3e5690eba1`，计划文件 SHA-256 `d1eab9ed08797798a92d0cdaeab9f145b5c07c89d442c9351c79fb0095b62393`。
 
