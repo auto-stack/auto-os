@@ -104,6 +104,8 @@ T-01 新增 `python3 -B scripts/tests/test_desktop_ux_03.py -v`，验证挂载�
 
 - 2026-12-28 · `stage: work` · `PLAN-119` · `plan_revision: 2` · R2 返修完成（闭环首轮复审 `F-01`～`F-04`）。新候选提交：`auto-ui` `os-119-dev@5a208888`、`auto-os` `plan-119-dev@bb9b54d7`；已重编并签录 `plan-artifacts/plan-119/target/debug`（`ui-desktop` sha256 `56708339...fcbc8e`、`auto-ui-tool` sha256 `aa8abcc1...e5548`）。全套 Rust 单测（`desktop_widgets` 5/5、`desktop_host` 35/35、`desktop_layout` 8/8、`shell-pack` 14/14、`test_shell_pack_lib_freshness` 1/1）、Python 套件（`ux03` 6/6、`ux02` 7/7、`ux01` 11/11）、组合元数据体检（26/26）及私有 Xvfb 实机重放（含 `span 3×2` 与展开活动岛 `(760, 62)` 零穿透反例）全绿，交回独立复审（R2）。
 
+- 2026-12-28 · `stage: work` · `PLAN-119` · `plan_revision: 2` · R3 返修完成（闭环 R2 复审回归 `R2-01`～`R2-02`）。新候选提交：`auto-ui` `os-119-dev@04250f3a`、`auto-os` `plan-119-dev@824ef03d`；已重编并签录 `plan-artifacts/plan-119/target/debug`（`ui-desktop` sha256 `5c81f578...d36c1d`、`auto-ui-tool` sha256 `b485fdb7...3bdd81`）。`desktop_host` 36/36、`desktop_widgets` 5/5、`ux03` 6/6、`ux01` 11/11 及 Xvfb 真窗 `Ctrl+Alt+N` → `Ctrl+Alt+Right` 切区 `ws: 2`（`active_subs: 0`）全绿，交回独立复审（R3）。
+
 ## 10. 待澄清事项
 
 AutoUI 在 T-01 确认编译挂载与回执能直达原业务实例后开放四面联调。产品负责人依据首轮试用请用户裁定空闲岛是否保留最小指示，试用默认空闲释放、允许显式钉住。
