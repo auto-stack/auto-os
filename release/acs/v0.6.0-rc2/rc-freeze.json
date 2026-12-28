@@ -25,7 +25,7 @@
   "repositories": {
     "auto-acs-studio": {
       "branch": "main",
-      "commit": "7a5b1b844f48eebdcdc605d1dbab64c176c07460",
+      "commit": "ec99361d695af42ab900b13f808a11087142cd22",
       "plans_archived": [
         "PLAN-001",
         "PLAN-002",
@@ -51,12 +51,12 @@
     },
     "auto-lang": {
       "branch": "master",
-      "commit": "b4a3453cb5d2a0890ee36affd683c7eb0b771fa5",
+      "commit": "adf2edb0dba99df1e6e6f723311c145d5786463b",
       "plan_1465_commit": "d23ececfd3",
       "plans_archived": [
         "PLAN-1465"
       ],
-      "v06_rc2_website_commit": "b4a3453cb5d2a0890ee36affd683c7eb0b771fa5"
+      "v06_rc2_website_commit": "adf2edb0dba99df1e6e6f723311c145d5786463b"
     },
     "auto-get": {
       "branch": "main",
@@ -98,7 +98,9 @@
         "PLAN-145",
         "PLAN-146",
         "PLAN-147",
-        "PLAN-148"
+        "PLAN-148",
+        "PLAN-149",
+        "PLAN-150"
       ]
     },
     "auto-scape": {
@@ -137,7 +139,7 @@
   "catalog": {
     "version": "0.6.0-rc2",
     "data_class": "release",
-    "promotion_note": "Official release data_class built with allow_fixture=False. Spark Linux ARM64 host records carry real plan report SHA-256 digests; ACS-19 studio-codegen is marked preview pending submodule pin bump; Windows AMD64 and Aunix Linux AMD64 remain honestly pending_verification until target-host signoff.",
+    "promotion_note": "Official release data_class built with allow_fixture=False. Spark Linux ARM64 host records carry real plan report SHA-256 digests; ACS-19 studio-codegen stays preview in the frozen v0.6.0-rc2 snapshot pending multi-host promotion; Windows AMD64 and Aunix Linux AMD64 remain honestly pending_verification until target-host signoff.",
     "input_path": "release/acs/v0.6.0-rc2/release-input.json",
     "input_sha256": "7e4b36674e482bb781bba1d0196698cd46371e1135e16952a1404583b6ab5d6f",
     "public_path": "release/acs/v0.6.0-rc2/acs-catalog.public.json",
@@ -166,7 +168,7 @@
       "target_arch": "arm64",
       "host": "ace-desktop",
       "signoff_status": "verified_local_ace_and_vue",
-      "notes": "Native Spark Linux ARM64 ACE runtime and os-desktop CLI (acs-eval-status / acs-route-replay / linux_pkg pre-spawn gate) verified in PLAN-116; Vue codegen parity verified upstream on auto-acs-studio@adf35b22e8."
+      "notes": "Native Spark Linux ARM64 ACE runtime, os-desktop CLI (acs-eval-status / acs-route-replay / linux_pkg pre-spawn gate), and 4-consumer v0.6.0-rc2 parity verified in PLAN-150 with auto-acs-studio@ec99361d69 (PLAN-005/006) and auto-lang@adf2edb0db."
     },
     {
       "id": "windows-amd64",
