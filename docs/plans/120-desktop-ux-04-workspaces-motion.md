@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-04
 plan_id: PLAN-120
-status: executing
+status: execution_done
 feature_name: desktop-ux-04-workspaces-motion
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/shell, auto-os/apps]
-current_step: 0
+current_step: 5
 total_steps: 7
 ---
 
@@ -83,11 +83,11 @@ Auto / AutoUI、Iced、RQ 与共享 wgpu，沿用[合成器设计 §3、6](../de
 
 获准实施后从复核过的 main 建 `.wt/os-120/auto-os`，分支 `plan-120-dev`。主检出维护本计划，实施与复审顺序复用同一专树。按 T 编号登记任务、依赖与证据，T-01 至 T-05 归 work。后两项分别归 review 和 merge。
 
-- [ ] T-01 接 UX-01，在 `desktop_rq.rs` 事件到呈现路径核测点，冻结设备、甩动阈值及样本，新增 §6 用例并录 V-04 基线 / AC-04。
-- [ ] T-02 接 T-01，在 `shell/switcher.at`、`shell/shell.at` 接窗口快照和跨区焦点，验 V-02 / AC-02。
-- [ ] T-03 接 T-02 与 UX-02，在 `shell/desktop.at` 和工作区投影接总览、持久化、恢复与删除。验 V-01 / AC-01。
-- [ ] T-04 接 T-02，与 AutoUI、Launcher 对接 `desktop_rq.rs` 和 `shell/shell.at` 的窗口菜单、搜索、平铺与动效，验 V-02、V-03 / AC-02、AC-03。
-- [ ] T-05 接 T-03、T-04，回放 V-01～V-04，拟写 `docs/reports/plan-120.md` 的分组分位数、首败、资源与降级对照，核 AC-01～AC-04。
+- [x] T-01 接 UX-01，在 `desktop_rq.rs` 事件到呈现路径核测点，冻结设备、甩动阈值及样本，新增 §6 用例并录 V-04 基线 / AC-04。
+- [x] T-02 接 T-01，在 `shell/switcher.at`、`shell/shell.at` 接窗口快照和跨区焦点，验 V-02 / AC-02。
+- [x] T-03 接 T-02 与 UX-02，在 `shell/desktop.at` 和工作区投影接总览、持久化、恢复与删除。验 V-01 / AC-01。
+- [x] T-04 接 T-02，与 AutoUI、Launcher 对接 `desktop_rq.rs` 和 `shell/shell.at` 的窗口菜单、搜索、平铺与动效，验 V-02、V-03 / AC-02、AC-03。
+- [x] T-05 接 T-03、T-04，回放 V-01～V-04，拟写 `docs/reports/plan-120.md` 的分组分位数、首败、资源与降级对照，核 AC-01～AC-04。
 - [ ] T-06 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
 - [ ] T-07 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
 
@@ -101,6 +101,8 @@ Auto / AutoUI、Iced、RQ 与共享 wgpu，沿用[合成器设计 §3、6](../de
 - 2026-12-28 · `stage: work` · `PLAN-120` · `plan_revision: 2` · T-01～T-05 实施完成。候选提交：`auto-ui` `os-120-dev@d507824c`、`auto-os` `plan-120-dev@284f0364`；已签录 `plan-artifacts/plan-120/target/debug`（`ui-desktop` sha256 `393d7876...a12c98`、`auto-ui-tool` sha256 `5bdfaf8d...546255`）。Rust（`desktop_ux04` 4/4、`desktop_host` 37/37、`shell-pack` 14/14、`test_shell_pack_lib_freshness` 1/1）、Python（`ux04` 5/5、`ux03` 6/6、`ux02` 7/7、`ux01` 11/11）、组合体检 26/26 及私有 Xvfb 三轮真窗重放（插桩 / `NO_CULL`+冷启恢复 / 无插桩）全绿，转独立复审（T-06）。
 
 - 2026-12-28 · `stage: review` · `PLAN-120` · `plan_revision: 2` · 第 1 次独立复审 `needs_fix`（doc-only `7f9086c`，复审记录见 `docs/reviews/plan-120-review.md`）。发现 4 项 Blocker（`F-01` 非连续区号冷启 clamp/删除确认取消/指纹漏区名/会话恢复未接线、`F-02` `window_mru` 丢最小化窗/switcher 缺 `all_workspaces` 与代次校验/多实例与守卫未接线、`F-03` 最大化窗标题栏 0px 按下误还原毁双击/`cancel_capture` 漏清 `snap_preview`/手势与搜索未接线、`F-04` V-04 含人工循环桩且真窗重放缺真实多窗呈现/键入采样与动画消费）与 1 项 Medium（`F-05` 规范与报告对账）。退回 `executing` 重开 T-01～T-05 进入 R2 返修。
+
+- 2026-12-28 · `stage: work` · `PLAN-120` · `plan_revision: 2` · R2 返修完成（闭环 `F-01`～`F-05`）。新候选提交：`auto-ui` `os-120-dev@bfbecdeb`、`auto-os` `plan-120-dev@32ef46fc`；已重编并签录 `plan-artifacts/plan-120/target/debug`（`ui-desktop` sha256 `e2a651a4...076da2`、`auto-ui-tool` sha256 `ca35fdaf...da8da1`）。Rust（`desktop_host` 38/38、`desktop_ux04` 4/4、`desktop_widgets` 5/5、`desktop_layout` 8/8、`shell-pack` 14/14、`test_shell_pack_lib_freshness` 1/1）、Python（`ux04` 5/5、`ux03/02/01` 24/24）及真实双 ACE 窗（`011-calculator` + `012-clock`）四轮 Xvfb 重放（`present P95 15.84 ms`、`key_ready P95 54.64 ms`、`NO_CULL` 对照、非连续 `[id=3]` 反例 `ws: 3` 与无插桩复测）全绿，交回独立复审（R2）。
 
 ## 10. 待澄清事项
 
