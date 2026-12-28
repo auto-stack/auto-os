@@ -61,8 +61,13 @@ umask 022
 mkdir /run/current-system
 cp -R /opt/k03/sw "$sw"
 (cd "$sw" && sha256sum -c /opt/k03/SHA256SUMS) >"$system/payload.log"
-(cd /opt/k03 && sha256sum -c shell.sha256)
-echo K03B_INSTALLED
+if [ -f /opt/k03/shell.sha256 ]; then
+    (cd /opt/k03 && sha256sum -c shell.sha256)
+    echo K03B_INSTALLED source=legacy
+else
+    [ -x /opt/k03b/k03b-desktop ] && [ ! -e /opt/k03/bin/k03-shell ] || exit 1
+    echo K03B_INSTALLED source=bundle
+fi
 stage=apk
 apk verify --no-network "$apkdir"/*/*/APKINDEX.tar.gz "$apkdir"/*/*/*.apk >"$system/apk.log"
 apk add --no-progress --no-network --repositories-file "$apkdir/repositories" \

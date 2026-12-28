@@ -61,7 +61,30 @@ def facts(run, *, writing):
     return drives[0], start, end, hashes
 
 
-def verify(first, second):
+def candidate(run, pin):
+    """Bind both captures to the external distro lock, not a self-reported ID."""
+    require(json.loads((run / 'candidate.json').read_bytes()) == pin, f'{run}: candidate lock')
+    manifest = (run / 'manifest.json').read_bytes()
+    require(hashlib.sha256(manifest).hexdigest() == pin['manifest_sha256'], f'{run}: manifest')
+    files = {e['path']: e['sha256'] for e in json.loads(manifest)['entries']}
+    require(len(files) == pin['files'] and
+            files.get('rootfs/opt/k03b/k03b-desktop') == pin['desktop_sha256'], f'{run}: desktop')
+    overlay = hashlib.sha256((run / 'overlay.sha256').read_bytes()).hexdigest()
+    require(files.get('rootfs/opt/k03b/overlay.sha256') == overlay, f'{run}: overlay')
+    boot = (run / 'boot.sha256').read_text().splitlines()
+    for key in ['kernel.efi', 'firmware/x64/code.fd', 'firmware/x64/vars.fd']:
+        require(any(line.startswith(files['boot/' + key] + '  ') for line in boot), f'{run}: {key}')
+    raw = (run / 'serial.log').read_text(errors='replace')
+    for receipt in ('K03B_INSTALLED source=bundle', 'K03B_DESKTOP_MODE=installed'):
+        require(raw.count(receipt) == 1, f'{run}: {receipt}')
+
+
+def verify(first, second, lock=None):
+    if lock:
+        pin = json.loads(lock.read_bytes())
+        for run in (first, second):
+            candidate(run, pin)
+        print('verified StarryOS candidate', pin['sha256'])
     a, b = facts(first, writing=True), facts(second, writing=False)
     require(a[0] == b[0] and a[2] < b[1], 'expected sequential boots of the same disk')
     for name in ['image.sha256', 'overlay.sha256', 'boot.sha256']:
@@ -75,6 +98,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('first', type=Path)
     parser.add_argument('second', type=Path)
+    parser.add_argument('--candidate-lock', type=Path)
     args = parser.parse_args()
-    verify(args.first, args.second)
+    verify(args.first, args.second, args.candidate_lock)
     print(f'audit elapsed={time.monotonic()-start:.6f}s')

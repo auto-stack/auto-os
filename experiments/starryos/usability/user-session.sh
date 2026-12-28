@@ -144,13 +144,15 @@ until [ -S "$ipc/autodesk-rqhost.sock" ]; do
 done
 ls -ln "$ipc"
 stage=desktop
-if [ -e /opt/k03b/k03b-desktop ]; then
+if [ -x /opt/k03b/k03b-desktop ]; then
     echo K03B_DESKTOP_MODE=installed
     launch desktop /opt/k03b/k03b-desktop
-else
+elif [ ! -e /opt/k03b/k03b-desktop ] && [ -f /opt/k03/shell.sha256 ] && [ -x /opt/k03/bin/k03-shell ]; then
     echo K03B_DESKTOP_MODE=control
     export AUTO_UI_TOOL_BIN=/opt/k03/bin/k03-shell
     launch desktop "$sw/bin/ui-desktop" --apps-dir "$AUTO_OS_ROOT/apps"
+else
+    exit 1
 fi
 desktop=$child
 echo "K03B_SESSION desktop=$desktop rq=$rq config=$config"
