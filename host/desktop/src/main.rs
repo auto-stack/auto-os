@@ -47,6 +47,7 @@ pub mod desktop_layout;
 pub mod desktop_notifications;
 pub mod desktop_ux04;
 pub mod desktop_widgets;
+pub mod session_policy;
 mod entry_migration;
 mod health;
 mod linux_pkg;
@@ -297,6 +298,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // PLAN-121 (UX-05): Notification center, ACS task summary & reminders CLI
     if args.iter().any(|a| a == "--ux05-op" || a.starts_with("--ux05-op=")) {
         desktop_notifications::run_ux05_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-122 (UX-06): System tray, device controls, IME & Aunix session policy CLI
+    if args.iter().any(|a| a == "--ux06-op" || a.starts_with("--ux06-op=")) {
+        session_policy::run_ux06_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 

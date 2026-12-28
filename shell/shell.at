@@ -75,6 +75,10 @@ widget Desktop {
         DesktopEditToggle,
         // PLAN-119 (UX-03)：活动岛展开/收起切换（island_toggle）。
         IslandToggle,
+        // PLAN-122 (UX-06)：托盘控制中心、输入源切换与时钟日历/提醒弹层。
+        TrayToggle,
+        TrayInputCycle,
+        TrayClockToggle,
         // Ctrl+Tab 与任务栏共用同一个 MRU 切换器。
         SwitcherToggle,
         // PLAN-526 T8：dock 条目右键菜单（win_menu 态门控 popover 内容
@@ -108,6 +112,12 @@ widget Desktop {
         // PLAN-012 v1.6：通知面板可见性（"1"/""；宿主 overlay 组件直读
         // 投影——铃铛打开态高亮唯一事实源，外点/×/Esc 自隐后同步翻转）。
         var __wm_notes_visible str = ""
+        // PLAN-122 (UX-06)：系统托盘与输入源投影态（宿主按会话能力与视口宽度派生）。
+        var __wm_tray_input str = "US"
+        var __wm_tray_status str = ""
+        var __wm_tray_privacy str = ""
+        var __wm_tray_open str = ""
+        var __wm_tray_battery str = ""
         // PLAN-024 v1.8：dashboard 面板可见性投影（"1"/""——dock Dashboard 钮
         // 打开态高亮判据；__wm_notes_visible 同型）。
         var __wm_dashboard str = ""
@@ -640,31 +650,37 @@ widget Desktop {
                             }
                         }
                     }
-                    // Plan 497 G2：托盘组右置尾部——[状态图标挂载点容器]
-                    // [时钟]。挂载点 v1 为空 row（app 图标注册 API 为
-                    // 非目标；容器先行占位，后续状态图标挂此）；
-                    // 铃铛（479）/齿轮（487）/电源（526）即组内既有成员。
+                    // PLAN-122 (UX-06)：系统托盘实装——输入源切换钮 + 控制中心/设备状态钮
+                    // （隐私采集红点可见；窄屏由宿主自动折叠文字为紧凑图标）。
                     row {
-                        style: "items-center gap-0"
-                    }
-                    // PLAN-014 W-06'：时钟两行（上行 HH:MM / 下行 M月D日
-                    // 周X——__wm_clock/__wm_date 独立注入独立脏帧；无点击
-                    // 臂——注册表无日历 app，§10-Q3）。
-                    // PLAN-035 T-01：justify-center 退役——适配层对无 width
-                    // 类的 justify-center 列给包装容器 width=Fill（垂直居
-                    // 中实现副作用，renderer.rs apply_column_style），clock
-                    // 列由此成为任务栏行第二个 Fill 元素与 spacer 平分剩余
-                    // 空间，右组图标被夹屏幕中央（实机+headless 双证，
-                    // tmp/p035/attribution.md #1）。行 items-center 已承载
-                    // 垂直居中，列须 shrink 包裹（SD-05 布局合同：任务栏
-                    // 主轴 Fill 元素恰一）。
-                    col {
-                        style: "items-center px-2"
-                        text .__wm_clock {
-                            style: "text-xs text-muted-foreground tabular-nums leading-tight"
+                        style: "items-center gap-1"
+                        button (text: .__wm_tray_input, variant: "ghost") {
+                            onclick: .TrayInputCycle
+                            style: "h-9 px-2 text-xs font-semibold rounded-lg bg-muted/60 text-foreground hover:bg-primary/20"
                         }
-                        text .__wm_date {
-                            style: "text-[10px] text-muted-foreground leading-tight"
+                        button (text: if .__wm_tray_status != "" { .__wm_tray_status } else { "控制" }, variant: "ghost") {
+                            onclick: .TrayToggle
+                            style: if .__wm_tray_open == "1" {
+                                "h-9 px-2 text-xs rounded-lg bg-primary text-primary-foreground"
+                            } else {
+                                if .__wm_tray_privacy == "1" {
+                                    "h-9 px-2 text-xs rounded-lg bg-error/25 text-error"
+                                } else {
+                                    "h-9 px-2 text-xs rounded-lg bg-muted/60 text-foreground hover:bg-primary/20"
+                                }
+                            }
+                        }
+                    }
+                    // PLAN-122 (UX-06)：点击时钟打开日历/时区/提醒弹层（tray_clock_toggle）。
+                    mouse-area (onclick: .TrayClockToggle) {
+                        col {
+                            style: "items-center px-2 cursor-pointer"
+                            text .__wm_clock {
+                                style: "text-xs text-muted-foreground tabular-nums leading-tight"
+                            }
+                            text .__wm_date {
+                                style: "text-[10px] text-muted-foreground leading-tight"
+                            }
                         }
                     }
                     // PLAN-019 v1.7：显示桌面 sliver（任务栏最右缘细条——
@@ -791,6 +807,9 @@ widget Desktop {
         .OpenSettingsPanel -> { .SendCmd("open_settings") }
         .DesktopEditToggle -> { .SendCmd("desktop_edit_toggle") }
         .IslandToggle -> { .SendCmd("island_toggle") }
+        .TrayToggle -> { .SendCmd("tray_toggle") }
+        .TrayInputCycle -> { .SendCmd("tray_input_cycle") }
+        .TrayClockToggle -> { .SendCmd("tray_clock_toggle") }
         // PLAN-526 T8：条目右键 → 菜单态（popover open 条件或合 hover）。
         .PinMenu(app) -> { .WinMenu("app:" + app) }
         .WinMenu(wid) -> {
