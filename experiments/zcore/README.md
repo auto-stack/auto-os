@@ -6,6 +6,8 @@
 
 本实验在独立复审后由 PLAN-127 换号为 PLAN-142。命令、脚本注释、OS127 日志、历史工作路径和原始证据沿用执行时的编号。
 
+Spark 端请先读 [zCore ARM64 接手说明](../../docs/guides/spark-zcore-arm64-handoff.md)。以下命令仅适用于 x86_64，不能直接用于 ARM64 来宾。
+
 ## 单独准备
 
 在 Linux x86_64 使用独立目录。需要 Git、GNU Make、GCC 11.4、Python 3.10、Rust nightly-2026-09-01（rust-src、llvm-tools-preview、x86_64-unknown-uefi）、QEMU 6.2 和 qemu-img。实测为 WSL Ubuntu 22.04，KVM，CPU host，单核 3 GiB。主机须能访问 /dev/kvm。这里以 OS 指向实施检出，K1 含 [PLAN-125 冻结输入](../starryos/README.md) 的 inputs 和 gnu-replay。无需启动宿主桌面。
