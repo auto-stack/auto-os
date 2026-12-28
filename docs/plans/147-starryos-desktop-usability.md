@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-03B
 plan_id: PLAN-147
-status: execution_done
+status: reviewed
 feature_name: starryos-desktop-usability
 author: [Codex]
 created_at: 2026-12-28
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os-distro/starryos]
-current_step: 7
+current_step: 8
 total_steps: 9
 ---
 
@@ -93,10 +93,13 @@ SD-01 · `auto-os-distro/README.md` 的 StarryOS 目标和 `auto-os-distro/scrip
 - [x] T-05 work · 接 T-02、03，完成业务链及同盘二次冷启动，回读笔记和设置。AC-04。
 - [x] T-06 work · 接 T-01～05，以正式装配重建并复验，核对清单及未登记补件。AC-05。
 - [x] T-07 work · 接 T-06，汇总复跑说明、实测报告、债务及路线影响。AC-01～05。
-- [ ] T-08 review · 接 T-07，独立终审并逐项判定。AC-01～05。
+- [x] T-08 review · 接 T-07，独立终审并逐项判定。AC-01～05。
 - [ ] T-09 merge · 接 T-08 通过与交付授权，核对闸门、合入、归档及清理。AC-01～05。
 
 ## 9. 复审记录
+
+- 2026-12-28 · `stage: review` · `review_scope: final` · **PLAN-147 r2 · 8/9** · `outcome: pass` · `next: merge T-09 待交付授权`。独立复审人 Codex `/root/independent147`，批准稿 `f049c0c`、交接 `0e5a35a`。AC-01～05、V-01～06 与 SD-01 通过。[独立终审](../reviews/plan-147.md)绑定 auto-os `4d6d85bb3d58104312f7fd4eabf47c07f474cdb1` 及 auto-os-distro `37dc93d28643cff37882d75851a325ef19a50265`。实施分支另有纯文档提交，终审 `be0a16ff4e9f`，验证缺口[台账](DEBTS.md#starryos-usability-147) `af2e3d2419aa`。
+  - 整机等待 1885.713 秒，八组 Python 58/58、Rust 10/10 统一重放 7.412952 秒，无跳过。启动记录复核 0.388 秒，发行校验 12.399 秒、独立空目录安装 23.360 秒另计。复用 r8、r9 的 46 帧及原始会话，未重启 QEMU。退出校验会放过三类矛盾记录，人工核对原始 PID、信号及关闭回执后确认实测日志一致。Dock 高亮、即时切换和末窗 HostLost 仍待处理。未合入、归档或推送。
 
 - 2026-12-28 · `stage: work` · **PLAN-147 r2 · 7/9** · `outcome: pass` · `next: review T-08`。T-06、T-07 完成，V-01～06、AC-01～05 的工作阶段证据齐全。主计划基面 `f049c0c`。实施树为 `D:/autostack/.wt/os-147/{auto-os,auto-os-distro}`，均为 `plan-147-dev`。auto-os 代码 `51774c4`、`ace957a`、`3cf387f`，报告与交接 `4d6d85bb3d58104312f7fd4eabf47c07f474cdb1`。发行仓原候选 `771925c`，最终锁定 `37dc93d28643cff37882d75851a325ef19a50265`。K-01、冻结 AutoUI `9263a5d`、D06 r05 输入与版本见实施树的 `docs/reports/plan-147.md`、`experiments/starryos/usability/README-desktop.md` 和发行仓 `docs/plans/OS-147.md`。两个实施树均为本地提交，未合入或发布。
   - r01 的同盘核对通过，r7 画面仍有两枚首行图标被遮挡。补充真实绘制与命中区反例，r02 保留自定义布局，默认图标全部可见。保留 r01 故障对照。固定宿主复装两份 r02 归档，cmp 相同，SHA-256 `5b5d672d7f7d5dd01064cb0b711be6d665a2e983aefcdb5ebce96381e9360df3`。制包 21.521、25.066 秒，比较 3.001 秒，校验 6.169 秒，安装 17.429 秒。563 项归档、559 件盘内回读。Windows 原始证据及离线包在 `D:/autostack/plan-artifacts/plan-145/{r02,r8,r9}`，WSL 原件在 Ubuntu-22.04 `~/os145`。
