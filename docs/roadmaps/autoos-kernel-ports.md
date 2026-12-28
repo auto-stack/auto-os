@@ -50,7 +50,7 @@ AutoOS 负责装配与验证。用同一份 x86_64 `hello-ac.elf` 在 Aunix 和 
 
 ### K-03B · 普通用户的 StarryOS 桌面
 
-[PLAN-150](../plans/150-starryos-desktop-usability.md) 从一次性 root 会话推进到开机自动进入普通用户桌面。先验证可写系统盘、Shell 图标与安装菜单，再核对独立窗、RQ 窗、笔记、终端和设置。以同盘关机再开机后读回用户内容和可重复装配为退出条件。自有合成器直驱和 zCore 桌面仍分别验收。
+[PLAN-151](../plans/151-starryos-desktop-usability.md) 从一次性 root 会话推进到开机自动进入普通用户桌面。先验证可写系统盘、Shell 图标与安装菜单，再核对独立窗、RQ 窗、笔记、终端和设置。以同盘关机再开机后读回用户内容和可重复装配为退出条件。自有合成器直驱和 zCore 桌面仍分别验收。
 
 <a id="k-04"></a>
 
