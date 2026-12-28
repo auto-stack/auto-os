@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-07
 plan_id: PLAN-123
-status: executing
+status: execution_done
 feature_name: desktop-ux-07-auto-customization
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/shell, auto-os/apps]
-current_step: 0
+current_step: 5
 total_steps: 7
 ---
 
@@ -86,11 +86,11 @@ AutoUI 树绑定目标 `AUTO_OS_ROOT`，执行 `cargo test -p auto-ui-tools test
 
 获准实施后从复核过的 main 建 `.wt/os-123/auto-os`，分支 `plan-123-dev`。主检出维护本计划，实施与复审顺序复用同一专树。按 T 编号登记任务、依赖与证据，T-01 至 T-05 归 work。后两项分别归 review 和 merge。
 
-- [ ] T-01 接 UX-02～06 稳定接口，盘点 `shell/*.at` 与 AutoUI `rust_ui.rs`，冻结版本、可信保留区与最小样本，补 §6 夹具，验 V-01、V-02 / AC-01、AC-02。
-- [ ] T-02 接 T-01，抽取五面并编译底栏与分离式内置变体，在 `shell/shell.at` 和设置入口复验 V-01 / AC-01。
-- [ ] T-03 接 T-01，核 AutoLang、AutoUI 与平台隔离交件，验证 `run_desktop_shell`、编译诊断与试用边界，V-02、V-03 / AC-02、AC-03。未通过时阻止 B。
-- [ ] T-04 接 T-02、T-03，在 `desktop_page.at` 对接经验证的设置流程及 `shell_variant.rs` 试用、确认与回退，验 V-03、V-04 / AC-03、AC-04。
-- [ ] T-05 接 T-04 和 UX-06 救援入口，验 V-01～V-05，拟写 `docs/reports/plan-123.md` 的版本、隔离与重启对照，核 AC-01～AC-05。
+- [x] T-01 接 UX-02～06 稳定接口，盘点 `shell/*.at` 与 AutoUI `rust_ui.rs`，冻结版本、可信保留区与最小样本，补 §6 夹具，验 V-01、V-02 / AC-01、AC-02。
+- [x] T-02 接 T-01，抽取五面并编译底栏与分离式内置变体，在 `shell/shell.at` 和设置入口复验 V-01 / AC-01。
+- [x] T-03 接 T-01，核 AutoLang、AutoUI 与平台隔离交件，验证 `run_desktop_shell`、编译诊断与试用边界，V-02、V-03 / AC-02、AC-03。未通过时阻止 B。
+- [x] T-04 接 T-02、T-03，在 `desktop_page.at` 对接经验证的设置流程及 `shell_variant.rs` 试用、确认与回退，验 V-03、V-04 / AC-03、AC-04。
+- [x] T-05 接 T-04 和 UX-06 救援入口，验 V-01～V-05，拟写 `docs/reports/plan-123.md` 的版本、隔离与重启对照，核 AC-01～AC-05。
 - [ ] T-06 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
 - [ ] T-07 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
 
@@ -102,3 +102,4 @@ AutoUI 树绑定目标 `AUTO_OS_ROOT`，执行 `cargo test -p auto-ui-tools test
 ## 10. 待澄清事项
 
 AutoUI、AutoLang 与平台负责人在 T-03 以真实隔离试验确定支持子集和预算。产品负责人请用户依据试用裁定底栏默认是否贴边，试用 15 秒为评估值。若安全预览尚不可交付，只保留内置路径并报告 B 受阻。
+- 2026-12-28 · `stage: work` · `PLAN-123` · `plan_revision: 2` · T-01～T-05 实施、真实子进程隔离预览与 `Xvfb :198` 实机回放完成（`auto-os@plan-123-dev:990b54f`，`auto-ui@os-123-dev:b1433dc2`）；等待独立复审（T-06）。
