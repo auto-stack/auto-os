@@ -80,7 +80,7 @@
 - **归属** AutoScape 与 AutoNotes 核对实现，AutoOS 负责组合验收。关联 [AutoScape 044](../../../auto-scape/docs/plans/archive/044-autolens-and-hybrid-vector-memory.md)、[048](../../../auto-scape/docs/plans/archive/048-live-web-page-loops.md) 和 [ACS-21](../roadmaps/autoos-capability-system.md#acs-21)。
 - **复现** 对照[源码与替身](../reports/autolens-selection-audit.md#notes)。AutoScape `8020c14` 的区域 SVG 路径先写文件再处理记忆，选文隐私测试未覆盖该路径。测试替身返回顶层数字 ID，Notes `4e3d47e` 用嵌套回执，正文与附件分步提交。此为静态核对，当前组合的浏览器 `c53af8d` 尚无该模块。
 - **关闭条件** 在隔离数据根分别验证隐私选区和区域采集的文件、索引、网络请求。普通会话对真实 Notes 核对正文和附件回执、空批注、格式、拒绝、超时与同 ID 重试，重开后只存在一份有效记录。未验证路径不登记为已接入。
-- **阶段进展（PLAN-139 / PLAN-140 / PLAN-141 · Spark Linux ARM64 宿主合同已验真，保持 open 待产品仓组合 pin 闭环）** AutoOS 宿主侧已通过 [PLAN-139](archive/139-acs-lens-cap-extraction.md)（`acs.lens/1` 写前隐私门禁 + `derived_svg_card` 显式归类）、[PLAN-140](archive/140-acs-lens-text-handoff.md)（`acs.lens-handoff/1` 无附件纯文字 Notes 收存合同）与 [PLAN-141](archive/141-acs-lens-image-and-ocr.md)（`acs.lens-image/1` 复用 ACS-13 真实像素截图 + Notes `4e3d47e` 嵌套回执与先暂存后提交、空批注、超时回滚、同 `request_id` 幂等及重开磁盘 SHA-256 核验）完成 Spark 宿主侧契约验收；本项继续保持 `open`，待 `auto-scape` 改链共享 `acs.lens/1` 且 AutoOS 组合更新真实 `auto-scape` + `auto-notes` pin 并完成双实仓联验后关闭。
+- **阶段进展（PLAN-139 / PLAN-140 / PLAN-141 · Spark Linux ARM64 宿主合同已验真，保持 open 待产品仓组合 pin 闭环）** AutoOS 宿主侧已通过 [PLAN-139](archive/139-acs-lens-cap-extraction.md)（`acs.lens/1` 写前隐私门禁 + `derived_svg_card` 显式归类）、[PLAN-140](archive/140-acs-lens-text-handoff.md)（`acs.lens-handoff/1` 无附件纯文字 Notes 收存合同）与 [PLAN-141](archive/141-acs-lens-image-and-ocr.md)（`acs.lens-image/1` 复用 ACS-13 真实像素截图 + Notes `4e3d47e` 嵌套回执与先暂存后提交、空批注、超时回滚、同 `request_id` 幂等及重开磁盘 SHA-256 核验）完成 Spark 宿主侧契约验收；上游 `auto-scape@a81ee7d1cb` 已补齐区域采集写前隐私门禁（显式 URL scheme 白名单 + 双重百分号解码 + 敏感路径/参数拦截 + 错误脱敏）、`derived_svg_card` 显式归类、`create_new(true)` `0o600` 原子落盘及 `web_clipper.rs` 兼容 Notes `note.note_id`/`note.id` 嵌套回执（Spark Linux ARM64 `autoscape_acs_debts` 4/4、`plan044` 2/2、`plan072` 4/4 全过）。本项继续保持 `open`，待 AutoOS 组合更新 `auto-scape` + `auto-notes` pin 并完成双实仓端到端联验后关闭。
 
 <a id="acs-downloads-contract"></a>
 
@@ -103,6 +103,7 @@
   - 竞态 A（浏览器回退先写 `target`）：**Spark 真实服务实测**确认服务遵守 no-clobber 以 `destination_exists` 失败，磁盘仅 1 份文件无静默覆盖；
   - 竞态 B（服务先完成 `target` 后浏览器超时放行）：**Spark 真实服务实测**确认 `downloads-service` 已落盘 `race-b.bin`；**静态核查 `auto-scape@c53af8d:src/downloads.rs:1682-1696`** 确认 `resolve_deadline` 到期后无条件调用 `release(state, candidate, "service_unavailable")` 而不先检查目标文件是否存在，脚本在 Linux 以模拟改名写入展示该风险（真实 Windows WebView2 `deferral.Complete()` 自动改名 `race-b (1).bin` 实机复现归 Windows 目标主机签收边界）。
 - **关闭条件** `auto-scape` 在 `submit_unknown` 超过 `RESOLVE_LIMIT_MS` 放行浏览器回退前，先核对目标文件是否已由服务落盘（或最终探测服务 `/api/list` / 目标文件存在性）；若已落盘则取消浏览器传输而非放行自动改名，补 Windows 真实 `autoscape_downloads_view` 回归用例并更新组合 pin。
+- **阶段进展（`auto-scape@a81ee7d1cb` · Spark Linux ARM64 单测通过，保持 open 待 Windows WebView2 编译/实机与组合 pin 闭环）** 上游 `auto-scape@a81ee7d1cb` 已在 `src/downloads.rs` 实现非阻塞 `Phase::ProbingTimeout` 后台探测（避免 UI 线程阻塞）、本地目标文件非零且 mtime 新鲜度校验（`local_target_freshly_landed`）、全活动态及新鲜已完成任务 `updated_at` 门禁、`CancelBrowserTaskConfirmed(Task)` 对账与 `Err(Unknown)` 快速重试仍遵守 `resolve_deadline` 回落探测，Spark Linux ARM64 新增 `tests/autoscape_acs_debts.rs` 4/4 通过。因 `#[cfg(windows)]` `advance()` 分支在 Linux ARM64 仅静态核查，本项继续保持 `open`，待 Windows 实机 `rustc` 编译、真实 WebView2 `autoscape_downloads_view` 回归及 AutoOS 组合 pin 更新后关闭。
 
 ## OS-062 r3 范围更新（2026-12-13）
 
