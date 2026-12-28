@@ -177,3 +177,124 @@
   - 将 `PLAN-119` `status` 退回 `executing`，重开受影响任务 `T-01`、`T-02`、`T-03`、`T-04`（`current_step: 0/6`，或按返修拆分保留已核对的 `validate_mini_view_source` 探针后重开 `T-02`～`T-04`），并在 §9 记录本次 `stage: review` `verdict: needs_fix` 回执与本复审文档链接。
 - **返修要求**：在同一专树 `/home/zpm/autostack/.wt/os-119/{auto-os,auto-ui}` 逐项关闭 `F-01`～`F-04`（若单源共享/编译 `view mini` 需调整方案边界，应先走 `needs_replan` 修订 §5/§7 契约再实施），重签 `/home/zpm/autostack/plan-artifacts/plan-119/target/debug` 候选目录，补齐所有新增反例单测与 Xvfb 真窗实测，重新提交 `T-05` 独立复审。
 - **未关闭的后续门禁**：`T-05` 独立复审通过 → `T-06 merge`（组合与新鲜度终核、规范增量发布、路线更新与归档、专树清理）→ Windows x64 共享窗验收（r2 移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)）→ 组合债 `DEBTS.md#ace-desktop-interactions`（保留 `open` 至 PLAN-124）。
+
+
+---
+
+# PLAN-119 r2 · 第二轮返修后的 Linux 独立正式复审（第 2 次）
+
+2026-12-28 · 第 2 次 · `review_scope: final` · `verdict: needs_fix` · [计划](../plans/119-desktop-ux-03-widgets-island.md) · [实施报告](../reports/plan-119.md)
+
+**结论：`needs_fix`（首轮 `F-01`～`F-04` 四项发现已全部闭环；但本轮返修在 `desktop_host.rs` 引入 1 项阻塞性快捷键回归 `R2-01` 及 1 项指针松手状态泄漏 `R2-02`）。** 经源码逐行审查、全部 Rust/Python 套件（含 R2 新增编译器 AST / FP HTTP / 曲库 / 计时器钉住单测，全部 ≤ 10 s）以及全新私有 `Xvfb :180` 真窗实测，首轮四项发现（`F-01`～`F-04`）均已落实闭环——包括 `UiParser`+`lower_ui` 真实 AST 校验、本地时区、`work-items.fpack/1` HTTP 与 `AUTO_MEDIA_ROOT` 共享会话、旧顶层静态卡退场、`012-clock`/`013-todo` 实绘 `span 3×2`（`256×152`）、展开活动岛覆压 `013-todo` 精确重叠点 `(825, 68)` 实测零穿透（`write_count` 保持 `0`）、空白双击开窗、编辑态小组件 `edit_freeze_activate` → `edit_drag_ghost` → `edit_drag_move` 及 `dashboard.md` `SD-01`～`SD-04` 原地修订。然而，**`Xvfb :180` 实机复现了 `R2-01` 阻塞回归**：R2 新增的 `Alt+ArrowLeft/Right` 活动岛轮切分支（`desktop_host.rs:810-826`）未排除 `Ctrl`/`Shift` 修饰键，直接劫持了 PLAN-117（UX-01）核心全局工作区切换快捷键 **`Ctrl+Alt+ArrowLeft/Right`** 与移窗快捷键 **`Ctrl+Alt+Shift+ArrowLeft/Right`**（`Ctrl+Alt+N` 新建工作区 2 后按 `Ctrl+Alt+ArrowRight`，实录触发 `island_cycle` 且工作区停留在 `ws: 1`，无法切区）；同时编辑态拖放小组件松手分支（`desktop_host.rs:1117-1135`）提前返回遗漏 `self.ws.take_release(button)`（`R2-02`）。两处修复均极局部，补齐单测与 `Xvfb` 跨区回归后第三轮聚焦复审即可放行至 `T-06 merge`。
+
+---
+
+## R2-A. 冻结基线与重签制品核验
+
+- **批准计划快照**：共享主检出 `auto-os` `main@ad72721df9977f8a50121f590e02b4efa683f5b8`（`plan_revision: 2`，`status: execution_done`，`current_step: 4/6`），只读核验未触碰主检出。
+- **实施专树与 `reviewed_commit`（冻结不变）**：
+  - `auto-os`（`plan-119-dev`）：`bb9b54d76473a37f3017e0cb7f5c7e082a5d4977`（clean；本复审记录单独 doc-only 追加提交）
+  - `auto-ui`（`os-119-dev`）：`5a2088888944cacf83274a3d52546f9299323d50`（clean）
+- **重签候选目录核验（`/home/zpm/autostack/plan-artifacts/plan-119/target/debug`）**：
+  - `ui-desktop` SHA-256：`5670833920e98719bfc1d5ffcaf760a083c6dcb9d26f2d7ab73f913877fcbc8e`（与 `ace-candidate.json` 一致，PASS）
+  - `auto-ui-tool` SHA-256：`aa8abcc126a04c77f50c0a5282afa22398feb1c4ca11babceb8ed81d673e5548`（与 `ace-candidate.json` 一致，PASS）
+  - `auto` SHA-256：`5bee231a7b8ad2f01a42b4406e94c7fa263e4efcec432fc9b348461b45e3c9ea`（与 `ace-candidate.json` 一致，PASS）
+- **仓规与健康检查**：
+  - `.autoos/specs.json` 零写入（`auto-os` 与 `auto-ui` 全范围 diff 核验 PASS）。
+  - `python3 scripts/verify-app-links.py --metadata-only`：**26/26 PASS**。
+  - 平台范围（r2）：本轮仍聚焦 Spark Linux ARM64 共享桌面窗口；Windows x64 共享窗验收按 r2 移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。
+
+---
+
+## R2-B. 首轮发现（F-01～F-04）闭环对账
+
+| 发现 | 违反的不变量 | R2 修复锚点与独立复验结果 | 当前结论 |
+|---|---|---|---|
+| `F-01` | 编译 `view mini` AST 校验、本地时区、单源 FP/媒体接口、退场旧顶层静态卡与诚实边界声明（AC-01/02） | `desktop_widgets.rs` `parse_compiled_mini_view` 接入 `auto_ui_dialect::UiParser::parse_domain(&UiDialect)` + `lower_ui`（拒注释伪 `// view mini`，四源提取真实 `msg` 变体）；`ClockProvider` 改用 `local_tz_offset_secs()`；`TodoProvider` 接入 `work-items.fpack/1` HTTP 客户端（`AUTO_TODO_FP_URL` 环回往返通过）+ `AUTO_TODO_WORK_ITEMS_FILE` 透传；`MusicProvider` 接入 `AUTO_MEDIA_ROOT` 扫描（含 WAV RIFF 时长解析）与 `AUTO_MUSIC_SESSION_FILE`；`view_desktop()` 移除旧上层 `dashboard_cards()`，`shell/dashboard.at` 与 `shell/desktop.at` 对齐，报告 §4 诚实披露多进程 ACE 渲染适配边界 | **已闭环** |
+| `F-02` | 活动岛点击零穿透、真窗 `span 3×2`、双击空白开窗、断线 `[重试]`、行高对齐与编辑态小组件拖移（AC-01/02/03） | `desktop_host.rs:985` 在收起/展开态均拦截 `island_contains`——`Xvfb :180` 精确重叠点 `(825, 68)`（同时落入展开岛 `[448..832, 8..124]` 与 `013-todo` 首行 `[820..1076, 54..86]`）实测零穿透（`rev: 1, writes: 0, wi1_done: false`）；`Xvfb :180` 实测 `012-clock`/`013-todo` 均为 `w: 3`（`256×152`）；双击 `012-clock` 空白区实测派发 `[session] launch_app(ace) 012-clock`；编辑态拖拽 `013-todo` 实测触发 `edit_freeze_activate`（`writes: 0`）→ `edit_drag_ghost` → `edit_drag_move`；断线 `WidgetHit::Retry` 与固定行高（28/32/40 px）均已对齐 | **已闭环**（编辑态松手分支引入 `R2-02`） |
+| `F-03` | 计时器钉住与暂停保活、活动岛真宿主接线、切工作区显隐、重绘唤醒与失败清理（AC-03/04） | `sync_island_from_providers()` 跨 Tick 保留 `pinned` 且暂停态保留 `activity:clock-timer`（`paused: true`、「继续」/「重置」）；`PointerMoved` 同步 `island.hovered`、`IslandCopyToGrid` 真写入 `self.grid`（满格引导编辑态）、`opts.fullscreen` 与 `IslandPrivacy` / `WidgetUnmount` / `WidgetDisconnect` 接入宿主、`widget_rects()` 按 `m.visible` 过滤、`on_tick` 唤醒 `desktop_redraw(true)`、`on_launch_failed` 清理 `pending_launches` | **已闭环**（`Alt+Arrow` 接线引入 `R2-01` 回归） |
+| `F-04` | `dashboard.md` 原地修订 `SD-01`～`SD-04` 及报告指标精确对账 | `docs/specs/shell/dashboard.md` 已原地修订 `SD-01`～`SD-04` 并移除冗余 `SD-07`；`docs/reports/plan-119.md` 的 `P50/P95/Max`（`0.002976 / 0.005152 / 0.016833 ms`）与 `ux03-ops-metrics.json` 逐字一致 | **已闭环**（待 `R2-01`/`R2-02` 关闭后放行发布） |
+
+---
+
+## R2-C. 第二轮独立实测记录与耗时（全部新增用例 ≤ 10.000 s）
+
+### R2-C.1 套件实测汇总
+
+| 测试模块 / 实际作用域 | 结果与计数 | 准备/编译 | 测试执行 | 总墙钟耗时 |
+|---|---|---|---|---|
+| `auto-ui-runtime --features linux-x11 --lib desktop_widgets` | 5 passed, 0 failed, 1194 filtered | 1.03 s | 0.08 s | 1.18 s |
+| `auto-ui-runtime --features linux-x11 --lib desktop_host` | 35 passed, 0 failed, 1164 filtered | 0.27 s | 1.03 s | 1.37 s |
+| `auto-ui-runtime --features linux-x11 --lib desktop_layout` | 8 passed, 0 failed, 1191 filtered | 0.28 s | 0.05 s | 0.38 s |
+| `shell-pack`（`--manifest-path crates/shell-pack/Cargo.toml`） | 14 passed, 0 failed | 0.34 s | 0.07 s | 1.05 s |
+| `auto-ui-tools --lib test_shell_pack_lib_freshness` | 1 passed, 0 failed, 289 filtered | 0.39 s | 1.71 s | 2.18 s |
+| `scripts/tests/test_desktop_ux_03.py`（`UI_DESKTOP_BIN`） | 6 passed, 0 failed | 0.000 s | 0.171 s | 0.20 s（最慢用例 `test_t01` 0.1107 s，≤10 s PASS） |
+| `scripts/tests/test_desktop_ux_02.py`（回归保护） | 7 passed, 0 failed | 0.000 s | 0.151 s | 0.20 s |
+| `scripts/tests/test_desktop_ux_01.py`（回归保护） | 11 passed, 0 failed | 0.000 s | 0.200 s | 0.23 s |
+| 私有 `Xvfb :180` 真窗重放 #1（span-3 + Todo 单写 + 活动岛 + `Ctrl+Alt+Right` 回归探针 + 双击开窗 + Run 2 冷启） | 单窗 `0x400002 'AutoOS Desktop' 1280x800+0+0`；`012-clock`/`013-todo` 均 `256×152`（`w: 3`）；Todo 单写 `rev: 2, writes: 1`；双击 `012-clock` 空白启动主窗；冷启持久化通过；**但 `Ctrl+Alt+N` → `Ctrl+Alt+ArrowRight` 命中 `R2-01`（`ctrl_alt_right_switched_to_ws2 == false`，被劫持为 `island_cycle`）**；`Xvfb :180` 已干净终止 | 0.9 s | Run1 14.078 s / Run2 6.363 s | 21.343 s |
+| 私有 `Xvfb :180` 真窗重放 #2（精确重叠点 `(825, 68)` 零穿透 + 编辑态拖拽 `013-todo`） | **PASS**：`(825, 68)` 零穿透（`rev: 1, writes: 0, wi1_done: false`）；编辑态拖动触发 `edit_freeze_activate` → `edit_drag_ghost` → `edit_drag_move`（`writes: 0`）；`Xvfb :180` 已干净终止 | 0.9 s | ~10.1 s | 11.0 s |
+
+### R2-C.2 R2 新增/变更用例逐项耗时（≤ 10.000 s 门禁）
+
+| 用例 ID | 验证行为与断言（Oracle） | Profile | 实测墙钟耗时 | 门禁 |
+|---|---|---|---|---|
+| `ui::desktop_widgets::tests::r2_compiler_mini_parser_fp_http_music_media_root_and_timer_pin` | `UiParser`+`lower_ui` 拒注释伪 `// view mini`、计时器钉住跨 Tick 与暂停保留、`AUTO_MEDIA_ROOT` WAV 扫描与会话持久化、环回 `work-items.fpack/1` HTTP 往返 | dev/test | ~0.35 s（测试体 0.01 s） | PASS |
+| `test_desktop_ux_03.test_t01_mini_view_source_validation_and_counterexamples` | 经真实 `UiParser`+`lower_ui` 校验 4 应用 `app.at` 及 4 类反例 | debug bin | 0.1107 s | PASS |
+
+---
+
+## R2-D. 第二轮返修引入的新发现（阻塞项）
+
+### R2-01（Blocker · Repair Regression · UX-01 / PLAN-117 跨区快捷键回归）`desktop_host.rs:810` `Alt+ArrowLeft/Right` 未排除 `Ctrl`/`Shift`，直接劫持 `Ctrl+Alt+ArrowLeft/Right` 切工作区与 `Ctrl+Alt+Shift+ArrowLeft/Right` 移窗快捷键
+
+- **违反既有契约**：PLAN-117（UX-01）既有桌面全局快捷键契约（`desktop_workspaces.rs:214`：`Ctrl+Alt+←/→` 切换相邻工作区、`Ctrl+Alt+Shift+←/→` 将当前窗移至相邻工作区，见 `shell/shell.at` 与 `test_desktop_ux_01.py`）；PLAN-119 §5.3（无鼠标活动岛轮切不得破坏既有桌面/应用键位）。
+- **代码根因**：
+  - `auto-ui/crates/auto-ui-runtime/src/ui/iced/renderer/desktop_host.rs:810-826`：
+    ```rust
+    if modifiers.alt()
+        && matches!(
+            key,
+            iced::keyboard::Key::Named(
+                iced::keyboard::key::Named::ArrowRight
+                    | iced::keyboard::key::Named::ArrowLeft
+            )
+        )
+    {
+        ...
+        self.widgets_host.cycle_island(fwd, self.ws.current, self.trace_ux);
+        return self.sync_focused_ime();
+    }
+    ```
+  - 该条件仅判断 `modifiers.alt()`，**未检查 `!modifiers.control() && !modifiers.shift() && !modifiers.logo()`**，且在活动岛未展开/未激活或为空时也直接 `return` 短路掉 828 行 `self.keyboard(&kb)`！同段 798 行 `Alt+I` 亦未排除 `modifiers.control()` / `modifiers.logo()`。
+- **真窗复现（私有 `Xvfb :180` 实测）**：
+  - 输入：启动桌面 → 点播音乐激活活动岛 → 按 `Ctrl+Alt+N`（日志实录 `[ux-state] {"ws":1,"count":2,...}`，成功新建工作区 2）→ 按 `Ctrl+Alt+ArrowRight`。
+  - 预期：切至工作区 2（`[ux-state] {"ws":2,"count":2,...}` 并触发 `[ux-widget] visibility_sync` 隐藏工作区 1 小组件）。
+  - 实际：被 810 行劫持并输出 `[ux-island] {"action":"island_cycle","ws":1,"presentation":"collapsed","active_id":"activity:music","overflow":0,"frozen":true,"anim_ms":170}`，工作区停在 `ws: 1`（`ctrl_alt_right_switched_to_ws2 == false`）。
+- **最小修复与闭环判据**：
+  1. 将 `desktop_host.rs:810` 收窄为 `modifiers.alt() && !modifiers.control() && !modifiers.shift() && !modifiers.logo()`，且仅当活动岛展开或处于键控态（`(self.widgets_host.hub.island.expanded || self.widgets_host.hub.island.keyboard_active) && !self.widgets_host.hub.island.items.is_empty()`）时才消费 `Alt+←/→`，避免抢占工作区切换及浏览器/应用后退前进键；798 行 `Alt+I` 同步补充 `!modifiers.control() && !modifiers.logo()`。
+  2. 新增单测断言 `Ctrl+Alt+ArrowRight` 与 `Ctrl+Alt+Shift+ArrowRight` 不被活动岛拦截且正常路由至 `ShellKey::Neighbor`，并在私有 `Xvfb` 真窗验证 `Ctrl+Alt+N` → `Ctrl+Alt+ArrowRight` 成功切至 `ws: 2` 且触发 `visibility_sync` 隐藏工作区 1 小组件。
+
+### R2-02（High · Repair Regression · 编辑态拖拽松手状态泄漏）`desktop_host.rs:1117-1135` 小组件拖放松手提前返回遗漏 `self.ws.take_release(button)`
+
+- **违反既有契约**：PLAN-117 / PLAN-118 指针按压-松手配对不变量（一次按下消耗对应的松手，不得跨手势污染下一次点击）。
+- **代码根因**：
+  - 编辑态左键按下小组件时，`desktop_host.rs:1032` 调用 `self.ws.consume_release(button)` 置位 `pending_releases |= 1 << Left`；
+  - 左键松手时，`desktop_host.rs:1117-1135` 命中 `drag_id.starts_with("widget:")` 执行 `drop_at(...)` 后直接 `return Task::none();`，**未调用 `self.ws.take_release(button)`**，导致 `pending_releases` 残留脏位，吞掉用户随后一次正常点击的 `PointerReleased`。
+- **一并建议顺手收尾的 2 处细节**（非独立阻塞，可在同一 R3 提交内一并清理）：
+  1. `dismiss_island()` 收起后按当前 `self.cursor` 同步重算 `self.widgets_host.hub.island.hovered = self.widgets_host.island_contains(self.cursor.0, self.cursor.1, self.viewport.width)`（消除 `Xvfb :180` 实录 `island_dismiss` 后 `frozen: true` 滞留至下次移动鼠标的小瑕疵）。
+  2. `copy_active_island_to_grid_live()`（`desktop_widgets_host.rs:248`）避免连续两次点击「钉到桌面」时向 `sheet.placements` 压入重复 `object_id`（检查已存在或追加唯一递增序号）。
+
+### 二轮连续未通过诊断表（按 `verification-contract.md`）
+
+| 残留 / 新增不变量 | 为何前序检查遗漏 | 受影响路径 / 状态 | 最小修复与校验调整 | 当前状态 |
+|---|---|---|---|---|
+| 活动岛键盘快捷键不得劫持 `Ctrl+Alt+←/→` / `Ctrl+Alt+Shift+←/→` 工作区全局键 | `test_desktop_ux_01.py` 与 `desktop_workspaces::tests` 直接测 `Workspaces::route_key` 未经 `DesktopHostState::update` 的 `DesktopHostMsg::Keyboard` 前置臂；`run_t04_live_replay.py` 未测试新建并切换工作区 | `desktop_host.rs:798-826`（`DesktopHostMsg::Keyboard`） | 增加 `!modifiers.control() && !modifiers.shift() && !modifiers.logo()` + 岛展开/键控态守卫；新增经过 `DesktopHostState` 路由的回归测试及 Xvfb `Ctrl+Alt+N` → `Ctrl+Alt+Right` 实测 | 阻塞（待 R3 修复） |
+| 编辑态拖拽小组件松手必须清除 `pending_releases` 配对位 | R2 仅验证 `drop_at` 移动本身，未在拖放完成后断言 `ws.take_release(Left) == false` | `desktop_host.rs:1117-1135`（`PointerReleased`） | 在 `widget:` 分支返回前调用 `self.ws.take_release(button);` 并补单测断言松手后 `pending_releases` 为空 | 待 R3 修复 |
+
+---
+
+## R2-E. 规范增量与后续流转建议
+
+- **规范增量状态**：`SD-01`（`docs/specs/shell/dashboard.md` `SD-01`～`SD-04` 原地修订）与 `SD-02`（`docs/specs/shell/activity-island.md`）内容本身已与 R2 实现对齐，待 `R2-01`/`R2-02` 修复并在 R3 通过后一并批准随 `T-06 merge` 发布（本轮暂保持未发布状态：`supersedes_spec_components: []`, `new_spec_components: []`, `touched_goals: []`）。
+- **共享计划状态更新（由协调者在 `auto-os` `main` 登记）**：维持/退回 `status: executing`，仅针对 `R2-01`、`R2-02` 在 `.wt/os-119/auto-ui` 做局部修复并重签候选二进制，登记本次 `stage: review` `verdict: needs_fix` 回执并指向本文件。
+- **第三轮聚焦复审范围（快速收口）**：R3 仅需核验 `R2-01`、`R2-02` 修复 diff、新增跨区键位与指针释放单测、`desktop_host` / `desktop_widgets` / `test_desktop_ux_03.py` / `test_desktop_ux_01.py` 及 `Xvfb` `Ctrl+Alt+N` → `Ctrl+Alt+Right` 切区实测，通过即可直接放行至 `T-06 merge`。
