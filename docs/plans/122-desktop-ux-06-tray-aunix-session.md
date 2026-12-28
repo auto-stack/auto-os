@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-06
 plan_id: PLAN-122
-status: executing
+status: execution_done
 feature_name: desktop-ux-06-tray-aunix-session
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/shell, auto-os/release, auto-os/autoime]
-current_step: 0
+current_step: 5
 total_steps: 7
 ---
 
@@ -86,11 +86,11 @@ A 用 `AUTO_DESKTOP_SHARED_WINDOWS=1 AUTO_DESKTOP_RQHOST=0 bash scripts/desktop.
 
 获准实施后从复核过的 main 建 `.wt/os-122/auto-os`，分支 `plan-122-dev`。主检出维护本计划，实施与复审顺序复用同一专树。按 T 编号登记任务、依赖与证据，T-01 至 T-05 归 work。后两项分别归 review 和 merge。
 
-- [ ] T-01 接 UX-01，在 `shell/shell.at` 落 A 的入口和能力矩阵，接设置详情并新增 §6 测试，验 V-01 / AC-01。
-- [ ] T-02 接 T-01 与 AutoUI 输入交件，联调 `sync_focused_ime`、Fcitx 5 及可用插件路径，验 V-02 / AC-02。
-- [ ] T-03 接 T-01 与发行模块，在 `shell/shell.at` 接 B 的设备反馈与托盘去重，走 V-01、V-03 / AC-01、AC-03。
-- [ ] T-04 接 T-02、T-03、UX-04、UX-05 和合成器分站交件，在 `session_policy.rs` 逐站装配 C，验 V-04 / AC-04。
-- [ ] T-05 接 T-04 与发行登录回退交件，按 `docs/specs/release/m35-desktop-adoption.md` 的候选隔离原则复验 V-01～V-05，拟写 `docs/reports/plan-122.md`，核 AC-01～AC-05。
+- [x] T-01 接 UX-01，在 `shell/shell.at` 落 A 的入口和能力矩阵，接设置详情并新增 §6 测试，验 V-01 / AC-01。
+- [x] T-02 接 T-01 与 AutoUI 输入交件，联调 `sync_focused_ime`、Fcitx 5 及可用插件路径，验 V-02 / AC-02。
+- [x] T-03 接 T-01 与发行模块，在 `shell/shell.at` 接 B 的设备反馈与托盘去重，走 V-01、V-03 / AC-01、AC-03。
+- [x] T-04 接 T-02、T-03、UX-04、UX-05 和合成器分站交件，在 `session_policy.rs` 逐站装配 C，验 V-04 / AC-04。
+- [x] T-05 接 T-04 与发行登录回退交件，按 `docs/specs/release/m35-desktop-adoption.md` 的候选隔离原则复验 V-01～V-05，拟写 `docs/reports/plan-122.md`，核 AC-01～AC-05。
 - [ ] T-06 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
 - [ ] T-07 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
 
@@ -102,3 +102,4 @@ A 用 `AUTO_DESKTOP_SHARED_WINDOWS=1 AUTO_DESKTOP_RQHOST=0 bash scripts/desktop.
 ## 10. 待澄清事项
 
 平台负责人在 T-04 前列出设计 04 各站可复建的实际版本和缺口。试用后由用户裁定权限提示密度。是否将自有会话改成发行默认另由用户和发行负责人裁定，本案始终保留 COSMIC 可选。
+- 2026-12-28 · `stage: work` · `PLAN-122` · `plan_revision: 2` · T-01～T-05 实施与实机共享窗回放完成（`auto-os@plan-122-dev:446551a`，`auto-ui@os-122-dev:837e028f`）；等待独立复审（T-06）。
