@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-07
 plan_id: PLAN-123
-status: drafting
+status: executing
 feature_name: desktop-ux-07-auto-customization
 author: [Codex]
 created_at: 2026-12-26
