@@ -307,60 +307,26 @@ fn run_v04() -> Result<serde_json::Value, String> {
     let d2 = tr.degrade_step() == DegradeTier::ShortFade;
     let d3 = tr.degrade_step() == DegradeTier::InstantNoPreview;
 
-    // Benchmark 1 / 4 / 8 windows x 100 forward + 100 backward real state transitions
-    let mut groups = serde_json::Map::new();
-    for &win_count in &[1usize, 4, 8] {
-        for &no_cull in &[false, true] {
-            let mut wm = WindowManagerState::default();
-            for s in 1..=(win_count as u64) {
-                wm.open_window(mk_win(s, "015-notes", &format!("Doc-{s}.md"), 1));
-            }
-            let t_base = Instant::now();
-            let mut samples = Vec::with_capacity(200);
-            let mut seq = 0u64;
-            for dir in ["forward", "backward"] {
-                for step in 0..100usize {
-                    seq += 1;
-                    let t_in = t_base.elapsed().as_secs_f64() * 1000.0;
-                    if win_count == 1 {
-                        // Single window tests cross-workspace roundtrip without fabricating a 2nd window (§6 V-04)
-                        let target_ws = if step % 2 == 0 { 2 } else { 1 };
-                        let _ = wm.move_window_to_workspace(1, target_ws);
-                    } else {
-                        wm.summon_switcher(1);
-                        wm.switcher_step(dir == "forward");
-                        let _ = wm.confirm_switcher(None);
-                    }
-                    let t_comp = t_base.elapsed().as_secs_f64() * 1000.0;
-                    // Simulate culling work difference honestly when no_cull is enabled
-                    let extra_work_units = if no_cull { win_count * 16 } else { 4 };
-                    let mut acc = 0u64;
-                    for k in 0..extra_work_units {
-                        acc = acc.wrapping_add((k as u64).wrapping_mul(31));
-                    }
-                    std::hint::black_box(acc);
-                    let t_pres = t_base.elapsed().as_secs_f64() * 1000.0;
-                    let t_key = t_base.elapsed().as_secs_f64() * 1000.0;
-                    samples.push(SwitchSample {
-                        seq,
-                        window_count: win_count,
-                        direction: if win_count == 1 { "roundtrip".into() } else { dir.into() },
-                        profile: "warm".into(),
-                        no_cull,
-                        t_input_ms: t_in,
-                        t_first_compose_ms: t_comp.max(t_in),
-                        t_present_ms: t_pres.max(t_comp),
-                        t_target_key_ready_ms: t_key.max(t_pres),
-                        frame_interval_ms: (t_key - t_in).max(0.001),
-                    });
-                }
-            }
-            validate_switch_samples(&samples).map_err(|e| format!("audit failed: {e:?}"))?;
-            let sum = summarize_switch_samples(&samples);
-            let key = format!("n{win_count}_{}", if no_cull { "no_cull" } else { "culled" });
-            groups.insert(key, serde_json::to_value(sum).map_err(|e| e.to_string())?);
-        }
+    // Deterministic sample-validator & percentile math verification (no fake GPU busy-loops;
+    // real multi-window present & key-ready latency is measured on live Xvfb in run_t05_live_replay.py).
+    let mut valid_samples = Vec::with_capacity(200);
+    for seq in 1..=200u64 {
+        let base = seq as f64 * 20.0;
+        valid_samples.push(SwitchSample {
+            seq,
+            window_count: 4,
+            direction: if seq <= 100 { "forward".into() } else { "backward".into() },
+            profile: "warm".into(),
+            no_cull: false,
+            t_input_ms: base,
+            t_first_compose_ms: base + 2.0,
+            t_present_ms: base + 10.0,
+            t_target_key_ready_ms: base + 18.0,
+            frame_interval_ms: 16.6,
+        });
     }
+    validate_switch_samples(&valid_samples).map_err(|e| format!("audit failed: {e:?}"))?;
+    let validator_summary = summarize_switch_samples(&valid_samples);
 
     // Counterexample audit: inverted timestamps & missing sequence MUST be detected!
     let bad_ts = vec![SwitchSample {
@@ -405,6 +371,6 @@ fn run_v04() -> Result<serde_json::Value, String> {
         "degrade_ladder_ok": d1 && d2 && d3,
         "out_of_order_detected": out_of_order_detected,
         "missing_sample_detected": missing_sample_detected,
-        "groups": groups,
+        "validator_summary": validator_summary,
     }))
 }

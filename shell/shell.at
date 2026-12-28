@@ -67,7 +67,7 @@ widget Desktop {
         // popover 开启期锚点点击被捕获，按钮 onclick 不可达）。菜单开
         // = 只收菜单；否则 = 聚焦/恢复该窗。
         IconClick(str),
-        WorkspaceAdd, WorkspaceTemplate(str), WorkspaceDuplicate(str), WorkspaceDelete(str), WorkspaceMenu, MoveWindow(str, str),
+        WorkspaceAdd, WorkspaceTemplate(str), WorkspaceDuplicate(str), WorkspaceDelete(str), WorkspaceDeleteConfirm, WorkspaceDeleteCancel, WorkspaceMenu, MoveWindow(str, str),
         NotificationToggle,
         NativeFocus(str), NativeClose(str),
         OpenSettingsPanel,
@@ -257,6 +257,17 @@ widget Desktop {
                                             button (text: "删除当前区", variant: "ghost") {
                                                 onclick: .WorkspaceDelete(active.id)
                                                 style: "flex-1 h-8 rounded-lg bg-muted/60 text-foreground hover:bg-destructive/20 text-xs"
+                                            }
+                                        }
+                                        row {
+                                            style: "w-64 gap-1"
+                                            button (text: "确认迁移删除", variant: "ghost") {
+                                                onclick: .WorkspaceDeleteConfirm
+                                                style: "flex-1 h-7 rounded-lg bg-muted/40 text-foreground hover:bg-destructive/20 text-xs"
+                                            }
+                                            button (text: "取消删除", variant: "ghost") {
+                                                onclick: .WorkspaceDeleteCancel
+                                                style: "flex-1 h-7 rounded-lg bg-muted/40 text-foreground hover:bg-primary/10 text-xs"
                                             }
                                         }
                                         text "Ctrl+Alt+←/→ 切换，加 Shift 移窗" { style: "text-xs text-muted-foreground" }
@@ -760,7 +771,9 @@ widget Desktop {
         }
         .WorkspaceTemplate(tpl) -> { .SendCmd("workspace_template\t" + tpl) }
         .WorkspaceDuplicate(id) -> { .SendCmd("workspace_duplicate\t" + id) }
-        .WorkspaceDelete(id) -> { .WinMenuClose(); .SendCmd("workspace_delete\t" + id) }
+        .WorkspaceDelete(id) -> { .SendCmd("workspace_delete\t" + id) }
+        .WorkspaceDeleteConfirm -> { .WinMenuClose(); .SendCmd("workspace_delete_confirm") }
+        .WorkspaceDeleteCancel -> { .SendCmd("workspace_delete_cancel") }
         .LayoutFree -> { .SendCmd("layout\tfree") }
         // Plan 479 T4：通知中心开关（协议 v1.2 无参动词；宿主臂落
         // toggle_notification_center 执行体——开面板即未读清零）。

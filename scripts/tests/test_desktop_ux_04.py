@@ -55,6 +55,8 @@ def check_ux04_live_trace(log_text: str) -> dict:
     if not state_events:
         raise AssertionError("No [ux-state] trace events observed")
     prev_t = -1.0
+    present_latencies = []
+    key_ready_latencies = []
     for ev in motion_events:
         if "t_input_ms" in ev and "t_compose_ms" in ev:
             if ev["t_compose_ms"] < ev["t_input_ms"]:
@@ -62,10 +64,20 @@ def check_ux04_live_trace(log_text: str) -> dict:
             if ev["t_input_ms"] < prev_t:
                 raise AssertionError(f"Non-monotonic t_input_ms: {ev} < {prev_t}")
             prev_t = ev["t_input_ms"]
+        if ev.get("action") == "frame_present":
+            if ev["t_present_ms"] < ev["t_input_ms"]:
+                raise AssertionError(f"Out-of-order present timestamp: {ev}")
+            present_latencies.append(round(ev["t_present_ms"] - ev["t_input_ms"], 3))
+        if ev.get("action") == "target_key_ready":
+            if ev["t_target_key_ready_ms"] < ev["t_input_ms"]:
+                raise AssertionError(f"Out-of-order key_ready timestamp: {ev}")
+            key_ready_latencies.append(round(ev["t_target_key_ready_ms"] - ev["t_input_ms"], 3))
     return {
         "motion_actions": [e.get("action") for e in motion_events],
         "max_ws_count": max((e.get("count", 1) for e in state_events), default=1),
         "visited_workspaces": sorted({e.get("ws", 1) for e in state_events}),
+        "present_latencies_ms": present_latencies,
+        "key_ready_latencies_ms": key_ready_latencies,
     }
 
 
@@ -149,13 +161,11 @@ class DesktopUx04Tests(unittest.TestCase):
             self.assertTrue(d["degrade_ladder_ok"])
             self.assertTrue(d["out_of_order_detected"])
             self.assertTrue(d["missing_sample_detected"])
-            for gname in ("n1_culled", "n4_culled", "n8_culled", "n1_no_cull", "n4_no_cull", "n8_no_cull"):
-                g = d["groups"][gname]
-                self.assertEqual(g["count"], 200)
-                self.assertLessEqual(g["input_to_visible_p95_ms"], 50.0)
-                self.assertLessEqual(g["confirm_to_key_ready_p95_ms"], 120.0)
-                self.assertLess(g["over_2x_60hz_ratio"], 0.01)
-                self.assertTrue(g["ac04_warm_60hz_pass"])
+            vs = d["validator_summary"]
+            self.assertEqual(vs["count"], 200)
+            self.assertAlmostEqual(vs["input_to_visible_p95_ms"], 10.0, places=3)
+            self.assertAlmostEqual(vs["confirm_to_key_ready_p95_ms"], 18.0, places=3)
+            self.assertTrue(vs["ac04_warm_60hz_pass"])
 
     def test_trace_oracle_sensitivity(self):
         good = (
