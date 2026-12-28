@@ -14,7 +14,7 @@
       "path": "apps/auto-acs-studio",
       "repo": "apps/auto-acs-studio",
       "url": "https://github.com/auto-stack/auto-acs-studio.git",
-      "commit": "709c3d64a4402e4758bc61c22bb7d5387f4dd172"
+      "commit": "7a5b1b844f48eebdcdc605d1dbab64c176c07460"
     },
     {
       "name": "auto-blog",
@@ -166,7 +166,7 @@
       "path": "apps/auto-scape",
       "repo": "apps/auto-scape",
       "url": "https://github.com/auto-stack/auto-scape.git",
-      "commit": "c53af8dcb4036db6a8fbf8ef910031b92da2a06f"
+      "commit": "a81ee7d1cb3e07b9ec1cfcb05e821ed5a36c0de9"
     },
     {
       "name": "auto-solitaire",

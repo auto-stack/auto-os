@@ -56,7 +56,7 @@ r10 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-
 
 ### ACS-16 · 版本能力目录
 
-由 AutoOS 生成**逐版本、逐平台**的公开快照。官网展示可交付范围，设置和 ACS Studio 从随包副本读取同样的事实，再叠加当前机器的安装、权限与运行状态。设计依据见[设计 11 §9](../design/11-autoos-capability-system.md#capability-directory)。当前已归档 `v0.6.0-rc1`（[PLAN-116](../plans/archive/116-acs-studio-delivery.md)，11 项能力 / 17 条记录）与刷新后的正式快照 `v0.6.0-rc2`（[PLAN-149](../plans/archive/149-acs-release-catalog-v06-rc2.md) · [报告](../reports/plan-149.md)，`data_class: "release"`，21 项能力 / 47 条记录；Spark Linux ARM64 实证条目均附真实归档报告 SHA-256，Windows AMD64 与 Aunix Linux AMD64 如实保持 `pending_verification`）。
+由 AutoOS 生成**逐版本、逐平台**的公开快照。官网展示可交付范围，设置和 ACS Studio 从随包副本读取同样的事实，再叠加当前机器的安装、权限与运行状态。设计依据见[设计 11 §9](../design/11-autoos-capability-system.md#capability-directory)。当前已归档 `v0.6.0-rc1`（[PLAN-116](../plans/archive/116-acs-studio-delivery.md)，11 项能力 / 17 条记录）与刷新后的正式快照 `v0.6.0-rc2`（[PLAN-149](../plans/archive/149-acs-release-catalog-v06-rc2.md) · [PLAN-150](../plans/archive/150-acs-v06-rc2-four-end-sync.md) · [报告](../reports/plan-150.md)，`data_class: "release"`，21 项能力 / 47 条记录），并已完成 **AutoOS / 中英文官网（`auto-lang@b4a3453cb5`）/ 系统设置（`ui-desktop --acs-eval-status`）/ ACS Studio（`auto-acs-studio@7a5b1b844f`）四端字节级同步与对账**；Spark Linux ARM64 实证条目均附真实归档报告 SHA-256，Windows AMD64 与 Aunix Linux AMD64 如实保持 `pending_verification`。
 
 <a id="acs-center"></a>
 
@@ -89,7 +89,7 @@ r10 · [v0.6 范围](#v06-acs)　|　[设计 11](../design/11-autoos-capability-
 
 **登记约定。** 以主办仓和计划号共同定位。上表保留首次登记提交，交付状态以主办仓正式计划和归档报告为准。详见[跨仓登记表与验收分工](../plans/acs-studio/README.md)。[PLAN-116 r2](../plans/116-acs-studio-delivery.md) 接收 auto-os/PLAN-115、auto-lang/PLAN-1465 和 auto-acs-studio/PLAN-004。
 
-**ACS-19 新项目与已有工程接入**已在产品仓 `auto-acs-studio` 完成首期落地并归档（`PLAN-005`，`auto-acs-studio@70aab53b5e`，Spark Linux ARM64 实测通过生成可编译/可原生启动 AutoUI 工程、保护用户修改的受控合并差异预览与显式授权执行门禁），在 `v0.6.0-rc2` 目录中以 `preview` 收录（`studio-codegen`）；AutoOS 组合子模块 pin 升级与 Windows / Aunix 目标宿主实机签收留待后续联合发行推进。
+**ACS-19 新项目与已有工程接入**已在产品仓 `auto-acs-studio` 完成落地并归档（`PLAN-005` / `PLAN-006`，已随 [PLAN-150](../plans/archive/150-acs-v06-rc2-four-end-sync.md) 升级 AutoOS 组合 pin 至 `auto-acs-studio@7a5b1b844f`，Spark Linux ARM64 实测通过生成可编译/可原生启动 AutoUI 工程、保护用户修改的受控合并差异预览、显式授权执行门禁与 `v0.6.0-rc2` 21 项能力目录同步），在 `v0.6.0-rc2` 目录中以 `preview` 收录（`studio-codegen`）；Windows / Aunix 目标宿主实机签收留待后续联合发行推进。
 
 ## 2. 已有能力与已规划能力
 
