@@ -1,8 +1,8 @@
-# PLAN-147 · StarryOS 普通用户桌面阶段实测
+# PLAN-150 · StarryOS 普通用户桌面阶段实测
 
-[计划](../plans/147-starryos-desktop-usability.md) · [复跑步骤](../../experiments/starryos/usability/README.md) · [宿主来源和用例](../../experiments/starryos/usability/README-desktop.md) · [未决事项](../plans/DEBTS.md#starryos-usability-147)
+[计划](../plans/150-starryos-desktop-usability.md) · [复跑步骤](../../experiments/starryos/usability/README.md) · [宿主来源和用例](../../experiments/starryos/usability/README-desktop.md) · [未决事项](../plans/DEBTS.md#starryos-usability-150)
 
-**2026-12-28，实施完成 7/9，待独立复审。** StarryOS x86_64 的首个独立装配目标已通过本地验收。r01 复现了图标遮挡，最终 r02 两份包逐字节一致，从新盘进入普通用户桌面，同盘再启动后读回笔记、终端文件和设置，顶部 Dock 不再遮挡默认图标。设置页高亮与即时移动仍有偏差。见 [r02 实测](#r02-修复后的验收)及[逐项判定](#实施结论)。前五轮仅为实验对照。
+**2026-12-28，[独立复审](../reviews/plan-150.md)通过，8/9。** StarryOS x86_64 的首个独立装配目标已通过本地验收。r01 复现了图标遮挡，最终 r02 两份包逐字节一致，从新盘进入普通用户桌面，同盘再启动后读回笔记、终端文件和设置，顶部 Dock 不再遮挡默认图标。设置页高亮与即时移动仍有偏差。见 [r02 实测](#r02-修复后的验收)及[逐项判定](#实施结论)。前五轮仅为实验对照。
 
 下面的原实验、r01 和 r02 各自保留完整边界。发行锁以 r02 为准。
 
@@ -10,7 +10,7 @@
 
 x86_64 QEMU/KVM q35，2 vCPU，3 GiB 内存，VirtIO GPU 1440×900，Weston DRM/pixman，无外网卡。沿用 [K-01](plan-125.md) 的 EFI 与固件、[前序底盘](plan-144.md)及[冻结 D06 r05](plan-109-freeze.json)。在独立目录复制底盘，嵌入 OpenRC 脚本、用户会话、六个 pac 和前端入口、主题、位图及适配程序，基盘只读，写层为 QCOW2。每轮重建 ESP、变量存储和 QEMU 进程。来宾内不发送启动桌面的串口命令。
 
-原登记号为 145，现为 PLAN-147。以下提交按实测时版本列出，原始提交可从本机 `before-acs.bundle` 核查。实施基面 `d3f273f`。制盘与 QMP `825fcf3`，启动与回收 `b73703e`、`266c391`，桌面入口 `119eab8`，会话菜单与布局 `2edb47c`，复盘检查 `0cdb13e`。原始目录和旧应用的源仓未改。实验使用编译好的开发入口，保留 root 管理的 Weston 和隔离的诊断控制台。桌面、Shell、配置服务、RQHost、应用及 PTY 用户为 auto，UID/GID 1000。
+原登记号为 145，终审时为 PLAN-147，交付时改为 PLAN-150。以下提交按实测时版本列出，原始提交可从本机 `before-acs.bundle` 核查。实施基面 `d3f273f`。制盘与 QMP `825fcf3`，启动与回收 `b73703e`、`266c391`，桌面入口 `119eab8`，会话菜单与布局 `2edb47c`，复盘检查 `0cdb13e`。原始目录和旧应用的源仓未改。实验使用编译好的开发入口，保留 root 管理的 Weston 和隔离的诊断控制台。桌面、Shell、配置服务、RQHost、应用及 PTY 用户为 auto，UID/GID 1000。
 
 ## 原实验运行结果
 
@@ -49,9 +49,9 @@ r4 关机前同步。r5 在打开应用前读回同一份数据，未重放输�
 - 原始证据保留在 Ubuntu-22.04 的 `~/os145`。Windows `D:/autostack/plan-artifacts/plan-145/r1` 至 `r5` 保留 99 帧和原始记录共 159 件。五份 SHA256SUMS 均复核通过。初次截屏可能早于首帧。r4 的合并点击未等到页面完成，首个 saved.png 实际仍为空，后续分开操作，以 persist.png 和二次冷启动为准。r5 的 readback.png 只有桌面，以 readnote.png 为准。
 - T-06 预检。原 D06 检查器通过，索引为 `bbbede5c0438f08bf8a4363a260bd2b4491126478793b3fcd70ff8792776db50`，6 应用、35 件。现有校验器逐项限定文件集合与主程序哈希。对照 d3 的新宿主和六份会话菜单，原索引均不含。原件验证与实验覆盖层的独立校验无法证明正式交付。后续由发行装配纳入入口、资源、服务和依赖，在新候选的统一清单下重做两次冷启动。保持 D06 原始基线供回归。
 
-## OS-147 r01 从零装配
+## OS-150 r01 从零装配
 
-[发行入口及命令](../../../auto-os-distro/docs/plans/OS-147.md) · [锁定清单](../../../auto-os-distro/software/starryos-session-x86_64.json) · [来源](../../scripts/starryos_sources.py) · [制盘](../../scripts/starryos_disk.py)
+[发行入口及命令](../../../auto-os-distro/docs/plans/OS-150.md) · [锁定清单](../../../auto-os-distro/software/starryos-session-x86_64.json) · [来源](../../scripts/starryos_sources.py) · [制盘](../../scripts/starryos_disk.py)
 
 本轮在 `plan-147-dev` 执行。auto-os 基面 `943a557`，宿主 `51774c4`，收集、安装和会话 `ace957a`。auto-os-distro 基面 `936e5b7`，目标 `771925c`。两仓的装配代码都来自独立实施树。跨仓指针及说明与主计划同步，未更新 D06 原包、gitlink、AutoUI 或 auto-os-config。Ubuntu-22.04 的 `~/os145` 保留所有原始文件。Windows 证据根为 `D:/autostack/plan-artifacts/plan-145`，`r01/` 保留两次构建和测试日志、候选收据、清单及摘要。
 
@@ -216,4 +216,4 @@ Windows 本地交付件为 `D:/autostack/plan-artifacts/plan-145/r02/starryos-x8
 | AC-04 | 通过。首轮写入，重启后先读回再开应用，笔记、终端文件、设置值和 Dock 实际位置一致。 |
 | AC-05 | 通过。由发行仓锁定 r02，两次装配字节相同，脱离旧会话盘安装，空目标在同一写层完成 r8、r9。 |
 
-仍有可见偏差。`r9/dock.png` 中冻结版设置页初始高亮底部，侧面可见 Shell 的任务栏在顶部。首次写入设置时运行中的 Shell 不即时移动，重启后才生效。以上与末窗 HostLost、非正式自动登录、任意布局和其他分辨率的边界列入[债务台账](../plans/DEBTS.md#starryos-usability-147)。本次没有重编第三仓设置应用，没有执行独立复审、合入与发布。
+仍有可见偏差。`r9/dock.png` 中冻结版设置页初始高亮底部，侧面可见 Shell 的任务栏在顶部。首次写入设置时运行中的 Shell 不即时移动，重启后才生效。以上与末窗 HostLost、非正式自动登录、任意布局和其他分辨率的边界列入[债务台账](../plans/DEBTS.md#starryos-usability-150)。工作阶段没有重编第三仓设置应用，独立复审和交付另行记录。

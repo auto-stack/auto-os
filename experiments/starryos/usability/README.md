@@ -1,14 +1,14 @@
 # StarryOS 普通用户桌面实验
 
-[PLAN-147](../../../docs/plans/147-starryos-desktop-usability.md) · [实测记录](../../../docs/reports/plan-147.md) · [前序会话](../session/README.md) · [内核路线](../../../docs/roadmaps/autoos-kernel-ports.md#k-03b)
+[PLAN-150](../../../docs/plans/150-starryos-desktop-usability.md) · [实测记录](../../../docs/reports/plan-150.md) · [前序会话](../session/README.md) · [内核路线](../../../docs/roadmaps/autoos-kernel-ports.md#k-03b)
 
-本计划原登记为 145，证据目录、程序注释及测试文本保留实测时的编号。
+本计划曾用编号 145 和 147，证据目录、程序注释及测试文本保留实测时的编号。
 
 在 x86_64 的 QEMU/KVM 中，使用只读底盘和可写层。OpenRC 启动 Weston 后切换到用户 auto。根控制台仅供实验诊断与关机。使用无外部网卡的虚拟机，保留 root 控制台和自动登录，不适合作为正式登录环境。
 
 ## 独立装配
 
-推荐使用 [发行仓的 StarryOS x86_64 目标](../../../../auto-os-distro/docs/plans/OS-147.md)。从空目录安装时只需归档、锁定文件、部署脚本和 K-01 主机工具。制包时另需下方导出的注册表、K-01 原始输入、冻结 D06 r05 和[对应宿主](README-desktop.md)。安装产物自带 EFI、固件和桌面，启动两次均使用同一个磁盘目录并指定 `--bundle`，通过 `--candidate-lock` 将启动证据与发行仓的清单关联。不要在两次启动之间重新安装或替换可写层。
+推荐使用 [发行仓的 StarryOS x86_64 目标](../../../../auto-os-distro/docs/plans/OS-150.md)。从空目录安装时只需归档、锁定文件、部署脚本和 K-01 主机工具。制包时另需下方导出的注册表、K-01 原始输入、冻结 D06 r05 和[对应宿主](README-desktop.md)。安装产物自带 EFI、固件和桌面，启动两次均使用同一个磁盘目录并指定 `--bundle`，通过 `--candidate-lock` 将启动证据与发行仓的清单关联。不要在两次启动之间重新安装或替换可写层。
 
 ## 资源导出
 
@@ -48,7 +48,7 @@ bash "$U/boot.sh" "$O" "$B/new-disk" "$B/first"
 
 ## 手动实测
 
-r02 的安装与两次引导按[发行说明](../../../../auto-os-distro/docs/plans/OS-147.md)执行。下方 `R` 仅指本次运行目录，先指定工具目录为 `U=$AUTO_OS_ROOT/experiments/starryos/usability` 或直接指定绝对路径。两轮均用相同的 `--bundle` 选项，复核时加 `--candidate-lock "$D/software/starryos-session-x86_64.json"`。下方未带上述参数的命令仅供旧盘对照。
+r02 的安装与两次引导按[发行说明](../../../../auto-os-distro/docs/plans/OS-150.md)执行。下方 `R` 仅指本次运行目录，先指定工具目录为 `U=$AUTO_OS_ROOT/experiments/starryos/usability` 或直接指定绝对路径。两轮均用相同的 `--bundle` 选项，复核时加 `--candidate-lock "$D/software/starryos-session-x86_64.json"`。下方未带上述参数的命令仅供旧盘对照。
 
 1. 等 `K03B_SESSION`，不在串口输入启动指令。它只证明进程已派生。用下列命令截屏，看到六个快捷方式再操作。坐标按当轮画面选取。帧名不可重用。
 2. 双击 Launcher，检查 RQHost 的 adopt 和 first frame。搜索 notes 并回车，新建笔记、填标题和正文，点击 Save，核对列表和 Saved。Launcher 缩到“打开启动器”按钮时，先点按钮再输入下一个应用。再开 Explorer，切窗，调整尺寸，观察双方输入。切换与缩放由 Weston 处理。

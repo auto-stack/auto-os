@@ -1,21 +1,22 @@
 # Known debt and verification limits
 
 <a id="starryos-usability-147"></a>
+<a id="starryos-usability-150"></a>
 
 ## StarryOS 普通用户会话与正式装配（open）
 
-[PLAN-147](147-starryos-desktop-usability.md) · [阶段报告](../reports/plan-147.md) · [复现](../../experiments/starryos/usability/README.md)。前序实验见[会话装配](#starryos-session-143)。
+[PLAN-150](150-starryos-desktop-usability.md) · [阶段报告](../reports/plan-150.md) · [复现](../../experiments/starryos/usability/README.md)。前序实验见[会话装配](#starryos-session-143)。
 
-- **StarryOS r02 装配来源已通过独立复审。** [独立目标](../../../auto-os-distro/docs/plans/OS-147.md) 统一锁定装配。r8、r9 脱离旧盘从新目录启动，复验了 1440×900 的菜单、图标、标题、窗口、普通用户及跨重启保存。原 D06 r05 未改，依然不能单独承担桌面 Shell。冻结开发 ELF 的跨路径重新编译、签名发布和其他分辨率均未验证。
+- **StarryOS r02 装配来源已通过独立复审。** [独立目标](../../../auto-os-distro/docs/plans/OS-150.md) 统一锁定装配。r8、r9 脱离旧盘从新目录启动，复验了 1440×900 的菜单、图标、标题、窗口、普通用户及跨重启保存。原 D06 r05 未改，依然不能单独承担桌面 Shell。冻结开发 ELF 的跨路径重新编译、签名发布和其他分辨率均未验证。
 - **Dock 设置页高亮和即时切换（open）**　r8 在系统设置内点击顶部、底部、顶部。API 回读与文件更新正常，当次 Shell 仍在底部。r9 重开机时文件、API、宿主和实际位置均为顶部，六个默认图标避开 Dock，但点开设置仍高亮底部。见 r8/top.png、r9/reboot.png 和 r9/dock.png。旧 r7 首行被挡的部分已在 r02 修复。设置应用需核对冻结前端首次加载，桌面需核对实时更新、自定义布局和底部命中区。双向切换与冷启动的高亮、API、文件和实际位置均一致后关闭。
 - **退出与权限边界（open）**　r8 末窗关闭后服务端和客户端均消失，RQHost wait 为 0，客户端仍记 HostLost。r9 仅监听时受控 TERM 和 wait 143 可辨。需验证异常断连与正常退出能单独分类。Weston、设备和诊断控制台仍属 root。自动登录仅用于隔离的 QEMU，正式登录、重登、权限隔离与故障恢复另验。
-- **退出记录的自动校验不完整（open）**　[PLAN-147 终审](../reviews/plan-147.md)复核了 r8、r9 原始日志，四个受监督角色的 PID、退出原因和回收记录一致。[verify_restart.py](../../experiments/starryos/usability/verify_restart.py) 的 `facts()` 只取各角色首条 WAIT 的状态码，并检查存在成功关闭行。用 r8 和 r9 的副本及 r02 锁重放，分别将 r9 的 rq WAIT 从 `term=1` 改成 `term=0`、将 desktop WAIT 的 PID 从 212 改成 999、在 `K03B_CLOSED rc=0` 前插入 `K03B_CLOSED rc=1`，三次均被接受。关闭条件为逐角色核对启动 PID、TERM 和唯一 WAIT，要求唯一成功关闭记录，拒绝上述三种矛盾及重复或缺失的 WAIT，原样 r8、r9 仍能通过。
+- **退出记录的自动校验不完整（open）**　[PLAN-150 终审](../reviews/plan-150.md)复核了 r8、r9 原始日志，四个受监督角色的 PID、退出原因和回收记录一致。[verify_restart.py](../../experiments/starryos/usability/verify_restart.py) 的 `facts()` 只取各角色首条 WAIT 的状态码，并检查存在成功关闭行。用 r8 和 r9 的副本及 r02 锁重放，分别将 r9 的 rq WAIT 从 `term=1` 改成 `term=0`、将 desktop WAIT 的 PID 从 212 改成 999、在 `K03B_CLOSED rc=0` 前插入 `K03B_CLOSED rc=1`，三次均被接受。关闭条件为逐角色核对启动 PID、TERM 和唯一 WAIT，要求唯一成功关闭记录，拒绝上述三种矛盾及重复或缺失的 WAIT，原样 r8、r9 仍能通过。
 
 <a id="starryos-session-143"></a>
 
 ## StarryOS 的桌面会话装配（部分解决）
 
-K-03A 以下记录为原基线。K-03B r02 已在独立目标内补齐 Shell、菜单、图标与标题，验证了 1440×900 输出和普通用户会话。原工具与后续未决范围见[最新记录](#starryos-usability-147)。
+K-03A 以下记录为原基线。K-03B r02 已在独立目标内补齐 Shell、菜单、图标与标题，验证了 1440×900 输出和普通用户会话。原工具与后续未决范围见[最新记录](#starryos-usability-150)。
 
 [PLAN-144](archive/144-starryos-desktop-session.md) · [实测与输入](../reports/plan-144.md) · [复跑](../../experiments/starryos/session/README.md)。AutoOS 装配负责人维护来宾和同源工具对照，桌面呈现由 AutoUI 与应用入口共同核对。
 
