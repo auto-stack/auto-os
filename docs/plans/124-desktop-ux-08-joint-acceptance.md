@@ -21,7 +21,7 @@ total_steps: 7
 
 ## 0. 变更摘要
 
-用同版候选重放 UX-01 首败和设计中的六项任务，**统一承接并补齐 [PLAN-117](archive/117-desktop-ux-01-window-regression.md)～[PLAN-123](123-desktop-ux-07-auto-customization.md) 全部暂缓的 Windows x64 共享窗验收**，逐平台报告操作成功率、视觉与辅助功能、延迟、资源回收和恢复能力。按实测判定桌面组合债能否关闭。
+用同版候选重放 UX-01 首败和设计中的六项任务，**统一承接并补齐 [PLAN-117](archive/117-desktop-ux-01-window-regression.md)～[PLAN-123](archive/123-desktop-ux-07-auto-customization.md) 全部暂缓的 Windows x64 共享窗验收**，逐平台报告操作成功率、视觉与辅助功能、延迟、资源回收和恢复能力。按实测判定桌面组合债能否关闭。
 
 ## 1. 目标
 
@@ -45,7 +45,7 @@ Windows x64 Iced/RQ 共享窗、已支持的 Vue 表面、Aunix x64 COSMIC Wayla
 
 [组合债](DEBTS.md#ace-desktop-interactions)要求同版真窗录像与日志同时证明四活卡、跨区 MRU 和收键、通知收清及全关闭复位。按 2026-12-27 r2 用户裁定，UX-01～07（PLAN-117～123）统一先在 Spark Linux ARM64 共享窗（及对应 Aunix 路径）完成功能与回归验收，**七案全部 Windows x64 验收统一集中到本案收口**，Linux 验收不替代 Windows 签收。沿 [AACE 分站交接](../design/strategy/aace-m85-delivery.md)另测引擎切换，当前生产 RACE 不提前替换。拿到 UX-01 基线可预备，正式采样等全部前置通过。
 
-**交付前置**　[PLAN-117](archive/117-desktop-ux-01-window-regression.md)、[PLAN-118](archive/118-desktop-ux-02-grid-migration.md)、[PLAN-119](archive/119-desktop-ux-03-widgets-island.md)、[PLAN-120](archive/120-desktop-ux-04-workspaces-motion.md)、[PLAN-121](archive/121-desktop-ux-05-notifications-acs.md)、[PLAN-122](archive/122-desktop-ux-06-tray-aunix-session.md)、[PLAN-123](123-desktop-ux-07-auto-customization.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
+**交付前置**　[PLAN-117](archive/117-desktop-ux-01-window-regression.md)、[PLAN-118](archive/118-desktop-ux-02-grid-migration.md)、[PLAN-119](archive/119-desktop-ux-03-widgets-island.md)、[PLAN-120](archive/120-desktop-ux-04-workspaces-motion.md)、[PLAN-121](archive/121-desktop-ux-05-notifications-acs.md)、[PLAN-122](archive/122-desktop-ux-06-tray-aunix-session.md)、[PLAN-123](archive/123-desktop-ux-07-auto-customization.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
 
 ## 5. 详细设计
 
@@ -77,7 +77,7 @@ Windows x64 Iced/RQ 共享窗、已支持的 Vue 表面、Aunix x64 COSMIC Wayla
 | [PLAN-120](archive/120-desktop-ux-04-workspaces-motion.md) | 多区总览、平铺与浮动、可中断动效与 1/4/8 窗延迟采样 | 预览零焦点提交、实排与命中一致、热态反馈/切窗/切区帧预算达标 |
 | [PLAN-121](archive/121-desktop-ux-05-notifications-acs.md) | 音乐空库通知、通知中心筛选撤销、AutoGet/AutoMan 摘要与提醒 | 真实收清与全关闭路径复位铃铛、清通知不取消任务、免打扰与脱敏生效 |
 | [PLAN-122](archive/122-desktop-ux-06-tray-aunix-session.md) | Windows 宿主内托盘入口、能力分级与 Windows 系统输入（OS-080 未交付用系统路径） | 退出仅结束 AutoOS、中文候选贴边与密码区零泄露、无权限不假报成功 |
-| [PLAN-123](123-desktop-ux-07-auto-customization.md) | `test_shell_pack_lib_freshness`、两套内置变体与用户包隔离预览/超时回退 | 同源生成物校验通过、越权与陈旧件拒启、故障自动回退且保留窗口与数据 |
+| [PLAN-123](archive/123-desktop-ux-07-auto-customization.md) | `test_shell_pack_lib_freshness`、两套内置变体与用户包隔离预览/超时回退 | 同源生成物校验通过、越权与陈旧件拒启、故障自动回退且保留窗口与数据 |
 
 - V-01 · AC-01。核七案 Linux 已交件、V-00 Windows 补验件与实际运行版本。空采样、漏一格、同数换键、错版工具和无效录像均应拒绝。用 UX-01 同机基线和 UX-02 升级夹具。
 - V-02 · AC-02、AC-05。拟请 10 名覆盖鼠标、键盘和中文输入的用户首次无教学完成下表，记录首试成功、误触、退回次数、用时、所需提示和复述。换账户复测迁移差异不重复计首试。
@@ -118,7 +118,7 @@ Windows x64 Iced/RQ 共享窗、已支持的 Vue 表面、Aunix x64 COSMIC Wayla
 ## 9. 复审记录
 
 - 2026-12-26 · `stage: new` · `PLAN-124` · `plan_revision: 1` · `outcome: pass` · `next: work`（待用户启动，前置按 §4、§8 核验）。仅完成立项自检，执行进度 0/7，无产品验收或独立复审结论。
-- 2026-12-27 · `stage: new` · `PLAN-124` · `plan_revision: 2` · 按用户指示统一收口 Windows 验收：新增 V-00 集中补验矩阵，完整承接 [PLAN-117](archive/117-desktop-ux-01-window-regression.md)～[PLAN-123](123-desktop-ux-07-auto-customization.md) 全部暂缓的 Windows x64 共享窗、缩放、输入与 `--strict-shell` 验收，作为关闭 `DEBTS.md#ace-desktop-interactions` 的前置条件。执行进度 0/7。
+- 2026-12-27 · `stage: new` · `PLAN-124` · `plan_revision: 2` · 按用户指示统一收口 Windows 验收：新增 V-00 集中补验矩阵，完整承接 [PLAN-117](archive/117-desktop-ux-01-window-regression.md)～[PLAN-123](archive/123-desktop-ux-07-auto-customization.md) 全部暂缓的 Windows x64 共享窗、缩放、输入与 `--strict-shell` 验收，作为关闭 `DEBTS.md#ace-desktop-interactions` 的前置条件。执行进度 0/7。
 
 ## 10. 待澄清事项
 

@@ -1,6 +1,6 @@
 # PLAN-123 (UX-07) r2 · Linux 独立正式复审（第 2 次 · Final Pass）
 
-2026-12-28 · 第 2 次 · `review_scope: final` · `verdict: pass` · [计划](../plans/123-desktop-ux-07-auto-customization.md) · [实施报告](../reports/plan-123.md)
+2026-12-28 · 第 2 次 · `review_scope: final` · `verdict: pass` · [计划](../plans/archive/123-desktop-ux-07-auto-customization.md) · [实施报告](../reports/plan-123.md)
 
 **结论：`pass`（`status: reviewed`，放行进入 `T-07 merge` 收口）。** 本轮独立复审在 R2 冻结基线与重新签录的 debug 制品上完整复验了第 1 次复审（`13b6801`）提出的全部 3 项阻塞性缺陷（`F-01`、`F-02`、`F-03`），并完整复跑了全部 Rust 单测（`test_shell_pack_lib_freshness` 1/1 零 SKIPPED、`shell-pack` 19/19、`desktop_variants` 4/4、`shell_projection` 9/9、`desktop_host` 43/43）、Python 套件（`test_desktop_ux_07.py` 5/5 与前序回归 `ux-06..01` 40/40）、3 组独立 F-02 语法/类型/空白绕过反例，以及独立私有显示 `Xvfb :199`（1280×800×24）真窗全链路 X11 输入重放与 5 张新鲜截图目视审计：
 

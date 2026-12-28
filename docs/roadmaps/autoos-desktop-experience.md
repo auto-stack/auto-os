@@ -16,7 +16,7 @@
 | [UX-04](#ux-04) | [PLAN-120](../plans/archive/120-desktop-ux-04-workspaces-motion.md) · 虚拟桌面、窗口管理与切换动效（r2 · Linux 已完成，Windows 移交 124） | 117、118 | 已完成归档（[报告](../reports/plan-120.md) · [复审](../reviews/plan-120-review.md)） | 实际多窗、合成测点、Launcher |
 | [UX-05](#ux-05) | [PLAN-121](../plans/archive/121-desktop-ux-05-notifications-acs.md) · 通知中心与 ACS 任务、通知及提醒接入（r2 · Linux 已完成，Windows 移交 124） | 117、119、120 | 已完成归档（[报告](../reports/plan-121.md) · [复审](../reviews/plan-121-review.md)） | ACS-07 摘要与提醒宿主接线、上游调度方按 §10 挂待 |
 | [UX-06](#ux-06) | [PLAN-122](../plans/archive/122-desktop-ux-06-tray-aunix-session.md) · 系统托盘、设备控制与 Aunix 独立会话（r2 · Linux 已完成归档，Windows 移交 124） | 117、120、121 | 已完成归档（[报告](../reports/plan-122.md) · [复审](../reviews/plan-122-review.md)）；独立会话 Stage 2–4 保持 `PendingHardwareOrDistro` | 设计 04 分站交件、可信登录与退回 COSMIC |
-| [UX-07](#ux-07) | [PLAN-123](../plans/123-desktop-ux-07-auto-customization.md) · Auto 桌面变体、隔离预览与安全回滚（r2 · Linux 先行） | 118、119、120、121、122 | 118～122 接口稳定后试内置变体（Windows 移交 124） | 受限编译、进程隔离、可信恢复 |
+| [UX-07](#ux-07) | [PLAN-123](../plans/archive/123-desktop-ux-07-auto-customization.md) · Auto 桌面变体、隔离预览与安全回滚（r2 · Linux 已完成归档，Windows 移交 124） | 118、119、120、121、122 | 已完成归档（[报告](../reports/plan-123.md) · [复审](../reviews/plan-123-review.md)） | 受限编译、进程隔离、可信恢复 |
 | [UX-08](#ux-08) | [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md) · 跨平台体验、性能、稳定性、无障碍与 Windows 总验收（r2） | 117、118、119、120、121、122、123 | 117 后可备样；七案 Linux/Aunix 通过后统一执行 117～123 Windows x64 补验与总联验 | 同版制品、Windows x64 实体环境、Aunix 设备与用户试用 |
 
 1. **先恢复基线。** 117 先核[来源与 pin](../plans/DEBTS.md#ux-composition-inputs)，以两窗两区的真实输入、呈现和应用回读固定首败和比较样本。同步记录卡片、通知、平铺和旧配置，不把这些观察写成修复完成。
@@ -127,7 +127,7 @@ AutoOS 负责 [Shell 源码](../../shell) 与真实场景。AutoUI 负责 [宿�
 
 <a id="ux-07"></a>
 
-### UX-07 · [PLAN-123](../plans/123-desktop-ux-07-auto-customization.md) · Auto 定制与回滚
+### UX-07 · [PLAN-123](../plans/archive/123-desktop-ux-07-auto-customization.md) · Auto 定制与回滚
 
 接 UX-02 至 06 的稳定接口。AutoOS 提供默认样式与另一套布局，AutoUI 负责 [Shell 编译与生成物一致性](https://github.com/auto-stack/auto-ui/blob/1940ef376b292372411b740cf748c8a5ebf4ce7a/crates/auto-ui-tools/src/rust_ui.rs)，AutoLang 负责语言检查，设置提供预览与恢复。
 
