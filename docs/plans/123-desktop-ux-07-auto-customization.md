@@ -1,11 +1,11 @@
 ---
 roadmap_id: UX-07
 plan_id: PLAN-123
-status: execution_done
+status: executing
 feature_name: desktop-ux-07-auto-customization
 author: [Codex]
 created_at: 2026-12-26
-updated_at: 2026-12-27
+updated_at: 2026-12-28
 plan_revision: 2
 lead_repo: auto-os
 depends_on: ["auto-os/PLAN-118", "auto-os/PLAN-119", "auto-os/PLAN-120", "auto-os/PLAN-121", "auto-os/PLAN-122"]
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/shell, auto-os/apps]
-current_step: 5
+current_step: 1
 total_steps: 7
 ---
 
@@ -87,10 +87,10 @@ AutoUI 树绑定目标 `AUTO_OS_ROOT`，执行 `cargo test -p auto-ui-tools test
 获准实施后从复核过的 main 建 `.wt/os-123/auto-os`，分支 `plan-123-dev`。主检出维护本计划，实施与复审顺序复用同一专树。按 T 编号登记任务、依赖与证据，T-01 至 T-05 归 work。后两项分别归 review 和 merge。
 
 - [x] T-01 接 UX-02～06 稳定接口，盘点 `shell/*.at` 与 AutoUI `rust_ui.rs`，冻结版本、可信保留区与最小样本，补 §6 夹具，验 V-01、V-02 / AC-01、AC-02。
-- [x] T-02 接 T-01，抽取五面并编译底栏与分离式内置变体，在 `shell/shell.at` 和设置入口复验 V-01 / AC-01。
-- [x] T-03 接 T-01，核 AutoLang、AutoUI 与平台隔离交件，验证 `run_desktop_shell`、编译诊断与试用边界，V-02、V-03 / AC-02、AC-03。未通过时阻止 B。
-- [x] T-04 接 T-02、T-03，在 `desktop_page.at` 对接经验证的设置流程及 `shell_variant.rs` 试用、确认与回退，验 V-03、V-04 / AC-03、AC-04。
-- [x] T-05 接 T-04 和 UX-06 救援入口，验 V-01～V-05，拟写 `docs/reports/plan-123.md` 的版本、隔离与重启对照，核 AC-01～AC-05。
+- [ ] T-02 接 T-01，抽取五面并编译底栏与分离式内置变体，在 `shell/shell.at` 和设置入口复验 V-01 / AC-01。
+- [ ] T-03 接 T-01，核 AutoLang、AutoUI 与平台隔离交件，验证 `run_desktop_shell`、编译诊断与试用边界，V-02、V-03 / AC-02、AC-03。未通过时阻止 B。
+- [ ] T-04 接 T-02、T-03，在 `desktop_page.at` 对接经验证的设置流程及 `shell_variant.rs` 试用、确认与回退，验 V-03、V-04 / AC-03、AC-04。
+- [ ] T-05 接 T-04 和 UX-06 救援入口，验 V-01～V-05，拟写 `docs/reports/plan-123.md` 的版本、隔离与重启对照，核 AC-01～AC-05。
 - [ ] T-06 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
 - [ ] T-07 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
 
@@ -98,6 +98,7 @@ AutoUI 树绑定目标 `AUTO_OS_ROOT`，执行 `cargo test -p auto-ui-tools test
 
 - 2026-12-26 · `stage: new` · `PLAN-123` · `plan_revision: 1` · `outcome: pass` · `next: work`（待用户启动，前置按 §4、§8 核验）。仅完成立项自检，执行进度 0/7，无产品验收或独立复审结论。
 - 2026-12-27 · `stage: new` · `PLAN-123` · `plan_revision: 2` · 按用户指示调整平台分工：本案先在 Spark Linux ARM64 共享桌面窗口与 Aunix 会话完成全部 V-01～V-05 / AC-01～AC-05 验收，Windows x64 共享窗与 `test_v_shell_age.py --strict-shell` 验收统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。执行进度 0/7。
+- 2026-12-28 · `stage: review` · `PLAN-123` · `plan_revision: 2` · `review_scope: final` · `outcome: needs_fix` · 基线 `auto-os@plan-123-dev:990b54f` + `auto-ui@os-123-dev:b1433dc2`（独立复审报告见 `plan-123-dev@13b6801` 的 [plan-123-review.md](../reviews/plan-123-review.md)）。阻塞项 `F-01`（AC-01：`split_top_bar_dock` 顶栏实渲高 `~64px > top_inset 52px` 裁切窗口标题栏与桌面图标/小组件，试用横幅点击穿透误勾 `013-todo`，顶栏态控制中心锚位错位且回归 `__dock_position`）、`F-02`（AC-02/AC-03：准入未接真实 AutoLang/AutoUI 解析与类型检查，反例非法语法/类型/双空格禁导被放行 `admitted:true`；隔离预览子进程无真实编译与超时/内存资源限额反控）、`F-03`（AC-04/AC-05/T-04：`load_or_init` 在 `custom_variants_disabled=true` 时误覆已确认内置 `split_top_bar_dock`；`auto-os-config` `desktop_page.at` 零接线）。重开 `T-02`～`T-05`（进度 `1/7`，保留 `T-01`），`next: work` 返修后二审。
 
 ## 10. 待澄清事项
 
