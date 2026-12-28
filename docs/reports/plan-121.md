@@ -1,37 +1,38 @@
-# PLAN-121（UX-05）交付报告 · 通知中心与 ACS 任务、通知及提醒接入
+# PLAN-121（UX-05）交付报告 · 通知中心与 ACS 任务、通知及提醒接入（R2）
 
 - **Plan**: `PLAN-121` (`UX-05`, `plan_revision: 2`)
 - **Lead Repo**: `auto-os` (`plan-121-dev`) + `auto-ui` (`os-121-dev`)
-- **Verification Platform**: Spark Linux ARM64 共享桌面窗口（`AUTO_DESKTOP_SHARED_WINDOWS=1 AUTO_DESKTOP_RQHOST=0`）；Windows x64 共享窗验收按 r2 约定统一移交 `PLAN-124`（`UX-08`），本报告不以 Linux 结果签收 Windows。
+- **Verification Platform**: Spark Linux ARM64 共享桌面窗口（`AUTO_DESKTOP_SHARED_WINDOWS=1 AUTO_DESKTOP_RQHOST=0`）；Windows x64 共享窗验收按 r2 约定统一移交 `PLAN-124`（`UX-08`），本报告不以 Linux 结果签收 Windows；COSMIC/自有会话与真实锁屏收发移交 `PLAN-122`（`UX-06`）。
 
-## 1. 实现摘要
+## 1. 实现与 R2 返修闭环摘要（`F-01`～`F-04`）
 
-1. **真实应用通知上行与核验（AC-01）**：
-   - `auto-ui/crates/auto-ui-runtime/src/ui/ace_node_desktop.rs`：`AceNodeDesktopWindow::drain_desktop_commands` 按每实例字节水位读取 Package/ACE 引擎实时 `__desktop_cmd`，配合 `client_runtime.rs` 首帧 `drain_desktop_bus`，恢复 `020-music-player` 空曲库 `notify` 上行。
-   - `auto-ui/crates/auto-ui-runtime/src/ui/desktop_protocol/rqhost.rs` + `desktop_rq.rs`：`HostAction::DesktopBus` 转发 `RqEvent::DesktopBus` 至宿主 `DesktopHostState::reconcile_spawned`，按注册存活 `(app_id, slot, generation, workspace_id)` 核验发件方并限制普通应用仅可发 `notify`/`log`，拒绝未注册发件方、越权动词与冒充 `system`/`urgent` 并落 `security_audit`。
-2. **单源通知中心引擎、显式已读与幂等关闭（AC-01、AC-02、AC-05）**：
-   - 新增 `auto-ui/crates/auto-ui-runtime/src/ui/desktop_notifications.rs`（`NotificationCenterHost`）：实现 `Ongoing` / `ActionRequired` / `Recent` 分组、筛选、线程聚合、显式已读（打开面板不清未读、`>9` → `"9+"`）、过滤快照清除、有界撤销（按 `(id, rev)` 合并、不复活失效动作）、原区/原窗/原文档定位与无来源说明、敏感/验证码脱敏、`no_store` 禁存、锁屏/投屏/全屏/工作区 `dnd_pref` 免打扰投影、上限保留（200 条或 7 天先到先清）与原子落盘（`.bak.json` + `.tmp -> rename` + `.corrupt.json` 隔离 + 已清水位持久化）。
-   - `auto-os/shell/notification_center.at` 与 `shell-pack`：修复 `OpenSource` 仅本地置隐藏的 DEBT-025 缺陷，统一 × 钮、外点 scrim、`Esc`、来源跳转与铃铛走宿主 `close_notes_panel` 幂等关闭、同步复位铃铛高亮并还焦，补充 `全部`/`未读`/`撤销` 控件；`desktop_host.rs` 支持展开期 `ArrowUp/Down`、`Delete`、`Enter`、`Escape` 键盘导航并输出 `[ux-notify]` 观测。
-3. **ACS 任务摘要、命名空间隔离与活动岛对账（AC-03）**：
-   - 按 `(provider_id, task_id)` 隔离 `auto-get` 与 `auto-man` 局部同 ID 任务，经 `sync_tasks_to_island` 复用 UX-03 `TaskActivityIdentity`；实现乱序 `event_seq` 单调保护、旧 `service_instance_id` 实例围栏、默认只读与显式授权动作（`pause`/`resume`/`retry`/`cancel`）、破坏性动作确认、丢失回执转 `PendingRequery`（不盲重发）、终态仅提醒一次，且关闭/清除中心绝不调用提供方 `cancel`（`acs_cancel_invocations == 0`）。
-4. **外部提醒消费（AC-04）**：
-   - 仅消费外部调度提供方（`012-clock`、`016-calendar`、`013-todo`）触发回执，未交付调度方保持 `PendingProvider` 如实拒收、绝不以 Shell 本地定时器伪造；按 `(provider_id, object_id, trigger_epoch_s, object_rev)` 持久化去重覆盖跨时区、休眠唤醒与冷重启，删除/过期对象零误报，稍后/改期意图转发原调度方。
-5. **规范增量**：
-   - `SD-01`：更新 `docs/specs/shell/showdesk-ux-polish.md` SD-04/05。
-   - `SD-02`：新增 `docs/specs/shell/notification-center.md`。
+1. **真实应用通知上行核验与 UTF-8 边界防护（AC-01 / `F-03`）**：
+   - `auto-ui/crates/auto-ui-runtime/src/ui/ace_node_desktop.rs`：`AceNodeDesktopWindow::drain_desktop_commands` 按每实例字节水位读取 Package/ACE 引擎实时 `__desktop_cmd`（R2 增加 `payload.is_char_boundary(wm)` 多字节 UTF-8 安全守卫），配合 `client_runtime.rs` 首帧 `drain_desktop_bus`，恢复 `020-music-player` 空曲库 `notify` 上行。
+   - `rqhost.rs` + `desktop_rq.rs` + `desktop_host.rs`：将普通 ACE 应用的 `ControlMsg::DesktopBus` 转发至宿主 `reconcile_spawned`，按存活注册 `(app_id, slot, generation, workspace_id)` 实名核验，仅放行 `notify`/`log`，拒绝未注册发件方、越权动词与冒充 `system`/`urgent` 并记 `security_audit`。
+2. **右上角锚定通知中心、每条最多 2 个动作按钮与键盘导航（AC-01、AC-02 / `F-01`, `F-03`）**：
+   - `auto-os/shell/notification_center.at`（同步至 `auto-ui` `assets/notification_center.at` 并重生成 `shell-pack`）：采用 `row(flex) + flex-1 spacer + w-80` 稳妥锚定右上角，分离标题行与筛选/撤销工具行（`全部`/`未读`/`撤销`/`全部清除`），渲染每条最多 2 个有效动作按钮（`notes_action\t<id>\t<act>`）、键盘选中行高亮与 `Tab` 动作焦点高亮，以及顶部 `__panel_notice` 可见说明条。
+   - 统一 × 钮、外点 scrim、`Esc`、行点击 `OpenSource`（`notes_open\t<id>` + 幂等 `notes_close`）与铃铛经宿主 `close_notes_panel` 复位 `__wm_notes_visible` 与铃铛高亮并还焦。
+   - `desktop_host.rs` 在面板展开期响应 `ArrowUp`/`ArrowDown`（即时 `push_notes_surface()` 刷新高亮）、`Tab`（切入选中项有效动作）、`Enter`（执行焦点动作或打开通知并跳转）与 `Delete`（清除），并记录宿主机热态操作耗时 `host_op_ms`。
+3. **横幅渲染、悬停暂停、DND vs Priority 区分、退出摘要与定期淘汰（AC-05 / `F-02`）**：
+   - `view_desktop()` 在右上角渲染最多 1 张非抢焦 `active_banner`（锁屏/投屏脱敏，悬停/聚焦/读屏暂停并显示 `已暂停`）；`PointerMoved` 命中 `banner_rect` 实时更新 `banner_hovered`；`Tick` 推进 `tick_banner(dt_ms)`（到期仅收横幅、保留历史）并定期调用 `enforce_retention(now_s)` 持久化已清水位。
+   - `PrivacyDndState::allows_banner()` 严格区分工作区 `Dnd`（全静默，仅可信面 `Urgent` 放行）与 `Priority`（放行显式 `dnd_exceptions`）；退出免打扰自动通过 `active_banner` 与 `__panel_notice` 展示汇总摘要；点击无来源/失效来源通知（`MissingSource`）同步展示非抢焦说明横幅与面板提示条。
+4. **ACS 任务摘要、活动岛对账、撤销授权核验与外部提醒宿主实接（AC-03、AC-04 / `F-01`）**：
+   - `DesktopHostState` 实接 `ingest_acs_task_update`（实时调用 `sync_tasks_to_island(&mut self.widgets_host.hub.island)` 与 UX-03 共享 `TaskActivityIdentity`）、`set_acs_grant`、`consume_external_reminder`、`dispatch_notification_action`（按 `task_key`/`reminder_key` 分别路由至 ACS 授权/二次确认/丢回执 `PendingRequery` 或外部提醒转发，结果写入 `__panel_notice`），并通过特权宿主总线 `acs_task_json` / `acs_grant_json` / `reminder_trigger_json` 可达。
+   - `undo_clear()` R2 补齐对 `acs_grants` 存在性、有效期、`service_instance_id`、`grant_rev` 与动作白名单的复核，绝不复活过期/撤权动作。
+   - 规范增量：`SD-01`（`docs/specs/shell/showdesk-ux-polish.md` SD-04/05）与 `SD-02`（`docs/specs/shell/notification-center.md`）按实接行为同步更新。
 
-## 2. 验证证据（Spark Linux ARM64）
+## 2. R2 实测验证证据（Spark Linux ARM64，全 debug profile）
 
 | 验证项 | 命令 / 场景 | 结果 |
 |---|---|---|
-| Shell Pack 刷新与测试 | `cargo test -p auto-ui-tools --lib test_shell_pack_lib_freshness` + `cargo test -p shell-pack` | PASS（freshness 1/1；`shell-pack` 16/16，含 `notification_row_click_emits_notes_open_and_idempotent_notes_close` 与 `shell_bell_button_toggles_notes_and_displays_badge`） |
-| 核心引擎单测 | `cargo test -p auto-ui-runtime --lib desktop_notifications` | PASS（5/5：AC-01～AC-05） |
-| 产品自动化套件 | `python3 -B scripts/tests/test_desktop_ux_05.py -v` | PASS（5/5：V-01～V-05） |
-| 跨计划回归 | `test_desktop_ux_04.py` / `03.py` / `02.py` | PASS（5/5 + 6/6 + 7/7） |
-| 真实 Xvfb 共享窗重放 | 私密 `Xvfb :195`（1280×800），`ui-desktop --shared-windows --ace-launch 020-music-player` + 空 `AUTO_MEDIA_ROOT` + X11 XTest 真键鼠 | PASS：真实 `020-music-player` 上行 `app_notify`（`unread=1, badge="1"`）；点铃铛 `(1026,767)` 打开后未读仍为 `1`（`expand_ms=170`）；`Esc` 与外点 scrim `(120,300)` 均复位 `visible=false, bell_highlighted=false` 并还焦 `focus=1`；键盘 `Delete` 清除后 `unread=0, badge=""` 且 `notifications.json` 持久化 `items=0, watermarks=1` |
+| Shell Pack 刷新与测试 | `test_shell_pack_lib_freshness` + `cargo test -p shell-pack` | PASS（freshness 1/1；`shell-pack` **17/17**，含右上锚定 `hx>800, hy<80`、`__panel_notice`、动作按钮 `暂停` → `notes_action\t7\tpause`、行点击 `notes_open`+幂等 `notes_close` 及带实时时钟铃铛角标点击） |
+| 核心引擎单测 | `cargo test -p auto-ui-runtime --features linux-x11 --lib desktop_notifications` | PASS（**7/7**，含 `f01_undo_never_revives_expired_or_revoked_grant_actions` 与 `f02_workspace_dnd_silences_exceptions_while_priority_allows_them`） |
+| 宿主集成单测 | `cargo test -p auto-ui-runtime --features linux-x11 --lib desktop_host` | PASS（**41/41**，含 3 项新增 UX-05 宿主集成测试：ACS+活动岛对账/授权/重查/清除 0 cancel/提醒转发、横幅悬停暂停/DND 摘要/无来源说明、键盘选中/Tab/快照投影） |
+| 产品自动化套件 | `python3 -B scripts/tests/test_desktop_ux_05.py -v` + 回归 `04`/`03`/`02` | PASS（5/5 + 5/5 + 6/6 + 7/7） |
+| 真实 Xvfb 共享窗重放 | 私有 `Xvfb :195`（1280×800），`ui-desktop --shared-windows --ace-launch 020-music-player` + 空 `AUTO_MEDIA_ROOT` + X11 XTest 真键鼠 | PASS：`020-music-player` 真实上行 `app_notify`（`unread=1, badge="1", banner_active=true`）；铃铛 `(1026,767)` 打开保未读（`expand_ms=170`）；`Esc`/外点均复位铃铛并还焦 `focus=1`；`ArrowDown`/`Tab`/`Delete` 生效并持久化 `notifications.json`（`items=0, watermarks=1`）；33 次热态宿主采样 **`host_op_p95_ms = 0.492 ms ≤ 50 ms`**（max `0.583 ms`） |
 
-## 3. 限制与移交
+## 3. 限制与上游提供方边界（按 PLAN-121 §10 诚实声明）
 
-- Windows x64 共享桌面窗口验收（`pwsh -File scripts/desktop.ps1 -Track iced`）按 r2 约定移交 `PLAN-124`；`DEBTS.md#ace-desktop-interactions` 维持 `open` 至 `PLAN-124` 闭环。
-- 真实锁屏收发与 COSMIC/自有会话唯一送达路径按计划移交 `PLAN-122`（UX-06）。
-- 未获外部调度器实机交件的提醒提供方继续维持 `PendingProvider` 显式状态，等待对应提供方交付后实机接入。
+- **真实应用端到端已实机验证**：`020-music-player` 空曲库通知经真实 IPC 管道至编译 Shell 与桌面横幅全链已实机闭环。
+- **ACS / 提醒上游提供方边界**：`DesktopHostState` 与 `NotificationCenterHost` 已完成 ACS 任务摘要、活动岛对账、授权动作/丢回执重查及外部提醒消费/转发宿主接线与宿主级单测/受控样本验证；真实 `auto-get`（`downloads-service`）/ `auto-man` 守护进程实时推送订阅与 `012-clock` / `016-calendar` / `013-todo` 外部常驻调度器实机交件仍按 PLAN-121 §10 依赖上游提供方交付，未交付前各提醒源维持显式 `PendingProvider` 状态、绝不以 Shell 本地定时器补齐。
+- **平台边界**：Windows x64 共享桌面窗验收移交 `PLAN-124`，`DEBTS.md#ace-desktop-interactions` 保持 `open`；真实锁屏收发与 COSMIC/自有会话移交 `PLAN-122`。
