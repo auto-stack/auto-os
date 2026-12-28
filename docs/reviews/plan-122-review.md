@@ -143,3 +143,81 @@
 - **当前状态**：PLAN-122 退回 `executing`（重开受影响任务 `T-01`、`T-02`、`T-03`、`T-05`，保留未受影响的 `T-04`，完成进度 `1/7`）。
 - **下一步**：由 `work` 在同一专树 `/home/zpm/autostack/.wt/os-122` 按 `F-01`～`F-03` 执行有界返修（含同步 `shell.at` / 重生 `shell-pack` 若改动投影字段、补齐 `desktop_host` 单测、重编译 debug 制品并重跑 `test_desktop_ux_06.py` + `05..01` 回归 + 真窗 Xvfb 截图核验），提交后交付第 2 次独立复审（T-06）。
 - **显式待硬件/后续计划项（非本轮阻断）**：Windows x64 宿主托盘与系统输入（移交 `PLAN-124`）、`DEBTS.md#ace-desktop-interactions`（保持 `open` 至 `PLAN-124`）、Aunix 独立会话 Stage 2～4 裸机隔离 seat 双输出与已安装 x64 ISO 全天流程（保持 `PendingHardwareOrDistro`）。
+
+---
+
+# PLAN-122 (UX-06) r2 · 第二轮返修后的 Linux 独立正式复审（第 2 次 / Final Pass）
+
+2026-12-28 · 第 2 次 · `review_scope: final` · `verdict: pass` · [计划](../plans/122-desktop-ux-06-tray-aunix-session.md) · [实施报告](../reports/plan-122.md)
+
+**结论：`pass`（`status: reviewed`，放行进入 T-07 `merge` 阶段）。** 本轮独立复审针对第 1 次复审登记的 `F-01`、`F-02`、`F-03` 完整审计了 R2 返修提交（`auto-ui@5d435023`、`auto-os@59c46f0`），在隔离 `CARGO_TARGET_DIR` 与最新 debug 制品上独立复跑了全部 6 组 Rust 单测、全部 6 组 Python 套件（`test_desktop_ux_06.py` + `05`～`01` 回归）、本机只读探针 `probe_host_env`，并在独立私有显示 `Xvfb :199` 上完整复放全部 R1 反例与逐帧截图审计，确认 **`F-01`～`F-03` 全部真实闭环、零回归、零夸大签收**。
+
+---
+
+## 1. R2 冻结基线与制品核验
+
+- **批准计划快照**：`auto-os` `main@382822b`（`docs/plans/122-desktop-ux-06-tray-aunix-session.md`，`plan_revision: 2`，`status: execution_done`，`current_step: 5/7`）。
+- **R2 冻结 `reviewed_commit`（本复审未改动任何代码文件）**：
+
+| 仓库（相对 `/home/zpm/autostack/.wt/os-122`） | 分支 | Base | `reviewed_commit` | 工作树状态 |
+|---|---|---|---|---|
+| `auto-os` | `plan-122-dev` | `40d2b537bd5c762f01b5bb9415c3c6735def56b1` | `59c46f0b8091c8184b83dc27a86842be80e0bc01` | clean（本复审文档另作 doc-only 提交） |
+| `auto-ui` | `os-122-dev` | `b08edd81df17d2387cddb230099eefce7e91b237` | `5d435023869c245713a6d2a5d9649904228fedde` | clean |
+
+- **R2 签录 debug 制品 SHA-256（`/home/zpm/autostack/plan-artifacts/plan-122/target/debug`）**：
+  - `ui-desktop`: `3ef95f967293cc785e567db0cd02752d90229fbfaf13a43479f47ab9c8476df5`
+  - `auto-ui-tool`: `fa24abf8e77cb69b7d5ce351fa3dd2b5f8f18fed8c48c453920bdb076e3b5c7e`
+  - `auto`: `5bee231a7b8ad2f01a42b4406e94c7fa263e4efcec432fc9b348461b45e3c9ea`
+- **仓规与一致性复核**：
+  - `.autoos/specs.json` 写检查：`auto-os`（`40d2b53..59c46f0`）与 `auto-ui`（`b08edd81..5d435023`）均为 0 处写入（PASS）。
+  - `auto-os/shell/shell.at` 与 `auto-ui/crates/auto-ui-runtime/assets/shell.at` 逐字节一致，`test_shell_pack_lib_freshness` PASS。
+  - `docs/plans/DEBTS.md#ace-desktop-interactions` 保持 `open` 至 `PLAN-124`（PASS）。
+
+---
+
+## 2. R1 缺陷逐项闭环验证（`F-01`～`F-03`）
+
+| 编号 | R2 代码修复核验 | 独立反例复放与目视实证 | 结论 |
+|---|---|---|---|
+| **`F-01`**（音频静音权属门禁与真实 `wpctl` 回读） | `desktop_tray.rs` 新增 `try_toggle_mute()` 强制校验 `capabilities["audio"].ownership == Controllable`；非可控拒绝写入并写只读提示；Linux 可控路径实调 `wpctl set-mute` 并仅以 `wpctl get-volume` 真实回读刷新；控制中心按钮在只读态清晰显示 `音频: 100% (只读)` | 独立 `Xvfb :199` 实点 `音频: 100% (只读)`：日志输出 `action=audio_mute_denied, detail="readonly", status_summary="VPN · 100%"`；按钮与任务栏保持未静音，底部给出只读提示；同期 `wpctl get-volume @DEFAULT_AUDIO_SINK@` 实测前后均为 `Volume: 1.00`；`desktop_host` 单测同验只读拒改与 `AunixStandalone` 可控切换 | **CLOSED** |
+| **`F-02`**（输入源只读门禁与 `fcitx5-remote` 回读） | `desktop_tray.rs` 新增 `try_cycle_input_source()`，`desktop_host.rs` 任务栏与面板按钮收敛到同一 `handle_tray_input_cycle()`；`ReadOnly`（本机 `fcitx5_present == false`）绝不改写 `ime.scheme`；`Controllable` + Fcitx 5 在线时实调 `fcitx5-remote -t` 并回读 `fcitx5-remote -n` | 独立 `Xvfb :199` 实点任务栏 `US`：日志输出 `action=input_cycle_readonly, detail="readonly", input_scheme="US"`；任务栏保持 `US`，控制中心按钮诚实显示 `输入源: US (只读)` 并在底部给出宿主只读提示；`desktop_host` 单测同验只读保 `US` 与独立可控态切换 | **CLOSED** |
+| **`F-03`**（`bluetooth` 权属、三面隐私/锁屏双向同步、键盘/热区/高亮） | (1) `probe_local_linux_devices()` 新增 `/sys/class/bluetooth` 只读探测（本机实测存在 `hci0`，`bluetooth_present=true`），`rebuild_capability_matrix()` 补齐 `bluetooth`（共 7 项与 `SD-01` §1 对齐）；(2) `desktop_host.rs` 新增 `sync_privacy_flag_across_surfaces()` 贯通 `NotesPrivacy`、`IslandPrivacy`、`TrayPrivacyStop("screen_share")` 在托盘/PLAN-121/PLAN-119 间双向同步，锁屏同步触发 `tray.set_locked(true)` 与取消 IME 预编辑（`desktop_host` 集成单测全覆）；(3) `ArrowUp`/`ArrowDown`/`Enter` 收窄至仅 `panel_open` 生效，`Enter` 路由 `selected_section` 对应 `settings_target` 并发 `settings_deeplink` trace；两弹层底对齐 `bottom: 80.0` + 紧凑 `tray_card_contains`；`tray_open` 仅反映 `panel_open` | 独立 `Xvfb :199` + 3 张新截图实证：控制中心底对齐紧贴任务栏上方无空白、7 项含 `蓝牙 [转宿主设置]`；时钟弹层打开时 `VPN · 100%` **不再**误高亮紫色；时钟弹层内按 `ArrowDown` 与 `Return` 零泄漏（`clock_keys_isolated=true`）；点击卡顶上方 `(1100, 580)` 立即 `outside_click` 关闭并还焦 `focus=1` | **CLOSED** |
+
+> 非阻塞提示：`desktop_widgets_host.rs:315` 当前匹配 `"share" | "screen_sharing"`（已覆盖全部规范总线动词及 `TrayPrivacyStop` 传入的 `"screen_sharing"`），后续如需支持直接发 `"screen_share"` 别名可顺手补入，不构成本案阻塞。
+
+---
+
+## 3. R2 独立复跑测试账本与耗时
+
+| 检查项 | 结果与计数 | 实测耗时 | 门禁 |
+|---|---|---|---|
+| `cargo test -p auto-ui-tools --lib test_shell_pack_lib_freshness` | 1 passed, 0 failed (289 filtered) | 1.80 s | PASS |
+| `cargo test -p shell-pack` | 18 passed, 0 failed | 0.02 s | PASS |
+| `cargo test -p auto-ui-runtime --features linux-x11 --lib desktop_tray` | 3 passed, 0 failed (1217 filtered) | < 0.01 s | PASS |
+| `cargo test -p auto-ui-runtime --features linux-x11 --lib shell_projection` | 9 passed, 0 failed (1211 filtered) | < 0.01 s | PASS |
+| `cargo test -p auto-ui-runtime --features linux-x11 --lib desktop_notifications` | 7 passed, 0 failed (1213 filtered) | 0.01 s | PASS |
+| `cargo test -p auto-ui-runtime --features linux-x11 --lib desktop_host` | 42 passed, 0 failed (1178 filtered) | 0.32 s | PASS（上述 6 组含增量编译共 34 s） |
+| `scripts/tests/test_desktop_ux_06.py -v` | 6 passed, 0 failed | 0.184 s | PASS |
+| `scripts/tests/test_desktop_ux_05.py -v` | 5 passed, 0 failed | 0.052 s | PASS |
+| `scripts/tests/test_desktop_ux_04.py -v` | 5 passed, 0 failed | 0.027 s | PASS |
+| `scripts/tests/test_desktop_ux_03.py -v` | 6 passed, 0 failed | 0.139 s | PASS |
+| `scripts/tests/test_desktop_ux_02.py -v` | 7 passed, 0 failed | 0.140 s | PASS |
+| `scripts/tests/test_desktop_ux_01.py -v` | 11 passed, 0 failed | 0.200 s | PASS |
+| `ui-desktop --ux06-op probe_host_env` | PASS（含 `bluetooth_present=true` 与 7 项权属） | < 0.10 s | PASS |
+| 独立私有 `Xvfb :199` R2 真窗反例重放 + 3 张截图审计 | **PASS**（全部 R1 反例闭环，事后 0 残留进程） | 16 s（墙钟） | PASS |
+
+---
+
+## 4. 最终规范增量与放行意见（Approved Document Delta & Closeout Gates）
+
+- **批准规范增量与报告**：
+  - `docs/specs/shell/tray-controls.md`（SD-01）：**APPROVED**（与 R2 实装 7 项权属矩阵、权属诚实门禁、输入源/设备回读及三面隐私停止同步严格一致）。
+  - `docs/specs/release/aunix-desktop-session.md`（SD-02）：**APPROVED**（Stage 1～4 门禁、三面锁屏同步、故障保持锁定 + COSMIC 回退及 `PendingHardwareOrDistro` 边界均与代码一致，未修改 M3/M3.5 已签结果）。
+  - `docs/reports/plan-122.md`：**APPROVED**（R2 实测证据、诚实缺口与 r2 移交边界完整准确）。
+- **合并前交接给 T-07 `merge` 的挂起收尾项**：
+  1. 串行合入 `auto-ui@os-122-dev`（`5d435023`）至 `master` 及 `auto-os@plan-122-dev`（含本复审 doc-only 提交）至 `main`。
+  2. 在归档时按实际交付更新 `docs/roadmaps/autoos-desktop-experience.md#ux-06` 的状态、基线版本、限制与报告链接，并填充 `new_spec_components` / 归档链接与任务计数（7/7）。
+  3. 保持以下显式跨计划/硬件边界不被误签为已完成：
+     - Windows x64 宿主托盘与 Windows 系统输入验收移交 `PLAN-124 (UX-08)`；
+     - `docs/plans/DEBTS.md#ace-desktop-interactions` 保持 `open` 至 `PLAN-124`；
+     - Aunix 独立会话 Stage 2～4（裸机隔离 DRM/KMS 双屏 seat、已安装 Aunix x64 ISO 全天流程与可信登录器实机恢复）以及本机缺失的真实 COSMIC 会话、Fcitx 5 + AutoInput 实装插件、实体 Wi-Fi 射频/门户与 USB 外盘硬件项保持诚实 `PendingHardwareOrDistro` / 待对应会话与硬件补测。
