@@ -1,6 +1,6 @@
 # PLAN-151 · StarryOS 普通用户桌面与同盘重启终审
 
-[计划](../plans/151-starryos-desktop-usability.md) · [实测报告](../reports/plan-151.md) · [会话操作](../../experiments/starryos/usability/README.md) · [发行仓 OS-151](../../../auto-os-distro/docs/plans/OS-151.md) · [遗留问题](../plans/DEBTS.md#starryos-usability-151)
+[计划](../plans/archive/151-starryos-desktop-usability.md) · [实测报告](../reports/plan-151.md) · [会话操作](../../experiments/starryos/usability/README.md) · [发行仓 OS-151](../../../auto-os-distro/docs/plans/OS-151.md) · [遗留问题](../plans/DEBTS.md#starryos-usability-151)
 
 > K-03B 终审时编号为 PLAN-147。合入时先后遇到 ACS-04 和 ACS RC2 归档占号，改为 PLAN-151。以下保留原始裁决、提交和实测编号，变基映射见[交付记录](../reports/plan-151.md)。
 

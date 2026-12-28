@@ -1,6 +1,6 @@
 # StarryOS 普通用户桌面实验
 
-[PLAN-151](../../../docs/plans/151-starryos-desktop-usability.md) · [实测记录](../../../docs/reports/plan-151.md) · [前序会话](../session/README.md) · [内核路线](../../../docs/roadmaps/autoos-kernel-ports.md#k-03b)
+[PLAN-151](../../../docs/plans/archive/151-starryos-desktop-usability.md) · [实测记录](../../../docs/reports/plan-151.md) · [前序会话](../session/README.md) · [内核路线](../../../docs/roadmaps/autoos-kernel-ports.md#k-03b)
 
 本计划曾用编号 145 和 147，证据目录、程序注释及测试文本保留实测时的编号。
 

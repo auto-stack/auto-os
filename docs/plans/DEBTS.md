@@ -5,7 +5,7 @@
 
 ## StarryOS 普通用户会话与正式装配（open）
 
-[PLAN-151](151-starryos-desktop-usability.md) · [阶段报告](../reports/plan-151.md) · [复现](../../experiments/starryos/usability/README.md)。前序实验见[会话装配](#starryos-session-143)。
+[PLAN-151](archive/151-starryos-desktop-usability.md) · [阶段报告](../reports/plan-151.md) · [复现](../../experiments/starryos/usability/README.md)。前序实验见[会话装配](#starryos-session-143)。
 
 - **StarryOS r02 装配来源已通过独立复审。** [独立目标](../../../auto-os-distro/docs/plans/OS-151.md) 统一锁定装配。r8、r9 脱离旧盘从新目录启动，复验了 1440×900 的菜单、图标、标题、窗口、普通用户及跨重启保存。原 D06 r05 未改，依然不能单独承担桌面 Shell。冻结开发 ELF 的跨路径重新编译、签名发布和其他分辨率均未验证。
 - **Dock 设置页高亮和即时切换（open）**　r8 在系统设置内点击顶部、底部、顶部。API 回读与文件更新正常，当次 Shell 仍在底部。r9 重开机时文件、API、宿主和实际位置均为顶部，六个默认图标避开 Dock，但点开设置仍高亮底部。见 r8/top.png、r9/reboot.png 和 r9/dock.png。旧 r7 首行被挡的部分已在 r02 修复。设置应用需核对冻结前端首次加载，桌面需核对实时更新、自定义布局和底部命中区。双向切换与冷启动的高亮、API、文件和实际位置均一致后关闭。

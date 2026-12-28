@@ -1,6 +1,6 @@
 # K-03B 实验宿主
 
-[PLAN-151](../../../docs/plans/151-starryos-desktop-usability.md) 的 T-03 使用一个额外的 Linux 开发程序。原 D06 应用、菜单、安装校验器和 RQHost 保持冻结。T-06 将这个宿主纳入[发行仓的独立 StarryOS 目标](../../../../auto-os-distro/docs/plans/OS-151.md)。当前使用 r02 开发 ELF，整包重建、安装和同盘重启见[实测](../../../docs/reports/plan-151.md#r02-修复后的验收)。
+[PLAN-151](../../../docs/plans/archive/151-starryos-desktop-usability.md) 的 T-03 使用一个额外的 Linux 开发程序。原 D06 应用、菜单、安装校验器和 RQHost 保持冻结。T-06 将这个宿主纳入[发行仓的独立 StarryOS 目标](../../../../auto-os-distro/docs/plans/OS-151.md)。当前使用 r02 开发 ELF，整包重建、安装和同盘重启见[实测](../../../docs/reports/plan-151.md#r02-修复后的验收)。
 
 ## 在 Linux 私有工作目录制备
 

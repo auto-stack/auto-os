@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-03B
 plan_id: PLAN-151
-status: reviewed
+status: archived
 feature_name: starryos-desktop-usability
 author: [Codex]
 created_at: 2026-12-28
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os-distro/starryos]
-current_step: 8
+current_step: 9
 total_steps: 9
 ---
 
@@ -21,9 +21,9 @@ total_steps: 9
 
 ## 0. 变更摘要
 
-2026-12-28，T-09 同步时发现远端已用 147 归档 [ACS-04](archive/147-acs-install-entries.md)。在主检出用 `scripts/new-plan.sh` 取号 150。等候期间远端又归档 [ACS RC2](archive/150-acs-v06-rc2-four-end-sync.md)，同步后按同一脚本登记为 **PLAN-151**。本计划 K-03B 的旧号 145、147 和 OS-147 只用于追溯原实验、复审与提交。r2 验收、实现、复审结论及既有工作树不变。
+2026-12-28，T-09 同步时发现远端已用 147 归档 [ACS-04](147-acs-install-entries.md)。在主检出用 `scripts/new-plan.sh` 取号 150。等候期间远端又归档 [ACS RC2](150-acs-v06-rc2-four-end-sync.md)，同步后按同一脚本登记为 **PLAN-151**。本计划 K-03B 的旧号 145、147 和 OS-147 只用于追溯原实验、复审与提交。r2 验收、实现、复审结论及既有工作树不变。
 
-2026-12-28，K-03B 初次取号 145。执行期间远端已归档 [ACS-20B](archive/145-acs-composite-text-surface.md) 和 ACS-07，重新按脚本登记为 PLAN-147。测试文本、原始产物、历史回执及代码头部注释中的 145 指本实验原编号。验收和任务不变。
+2026-12-28，K-03B 初次取号 145。执行期间远端已归档 [ACS-20B](145-acs-composite-text-surface.md) 和 ACS-07，重新按脚本登记为 PLAN-147。测试文本、原始产物、历史回执及代码头部注释中的 145 指本实验原编号。验收和任务不变。
 
 用户授权在原 PLAN-143（现 PLAN-144）归档推送后推进 K-03B。先在独立实验盘跑通自动启动、普通用户桌面和真实菜单，再核对窗口操作、落盘和装配。此计划独立登记、实施和复审。
 
@@ -41,12 +41,12 @@ Windows、WSL Ubuntu-22.04、QEMU/KVM q35、x86_64 UEFI、VirtIO GPU、Alpine Op
 
 ## 4. 需求分析与背景调查
 
-- [设计 06](../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports)和[路线](../roadmaps/autoos-kernel-ports.md#k-03b)将 StarryOS 桌面和自有合成器输出拆开验收。zCore 桌面、完整 Aunix 启动登录与跨架构另行安排。
-- [前序归档](archive/144-starryos-desktop-session.md)与[报告](../reports/plan-144.md)证明 root 会话内的操作和服务重启。[已知限制](DEBTS.md#starryos-session-143)包括缺少内置 Shell 入口、图标占位、默认窗口超出输出、标题继承和用户所有权未验证。
-- [原始会话入口](../../experiments/starryos/session/README.md)使用一次性镜像。来宾 OpenRC 的 starry-autorun 可执行 /test_runner.sh。冻结桌面宿主提供 DesktopOptions.ace_launcher，安装态 Launcher 读取独立菜单并直接派生子程序。两条入口的父子关系不同。
-- 用户授权 auto-os 与 auto-os-distro 在 os-147 组内共同实施，两个分支均为 plan-147-dev，只做本地提交，不推送。主检出有其他开发者的未跟踪文件。只读使用 K-01、[冻结索引](../reports/plan-109-freeze.json)、原实验目录 os143 和源码快照。不得覆盖上游、重签发行源或改写其他仓正在使用的产物。
+- [设计 06](../../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports)和[路线](../../roadmaps/autoos-kernel-ports.md#k-03b)将 StarryOS 桌面和自有合成器输出拆开验收。zCore 桌面、完整 Aunix 启动登录与跨架构另行安排。
+- [前序归档](144-starryos-desktop-session.md)与[报告](../../reports/plan-144.md)证明 root 会话内的操作和服务重启。[已知限制](../DEBTS.md#starryos-session-143)包括缺少内置 Shell 入口、图标占位、默认窗口超出输出、标题继承和用户所有权未验证。
+- [原始会话入口](../../../experiments/starryos/session/README.md)使用一次性镜像。来宾 OpenRC 的 starry-autorun 可执行 /test_runner.sh。冻结桌面宿主提供 DesktopOptions.ace_launcher，安装态 Launcher 读取独立菜单并直接派生子程序。两条入口的父子关系不同。
+- 用户授权 auto-os 与 auto-os-distro 在 os-147 组内共同实施，两个分支均为 plan-147-dev，只做本地提交，不推送。主检出有其他开发者的未跟踪文件。只读使用 K-01、[冻结索引](../../reports/plan-109-freeze.json)、原实验目录 os143 和源码快照。不得覆盖上游、重签发行源或改写其他仓正在使用的产物。
 
-- [发行仓](../../../auto-os-distro/README.md) 基面 `936e5b7b3d06ae8a3b53a287fc6b273a8e1b9a77`。原 D06 校验器限定 35 件，未列入新增宿主及会话菜单。新增独立 StarryOS x86_64 装配目标，仅使用冻结 r05 为上游依赖，现有 Aunix、D04、D06、NixOS 及 ISO 入口保持原样。两个仓的实施树分别位于 `D:/autostack/.wt/os-147/auto-os` 和 `D:/autostack/.wt/os-147/auto-os-distro`。
+- [发行仓](../../../../auto-os-distro/README.md) 基面 `936e5b7b3d06ae8a3b53a287fc6b273a8e1b9a77`。原 D06 校验器限定 35 件，未列入新增宿主及会话菜单。新增独立 StarryOS x86_64 装配目标，仅使用冻结 r05 为上游依赖，现有 Aunix、D04、D06、NixOS 及 ISO 入口保持原样。两个仓的实施树分别位于 `D:/autostack/.wt/os-147/auto-os` 和 `D:/autostack/.wt/os-147/auto-os-distro`。
 
 ## 5. 详细设计
 
@@ -76,7 +76,7 @@ SD-01 · `auto-os-distro/README.md` 的 StarryOS 目标和 `auto-os-distro/scrip
 | V-05 | 逐窗退出并核对残留，sync 后关机。以同盘新进程冷启动，确认用户、Notes 可见内容、设置值和文件属主，保留启动及退出日志。 |
 | V-06 | 从清单在空目标重建可交付会话，核对 Shell 与 RQHost 自带入口并重复 V-02～05，拒绝未登记补件。从干净源制包两次核对同一摘要，安装只给冻结候选、K-01 主机工具和空目标。记录完整耗时和原件不变。 |
 
-单个新增自动化用例含准备、子进程和清理至多 10 秒。构建和制盘单列，手动来宾会话按完整经过时间记录，不以拆分规避限时。复用 [K-03A 制备测试](../../experiments/starryos/session/test_prepare.py)，测试体不构建。统一验收与其制备前检查整机占用。
+单个新增自动化用例含准备、子进程和清理至多 10 秒。构建和制盘单列，手动来宾会话按完整经过时间记录，不以拆分规避限时。复用 [K-03A 制备测试](../../../experiments/starryos/session/test_prepare.py)，测试体不构建。统一验收与其制备前检查整机占用。
 
 ## 7. 验收标准
 
@@ -96,11 +96,14 @@ SD-01 · `auto-os-distro/README.md` 的 StarryOS 目标和 `auto-os-distro/scrip
 - [x] T-06 work · 接 T-01～05，以正式装配重建并复验，核对清单及未登记补件。AC-05。
 - [x] T-07 work · 接 T-06，汇总复跑说明、实测报告、债务及路线影响。AC-01～05。
 - [x] T-08 review · 接 T-07，独立终审并逐项判定。AC-01～05。
-- [ ] T-09 merge · 接 T-08 通过与交付授权，核对闸门、合入、归档及清理。AC-01～05。
+- [x] T-09 merge · 接 T-08 通过与交付授权，核对闸门、合入、归档及清理。AC-01～05。
 
 ## 9. 复审记录
 
-- 2026-12-28 · `stage: review` · `review_scope: final` · **PLAN-147 r2 · 8/9** · `outcome: pass` · `next: merge T-09 待交付授权`。独立复审人 Codex `/root/independent147`，批准稿 `f049c0c`、交接 `0e5a35a`。AC-01～05、V-01～06 与 SD-01 通过。[独立终审](../reviews/plan-151.md)绑定 auto-os `4d6d85bb3d58104312f7fd4eabf47c07f474cdb1` 及 auto-os-distro `37dc93d28643cff37882d75851a325ef19a50265`。实施分支另有纯文档提交，终审 `be0a16ff4e9f`，验证缺口[台账](DEBTS.md#starryos-usability-147) `af2e3d2419aa`。
+- 2026-12-28 · `stage: merge` · **PLAN-151 r2（终审时为 147）· 9/9** · `prepared` → `landed` → `canonical_verified`。用户授权同步、合入、归档与推送。保留上游两次 ACS 归档并按脚本重新取号。auto-os `61e5ce3bdec64994ec04e65812f0ab1fe0a993a4` 和 auto-os-distro `99b075d4aa540b60b8dc219141125db6d74b2afe` 均快进至 main。AC-01～05、SD-01 通过。[交付与实测](../../reports/plan-151.md#t-09-合入记录)含提交映射、核账计时和边界，另见[终审](../../reviews/plan-151.md)和[装配](../../../../auto-os-distro/docs/plans/OS-151.md)。
+  - 子模块终检 4.102876 秒通过。整机占用观察 5780.598 秒，未并行启动测试。21 个文件、冻结输入和日志与终审相符，复用空闲时实测的 Python 58/58、Rust 10/10（联合 7.412952271 秒）、两次冷启动与实盘安装，本轮未重跑。落地核对 0.720634 秒。未签名发布镜像。归档及清理另记回执。
+
+- 2026-12-28 · `stage: review` · `review_scope: final` · **PLAN-147 r2 · 8/9** · `outcome: pass` · `next: merge T-09 待交付授权`。独立复审人 Codex `/root/independent147`，批准稿 `f049c0c`、交接 `0e5a35a`。AC-01～05、V-01～06 与 SD-01 通过。[独立终审](../../reviews/plan-151.md)绑定 auto-os `4d6d85bb3d58104312f7fd4eabf47c07f474cdb1` 及 auto-os-distro `37dc93d28643cff37882d75851a325ef19a50265`。实施分支另有纯文档提交，终审 `be0a16ff4e9f`，验证缺口[台账](../DEBTS.md#starryos-usability-151) `af2e3d2419aa`。
   - 整机等待 1885.713 秒，八组 Python 58/58、Rust 10/10 统一重放 7.412952 秒，无跳过。启动记录复核 0.388 秒，发行校验 12.399 秒、独立空目录安装 23.360 秒另计。复用 r8、r9 的 46 帧及原始会话，未重启 QEMU。退出校验会放过三类矛盾记录，人工核对原始 PID、信号及关闭回执后确认实测日志一致。Dock 高亮、即时切换和末窗 HostLost 仍待处理。未合入、归档或推送。
 
 - 2026-12-28 · `stage: work` · **PLAN-147 r2 · 7/9** · `outcome: pass` · `next: review T-08`。T-06、T-07 完成，V-01～06、AC-01～05 的工作阶段证据齐全。主计划基面 `f049c0c`。实施树为 `D:/autostack/.wt/os-147/{auto-os,auto-os-distro}`，均为 `plan-147-dev`。auto-os 代码 `51774c4`、`ace957a`、`3cf387f`，报告与交接 `4d6d85bb3d58104312f7fd4eabf47c07f474cdb1`。发行仓原候选 `771925c`，最终锁定 `37dc93d28643cff37882d75851a325ef19a50265`。K-01、冻结 AutoUI `9263a5d`、D06 r05 输入与版本见实施树的 `docs/reports/plan-151.md`、`experiments/starryos/usability/README-desktop.md` 和发行仓 `docs/plans/OS-151.md`。两个实施树均为本地提交，未合入或发布。
@@ -113,7 +116,7 @@ SD-01 · `auto-os-distro/README.md` 的 StarryOS 目标和 `auto-os-distro/scrip
 - 2026-12-28 · `stage: work` · **PLAN-147 r1（原 145）· 5/9** · `outcome: blocked` · `next: T-06`。远端 `360b1ed` 已含前序交付回执 `8def036` 与两个 ACS 归档。脚本重新取号 147，保留 ACS 两套原件。当前共享计划基面 `943a55785396c03a9830a9bc462d52ab3d1d8801`，§1～8 除进度勾选外与原批准方案相同。当前实施树 `D:/autostack/.wt/os-147/auto-os`，分支 `plan-147-dev`，提交 `99df6f16eab54c45cefe8429d50d70ddc52ea82b`。后续以此为准。报告为该分支的 `docs/reports/plan-151.md`，债务锚点 `starryos-usability-147`。下方保留原实验回执。
 - 变基和移动前后双重守卫通过。19 个实施文件对齐，所有非文档文件逐字节一致，56 个本地链接和 11 个锚点通过。Windows 留底 r4/r5 用新路径复核 0.224 秒。登记 `os-147` 仍使用原目录 `D:/autostack/plan-artifacts/plan-145`、WSL `~/os145`。原提交、制备输入及日志均保留。未提交工作 145 份再次逐项核验，未暂存或推送。
 
-- 2026-12-28 · `stage: work` · PLAN-145 r1 · **5/9** · `outcome: blocked` · `next: T-06`。实施树 `D:/autostack/.wt/os-145/auto-os`，分支 `plan-145-dev`，实施基面 `d3f273fa464fcd2422a2b7eb74f712c12ff1adc1`，当前 `50fb7689400f661fdc09ea11988dd2bcbb2b66a6`。实测、复跑和台账见实施树的 `docs/reports/plan-151.md`、`experiments/starryos/usability/README.md`、`docs/plans/DEBTS.md#starryos-usability-147`。尚未合入或推送本计划。
+- 2026-12-28 · `stage: work` · PLAN-145 r1 · **5/9** · `outcome: blocked` · `next: T-06`。实施树 `D:/autostack/.wt/os-145/auto-os`，分支 `plan-145-dev`，实施基面 `d3f273fa464fcd2422a2b7eb74f712c12ff1adc1`，当前 `50fb7689400f661fdc09ea11988dd2bcbb2b66a6`。实测、复跑和台账见实施树的 `docs/reports/plan-151.md`、`experiments/starryos/usability/README.md`、`docs/plans/DEBTS.md#starryos-usability-151`。尚未合入或推送本计划。
 - **T-02～03 / AC-01～02**　d2 r3 同盘回读成功，83.067 秒。d3 采用修复版用户脚本 `83292c61` 和宿主 `b9a4ee5f`，制盘 36.388 秒，底盘摘要 `65a1c0a1227945d048b24a9bc19e3f0dd1eaa8c3c90e6b806e790ba8eb38d261`。开发构建依赖来自 PLAN-144 的私有离线导出，源清单 `cdb74928`。增量构建 25.642 秒、测试制备 3.222 秒。脚本拒绝错误权限和重复启动。Weston 保持设备权限，UID 1000 运行桌面、业务与服务。启动器 267/269 依次执行 286/288、380/381、418/420，校验器 PID 与适配层 exec 一致，分别显示备忘录、文件管理器、终端。六快捷方式均可见，Counter 及设置改排第二列。原始安装菜单和包不变。
 - **T-04～05 / AC-03～04**　手动来宾 r4 全程 332.743 秒，r5 为 91.679 秒。r4 的独立窗与 RQ 窗都验证聚焦、切换、移动、拖放缩放、最小化、恢复、最大化与关闭。Notes 关闭后 Explorer 刷新并筛到 proof.txt。自动进入真实 PTY 的用户会话，设置页点击 bottom 再 top 后 API 和文件一致。r5 先查摘要与服务，再双击读到 starry145b、secondboot。两轮笔记库、设置、终端文件均为 1000:1000、0600，摘要分别为 `626747d2`、`58ff5c56`、`e9828408`，重启前后一致。**只确认设置持久值**，重开 GUI 仍选底部，任务栏未上移。r4 活跃 RQHost 自然退出 0，末窗客户端 HostLost 另记。r5 空闲 RQHost 仅有一行监听记录，受控 TERM 143，命中 K03B_RQ_IDLE_STOP，两次 K03B_CLOSED 均 0。r4 首个合并点击未建笔记，以 persist.png 为准，r5 首次截图早于应用首帧，以 readnote.png 为准。
 - **定向复核**　制盘 `test_image.py` 4/4 最终 0.239 秒，监督 `test_guest.py` 6/6 外层 3.445 秒（duplicate 0.019、unsafe_runtime 0.014、session 0.674、rq_exit 0.430、idle 0.868、stuck 1.281）。QMP `test_input.py` 9/9 外层 0.559 秒，逐项 0.001～0.064 秒。宿主 8/8 共 0.035 秒，最长 0.016 秒，逐项见实施树 README-desktop.md。重启复核工具初版将保存前空库和保存后的摘要要求相同，r2 失败 0.353 秒。改为写入轮取最后一次、只读轮要求每次都一致，r2/3 和 r4/5 分别通过 0.061、0.555 秒。四个反例换盘、换库、错误回收、关闭失败均拒绝，各 0.058、0.016、0.012、0.012 秒。五轮的 99 帧和原始记录共 159 件已复制到本机登记目录，SHA256SUMS 复核含复制 1.671 秒。运行均已关闭。
