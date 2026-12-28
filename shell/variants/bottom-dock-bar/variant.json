@@ -1,0 +1,25 @@
+{
+  "id": "bottom_dock_bar",
+  "name": "默认底栏（安全内置）",
+  "contract_version": 1,
+  "dock_position": "bottom",
+  "bar_height": 62,
+  "bar_edge_margin": 12,
+  "split_bottom_dock": false,
+  "immutable_safe": true,
+  "entry_files": [
+    "shell.at",
+    "desktop.at",
+    "dashboard.at",
+    "switcher.at",
+    "notification_center.at"
+  ],
+  "declared_permissions": [
+    "shell.layout",
+    "shell.task_summary",
+    "shell.widget_span",
+    "shell.island_view",
+    "shell.tray_readonly",
+    "shell.quick_action"
+  ]
+}

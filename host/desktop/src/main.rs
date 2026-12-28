@@ -48,6 +48,7 @@ pub mod desktop_notifications;
 pub mod desktop_ux04;
 pub mod desktop_widgets;
 pub mod session_policy;
+pub mod shell_variant;
 mod entry_migration;
 mod health;
 mod linux_pkg;
@@ -303,6 +304,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // PLAN-122 (UX-06): System tray, device controls, IME & Aunix session policy CLI
     if args.iter().any(|a| a == "--ux06-op" || a.starts_with("--ux06-op=")) {
         session_policy::run_ux06_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-123 (UX-07): Isolated preview child process & desktop variant verification CLI
+    if args.iter().any(|a| a == "--internal-variant-preview") {
+        shell_variant::run_internal_variant_preview(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--ux07-op" || a.starts_with("--ux07-op=")) {
+        shell_variant::run_ux07_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
