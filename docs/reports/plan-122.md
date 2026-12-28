@@ -41,11 +41,19 @@
 - `fcitx5-remote`: **未安装/未运行**（`fcitx5_present=false` —— 如实报告 `input_source` 为宿主托管只读，未伪造 Fcitx 5 或 AutoInput 插件存在）
 - 任务栏实测状态摘要：`VPN · 100%`
 
+- **本地蓝牙只读探测**（`/sys/class/bluetooth`）：实测工作站存在蓝牙控制器（`bluetooth_present=true`），宿主内模式下如实列为 `蓝牙 [转宿主设置]`（`os-config:bluetooth`），补齐 `SD-01` §1 全部 7 项能力入口。
+- **权属闸门与诚实回读（R2 修复 `F-01` / `F-02`）**：
+  - `try_toggle_mute()` 严格校验 `capabilities["audio"].ownership`：非 `Controllable`（如宿主内 `ReadOnly`）绝不改写内存静音态，仅输出只读提示；`Controllable` 时在 Linux 上调用真实 `wpctl set-mute` 并完全以 `wpctl get-volume` 真实回读刷新 UI。
+  - `try_cycle_input_source()`（任务栏与控制中心按钮共用单臂）严格校验 `capabilities["input_source"].ownership`：本机无 Fcitx 5（`ReadOnly`）时绝不伪造切换 `US -> 拼 -> 英`，保持 `US` 并显示只读提示；`Controllable` 且 Fcitx 5 在线时实调 `fcitx5-remote -t` 并回读 `fcitx5-remote -n`。
+- **隐私/锁屏三面双向同步与弹层交互修复（R2 修复 `F-03`）**：
+  - 统一 `sync_privacy_flag_across_surfaces`（兼容 `share`/`screen_share`/`screen_sharing`/`sharing` 与 `lock`/`locked`），令 `NotesPrivacy`、`IslandPrivacy`、`TrayPrivacyStop` 在托盘（PLAN-122）、通知中心（PLAN-121）与活动岛（PLAN-119）之间双向同步，锁屏同步触发 `tray.set_locked(true)` 与活跃 IME 组合撤销。
+  - `ArrowUp`/`ArrowDown`/`Enter` 仅在控制中心打开时生效（时钟弹层不再误触发设置），`Enter` 按 `selected_section` 对应 `settings_target` 路由并记录 `settings_deeplink` trace；两弹层改为底对齐 `bottom: 80px`（紧贴任务栏上方无遮挡、无 150px 空白热区），`tray_card_contains` 与紧凑高度严格对齐；`tray_open` 仅反映控制中心状态，打开时钟弹层不再误高亮 `VPN · 100%`。
+
 ### 2.2 分段验收矩阵（A / B / C / Windows）
 
 | 分段 | 范围 | 实测结论 | 证据与 honest 缺口说明 |
 | :--- | :--- | :--- | :--- |
-| **A · 宿主内 Linux 共享窗** | 托盘入口、权属矩阵、输入源切换、控制中心卡片、时钟/日历弹层、键盘导航、Esc/外点还焦、退出仅关闭 AutoOS | **PASS（实机 Xvfb + 截图核验）** | `run_t06_live_replay.py` 在私有 `Xvfb :198` (`1280x800`) 驱动真实 `ui-desktop --shared-windows --ace-launch 011-calculator`：实点输入源 `US -> 拼`、实点 `VPN · 100%` 打开控制中心并 `Escape` 还焦至 `focus=1`、实点时钟打开日历/时区/提醒弹层并 `Escape` 还焦至 `focus=1`；目视检查 `tray_open.png` / `clock_open.png` 确认高对比度与零裁切。 |
+| **A · 宿主内 Linux 共享窗** | 托盘入口、7 项权属矩阵、输入源只读门禁、控制中心卡片（音频只读门禁 vs `wpctl`）、时钟/日历弹层、键盘导航、Esc/紧贴卡顶外点还焦、退出仅关闭 AutoOS | **PASS（R2 实机 Xvfb + 截图核验）** | `run_t06_live_replay.py` 在私有 `Xvfb :198` (`1280x800`) 驱动真实 `ui-desktop --shared-windows --ace-launch 011-calculator`：实点 `US` 保持 `US` 并输出 `input_cycle_readonly`；实点 `VPN · 100%` 开底对齐控制中心（7 项含 `蓝牙`），点击 `音频: 100% (只读)` 输出 `audio_mute_denied(readonly)` 且 `wpctl_before == wpctl_after == "Volume: 1.00"`，`Escape` 还焦 `focus=1`；实点时钟开紧凑弹层（不高亮 `VPN · 100%`），点击卡顶上方 `(1100, 580)` 即关闭并还焦 `focus=1`；目视检查 `tray_open.png` / `clock_open.png` 确认底距清晰无重叠。 |
 | **B · Linux 本地服务与 COSMIC 客户端** | `nmcli` / `wpctl` / `/sys/class/power_supply` 实读；IME/设备状态机/反序回执/拔耳机防外放/显示 15s 回退/隐私停止；COSMIC 会话实跑与 Fcitx 5 插件 | **部分实测 / 缺会话与硬件项保留未验** | 本机 `nmcli`/`wpctl`/无电池实读与 `desktop_tray` + `test_desktop_ux_06.py` V-01～V-03 全绿；**未在本机运行真实 COSMIC 桌面会话、Fcitx 5 + AutoInput 独立插件实装组合、实体 Wi-Fi 射频断连/门户或实体蓝牙/外置 USB 拔插**，均诚实记为待对应会话/硬件环境补测，不以状态机单测冒充实体无线与 COSMIC 实机。 |
 | **C · Aunix 独立桌面会话** | `session_policy.rs` 设计 04 §4 四站门禁、新旧用户策略、未保存拦截、故障保持锁定 + COSMIC 回退；裸机隔离 DRM/KMS 双屏 seat 与已安装 Aunix x64 ISO 全天流程 | **策略门禁已验 / 硬件与发行实机 `PendingHardwareOrDistro`** | `test_desktop_ux_06.py` V-04/V-05 完整验证四站门禁阻断与回退合同；按 AC-04/AC-05 铁律，**裸机隔离 seat 双输出、已安装 Aunix x64 ISO 全天流程与可信登录器实机恢复保留未验（`PendingHardwareOrDistro`）**，严禁以 A/B 结果代签 C。 |
 | **Windows x64** | 宿主托盘与 Windows 系统输入路径 | **按 r2 移交 PLAN-124** | 依据 `plan_revision: 2` 统一移交 `PLAN-124 (UX-08)` 在 Windows x64 实机执行，本案不以 Linux 结果签收 Windows；`DEBTS.md#ace-desktop-interactions` 保持 `open`。 |
@@ -66,5 +74,5 @@
    - `test_desktop_ux_03.py`：**6/6 PASS**
    - `test_desktop_ux_02.py`：**7/7 PASS**
    - `test_desktop_ux_01.py`：**11/11 PASS**
-8. 实机共享窗回放：`python3 -B /home/zpm/autostack/plan-artifacts/plan-122/run_t06_live_replay.py`：**PASS**（`t06_live_replay_receipt.json`，截图 `tray_open.png` / `clock_open.png` 已核验，私有 `Xvfb :198` 已干净回收）。
-9. 视觉缺陷自检与修复：初版 `tray_open.png` 检出深色任务栏下 `bg-white/50 text-foreground` 激活态对比度不足，已改为 `bg-primary text-primary-foreground` 与 `bg-muted/60 text-foreground` 并重新生成 `shell-pack`、重跑实机回放复核通过。
+8. 实机共享窗回放（R2）：`python3 -B /home/zpm/autostack/plan-artifacts/plan-122/run_t06_live_replay.py`：**PASS**（`t06_live_replay_receipt.json`，截图 `tray_open.png` / `clock_open.png` 已复验，确认 `F-01`/`F-02`/`F-03` 全部闭环，私有 `Xvfb :198` 已干净回收）。
+9. 复审返修（R2）自检闭环：针对第 1 次复审 `F-01`～`F-03` 补齐 `desktop_host::tray_toggle_clock_input_cycle_and_focus_restore` 对只读拒绝、独立模式可控、7 项能力（含 `bluetooth`）、时钟弹层隔离方向键与紧凑热区、以及三面隐私/锁屏双向同步的集成断言（`desktop_host` 42/42、`desktop_notifications` 7/7 全绿）。
