@@ -44,6 +44,7 @@ pub mod acs_stickers;
 pub mod acs_syslog;
 pub mod acs_text_surface;
 pub mod desktop_layout;
+pub mod desktop_notifications;
 pub mod desktop_ux04;
 pub mod desktop_widgets;
 mod entry_migration;
@@ -291,6 +292,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // PLAN-120 (UX-04): Virtual desktops, window management, tiling & switch telemetry CLI
     if args.iter().any(|a| a == "--ux04-op" || a.starts_with("--ux04-op=")) {
         desktop_ux04::run_ux04_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-121 (UX-05): Notification center, ACS task summary & reminders CLI
+    if args.iter().any(|a| a == "--ux05-op" || a.starts_with("--ux05-op=")) {
+        desktop_notifications::run_ux05_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 

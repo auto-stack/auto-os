@@ -30,9 +30,9 @@
 // 消费者唯一：宿主 renderer 的 toggle_notification_center /
 // refresh_notification_panel / 通知面板键盘订阅。
 widget NotificationCenter {
-    // PLAN-014 W-08：OpenSource 整行点击跳来源（activate 两臂复用，
-    // 零新动词）；SendCmd 总线写单点（同 shell.at）。
-    msg { Init, RebuildNotes, Escape, Close, Dismiss(str), ClearAll, OpenSource(str), SendCmd(str) }
+    // PLAN-121 (UX-05): OpenSource emits notes_open + idempotent notes_close;
+    // FilterAll/FilterUnread/UndoClear expose single-source filtering & bounded undo.
+    msg { Init, RebuildNotes, Escape, Close, Dismiss(str), ClearAll, UndoClear, FilterAll, FilterUnread, OpenSource(str), SendCmd(str) }
 
     model {
         // ---- 接缝状态（desktop 宿主注入）----
@@ -89,6 +89,18 @@ widget NotificationCenter {
                                         onclick: .Close
                                         style: "ml-auto h-7 w-7 px-0 text-xs text-muted-foreground rounded hover:bg-primary/10"
                                     }
+                                    button "全部" {
+                                        onclick: .FilterAll
+                                        style: "h-7 px-2 text-xs text-muted-foreground rounded hover:bg-primary/10"
+                                    }
+                                    button "未读" {
+                                        onclick: .FilterUnread
+                                        style: "h-7 px-2 text-xs text-muted-foreground rounded hover:bg-primary/10"
+                                    }
+                                    button "撤销" {
+                                        onclick: .UndoClear
+                                        style: "h-7 px-2 text-xs text-muted-foreground rounded hover:bg-primary/10"
+                                    }
                                     button "全部清除" {
                                         onclick: .ClearAll
                                         style: "h-7 px-2 text-xs text-muted-foreground rounded hover:bg-primary/10"
@@ -113,7 +125,7 @@ widget NotificationCenter {
                                         // PLAN-014 W-08：整行点击跳来源
                                         // （mouse-area 承载；× 钮在 iced 捕获
                                         // press 不冒泡——桌面格双击+菜单先例）。
-                                        mouse-area (onclick: .OpenSource(r.app)) {
+                                        mouse-area (onclick: .OpenSource(r.id)) {
                                             row {
                                                 style: "flex items-center gap-3 px-4 py-2 border-b cursor-pointer"
                                                 if r.kind == "success" {
@@ -188,19 +200,31 @@ widget NotificationCenter {
             .SendCmd("notes_dismiss\t" + id)
         }
 
-        // 全部清除：写上行总线。
+        // 全部清除：按当前过滤快照清除可清项（不误删进行中/需处理）。
         .ClearAll -> {
             .SendCmd("notes_clear")
         }
 
-        // PLAN-014 W-08：整行点击跳来源 app——activate 两臂（宿主：未运行
-        // 启动 / 运行聚焦，472 语义零新动词）；app = ""（宿主内部通知/旧
-        // 历史槽）no-op。跳转即收面板（激活面不被面板遮挡）。
-        .OpenSource(app) -> {
-            if app != "" {
-                .SendCmd("activate\t" + app)
-                .visible = "0"
+        // 撤销上次过滤清除（短时窗口按 ID+版本合并）。
+        .UndoClear -> {
+            .SendCmd("notes_undo")
+        }
+
+        .FilterAll -> {
+            .SendCmd("notes_filter\tall")
+        }
+
+        .FilterUnread -> {
+            .SendCmd("notes_filter\tunread")
+        }
+
+        // PLAN-121 (UX-05)：整行点击显式标记已读 + 宿主解析原区/原窗/原文档跳转
+        // （无来源或失效来源给出明确解释）并统一经幂等 Close 复位宿主可见性与铃铛。
+        .OpenSource(id) -> {
+            if id != "" {
+                .SendCmd("notes_open\t" + id)
             }
+            .Close()
         }
 
         // PLAN-014 W-02：追加语义单点（同 shell.at SendCmd）。

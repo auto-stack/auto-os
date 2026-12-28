@@ -57,31 +57,18 @@
   挂账；日后立项日历 app 时另行补线）。
 - 协议 v1.8 §2 新字段：`__wm_date`。
 
-## SD-04 未读角标形态
+## SD-04 未读角标与显式已读（PLAN-014 + PLAN-121 SD-01）
 
-- 计数合同不变：`__wm_notes_unread`（数值）照旧；显示串由宿主派生
-  `__wm_notes_badge`——unread > 9 → `"9+"`，0 → `""`，其余为十进制
-  串（.at 视图无数值比较原语，I9 单点派生）。
-- 视觉 = notification 位图钮包 relative col，badge 为 absolute 16px
-  圆（`rounded-full bg-error text-primary-foreground`）压位图右上角
-  （`-top-1 -right-1`）；数字 >9 显示 "9+"。双端（iced/Vue）同
-  class 同形态（505 B1 数据驱动口径）；浅色主题角标 #EF4444 不变。
+- 计数合同：`__wm_notes_unread`（数值）由宿主 `NotificationCenterHost` 单源维护；显示串由宿主派生 `__wm_notes_badge`——unread > 9 → `"9+"`，0 → `""`，其余为十进制串。
+- **显式已读**：打开通知面板**不**清空未读数；仅点击通知正文（`notes_open\t<id>`）或显式标记已读（`notes_mark_read` / `notes_mark_all_read`）推进已读水位并刷新 `__wm_notes_unread` 与 `__wm_notes_badge`。
+- **宿主持有可见性与幂等关闭**：`__wm_notes_visible` 唯一真相归宿主；`shell/notification_center.at` 的 × 按钮、外点 scrim、`Esc`、来源跳转与铃铛切换统一经幂等 `notes_close` / `notes_toggle` 复位宿主可见性、清除铃铛高亮并恢复此前聚焦窗口，重复旧关闭请求恒为无副作用 no-op、绝不反开。
+- 视觉 = notification 位图钮包 relative col，badge 为 absolute 16px 圆（`rounded-full bg-error text-primary-foreground`）压位图右上角（`-top-1 -right-1`）；数字 >9 显示 "9+"。双端（iced/Vue）同 class 同形态；浅色主题角标 #EF4444 不变。
 
-## SD-05 通知来源跳转
+## SD-05 通知来源核验与原区/原窗/原文档定位（PLAN-014 + PLAN-121 SD-01）
 
-- **来源记录**：宿主 notify 落库记来源 app id——`notify_source` 分段
-  归因（联合排空泵按注册表窗段分段执行，段前置置 source、命令顺序与
-  扁平 concat 逐一相同，Shutdown 短路按段传递；特权段恒 None）。
-  `NotificationEntry.app` 随 persist/restore 持久化（旧库缺键 → ""）。
-- **注入面**（协议 v1.8 §2）：`__wm_notes` 增 `app` 字段（合同面）；
-  B12 规避期平行列表同型加 `note_apps`——**召唤与活更新两个注入点都
-  必须写**（单点漏写 → RebuildNotes 下标读 IndexError，域外防御读
-  兜底）。W-14（B12 宿主修复）落地后 `note_apps` 消参（挂账
-  PLAN-014 §10-Q5）。
-- **跳转**：通知整行 mouse-area `onclick: .OpenSource(r.app)` →
-  `activate\t<app>` 动词（复用 472 activate 两臂：未运行启动/运行聚
-  焦，零新动词）。`app == ""`（无来源/特权通知/旧库条目）= no-op；
-  跳转即收面板（配合 Esc/外点关闭语义回归绿）。
+- **来源与上行核验**：普通 ACE 应用经 `ControlMsg::DesktopBus` 上行至 `rqhost -> DesktopHostState` 时，宿主核验注册存活 `(app_id, slot, generation, workspace_id)` 并限制普通应用动词（仅 `notify` / `log`），拒绝未注册发件方、越权动词及冒充 `system` / `urgent` 的上行并记安全审计。
+- **注入面**（协议 v1.8 §2）：`__wm_notes` 与 `note_ids`/`note_kinds`/`note_msgs`/`note_ats`/`note_apps` 平行列表按同一修订投影（含进行中/需处理/最近分组前缀与未读标记）。
+- **原区/原窗/原文档跳转**：点击通知行发 `notes_open\t<id>` 并调用幂等 `.Close()`（同次发 `notes_close`）。宿主标记该条已读后按存活 `(slot, generation)` → 存活 `app_id` → 已注册应用顺序定位回原工作区、原窗口与 `doc_ref` 文档光标；对旧无来源（`app == ""`）或已卸载来源返回明确解释与查找提示，不再静默失效。详见 [notification-center.md](notification-center.md)。
 
 ## SD-06 switcher 预选第 2 项、多窗快照与单次提交（PLAN-014 + PLAN-120 SD-01）
 
