@@ -149,9 +149,93 @@ mod tests {
 
     #[test]
     fn default_icons_avoid_taskbar() {
-        assert_eq!(initial_positions(None), Some("config=1:0,counter=1:1"));
-        assert_eq!(initial_positions(Some("  ")), initial_positions(None));
-        assert_eq!(initial_positions(Some("counter=2:3,config=1:2")), None);
+        assert_eq!(
+            initial_positions(None, false),
+            Some("config=1:0,counter=1:1")
+        );
+        assert_eq!(
+            initial_positions(None, true),
+            Some("launcher=0:1,notes=0:2,explorer=0:3,term=0:4,config=1:1,counter=1:2")
+        );
+        for (top, layout, previous) in [
+            (true, TOP_LAYOUT, BOTTOM_LAYOUT),
+            (false, BOTTOM_LAYOUT, TOP_LAYOUT),
+        ] {
+            assert_eq!(initial_positions(Some("  "), top), Some(layout));
+            assert_eq!(initial_positions(Some(previous), top), Some(layout));
+            assert_eq!(initial_positions(Some(layout), top), None);
+            assert_eq!(initial_positions(Some("counter=2:3,config=1:2"), top), None);
+        }
+    }
+
+    #[test]
+    fn cold_boot_dock() {
+        // Use fresh processes for the host and Shell: storage caches the
+        // first read per key, and the compiled face reads only at mount.
+        if let Ok(phase) = env::var("K03B_TEST_DOCK_PHASE") {
+            let expected = env::var("K03B_TEST_DOCK_EXPECT").unwrap();
+            if phase == "host" {
+                assert_eq!(project_dock().unwrap(), expected);
+                return;
+            }
+            assert_eq!(phase, "shell");
+            let top = expected == "top";
+            let layout = if top { TOP_LAYOUT } else { BOTTOM_LAYOUT };
+            assert_eq!(storage_host_read(POSITIONS).as_deref(), Some(layout));
+            let mut shell = shell_pack::mount_face("shell", 1250.0, 760.0).unwrap();
+            assert_eq!(shell.read_state_str("__dock_position").unwrap(), expected);
+            assert_eq!(
+                shell.read_state_str("__dock_border").unwrap(),
+                if top { "border-b" } else { "border-t" }
+            );
+            shell.render_frame().unwrap();
+            let hits = shell.hit_rects();
+            assert!(!hits.is_empty());
+            for r in hits {
+                let y = r.y + r.h * 0.5;
+                assert!(
+                    if top { y < 80.0 } else { y > 680.0 },
+                    "{expected} hit y={y}"
+                );
+            }
+            return;
+        }
+
+        let dir = env::temp_dir().join(format!("k03b-test-dock-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("config.at");
+        for (value, expected) in [
+            (None, "bottom"),
+            (Some("top"), "top"),
+            (Some("bottom"), "bottom"),
+            (Some("top"), "top"),
+            (None, "bottom"),
+            (Some("invalid"), "bottom"),
+        ] {
+            let config = value.map(|v| format!("desktop {{\n    dock_position : \"{v}\"\n}}\n"));
+            if let Some(src) = &config {
+                fs::write(&path, src).unwrap();
+            } else if path.exists() {
+                fs::remove_file(&path).unwrap();
+            }
+            for phase in ["host", "shell"] {
+                let out = Command::new(env::current_exe().unwrap())
+                    .args(["--exact", "tests::cold_boot_dock"])
+                    .env("K03B_TEST_DOCK_PHASE", phase)
+                    .env("K03B_TEST_DOCK_EXPECT", expected)
+                    .env("AUTOOS_DESKTOP_CONFIG", &path)
+                    .env("AUTO_VM_STORAGE_FILE", dir.join("desktop.json"))
+                    .output()
+                    .unwrap();
+                assert!(
+                    out.status.success()
+                        && String::from_utf8_lossy(&out.stdout).contains("1 passed"),
+                    "{phase} {value:?}: {out:?}"
+                );
+            }
+            assert_eq!(fs::read_to_string(&path).ok(), config);
+        }
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

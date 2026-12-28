@@ -27,7 +27,7 @@ python3 -B "$S/build_desktop.py" --prepare-tests "$K"
 export K03B_TEST_MENUS="$A/stage/payload/share/applications" TMPDIR="$K"
 probe="$K/target/debug/deps/k03b_desktop-9b482bb441cac5cf"  # 取本次 --prepare-tests 的输出
 "$probe" --list
-for case in app_geometry check_launcher_catalog default_icons_avoid_taskbar frozen_dispatch keep_user_order_for_installed_icons launcher_reexec reject_bad_ids_before_lookup reject_changed_menu
+for case in app_geometry check_launcher_catalog cold_boot_dock default_icons_avoid_taskbar frozen_dispatch keep_user_order_for_installed_icons launcher_reexec reject_bad_ids_before_lookup reject_changed_menu
 do
     time "$probe" --exact "tests::$case"
 done
@@ -37,7 +37,9 @@ done
 
 [注册表导出](registry.py) 从冻结版本提取真实 pac 和前端入口。使用 [制盘工具](image.py) 的 `--desktop` 和 `--desktop-sha256` 传入 `$K/target/debug/k03b-desktop` 及对应 SHA-256，同时传入 `--stage "$A/stage"` 生成独立的会话菜单。[用户会话](user-session.sh) 在 RQHost 就绪后加载 `/opt/autoos-gnu/env.sh`，运行无参数的 `/opt/k03b/k03b-desktop`。Ubuntu 22.04 本机的 glibc 无法直接满足原始 D06 `ui-desktop` 的 GLIBC_2.39 依赖。
 
-- [desktop.rs](desktop.rs) 通过 `AUTO_OS_ROOT/apps` 扫描安装条目。六个合法 ID 为 launcher、notes、explorer、term、config、counter，缺少 launcher 时拒绝启动。快捷方式沿用可用应用的既有顺序，过滤失效与重复项，再补齐其余已安装项。隐藏列表独立保存。默认存储为 `$XDG_CONFIG_HOME/k03b-desktop.json`。若 `shell.desktop.positions` 缺键或为空，将 config 和 counter 放到第二列前两行，避开底部任务栏。保留非空的用户布局。
+- [desktop.rs](desktop.rs) 通过 `AUTO_OS_ROOT/apps` 扫描安装条目。六个合法 ID 为 launcher、notes、explorer、term、config、counter，缺少 launcher 时拒绝启动。快捷方式沿用可用应用的既有顺序，过滤失效与重复项，再补齐其余已安装项。隐藏列表独立保存。默认存储为 `$XDG_CONFIG_HOME/k03b-desktop.json`。
+- 冷启动先用冻结 AutoUI 的 `desktop_config_path` 和 `parse_config` 读取 `AUTOOS_DESKTOP_CONFIG` 指定的文件，缺省为 `$HOME/.config/autoos/apps/desktop/config.at`。若 `dock_position` 为 `top`，向桌面存储发布 `shell.dock.position=top`，供下一步启动的编译 Shell 读取。底部、非法值或配置文件缺失时移除该键，恢复 Shell 缺省底部，并避免宿主用旧键重建已删除的配置文件。其他读取错误会报告路径并中止启动。启动日志中的 `dock=` 是期望位置，实际显示仍检查截图和点击。
+- `shell.desktop.positions` 仅在缺失、空白或精确匹配另一套内置布局时调整。底部布局把 config 和 counter 放到第二列前两行。顶部布局将六个图标整体下移一行，第一列依次为 launcher、notes、explorer、term，第二列为 config、counter。保留自定义位置和壁纸专用布局。冻结的宿主仍固定排除底部 56 像素的桌面背景输入，自定义首行图标可能被顶部任务栏遮挡。本适配只处理冷启动，不处理运行中切换或设置应用自身的初始高亮。
 - 桌面以自身作为工具，响应 `--internal-desktop-shell --autodesk-broker=…`。主题图标从 `AUTO_OS_ICON_ROOT` 加载。桌面视口使用 `AUTO_VM_WINDOW`，应用用 `K03B_APP_WINDOW`，后者默认 800×540。
 - 注册时及每次点击都核对对应菜单全文。Shell 回调只构造固定参数，执行原程序 `/run/current-system/sw/bin/ui-desktop --launch-installed …`。Launcher 走 RQ，其他应用走独立窗。启动前清除桌面标题，将工具和 RQHost 启动器恢复为原 D06 路径。
 - Launcher 会在进程内设置自身的 `AUTO_VM_TITLE`，再从 `LAUNCHER_APP_DIR` 读取菜单并调用固定的八个参数。为避免 Notes 等应用继承“启动器”，仅 Launcher 使用 `/opt/k03b/launcher-menu`，其中须恰有六份 `autonix-{id}-independent.desktop`。相对原始独立窗菜单，仅 Exec 第一个词由 `/run/current-system/sw/bin/ui-desktop` 换为 `/opt/k03b/k03b-desktop`。系统发行目录保留全部原件。
@@ -72,3 +74,29 @@ done
 | launcher_reexec | — | 0.002848 |
 | reject_bad_ids_before_lookup | 0.002743 | 0.001760 |
 | reject_changed_menu | 0.004783 | 0.002052 |
+
+## PLAN-147 冷启动位置的定向验证
+
+在 Ubuntu-22.04 的 `$K` 复用上表的源码清单、Shell 函数和工具链。先用 `cp -p --no-clobber` 将第二版宿主复制为 `$K/k03b-desktop-v2`，耗时 0.047 秒，确认 inode 不同，摘要同上表的 `b9a4ee5f…9085`。Windows 有其他仓的测试与编译，WSL 未见并行制备。此次仅运行定向开发验证，资源等待 0 秒，不计作统一回归。
+
+按上面的两条增量制备命令分别构建 dev 和 test，Python 单调钟测得 8.215747 和 2.251291 秒，均含输入核验。首次外层命令因 WSL 参数展开丢失日志路径，在调用脚本前失败。改用标准输入传入命令后成功。日志为 `$K/desktop-build-4.log`、`desktop-test-prep-4.log` 和 `desktop-tests-4.log`。
+
+| 对象 | SHA-256 |
+|---|---|
+| 合成的 Rust 源码 | `001d922375c7d185a74b3112d9fbc7e8e1139c0637f510a00b2d1c67dc47fb67` |
+| 冷启动适配宿主 | `7c0876c8b8736d0d7e0878c8d93446e8d9085dedfb0e04b0a47786cabb39601e` |
+| 宿主测试程序 | `e787d7033cc604341de428c4afbe488249bd71552676f0537f9532def1e9d0f5` |
+
+测试程序枚举 0.002623 秒，逐例执行 0.090958 秒，含枚举和调度共 0.093610 秒。9 项全部通过，无排除或跳过。每项用 Python 单调钟计入进程启动、断言、子进程和清理。未另计清理时间。
+
+| 宿主用例 | 秒数 | 观察项 |
+|---|---:|---|
+| tests::app_geometry | 0.001944 | 合法窗口尺寸及边界拒绝 |
+| tests::check_launcher_catalog | 0.005546 | 六份菜单及额外、篡改条目 |
+| tests::cold_boot_dock | 0.072154 | 配置缺席、顶部、底部、顶部、删除、非法值。每次均在两个新进程中分别执行宿主投影和编译 Shell 首帧渲染，检查位置、边线、1250×760 视口内的按钮命中区、默认布局及配置原文 |
+| tests::default_icons_avoid_taskbar | 0.001511 | 两种默认布局的初值、来回切换、同值不写和自定义保留 |
+| tests::frozen_dispatch | 0.001891 | 六应用原始安装命令与环境 |
+| tests::keep_user_order_for_installed_icons | 0.001710 | 保留用户顺序并过滤失效和重复项 |
+| tests::launcher_reexec | 0.002020 | 二次派发参数和环境 |
+| tests::reject_bad_ids_before_lookup | 0.002126 | 查找前拒绝无效 ID |
+| tests::reject_changed_menu | 0.001835 | 拒绝菜单变化 |

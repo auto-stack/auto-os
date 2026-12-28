@@ -1,8 +1,11 @@
 //! PLAN-145. The private offline build appends the pinned run_desktop_shell
 //! implementation from the same UI revision as the compiled shell-pack.
-use auto_host_runtime::host_runtime::storage::{storage_host_publish, storage_host_read};
+use auto_host_runtime::host_runtime::storage::{
+    storage_host_publish, storage_host_read, storage_raw_remove,
+};
 use auto_ui_runtime::ui::{
     app_registry::{scan_apps, ScanOptions},
+    desktop_config::{desktop_config_path, parse_config},
     iced::{run_desktop_with_options, DesktopOptions},
 };
 use std::{
@@ -20,6 +23,9 @@ const SESSION_MENUS: &str = "/opt/k03b/launcher-menu";
 const APPS: [&str; 6] = ["launcher", "notes", "explorer", "term", "config", "counter"];
 const ICONS: &str = "shell.desktop.icons";
 const POSITIONS: &str = "shell.desktop.positions";
+const DOCK_POSITION: &str = "shell.dock.position";
+const BOTTOM_LAYOUT: &str = "config=1:0,counter=1:1";
+const TOP_LAYOUT: &str = "launcher=0:1,notes=0:2,explorer=0:3,term=0:4,config=1:1,counter=1:2";
 
 fn render_mode(app: &str) -> Result<&'static str, String> {
     match app {
@@ -150,12 +156,35 @@ fn app_size() -> Result<String, String> {
     Ok(size)
 }
 
-fn initial_positions(prior: Option<&str>) -> Option<&'static str> {
-    prior
-        .unwrap_or_default()
-        .trim()
-        .is_empty()
-        .then_some("config=1:0,counter=1:1")
+fn initial_positions(prior: Option<&str>, top: bool) -> Option<&'static str> {
+    let prior = prior.unwrap_or_default();
+    let layout = if top { TOP_LAYOUT } else { BOTTOM_LAYOUT };
+    // Only switch layouts we seeded. Unpositioned icons fill row zero first,
+    // so the top variant must explicitly place all six shortcuts.
+    (prior != layout && (prior.trim().is_empty() || matches!(prior, BOTTOM_LAYOUT | TOP_LAYOUT)))
+        .then_some(layout)
+}
+
+fn project_dock() -> Result<&'static str, String> {
+    let path = desktop_config_path().ok_or("missing desktop configuration path")?;
+    let top = match fs::read_to_string(&path) {
+        Ok(src) => parse_config(&src).dock_position == "top",
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+        Err(e) => return Err(format!("{}: {e}", path.display())),
+    };
+    // The frozen Shell reads this key once, in a separate process. Absence
+    // means bottom. Clear stale overrides so the host cannot migrate one back
+    // into a deleted config.at when it boots.
+    let prior = storage_host_read(DOCK_POSITION);
+    if top && prior.as_deref() != Some("top") {
+        storage_host_publish(DOCK_POSITION, "top".into());
+    } else if !top && prior.is_some() {
+        storage_raw_remove(DOCK_POSITION);
+    }
+    if let Some(layout) = initial_positions(storage_host_read(POSITIONS).as_deref(), top) {
+        storage_host_publish(POSITIONS, layout.into());
+    }
+    Ok(if top { "top" } else { "bottom" })
 }
 
 fn icon_order(prior: &str, available: &[&str]) -> String {
@@ -203,11 +232,9 @@ fn desktop() -> Result<(), String> {
     if prior != icons {
         storage_host_publish(ICONS, icons.clone());
     }
-    if let Some(layout) = initial_positions(storage_host_read(POSITIONS).as_deref()) {
-        storage_host_publish(POSITIONS, layout.into());
-    }
+    let dock = project_dock()?;
     eprintln!(
-        "[k03b] desktop pid={} icons={icons} app_window={size}",
+        "[k03b] desktop pid={} icons={icons} app_window={size} dock={dock}",
         std::process::id()
     );
     let opts = DesktopOptions {
