@@ -281,6 +281,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-lookup-verify") {
         acs_lookup::run_lookup_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
     // PLAN-118 (UX-02): Unified desktop grid, showcase, migration & atomic persistence CLI
     if args.iter().any(|a| a == "--ux02-op" || a.starts_with("--ux02-op=")) {
         desktop_layout::run_ux02_cli(&args).map_err(std::io::Error::other)?;
