@@ -34,6 +34,7 @@ pub mod acs_lens;
 pub mod acs_lens_app;
 pub mod acs_lens_handoff;
 pub mod acs_lens_image;
+pub mod acs_lookup;
 pub mod acs_media_print;
 pub mod acs_notifications;
 pub mod acs_screenshot;
@@ -265,6 +266,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-install-verify") {
         acs_install::run_install_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-148 (ACS-05): Quick Lookup dual-host coordination CLI (`acs.lookup/1`)
+    if args.iter().any(|a| a == "--acs-lookup-op") {
+        acs_lookup::run_lookup_op_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-lookup-verify") {
+        acs_lookup::run_lookup_verify_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
