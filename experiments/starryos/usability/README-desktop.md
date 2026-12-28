@@ -1,6 +1,6 @@
 # K-03B 实验宿主
 
-[PLAN-150](../../../docs/plans/150-starryos-desktop-usability.md) 的 T-03 使用一个额外的 Linux 开发程序。原 D06 应用、菜单、安装校验器和 RQHost 保持冻结。T-06 将这个宿主纳入[发行仓的独立 StarryOS 目标](../../../../auto-os-distro/docs/plans/OS-150.md)。当前使用 r02 开发 ELF，整包重建、安装和同盘重启见[实测](../../../docs/reports/plan-150.md#r02-修复后的验收)。
+[PLAN-151](../../../docs/plans/151-starryos-desktop-usability.md) 的 T-03 使用一个额外的 Linux 开发程序。原 D06 应用、菜单、安装校验器和 RQHost 保持冻结。T-06 将这个宿主纳入[发行仓的独立 StarryOS 目标](../../../../auto-os-distro/docs/plans/OS-151.md)。当前使用 r02 开发 ELF，整包重建、安装和同盘重启见[实测](../../../docs/reports/plan-151.md#r02-修复后的验收)。
 
 ## 在 Linux 私有工作目录制备
 
@@ -62,7 +62,7 @@ done
 | 修复后宿主 | `b9a4ee5fb8f031c591d4749b9674f922c97d7a4dd7ed9ac91c2a923f1acd9085` |
 | 修复后测试程序 | `08c35d6ac6dc9e94fb53c01fc4304abbce03425ca7ed8bfa98b22c40eb5cbf88` |
 
-[宿主测试](desktop_tests.rs) 逐个在新进程内运行，通过 Python 单调钟计入子进程启动、断言和回收。首轮五例含枚举 0.037541 秒，均通过。首轮上机仍出现子窗继承标题、末项文字被遮挡。增加独立的会话菜单校验与初始布局后，增量构建 25.641835 秒，测试制备 3.222234 秒。八例含枚举 0.034666 秒，均通过。记录见 `desktop-tests.log`、`desktop-build-3.log`、`desktop-test-prep-3.log` 和 `desktop-tests-3.log`。其中 launcher_reexec 核对交给 exec 的程序、参数和环境。实际换进程、标题显示和图标排布见[来宾实测](../../../docs/reports/plan-150.md)。
+[宿主测试](desktop_tests.rs) 逐个在新进程内运行，通过 Python 单调钟计入子进程启动、断言和回收。首轮五例含枚举 0.037541 秒，均通过。首轮上机仍出现子窗继承标题、末项文字被遮挡。增加独立的会话菜单校验与初始布局后，增量构建 25.641835 秒，测试制备 3.222234 秒。八例含枚举 0.034666 秒，均通过。记录见 `desktop-tests.log`、`desktop-build-3.log`、`desktop-test-prep-3.log` 和 `desktop-tests-3.log`。其中 launcher_reexec 核对交给 exec 的程序、参数和环境。实际换进程、标题显示和图标排布见[来宾实测](../../../docs/reports/plan-151.md)。
 
 | 用例 | 首轮秒数 | 修复后秒数 |
 |---|---:|---:|
@@ -75,7 +75,7 @@ done
 | reject_bad_ids_before_lookup | 0.002743 | 0.001760 |
 | reject_changed_menu | 0.004783 | 0.002052 |
 
-## PLAN-150 冷启动位置的定向验证
+## PLAN-151 冷启动位置的定向验证
 
 在 Ubuntu-22.04 的 `$K` 复用上表的源码清单、Shell 函数和工具链。先用 `cp -p --no-clobber` 将第二版宿主复制为 `$K/k03b-desktop-v2`，耗时 0.047 秒，确认 inode 不同，摘要同上表的 `b9a4ee5f…9085`。Windows 有其他仓的测试与编译，WSL 未见并行制备。此次仅运行定向开发验证，资源等待 0 秒，不计作统一回归。
 
@@ -101,7 +101,7 @@ done
 | tests::reject_bad_ids_before_lookup | 0.002126 | 查找前拒绝无效 ID |
 | tests::reject_changed_menu | 0.001835 | 拒绝菜单变化 |
 
-## PLAN-150 顶部 Dock 遮挡的定向修复
+## PLAN-151 顶部 Dock 遮挡的定向修复
 
 r01 来宾第二次冷启动 r7 的 `reboot.png` 中，任务栏已置顶，Launcher 和系统设置上缘仍被遮挡。当时 Shell 收到 6 个图标、33 个网格单元。上一轮已检查任务栏命中区和布局配置，漏查了桌面图标在同一视口中的渲染位置。
 

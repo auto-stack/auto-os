@@ -52,7 +52,7 @@ AutoOS 负责装配与验证。用同一份 x86_64 `hello-ac.elf` 在 Aunix 和 
 
 [PLAN-151](../plans/151-starryos-desktop-usability.md) 从一次性 root 会话推进到开机自动进入普通用户桌面。先验证可写系统盘、Shell 图标与安装菜单，再核对独立窗、RQ 窗、笔记、终端和设置。以同盘关机再开机后读回用户内容和可重复装配为退出条件。自有合成器直驱和 zCore 桌面仍分别验收。
 
-**[独立复审通过](../reviews/plan-150.md)。**　[独立发行目标](../../../auto-os-distro/docs/plans/OS-150.md) 以 K-01 和冻结 D06 r05 为输入，r02 两次制包一致。[新盘实测](../reports/plan-150.md#r02-修复后的验收)验证了六个应用、两种窗口、同盘关机重启的业务数据和顶部 Dock。设置页高亮、运行中即时移动、末窗状态、退出记录校验及登录边界保留在[债务台账](../plans/DEBTS.md#starryos-usability-150)。
+**[独立复审通过](../reviews/plan-151.md)。**　[独立发行目标](../../../auto-os-distro/docs/plans/OS-151.md) 以 K-01 和冻结 D06 r05 为输入，r02 两次制包一致。[新盘实测](../reports/plan-151.md#r02-修复后的验收)验证了六个应用、两种窗口、同盘关机重启的业务数据和顶部 Dock。设置页高亮、运行中即时移动、末窗状态、退出记录校验及登录边界保留在[债务台账](../plans/DEBTS.md#starryos-usability-151)。
 
 <a id="k-04"></a>
 

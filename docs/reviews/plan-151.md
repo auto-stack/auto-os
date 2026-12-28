@@ -1,8 +1,8 @@
-# PLAN-150 · StarryOS 普通用户桌面与同盘重启终审
+# PLAN-151 · StarryOS 普通用户桌面与同盘重启终审
 
-[计划](../plans/150-starryos-desktop-usability.md) · [实测报告](../reports/plan-150.md) · [会话操作](../../experiments/starryos/usability/README.md) · [发行仓 OS-150](../../../auto-os-distro/docs/plans/OS-150.md) · [遗留问题](../plans/DEBTS.md#starryos-usability-150)
+[计划](../plans/151-starryos-desktop-usability.md) · [实测报告](../reports/plan-151.md) · [会话操作](../../experiments/starryos/usability/README.md) · [发行仓 OS-151](../../../auto-os-distro/docs/plans/OS-151.md) · [遗留问题](../plans/DEBTS.md#starryos-usability-151)
 
-> K-03B 终审时编号为 PLAN-147。合入时因 ACS-04 已使用该号改为 PLAN-150。以下保留原始裁决、提交和实测编号，变基映射见[交付记录](../reports/plan-150.md)。
+> K-03B 终审时编号为 PLAN-147。合入时先后遇到 ACS-04 和 ACS RC2 归档占号，改为 PLAN-151。以下保留原始裁决、提交和实测编号，变基映射见[交付记录](../reports/plan-151.md)。
 
 **通过。** `outcome: pass`。V-01～06 支持 AC-01～05，PLAN-147 r2 可登记 `reviewed`、8/9，移交 T-09。结论限于冻结开发 ELF、StarryOS x86_64、QEMU/KVM、Weston 和 r02 空目标安装。设置页初始高亮与即时切换仍未解决。r01 留作失败对照。
 
@@ -170,6 +170,6 @@ K-01 原盘 SHA-256 `fa10d5b080ab2ace86d63ecae5d1d42f09fae90ed0e3951f0282bb345a0
 
 ## 规范增量与收尾
 
-SD-01 对应[发行仓 README 的独立目标](../../../auto-os-distro/README.md#starryos-x86_64-独立目标)、[部署说明](../../../auto-os-distro/docs/plans/OS-150.md)和发行脚本。新版本提案只写新目录，pack、check、install 受外部锁约束。[Linux 安装规范](../specs/release/linux-app-launch.md)和登录契约不变。沿用批准稿 `supersedes_spec_components: []`、`new_spec_components: []`、`touched_goals: []`。[设计 06](../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports)、[路线 K-03B](../roadmaps/autoos-kernel-ports.md#k-03b)及债务台账限定到本地 StarryOS 实验。
+SD-01 对应[发行仓 README 的独立目标](../../../auto-os-distro/README.md#starryos-x86_64-独立目标)、[部署说明](../../../auto-os-distro/docs/plans/OS-151.md)和发行脚本。新版本提案只写新目录，pack、check、install 受外部锁约束。[Linux 安装规范](../specs/release/linux-app-launch.md)和登录契约不变。沿用批准稿 `supersedes_spec_components: []`、`new_spec_components: []`、`touched_goals: []`。[设计 06](../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports)、[路线 K-03B](../roadmaps/autoos-kernel-ports.md#k-03b)及债务台账限定到本地 StarryOS 实验。
 
 T-09 仍需交付授权、两仓基线及受影响回归核对、主检出子模块健康检查、合入与归档、跨仓链接和路线状态更新。清理任一工作树前分别运行 wt-guard。本次无合入、推送或发行授权。
