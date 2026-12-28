@@ -60,14 +60,14 @@ widget Desktop {
         // ——同排空周期多命令换行连接不互相覆盖；宿主 parse_records 按
         // 记录切分逐条执行，协议 v1.8 登记追加语义）。
         SendCmd(str),
-        LayoutGrid, LayoutStack,
+        LayoutGrid, LayoutStack, LayoutFree,
         WinFocus(str), WinClose(str), WinMin(str),
         ActivateApp(str), SetWorkspace(str),
         // PLAN-040 F2c：任务栏窗口条目单击（外层 mouse-area 承载——
         // popover 开启期锚点点击被捕获，按钮 onclick 不可达）。菜单开
         // = 只收菜单；否则 = 聚焦/恢复该窗。
         IconClick(str),
-        WorkspaceAdd, WorkspaceMenu, MoveWindow(str, str),
+        WorkspaceAdd, WorkspaceTemplate(str), WorkspaceDuplicate(str), WorkspaceDelete(str), WorkspaceMenu, MoveWindow(str, str),
         NotificationToggle,
         NativeFocus(str), NativeClose(str),
         OpenSettingsPanel,
@@ -216,15 +216,15 @@ widget Desktop {
                         for active in .__wm_workspaces {
                             if active.current == "1" {
                                 popover (open: .workspace_open == "1", placement: "top-start", ondismiss: .WinMenuClose, class: "p-2 border rounded-xl bg-card") {
-                                    button (text: "桌面 " + active.label + " ▾", variant: "ghost") {
+                                    button (text: active.name + " ▾", variant: "ghost") {
                                         onclick: .WorkspaceMenu
-                                        style: "w-20 h-11 rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/20"
+                                        style: "w-24 h-11 rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/20 truncate"
                                     }
                                     col {
                                         style: "w-64 gap-2"
-                                        text "工作区" { style: "text-sm font-medium text-foreground" }
+                                        text "工作区总览" { style: "text-sm font-medium text-foreground" }
                                         for ws in .__wm_workspaces {
-                                            button (text: "桌面 " + ws.label, variant: "ghost") {
+                                            button (text: ws.name, variant: "ghost") {
                                                 onclick: .SetWorkspace(ws.id)
                                                 style: if ws.current == "1" {
                                                     "w-64 h-9 rounded-lg bg-primary text-primary-foreground text-sm"
@@ -236,6 +236,28 @@ widget Desktop {
                                         button (text: "＋ 新建桌面", variant: "ghost") {
                                             onclick: .WorkspaceAdd
                                             style: "w-64 h-9 rounded-lg bg-muted text-foreground hover:bg-primary/20 text-sm"
+                                        }
+                                        row {
+                                            style: "w-64 gap-1"
+                                            button (text: "工作模板", variant: "ghost") {
+                                                onclick: .WorkspaceTemplate("work")
+                                                style: "flex-1 h-8 rounded-lg bg-muted text-foreground hover:bg-primary/20 text-xs"
+                                            }
+                                            button (text: "休闲模板", variant: "ghost") {
+                                                onclick: .WorkspaceTemplate("leisure")
+                                                style: "flex-1 h-8 rounded-lg bg-muted text-foreground hover:bg-primary/20 text-xs"
+                                            }
+                                        }
+                                        row {
+                                            style: "w-64 gap-1"
+                                            button (text: "复制布局", variant: "ghost") {
+                                                onclick: .WorkspaceDuplicate(active.id)
+                                                style: "flex-1 h-8 rounded-lg bg-muted/60 text-foreground hover:bg-primary/15 text-xs"
+                                            }
+                                            button (text: "删除当前区", variant: "ghost") {
+                                                onclick: .WorkspaceDelete(active.id)
+                                                style: "flex-1 h-8 rounded-lg bg-muted/60 text-foreground hover:bg-destructive/20 text-xs"
+                                            }
                                         }
                                         text "Ctrl+Alt+←/→ 切换，加 Shift 移窗" { style: "text-xs text-muted-foreground" }
                                         text "Ctrl+Alt+N 新建  ·  Ctrl+Alt+D 显示桌面" { style: "text-xs text-muted-foreground" }
@@ -736,6 +758,10 @@ widget Desktop {
                 }
             }
         }
+        .WorkspaceTemplate(tpl) -> { .SendCmd("workspace_template\t" + tpl) }
+        .WorkspaceDuplicate(id) -> { .SendCmd("workspace_duplicate\t" + id) }
+        .WorkspaceDelete(id) -> { .WinMenuClose(); .SendCmd("workspace_delete\t" + id) }
+        .LayoutFree -> { .SendCmd("layout\tfree") }
         // Plan 479 T4：通知中心开关（协议 v1.2 无参动词；宿主臂落
         // toggle_notification_center 执行体——开面板即未读清零）。
         .NotificationToggle -> { .SendCmd("notes_toggle") }

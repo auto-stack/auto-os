@@ -44,6 +44,7 @@ pub mod acs_stickers;
 pub mod acs_syslog;
 pub mod acs_text_surface;
 pub mod desktop_layout;
+pub mod desktop_ux04;
 pub mod desktop_widgets;
 mod entry_migration;
 mod health;
@@ -285,6 +286,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // PLAN-119 (UX-03): Live desktop widgets, Activity Island & shared business state CLI
     if args.iter().any(|a| a == "--ux03-op" || a.starts_with("--ux03-op=")) {
         desktop_widgets::run_ux03_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-120 (UX-04): Virtual desktops, window management, tiling & switch telemetry CLI
+    if args.iter().any(|a| a == "--ux04-op" || a.starts_with("--ux04-op=")) {
+        desktop_ux04::run_ux04_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 
