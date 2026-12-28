@@ -1,11 +1,11 @@
 ---
 roadmap_id: UX-04
 plan_id: PLAN-120
-status: drafting
+status: executing
 feature_name: desktop-ux-04-workspaces-motion
 author: [Codex]
 created_at: 2026-12-26
-updated_at: 2026-12-27
+updated_at: 2026-12-28
 plan_revision: 2
 lead_repo: auto-os
 depends_on: ["auto-os/PLAN-117", "auto-os/PLAN-118"]
@@ -95,6 +95,8 @@ Auto / AutoUI、Iced、RQ 与共享 wgpu，沿用[合成器设计 §3、6](../de
 
 - 2026-12-26 · `stage: new` · `PLAN-120` · `plan_revision: 1` · `outcome: pass` · `next: work`（待用户启动，前置按 §4、§8 核验）。仅完成立项自检，执行进度 0/7，无产品验收或独立复审结论。
 - 2026-12-27 · `stage: new` · `PLAN-120` · `plan_revision: 2` · 按用户指示调整平台分工：本案先在 Spark Linux ARM64 共享桌面窗口完成全部 V-01～V-04 / AC-01～AC-04 验收，Windows x64 验收统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。执行进度 0/7。
+
+- 2026-12-28 · `stage: work` · `PLAN-120` · `plan_revision: 2` · T-01 启动。共享计划在本仓 main，基线 `274adbd`，实施专树 `/home/zpm/autostack/.wt/os-120/auto-os`（`plan-120-dev`），同组 AutoUI `cec66c54`（`os-120-dev`）。临时产物根 `/home/zpm/autostack/plan-artifacts/plan-120/`。按 r2 约定在 Spark Linux ARM64 共享桌面窗口推进，Windows x64 验收统一归 PLAN-124。
 
 ## 10. 待澄清事项
 
