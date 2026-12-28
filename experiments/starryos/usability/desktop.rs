@@ -25,7 +25,10 @@ const ICONS: &str = "shell.desktop.icons";
 const POSITIONS: &str = "shell.desktop.positions";
 const DOCK_POSITION: &str = "shell.dock.position";
 const BOTTOM_LAYOUT: &str = "config=1:0,counter=1:1";
-const TOP_LAYOUT: &str = "launcher=0:1,notes=0:2,explorer=0:3,term=0:4,config=1:1,counter=1:2";
+const R01_TOP_LAYOUT: &str = "launcher=0:1,notes=0:2,explorer=0:3,term=0:4,config=1:1,counter=1:2";
+// auto-ui 9263a5d measures empty Column cells at zero height. Seven gaps
+// of 8 px reserve the 56 px Dock. Recheck the rendered grid on any pin change.
+const TOP_LAYOUT: &str = "launcher=0:7,notes=0:8,explorer=0:9,term=0:10,config=1:7,counter=1:8";
 
 fn render_mode(app: &str) -> Result<&'static str, String> {
     match app {
@@ -161,8 +164,8 @@ fn initial_positions(prior: Option<&str>, top: bool) -> Option<&'static str> {
     let layout = if top { TOP_LAYOUT } else { BOTTOM_LAYOUT };
     // Only switch layouts we seeded. Unpositioned icons fill row zero first,
     // so the top variant must explicitly place all six shortcuts.
-    (prior != layout && (prior.trim().is_empty() || matches!(prior, BOTTOM_LAYOUT | TOP_LAYOUT)))
-        .then_some(layout)
+    let seeded = matches!(prior, BOTTOM_LAYOUT | R01_TOP_LAYOUT | TOP_LAYOUT);
+    (prior != layout && (prior.trim().is_empty() || seeded)).then_some(layout)
 }
 
 fn project_dock() -> Result<&'static str, String> {

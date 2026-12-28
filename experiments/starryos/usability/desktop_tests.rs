@@ -155,7 +155,11 @@ mod tests {
         );
         assert_eq!(
             initial_positions(None, true),
-            Some("launcher=0:1,notes=0:2,explorer=0:3,term=0:4,config=1:1,counter=1:2")
+            Some("launcher=0:7,notes=0:8,explorer=0:9,term=0:10,config=1:7,counter=1:8")
+        );
+        assert_eq!(
+            R01_TOP_LAYOUT,
+            "launcher=0:1,notes=0:2,explorer=0:3,term=0:4,config=1:1,counter=1:2"
         );
         for (top, layout, previous) in [
             (true, TOP_LAYOUT, BOTTOM_LAYOUT),
@@ -163,8 +167,103 @@ mod tests {
         ] {
             assert_eq!(initial_positions(Some("  "), top), Some(layout));
             assert_eq!(initial_positions(Some(previous), top), Some(layout));
+            assert_eq!(initial_positions(Some(R01_TOP_LAYOUT), top), Some(layout));
             assert_eq!(initial_positions(Some(layout), top), None);
             assert_eq!(initial_positions(Some("counter=2:3,config=1:2"), top), None);
+            let custom = R01_TOP_LAYOUT.replace("counter=1:2", "counter=1:3");
+            assert_eq!(initial_positions(Some(&custom), top), None);
+        }
+    }
+
+    #[test]
+    fn top_icons_clear_rendered_dock() {
+        use auto_ui_runtime::ui::{
+            desktop_protocol::message::DrawOp,
+            shell_projection::{DesktopCellEntry, DesktopSurfaceSnapshot},
+        };
+
+        let mut bar = shell_pack::mount_face("shell", 1250.0, 760.0).unwrap();
+        bar.write_scalar("__dock_position", "top");
+        bar.write_scalar("__dock_border", "border-b");
+        bar.write_scalar("__dock_enabled", "1");
+        let frame = bar.render_frame().unwrap();
+        let bottom = frame
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                DrawOp::Quad { rect, .. } | DrawOp::QuadR { rect, .. } => Some(rect.y + rect.h),
+                _ => None,
+            })
+            .fold(0.0, f32::max);
+        assert!((50.0..80.0).contains(&bottom), "top Dock ends at {bottom}");
+
+        for (layout, expected_overlap) in [
+            (R01_TOP_LAYOUT, &["launcher", "config"][..]),
+            (TOP_LAYOUT, &[]),
+        ] {
+            // The pinned desktop host emits explicit cells in row-major order,
+            // padded to each occupied slot with empty cells (eight columns).
+            let mut snap = DesktopSurfaceSnapshot::default();
+            for item in layout.split(',') {
+                let (id, pos) = item.split_once('=').unwrap();
+                let (col, row) = pos.split_once(':').unwrap();
+                let (c, r) = (col.parse::<usize>().unwrap(), row.parse::<usize>().unwrap());
+                let index = r * 8 + c;
+                while snap.cells.len() <= index {
+                    let n = snap.cells.len();
+                    snap.cells.push(DesktopCellEntry {
+                        spacer: true,
+                        c: n % 8,
+                        r: n / 8,
+                        ..Default::default()
+                    });
+                }
+                snap.cells[index] = DesktopCellEntry {
+                    id: id.into(),
+                    label: id.into(),
+                    icon: format!("iconfile:{id}"),
+                    full: true,
+                    c,
+                    r,
+                    ..Default::default()
+                };
+            }
+            let mut desktop = shell_pack::mount_face("desktop", 1250.0, 760.0).unwrap();
+            desktop.apply_writes(snap.interpreted_writes());
+            let frame = desktop.render_frame().unwrap();
+            let hits = desktop.hit_rects();
+            let mut overlap = Vec::new();
+            for id in APPS {
+                let icon = format!("iconfile:{id}");
+                let image = frame
+                    .ops
+                    .iter()
+                    .find_map(|op| match op {
+                        DrawOp::Image { rect, src, .. } if src == &icon => Some(rect),
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| panic!("missing image for {id}"));
+                // Each icon registers click and double-click on its own area.
+                let areas: Vec<_> = hits
+                    .iter()
+                    .filter(|h| {
+                        h.x == image.x && h.y == image.y && h.w >= image.w && h.h >= image.h
+                    })
+                    .collect();
+                assert_eq!(areas.len(), 2, "{id} at {image:?}");
+                assert!(
+                    areas.iter().all(|h| h.y + h.h <= 760.0 - 56.0),
+                    "clipped {id}: {areas:?}"
+                );
+                eprintln!(
+                    "cells={} dock_bottom={bottom} {id}={image:?}",
+                    snap.cells.len()
+                );
+                if image.y < bottom {
+                    overlap.push(id);
+                }
+            }
+            assert_eq!(overlap, expected_overlap, "{layout}");
         }
     }
 

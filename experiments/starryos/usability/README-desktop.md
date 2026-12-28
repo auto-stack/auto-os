@@ -27,9 +27,9 @@ python3 -B "$S/build_desktop.py" --prepare-tests "$K"
 export K03B_TEST_MENUS="$A/stage/payload/share/applications" TMPDIR="$K"
 probe="$K/target/debug/deps/k03b_desktop-9b482bb441cac5cf"  # 取本次 --prepare-tests 的输出
 "$probe" --list
-for case in app_geometry check_launcher_catalog cold_boot_dock default_icons_avoid_taskbar frozen_dispatch keep_user_order_for_installed_icons launcher_reexec reject_bad_ids_before_lookup reject_changed_menu
+for case in app_geometry check_launcher_catalog cold_boot_dock default_icons_avoid_taskbar frozen_dispatch keep_user_order_for_installed_icons launcher_reexec reject_bad_ids_before_lookup reject_changed_menu top_icons_clear_rendered_dock
 do
-    time "$probe" --exact "tests::$case"
+    time "$probe" --exact "tests::$case" --nocapture
 done
 ```
 
@@ -39,7 +39,7 @@ done
 
 - [desktop.rs](desktop.rs) 通过 `AUTO_OS_ROOT/apps` 扫描安装条目。六个合法 ID 为 launcher、notes、explorer、term、config、counter，缺少 launcher 时拒绝启动。快捷方式沿用可用应用的既有顺序，过滤失效与重复项，再补齐其余已安装项。隐藏列表独立保存。默认存储为 `$XDG_CONFIG_HOME/k03b-desktop.json`。
 - 冷启动先用冻结 AutoUI 的 `desktop_config_path` 和 `parse_config` 读取 `AUTOOS_DESKTOP_CONFIG` 指定的文件，缺省为 `$HOME/.config/autoos/apps/desktop/config.at`。若 `dock_position` 为 `top`，向桌面存储发布 `shell.dock.position=top`，供下一步启动的编译 Shell 读取。底部、非法值或配置文件缺失时移除该键，恢复 Shell 缺省底部，并避免宿主用旧键重建已删除的配置文件。其他读取错误会报告路径并中止启动。启动日志中的 `dock=` 是期望位置，实际显示仍检查截图和点击。
-- `shell.desktop.positions` 仅在缺失、空白或精确匹配另一套内置布局时调整。底部布局把 config 和 counter 放到第二列前两行。顶部布局将六个图标整体下移一行，第一列依次为 launcher、notes、explorer、term，第二列为 config、counter。保留自定义位置和壁纸专用布局。冻结的宿主仍固定排除底部 56 像素的桌面背景输入，自定义首行图标可能被顶部任务栏遮挡。本适配只处理冷启动，不处理运行中切换或设置应用自身的初始高亮。
+- `shell.desktop.positions` 仅在缺失、空白或精确匹配另一套内置布局时调整，含 r01 的旧顶部布局。底部布局把 config 和 counter 放到第二列前两行。顶部布局留出七个空行的间距，第一列依次为 launcher、notes、explorer、term，第二列为 config、counter。保留自定义位置和壁纸专用布局。冻结的宿主仍固定排除底部 56 像素的桌面背景输入，自定义首行图标可能被顶部任务栏遮挡。本适配只处理冷启动，不处理运行中切换或设置应用自身的初始高亮。
 - 桌面以自身作为工具，响应 `--internal-desktop-shell --autodesk-broker=…`。主题图标从 `AUTO_OS_ICON_ROOT` 加载。桌面视口使用 `AUTO_VM_WINDOW`，应用用 `K03B_APP_WINDOW`，后者默认 800×540。
 - 注册时及每次点击都核对对应菜单全文。Shell 回调只构造固定参数，执行原程序 `/run/current-system/sw/bin/ui-desktop --launch-installed …`。Launcher 走 RQ，其他应用走独立窗。启动前清除桌面标题，将工具和 RQHost 启动器恢复为原 D06 路径。
 - Launcher 会在进程内设置自身的 `AUTO_VM_TITLE`，再从 `LAUNCHER_APP_DIR` 读取菜单并调用固定的八个参数。为避免 Notes 等应用继承“启动器”，仅 Launcher 使用 `/opt/k03b/launcher-menu`，其中须恰有六份 `autonix-{id}-independent.desktop`。相对原始独立窗菜单，仅 Exec 第一个词由 `/run/current-system/sw/bin/ui-desktop` 换为 `/opt/k03b/k03b-desktop`。系统发行目录保留全部原件。
@@ -100,3 +100,39 @@ done
 | tests::launcher_reexec | 0.002020 | 二次派发参数和环境 |
 | tests::reject_bad_ids_before_lookup | 0.002126 | 查找前拒绝无效 ID |
 | tests::reject_changed_menu | 0.001835 | 拒绝菜单变化 |
+
+## PLAN-147 顶部 Dock 遮挡的定向修复
+
+r01 来宾第二次冷启动 r7 的 `reboot.png` 中，任务栏已置顶，Launcher 和系统设置上缘仍被遮挡。当时 Shell 收到 6 个图标、33 个网格单元。上一轮已检查任务栏命中区和布局配置，漏查了桌面图标在同一视口中的渲染位置。
+
+本适配针对 **auto-ui 9263a5d** 的编译 Shell 及 1250×760 桌面。`crates/shell-pack/src/lib.rs` 生成 8 列网格，每行间隔 8 像素，空白格是标称高 72 像素的空列。`crates/auto-ui-runtime/src/ui/desktop_protocol/native_projector.rs` 的 `layout_view_group` 仅返回列内容高度，`layout_grid_cells` 按行取最大高度。全空行高度为 0，只留下 8 像素间隔。七个间隔合计 56 像素。显式位置按 `desktop_host.rs` 的列、行坐标展开，此版不会把已指定行号截到自动排布的行数内。切换冻结版本、改变网格尺寸或修复空列测高后应重新核验，避免多留空白造成末行出界。
+
+新用例按宿主的行优先顺序构造两份位置快照，分别交给真实编译桌面和任务栏渲染，比较背景下缘、图像和命中框。原快照中任务栏下缘为 62，Launcher 和系统设置的图像上缘均为 30，重叠 32 像素。修复后 81 个单元，首行上缘为 78，留出 16 像素。六个图标都能匹配单击和双击区域，底边未进入宿主屏蔽的最后 56 像素。此测试使用冻结的绘制指令，未启动 QEMU。上机仍需检查桌面截图、标题和双击启动。
+
+Ubuntu-22.04 私有目录 `$K` 已确认 r01 备份 `k03b-desktop-r01` 和原目标 inode 不同，摘要均为上表的 `7c0876c8…601e`。本次仅做宿主定向开发验证，未启动统一验收或其制备。Windows 和 WSL 的定向制备前检查未见竞争构建，等待 0 秒。沿用上述工具链、命令和输入清单，先单独制备测试，再逐例运行。首轮用任务栏按钮命中区初验。第二轮增加真实绘制背景下缘、受遮挡 ID、单击和双击区域的断言，随后制备 dev 宿主。记录见 `$K/desktop-test-prep-{5,6}.log`、`desktop-tests-{5,6}.log` 和 `desktop-build-6.log`。
+
+| 宿主定向验证 | 测试制备 | 枚举 | 执行 | 含枚举与调度 | dev 构建 |
+|---|---:|---:|---:|---:|---:|
+| 首轮 10/10 | 7.959388 | 0.001410 | 0.237797 | 0.239224 | 未执行 |
+| 第二轮 10/10 | 2.172813 | 0.001618 | 0.079722 | 0.081370 | 2.279540 |
+
+两轮均无失败、跳过或排除。单位为秒，单项包含子进程和清理，未另计清理时间。
+
+| 用例 | 首轮 | 第二轮 |
+|---|---:|---:|
+| tests::app_geometry | 0.001522 | 0.001560 |
+| tests::check_launcher_catalog | 0.151459 | 0.001897 |
+| tests::cold_boot_dock | 0.071598 | 0.063143 |
+| tests::default_icons_avoid_taskbar | 0.001635 | 0.001641 |
+| tests::frozen_dispatch | 0.001788 | 0.001442 |
+| tests::keep_user_order_for_installed_icons | 0.001573 | 0.001561 |
+| tests::launcher_reexec | 0.001789 | 0.001750 |
+| tests::reject_bad_ids_before_lookup | 0.001414 | 0.001276 |
+| tests::reject_changed_menu | 0.001369 | 0.001449 |
+| tests::top_icons_clear_rendered_dock | 0.003468 | 0.003812 |
+
+| 第二轮产物 | SHA-256 |
+|---|---|
+| 合成的 Rust 源码 | `456dcdadaf91a11f109053bd145f9c6504e81f528eebeeefc028e573ff2d5b35` |
+| 适配宿主 | `2325cca52e33299ec8dfc6bad757194a0e085cfa212e03ff84641636bab482ac` |
+| 宿主测试程序 | `d24197794fac3dac677536a6af0a6ab1ddca359863a18e2d3c3c3f31a6f9e796` |
