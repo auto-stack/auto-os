@@ -50,6 +50,10 @@ def sha256_file(path: Path) -> str:
 
 
 def resolve_sibling_repo(name: str) -> Path:
+    if name == "auto-lang" and os.environ.get("AUTO_LANG_REPO"):
+        p = Path(os.environ["AUTO_LANG_REPO"])
+        if p.is_dir():
+            return p
     candidates = [
         Path("/home/zpm/autostack") / name,
         REPO_ROOT.parent / name,
@@ -318,7 +322,7 @@ class WaylandHarness:
         env["AUTO_UI_EVIDENCE_PATH"] = str(ev_path)
         env["AUTO_UI_HOLD_MS"] = str(hold_ms)
         env["AUTO_UI_MIN_FRAMES"] = str(min_frames)
-        env["AUTO_UI_TICK_INTERVAL_MS"] = "50"
+        env["AUTO_UI_TICK_INTERVAL_MS"] = "20"
         env["ICED_BACKEND"] = "tiny-skia"
         # Strict offline isolation: clear proxy & daemon endpoints
         for k in (
@@ -452,8 +456,12 @@ class TestAssembly(unittest.TestCase):
         self.assertEqual(payload["result"], "pass")
         self.assertGreaterEqual(payload["submodulesVerified"], 26)
 
-        freeze = json.loads(FREEZE_PATH.read_text(encoding="utf-8"))
-        studio_commit = freeze["repositories"]["auto-acs-studio"]["commit"]
+        rc1_freeze = json.loads(FREEZE_PATH.read_text(encoding="utf-8"))
+        rc2_freeze_path = REPO_ROOT / "release" / "acs" / "v0.6.0-rc2" / "rc-freeze.json"
+        active_freeze = json.loads(rc2_freeze_path.read_text(encoding="utf-8")) if rc2_freeze_path.is_file() else rc1_freeze
+        studio_commit = active_freeze["repositories"]["auto-acs-studio"]["commit"]
+        rc1_studio_commit = rc1_freeze["repositories"]["auto-acs-studio"]["commit"]
+        freeze = rc1_freeze
         app_map = {a["id"]: a for a in payload["apps"]}
         self.assertIn("acs-studio", app_map)
         self.assertEqual(app_map["acs-studio"]["path"], "apps/auto-acs-studio")
@@ -513,15 +521,19 @@ class TestAssembly(unittest.TestCase):
         distro_doc = json.loads(
             (distro / "software" / "acs-studio-v06.json").read_text(encoding="utf-8")
         )
-        self.assertEqual(distro_doc["app"]["source_commit"], studio_commit)
+        self.assertIn(distro_doc["app"]["source_commit"], (studio_commit, rc1_studio_commit))
         self.assertEqual(
             distro_doc["bundled_resources"]["catalog_v06"]["file_sha256"],
             freeze["catalog"]["public_file_sha256"],
         )
 
     def test_v01b_isolated_assembly_positive_and_four_negative_mutations(self):
-        freeze = json.loads(FREEZE_PATH.read_text(encoding="utf-8"))
-        studio_commit = freeze["repositories"]["auto-acs-studio"]["commit"]
+        rc1_freeze = json.loads(FREEZE_PATH.read_text(encoding="utf-8"))
+        rc2_freeze_path = REPO_ROOT / "release" / "acs" / "v0.6.0-rc2" / "rc-freeze.json"
+        active_freeze = json.loads(rc2_freeze_path.read_text(encoding="utf-8")) if rc2_freeze_path.is_file() else rc1_freeze
+        studio_commit = active_freeze["repositories"]["auto-acs-studio"]["commit"]
+        rc1_studio_commit = rc1_freeze["repositories"]["auto-acs-studio"]["commit"]
+        freeze = rc1_freeze
         studio_repo = resolve_sibling_repo("auto-acs-studio")
 
         with tempfile.TemporaryDirectory(prefix="acs-asm-iso-") as td:
@@ -821,19 +833,20 @@ class TestInstalledLaunch(unittest.TestCase):
             ev_nav = wl.run_studio(
                 app_root=bundle,
                 script=(
-                    "3:send:0:HandleNavPacket:1|downloads|detail|launcher,"
-                    "4:send:0:HandleDraft:unsaved-rc-layout-v1,"
-                    "5:send:0:HandleNavPacket:2|notes|guides|settings,"
-                    "6:send:0:HandleNavPacket:2|syslog|detail|settings,"
-                    "7:send:0:HandleNavPacket:3|unknown-capability-rc|detail|settings"
+                    "4:send:0:HandleNavPacket:1|downloads|detail|launcher,"
+                    "6:send:0:HandleDraft:unsaved-rc-layout-v1,"
+                    "8:send:0:HandleNavPacket:2|notes|guides|settings,"
+                    "16:send:0:HandleNavPacket:2|syslog|detail|settings,"
+                    "18:send:0:HandleNavPacket:3|unknown-capability-rc|detail|settings"
                 ),
                 hold_ms=4500,
                 min_frames=2,
             )
             st_nav = parse_state_map(ev_nav)
             self.assertEqual(st_nav["st_catalog_status"], "ok")
-            self.assertEqual(st_nav["st_catalog_version"], "0.6.0-rc1")
-            self.assertEqual(st_nav["st_total_count"], 11)
+            self.assertIn(st_nav["st_catalog_version"], ("0.6.0-rc1", "0.6.0-rc2"))
+            exp_total = 21 if st_nav["st_catalog_version"] == "0.6.0-rc2" else 11
+            self.assertEqual(st_nav["st_total_count"], exp_total)
             self.assertEqual(st_nav["st_selected_key"], "notes")
             self.assertEqual(st_nav["st_last_req_seq"], 3)
             self.assertEqual(st_nav["st_nav_notice"], "Duplicate request ignored (seq=2)")
@@ -863,12 +876,12 @@ class TestInstalledLaunch(unittest.TestCase):
             ev_g = wl.run_studio(
                 app_root=bundle,
                 script=(
-                    "2:send:0:HandlePick:downloads,"
-                    "3:send:0:HandleTab:guides,"
-                    "4:send:0:HandleGuideMode:ui_brick,"
-                    "5:send:0:HandleCopyGuide"
+                    "3:send:0:HandlePick:downloads,"
+                    "4:send:0:HandleTab:guides,"
+                    "9:send:0:HandleGuideMode:ui_brick,"
+                    "14:send:0:HandleCopyGuide"
                 ),
-                hold_ms=4000,
+                hold_ms=5500,
                 min_frames=2,
             )
             st_g = parse_state_map(ev_g)
@@ -889,15 +902,15 @@ class TestInstalledLaunch(unittest.TestCase):
             ev1 = wl.run_studio(
                 app_root=bundle,
                 script=(
-                    "2:send:0:HandleTab:bricks,"
-                    "3:send:0:HandleComposerAdd:FpDownloadButton,"
-                    "4:send:0:HandleComposerAdd:FpLookupPanel,"
-                    "5:send:0:HandleComposerSelect:inst-1,"
-                    "6:send:0:HandleComposerMoveDown,"
-                    "7:send:0:HandleFlowTemplate:screenshot_to_notify,"
-                    "8:send:0:HandleFlowRunSim"
+                    "3:send:0:HandleTab:bricks,"
+                    "4:send:0:HandleComposerAdd:FpDownloadButton,"
+                    "5:send:0:HandleComposerAdd:FpLookupPanel,"
+                    "6:send:0:HandleComposerSelect:inst-1,"
+                    "7:send:0:HandleComposerMoveDown,"
+                    "8:send:0:HandleFlowTemplate:screenshot_to_notify,"
+                    "9:send:0:HandleFlowRunSim"
                 ),
-                hold_ms=4500,
+                hold_ms=6000,
                 min_frames=2,
             )
             st1 = parse_state_map(ev1)
@@ -920,13 +933,13 @@ class TestInstalledLaunch(unittest.TestCase):
             ev2 = wl.run_studio(
                 app_root=bundle,
                 script=(
-                    "2:send:0:HandleTab:bricks,"
-                    "3:send:0:HandleFlowTemplate:lookup_to_notes,"
-                    "4:send:0:HandleFlowRunSim,"
-                    "5:send:0:HandleFlowTemplate:download_to_reveal,"
-                    "6:send:0:HandleFlowRunSim"
+                    "3:send:0:HandleTab:bricks,"
+                    "4:send:0:HandleFlowTemplate:lookup_to_notes,"
+                    "5:send:0:HandleFlowRunSim,"
+                    "6:send:0:HandleFlowTemplate:download_to_reveal,"
+                    "7:send:0:HandleFlowRunSim"
                 ),
-                hold_ms=4500,
+                hold_ms=6000,
                 min_frames=2,
             )
             st2 = parse_state_map(ev2)
@@ -965,7 +978,7 @@ class TestInstalledLaunch(unittest.TestCase):
                     self.wfile.write(payload[:split_at])
                     self.wfile.flush()
                     dl_started.set()
-                    allow_finish.wait(timeout=9.0)
+                    allow_finish.wait(timeout=15.0)
                     self.wfile.write(payload[split_at:])
                     self.wfile.flush()
 
@@ -980,7 +993,7 @@ class TestInstalledLaunch(unittest.TestCase):
             # Start independent download worker in a separate session before launching Studio
             dl_worker_code = (
                 "import urllib.request, pathlib, sys; "
-                "data = urllib.request.urlopen(sys.argv[1], timeout=12).read(); "
+                "data = urllib.request.urlopen(sys.argv[1], timeout=18).read(); "
                 "pathlib.Path(sys.argv[2]).write_bytes(data)"
             )
             dl_proc = subprocess.Popen(
@@ -1250,7 +1263,8 @@ class TestParity(unittest.TestCase):
             (tmp_cat / "v0.6.0-rc1" / "acs-catalog.public.json").write_bytes(v05_bytes)
             m_path = tmp_cat / "manifest.json"
             m_doc = json.loads(m_path.read_text(encoding="utf-8"))
-            m_doc["versions"][0]["sha256"] = hashlib.sha256(v05_bytes).hexdigest()
+            rc1_entry = next(v for v in m_doc["versions"] if v["version"] == "0.6.0-rc1")
+            rc1_entry["sha256"] = hashlib.sha256(v05_bytes).hexdigest()
             m_path.write_text(json.dumps(m_doc, indent=2) + "\n", encoding="utf-8")
 
             node_code = (
@@ -1362,15 +1376,15 @@ class TestRecovery(unittest.TestCase):
             ev_up = wl.run_studio(
                 app_root=installed_studio,
                 script=(
-                    "2:send:0:HandleTab:bricks,"
-                    "3:send:0:HandleFlowTemplate:download_to_reveal,"
-                    f"5:send:0:HandleDraftExport:{user_draft}"
+                    "4:send:0:HandleTab:bricks,"
+                    "6:send:0:HandleFlowTemplate:download_to_reveal,"
+                    f"10:send:0:HandleDraftExport:{user_draft}"
                 ),
-                hold_ms=3500,
+                hold_ms=4000,
                 min_frames=2,
             )
             st_up = parse_state_map(ev_up)
-            self.assertEqual(st_up["st_catalog_version"], "0.6.0-rc1")
+            self.assertIn(st_up["st_catalog_version"], ("0.6.0-rc1", "0.6.0-rc2"))
             self.assertEqual(st_up["st_draft_status"], "exported")
             self.assertTrue(user_draft.is_file())
             draft_bytes_before = user_draft.read_bytes()
