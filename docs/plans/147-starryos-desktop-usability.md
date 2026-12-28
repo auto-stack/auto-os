@@ -6,13 +6,13 @@ feature_name: starryos-desktop-usability
 author: [Codex]
 created_at: 2026-12-28
 updated_at: 2026-12-28
-plan_revision: 1
+plan_revision: 2
 lead_repo: auto-os
 depends_on: [PLAN-144]
 supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
-affects: [auto-os/release]
+affects: [auto-os/release, auto-os-distro/starryos]
 current_step: 5
 total_steps: 9
 ---
@@ -42,7 +42,9 @@ Windows、WSL Ubuntu-22.04、QEMU/KVM q35、x86_64 UEFI、VirtIO GPU、Alpine Op
 - [设计 06](../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports)和[路线](../roadmaps/autoos-kernel-ports.md#k-03b)将 StarryOS 桌面和自有合成器输出拆开验收。zCore 桌面、完整 Aunix 启动登录与跨架构另行安排。
 - [前序归档](archive/144-starryos-desktop-session.md)与[报告](../reports/plan-144.md)证明 root 会话内的操作和服务重启。[已知限制](DEBTS.md#starryos-session-143)包括缺少内置 Shell 入口、图标占位、默认窗口超出输出、标题继承和用户所有权未验证。
 - [原始会话入口](../../experiments/starryos/session/README.md)使用一次性镜像。来宾 OpenRC 的 starry-autorun 可执行 /test_runner.sh。冻结桌面宿主提供 DesktopOptions.ace_launcher，安装态 Launcher 读取独立菜单并直接派生子程序。两条入口的父子关系不同。
-- 只改 auto-os 适配、实验及文档。主检出存在其他开发者的未跟踪文件，实施使用 os-145 独立树。只读使用 K-01、[冻结索引](../reports/plan-109-freeze.json)、原实验目录 os143 和源码快照。不得覆盖上游、重签发行源或改写其他仓正在使用的产物。
+- 用户授权 auto-os 与 auto-os-distro 在 os-147 组内共同实施，两个分支均为 plan-147-dev，只做本地提交，不推送。主检出有其他开发者的未跟踪文件。只读使用 K-01、[冻结索引](../reports/plan-109-freeze.json)、原实验目录 os143 和源码快照。不得覆盖上游、重签发行源或改写其他仓正在使用的产物。
+
+- [发行仓](../../../auto-os-distro/README.md) 基面 `936e5b7b3d06ae8a3b53a287fc6b273a8e1b9a77`。原 D06 校验器限定 35 件，未列入新增宿主及会话菜单。新增独立 StarryOS x86_64 装配目标，仅使用冻结 r05 为上游依赖，现有 Aunix、D04、D06、NixOS 及 ISO 入口保持原样。两个仓的实施树分别位于 `D:/autostack/.wt/os-147/auto-os` 和 `D:/autostack/.wt/os-147/auto-os-distro`。
 
 ## 5. 详细设计
 
@@ -52,9 +54,12 @@ Windows、WSL Ubuntu-22.04、QEMU/KVM q35、x86_64 UEFI、VirtIO GPU、Alpine Op
 4. 以进程树、屏幕变化、可读数据、退出状态共同判断。真实关机前同步文件系统。首次捕获与重启回读之间不得用脚本重建笔记或设置。记录冷启动全程与各动作耗时，失败保留最早异常和对照。
 5. 汇集可重复装配的入口、清单和依赖。若仍需额外实验工具，或正式发行变更依赖跨仓授权，保留缺口及证据，AC-05 不得判通过。
 
+6. auto-os 负责来源核对、K-01 干净 Alpine 底盘及离线运行时、桌面和 QEMU 引导。发行仓负责独立的 StarryOS 会话包、外部锁定摘要、校验安装和空目标重建。统一索引覆盖底盘、EFI、固件、运行时、桌面、原 RQHost、六应用、菜单、图标与启动服务。拒绝额外或缺失的组件、链接、重复路径、错误权限和篡改。部署不读取 os143 会话盘，不从手补目录加载 Shell。独立目标为本地离线候选，不发布或声明签名。
+7. 对 Dock 冷启动读值、应用高亮和屏幕实际位置分别取证。能在两个授权仓修复的部分在本轮处理。若需重编第三仓产品，记录证据，保留未结项。
+
 ### 规范增量
 
-仅限可复现的 QEMU 实验，现有发行协议、用户登录契约均不变，无 SD 增量。按实测更新设计 06、K-03B 状态和会话债务，不改旧规范索引。
+SD-01 · `auto-os-distro/README.md` 的 StarryOS 目标和 `auto-os-distro/scripts/starryos-session.py`。原先没有独立交付入口，新增受摘要约束的离线包、校验及私有安装目标。对应 AC-05。现有 D06 发行协议、用户登录契约均不变。按实测更新设计 06、K-03B 状态和会话债务，不改旧规范索引。
 
 ## 6. 测试设计
 
@@ -67,7 +72,7 @@ Windows、WSL Ubuntu-22.04、QEMU/KVM q35、x86_64 UEFI、VirtIO GPU、Alpine Op
 | V-03 | QMP 点击真实 Shell 入口，Launcher 再开 Notes 和 Explorer。验证启动链、标题、图标和初始视口，核对两种窗口的聚焦、切换、移动、调整大小、最小化、恢复、最大化与关闭。 |
 | V-04 | 在 Notes 键入本轮唯一标题和正文并保存，切至 Explorer 筛选。通过 AutoTerm 运行真实 PTY 命令并核对输出。通过设置服务保存非默认值并验证回读。 |
 | V-05 | 逐窗退出并核对残留，sync 后关机。以同盘新进程冷启动，确认用户、Notes 可见内容、设置值和文件属主，保留启动及退出日志。 |
-| V-06 | 从清单在空目标重建可交付会话，核对 Shell 与 RQHost 自带入口并重复 V-02～05，拒绝未登记补件。 |
+| V-06 | 从清单在空目标重建可交付会话，核对 Shell 与 RQHost 自带入口并重复 V-02～05，拒绝未登记补件。从干净源制包两次核对同一摘要，安装只给冻结候选、K-01 主机工具和空目标。记录完整耗时和原件不变。 |
 
 单个新增自动化用例含准备、子进程和清理至多 10 秒。构建和制盘单列，手动来宾会话按完整经过时间记录，不以拆分规避限时。复用 [K-03A 制备测试](../../experiments/starryos/session/test_prepare.py)，测试体不构建。统一验收与其制备前检查整机占用。
 
@@ -93,6 +98,8 @@ Windows、WSL Ubuntu-22.04、QEMU/KVM q35、x86_64 UEFI、VirtIO GPU、Alpine Op
 
 ## 9. 复审记录
 
+- 2026-12-28 · `stage: new` · PLAN-147 r2 · **5/9** · `outcome: pass` · `next: work T-06`。用户在本轮明确授权扩到 auto-os-distro、新增独立 StarryOS 目标。保留 r1 既有验收，新增 SD-01、V-06 重建约束和跨仓职责。原 T-01～05 证据仅属原实验轮，T-06 仍须在新装配完整复验。继续本地实施，未授权合入推送。
+
 - 2026-12-28 · `stage: work` · **PLAN-147 r1（原 145）· 5/9** · `outcome: blocked` · `next: T-06`。远端 `360b1ed` 已含前序交付回执 `8def036` 与两个 ACS 归档。脚本重新取号 147，保留 ACS 两套原件。当前共享计划基面 `943a55785396c03a9830a9bc462d52ab3d1d8801`，§1～8 除进度勾选外与原批准方案相同。当前实施树 `D:/autostack/.wt/os-147/auto-os`，分支 `plan-147-dev`，提交 `99df6f16eab54c45cefe8429d50d70ddc52ea82b`。后续以此为准。报告为该分支的 `docs/reports/plan-147.md`，债务锚点 `starryos-usability-147`。下方保留原实验回执。
 - 变基和移动前后双重守卫通过。19 个实施文件对齐，所有非文档文件逐字节一致，56 个本地链接和 11 个锚点通过。Windows 留底 r4/r5 用新路径复核 0.224 秒。登记 `os-147` 仍使用原目录 `D:/autostack/plan-artifacts/plan-145`、WSL `~/os145`。原提交、制备输入及日志均保留。未提交工作 145 份再次逐项核验，未暂存或推送。
 
@@ -111,4 +118,4 @@ Windows、WSL Ubuntu-22.04、QEMU/KVM q35、x86_64 UEFI、VirtIO GPU、Alpine Op
 
 ## 10. 待澄清事项
 
-当前无阻塞。若正式交付需要修改来源仓或另立发行基线，在对应步骤列明最小改面和已有证据。
+本轮已确认新增独立装配目标，保留原有发行包。正式发布及改动其他产品来源仓另议。
