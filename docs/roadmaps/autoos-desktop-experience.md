@@ -15,7 +15,7 @@
 | [UX-03](#ux-03) | [PLAN-119](../plans/archive/119-desktop-ux-03-widgets-island.md) · 可交互小组件、活动岛与共享业务状态（r2 · Linux 已完成，Windows 移交 124） | 118 | 已完成归档（[报告](../reports/plan-119.md) · [复审](../reviews/plan-119-review.md)） | 编译 mini 与四个应用状态回执 |
 | [UX-04](#ux-04) | [PLAN-120](../plans/archive/120-desktop-ux-04-workspaces-motion.md) · 虚拟桌面、窗口管理与切换动效（r2 · Linux 已完成，Windows 移交 124） | 117、118 | 已完成归档（[报告](../reports/plan-120.md) · [复审](../reviews/plan-120-review.md)） | 实际多窗、合成测点、Launcher |
 | [UX-05](#ux-05) | [PLAN-121](../plans/archive/121-desktop-ux-05-notifications-acs.md) · 通知中心与 ACS 任务、通知及提醒接入（r2 · Linux 已完成，Windows 移交 124） | 117、119、120 | 已完成归档（[报告](../reports/plan-121.md) · [复审](../reviews/plan-121-review.md)） | ACS-07 摘要与提醒宿主接线、上游调度方按 §10 挂待 |
-| [UX-06](#ux-06) | [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md) · 系统托盘、设备控制与 Aunix 独立会话（r2 · Linux/Aunix 先行） | 117、120、121 | 117 后做 Linux 托盘和 COSMIC，120、121 后验自有会话（Windows 移交 124） | 设计 04 分站交件、可信登录与退回 COSMIC |
+| [UX-06](#ux-06) | [PLAN-122](../plans/archive/122-desktop-ux-06-tray-aunix-session.md) · 系统托盘、设备控制与 Aunix 独立会话（r2 · Linux 已完成归档，Windows 移交 124） | 117、120、121 | 已完成归档（[报告](../reports/plan-122.md) · [复审](../reviews/plan-122-review.md)）；独立会话 Stage 2–4 保持 `PendingHardwareOrDistro` | 设计 04 分站交件、可信登录与退回 COSMIC |
 | [UX-07](#ux-07) | [PLAN-123](../plans/123-desktop-ux-07-auto-customization.md) · Auto 桌面变体、隔离预览与安全回滚（r2 · Linux 先行） | 118、119、120、121、122 | 118～122 接口稳定后试内置变体（Windows 移交 124） | 受限编译、进程隔离、可信恢复 |
 | [UX-08](#ux-08) | [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md) · 跨平台体验、性能、稳定性、无障碍与 Windows 总验收（r2） | 117、118、119、120、121、122、123 | 117 后可备样；七案 Linux/Aunix 通过后统一执行 117～123 Windows x64 补验与总联验 | 同版制品、Windows x64 实体环境、Aunix 设备与用户试用 |
 
@@ -117,7 +117,7 @@ AutoOS 负责 [Shell 源码](../../shell) 与真实场景。AutoUI 负责 [宿�
 
 <a id="ux-06"></a>
 
-### UX-06 · [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md) · 托盘与 Aunix 系统会话
+### UX-06 · [PLAN-122](../plans/archive/122-desktop-ux-06-tray-aunix-session.md) · 托盘与 Aunix 系统会话（Linux 已完成归档 · Windows 移交 PLAN-124）
 
 接 UX-01 的面板路由。AutoOS 负责快捷入口，auto-os-config 负责完整设置，AutoUI 与 AutoInput 负责平台输入，auto-os-distro 负责会话和恢复。
 

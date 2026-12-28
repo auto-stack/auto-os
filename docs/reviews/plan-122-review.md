@@ -1,6 +1,6 @@
 # PLAN-122 (UX-06) r2 · Linux 独立正式复审（第 1 次）
 
-2026-12-28 · 第 1 次 · `review_scope: final` · `verdict: needs_fix` · [计划](../plans/122-desktop-ux-06-tray-aunix-session.md) · [实施报告](../reports/plan-122.md)
+2026-12-28 · 第 1 次 · `review_scope: final` · `verdict: needs_fix` · [计划](../plans/archive/122-desktop-ux-06-tray-aunix-session.md) · [实施报告](../reports/plan-122.md)
 
 **结论：`needs_fix`（退回 `executing` 返修，不放行合并）。** 本轮独立复审在冻结基线与已签录 debug 制品上完整复跑了全部 Rust 单测（`test_shell_pack_lib_freshness` 1/1、`shell-pack` 18/18、`desktop_tray` 3/3、`shell_projection` 9/9、`desktop_host` 42/42）、Python 套件（`test_desktop_ux_06.py` 6/6 与回归 `05` 5/5、`04` 5/5、`03` 6/6、`02` 7/7、`01` 11/11）、本机真实只读探针 `ui-desktop --ux06-op probe_host_env`，以及独立私有显示 `Xvfb :199`（1280×800×24）真窗 X11 输入重放与逐帧截图审计：
 
@@ -148,7 +148,7 @@
 
 # PLAN-122 (UX-06) r2 · 第二轮返修后的 Linux 独立正式复审（第 2 次 / Final Pass）
 
-2026-12-28 · 第 2 次 · `review_scope: final` · `verdict: pass` · [计划](../plans/122-desktop-ux-06-tray-aunix-session.md) · [实施报告](../reports/plan-122.md)
+2026-12-28 · 第 2 次 · `review_scope: final` · `verdict: pass` · [计划](../plans/archive/122-desktop-ux-06-tray-aunix-session.md) · [实施报告](../reports/plan-122.md)
 
 **结论：`pass`（`status: reviewed`，放行进入 T-07 `merge` 阶段）。** 本轮独立复审针对第 1 次复审登记的 `F-01`、`F-02`、`F-03` 完整审计了 R2 返修提交（`auto-ui@5d435023`、`auto-os@59c46f0`），在隔离 `CARGO_TARGET_DIR` 与最新 debug 制品上独立复跑了全部 6 组 Rust 单测、全部 6 组 Python 套件（`test_desktop_ux_06.py` + `05`～`01` 回归）、本机只读探针 `probe_host_env`，并在独立私有显示 `Xvfb :199` 上完整复放全部 R1 反例与逐帧截图审计，确认 **`F-01`～`F-03` 全部真实闭环、零回归、零夸大签收**。
 

@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-06
 plan_id: PLAN-122
-status: reviewed
+status: archived
 feature_name: desktop-ux-06-tray-aunix-session
 author: [Codex]
 created_at: 2026-12-26
@@ -10,10 +10,10 @@ plan_revision: 2
 lead_repo: auto-os
 depends_on: ["auto-os/PLAN-117", "auto-os/PLAN-120", "auto-os/PLAN-121"]
 supersedes_spec_components: []
-new_spec_components: []
+new_spec_components: [auto-os/shell/tray-controls, auto-os/release/aunix-desktop-session]
 touched_goals: []
 affects: [auto-os/shell, auto-os/release, auto-os/autoime]
-current_step: 6
+current_step: 7
 total_steps: 7
 ---
 
@@ -27,7 +27,7 @@ total_steps: 7
 
 **范围**　托盘固定与溢出、快捷控制和完整设置跳转，设备及隐私反馈，独立会话的桌面策略、系统服务装配、登录与恢复验收。
 
-**非目标**　不把 Windows 虚拟窗当系统 Shell，不在 COSMIC 客户端抢占 seat、通知或热键。不替代 [PLAN-080](080-windows-desktop-autoinput-direct.md)、重写输入引擎、设备服务、认证器或通用 RQ Replay。不开启默认换桌面、公开发行或新架构 ISO。
+**非目标**　不把 Windows 虚拟窗当系统 Shell，不在 COSMIC 客户端抢占 seat、通知或热键。不替代 [PLAN-080](../080-windows-desktop-autoinput-direct.md)、重写输入引擎、设备服务、认证器或通用 RQ Replay。不开启默认换桌面、公开发行或新架构 ISO。
 
 ## 2. 架构方案
 
@@ -35,17 +35,17 @@ AutoOS 按会话类型向 `shell/shell.at` 提供实际能力。每个动作依�
 
 ## 3. 技术栈
 
-Auto / AutoUI、现有 RQHost，Aunix COSMIC / Wayland、Fcitx 5、NetworkManager、PipeWire / WirePlumber。自有会话按[设计 04 §4](../design/04-rqhost-platform-and-compositor.md)分阶段验证 Wayland server、seat、DRM/KMS 与输出，后端选型以嵌套探针为准。按 r2 约定，本案先在 Linux 宿主内共享窗、Aunix COSMIC 与自有会话验收；Windows x64 宿主托盘与 Windows 系统输入验收统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。
+Auto / AutoUI、现有 RQHost，Aunix COSMIC / Wayland、Fcitx 5、NetworkManager、PipeWire / WirePlumber。自有会话按[设计 04 §4](../../design/04-rqhost-platform-and-compositor.md)分阶段验证 Wayland server、seat、DRM/KMS 与输出，后端选型以嵌套探针为准。按 r2 约定，本案先在 Linux 宿主内共享窗、Aunix COSMIC 与自有会话验收；Windows x64 宿主托盘与 Windows 系统输入验收统一移交 [PLAN-124](../124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。
 
 ## 4. 需求分析与背景调查
 
-立项依据为 auto-os `4862b01` 的[设计 13 §3、7、8、10](../design/13-desktop-experience.md)、[UX-06 路线](../roadmaps/autoos-desktop-experience.md#ux-06)和[交互原型](../design/prototypes/desktop/index.html)。HTML 仅供评审。用户本轮授权在 auto-os 主检出登记、校验并推送计划与路线，未授权启动实施或变更外仓。
+立项依据为 auto-os `4862b01` 的[设计 13 §3、7、8、10](../../design/13-desktop-experience.md)、[UX-06 路线](../../roadmaps/autoos-desktop-experience.md#ux-06)和[交互原型](../../design/prototypes/desktop/index.html)。HTML 仅供评审。用户本轮授权在 auto-os 主检出登记、校验并推送计划与路线，未授权启动实施或变更外仓。
 
-- `shell/shell.at` 有托盘预留与时钟，`desktop_host.rs::pump_shell` 的 Shutdown 退出宿主，不能直接等同系统关机。[OS-102](archive/102-m35-aunix-wayland-acceptance.md)、[OS-109](../reports/plan-109.md)、[OS-112](../reports/plan-112.md) 可借用安装、回退和 RQ 证据方法，未证明已经拥有系统 seat。
+- `shell/shell.at` 有托盘预留与时钟，`desktop_host.rs::pump_shell` 的 Shutdown 退出宿主，不能直接等同系统关机。[OS-102](102-m35-aunix-wayland-acceptance.md)、[OS-109](../../reports/plan-109.md)、[OS-112](../../reports/plan-112.md) 可借用安装、回退和 RQ 证据方法，未证明已经拥有系统 seat。
 - `auto-os-distro@936e5b7` 的 `modules/desktop-cosmic.nix` 启用 COSMIC greeter、NetworkManager 和音频服务，`modules/input-method.nix` 列 `keyboard-us`（默认）、`pinyin`，Orca 需按用户设置实启。[AutoInput PLAN-022](https://github.com/auto-stack/auto-input/blob/main/docs/specs/autoime/linux-fcitx5-cosmic.md)验证独立插件组合，不能推定每张镜像有插件。Windows 直连已取号且仍 drafting。
 - 具备 UX-01 路由即可启动 A。B 复用现有发行设施。C 接 UX-04 的窗口与输入、UX-05 的通知，逐站核合成器、系统服务和发行交件。A/B 不等 C 的底层实现。
 
-**交付前置**　[PLAN-117](archive/117-desktop-ux-01-window-regression.md)、[PLAN-120](archive/120-desktop-ux-04-workspaces-motion.md)、[PLAN-121](archive/121-desktop-ux-05-notifications-acs.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
+**交付前置**　[PLAN-117](117-desktop-ux-01-window-regression.md)、[PLAN-120](120-desktop-ux-04-workspaces-motion.md)、[PLAN-121](121-desktop-ux-05-notifications-acs.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
 
 ## 5. 详细设计
 
@@ -60,11 +60,11 @@ Auto / AutoUI、现有 RQHost，Aunix COSMIC / Wayland、Fcitx 5、NetworkManage
 - SD-01 · 拟新增 `docs/specs/shell/tray-controls.md`，由托盘预留位扩展到按会话授权的输入、设备与失败回读。AC-01～AC-03。
 - SD-02 · 拟新增 `docs/specs/release/aunix-desktop-session.md`，从 COSMIC 客户端证据扩到自有会话进入条件、可信面和恢复。AC-04、AC-05。不修改已签 M3/M3.5 结果。
 
-**文档交接**　交付后按实测更新[本项路线](../roadmaps/autoos-desktop-experience.md#ux-06)的状态、版本、限制及报告链接。行为调整另核设计 13，复审时据实填写规范字段。
+**文档交接**　交付后按实测更新[本项路线](../../roadmaps/autoos-desktop-experience.md#ux-06)的状态、版本、限制及报告链接。行为调整另核设计 13，复审时据实填写规范字段。
 
 ## 6. 测试设计
 
-以下均待执行。按 r2 约定，本案聚焦 Linux 宿主内共享窗、Aunix COSMIC 与 Aunix 自有会话验收；Windows x64 宿主内入口与 Windows 系统输入验收（`pwsh -File scripts/desktop.ps1 -Track iced`）统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。work 保留候选摘要、隔离数据、操作、原始结果与首败重放，review 独立复验。按[共同验证要求](../roadmaps/autoos-desktop-experience.md#ux-checks)体检组合、分列宿主和引擎，未跑项不得判通过。
+以下均待执行。按 r2 约定，本案聚焦 Linux 宿主内共享窗、Aunix COSMIC 与 Aunix 自有会话验收；Windows x64 宿主内入口与 Windows 系统输入验收（`pwsh -File scripts/desktop.ps1 -Track iced`）统一移交 [PLAN-124](../124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。work 保留候选摘要、隔离数据、操作、原始结果与首败重放，review 独立复验。按[共同验证要求](../../roadmaps/autoos-desktop-experience.md#ux-checks)体检组合、分列宿主和引擎，未跑项不得判通过。
 
 A 用 `AUTO_DESKTOP_SHARED_WINDOWS=1 AUTO_DESKTOP_RQHOST=0 bash scripts/desktop.sh iced --candidate-dir <已核目录>`（隔离 HOME/XDG 数据根与私有 X11 显示）。B/C 记录 `loginctl show-session "$XDG_SESSION_ID" -p Type -p Desktop -p Seat`、`fcitx5-remote -n`、`nmcli device status`、`wpctl status` 与真实操作对照。工具未装用服务端等价观测。T-01 新增 `python3 -B scripts/tests/test_desktop_ux_06.py -v` 核状态转换。高风险测试只在获准的隔离机和有恢复入口的候选上执行。
 
@@ -92,17 +92,18 @@ A 用 `AUTO_DESKTOP_SHARED_WINDOWS=1 AUTO_DESKTOP_RQHOST=0 bash scripts/desktop.
 - [x] T-04 接 T-02、T-03、UX-04、UX-05 和合成器分站交件，在 `session_policy.rs` 逐站装配 C，验 V-04 / AC-04。
 - [x] T-05 接 T-04 与发行登录回退交件，按 `docs/specs/release/m35-desktop-adoption.md` 的候选隔离原则复验 V-01～V-05，拟写 `docs/reports/plan-122.md`，核 AC-01～AC-05。
 - [x] T-06 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
-- [ ] T-07 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
+- [x] T-07 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
 
 ## 9. 复审记录
 
 - 2026-12-26 · `stage: new` · `PLAN-122` · `plan_revision: 1` · `outcome: pass` · `next: work`（待用户启动，前置按 §4、§8 核验）。仅完成立项自检，执行进度 0/7，无产品验收或独立复审结论。
-- 2026-12-27 · `stage: new` · `PLAN-122` · `plan_revision: 2` · 按用户指示调整平台分工：本案先在 Linux 宿主内共享窗、Aunix COSMIC 与自有会话完成验收，Windows x64 宿主托盘与系统输入验收统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。执行进度 0/7。
+- 2026-12-27 · `stage: new` · `PLAN-122` · `plan_revision: 2` · 按用户指示调整平台分工：本案先在 Linux 宿主内共享窗、Aunix COSMIC 与自有会话完成验收，Windows x64 宿主托盘与系统输入验收统一移交 [PLAN-124](../124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。执行进度 0/7。
 - 2026-12-28 · `stage: work` · `PLAN-122` · `plan_revision: 2` · T-01～T-05 实施与实机共享窗回放完成（`auto-os@plan-122-dev:446551a`，`auto-ui@os-122-dev:837e028f`）；等待独立复审（T-06）。
-- 2026-12-28 · `stage: review` · `review_scope: final` · `PLAN-122` · `plan_revision: 2` · `outcome: needs_fix` · `reviewed_commit`: `auto-os@plan-122-dev:446551a`, `auto-ui@os-122-dev:837e028f`（复审 doc-only 提交 `auto-os@plan-122-dev:1ff5aa1`）· 影响项 `F-01`（静音无视只读权属并伪造回执与 `wpctl` 背离）、`F-02`（无 Fcitx 5 只读态空切 `US -> 拼`）、`F-03`（隐私/锁屏未与 PLAN-121/119 双向同步、缺 `bluetooth` 权属项、时钟弹层键位/外点空白区/误高亮缺陷）；受影响 `AC-01`～`AC-03`、`AC-05` 与 `T-01`、`T-02`、`T-03`、`T-05` 重开（保留 `T-04`，进度 1/7）；`next: work`。详见证件 [plan-122-review.md](../reviews/plan-122-review.md)。
+- 2026-12-28 · `stage: review` · `review_scope: final` · `PLAN-122` · `plan_revision: 2` · `outcome: needs_fix` · `reviewed_commit`: `auto-os@plan-122-dev:446551a`, `auto-ui@os-122-dev:837e028f`（复审 doc-only 提交 `auto-os@plan-122-dev:1ff5aa1`）· 影响项 `F-01`（静音无视只读权属并伪造回执与 `wpctl` 背离）、`F-02`（无 Fcitx 5 只读态空切 `US -> 拼`）、`F-03`（隐私/锁屏未与 PLAN-121/119 双向同步、缺 `bluetooth` 权属项、时钟弹层键位/外点空白区/误高亮缺陷）；受影响 `AC-01`～`AC-03`、`AC-05` 与 `T-01`、`T-02`、`T-03`、`T-05` 重开（保留 `T-04`，进度 1/7）；`next: work`。详见证件 [plan-122-review.md](../../reviews/plan-122-review.md)。
 - 2026-12-28 · `stage: work` · `PLAN-122` · `plan_revision: 2` · 第 2 轮返修完成（修复 `F-01` 音频权属门禁与真实 `wpctl` 回读、`F-02` 输入源只读门禁与 `fcitx5-remote` 回读、`F-03` 蓝牙权属/三面隐私与锁屏双向同步/底对齐热区与时钟高亮；`auto-os@plan-122-dev:59c46f0`，`auto-ui@os-122-dev:5d435023`），等待第 2 次独立复审（T-06）。
-- 2026-12-28 · `stage: review` · `review_scope: final` · `review_round: 2` · `PLAN-122` · `plan_revision: 2` · `outcome: pass` · `reviewed_commit`: `auto-os@plan-122-dev:59c46f0`, `auto-ui@os-122-dev:5d435023`（复审 doc-only 提交 `auto-os@plan-122-dev:c0e9a8f`）· 独立复跑全部 Rust/Python 套件与 `Xvfb :199` 真窗反例截图审计确认 `F-01`～`F-03` 全部闭环，批准 `SD-01`（`tray-controls.md`）、`SD-02`（`aunix-desktop-session.md`）与 `docs/reports/plan-122.md`，保持 Windows x64 移交 `PLAN-124`、`DEBTS.md#ace-desktop-interactions` `open` 及 Stage 2～4 `PendingHardwareOrDistro` 边界；进度 6/7，`next: merge`。详见证件 [plan-122-review.md](../reviews/plan-122-review.md)。
+- 2026-12-28 · `stage: review` · `review_scope: final` · `review_round: 2` · `PLAN-122` · `plan_revision: 2` · `outcome: pass` · `reviewed_commit`: `auto-os@plan-122-dev:59c46f0`, `auto-ui@os-122-dev:5d435023`（复审 doc-only 提交 `auto-os@plan-122-dev:c0e9a8f`）· 独立复跑全部 Rust/Python 套件与 `Xvfb :199` 真窗反例截图审计确认 `F-01`～`F-03` 全部闭环，批准 `SD-01`（`tray-controls.md`）、`SD-02`（`aunix-desktop-session.md`）与 `docs/reports/plan-122.md`，保持 Windows x64 移交 `PLAN-124`、`DEBTS.md#ace-desktop-interactions` `open` 及 Stage 2～4 `PendingHardwareOrDistro` 边界；进度 6/7，`next: merge`。详见证件 [plan-122-review.md](../../reviews/plan-122-review.md)。
 
 ## 10. 待澄清事项
 
 平台负责人在 T-04 前列出设计 04 各站可复建的实际版本和缺口。试用后由用户裁定权限提示密度。是否将自有会话改成发行默认另由用户和发行负责人裁定，本案始终保留 COSMIC 可选。
+- 2026-12-28 · `stage: merge` · `PLAN-122` · `plan_revision: 2` · 已合入 `auto-ui@master:5d435023` 与 `auto-os@main`，完成归档（7/7）；Windows x64 验收移交 PLAN-124，Aunix 独立会话 Stage 2–4 与已安装 x64 ISO 全天流程保持 `PendingHardwareOrDistro`，`DEBTS.md#ace-desktop-interactions` 保持 `open`。
