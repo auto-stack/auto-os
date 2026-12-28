@@ -47,6 +47,7 @@ pub const COMPAT_COMM_SPECS: &[&str] = &[
 #[serde(rename_all = "snake_case")]
 pub enum CrossRepoMigrationStatus {
     UnifiedPreRelease,
+    ProductRepoMigrated,
     AutoOsBridgeReadyProductRepoPending,
 }
 
@@ -91,6 +92,7 @@ pub struct RepoBrickAuditReport {
     pub compat_comm_specs_missing: Vec<String>,
     pub wire_protocol_compat_refs: usize,
     pub forbidden_brick_v1_violations: Vec<ForbiddenProtocolViolation>,
+    pub migrated_product_repos: Vec<String>,
     pub pending_external_product_repos: Vec<String>,
 }
 
@@ -154,7 +156,7 @@ pub fn canonical_brick_catalog() -> Vec<BrickDescriptor> {
             consumers: vec!["018-book-reader".to_string()],
             wire_protocol: "notes.fpack/1".to_string(),
             preserved_behavior: "Edit, save, and read back by book without duplicate excerpts".to_string(),
-            cross_repo_status: CrossRepoMigrationStatus::AutoOsBridgeReadyProductRepoPending,
+            cross_repo_status: CrossRepoMigrationStatus::ProductRepoMigrated,
         },
         BrickDescriptor {
             brick_package: "download-brick".to_string(),
@@ -471,6 +473,12 @@ pub fn audit_autoos_repo(repo_root: &Path) -> Result<RepoBrickAuditReport, Brick
         scan_dir_for_protocols(&abs, sub, &mut wire_refs, &mut violations)?;
     }
 
+    let migrated_repos: Vec<String> = catalog
+        .iter()
+        .filter(|b| b.cross_repo_status == CrossRepoMigrationStatus::ProductRepoMigrated)
+        .map(|b| b.provider_repo.clone())
+        .collect();
+
     let pending_external: Vec<String> = catalog
         .iter()
         .filter(|b| b.cross_repo_status == CrossRepoMigrationStatus::AutoOsBridgeReadyProductRepoPending)
@@ -495,6 +503,7 @@ pub fn audit_autoos_repo(repo_root: &Path) -> Result<RepoBrickAuditReport, Brick
         compat_comm_specs_missing: specs_missing,
         wire_protocol_compat_refs: wire_refs,
         forbidden_brick_v1_violations: violations,
+        migrated_product_repos: migrated_repos,
         pending_external_product_repos: pending_external,
     })
 }
@@ -653,6 +662,10 @@ mod tests {
             assert_eq!(r_new.brick.wire_protocol, proto);
         }
 
+        // Notes Brick migrated (Pilot Group 1: auto-notes -> auto-reader)
+        let r_notes = resolve_brick_name("notes-brick").unwrap();
+        assert_eq!(r_notes.brick.cross_repo_status, CrossRepoMigrationStatus::ProductRepoMigrated);
+
         // Sticker Brick unified pre-release (no legacy alias)
         let r_stk = resolve_brick_name("sticker-brick").unwrap();
         assert!(r_stk.brick.legacy_package.is_none());
@@ -701,6 +714,8 @@ mod tests {
         assert!(ok_rep.ok);
         assert_eq!(ok_rep.legacy_scripts_preserved.len(), 6);
         assert_eq!(ok_rep.forbidden_brick_v1_violations.len(), 0);
+        assert_eq!(ok_rep.migrated_product_repos, vec!["auto-notes".to_string()]);
+        assert_eq!(ok_rep.pending_external_product_repos.len(), 4);
 
         // Inject forbidden `.brick/1` & `.brick/2` in scripts AND root apps.manifest -> audit fails closed!
         let bad_file = tmp.join("scripts/bad_proto.py");

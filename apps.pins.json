@@ -126,7 +126,7 @@
       "path": "apps/auto-notes",
       "repo": "apps/auto-notes",
       "url": "https://github.com/auto-stack/auto-notes.git",
-      "commit": "4e3d47e302b674379be4f42e65fd67621f7ecc0d"
+      "commit": "88289d9de60330100c18ed7eeae3c394b91caa71"
     },
     {
       "name": "auto-os-config",
@@ -158,7 +158,7 @@
       "path": "apps/auto-reader",
       "repo": "apps/auto-reader",
       "url": "https://github.com/auto-stack/auto-reader.git",
-      "commit": "7025a784e7cc379ad6ccc95713b1585af5055e77"
+      "commit": "1618841e5d9453bf0e8e10d3f7ddee65c3142224"
     },
     {
       "name": "auto-scape",
