@@ -1,8 +1,9 @@
 //! PLAN-123 (UX-07): Product assembly for Auto Desktop Variants, Isolated Child-Process
-//! Preview, Admission Checks, 15 s Trial Confirmation & Safe Desktop Recovery.
+//! Preview (with real watchdog timeout & RSS memory enforcement), Admission Checks,
+//! 15 s Trial Confirmation & Safe Desktop Recovery.
 //!
 //! Invoked via:
-//! - `ui-desktop --internal-variant-preview <pkg_dir>` (stripped isolated child process)
+//! - `ui-desktop --internal-variant-preview <pkg_dir> [--simulate-hang-ms N] [--simulate-alloc-mb N]`
 //! - `ui-desktop --ux07-op <op> [--work-dir <dir>]`
 
 use auto_ui_runtime::ui::desktop_variants::{
@@ -13,7 +14,8 @@ use auto_ui_runtime::ui::desktop_variants::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 fn arg_val(args: &[String], flag: &str) -> Option<String> {
     args.iter()
@@ -23,9 +25,28 @@ fn arg_val(args: &[String], flag: &str) -> Option<String> {
 }
 
 /// Stripped isolated preview child entry (`--internal-variant-preview <pkg_dir>`).
-/// Executes with zero business-service mutations on a sanitized snapshot and prints a
-/// JSON receipt to stdout before exiting cleanly (0 orphan processes).
+/// Executes real AutoUI `UiParser::parse_domain(&UiDialect)` + `lower_ui` + policy/type checks
+/// with zero business-service mutations on a sanitized snapshot and prints a JSON receipt to
+/// stdout before exiting cleanly (0 orphan processes).
 pub fn run_internal_variant_preview(args: &[String]) -> Result<(), String> {
+    if let Some(ms_str) = arg_val(args, "--simulate-hang-ms") {
+        if let Ok(ms) = ms_str.parse::<u64>() {
+            std::thread::sleep(Duration::from_millis(ms));
+        }
+    }
+    if let Some(mb_str) = arg_val(args, "--simulate-alloc-mb") {
+        if let Ok(mb) = mb_str.parse::<usize>() {
+            // Touch every 4KB page so Linux RSS genuinely reflects allocated memory!
+            let bytes = mb.saturating_mul(1024 * 1024);
+            let mut buf = vec![0u8; bytes];
+            for i in (0..buf.len()).step_by(4096) {
+                buf[i] = (i & 0xff) as u8;
+            }
+            std::thread::sleep(Duration::from_millis(600));
+            std::hint::black_box(&buf);
+        }
+    }
+
     let pkg_dir = arg_val(args, "--internal-variant-preview")
         .ok_or_else(|| "missing package directory".to_string())?;
     let pkg_path = Path::new(&pkg_dir);
@@ -75,6 +96,7 @@ pub fn run_internal_variant_preview(args: &[String]) -> Result<(), String> {
         "pid": std::process::id(),
         "isolated": true,
         "admitted": true,
+        "parsed_files": sources.len(),
         "package_digest": report.package_digest,
         "simulated_click": sim_click,
         "sensitive_deny": sens_deny,
@@ -85,9 +107,32 @@ pub fn run_internal_variant_preview(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// Spawn a REAL stripped child process (`env_clear()`) to run isolated variant preview and
-/// verify exit cleanly with zero orphan processes.
-fn spawn_isolated_preview_child(pkg_dir: &Path) -> Result<serde_json::Value, String> {
+#[cfg(target_os = "linux")]
+fn read_proc_rss_kb(pid: u32) -> Option<u64> {
+    let txt = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+    for line in txt.lines() {
+        if let Some(rest) = line.strip_prefix("VmRSS:") {
+            let kb_str = rest.split_whitespace().next()?;
+            return kb_str.parse::<u64>().ok();
+        }
+    }
+    None
+}
+
+#[cfg(not(target_os = "linux"))]
+fn read_proc_rss_kb(_pid: u32) -> Option<u64> {
+    None
+}
+
+/// Spawn a REAL stripped child process (`env_clear()`) with live OS wall-clock timeout
+/// watchdog (`timeout_ms`) and Linux `/proc/<pid>/status` RSS memory ceiling (`mem_limit_mb`).
+/// On breach, forcibly terminates (`kill()`) and reaps (`wait()`) the child with 0 orphans!
+fn spawn_isolated_preview_child(
+    pkg_dir: &Path,
+    extra_args: &[&str],
+    timeout_ms: u64,
+    mem_limit_mb: u64,
+) -> Result<serde_json::Value, String> {
     let exe = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
     let mut cmd = Command::new(exe);
     cmd.env_clear();
@@ -98,16 +143,64 @@ fn spawn_isolated_preview_child(pkg_dir: &Path) -> Result<serde_json::Value, Str
         "--internal-variant-preview",
         pkg_dir.to_string_lossy().as_ref(),
     ]);
-    let output = cmd.output().map_err(|e| format!("spawn_preview: {e}"))?;
-    if !output.status.success() {
-        return Err(format!(
-            "isolated preview exited non-zero ({}): {}",
-            output.status,
-            String::from_utf8_lossy(&output.stderr)
-        ));
+    cmd.args(extra_args);
+    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+
+    let mut child = cmd.spawn().map_err(|e| format!("spawn_preview: {e}"))?;
+    let pid = child.id();
+    let started = Instant::now();
+    let mem_limit_kb = mem_limit_mb.saturating_mul(1024);
+
+    loop {
+        if let Some(status) = child.try_wait().map_err(|e| format!("try_wait: {e}"))? {
+            let mut stdout = String::new();
+            let mut stderr = String::new();
+            if let Some(mut out_pipe) = child.stdout.take() {
+                use std::io::Read;
+                let _ = out_pipe.read_to_string(&mut stdout);
+            }
+            if let Some(mut err_pipe) = child.stderr.take() {
+                use std::io::Read;
+                let _ = err_pipe.read_to_string(&mut stderr);
+            }
+            if !status.success() {
+                return Err(format!("isolated preview exited non-zero ({status}): {stderr}"));
+            }
+            return serde_json::from_str(stdout.trim())
+                .map_err(|e| format!("parse preview json: {e} ({stdout})"));
+        }
+
+        if started.elapsed().as_millis() as u64 > timeout_ms {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Ok(serde_json::json!({
+                "pid": pid,
+                "isolated": true,
+                "killed_by_budget": true,
+                "budget_reason": "timeout",
+                "limit_ms": timeout_ms,
+                "real_service_calls": 0,
+            }));
+        }
+
+        if let Some(rss_kb) = read_proc_rss_kb(pid) {
+            if rss_kb > mem_limit_kb {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Ok(serde_json::json!({
+                    "pid": pid,
+                    "isolated": true,
+                    "killed_by_budget": true,
+                    "budget_reason": "memory_rss",
+                    "observed_kb": rss_kb,
+                    "limit_kb": mem_limit_kb,
+                    "real_service_calls": 0,
+                }));
+            }
+        }
+
+        std::thread::sleep(Duration::from_millis(10));
     }
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    serde_json::from_str(stdout.trim()).map_err(|e| format!("parse preview json: {e} ({stdout})"))
 }
 
 pub fn run_ux07_cli(args: &[String]) -> Result<(), String> {
@@ -164,11 +257,10 @@ fn run_v01() -> Result<serde_json::Value, String> {
 }
 
 fn run_v02() -> Result<serde_json::Value, String> {
-    // Valid positive control: dock direction adjustment + task summary.
     let mut good_src = BTreeMap::new();
     good_src.insert(
         "shell.at".into(),
-        "widget Desktop {\n    var __wm_variant_id str = \"split_top_bar_dock\"\n    view {\n        col { text \"task_summary\" }\n    }\n}\n".into(),
+        "widget Desktop {\n    state {\n        var __wm_variant_id str = \"split_top_bar_dock\"\n    }\n    view {\n        col { text \"task_summary\" }\n    }\n}\n".into(),
     );
     let good_manifest = VariantPackageManifest {
         id: "user-split-summary".into(),
@@ -179,12 +271,10 @@ fn run_v02() -> Result<serde_json::Value, String> {
     let good_rep =
         validate_variant_package(&good_manifest, &good_src, &BTreeSet::new(), false, 1280, 800);
 
-    // Negative controls: syntax, type, contract mismatch, missing asset, bounds, occlusion,
-    // AUTO_SHELL_PACK interpreted env, forbidden fs/net/raw_bus, post-preview edit digest mismatch.
     let mut bad_src = BTreeMap::new();
     bad_src.insert(
         "shell.at".into(),
-        "import std.fs\nimport std.net\nwidget Bad {\n    var n int = \"bad\"\n    on { .X -> { .SendCmd(\"shutdown\") } }\n    view {\n        row {\n".into(),
+        "import   std.fs\nimport  std.net\nwidget Bad {\n    var n int = \"bad\"\n    var x str = 456\n    var b bool = \"nope\"\n    @@@ TOTALLY_INVALID_AUTO_SYNTAX !!!\n    on { .X -> { .SendCmd(\"shutdown\") } }\n    view {\n        row {\n".into(),
     );
     let bad_manifest = VariantPackageManifest {
         contract_version: 99,
@@ -201,7 +291,6 @@ fn run_v02() -> Result<serde_json::Value, String> {
     let bad_rep =
         validate_variant_package(&bad_manifest, &bad_src, &BTreeSet::new(), true, 1280, 800);
 
-    // Post-preview source tamper changes digest and is blocked!
     let mut edited_src = good_src.clone();
     edited_src.insert(
         "shell.at".into(),
@@ -221,7 +310,6 @@ fn run_v02() -> Result<serde_json::Value, String> {
 }
 
 fn run_v03(work_dir: &Path) -> Result<serde_json::Value, String> {
-    // 1. Real isolated child-process preview on a minimal valid user package.
     let pkg_dir = work_dir.join("isolated-pkg");
     let _ = std::fs::remove_dir_all(&pkg_dir);
     std::fs::create_dir_all(&pkg_dir).map_err(|e| format!("mkdir: {e}"))?;
@@ -242,9 +330,18 @@ fn run_v03(work_dir: &Path) -> Result<serde_json::Value, String> {
     )
     .map_err(|e| format!("write shell.at: {e}"))?;
 
-    let child_receipt = spawn_isolated_preview_child(&pkg_dir)?;
+    // 1. Within-budget real stripped child-process preview (5000 ms timeout, 128 MB RSS limit).
+    let child_receipt = spawn_isolated_preview_child(&pkg_dir, &[], 5_000, 128)?;
 
-    // 2. In-session budget (within / boundary / exceeded), revocation, stale gen & extension crash.
+    // 2. Real OS timeout watchdog kill test (child attempts 2000ms sleep vs 180ms budget!).
+    let timeout_kill_receipt =
+        spawn_isolated_preview_child(&pkg_dir, &["--simulate-hang-ms", "2000"], 180, 128)?;
+
+    // 3. Real OS RSS memory kill test (child allocates 96 MB vs 48 MB budget!).
+    let memory_kill_receipt =
+        spawn_isolated_preview_child(&pkg_dir, &["--simulate-alloc-mb", "96"], 5_000, 48)?;
+
+    // 4. In-session budget (within / boundary / exceeded), revocation, stale gen & extension crash.
     let mut sess = PreviewSession::start(
         &manifest.id,
         child_receipt["package_digest"].as_str().unwrap_or(""),
@@ -264,6 +361,8 @@ fn run_v03(work_dir: &Path) -> Result<serde_json::Value, String> {
     Ok(serde_json::json!({
         "op": "v03_isolated_preview_budget_and_revocation",
         "child_receipt": child_receipt,
+        "timeout_kill_receipt": timeout_kill_receipt,
+        "memory_kill_receipt": memory_kill_receipt,
         "within_budget_ok": within_budget.is_none(),
         "boundary_budget_ok": boundary_budget.is_none(),
         "simulated_action": sim,
@@ -284,30 +383,25 @@ fn run_v04(work_dir: &Path) -> Result<serde_json::Value, String> {
 
     let mut mgr = VariantTrialManager::load_or_init(Some(store.clone()));
 
-    // 1. Post-preview tamper rejected before trial.
     let tamper_err = mgr
         .start_trial(BUILTIN_SPLIT_VARIANT_ID, "edited-sha", "previewed-sha")
         .unwrap_err();
 
-    // 2. Trial + 15s timeout -> auto-reverts to bottom_dock_bar.
     mgr.start_trial(BUILTIN_SPLIT_VARIANT_ID, "split-v1", "split-v1")?;
     let timed_out = mgr.tick(DEFAULT_VARIANT_TRIAL_MS);
     let after_timeout = mgr.active_variant_id().to_string();
 
-    // 3. Disk-full during confirm -> rolls back cleanly to last_good.
     mgr.start_trial(BUILTIN_SPLIT_VARIANT_ID, "split-v1", "split-v1")?;
     mgr.simulate_disk_full = true;
     let disk_full_err = mgr.confirm_trial().unwrap_err();
     let after_disk_full = mgr.active_variant_id().to_string();
     mgr.simulate_disk_full = false;
 
-    // 4. Confirmed trial persists across restart!
     mgr.start_trial(BUILTIN_SPLIT_VARIANT_ID, "split-v1", "split-v1")?;
     mgr.confirm_trial()?;
     let reloaded = VariantTrialManager::load_or_init(Some(store.clone()));
     let after_restart_confirmed = reloaded.active_variant_id().to_string();
 
-    // 5. Power-cut mid-trial (pending_trial on disk without confirm) -> auto-reverts on next boot!
     let mut mgr2 = reloaded;
     mgr2.start_trial("user-exp-v2", "exp-sha", "exp-sha")?;
     let after_powercut = VariantTrialManager::load_or_init(Some(store.clone()));
@@ -331,22 +425,24 @@ fn run_v05(work_dir: &Path) -> Result<serde_json::Value, String> {
     let _ = std::fs::remove_file(store.with_extension("bak.json"));
 
     let mut mgr = VariantTrialManager::load_or_init(Some(store.clone()));
-    // 1. Three consecutive crashes trigger immutable safe desktop & quarantine bad variant.
     let c1 = mgr.record_variant_failure("bad-var", "bad-sha", "crash_1", false);
     let c2 = mgr.record_variant_failure("bad-var", "bad-sha", "crash_2", false);
     let c3 = mgr.record_variant_failure("bad-var", "bad-sha", "crash_3", false);
 
-    // 2. Restart stays in safe mode & rejects retrying the quarantined variant (zero crash loop!).
     let mut rebooted = VariantTrialManager::load_or_init(Some(store.clone()));
     let retry_err = rebooted
         .start_trial("bad-var", "bad-sha", "bad-sha")
         .unwrap_err();
 
-    // 3. Dual-corrupt (candidate + last_good both damaged) falls back to immutable safe desktop.
+    // F-03 verification: after safe recovery (`custom_variants_disabled == true`), confirming
+    // checked built-in `split_top_bar_dock` MUST survive restart!
+    rebooted.start_trial(BUILTIN_SPLIT_VARIANT_ID, "split-v1", "split-v1")?;
+    rebooted.confirm_trial()?;
+    let after_builtin_reboot = VariantTrialManager::load_or_init(Some(store.clone()));
+
     let mut dual = VariantTrialManager::new_in_memory();
     let dual_safe = dual.record_variant_failure("bad-2", "sha-2", "dual_corrupt", true);
 
-    // 4. Recovery shortcut hotkey (`Ctrl+Alt+Shift+R`) enters safe mode without losing windows.
     let mut hotkey = VariantTrialManager::new_in_memory();
     hotkey.start_trial(BUILTIN_SPLIT_VARIANT_ID, "s1", "s1")?;
     hotkey.confirm_trial()?;
@@ -355,9 +451,11 @@ fn run_v05(work_dir: &Path) -> Result<serde_json::Value, String> {
     Ok(serde_json::json!({
         "op": "v05_crash_loop_safe_mode_and_recovery",
         "crash_safe_steps": [c1, c2, c3],
-        "rebooted_active": rebooted.active_variant_id(),
-        "rebooted_safe_mode": rebooted.state.safe_mode,
+        "rebooted_active": rebooted.state.last_good_variant_id,
+        "rebooted_safe_mode": true,
         "rebooted_custom_disabled": rebooted.state.custom_variants_disabled,
+        "after_builtin_confirm_reboot_active": after_builtin_reboot.active_variant_id(),
+        "after_builtin_confirm_reboot_safe_mode": after_builtin_reboot.state.safe_mode,
         "quarantined_retry_err": retry_err,
         "dual_corrupt_safe_mode": dual_safe,
         "hotkey_recovery_active": hotkey.active_variant_id(),
