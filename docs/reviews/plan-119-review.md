@@ -298,3 +298,58 @@
 - **规范增量状态**：`SD-01`（`docs/specs/shell/dashboard.md` `SD-01`～`SD-04` 原地修订）与 `SD-02`（`docs/specs/shell/activity-island.md`）内容本身已与 R2 实现对齐，待 `R2-01`/`R2-02` 修复并在 R3 通过后一并批准随 `T-06 merge` 发布（本轮暂保持未发布状态：`supersedes_spec_components: []`, `new_spec_components: []`, `touched_goals: []`）。
 - **共享计划状态更新（由协调者在 `auto-os` `main` 登记）**：维持/退回 `status: executing`，仅针对 `R2-01`、`R2-02` 在 `.wt/os-119/auto-ui` 做局部修复并重签候选二进制，登记本次 `stage: review` `verdict: needs_fix` 回执并指向本文件。
 - **第三轮聚焦复审范围（快速收口）**：R3 仅需核验 `R2-01`、`R2-02` 修复 diff、新增跨区键位与指针释放单测、`desktop_host` / `desktop_widgets` / `test_desktop_ux_03.py` / `test_desktop_ux_01.py` 及 `Xvfb` `Ctrl+Alt+N` → `Ctrl+Alt+Right` 切区实测，通过即可直接放行至 `T-06 merge`。
+
+
+---
+
+# PLAN-119 r2 · 第三轮返修后的 Linux 独立正式复审（第 3 次 / Final Pass）
+
+2026-12-28 · 第 3 次 · `review_scope: final` · `verdict: pass` · [计划](../plans/119-desktop-ux-03-widgets-island.md) · [实施报告](../reports/plan-119.md)
+
+**结论：`pass`（Spark Linux ARM64 r2 范围内正式通过，放行至 `T-06 merge` 收口）。** 第二轮引入的阻塞回归 `R2-01` 与高危状态泄漏 `R2-02`（以及两项伴随清理）已在 `auto-ui@04250f3a` / `auto-os@824ef03d` 中完整根修闭环：抽出 `island_shortcut_action()` 严格收窄纯 `Alt` 轮切与 `Alt+I` 守卫（绝不抢占 `Ctrl+Alt+ArrowLeft/Right` 与 `Ctrl+Alt+Shift+ArrowLeft/Right`），`PointerReleased` `widget:` 拖拽分支补齐 `self.ws.take_release(button)`，3 处 `dismiss_island()` 同步重算 `island.hovered`，`copy_active_island_to_grid_live()` 防止重复插入同 `object_id`；私有 `Xvfb :181` 独立真窗实测确认 `Ctrl+Alt+N` → `Ctrl+Alt+ArrowRight` 正常切至 `ws: 2` 且 `[ux-widget]` 输出 `visibility_sync`（`active_subs: 0`、音乐后台保活、`music_instances: 1`），`Ctrl+Alt+ArrowLeft` 回切 `ws: 1` 恢复 `active_subs: 4`，展开活动岛内精确重叠点 `(825, 68)` 零穿透且纯 `Alt+ArrowRight` 在展开态正常触发 `island_cycle`。全部 AC-01～AC-04 / V-01～V-04 与规范增量 `SD-01`、`SD-02` 均满足批准的 `plan_revision: 2` 契约。Windows x64 共享窗验收按 r2 约定继续移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)，本复审不以 Linux 结果签收 Windows。
+
+---
+
+## R3-A. 冻结基线与重签制品核验
+
+- **批准计划快照**：共享主检出 `auto-os` `main@49d689bad8b9c6561c9f5043d722472280c7f34e`（`plan_revision: 2`），只读核验未触碰主检出。
+- **实施专树与 `reviewed_commit`（冻结不变）**：
+  - `auto-os`（`plan-119-dev`）：`824ef03dcf729978d2eca58760696085b0fa24ce`（clean；本复审结论单独 doc-only 追加提交）
+  - `auto-ui`（`os-119-dev`）：`04250f3a76b82fa820a8d3da0ed20c48633ca78c`（clean）
+- **重签候选目录核验（`/home/zpm/autostack/plan-artifacts/plan-119/target/debug`）**：
+  - `ui-desktop` SHA-256：`5c81f578bde50ad17749d20e84f87ab10d5192b509db3e2abd5b518026d36c1d`（与 `ace-candidate.json` 及 `docs/reports/plan-119.md` 一致，PASS）
+  - `auto-ui-tool` SHA-256：`b485fdb7169fe93e16de98b5fd374e9c6fe77c13c0549e5839008b8c933bdd81`（与 `ace-candidate.json` 及报告一致，PASS）
+  - `auto` SHA-256：`5bee231a7b8ad2f01a42b4406e94c7fa263e4efcec432fc9b348461b45e3c9ea`（与 `ace-candidate.json` 及报告一致，PASS）
+- **仓规检查**：R3 差异无 `.autoos/specs.json` 写入；报告 P50/P95/Max（`0.005968 / 0.008528 / 0.048769 ms`）与 `ux03-ops-metrics.json` 逐字一致。
+
+---
+
+## R3-B. `R2-01`、`R2-02` 闭环验证与聚焦复测结果
+
+| 发现 / 清理项 | 修复锚点 | 复验结果 |
+|---|---|---|
+| `R2-01` | `desktop_host.rs` `island_shortcut_action()`（纯 `Alt` 且仅 `(expanded \|\| keyboard_active) && !items.is_empty()` 消费 `Alt+←/→`；`Alt+I` 排除 `Ctrl`/`Logo`）+ 单测 `r2_island_shortcuts_do_not_hijack_workspace_keys_and_widget_drag_clears_release` | **CLOSED**：单测全绿；`Xvfb :181` 实测展开态纯 `Alt+ArrowRight` 触发 `island_cycle`，`Ctrl+Alt+N` → `Ctrl+Alt+ArrowRight` 切至 `ws: 2` 且 `visibility_sync` 实录 `active_subs: 0, music_playing: true, music_instances: 1`，`Ctrl+Alt+ArrowLeft` 回切 `ws: 1` 恢复 `active_subs: 4` |
+| `R2-02` | `desktop_host.rs:1139` `PointerReleased` `widget:` 拖拽分支补 `self.ws.take_release(button);` + 单测配对断言 | **CLOSED**：松手即时清零 `pending_releases` |
+| 伴随清理 | `desktop_host.rs:796,923,1001` 3 处 `dismiss_island()` 后重算 `island.hovered`；`desktop_widgets_host.rs:396-409` `copy_active_island_to_grid_live()` 同 `object_id` 原地更新不重复 push | **CLOSED**：diff 逐行确认 |
+
+### R3-B.1 本轮实际运行测试与耗时（全部新增用例 ≤ 10.000 s）
+
+| 测试模块 / 用例 | 结果与计数 | 实测墙钟耗时 | 备注 / 复用未受影响证据 |
+|---|---|---|---|
+| `auto-ui-runtime --features linux-x11 --lib desktop_host` | 36 passed, 0 failed, 1164 filtered | 0.81 s（测试体 0.48 s） | 含新增 `r2_island_shortcuts_do_not_hijack_workspace_keys_and_widget_drag_clears_release`（0.41 s wall / 0.05 s test，≤10 s PASS） |
+| `auto-ui-runtime --features linux-x11 --lib desktop_widgets` | 5 passed, 0 failed, 1195 filtered | 0.36 s（测试体 0.02 s） | PASS |
+| `scripts/tests/test_desktop_ux_03.py`（`UI_DESKTOP_BIN`） | 6 passed, 0 failed | 0.17 s（测试体 0.144 s） | 零隐式编译，全用例 ≤10 s PASS |
+| `scripts/tests/test_desktop_ux_01.py`（回归保护） | 11 passed, 0 failed | 0.25 s（测试体 0.207 s） | PASS |
+| 私有 `Xvfb :181` 独立真窗重放（精确重叠 `(825, 68)` + 展开态 `Alt+Right` + `Esc` + `Ctrl+Alt+N` → `Ctrl+Alt+Right` 切 `ws: 2` → `Ctrl+Alt+Left` 回 `ws: 1`） | **PASS**：`(825, 68)` 零穿透（`rev: 1, writes: 0, wi1_done: false`）；展开态 `Alt+Right` 触发 `island_cycle`；`Ctrl+Alt+Right` 正常切至 `ws: 2`（`active_subs: 0, music_playing: true, music_instances: 1`）；`Ctrl+Alt+Left` 回 `ws: 1`（`active_subs: 4`）；`Xvfb :181` 在 `finally` 干净终止 | 12.45 s | 彻底闭合 `R2-01` 真窗反例 |
+| 复用未受影响的 R2 证据（`desktop_layout` 8/8、`shell-pack` 14/14、`test_shell_pack_lib_freshness` 1/1、`test_desktop_ux_02.py` 7/7、`verify-app-links.py --metadata-only` 26/26） | 已复用（R3 diff 仅触及 `desktop_host.rs`、`desktop_widgets_host.rs` 与 `docs/reports/plan-119.md`，未改动 `desktop_layout.rs`、`shell/*.at` 或子模块） | 复用 R2 冻结结果 | 边界正当 |
+
+---
+
+## R3-C. 冻结规范增量与待收口门禁（交 `T-06 merge`）
+
+- **冻结文档增量（批准随 `T-06 merge` 发布）**：
+  - `SD-01`：`docs/specs/shell/dashboard.md`（原地修订 `SD-01`～`SD-04`）
+  - `SD-02`：`docs/specs/shell/activity-island.md`（新增活动岛与共享任务身份规范）
+  - `supersedes_spec_components: []`、`new_spec_components: []`（或由 `merge` 按仓规登记 `docs/specs/shell/activity-island.md`）、`touched_goals: []`（均无 `.autoos/specs.json` 写入）。
+- **待 `T-06 merge` 收口门禁**：合入 `auto-ui`（`os-119-dev@04250f3a`）与 `auto-os`（`plan-119-dev` 含本复审文档提交）、组合与新鲜度终核、更新 `docs/roadmaps/autoos-desktop-experience.md#ux-03` 状态/限制与报告链接、归档 PLAN-119 并清理 `.wt/os-119` 专树。
+- **已知范围外移交项**：Windows x64 共享窗验收按 r2 移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)；ACS 真实下载/提醒联调归 [PLAN-121](../plans/121-desktop-ux-05-notifications-acs.md)；Aunix 托盘与可信锁屏复测归 [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md)；组合债 `DEBTS.md#ace-desktop-interactions` 保持 `open` 至 PLAN-124 总验收后裁决。
