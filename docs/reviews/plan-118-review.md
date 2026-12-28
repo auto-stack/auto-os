@@ -301,4 +301,4 @@
   - `SD-03`：`docs/specs/shell/dashboard.md`（`## SD-06`，已调整为 `SD-05` → `SD-06`）
   - `supersedes_spec_components: []`、`new_spec_components: []`、`touched_goals: []`（均无 `.autoos/specs.json` 写入）。
 - **待 `T-07 merge` 收口门禁**：合入 `auto-ui` (`os-118-dev@1308cc1b`) 与 `auto-os` (`plan-118-dev` 含本复审文档提交)、组合与新鲜度终核、更新 `docs/roadmaps/autoos-desktop-experience.md#ux-02` 状态/限制与报告链接、归档 PLAN-118 并清理 `.wt/os-118` 专树。
-- **已知范围外移交项**：Windows x64 共享窗（125%/175%、`scripts/desktop.ps1`、`--strict-shell`、Narrator）按 r2 移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)；组件活视图与系统岛移交 [PLAN-119](../plans/119-desktop-ux-03-widgets-island.md)。
+- **已知范围外移交项**：Windows x64 共享窗（125%/175%、`scripts/desktop.ps1`、`--strict-shell`、Narrator）按 r2 移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)；组件活视图与系统岛移交 [PLAN-119](../plans/archive/119-desktop-ux-03-widgets-island.md)。

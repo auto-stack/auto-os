@@ -27,7 +27,7 @@ total_steps: 7
 
 **范围**　恢复按壁纸记忆和隐藏项，重构坐标、编辑事务与持久化，新增橱窗、暂存、输出组合记忆与组件插槽。
 
-**非目标**　桌面不放散置文件。资料 v1 只读，不搬移、重命名、删除或自动归类文件，不直接遍历未授权目录。活视图与岛交 [PLAN-119](../119-desktop-ux-03-widgets-island.md)，窗口平铺交 [PLAN-120](../120-desktop-ux-04-workspaces-motion.md)。
+**非目标**　桌面不放散置文件。资料 v1 只读，不搬移、重命名、删除或自动归类文件，不直接遍历未授权目录。活视图与岛交 [PLAN-119](119-desktop-ux-03-widgets-island.md)，窗口平铺交 [PLAN-120](../120-desktop-ux-04-workspaces-motion.md)。
 
 ## 2. 架构方案
 

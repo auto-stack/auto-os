@@ -124,5 +124,5 @@
 ## 6. 已知限制与后续交接
 
 - **Windows x64 验收**：按 `plan_revision: 2` 约定，本轮在 Spark Linux ARM64 共享桌面窗口完成全部 V-01～V-05 与 AC-01～AC-05 验收；Windows x64 共享窗（125%/175%、`scripts/desktop.ps1`、`--strict-shell`、Narrator）统一移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)，本报告不以 Linux 结果签收 Windows。
-- **活视图与组件交互**：独立小组件插槽已完成统一网格接入，组件活内容与系统岛交互由后续 [PLAN-119](../plans/119-desktop-ux-03-widgets-island.md) 承接。
+- **活视图与组件交互**：独立小组件插槽已完成统一网格接入，组件活内容与系统岛交互由后续 [PLAN-119](../plans/archive/119-desktop-ux-03-widgets-island.md) 承接。
 - **本机可选子模块**：`auto-musk` 未在当前开发机克隆，已在 `apps.manifest` 启动日志跳过，不影响 UX-02 功能与 26/26 链接校验。

@@ -1,6 +1,6 @@
 # PLAN-119 r2 · Linux 独立正式复审（第 1 次）
 
-2026-12-27 · 第 1 次 · `review_scope: final` · `verdict: needs_fix` · [计划](../plans/119-desktop-ux-03-widgets-island.md) · [实施报告](../reports/plan-119.md)
+2026-12-27 · 第 1 次 · `review_scope: final` · `verdict: needs_fix` · [计划](../plans/archive/119-desktop-ux-03-widgets-island.md) · [实施报告](../reports/plan-119.md)
 
 **结论：`needs_fix`（退回 `executing` 返修，不放行合并）。** 本轮独立复审在冻结基线与已签录 debug 制品上复验了全部 Rust 单测（`desktop_widgets` 4/4、`desktop_host` 35/35、`desktop_layout` 8/8、`shell-pack` 14/14、`test_shell_pack_lib_freshness` 1/1）、Python 端到端及回归测试（`test_desktop_ux_03.py` 6/6、`test_desktop_ux_02.py` 7/7、`test_desktop_ux_01.py` 11/11）、组合元数据体检（26/26）以及全新私有显示 `Xvfb :179` 真窗重放与反例探测：纯逻辑核心 `ui::desktop_widgets` 与 `--ux03-op` CLI 夹具均绿灯且全部新增用例实测远低于 10 s 门禁；然而，深度代码审查与 `Xvfb :179` 实机反例揭示 **3 项阻塞性契约缺陷（`F-01`～`F-03`）与 1 项中危规范增量缺陷（`F-04`）**：
 1. **`F-01`（Blocker）**：四源桌面小组件并非编译 `view mini` 挂载，而是宿主硬编码的 4 张 Rust Iced 卡片，且 `TodoProvider` / `MusicProvider` / `ClockProvider` 各自在宿主内持有第二份待办 JSON / 硬编码双曲目假播放器 / 硬编码 UTC+8 计时器，与真实 `013-todo`（`work-items.fpack/1` / SQLite）、`020-music-player`、`012-clock` 主窗完全不共享业务状态，直接违反 §1、§2、§5.1、§5.2 与 AC-01/AC-02。
@@ -183,7 +183,7 @@
 
 # PLAN-119 r2 · 第二轮返修后的 Linux 独立正式复审（第 2 次）
 
-2026-12-28 · 第 2 次 · `review_scope: final` · `verdict: needs_fix` · [计划](../plans/119-desktop-ux-03-widgets-island.md) · [实施报告](../reports/plan-119.md)
+2026-12-28 · 第 2 次 · `review_scope: final` · `verdict: needs_fix` · [计划](../plans/archive/119-desktop-ux-03-widgets-island.md) · [实施报告](../reports/plan-119.md)
 
 **结论：`needs_fix`（首轮 `F-01`～`F-04` 四项发现已全部闭环；但本轮返修在 `desktop_host.rs` 引入 1 项阻塞性快捷键回归 `R2-01` 及 1 项指针松手状态泄漏 `R2-02`）。** 经源码逐行审查、全部 Rust/Python 套件（含 R2 新增编译器 AST / FP HTTP / 曲库 / 计时器钉住单测，全部 ≤ 10 s）以及全新私有 `Xvfb :180` 真窗实测，首轮四项发现（`F-01`～`F-04`）均已落实闭环——包括 `UiParser`+`lower_ui` 真实 AST 校验、本地时区、`work-items.fpack/1` HTTP 与 `AUTO_MEDIA_ROOT` 共享会话、旧顶层静态卡退场、`012-clock`/`013-todo` 实绘 `span 3×2`（`256×152`）、展开活动岛覆压 `013-todo` 精确重叠点 `(825, 68)` 实测零穿透（`write_count` 保持 `0`）、空白双击开窗、编辑态小组件 `edit_freeze_activate` → `edit_drag_ghost` → `edit_drag_move` 及 `dashboard.md` `SD-01`～`SD-04` 原地修订。然而，**`Xvfb :180` 实机复现了 `R2-01` 阻塞回归**：R2 新增的 `Alt+ArrowLeft/Right` 活动岛轮切分支（`desktop_host.rs:810-826`）未排除 `Ctrl`/`Shift` 修饰键，直接劫持了 PLAN-117（UX-01）核心全局工作区切换快捷键 **`Ctrl+Alt+ArrowLeft/Right`** 与移窗快捷键 **`Ctrl+Alt+Shift+ArrowLeft/Right`**（`Ctrl+Alt+N` 新建工作区 2 后按 `Ctrl+Alt+ArrowRight`，实录触发 `island_cycle` 且工作区停留在 `ws: 1`，无法切区）；同时编辑态拖放小组件松手分支（`desktop_host.rs:1117-1135`）提前返回遗漏 `self.ws.take_release(button)`（`R2-02`）。两处修复均极局部，补齐单测与 `Xvfb` 跨区回归后第三轮聚焦复审即可放行至 `T-06 merge`。
 
@@ -304,7 +304,7 @@
 
 # PLAN-119 r2 · 第三轮返修后的 Linux 独立正式复审（第 3 次 / Final Pass）
 
-2026-12-28 · 第 3 次 · `review_scope: final` · `verdict: pass` · [计划](../plans/119-desktop-ux-03-widgets-island.md) · [实施报告](../reports/plan-119.md)
+2026-12-28 · 第 3 次 · `review_scope: final` · `verdict: pass` · [计划](../plans/archive/119-desktop-ux-03-widgets-island.md) · [实施报告](../reports/plan-119.md)
 
 **结论：`pass`（Spark Linux ARM64 r2 范围内正式通过，放行至 `T-06 merge` 收口）。** 第二轮引入的阻塞回归 `R2-01` 与高危状态泄漏 `R2-02`（以及两项伴随清理）已在 `auto-ui@04250f3a` / `auto-os@824ef03d` 中完整根修闭环：抽出 `island_shortcut_action()` 严格收窄纯 `Alt` 轮切与 `Alt+I` 守卫（绝不抢占 `Ctrl+Alt+ArrowLeft/Right` 与 `Ctrl+Alt+Shift+ArrowLeft/Right`），`PointerReleased` `widget:` 拖拽分支补齐 `self.ws.take_release(button)`，3 处 `dismiss_island()` 同步重算 `island.hovered`，`copy_active_island_to_grid_live()` 防止重复插入同 `object_id`；私有 `Xvfb :181` 独立真窗实测确认 `Ctrl+Alt+N` → `Ctrl+Alt+ArrowRight` 正常切至 `ws: 2` 且 `[ux-widget]` 输出 `visibility_sync`（`active_subs: 0`、音乐后台保活、`music_instances: 1`），`Ctrl+Alt+ArrowLeft` 回切 `ws: 1` 恢复 `active_subs: 4`，展开活动岛内精确重叠点 `(825, 68)` 零穿透且纯 `Alt+ArrowRight` 在展开态正常触发 `island_cycle`。全部 AC-01～AC-04 / V-01～V-04 与规范增量 `SD-01`、`SD-02` 均满足批准的 `plan_revision: 2` 契约。Windows x64 共享窗验收按 r2 约定继续移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)，本复审不以 Linux 结果签收 Windows。
 
