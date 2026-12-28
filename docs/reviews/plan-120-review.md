@@ -277,6 +277,6 @@ Windows x64 共享窗、120 Hz 实体高刷与 4/8 窗高并发长压验收按 `
 - **待 `T-07 merge` 收口门禁**：跨仓串行合入 `auto-ui`（`os-120-dev@bfbecdeb`）与 `auto-os`（`plan-120-dev` 含本复审文档提交）、合入后组合与 `test_shell_pack_lib_freshness` 终核、更新 `docs/roadmaps/autoos-desktop-experience.md#ux-04` 状态/版本/限制与报告链接、归档 PLAN-120 并清理 `.wt/os-120` 专树。
 - **已知范围外与后续移交项**：
   - Windows x64 共享窗、120 Hz 实体高刷与 4/8 窗长压性能复验继续按 `plan_revision: 2` 移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)（不以 Linux 结果签收 Windows）；
-  - 分区免打扰真实送达归 [PLAN-121](../plans/121-desktop-ux-05-notifications-acs.md)；
+  - 分区免打扰真实送达归 [PLAN-121](../plans/archive/121-desktop-ux-05-notifications-acs.md)；
   - Aunix 自有会话 `Super` 键接管归 [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md)；
   - 组合债 `DEBTS.md#ace-desktop-interactions` 保持 `open` 至 PLAN-124 总验收后裁决。

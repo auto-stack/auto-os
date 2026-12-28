@@ -1,6 +1,6 @@
 # PLAN-121 r2 · Linux 独立正式复审（第 1 次）
 
-2026-12-28 · 第 1 次 · `review_scope: final` · `verdict: needs_fix` · [计划](../plans/121-desktop-ux-05-notifications-acs.md) · [实施报告](../reports/plan-121.md)
+2026-12-28 · 第 1 次 · `review_scope: final` · `verdict: needs_fix` · [计划](../plans/archive/121-desktop-ux-05-notifications-acs.md) · [实施报告](../reports/plan-121.md)
 
 **结论：`needs_fix`（退回 `executing` 返修，不放行合并）。** 本轮独立复审在冻结基线与已签录 debug 制品上完整复跑了全部 Rust 单测（`test_shell_pack_lib_freshness` 1/1、`shell-pack` 16/16、`desktop_notifications` 5/5、`desktop_host` 38/38）、Python 套件（`test_desktop_ux_05.py` 5/5、`test_desktop_ux_04.py` 5/5、`test_desktop_ux_03.py` 6/6、`test_desktop_ux_02.py` 7/7、`test_desktop_ux_01.py` 11/11）、组合元数据校验（26/26）以及独立私有显示 `Xvfb :196` 真窗重放与截图审计：
 
@@ -181,7 +181,7 @@
 
 # PLAN-121 r2 · 第二轮返修后的 Linux 独立正式复审（第 2 次 / Final Pass）
 
-2026-12-28 · 第 2 次 · `review_scope: final` · `verdict: pass` · [计划](../plans/121-desktop-ux-05-notifications-acs.md) · [实施报告](../reports/plan-121.md)
+2026-12-28 · 第 2 次 · `review_scope: final` · `verdict: pass` · [计划](../plans/archive/121-desktop-ux-05-notifications-acs.md) · [实施报告](../reports/plan-121.md)
 
 **结论：`pass`（Spark Linux ARM64 r2 范围内正式通过，放行至 `T-07 merge` 收口）。** 首轮复审提出的 3 项 Blocker（`F-01`～`F-03`）与 1 项 Medium（`F-04`）均已在 `auto-ui@158a618d` 与 `auto-os@41faf3f` 中完整闭环并通过独立复验：
 

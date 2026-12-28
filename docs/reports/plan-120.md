@@ -73,5 +73,5 @@
 
 - **高刷（120 Hz）、4/8 窗长压与 Windows x64 验收**：Spark Linux `Xvfb :182` 虚拟显示无 120 Hz 物理高刷屏，本轮实机数据基于 60 Hz 虚拟呈现与双 ACE 窗口（`011-calculator` + `012-clock`）；120 Hz 实体高刷、4/8 窗高并发压测及 Windows x64 共享窗性能复验按 `plan_revision: 2` 统一标为待验并移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。
 - **Launcher 子模块边界**：`apps/auto-launcher` 为 `apps.pins.json` 锁定的独立应用子模块，本案遵循跨仓禁令未修改其子模块指针，已在宿主 `DesktopHostState.launcher_search` 基于真实注册表中英文元数据接线检索/动作/设置项/多实例门控与冷启动合并。
-- **分区免打扰送达与自有会话 Super 键**：本案向 [PLAN-121](../plans/121-desktop-ux-05-notifications-acs.md) 交付分区 `dnd_pref` 偏好键；Aunix 独立会话下的 `Super` 键接管由 [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md) 组合实测。
+- **分区免打扰送达与自有会话 Super 键**：本案向 [PLAN-121](../plans/archive/121-desktop-ux-05-notifications-acs.md) 交付分区 `dnd_pref` 偏好键；Aunix 独立会话下的 `Super` 键接管由 [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md) 组合实测。
 - **组合债 `DEBTS.md#ace-desktop-interactions`**：维持 `open` 至 PLAN-124 总验收后裁决。

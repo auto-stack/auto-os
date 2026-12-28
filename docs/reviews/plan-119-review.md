@@ -352,4 +352,4 @@
   - `SD-02`：`docs/specs/shell/activity-island.md`（新增活动岛与共享任务身份规范）
   - `supersedes_spec_components: []`、`new_spec_components: []`（或由 `merge` 按仓规登记 `docs/specs/shell/activity-island.md`）、`touched_goals: []`（均无 `.autoos/specs.json` 写入）。
 - **待 `T-06 merge` 收口门禁**：合入 `auto-ui`（`os-119-dev@04250f3a`）与 `auto-os`（`plan-119-dev` 含本复审文档提交）、组合与新鲜度终核、更新 `docs/roadmaps/autoos-desktop-experience.md#ux-03` 状态/限制与报告链接、归档 PLAN-119 并清理 `.wt/os-119` 专树。
-- **已知范围外移交项**：Windows x64 共享窗验收按 r2 移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)；ACS 真实下载/提醒联调归 [PLAN-121](../plans/121-desktop-ux-05-notifications-acs.md)；Aunix 托盘与可信锁屏复测归 [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md)；组合债 `DEBTS.md#ace-desktop-interactions` 保持 `open` 至 PLAN-124 总验收后裁决。
+- **已知范围外移交项**：Windows x64 共享窗验收按 r2 移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)；ACS 真实下载/提醒联调归 [PLAN-121](../plans/archive/121-desktop-ux-05-notifications-acs.md)；Aunix 托盘与可信锁屏复测归 [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md)；组合债 `DEBTS.md#ace-desktop-interactions` 保持 `open` 至 PLAN-124 总验收后裁决。

@@ -85,5 +85,5 @@
 
 - **Windows x64 验收**：按 `plan_revision: 2` 约定，本轮在 Spark Linux ARM64 共享桌面窗口完成全部 V-01～V-04 与 AC-01～AC-04 验收；Windows x64 共享窗补验统一移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。
 - **跨进程 ACE 子应用与离线默认模式**：当前 `ui-desktop` 以独立子进程运行 ACE 主窗应用（`auto-ui-tool --internal-vm-exec-ace`），桌面活小组件在宿主侧经真实 `UiParser`/`lower_ui` 校验 `view mini` 契约后由桌面层渲染并绑定单源提供方（当 `AUTO_TODO_FP_URL` 指向运行中的 `013-todo` `work-items.fpack/1` 服务时直接走 HTTP 读写其 SQLite 库，离线隔离环境走共享原子文件；音乐通过 `AUTO_MEDIA_ROOT` 与 `AUTO_MUSIC_SESSION_FILE` 共享曲库与单实例会话）。后续若引擎在多进程间开放同进程共享 ACE `view mini` 直接投影通道，可平滑替换宿主绘制适配层而不改协议与单源契约。
-- **ACS 真实下载与 Aunix 可信锁屏/托盘**：本案交付共享 `TaskActivityIdentity` 与 `TrayFolded` 接口，真实 ACS 下载/提醒联调归 [PLAN-121](../plans/121-desktop-ux-05-notifications-acs.md)，真实 Aunix 托盘与可信锁屏组合复测归 [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md)。
+- **ACS 真实下载与 Aunix 可信锁屏/托盘**：本案交付共享 `TaskActivityIdentity` 与 `TrayFolded` 接口，真实 ACS 下载/提醒联调归 [PLAN-121](../plans/archive/121-desktop-ux-05-notifications-acs.md)，真实 Aunix 托盘与可信锁屏组合复测归 [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md)。
 - **组合债 `DEBTS.md#ace-desktop-interactions`**：维持 `open` 至 PLAN-124 总验收后裁决。

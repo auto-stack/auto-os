@@ -45,7 +45,7 @@ Windows x64 Iced/RQ 共享窗、已支持的 Vue 表面、Aunix x64 COSMIC Wayla
 
 [组合债](DEBTS.md#ace-desktop-interactions)要求同版真窗录像与日志同时证明四活卡、跨区 MRU 和收键、通知收清及全关闭复位。按 2026-12-27 r2 用户裁定，UX-01～07（PLAN-117～123）统一先在 Spark Linux ARM64 共享窗（及对应 Aunix 路径）完成功能与回归验收，**七案全部 Windows x64 验收统一集中到本案收口**，Linux 验收不替代 Windows 签收。沿 [AACE 分站交接](../design/strategy/aace-m85-delivery.md)另测引擎切换，当前生产 RACE 不提前替换。拿到 UX-01 基线可预备，正式采样等全部前置通过。
 
-**交付前置**　[PLAN-117](archive/117-desktop-ux-01-window-regression.md)、[PLAN-118](archive/118-desktop-ux-02-grid-migration.md)、[PLAN-119](archive/119-desktop-ux-03-widgets-island.md)、[PLAN-120](archive/120-desktop-ux-04-workspaces-motion.md)、[PLAN-121](121-desktop-ux-05-notifications-acs.md)、[PLAN-122](122-desktop-ux-06-tray-aunix-session.md)、[PLAN-123](123-desktop-ux-07-auto-customization.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
+**交付前置**　[PLAN-117](archive/117-desktop-ux-01-window-regression.md)、[PLAN-118](archive/118-desktop-ux-02-grid-migration.md)、[PLAN-119](archive/119-desktop-ux-03-widgets-island.md)、[PLAN-120](archive/120-desktop-ux-04-workspaces-motion.md)、[PLAN-121](archive/121-desktop-ux-05-notifications-acs.md)、[PLAN-122](122-desktop-ux-06-tray-aunix-session.md)、[PLAN-123](123-desktop-ux-07-auto-customization.md)。依赖按最终验收列出，分段起点见 §8。遵守[跨仓分工与串行合入规则](../roadmaps/autoos-desktop-experience.md#ux-owners)。通用能力由主改仓登记并互链，AutoOS 只验产品接入和组合。
 
 ## 5. 详细设计
 
@@ -75,7 +75,7 @@ Windows x64 Iced/RQ 共享窗、已支持的 Vue 表面、Aunix x64 COSMIC Wayla
 | [PLAN-118](archive/118-desktop-ux-02-grid-migration.md) | 125%～200% 统一网格、应用与资料橱窗、旧布局迁移与断写恢复 | 跨度像素命中一致、编辑撤消零副作用、只读资料不改原文件、迁移幂等且无撕裂 |
 | [PLAN-119](archive/119-desktop-ux-03-widgets-island.md) | 时钟/待办/音乐/监视器四活 mini、活动岛与遮挡降耗 | 四项真实状态对照、待办单次写回、音乐三面同源单实例、挂卸零残留 |
 | [PLAN-120](archive/120-desktop-ux-04-workspaces-motion.md) | 多区总览、平铺与浮动、可中断动效与 1/4/8 窗延迟采样 | 预览零焦点提交、实排与命中一致、热态反馈/切窗/切区帧预算达标 |
-| [PLAN-121](121-desktop-ux-05-notifications-acs.md) | 音乐空库通知、通知中心筛选撤销、AutoGet/AutoMan 摘要与提醒 | 真实收清与全关闭路径复位铃铛、清通知不取消任务、免打扰与脱敏生效 |
+| [PLAN-121](archive/121-desktop-ux-05-notifications-acs.md) | 音乐空库通知、通知中心筛选撤销、AutoGet/AutoMan 摘要与提醒 | 真实收清与全关闭路径复位铃铛、清通知不取消任务、免打扰与脱敏生效 |
 | [PLAN-122](122-desktop-ux-06-tray-aunix-session.md) | Windows 宿主内托盘入口、能力分级与 Windows 系统输入（OS-080 未交付用系统路径） | 退出仅结束 AutoOS、中文候选贴边与密码区零泄露、无权限不假报成功 |
 | [PLAN-123](123-desktop-ux-07-auto-customization.md) | `test_shell_pack_lib_freshness`、两套内置变体与用户包隔离预览/超时回退 | 同源生成物校验通过、越权与陈旧件拒启、故障自动回退且保留窗口与数据 |
 
