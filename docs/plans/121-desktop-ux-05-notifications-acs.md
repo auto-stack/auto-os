@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-05
 plan_id: PLAN-121
-status: execution_done
+status: executing
 feature_name: desktop-ux-05-notifications-acs
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/shell, auto-os/communication]
-current_step: 5
+current_step: 1
 total_steps: 7
 ---
 
@@ -87,10 +87,10 @@ T-01 起新增 `python3 -B scripts/tests/test_desktop_ux_05.py -v` 验事件和�
 获准实施后从复核过的 main 建 `.wt/os-121/auto-os`，分支 `plan-121-dev`。主检出维护本计划，实施与复审顺序复用同一专树。按 T 编号登记任务、依赖与证据，T-01 至 T-05 归 work。后两项分别归 review 和 merge。
 
 - [x] T-01 接 UX-01 路由，跟踪 `auto-music/src/front/app.at` 至 `push_notes_surface`，新增 §6 回归并修复 `shell/notification_center.at` 关闭意图，验 V-01 / AC-01。
-- [x] T-02 接 T-01，重构 `shell/notification_center.at` 与 `shell/shell.at` 的分组、操作和水位，验 V-02、V-05 / AC-02、AC-05。
-- [x] T-03 接 T-01 与 ACS-07 首批摘要，消费 AutoGet、AutoMan 授权路径，核 `apps.manifest` 与提供方回执，验 V-03 / AC-03。
-- [x] T-04 接 T-02 与调度方交件，在 `shell/notification_center.at` 接提醒引用和稍后，验 V-04 / AC-04。
-- [x] T-05 接 T-02～T-04、UX-03 活动接口及 UX-04 归属接口，联验全链，拟写 `docs/reports/plan-121.md`，核 V-01～V-05 / AC-01～AC-05，移交 UX-06。
+- [ ] T-02 接 T-01，重构 `shell/notification_center.at` 与 `shell/shell.at` 的分组、操作和水位，验 V-02、V-05 / AC-02、AC-05。
+- [ ] T-03 接 T-01 与 ACS-07 首批摘要，消费 AutoGet、AutoMan 授权路径，核 `apps.manifest` 与提供方回执，验 V-03 / AC-03。
+- [ ] T-04 接 T-02 与调度方交件，在 `shell/notification_center.at` 接提醒引用和稍后，验 V-04 / AC-04。
+- [ ] T-05 接 T-02～T-04、UX-03 活动接口及 UX-04 归属接口，联验全链，拟写 `docs/reports/plan-121.md`，核 V-01～V-05 / AC-01～AC-05，移交 UX-06。
 - [ ] T-06 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
 - [ ] T-07 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
 
@@ -100,6 +100,8 @@ T-01 起新增 `python3 -B scripts/tests/test_desktop_ux_05.py -v` 验事件和�
 - 2026-12-27 · `stage: new` · `PLAN-121` · `plan_revision: 2` · 按用户指示调整平台分工：本案先在 Spark Linux ARM64 共享桌面窗口完成全部 V-01～V-05 / AC-01～AC-05 验收，Windows x64 验收统一移交 [PLAN-124](124-desktop-ux-08-joint-acceptance.md)，不以 Linux 结果签收 Windows。执行进度 0/7。
 
 - 2026-12-28 · `stage: work` · `PLAN-121` · `plan_revision: 2` · T-01 启动。共享计划在本仓 main，基线 `e9f1325`，实施专树 `/home/zpm/autostack/.wt/os-121/auto-os`（`plan-121-dev`），同组 AutoUI `b14cfdcc`（`os-121-dev`）。临时产物根 `/home/zpm/autostack/plan-artifacts/plan-121/`。按 r2 约定在 Spark Linux ARM64 共享桌面窗口推进，Windows x64 验收统一归 PLAN-124。
+
+- 2026-12-28 · `stage: review` · `PLAN-121` · `plan_revision: 2` · `review_round: 1` · `verdict: needs_fix` · `reviewed_commit: auto-os@f68bc70 / auto-ui@de3b4138` · 独立复审通过 AC-01 真实音乐空库上行与 DEBT-025 幂等关闭，并登记 `F-01`～`F-04`（宿主 ACS/提醒/活动岛实接、横幅渲染与 DND/Priority 区分、键盘高亮/Tab/右上锚定/UTF-8 边界与宿主热态 P95、报告与规范对齐），退回 `executing` 在 `.wt/os-121` 返修。详见 `docs/reviews/plan-121-review.md`。
 
 ## 10. 待澄清事项
 
