@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-03B
 plan_id: PLAN-147
-status: executing
+status: execution_done
 feature_name: starryos-desktop-usability
 author: [Codex]
 created_at: 2026-12-28
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release, auto-os-distro/starryos]
-current_step: 5
+current_step: 7
 total_steps: 9
 ---
 
@@ -91,12 +91,17 @@ SD-01 · `auto-os-distro/README.md` 的 StarryOS 目标和 `auto-os-distro/scrip
 - [x] T-03 work · 接 T-01，接通 Launcher 与安装应用入口、资源、标题、输出。AC-02。
 - [x] T-04 work · 接 T-02、03，实测独立与 RQ 窗口操作、应用退出、会话清理。AC-03。
 - [x] T-05 work · 接 T-02、03，完成业务链及同盘二次冷启动，回读笔记和设置。AC-04。
-- [ ] T-06 work · 接 T-01～05，以正式装配重建并复验，核对清单及未登记补件。AC-05。
-- [ ] T-07 work · 接 T-06，汇总复跑说明、实测报告、债务及路线影响。AC-01～05。
+- [x] T-06 work · 接 T-01～05，以正式装配重建并复验，核对清单及未登记补件。AC-05。
+- [x] T-07 work · 接 T-06，汇总复跑说明、实测报告、债务及路线影响。AC-01～05。
 - [ ] T-08 review · 接 T-07，独立终审并逐项判定。AC-01～05。
 - [ ] T-09 merge · 接 T-08 通过与交付授权，核对闸门、合入、归档及清理。AC-01～05。
 
 ## 9. 复审记录
+
+- 2026-12-28 · `stage: work` · **PLAN-147 r2 · 7/9** · `outcome: pass` · `next: review T-08`。T-06、T-07 完成，V-01～06、AC-01～05 的工作阶段证据齐全。主计划基面 `f049c0c`。实施树为 `D:/autostack/.wt/os-147/{auto-os,auto-os-distro}`，均为 `plan-147-dev`。auto-os 代码 `51774c4`、`ace957a`、`3cf387f`，报告与交接 `4d6d85bb3d58104312f7fd4eabf47c07f474cdb1`。发行仓原候选 `771925c`，最终锁定 `37dc93d28643cff37882d75851a325ef19a50265`。K-01、冻结 AutoUI `9263a5d`、D06 r05 输入与版本见实施树的 `docs/reports/plan-147.md`、`experiments/starryos/usability/README-desktop.md` 和发行仓 `docs/plans/OS-147.md`。两个实施树均为本地提交，未合入或发布。
+  - r01 的同盘核对通过，r7 画面仍有两枚首行图标被遮挡。补充真实绘制与命中区反例，r02 保留自定义布局，默认图标全部可见。保留 r01 故障对照。固定宿主复装两份 r02 归档，cmp 相同，SHA-256 `5b5d672d7f7d5dd01064cb0b711be6d665a2e983aefcdb5ebce96381e9360df3`。制包 21.521、25.066 秒，比较 3.001 秒，校验 6.169 秒，安装 17.429 秒。563 项归档、559 件盘内回读。Windows 原始证据及离线包在 `D:/autostack/plan-artifacts/plan-145/{r02,r8,r9}`，WSL 原件在 Ubuntu-22.04 `~/os145`。
+  - r02 全部八组 Python 58/58 通过，外层共 5.194153 秒。依次为 test_prepare 0.229、test_image 0.198、test_guest 3.203、test_input 0.684、test_candidate 0.274、test_starryos_sources 0.248、test_starryos_disk 0.174、test-starryos-session 0.173 秒。Rust dev 增量 2.279540 秒，最终测试制备 2.172813 秒，枚举 0.001618 秒，执行 0.079722 秒，含调度 0.081370 秒，10/10 通过。新增用例均在 10.000 秒内。两个版本的逐例断言、耗时、定向测试及环境见上述报告和宿主说明。两仓变更格式、67 条文档链接和 r6～r9 证据复核 0.165510 秒。
+  - 用户选择等待整机空闲。等待与运行分开记录。r8、r9 依次运行 154.921、58.478 秒，含手动操作，另有约 57 分钟等待重启准入。两轮均自启，UID 1000，双窗口路径、六应用和同一 QCOW2 的 46 帧已核对。跨重启审计 0.181 秒，原笔记、终端文件、设置摘要和属主相同，Dock 实际置顶且不遮挡。设置页初始高亮仍为底部，运行中不即时移动，末窗 HostLost、登录和布局边界保留在实施树 DEBTS。T-08 独立复审和 T-09 交付闸门未执行，不推送。
 
 - 2026-12-28 · `stage: new` · PLAN-147 r2 · **5/9** · `outcome: pass` · `next: work T-06`。用户在本轮明确授权扩到 auto-os-distro、新增独立 StarryOS 目标。保留 r1 既有验收，新增 SD-01、V-06 重建约束和跨仓职责。原 T-01～05 证据仅属原实验轮，T-06 仍须在新装配完整复验。继续本地实施，未授权合入推送。
 
