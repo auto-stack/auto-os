@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-03
 plan_id: PLAN-119
-status: executing
+status: execution_done
 feature_name: desktop-ux-03-widgets-island
 author: [Codex]
 created_at: 2026-12-26
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/shell, auto-os/apps]
-current_step: 0
+current_step: 4
 total_steps: 6
 ---
 
@@ -84,10 +84,10 @@ T-01 新增 `python3 -B scripts/tests/test_desktop_ux_03.py -v`，验证挂载�
 
 获准实施后从复核过的 main 建 `.wt/os-119/auto-os`，分支 `plan-119-dev`。主检出维护本计划，实施与复审顺序复用同一专树。按 T 编号登记任务、依赖与证据，T-01 至 T-04 归 work。后两项分别归 review 和 merge。
 
-- [ ] T-01 接 UX-02 实例合同，先以 `auto-clock/src/front/app.at` 与 `dashboard_faces` 验单个编译 mini 的动作与释放，新增 §6 测试。缺能力交 AutoUI，V-01、V-04 / AC-01、AC-04。
-- [ ] T-02 接 T-01，在 `shell/dashboard.at`、`shell/desktop.at` 接四个真实视图和升降格，接入各应用已交付的动作，验 V-01、V-02 / AC-01、AC-02。
-- [ ] T-03 接 T-02，在 `shell/shell.at` 接岛、仲裁、键盘和任务身份，交 UX-05 同源订阅入口，验 V-02、V-03 / AC-02、AC-03。
-- [ ] T-04 接 T-03，沿 `desktop_host.rs` 和 `desktop_rq.rs` 核隐藏、代次和释放，录 V-01～V-04 至拟新增 `docs/reports/plan-119.md`，核 AC-01～AC-04。
+- [x] T-01 接 UX-02 实例合同，先以 `auto-clock/src/front/app.at` 与 `dashboard_faces` 验单个编译 mini 的动作与释放，新增 §6 测试。缺能力交 AutoUI，V-01、V-04 / AC-01、AC-04。
+- [x] T-02 接 T-01，在 `shell/dashboard.at`、`shell/desktop.at` 接四个真实视图和升降格，接入各应用已交付的动作，验 V-01、V-02 / AC-01、AC-02。
+- [x] T-03 接 T-02，在 `shell/shell.at` 接岛、仲裁、键盘和任务身份，交 UX-05 同源订阅入口，验 V-02、V-03 / AC-02、AC-03。
+- [x] T-04 接 T-03，沿 `desktop_host.rs` 和 `desktop_rq.rs` 核隐藏、代次和释放，录 V-01～V-04 至拟新增 `docs/reports/plan-119.md`，核 AC-01～AC-04。
 - [ ] T-05 review · 接全部 work 任务。在同一树独立回放 §6 正反例，核对 §7 全部 AC 与原始证据，记录未覆盖项和复审结论。
 - [ ] T-06 merge · 接复审通过的提交。复核组合、§5 规范增量及路线链接，按实际结果更新台账与归档，回查归档链接和任务计数。
 
@@ -101,6 +101,8 @@ T-01 新增 `python3 -B scripts/tests/test_desktop_ux_03.py -v`，验证挂载�
 - 2026-12-27 · `stage: work` · `PLAN-119` · `plan_revision: 2` · `status: execution_done` · T-01～T-04 实施与 Spark Linux ARM64 共享桌面窗真机重放完成（4/6）。提交：`auto-os` `plan-119-dev@59eb1f1`、`auto-ui` `os-119-dev@92e2f1ca`；已核候选 `/home/zpm/autostack/plan-artifacts/plan-119/target/debug`（`ui-desktop` SHA-256 `34c1fe23...`、`auto-ui-tool` `f3983db2...`、`auto` `5bee231a...`）。实测：`desktop_widgets` 4/4（0.02 s）、`desktop_host` 35/35（0.54 s）、`desktop_layout` 8/8（0.07 s）、`shell-pack` 14/14（0.06 s）、`freshness` 1/1，`test_desktop_ux_03.py` 6/6（0.037 s）、`test_desktop_ux_02.py` 7/7（0.136 s）、`test_desktop_ux_01.py` 11/11（0.194 s）及私有 Xvfb `:178` 两轮实机重放（四源活小组件校验、待办单写提交、音乐播放+活动岛 `Alt+I` 展开/`Esc` 收起、冷启持久化）全通过；活动岛热态动作 P95 = 0.0086 ms（≤ 50 ms）。报告：`docs/reports/plan-119.md`；规范增量：SD-01（`dashboard.md` SD-07）、SD-02（新增 `activity-island.md`）。Windows x64 验收按 r2 移交 PLAN-124。移交 T-05 独立复审。
 
 - 2026-12-27 · `stage: review` · `PLAN-119` · `plan_revision: 2` · `review_scope: final` · `outcome: needs_fix` · 首轮独立复审（基线 `auto-os@59eb1f1` / `auto-ui@92e2f1ca`，复审仅文档提交 `230d81e`，正式记录 [plan-119-review.md](../reviews/plan-119-review.md)）：单测/夹具/Xvfb `:179` 主线均通过，但发现 4 项阻断/中级问题：`F-01` 桌面卡片未经真实编译 `view mini` 挂载且与主窗业务库未同源（含 `Clock` 硬编码 UTC+8、旧顶层 `dashboard_cards` 未退役）、`F-02` 实机复现活动岛点击穿透到底层 Todo、声明 `span: 3` 被硬编码 `"2"` 覆盖、空白双击未开窗、命中框偏移及编辑拖拽拦截、`F-03` 计时器每拍覆盖 `pinned: false` 且暂停即删、多项岛/隐私/卸载接口未接活宿主、`desktop_widgets_view` 忽略 `m.visible`、`on_tick` 丢弃重绘返回值及 `pending_launches` 失败泄漏、`F-04` `SD-01` 未修订旧 `dashboard.md` SD-01..04 且存在 P95 数据笔误。重开 T-01～T-04（进度 0/6），回返 `/auto-plan:work` 返修。
+
+- 2026-12-28 · `stage: work` · `PLAN-119` · `plan_revision: 2` · R2 返修完成（闭环首轮复审 `F-01`～`F-04`）。新候选提交：`auto-ui` `os-119-dev@5a208888`、`auto-os` `plan-119-dev@bb9b54d7`；已重编并签录 `plan-artifacts/plan-119/target/debug`（`ui-desktop` sha256 `56708339...fcbc8e`、`auto-ui-tool` sha256 `aa8abcc1...e5548`）。全套 Rust 单测（`desktop_widgets` 5/5、`desktop_host` 35/35、`desktop_layout` 8/8、`shell-pack` 14/14、`test_shell_pack_lib_freshness` 1/1）、Python 套件（`ux03` 6/6、`ux02` 7/7、`ux01` 11/11）、组合元数据体检（26/26）及私有 Xvfb 实机重放（含 `span 3×2` 与展开活动岛 `(760, 62)` 零穿透反例）全绿，交回独立复审（R2）。
 
 ## 10. 待澄清事项
 
