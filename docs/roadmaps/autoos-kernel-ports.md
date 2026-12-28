@@ -52,7 +52,7 @@ AutoOS 负责装配与验证。用同一份 x86_64 `hello-ac.elf` 在 Aunix 和 
 
 [PLAN-151](../plans/151-starryos-desktop-usability.md) 从一次性 root 会话推进到开机自动进入普通用户桌面。先验证可写系统盘、Shell 图标与安装菜单，再核对独立窗、RQ 窗、笔记、终端和设置。以同盘关机再开机后读回用户内容和可重复装配为退出条件。自有合成器直驱和 zCore 桌面仍分别验收。
 
-**阶段实测**　[六应用与两组重启记录](../reports/plan-147.md)已覆盖 1440×900 的 Weston 桌面、普通用户、RQ 与独立窗、笔记和设置服务回读。仍需核对[Dock 显示与发行装配](../plans/DEBTS.md#starryos-usability-147)。
+**实施完成，待独立复审。**　[独立发行目标](../../../auto-os-distro/docs/plans/OS-147.md) 以 K-01 和冻结 D06 r05 为输入，r02 两次制包一致。[新盘实测](../reports/plan-147.md#r02-修复后的验收)验证了六个应用、两种窗口、同盘关机重启的业务数据和顶部 Dock。设置页高亮、运行中即时移动、末窗状态及登录边界保留在[债务台账](../plans/DEBTS.md#starryos-usability-147)。
 
 <a id="k-04"></a>
 

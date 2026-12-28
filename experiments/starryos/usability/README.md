@@ -4,9 +4,13 @@
 
 本计划原登记为 145，证据目录、程序注释及测试文本保留实测时的编号。
 
-在 x86_64 的 QEMU/KVM 中，从一张干净的前序磁盘派生私有底盘和可写层。OpenRC 启动 Weston 后切换到用户 auto。根控制台仅供实验诊断与关机。使用无外部网卡的虚拟机，保留 root 控制台和自动登录，不适合作为正式登录环境。
+在 x86_64 的 QEMU/KVM 中，使用只读底盘和可写层。OpenRC 启动 Weston 后切换到用户 auto。根控制台仅供实验诊断与关机。使用无外部网卡的虚拟机，保留 root 控制台和自动登录，不适合作为正式登录环境。
 
-## 准备
+## 独立装配
+
+推荐使用 [发行仓的 StarryOS x86_64 目标](../../../../auto-os-distro/docs/plans/OS-147.md)。从空目录安装时只需归档、锁定文件、部署脚本和 K-01 主机工具。制包时另需下方导出的注册表、K-01 原始输入、冻结 D06 r05 和[对应宿主](README-desktop.md)。安装产物自带 EFI、固件和桌面，启动两次均使用同一个磁盘目录并指定 `--bundle`，通过 `--candidate-lock` 将启动证据与发行仓的清单关联。不要在两次启动之间重新安装或替换可写层。
+
+## 资源导出
 
 Windows 在本仓运行，将 `$out` 指向不存在的目标。仅按冻结索引读取各仓 Git 对象，环境变量优先于同组兄弟仓，再用主检出。导出的 pac 和前端文件供 Shell 扫描，应用通过安装校验器执行。Counter 的图标借用已有计算器资源。
 
@@ -15,7 +19,11 @@ $out = 'D:/autostack/plan-artifacts/plan-145/registry'
 python.exe -B -X utf8 experiments/starryos/usability/registry.py $out
 ```
 
-WSL 在本仓执行。先按[宿主说明](README-desktop.md)独立制备桌面程序及测试。依赖 Ubuntu-22.04 的 Python 3、Pillow、BusyBox、debugfs、flock、KVM 及 K-01 私有 QEMU 工具链。已有的只读源盘由 [K-03A](../session/image.py) 加入对应 Shell 后生成，SHA-256 为 `2b797df9aeb354765bd9365b2f178e4c7d03885fe28aa5bf29f377f5c97f4ba4`。使用匹配的源盘及离线输入是此次实验的前提。尚未证明正式装配可以从零重建。
+## 旧实验盘对照
+
+仅复现旧版时应使用与当时回执相符的代码和开发 ELF，例如 d3 对应 `99df6f1`。不要将 d3 的摘要用于新宿主。
+
+WSL 在本仓执行。先按[宿主说明](README-desktop.md)独立制备桌面程序及测试。依赖 Ubuntu-22.04 的 Python 3、Pillow、BusyBox、debugfs、flock、KVM 及 K-01 私有 QEMU 工具链。已有的只读源盘由 [K-03A](../session/image.py) 加入对应 Shell 后生成，SHA-256 为 `2b797df9aeb354765bd9365b2f178e4c7d03885fe28aa5bf29f377f5c97f4ba4`。使用匹配的源盘及离线输入是此次实验的前提。这条路径保留给 r1～r5 对照。
 
 ```bash
 set -euo pipefail
@@ -39,6 +47,8 @@ bash "$U/boot.sh" "$O" "$B/new-disk" "$B/first"
 启动命令在有 KVM 访问权的普通用户会话执行。另开终端沿用同一组变量，不要重复制盘。底盘只读，可写层由 QEMU 独占。每轮另起目录，保留 `argv`、启动文件摘要、QMP、`serial.log`、`qemu.log`、起止时间和退出码。任一准备失败需看原始错误，避免向失败盘追加文件。省略全部三个宿主参数可跑旧入口对照。
 
 ## 手动实测
+
+r02 的安装与两次引导按[发行说明](../../../../auto-os-distro/docs/plans/OS-147.md)执行。下方 `R` 仅指本次运行目录，先指定工具目录为 `U=$AUTO_OS_ROOT/experiments/starryos/usability` 或直接指定绝对路径。两轮均用相同的 `--bundle` 选项，复核时加 `--candidate-lock "$D/software/starryos-session-x86_64.json"`。下方未带上述参数的命令仅供旧盘对照。
 
 1. 等 `K03B_SESSION`，不在串口输入启动指令。它只证明进程已派生。用下列命令截屏，看到六个快捷方式再操作。坐标按当轮画面选取。帧名不可重用。
 2. 双击 Launcher，检查 RQHost 的 adopt 和 first frame。搜索 notes 并回车，新建笔记、填标题和正文，点击 Save，核对列表和 Saved。Launcher 缩到“打开启动器”按钮时，先点按钮再输入下一个应用。再开 Explorer，切窗，调整尺寸，观察双方输入。切换与缩放由 Weston 处理。

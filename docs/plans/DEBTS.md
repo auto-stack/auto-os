@@ -6,13 +6,15 @@
 
 [PLAN-147](147-starryos-desktop-usability.md) · [阶段报告](../reports/plan-147.md) · [复现](../../experiments/starryos/usability/README.md)。前序实验见[会话装配](#starryos-session-143)。
 
-- **装配来源**　对照 d3 的 overlay.sha256 和 D06 r05 的 d06.json，正式 35 件中没有 k03b-desktop 及六份会话派生菜单。原宿主单独启动的失败见 PLAN-144。AutoOS 装配与 AutoUI 需形成可重建的新候选，校验内置 Shell、RQHost、菜单、资源和服务，并在无手补的新盘完成 V-02～05。保留 r05 作为回归基线。
-- **Dock 显示和持久值不同**　r4 通过普通用户的设置页切到底部再切回顶部。HTTP GET 和 config.at 都能随之变化，最后均为 top。同步关机后 r5 在打开设置前后均为 top，摘要相同，但页面高亮底部，任务栏仍在底部。见 r4/bottom.png、top.png 与 r5/dock.png、afterreload.png。AutoUI 桌面与 auto-os-config 应分别核对首次读取、页面状态和宿主应用位置，双向切换与重启后四者一致才关闭。
-- **退出与权限边界**　d1 未打开 RQ 窗时误判收尾失败，在 d3 以仅监听日志、受控 TERM 与 wait 143 复验通过。活跃 RQ 末窗回收 0 时客户端仍可能记录 HostLost，异常断连与正常退出仍需分辨。来宾 root 负责 Weston、设备和诊断控制台。正式登录、重登、权限隔离与故障恢复仍需独立验证。
+- **装配来源已在 StarryOS r02 验证，待复审。** [独立目标](../../../auto-os-distro/docs/plans/OS-147.md) 统一锁定装配。r8、r9 脱离旧盘从新目录启动，复验了 1440×900 的菜单、图标、标题、窗口、普通用户及跨重启保存。原 D06 r05 未改，依然不能单独承担桌面 Shell。冻结开发 ELF 的跨路径重新编译、签名发布和其他分辨率均未验证。
+- **Dock 设置页高亮和即时切换（open）**　r8 在系统设置内点击顶部、底部、顶部。API 回读与文件更新正常，当次 Shell 仍在底部。r9 重开机时文件、API、宿主和实际位置均为顶部，六个默认图标避开 Dock，但点开设置仍高亮底部。见 r8/top.png、r9/reboot.png 和 r9/dock.png。旧 r7 首行被挡的部分已在 r02 修复。设置应用需核对冻结前端首次加载，桌面需核对实时更新、自定义布局和底部命中区。双向切换与冷启动的高亮、API、文件和实际位置均一致后关闭。
+- **退出与权限边界（open）**　r8 末窗关闭后服务端和客户端均消失，RQHost wait 为 0，客户端仍记 HostLost。r9 仅监听时受控 TERM 和 wait 143 可辨。需验证异常断连与正常退出能单独分类。Weston、设备和诊断控制台仍属 root。自动登录仅用于隔离的 QEMU，正式登录、重登、权限隔离与故障恢复另验。
 
 <a id="starryos-session-143"></a>
 
-## StarryOS 的桌面会话装配（open）
+## StarryOS 的桌面会话装配（部分解决）
+
+K-03A 以下记录为原基线。K-03B r02 已在独立目标内补齐 Shell、菜单、图标与标题，验证了 1440×900 输出和普通用户会话。原工具与后续未决范围见[最新记录](#starryos-usability-147)。
 
 [PLAN-144](archive/144-starryos-desktop-session.md) · [实测与输入](../reports/plan-144.md) · [复跑](../../experiments/starryos/session/README.md)。AutoOS 装配负责人维护来宾和同源工具对照，桌面呈现由 AutoUI 与应用入口共同核对。
 
