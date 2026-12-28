@@ -1,7 +1,7 @@
 ---
 roadmap_id: UX-06
 plan_id: PLAN-122
-status: drafting
+status: executing
 feature_name: desktop-ux-06-tray-aunix-session
 author: [Codex]
 created_at: 2026-12-26
