@@ -175,3 +175,103 @@
   - 共享计划（主检出 `auto-os` `docs/plans/121-desktop-ux-05-notifications-acs.md`）应由协调者退回 `status: executing`，重开受影响任务（T-02～T-05；保留 T-01 核心上行进展并随 `F-03` 补 UTF-8 边界防护）并重算 `current_step`，在 §9 登记本轮 `stage: review` `needs_fix` 回执并链接至本复审文档。
   - 在同一专用工作树 `/home/zpm/autostack/.wt/os-121/` 上完成 `F-01`～`F-04` 返修、重签 debug 候选三件套并更新实测证据后，再次提交第 2 次独立复审（`T-06 review`）。
 - **合并阶段保留项（归 `T-07 merge`）**：复审通过后的跨仓串行合入、路线 `docs/roadmaps/autoos-desktop-experience.md#ux-05` 与台账更新、计划归档及工作树清理；Windows x64 共享窗验收移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)，COSMIC/自有会话与真实锁屏收发移交 [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md)。
+
+
+---
+
+# PLAN-121 r2 · 第二轮返修后的 Linux 独立正式复审（第 2 次 / Final Pass）
+
+2026-12-28 · 第 2 次 · `review_scope: final` · `verdict: pass` · [计划](../plans/121-desktop-ux-05-notifications-acs.md) · [实施报告](../reports/plan-121.md)
+
+**结论：`pass`（Spark Linux ARM64 r2 范围内正式通过，放行至 `T-07 merge` 收口）。** 首轮复审提出的 3 项 Blocker（`F-01`～`F-03`）与 1 项 Medium（`F-04`）均已在 `auto-ui@158a618d` 与 `auto-os@41faf3f` 中完整闭环并通过独立复验：
+
+- **`F-01`（CLOSED）**：`DesktopHostState` 已实接 `ingest_acs_task_update`（实时调用 `sync_tasks_to_island(&mut self.widgets_host.hub.island)` 与 UX-03 共享 `TaskActivityIdentity`）、`set_acs_grant`、`consume_external_reminder` 与 `dispatch_notification_action`（按 `task_key`/`reminder_key` 路由权限检查、破坏性二次确认、丢失回执 `PendingRequery` 及外部提醒转发，结果写入 `__panel_notice`）以及特权宿主总线动词 `acs_task_json` / `acs_grant_json` / `reminder_trigger_json`（普通应用白名单仍严格限定 `notify`/`log`）；`NotesSnapshot` 向后兼容扩展每条最多 2 个有效动作、`note_selected_id`、`note_focused_action` 与 `__panel_notice`，`shell/notification_center.at` 与 `shell-pack`（17/17 PASS）实渲动作按钮与提示条；`undo_clear()` 已补齐对 `acs_grants` 存在性、有效期、`service_instance_id`、`grant_rev` 与动作白名单的复核（`f01_undo_never_revives_expired_or_revoked_grant_actions` PASS）。
+- **`F-02`（CLOSED）**：`view_desktop()` 已渲染右上角非抢焦 `active_banner`（锁屏/投屏脱敏、暂停显示 `已暂停`），`PointerMoved` 实测 `banner_contains` 触发悬停暂停，`Tick` 推进 `tick_banner(dt_ms)` 与每 5 s 周期 `enforce_retention(now_s)` 并落盘；`MissingSource` 与免打扰退出摘要均通过可见 `active_banner` + `__panel_notice` 呈现；`PrivacyDndState::allows_banner()` 严格区分 `WorkspaceDndPref::Dnd`（屏蔽例外来信，仅放行可信面 `Urgent`）与 `Priority`（放行 `dnd_exceptions`）（`f02_workspace_dnd_silences_exceptions_while_priority_allows_them` PASS）。
+- **`F-03`（CLOSED）**：`ArrowUp`/`ArrowDown` 即时调用 `push_notes_surface()` 并高亮当前选中行，`Tab` 切入选中项有效动作，`Enter` 优先执行焦点动作否则跳转来源；`shell/notification_center.at` 以 `row(w-full flex) + spacer(flex-1) + col(w-80 pt-3 pr-3)` 稳妥锚定右上角并分离标题行与工具行（`shell-pack` `hx > 800, hy < 80` 与 `Xvfb :197` 实机截图双重证实）；`ace_node_desktop.rs:8783` 增加 `payload.is_char_boundary(wm)` UTF-8 守卫；宿主热态遥测 `host_op_ms` 在独立 `Xvfb :197` 21 次采样实测 `P50 = 0.064 ms, P95 = 0.603 ms, max = 0.691 ms`（远优于 `≤ 50 ms` 门禁）；`desktop_host.rs` 新增 3 项 UX-05 宿主集成单测（41/41 PASS）。
+- **`F-04`（CLOSED）**：`docs/reports/plan-121.md` 与规范增量 `SD-01`（`showdesk-ux-polish.md`）、`SD-02`（`notification-center.md`）与实接代码、实测指标和 PLAN-121 §10 上游提供方交件边界（`auto-get`/`auto-man` 守护进程实时推送订阅与外部常驻提醒调度器）完全对账一致。
+
+Windows x64 共享窗验收按 `plan_revision: 2` 约定继续移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)（不以 Linux 结果签收 Windows）；COSMIC/自有会话与真实锁屏收发继续移交 [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md)。
+
+---
+
+## R2-A. 冻结基线与重签制品核验
+
+- **复审者身份与边界**：独立审查会话（Antigravity subagent），未修改任何产品源码、测试代码、子模块指针或 `.autoos/specs.json`，未触碰 `/home/zpm/autostack/{auto-os,auto-ui}` 主检出及 `/home/zpm/文档/ChatGPT/auto-os`，未执行任何远端推送，仅在 `.wt/os-121/auto-os` 追加本复审记录并作单独 doc-only 提交。
+- **批准计划快照**：共享主检出 `auto-os` `main@67a9ee536aa18afb5c396bf5b54b83770ef2f236`（`docs/plans/121-desktop-ux-05-notifications-acs.md` blob `221b3e3a45fe9e34c4f673e49a40fc807029d56b`，`plan_revision: 2`，`status: execution_done`，`current_step: 5/7`），`# [PLAN-121]` 至 `## 9. 复审记录` 语义指纹 SHA-256 不变（`15af77ce18817528d2bd2e8c8e4adc4e93a4609f0f2d096fa480f4f009da18bb`）。
+- **实施专树与 `reviewed_commit`（冻结不变）**：
+
+| 仓库（相对 `/home/zpm/autostack/.wt/os-121`） | 分支 | Base | `reviewed_commit` | 工作树状态 |
+|---|---|---|---|---|
+| `auto-os` | `plan-121-dev` | `e9f1325` | `41faf3f6941475ed1f85580f995b53d49e418041` | clean（本复审结论单独 doc-only 提交） |
+| `auto-ui` | `os-121-dev` | `b14cfdcc` | `158a618d2b32e0ff5383df82decb5066a4fb4072` | clean |
+
+- **重签候选目录复核（`/home/zpm/autostack/plan-artifacts/plan-121/target/debug`）**：
+
+| 制品 | `ace-candidate.json` SHA-256 | 独立 `sha256sum` 实测 | 一致 |
+|---|---|---|---|
+| `ui-desktop` | `9126532bb27274ceaa83bb534f7462d7fe9a419008d845a39b2005e12990ea4b` | `9126532bb27274ceaa83bb534f7462d7fe9a419008d845a39b2005e12990ea4b` | PASS |
+| `auto-ui-tool` | `d7b94d041261b1262489e78ec1a534cf5ccef7dad55b8c915d58c18aeb282e57` | `d7b94d041261b1262489e78ec1a534cf5ccef7dad55b8c915d58c18aeb282e57` | PASS |
+| `auto` | `5bee231a7b8ad2f01a42b4406e94c7fa263e4efcec432fc9b348461b45e3c9ea` | `5bee231a7b8ad2f01a42b4406e94c7fa263e4efcec432fc9b348461b45e3c9ea` | PASS |
+
+- **仓规禁令与元数据检查**：全分支差异（`auto-os` `e9f1325..41faf3f`、`auto-ui` `b14cfdcc..158a618d`）均 0 处 `.autoos/specs.json` 写入；`shell/notification_center.at` 与 `auto-ui/crates/auto-ui-runtime/assets/notification_center.at` 逐字节一致（`at_diff_rc=0`）；`verify-app-links.py --metadata-only` **26/26 PASS**。
+
+---
+
+## R2-B. `F-01`～`F-04` 闭环核验表
+
+| 编号 | 级别 | R2 修复锚点 | 独立复验结论 |
+|---|---|---|---|
+| **F-01** | Blocker | `desktop_host.rs` `ingest_acs_task_update`（实时 `sync_tasks_to_island`）、`set_acs_grant`、`consume_external_reminder`、`dispatch_notification_action`、`AcsTaskJson`/`AcsGrantJson`/`ReminderJson`；`shell_projection.rs` 扩展 `NotesSnapshot`（动作/高亮/提示条）；`shell/notification_center.at` + `shell-pack` 动作按钮；`desktop_notifications.rs` `undo_clear()` 授权过期/撤权复核 | **CLOSED**：`f01_undo_never_revives_expired_or_revoked_grant_actions`、`ux05_host_acs_task_island_sync_grants_requery_and_zero_cancel_on_clear` 与 `notification_panel_anchors_top_right_and_renders_actions_and_notice` 全绿；普通应用白名单不变 |
+| **F-02** | Blocker | `desktop_host.rs` `view_desktop()` 右上非抢焦 `active_banner` 渲染、`PointerMoved` `banner_contains` 悬停暂停、`Tick` `tick_banner(dt_ms)` 与每 5 s `enforce_retention(now_s)`、`MissingSource` 显式横幅与面板提示；`desktop_notifications.rs` `emit_dnd_exit_summary` 可见横幅/提示、`allows_banner` 区分 `Dnd` vs `Priority` | **CLOSED**：`f02_workspace_dnd_silences_exceptions_while_priority_allows_them` 与 `ux05_host_banner_hover_pause_dnd_summary_and_missing_source_notice` 全绿；独立 `Xvfb :197` 实机截图证实右上角横幅出现、悬停保活并在约 5 s 后自动收起而历史仍保留（`count=1`） |
+| **F-03** | Blocker | `desktop_host.rs` `ArrowUp`/`ArrowDown` 推面高亮、`Tab` 切动作、`Enter` 分发焦点动作、`emit_notify_trace_timed`（`host_op_ms`）；`shell/notification_center.at` `row(flex)+spacer(flex-1)+w-80` 右上角锚定与双行顶栏；`ace_node_desktop.rs:8783` `is_char_boundary(wm)`；新增 3 项 `desktop_host` 宿主单测 | **CLOSED**：`ux05_host_keyboard_selection_tab_action_and_snapshot_projection` 与 `shell-pack` `hx>800, hy<80` 全绿；独立 `Xvfb :197` 截图实证卡片锚定右上角且选中行清晰高亮，21 次热态采样 **`host_op_p95_ms = 0.603 ms ≤ 50 ms`**（max `0.691 ms`） |
+| **F-04** | Medium | `docs/reports/plan-121.md` 与 `SD-02`（`docs/specs/shell/notification-center.md`）同步实接行为、实测数据及 PLAN-121 §10 上游提供方交件边界 | **CLOSED**：文档与代码、实机证据、Windows/COSMIC/上游提供方边界逐项一致，无超前宣称 |
+
+---
+
+## R2-C. 本轮独立实测记录与耗时（Test Discipline 审计）
+
+- **构建与耗时纪律**：零测试内隐式编译、全 `dev`/`test` debug profile；全部 18 个本案新增/R2 增补用例（7 `desktop_notifications` + 3 `shell-pack` + 3 `desktop_host` + 5 `test_desktop_ux_05.py`）单项测试体耗时均 ≤ 0.05 s（`≤ 10.000 s` 门禁 PASS）。
+
+### R2-C.1 本轮实际运行的测试套件汇总
+
+| 测试模块 / 实际作用域 | 结果与计数（含排除/未跑） | 准备/编译 | 测试执行 | 清理 | 备注 |
+|---|---|---|---|---|---|
+| `verify-app-links.py --metadata-only` | 26/26 PASS | 0.00 s | < 0.10 s | 0.00 s | `apps.pins.json` 校验通过 |
+| `auto-ui-tools --lib test_shell_pack_lib_freshness` | 1 passed, 0 failed, 289 filtered | 0.28 s（缓存命中） | 1.76 s | N/A | `shell-pack/src/lib.rs` 最新 |
+| `shell-pack`（全部 lib/bin tests） | 17 passed, 0 failed | 0.24 s（缓存命中） | 0.03 s | N/A | 含右上锚定/动作/提示条新用例 |
+| `auto-ui-runtime --features linux-x11 --lib desktop_notifications` | 7 passed, 0 failed, 1209 filtered | 0.27 s（缓存命中） | 0.01 s | N/A | 含 `f01_undo_*` 与 `f02_workspace_dnd_*` |
+| `auto-ui-runtime --features linux-x11 --lib desktop_host` | 41 passed, 0 failed, 1175 filtered | 0.25 s（缓存命中） | 0.46 s | N/A | 含 3 项新增 `ux05_host_*` 宿主集成测试 |
+| `scripts/tests/test_desktop_ux_05.py` | 5 passed, 0 failed | 0.00 s | 0.043 s | N/A | 复用重签 debug `ui-desktop` |
+| `scripts/tests/test_desktop_ux_04.py` | 5 passed, 0 failed | 0.00 s | 0.027 s | N/A | 回归保护 |
+| `scripts/tests/test_desktop_ux_03.py` | 6 passed, 0 failed | 0.00 s | 0.140 s | N/A | 回归保护 |
+| `scripts/tests/test_desktop_ux_02.py` | 7 passed, 0 failed | 0.00 s | 0.137 s | N/A | 回归保护 |
+| `scripts/tests/test_desktop_ux_01.py` | 11 passed, 0 failed | 0.00 s | 0.192 s | N/A | 回归保护 |
+| 私有 `Xvfb :197` 独立真窗重放 + 3 张实机截图 | **PASS（墙钟 20 s）**：真实 `020-music-player` 空库上行 `app_notify`（`banner_active=true, unread=1, badge="1"`）→ 截图 `r2_01_banner_hovered.png` 证实右上角横幅呈现且悬停不抢焦 → 铃铛打开保留 `unread=1` 且截图 `r2_02_panel_top_right.png` 证实卡片锚定右上角+选中行高亮 → `Down`/`Up`/`Tab`/`Escape`/外点/铃铛二次点击均复位铃铛还焦 `focus=1` → 顶部横幅于约 5 s 后自动收起而历史留存（`banner_active=false, count=1`）→ 点击行 `(880, 155)` 触发 `jump_focus ws=1,slot=1` + `close_idempotent_noop` + `unread=0`（DEBT-025）→ `Delete` 清除落盘 `notifications.json`（`items=0, watermarks={"id:1": ...}`，截图 `r2_03_panel_empty_top_right.png`）；21 次宿主操作 **`host_op_p50_ms=0.064 ms, host_op_p95_ms=0.603 ms, max=0.691 ms ≤ 50 ms`** | 0.80 s（Xvfb） | ~19.0 s | 0.20 s | `finally` 干净终止，事后 0 残留进程 |
+
+### R2-C.2 R2 新增测试用例逐项耗时与 ≤ 10.000 s 门禁审计
+
+| 用例 ID | 验证行为与断言（Oracle） | Profile | 测试体耗时 | 门禁 |
+|---|---|---|---|---|
+| `ui::desktop_notifications::tests::f01_undo_never_revives_expired_or_revoked_grant_actions` | 授权到期后在撤销窗口内执行 `undo_clear`，复原条目动作保持 `valid == false` | dev/test | < 0.01 s | PASS |
+| `ui::desktop_notifications::tests::f02_workspace_dnd_silences_exceptions_while_priority_allows_them` | 工作区 `Dnd` 严格屏蔽例外（仅可信 `Urgent` 放行），`Priority` 放行显式 `dnd_exceptions` | dev/test | < 0.01 s | PASS |
+| `shell_pack::tests::desktop_interactions::notification_panel_anchors_top_right_and_renders_actions_and_notice` | 1280 视口下右上角锚定 `hx>800, hy<80`、`__panel_notice` 渲染、点击 `暂停` 发 `notes_action\t7\tpause` | dev/test | < 0.02 s | PASS |
+| `ui::iced::renderer::desktop_host::tests::ux05_host_acs_task_island_sync_grants_requery_and_zero_cancel_on_clear` | 真宿主同局部 ID 双提供方同步至 `widgets_host.hub.island`（2 项）、无权拒收写 `panel_notice`、取消二次确认、丢回执重查、清除 0 `cancel` 与外部提醒转发 | dev/test | < 0.02 s | PASS |
+| `ui::iced::renderer::desktop_host::tests::ux05_host_banner_hover_pause_dnd_summary_and_missing_source_notice` | 真宿主无来源点击生成可见横幅与提示、`banner_rect` 悬停暂停 6 s 不消、退出 DND 生成可见摘要横幅 | dev/test | < 0.02 s | PASS |
+| `ui::iced::renderer::desktop_host::tests::ux05_host_keyboard_selection_tab_action_and_snapshot_projection` | 快照投影 `note_selected_id`、最多 2 个动作、`Tab` 切 `note_focused_action` 与 `ArrowDown` 切行复位焦点 | dev/test | < 0.02 s | PASS |
+
+---
+
+## R2-D. 冻结文档增量与待收口门禁（交 `T-07 merge`）
+
+- **冻结规范增量（批准随 `T-07 merge` 发布）**：
+  - `SD-01`：`docs/specs/shell/showdesk-ux-polish.md`（原地修订 `SD-04`、`SD-05`）
+  - `SD-02`：`docs/specs/shell/notification-center.md`（新增通知中心、ACS 任务摘要与外部提醒合同）
+  - `supersedes_spec_components: []`、`new_spec_components: []`、`touched_goals: []`（无 `.autoos/specs.json` 写入）。
+- **计划状态与下一步动作**：
+  - 结论：`verdict: pass`（Spark Linux ARM64 r2）。
+  - 共享主检出 `docs/plans/121-desktop-ux-05-notifications-acs.md` 可由协调者推进至 `status: reviewed`、`current_step: 6/7`（勾选 `T-06 review`）并在 §9 登记本轮 `pass` 回执，转入 `T-07 merge`。
+- **待 `T-07 merge` 收口门禁**：跨仓串行合入 `auto-ui`（`os-121-dev@158a618d`）与 `auto-os`（`plan-121-dev` 含本复审文档提交）、合入后组合与 `test_shell_pack_lib_freshness` 终核、更新 `docs/roadmaps/autoos-desktop-experience.md#ux-05` 状态/版本/限制与报告链接、归档 PLAN-121 并清理 `.wt/os-121` 专树。
+- **已知范围外与后续移交项**：
+  - Windows x64 共享桌面窗口验收按 `plan_revision: 2` 移交 [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md)（不以 Linux 结果签收 Windows）；`DEBTS.md#ace-desktop-interactions` 保持 `open` 至 `PLAN-124` 闭环；
+  - 真实锁屏收发与 COSMIC/自有会话唯一送达路径移交 [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md)；
+  - 真实 `auto-get`（`downloads-service`）/ `auto-man` 守护进程实时推送与 `012-clock`/`016-calendar`/`013-todo` 外部常驻调度器实机交件按 PLAN-121 §10 随上游提供方交付接入（未交付前保持 `PendingProvider` 显式状态）。
