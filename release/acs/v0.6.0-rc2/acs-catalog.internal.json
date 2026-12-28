@@ -1,0 +1,1387 @@
+{
+  "data_class": "release",
+  "evidence": [
+    {
+      "evidence_digest": "6fcd6a1ce7c3b111cd37cb86d1372f7cb83db94336682ce69d7d42e9a5e895eb",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "ape-readonly-sample",
+        "contract_version": "acs.ape-sample/1",
+        "host": "ace-desktop",
+        "operation": "render_status",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "8495e04",
+      "source_report": "docs/reports/plan-134.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "91f15a56681b85b9329200b68520c4529e79b579e7f8538f5ee719569687a36b",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "autolens",
+        "contract_version": "acs.lens-app/1",
+        "host": "ace-desktop",
+        "operation": "capture_region",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "f28cb29",
+      "source_report": "docs/reports/plan-143.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "bc0fb929568d79582afefeac65fcfa9c83f865490e48df40cd977ec02275cd10",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "brick-migration",
+        "contract_version": "acs.brick-migration/1",
+        "host": "ace-desktop",
+        "operation": "resolve_alias",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "b0e65f1",
+      "source_report": "docs/reports/plan-138.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "ddad8d4d91d600ffd6e644c07eb19107cdf006f9be55e307367dc6658343dfea",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "clipboard",
+        "contract_version": "autoos.clipboard/1",
+        "host": "ace-desktop",
+        "operation": "read_write_text",
+        "provider": "auto-ui-platform",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "3772aa5",
+      "source_report": "docs/reports/plan-127.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "5170c96bf096324119757c2bf0970c66321e9f1a4e28cfb74133ce4850c0a3db",
+      "identity": {
+        "access_mode": "ui_brick",
+        "capability_key": "downloads",
+        "contract_version": "downloads.fpack/1",
+        "host": "ace-desktop",
+        "operation": "embed_panel",
+        "provider": "auto-get",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "1cdc075",
+      "source_report": "docs/reports/plan-116.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "6fcd6a1ce7c3b111cd37cb86d1372f7cb83db94336682ce69d7d42e9a5e895eb",
+      "identity": {
+        "access_mode": "ape",
+        "capability_key": "downloads",
+        "contract_version": "ape.status-item/1",
+        "host": "ace-desktop",
+        "operation": "status_badge",
+        "provider": "auto-scape",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "8495e04",
+      "source_report": "docs/reports/plan-134.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "1ec6307bf2cb6858d10ea128eb0bf1c06cffb132ac68a013e6ad06a06de33ddf",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "downloads",
+        "contract_version": "downloads.fpack/1",
+        "host": "ace-desktop",
+        "operation": "submit",
+        "provider": "auto-get",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "db0aad9",
+      "source_report": "docs/reports/plan-130.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "56189ce311ca7f2d43ae9320356105257e5863b71de39447671618e9c87789b8",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "file-reveal",
+        "contract_version": "autoos.file-reveal/1",
+        "host": "ace-desktop",
+        "operation": "reveal_path",
+        "provider": "auto-explorer",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "b8a599e",
+      "source_report": "docs/reports/plan-133.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "4ff3fb647e75cd1f9bb2546026b6448ad7a7c848c80e5ebbd4662ab53aa3a043",
+      "identity": {
+        "access_mode": "static_link",
+        "capability_key": "install",
+        "contract_version": "auto.install/1",
+        "host": "ace-desktop",
+        "operation": "search_packages",
+        "provider": "auto-man",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "88bf74e",
+      "source_report": "docs/reports/plan-147.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "eb2933a3cc7ab917e084dce5e713495aed97b051fec687679cb34e3f3863130d",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "media-focus",
+        "contract_version": "acs.media-focus/1",
+        "host": "ace-desktop",
+        "operation": "request_focus",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "4975ae8",
+      "source_report": "docs/reports/plan-137.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "1b4cc63662d8e8746b64a6df398ddb95c874491a6012b8b20f2b256e819333ef",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "multi-dep-discovery",
+        "contract_version": "acs.discovery/1",
+        "host": "ace-desktop",
+        "operation": "resolve_deps",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "af18286",
+      "source_report": "docs/reports/plan-131.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "1b4cc63662d8e8746b64a6df398ddb95c874491a6012b8b20f2b256e819333ef",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "notes",
+        "contract_version": "notes.fpack/1",
+        "host": "ace-desktop",
+        "operation": "create_note",
+        "provider": "auto-notes",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "af18286",
+      "source_report": "docs/reports/plan-131.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "2ec23a8c83b26367d8fdadbb69fbbfb3833db78d643797e62a1ef0c75f8181d8",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "notifications",
+        "contract_version": "autoos.notifications/1",
+        "host": "ace-desktop",
+        "operation": "post_notice",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "25f783e",
+      "source_report": "docs/reports/plan-146.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "eb2933a3cc7ab917e084dce5e713495aed97b051fec687679cb34e3f3863130d",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "print-output",
+        "contract_version": "acs.print-output/1",
+        "host": "ace-desktop",
+        "operation": "submit_job",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "4975ae8",
+      "source_report": "docs/reports/plan-137.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "5170c96bf096324119757c2bf0970c66321e9f1a4e28cfb74133ce4850c0a3db",
+      "identity": {
+        "access_mode": "ui_brick",
+        "capability_key": "quick-lookup",
+        "contract_version": "quick-lookup.fpack/1",
+        "host": "ace-desktop",
+        "operation": "embed_panel",
+        "provider": "auto-lookup",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "1cdc075",
+      "source_report": "docs/reports/plan-116.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "2d10baf14656d8ea609392c012e564bbdd1167c8a619fd4bcd2698a3c474e001",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "quick-lookup",
+        "contract_version": "quick-lookup.fpack/1",
+        "host": "ace-desktop",
+        "operation": "lookup_term",
+        "provider": "auto-lookup",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "b9ff4a7",
+      "source_report": "docs/reports/plan-148.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "3d786d2e4d181f1bc39d6764b01d20100b02d8f09bd83cbfaac82728cf8bb9f0",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "screenshot",
+        "contract_version": "autoos.screenshot/1",
+        "host": "ace-desktop",
+        "operation": "capture_region",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "87b53e4",
+      "source_report": "docs/reports/plan-128.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "94a3ecd767be352a8f11beacf07c1555b98bc30410598a1d81d5ba0decb7e74a",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "search-ai",
+        "contract_version": "acs.search-ai/1",
+        "host": "ace-desktop",
+        "operation": "query_local",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "ce096c3",
+      "source_report": "docs/reports/plan-136.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "3e46da74ea2ed341c2a73aaab43b230d75481695c2717119f6f146f107f02d7b",
+      "identity": {
+        "access_mode": "dynamic_link",
+        "capability_key": "settings",
+        "contract_version": "autoos.settings/1",
+        "host": "ace-desktop",
+        "operation": "inspect_capabilities",
+        "provider": "auto-os-config",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "7ca5c46",
+      "source_report": "docs/reports/plan-132.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "a30d080038a59e2900e54713449419762f7baafa025389eaaaa9c0b0b4734d1e",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "stickers",
+        "contract_version": "acs.stickers/1",
+        "host": "ace-desktop",
+        "operation": "insert_draft",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "5bc808c",
+      "source_report": "docs/reports/plan-135.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "4115532809628cd5232bd44b9dafa7cdb85dacdb6d5199429c437990fa44df0d",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "studio-codegen",
+        "contract_version": "acs.studio.codegen/1",
+        "host": "ace-desktop",
+        "operation": "scaffold_and_merge",
+        "provider": "auto-acs-studio",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "70aab53",
+      "source_report": "apps/auto-acs-studio/docs/reports/plan-005.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "fc3f153a8ca8f656e2c3514b2eaa16cbf643e950cbb0d15e62685c82d1ab0291",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "syslog",
+        "contract_version": "autoos.syslog/1",
+        "host": "ace-desktop",
+        "operation": "read_session_ring",
+        "provider": "auto-ui-host",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "1c800e1",
+      "source_report": "docs/reports/plan-129.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "b36d4b4574873478e045c09f6a08df9fe66c7b2f79353f3b809894d0793879a0",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "text-surface",
+        "contract_version": "acs.text-surface/1",
+        "host": "ace-desktop",
+        "operation": "copy_selection",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "2d57e12",
+      "source_report": "docs/reports/plan-145.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "1b4cc63662d8e8746b64a6df398ddb95c874491a6012b8b20f2b256e819333ef",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "work-items",
+        "contract_version": "work-items.fpack/1",
+        "host": "ace-desktop",
+        "operation": "list_items",
+        "provider": "auto-todo",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "af18286",
+      "source_report": "docs/reports/plan-131.md",
+      "verdict": "pass"
+    },
+    {
+      "evidence_digest": "1ec6307bf2cb6858d10ea128eb0bf1c06cffb132ac68a013e6ad06a06de33ddf",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "downloads",
+        "contract_version": "downloads.fpack/1",
+        "host": "ace-desktop",
+        "operation": "submit",
+        "provider": "auto-get",
+        "target_arch": "amd64",
+        "target_os": "windows",
+        "version": "0.6.0-rc2"
+      },
+      "source_commit": "db0aad9",
+      "source_report": "docs/reports/plan-130.md",
+      "verdict": "pass"
+    }
+  ],
+  "manifest_apps": [
+    "013-todo",
+    "015-notes",
+    "027-file-manager",
+    "028-launcher",
+    "039-syslog",
+    "acs-studio",
+    "auto-get",
+    "auto-lookup",
+    "os-config"
+  ],
+  "providers": [
+    {
+      "app_id": "acs-studio",
+      "commit": "70aab53b5e7a46f9d6c3a0303a1a83b286444134",
+      "id": "auto-acs-studio",
+      "repo": "apps/auto-acs-studio"
+    },
+    {
+      "app_id": "027-file-manager",
+      "commit": "62ed98b4bc3c1dc77f07e3e035a67127299104ac",
+      "id": "auto-explorer",
+      "repo": "apps/auto-explorer"
+    },
+    {
+      "app_id": "auto-get",
+      "commit": "0b49579e97f08d701b1271f3b40519bd17c5209c",
+      "id": "auto-get",
+      "repo": "apps/auto-get"
+    },
+    {
+      "app_id": "auto-lookup",
+      "commit": "536787cb1b5a82cd1d801b20361c61be415e33be",
+      "id": "auto-lookup",
+      "repo": "../auto-lookup"
+    },
+    {
+      "app_id": null,
+      "commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "id": "auto-man",
+      "repo": "../auto-man"
+    },
+    {
+      "app_id": "015-notes",
+      "commit": "4e3d47e302b674379be4f42e65fd67621f7ecc0d",
+      "id": "auto-notes",
+      "repo": "apps/auto-notes"
+    },
+    {
+      "app_id": "os-config",
+      "commit": "b319f167fe962a2cb63fc6c7991ec1e4a4743fd9",
+      "id": "auto-os-config",
+      "repo": "apps/auto-os-config/auto"
+    },
+    {
+      "app_id": null,
+      "commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "id": "auto-os-desktop",
+      "repo": "host/desktop"
+    },
+    {
+      "app_id": null,
+      "commit": "c53af8dcb4036db6a8fbf8ef910031b92da2a06f",
+      "id": "auto-scape",
+      "repo": "apps/auto-scape"
+    },
+    {
+      "app_id": "013-todo",
+      "commit": "6333ada05566ac695027a28d76051090da1025e6",
+      "id": "auto-todo",
+      "repo": "apps/auto-todo"
+    },
+    {
+      "app_id": "039-syslog",
+      "commit": "1c800e1",
+      "id": "auto-ui-host",
+      "repo": "apps/auto-syslog"
+    },
+    {
+      "app_id": null,
+      "commit": "8659b40cb",
+      "id": "auto-ui-platform",
+      "repo": "../auto-ui"
+    }
+  ],
+  "public_catalog_content_sha256": "071ebeb9252d025d2c94b7bb9965f5d997738453a349965976302f29850eb783",
+  "public_catalog_file_sha256": "ede1da01d361a6bad8d60a667ef827d3927a56b6677db7702261e7566dab5a26",
+  "record_sources": [
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "ape-readonly-sample",
+        "contract_version": "acs.ape-sample/1",
+        "host": "aunix-desktop",
+        "operation": "render_status",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "autolens",
+        "contract_version": "acs.lens-app/1",
+        "host": "aunix-desktop",
+        "operation": "capture_region",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "brick-migration",
+        "contract_version": "acs.brick-migration/1",
+        "host": "aunix-desktop",
+        "operation": "resolve_alias",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "downloads",
+        "contract_version": "downloads.fpack/1",
+        "host": "aunix-desktop",
+        "operation": "submit",
+        "provider": "auto-get",
+        "target_arch": "amd64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "0b49579e97f08d701b1271f3b40519bd17c5209c",
+      "provider_repo": "apps/auto-get",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "media-focus",
+        "contract_version": "acs.media-focus/1",
+        "host": "aunix-desktop",
+        "operation": "request_focus",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "multi-dep-discovery",
+        "contract_version": "acs.discovery/1",
+        "host": "aunix-desktop",
+        "operation": "resolve_deps",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "print-output",
+        "contract_version": "acs.print-output/1",
+        "host": "aunix-desktop",
+        "operation": "submit_job",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "search-ai",
+        "contract_version": "acs.search-ai/1",
+        "host": "aunix-desktop",
+        "operation": "query_local",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "stickers",
+        "contract_version": "acs.stickers/1",
+        "host": "aunix-desktop",
+        "operation": "insert_draft",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "studio-codegen",
+        "contract_version": "acs.studio.codegen/1",
+        "host": "aunix-desktop",
+        "operation": "scaffold_and_merge",
+        "provider": "auto-acs-studio",
+        "target_arch": "amd64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "70aab53b5e7a46f9d6c3a0303a1a83b286444134",
+      "provider_repo": "apps/auto-acs-studio",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "text-surface",
+        "contract_version": "acs.text-surface/1",
+        "host": "aunix-desktop",
+        "operation": "copy_selection",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": "6fcd6a1ce7c3b111cd37cb86d1372f7cb83db94336682ce69d7d42e9a5e895eb",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "ape-readonly-sample",
+        "contract_version": "acs.ape-sample/1",
+        "host": "ace-desktop",
+        "operation": "render_status",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "91f15a56681b85b9329200b68520c4529e79b579e7f8538f5ee719569687a36b",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "autolens",
+        "contract_version": "acs.lens-app/1",
+        "host": "ace-desktop",
+        "operation": "capture_region",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "bc0fb929568d79582afefeac65fcfa9c83f865490e48df40cd977ec02275cd10",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "brick-migration",
+        "contract_version": "acs.brick-migration/1",
+        "host": "ace-desktop",
+        "operation": "resolve_alias",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "ddad8d4d91d600ffd6e644c07eb19107cdf006f9be55e307367dc6658343dfea",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "clipboard",
+        "contract_version": "autoos.clipboard/1",
+        "host": "ace-desktop",
+        "operation": "read_write_text",
+        "provider": "auto-ui-platform",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "8659b40cb",
+      "provider_repo": "../auto-ui",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "5170c96bf096324119757c2bf0970c66321e9f1a4e28cfb74133ce4850c0a3db",
+      "identity": {
+        "access_mode": "ui_brick",
+        "capability_key": "downloads",
+        "contract_version": "downloads.fpack/1",
+        "host": "ace-desktop",
+        "operation": "embed_panel",
+        "provider": "auto-get",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "0b49579e97f08d701b1271f3b40519bd17c5209c",
+      "provider_repo": "apps/auto-get",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "6fcd6a1ce7c3b111cd37cb86d1372f7cb83db94336682ce69d7d42e9a5e895eb",
+      "identity": {
+        "access_mode": "ape",
+        "capability_key": "downloads",
+        "contract_version": "ape.status-item/1",
+        "host": "ace-desktop",
+        "operation": "status_badge",
+        "provider": "auto-scape",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "c53af8dcb4036db6a8fbf8ef910031b92da2a06f",
+      "provider_repo": "apps/auto-scape",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "1ec6307bf2cb6858d10ea128eb0bf1c06cffb132ac68a013e6ad06a06de33ddf",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "downloads",
+        "contract_version": "downloads.fpack/1",
+        "host": "ace-desktop",
+        "operation": "submit",
+        "provider": "auto-get",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "0b49579e97f08d701b1271f3b40519bd17c5209c",
+      "provider_repo": "apps/auto-get",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "56189ce311ca7f2d43ae9320356105257e5863b71de39447671618e9c87789b8",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "file-reveal",
+        "contract_version": "autoos.file-reveal/1",
+        "host": "ace-desktop",
+        "operation": "reveal_path",
+        "provider": "auto-explorer",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "62ed98b4bc3c1dc77f07e3e035a67127299104ac",
+      "provider_repo": "apps/auto-explorer",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "4ff3fb647e75cd1f9bb2546026b6448ad7a7c848c80e5ebbd4662ab53aa3a043",
+      "identity": {
+        "access_mode": "static_link",
+        "capability_key": "install",
+        "contract_version": "auto.install/1",
+        "host": "ace-desktop",
+        "operation": "search_packages",
+        "provider": "auto-man",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "../auto-man",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "eb2933a3cc7ab917e084dce5e713495aed97b051fec687679cb34e3f3863130d",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "media-focus",
+        "contract_version": "acs.media-focus/1",
+        "host": "ace-desktop",
+        "operation": "request_focus",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "1b4cc63662d8e8746b64a6df398ddb95c874491a6012b8b20f2b256e819333ef",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "multi-dep-discovery",
+        "contract_version": "acs.discovery/1",
+        "host": "ace-desktop",
+        "operation": "resolve_deps",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "1b4cc63662d8e8746b64a6df398ddb95c874491a6012b8b20f2b256e819333ef",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "notes",
+        "contract_version": "notes.fpack/1",
+        "host": "ace-desktop",
+        "operation": "create_note",
+        "provider": "auto-notes",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "4e3d47e302b674379be4f42e65fd67621f7ecc0d",
+      "provider_repo": "apps/auto-notes",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "2ec23a8c83b26367d8fdadbb69fbbfb3833db78d643797e62a1ef0c75f8181d8",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "notifications",
+        "contract_version": "autoos.notifications/1",
+        "host": "ace-desktop",
+        "operation": "post_notice",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "eb2933a3cc7ab917e084dce5e713495aed97b051fec687679cb34e3f3863130d",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "print-output",
+        "contract_version": "acs.print-output/1",
+        "host": "ace-desktop",
+        "operation": "submit_job",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "5170c96bf096324119757c2bf0970c66321e9f1a4e28cfb74133ce4850c0a3db",
+      "identity": {
+        "access_mode": "ui_brick",
+        "capability_key": "quick-lookup",
+        "contract_version": "quick-lookup.fpack/1",
+        "host": "ace-desktop",
+        "operation": "embed_panel",
+        "provider": "auto-lookup",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "536787cb1b5a82cd1d801b20361c61be415e33be",
+      "provider_repo": "../auto-lookup",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "2d10baf14656d8ea609392c012e564bbdd1167c8a619fd4bcd2698a3c474e001",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "quick-lookup",
+        "contract_version": "quick-lookup.fpack/1",
+        "host": "ace-desktop",
+        "operation": "lookup_term",
+        "provider": "auto-lookup",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "536787cb1b5a82cd1d801b20361c61be415e33be",
+      "provider_repo": "../auto-lookup",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "3d786d2e4d181f1bc39d6764b01d20100b02d8f09bd83cbfaac82728cf8bb9f0",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "screenshot",
+        "contract_version": "autoos.screenshot/1",
+        "host": "ace-desktop",
+        "operation": "capture_region",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "94a3ecd767be352a8f11beacf07c1555b98bc30410598a1d81d5ba0decb7e74a",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "search-ai",
+        "contract_version": "acs.search-ai/1",
+        "host": "ace-desktop",
+        "operation": "query_local",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "3e46da74ea2ed341c2a73aaab43b230d75481695c2717119f6f146f107f02d7b",
+      "identity": {
+        "access_mode": "dynamic_link",
+        "capability_key": "settings",
+        "contract_version": "autoos.settings/1",
+        "host": "ace-desktop",
+        "operation": "inspect_capabilities",
+        "provider": "auto-os-config",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "b319f167fe962a2cb63fc6c7991ec1e4a4743fd9",
+      "provider_repo": "apps/auto-os-config/auto",
+      "support_status": "host_only"
+    },
+    {
+      "evidence_digest": "a30d080038a59e2900e54713449419762f7baafa025389eaaaa9c0b0b4734d1e",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "stickers",
+        "contract_version": "acs.stickers/1",
+        "host": "ace-desktop",
+        "operation": "insert_draft",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "4115532809628cd5232bd44b9dafa7cdb85dacdb6d5199429c437990fa44df0d",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "studio-codegen",
+        "contract_version": "acs.studio.codegen/1",
+        "host": "ace-desktop",
+        "operation": "scaffold_and_merge",
+        "provider": "auto-acs-studio",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "70aab53b5e7a46f9d6c3a0303a1a83b286444134",
+      "provider_repo": "apps/auto-acs-studio",
+      "support_status": "preview"
+    },
+    {
+      "evidence_digest": "fc3f153a8ca8f656e2c3514b2eaa16cbf643e950cbb0d15e62685c82d1ab0291",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "syslog",
+        "contract_version": "autoos.syslog/1",
+        "host": "ace-desktop",
+        "operation": "read_session_ring",
+        "provider": "auto-ui-host",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1c800e1",
+      "provider_repo": "apps/auto-syslog",
+      "support_status": "host_only"
+    },
+    {
+      "evidence_digest": "b36d4b4574873478e045c09f6a08df9fe66c7b2f79353f3b809894d0793879a0",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "text-surface",
+        "contract_version": "acs.text-surface/1",
+        "host": "ace-desktop",
+        "operation": "copy_selection",
+        "provider": "auto-os-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": "1b4cc63662d8e8746b64a6df398ddb95c874491a6012b8b20f2b256e819333ef",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "work-items",
+        "contract_version": "work-items.fpack/1",
+        "host": "ace-desktop",
+        "operation": "list_items",
+        "provider": "auto-todo",
+        "target_arch": "arm64",
+        "target_os": "linux",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "6333ada05566ac695027a28d76051090da1025e6",
+      "provider_repo": "apps/auto-todo",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "ape-readonly-sample",
+        "contract_version": "acs.ape-sample/1",
+        "host": "ace-desktop",
+        "operation": "render_status",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "windows",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "autolens",
+        "contract_version": "acs.lens-app/1",
+        "host": "ace-desktop",
+        "operation": "capture_region",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "windows",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "brick-migration",
+        "contract_version": "acs.brick-migration/1",
+        "host": "ace-desktop",
+        "operation": "resolve_alias",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "windows",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": "1ec6307bf2cb6858d10ea128eb0bf1c06cffb132ac68a013e6ad06a06de33ddf",
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "downloads",
+        "contract_version": "downloads.fpack/1",
+        "host": "ace-desktop",
+        "operation": "submit",
+        "provider": "auto-get",
+        "target_arch": "amd64",
+        "target_os": "windows",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "0b49579e97f08d701b1271f3b40519bd17c5209c",
+      "provider_repo": "apps/auto-get",
+      "support_status": "supported"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "media-focus",
+        "contract_version": "acs.media-focus/1",
+        "host": "ace-desktop",
+        "operation": "request_focus",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "windows",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "multi-dep-discovery",
+        "contract_version": "acs.discovery/1",
+        "host": "ace-desktop",
+        "operation": "resolve_deps",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "windows",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "print-output",
+        "contract_version": "acs.print-output/1",
+        "host": "ace-desktop",
+        "operation": "submit_job",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "windows",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "screenshot",
+        "contract_version": "autoos.screenshot/1",
+        "host": "ace-desktop",
+        "operation": "capture_region",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "windows",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "search-ai",
+        "contract_version": "acs.search-ai/1",
+        "host": "ace-desktop",
+        "operation": "query_local",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "windows",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "stickers",
+        "contract_version": "acs.stickers/1",
+        "host": "ace-desktop",
+        "operation": "insert_draft",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "windows",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "studio-codegen",
+        "contract_version": "acs.studio.codegen/1",
+        "host": "ace-desktop",
+        "operation": "scaffold_and_merge",
+        "provider": "auto-acs-studio",
+        "target_arch": "amd64",
+        "target_os": "windows",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "70aab53b5e7a46f9d6c3a0303a1a83b286444134",
+      "provider_repo": "apps/auto-acs-studio",
+      "support_status": "pending_verification"
+    },
+    {
+      "evidence_digest": null,
+      "identity": {
+        "access_mode": "service",
+        "capability_key": "text-surface",
+        "contract_version": "acs.text-surface/1",
+        "host": "ace-desktop",
+        "operation": "copy_selection",
+        "provider": "auto-os-desktop",
+        "target_arch": "amd64",
+        "target_os": "windows",
+        "version": "0.6.0-rc2"
+      },
+      "internal_source": null,
+      "provider_commit": "1cdc07513d884a5ba53121322b489e536d8dab12",
+      "provider_repo": "host/desktop",
+      "support_status": "pending_verification"
+    }
+  ],
+  "release": {
+    "source_pins_sha256": "45c0a1b386ff73bd9e6d4b95bc958780d913d07de109219b7021b91d03e30e83",
+    "targets": [
+      {
+        "host": "aunix-desktop",
+        "target_arch": "amd64",
+        "target_os": "linux"
+      },
+      {
+        "host": "ace-desktop",
+        "target_arch": "arm64",
+        "target_os": "linux"
+      },
+      {
+        "host": "ace-desktop",
+        "target_arch": "amd64",
+        "target_os": "windows"
+      }
+    ],
+    "version": "0.6.0-rc2"
+  },
+  "schema": "acs.catalog.internal/1"
+}

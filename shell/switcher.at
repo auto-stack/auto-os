@@ -4,7 +4,9 @@
 // 形态：Ctrl+Tab 召唤的窗口切换器——MRU 序窗口面板（lucide 图标 + 标题，
 // 472 debt「标题展示归 switcher」在此收口），键盘流选中确认聚焦。
 // 宿主负责 Ctrl+Tab 召唤与按键事件，下行 RebuildMru 只在打开时重建。
-// 切换器仅改变预选，确认时才发 focus 让宿主核验窗口身份。
+// PLAN-120 (UX-04): 冻结当前区（含全区可见及最小化窗）MRU 快照，标题含文档名与
+// 未保存标志（●），缺失或私密缩略图自动回落图标；预览期零提交，确认时宿主单次
+// 核验 (workspace, slot, generation)，空表或全部关闭回桌面。
 //
 // 接缝（协议 v1.1，schema/projection-protocol-v1.md）：
 //   出：`__desktop_cmd`（`focus\t<wid>` 确认或 `switcher_toggle` 外点取消；宿主读+清）

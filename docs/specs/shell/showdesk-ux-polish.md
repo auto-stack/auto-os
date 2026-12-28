@@ -57,49 +57,33 @@
   挂账；日后立项日历 app 时另行补线）。
 - 协议 v1.8 §2 新字段：`__wm_date`。
 
-## SD-04 未读角标形态
+## SD-04 未读角标与显式已读（PLAN-014 + PLAN-121 SD-01）
 
-- 计数合同不变：`__wm_notes_unread`（数值）照旧；显示串由宿主派生
-  `__wm_notes_badge`——unread > 9 → `"9+"`，0 → `""`，其余为十进制
-  串（.at 视图无数值比较原语，I9 单点派生）。
-- 视觉 = notification 位图钮包 relative col，badge 为 absolute 16px
-  圆（`rounded-full bg-error text-primary-foreground`）压位图右上角
-  （`-top-1 -right-1`）；数字 >9 显示 "9+"。双端（iced/Vue）同
-  class 同形态（505 B1 数据驱动口径）；浅色主题角标 #EF4444 不变。
+- 计数合同：`__wm_notes_unread`（数值）由宿主 `NotificationCenterHost` 单源维护；显示串由宿主派生 `__wm_notes_badge`——unread > 9 → `"9+"`，0 → `""`，其余为十进制串。
+- **显式已读**：打开通知面板**不**清空未读数；仅点击通知正文（`notes_open\t<id>`）或显式标记已读（`notes_mark_read` / `notes_mark_all_read`）推进已读水位并刷新 `__wm_notes_unread` 与 `__wm_notes_badge`。
+- **宿主持有可见性与幂等关闭**：`__wm_notes_visible` 唯一真相归宿主；`shell/notification_center.at` 的 × 按钮、外点 scrim、`Esc`、来源跳转与铃铛切换统一经幂等 `notes_close` / `notes_toggle` 复位宿主可见性、清除铃铛高亮并恢复此前聚焦窗口，重复旧关闭请求恒为无副作用 no-op、绝不反开。
+- 视觉 = notification 位图钮包 relative col，badge 为 absolute 16px 圆（`rounded-full bg-error text-primary-foreground`）压位图右上角（`-top-1 -right-1`）；数字 >9 显示 "9+"。双端（iced/Vue）同 class 同形态；浅色主题角标 #EF4444 不变。
 
-## SD-05 通知来源跳转
+## SD-05 通知来源核验与原区/原窗/原文档定位（PLAN-014 + PLAN-121 SD-01）
 
-- **来源记录**：宿主 notify 落库记来源 app id——`notify_source` 分段
-  归因（联合排空泵按注册表窗段分段执行，段前置置 source、命令顺序与
-  扁平 concat 逐一相同，Shutdown 短路按段传递；特权段恒 None）。
-  `NotificationEntry.app` 随 persist/restore 持久化（旧库缺键 → ""）。
-- **注入面**（协议 v1.8 §2）：`__wm_notes` 增 `app` 字段（合同面）；
-  B12 规避期平行列表同型加 `note_apps`——**召唤与活更新两个注入点都
-  必须写**（单点漏写 → RebuildNotes 下标读 IndexError，域外防御读
-  兜底）。W-14（B12 宿主修复）落地后 `note_apps` 消参（挂账
-  PLAN-014 §10-Q5）。
-- **跳转**：通知整行 mouse-area `onclick: .OpenSource(r.app)` →
-  `activate\t<app>` 动词（复用 472 activate 两臂：未运行启动/运行聚
-  焦，零新动词）。`app == ""`（无来源/特权通知/旧库条目）= no-op；
-  跳转即收面板（配合 Esc/外点关闭语义回归绿）。
+- **来源与上行核验**：普通 ACE 应用经 `ControlMsg::DesktopBus` 上行至 `rqhost -> DesktopHostState` 时，宿主核验注册存活 `(app_id, slot, generation, workspace_id)` 并限制普通应用动词（仅 `notify` / `log`），拒绝未注册发件方、越权动词及冒充 `system` / `urgent` 的上行并记安全审计。
+- **注入面**（协议 v1.8 §2）：`__wm_notes` 与 `note_ids`/`note_kinds`/`note_msgs`/`note_ats`/`note_apps` 平行列表按同一修订投影（含进行中/需处理/最近分组前缀与未读标记）。
+- **原区/原窗/原文档跳转**：点击通知行发 `notes_open\t<id>` 并调用幂等 `.Close()`（同次发 `notes_close`）。宿主标记该条已读后按存活 `(slot, generation)` → 存活 `app_id` → 已注册应用顺序定位回原工作区、原窗口与 `doc_ref` 文档光标；对旧无来源（`app == ""`）或已卸载来源返回明确解释与查找提示，不再静默失效。详见 [notification-center.md](notification-center.md)。
 
-## SD-06 switcher 预选第 2 项 + hover 跟随
+## SD-06 switcher 预选第 2 项、多窗快照与单次提交（PLAN-014 + PLAN-120 SD-01）
 
-- **预选**：`RebuildMru` 重建快照后 `nres > 1 → sel = 1`（Alt-Tab 惯
-  例——MRU 第 1 项 = 当前聚焦窗，Enter 即切最近其他窗）；单条目/空表
-  保持 `sel = 0`。
-- **hover 跟随**：行 mouse-area `onmouseenter: .HoverSel(r.i)` 置
-  `sel = i`（`visible == "1"` 门控——隐藏态悬停不置位）；键盘
-  Advance/Back 从当前 sel 继续（环走），无特判即与鼠标互洽。
-- 快照语义不变：召唤时点定序，打开期间 Advance 不重注（MRU 切换器
-  惯例，Plan 478 D1）。
+- **预选与文档标志**：`RebuildMru` 重建当前区冻结 MRU 快照（含全区可见窗），展示文档名与未保存标志（`●`）；缺失缩略图先画图标与标题，私密窗禁止缩略图预览。`nres > 1 → sel = 1`（预选最近其他窗）；单条目/空表保持 `sel = 0`。
+- **预览期零提交与旧代次拒收**：悬停（`HoverSel`）、方向键、`Tab`/`Shift+Tab` 只移动预选，预览期间提交次数恒为 0；打开新窗不插队至已冻结列表；目标关闭时自动跳过，全部关闭或空表回桌面。`Enter`/点击确认由宿主单次核验 `(workspace, slot, generation)` 后恢复最小化并更新 MRU；注入已关闭窗同槽旧代次确认恒为无副作用拒绝。`Esc` 或外点取消，不改动 MRU；可信模态打开期间阻止换焦。
+- **任务栏与单/多实例规则**：任务栏按启动顺序跨区稳定、聚焦不重排；点击当前前台聚焦窗即最小化，再点恢复。单实例应用默认跳回原窗所在区，可显式请求移至当前区；多实例应用允许在当前区新建窗口。
 
 ## P041 分区窗口可见性（PLAN-041 SD-03）
 
-### 编译 Shell 共享窗（PLAN-117 SD-02）
+### 编译 Shell 共享窗与工作区生命周期（PLAN-117 SD-02 + PLAN-120 SD-01）
 
-- 工作区从 1 开始。任务栏加号、工作区菜单和 Ctrl+Alt+N 追加普通区，原窗口不跟随。点击区名或 Ctrl+Alt+←/→ 切区。窗口项或固定图标右键选择“移至桌面”，Ctrl+Alt+Shift+←/→ 可移动当前窗。边界不循环，越界及无效目标不生效。
-- `workspace_add`、`workspace<TAB>区号`、`send_to<TAB>槽位<TAB>区号` 由宿主消费。移窗后原区选择下一可见窗，空区无焦点。目标窗在目标区置前。窗口总数不变也要按工作区、代次、最小化、层序及面板状态更新栏和 MRU。
+- 工作区从 1 开始并持久化至 `desktop-workspaces.json`（`AUTO_DESKTOP_WORKSPACES_FILE` 可覆盖）。任务栏工作区总览提供工作（`work`）、休闲（`leisure`）、空白（`blank`）模板、改名、图标、调序、仅复制布局（不克隆窗口）、免打扰偏好键（`default`/`dnd`/`priority`，交付 UX-05）及删除。移除非空区先给出目标区与全部窗口清单，支持取消或整体迁移（末区不可删除）。坏会话文件隔离至 `.corrupt.json` 并安全回退至 UX-01 即时切换与上次完整布局。
+- 获准窗口会话恢复按用户选择逐项执行，记录引用、尺寸、层序、平铺比例与最近焦点，失败逐项重试；私密窗严格禁止保存正文、缩略图与恢复项。
+- `workspace_add`、`workspace_template`、`workspace_rename`、`workspace_duplicate`、`workspace_delete`、`workspace_dnd`、`workspace<TAB>区号`、`send_to<TAB>槽位<TAB>区号`、`win_pin_all`、`win_snap`、`layout<TAB>free|grid|master-stack` 均由宿主实时消费。移窗前取消捕获并终止组合输入（发送 `ImeCancelled`），全区可见仅增可见性、不克隆实例。
+- 标题栏双击切换最大化/还原；拖拽最大化或吸附窗按光标抓取比例平滑还原至浮动尺寸；拖近左/右/上边缘 12 px 呈现吸附预览并松手提交半屏或最大化；网格与主从平铺均按共享像素取整实排窗口，切回浮动恢复原 `floating_rect`。
 - 栏上切换按钮或 Ctrl+Tab 冻结当前区可见窗口顺序。两窗起预选上一窗，Tab、Shift+Tab 和方向键变更预选，Enter 或点行提交。宿主核验当前快照与存活目标。Esc 或外点取消，预选期间没有应用收键。
 - 设置端更换壁纸请求到达时取消未提交的切换预览，不能提升预选窗。若菜单等仍在处理输入，待其收起再显示选择面。选择面期间 Enter 和迟到的切换确认不能改变下层焦点，Esc 或外点返回原区和原露桌态，存活窗口保持原顺序。
 - Ctrl+Alt+D 临时露桌，再按返回。区号和顺序保持。从露桌激活已有窗时直接提交目标区、可见集和焦点，不允许中途将焦点交回原区的别窗。新窗成功创建后位于原区。

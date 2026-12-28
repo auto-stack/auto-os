@@ -78,6 +78,12 @@ Linux X11 使用 `bash scripts/desktop.sh iced --shared-windows`，也可设置 
 
 位图引用帧在相应上传之后发送，额度耗尽时等 ACK 归还。关闭或断连时失效原槽位，回收其位图键、重放缓存及不再使用的上传记录。Renderer 清理后跟踪 GPU 队列完成，空闲时以非阻塞轮询推进。共用字形和可复用图集可留存，应用专属资源不得因进程退出而失去回收路径。进程级 GPU 计数不能单独证明对象销毁。
 
+### 切换采样、动效降级与回收（PLAN-120 SD-02）
+
+- **单调测点与样本审计**：启用 `AUTO_OS_RQ_METRICS=1` 时，宿主在切窗、切区与布局提交路径输出 `[ux-motion]`（含 `tid`、`duration_ms`、`reduced_motion`、`t_input_ms`、`t_compose_ms`）与 `[rq-frame]`/`[rq-replay]`/`[rq-release]`，同版支持 `AUTO_OS_RQ_NO_CULL=1` 关闭裁剪对照；采样校验器（`validate_switch_samples`）须检出时间戳倒序与漏序号。
+- **时延与动效门限（AC-04）**：正常模式切窗 90～120 ms（实配 `105 ms`）、切区 180～240 ms（实配 `210 ms`）；减少动态立即提交焦点且淡变 ≤ 80 ms（实配 `60 ms`）。热态输入到首次可见 P95 ≤ 50 ms、驻留窗可输入 P95 ≤ 120 ms，60 Hz（16.7 ms）下超两周期比例 < 1%（缺 120 Hz 高刷实体设备时该格诚实标为待验）。
+- **可中断性与降级阶梯**：动画仅消费已提交场景，绝不作为收键前置；过期动画结束回调（`transition_id != active_id`）恒丢弃、不得恢复旧焦点。失帧按 `Full → NoBlurParallax → ShortFade → InstantNoPreview` 逐级降级；三指手势冻结 30% 宽阈值与 `650 px/s` 甩动阈值，边界 0.28 阻尼，反向立即从当前进度接手。
+
 ### Windows 测量
 
 启用 `AUTO_OS_RQ_METRICS=1` 记录槽位、重放面积、提交、关窗及完成事件。该诊断下 `AUTO_OS_RQ_NO_CULL=1` 为同源整窗对照，`AUTO_OS_RQ_FULL_MSAA=1` 为全尺寸临时目标对照。配合 `--ace-probe-reopen` 可设 `AUTO_OS_RQ_PROBE_CYCLES` 在同一桌面重复关闭与重开，范围 1～32。窗口数按可见顶层窗与实际进程身份核实。

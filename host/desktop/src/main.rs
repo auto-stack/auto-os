@@ -29,10 +29,12 @@ pub mod acs_brick_migration;
 pub mod acs_clipboard;
 pub mod acs_discovery;
 pub mod acs_fileshare;
+pub mod acs_install;
 pub mod acs_lens;
 pub mod acs_lens_app;
 pub mod acs_lens_handoff;
 pub mod acs_lens_image;
+pub mod acs_lookup;
 pub mod acs_media_print;
 pub mod acs_notifications;
 pub mod acs_screenshot;
@@ -41,6 +43,12 @@ pub mod acs_settings;
 pub mod acs_stickers;
 pub mod acs_syslog;
 pub mod acs_text_surface;
+pub mod desktop_layout;
+pub mod desktop_notifications;
+pub mod desktop_ux04;
+pub mod desktop_widgets;
+pub mod session_policy;
+pub mod shell_variant;
 mod entry_migration;
 mod health;
 mod linux_pkg;
@@ -255,6 +263,58 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--acs-notifications-verify") {
         acs_notifications::run_notifications_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-147 (ACS-04): Unified software install entry coordination CLI (`acs.install/1` / `auto.install/1`)
+    if args.iter().any(|a| a == "--acs-install-op") {
+        acs_install::run_install_op_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-install-verify") {
+        acs_install::run_install_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-148 (ACS-05): Quick Lookup dual-host coordination CLI (`acs.lookup/1`)
+    if args.iter().any(|a| a == "--acs-lookup-op") {
+        acs_lookup::run_lookup_op_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--acs-lookup-verify") {
+        acs_lookup::run_lookup_verify_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-118 (UX-02): Unified desktop grid, showcase, migration & atomic persistence CLI
+    if args.iter().any(|a| a == "--ux02-op" || a.starts_with("--ux02-op=")) {
+        desktop_layout::run_ux02_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-119 (UX-03): Live desktop widgets, Activity Island & shared business state CLI
+    if args.iter().any(|a| a == "--ux03-op" || a.starts_with("--ux03-op=")) {
+        desktop_widgets::run_ux03_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-120 (UX-04): Virtual desktops, window management, tiling & switch telemetry CLI
+    if args.iter().any(|a| a == "--ux04-op" || a.starts_with("--ux04-op=")) {
+        desktop_ux04::run_ux04_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-121 (UX-05): Notification center, ACS task summary & reminders CLI
+    if args.iter().any(|a| a == "--ux05-op" || a.starts_with("--ux05-op=")) {
+        desktop_notifications::run_ux05_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-122 (UX-06): System tray, device controls, IME & Aunix session policy CLI
+    if args.iter().any(|a| a == "--ux06-op" || a.starts_with("--ux06-op=")) {
+        session_policy::run_ux06_cli(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    // PLAN-123 (UX-07): Isolated preview child process & desktop variant verification CLI
+    if args.iter().any(|a| a == "--internal-variant-preview") {
+        shell_variant::run_internal_variant_preview(&args).map_err(std::io::Error::other)?;
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--ux07-op" || a.starts_with("--ux07-op=")) {
+        shell_variant::run_ux07_cli(&args).map_err(std::io::Error::other)?;
         return Ok(());
     }
 

@@ -11,12 +11,12 @@
 | 方向 | 正式计划 | 验收前置 | 最早可做 | 另需核验 |
 |---|---|---|---|---|
 | [UX-01](#ux-01) | [PLAN-117](../plans/archive/117-desktop-ux-01-window-regression.md) · 两窗两区与桌面交互回归修复（Linux r2 已归档） | 无 | Linux 基线已合入；Windows 125%/175% 补验统一移交 PLAN-124 | 同版 AutoUI、Notes、Calc 及可复建组合 |
-| [UX-02](#ux-02) | [PLAN-118](../plans/118-desktop-ux-02-grid-migration.md) · 统一网格、应用与资料橱窗及旧布局迁移（r2 · Linux 先行） | 117 | 117 Linux 区 ID 固定后即接入（Windows 移交 124） | Explorer 授权只读视图和持久化 |
-| [UX-03](#ux-03) | [PLAN-119](../plans/119-desktop-ux-03-widgets-island.md) · 可交互小组件、活动岛与共享业务状态（r2 · Linux 先行） | 118 | 118 实例及矩形稳定后挂载（Windows 移交 124） | 编译 mini 与四个应用状态回执 |
-| [UX-04](#ux-04) | [PLAN-120](../plans/120-desktop-ux-04-workspaces-motion.md) · 虚拟桌面、窗口管理与切换动效（r2 · Linux 先行） | 117、118 | 117 后做窗口与基线，118 后接布局记忆（Windows 移交 124） | 实际多窗、合成测点、Launcher |
-| [UX-05](#ux-05) | [PLAN-121](../plans/121-desktop-ux-05-notifications-acs.md) · 通知中心与 ACS 任务、通知及提醒接入（r2 · Linux 先行） | 117、119、120 | 117 后修收件，119、120 后联调岛和跳转（Windows 移交 124） | ACS-07 摘要与提醒，ACS-01 实际权限 |
-| [UX-06](#ux-06) | [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md) · 系统托盘、设备控制与 Aunix 独立会话（r2 · Linux/Aunix 先行） | 117、120、121 | 117 后做 Linux 托盘和 COSMIC，120、121 后验自有会话（Windows 移交 124） | 设计 04 分站交件、可信登录与退回 COSMIC |
-| [UX-07](#ux-07) | [PLAN-123](../plans/123-desktop-ux-07-auto-customization.md) · Auto 桌面变体、隔离预览与安全回滚（r2 · Linux 先行） | 118、119、120、121、122 | 118～122 接口稳定后试内置变体（Windows 移交 124） | 受限编译、进程隔离、可信恢复 |
+| [UX-02](#ux-02) | [PLAN-118](../plans/archive/118-desktop-ux-02-grid-migration.md) · 统一网格、应用与资料橱窗及旧布局迁移（Linux r2 已归档；[报告](../reports/plan-118.md) / [复审](../reviews/plan-118-review.md)） | 117 | Linux 基线已合入；Windows 125%～200% 补验统一移交 PLAN-124 | Explorer Seam B 只读代理与原子持久化已实证 |
+| [UX-03](#ux-03) | [PLAN-119](../plans/archive/119-desktop-ux-03-widgets-island.md) · 可交互小组件、活动岛与共享业务状态（r2 · Linux 已完成，Windows 移交 124） | 118 | 已完成归档（[报告](../reports/plan-119.md) · [复审](../reviews/plan-119-review.md)） | 编译 mini 与四个应用状态回执 |
+| [UX-04](#ux-04) | [PLAN-120](../plans/archive/120-desktop-ux-04-workspaces-motion.md) · 虚拟桌面、窗口管理与切换动效（r2 · Linux 已完成，Windows 移交 124） | 117、118 | 已完成归档（[报告](../reports/plan-120.md) · [复审](../reviews/plan-120-review.md)） | 实际多窗、合成测点、Launcher |
+| [UX-05](#ux-05) | [PLAN-121](../plans/archive/121-desktop-ux-05-notifications-acs.md) · 通知中心与 ACS 任务、通知及提醒接入（r2 · Linux 已完成，Windows 移交 124） | 117、119、120 | 已完成归档（[报告](../reports/plan-121.md) · [复审](../reviews/plan-121-review.md)） | ACS-07 摘要与提醒宿主接线、上游调度方按 §10 挂待 |
+| [UX-06](#ux-06) | [PLAN-122](../plans/archive/122-desktop-ux-06-tray-aunix-session.md) · 系统托盘、设备控制与 Aunix 独立会话（r2 · Linux 已完成归档，Windows 移交 124） | 117、120、121 | 已完成归档（[报告](../reports/plan-122.md) · [复审](../reviews/plan-122-review.md)）；独立会话 Stage 2–4 保持 `PendingHardwareOrDistro` | 设计 04 分站交件、可信登录与退回 COSMIC |
+| [UX-07](#ux-07) | [PLAN-123](../plans/archive/123-desktop-ux-07-auto-customization.md) · Auto 桌面变体、隔离预览与安全回滚（r2 · Linux 已完成归档，Windows 移交 124） | 118、119、120、121、122 | 已完成归档（[报告](../reports/plan-123.md) · [复审](../reviews/plan-123-review.md)） | 受限编译、进程隔离、可信恢复 |
 | [UX-08](#ux-08) | [PLAN-124](../plans/124-desktop-ux-08-joint-acceptance.md) · 跨平台体验、性能、稳定性、无障碍与 Windows 总验收（r2） | 117、118、119、120、121、122、123 | 117 后可备样；七案 Linux/Aunix 通过后统一执行 117～123 Windows x64 补验与总联验 | 同版制品、Windows x64 实体环境、Aunix 设备与用户试用 |
 
 1. **先恢复基线。** 117 先核[来源与 pin](../plans/DEBTS.md#ux-composition-inputs)，以两窗两区的真实输入、呈现和应用回读固定首败和比较样本。同步记录卡片、通知、平铺和旧配置，不把这些观察写成修复完成。
@@ -85,7 +85,7 @@ AutoOS 负责 [Shell 源码](../../shell) 与真实场景。AutoUI 负责 [宿�
 
 <a id="ux-02"></a>
 
-### UX-02 · [PLAN-118](../plans/118-desktop-ux-02-grid-migration.md) · 统一网格与旧布局迁移
+### UX-02 · [PLAN-118](../plans/archive/118-desktop-ux-02-grid-migration.md) · 统一网格与旧布局迁移（Linux r2 已归档）
 
 接 UX-01 的工作区身份。AutoOS 管理编辑、撤销和布局版本，AutoUI 共用布局、绘制与命中坐标，Explorer 提供已授权的目录视图。沿用[入口与资料的区别](../design/strategy/desktop-organization-deskbox-reference.md)。
 
@@ -93,7 +93,7 @@ AutoOS 负责 [Shell 源码](../../shell) 与真实场景。AutoUI 负责 [宿�
 
 <a id="ux-03"></a>
 
-### UX-03 · [PLAN-119](../plans/119-desktop-ux-03-widgets-island.md) · 恢复活小组件与活动岛
+### UX-03 · [PLAN-119](../plans/archive/119-desktop-ux-03-widgets-island.md) · 恢复活小组件与活动岛（Linux 已完成归档 · Windows 移交 PLAN-124）
 
 接 UX-02 的占格和实例标识。AutoUI 先验证编译路径能挂载 `view mini`、转交输入与释放资源。AutoOS 负责摆放、展开和活动切换，各应用提供状态与动作。
 
@@ -101,7 +101,7 @@ AutoOS 负责 [Shell 源码](../../shell) 与真实场景。AutoUI 负责 [宿�
 
 <a id="ux-04"></a>
 
-### UX-04 · [PLAN-120](../plans/120-desktop-ux-04-workspaces-motion.md) · 工作区、切换体验与动效
+### UX-04 · [PLAN-120](../plans/archive/120-desktop-ux-04-workspaces-motion.md) · 工作区、切换体验与动效
 
 接 UX-01，布局记忆接 UX-02。AutoOS 定义工作与休闲的布局、常用入口、窗口归属和提醒偏好。AutoUI 管理焦点、预览、输入法和合成时序。
 
@@ -109,7 +109,7 @@ AutoOS 负责 [Shell 源码](../../shell) 与真实场景。AutoUI 负责 [宿�
 
 <a id="ux-05"></a>
 
-### UX-05 · [PLAN-121](../plans/121-desktop-ux-05-notifications-acs.md) · 通知中心
+### UX-05 · [PLAN-121](../plans/archive/121-desktop-ux-05-notifications-acs.md) · 通知中心（Linux 已完成归档 · Windows 移交 PLAN-124）
 
 接 UX-01 的投影与焦点。AutoUI 和 AutoOS 先让一款真实应用的通知可达、可清除，关闭按钮、外点和 Esc 同步复位铃铛。再接 [ACS-07](autoos-capability-system.md#acs-07) 的 AutoGet、AutoMan 摘要与提醒，任务执行与取消授权归提供方。
 
@@ -117,7 +117,7 @@ AutoOS 负责 [Shell 源码](../../shell) 与真实场景。AutoUI 负责 [宿�
 
 <a id="ux-06"></a>
 
-### UX-06 · [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md) · 托盘与 Aunix 系统会话
+### UX-06 · [PLAN-122](../plans/archive/122-desktop-ux-06-tray-aunix-session.md) · 托盘与 Aunix 系统会话（Linux 已完成归档 · Windows 移交 PLAN-124）
 
 接 UX-01 的面板路由。AutoOS 负责快捷入口，auto-os-config 负责完整设置，AutoUI 与 AutoInput 负责平台输入，auto-os-distro 负责会话和恢复。
 
@@ -127,7 +127,7 @@ AutoOS 负责 [Shell 源码](../../shell) 与真实场景。AutoUI 负责 [宿�
 
 <a id="ux-07"></a>
 
-### UX-07 · [PLAN-123](../plans/123-desktop-ux-07-auto-customization.md) · Auto 定制与回滚
+### UX-07 · [PLAN-123](../plans/archive/123-desktop-ux-07-auto-customization.md) · Auto 定制与回滚
 
 接 UX-02 至 06 的稳定接口。AutoOS 提供默认样式与另一套布局，AutoUI 负责 [Shell 编译与生成物一致性](https://github.com/auto-stack/auto-ui/blob/1940ef376b292372411b740cf748c8a5ebf4ce7a/crates/auto-ui-tools/src/rust_ui.rs)，AutoLang 负责语言检查，设置提供预览与恢复。
 

@@ -1,0 +1,26 @@
+{
+  "id": "split_top_bar_dock",
+  "name": "顶栏 + 独立底坞",
+  "contract_version": 1,
+  "dock_position": "top",
+  "top_bar_height": 64,
+  "bottom_dock_height": 64,
+  "bar_edge_margin": 8,
+  "split_bottom_dock": true,
+  "immutable_safe": false,
+  "entry_files": [
+    "shell.at",
+    "desktop.at",
+    "dashboard.at",
+    "switcher.at",
+    "notification_center.at"
+  ],
+  "declared_permissions": [
+    "shell.layout",
+    "shell.task_summary",
+    "shell.widget_span",
+    "shell.island_view",
+    "shell.tray_readonly",
+    "shell.quick_action"
+  ]
+}

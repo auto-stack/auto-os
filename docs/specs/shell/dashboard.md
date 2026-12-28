@@ -18,105 +18,64 @@
 > 高口径 152、新增 SD-05 快照冻结集（末帧保留；lang 侧语义归
 > architecture.md ADR-23）。
 
-## SD-01 常驻小组件层（z 序与显隐）
+## SD-01 常驻小组件层（z 序、显隐与可遮挡桌面层，PLAN-119 / UX-03 修订）
 
-- **z 序**：面板与 face 卡的层插在壁纸（+scrim）之上、桌面图标层与全部
-  app 虚拟窗之下（"仅高于壁纸"的用户语义与 R12 可交互性折衷：图标层
-  全屏 BlankPress mouse-area 会吞面板 click，故面板必须在其**上层**；
-  视觉上面板右上与图标网格默认不重叠）。app 窗照常遮挡面板（R3）。
-- **常驻语义（取代 v1 召唤式）**：boot 即挂载并显示（`toggle_dashboard`
-  首调=挂载+显示，幂等）；**× = 隐藏**（visible="0"）、**dock ▦ = 切换**；
-  无 scrim、无外点关闭、无 Esc 关闭。可见性单一事实 = 面板 .at
-  `visible` state（switcher/通知先例），投影 `__wm_dashboard`（"1"/""）
-  供 dock 钮两态高亮。
-- **几何吸附（PLAN-040 SD-01 修订：8×2 定框 + 下缘 tab 条 + 网格算术
-  卡位）**：面板外框 = 屏幕右上 **8 列 × 2 行** 图标网格块（720×176
-  @ 12px；含四围 PAD 12——PLAN-035 T-14 表述并入；内网格 696×152，
-  列距 88 = w-20 80+gap 8、行距 80 = h-[72px] 72+gap 8 节距不变）——
-  用户 2026-09-22 裁定（PLAN-035 的 8×3 定框退役；更早的 10 列框 +
-  内部三等分 sx/sy 缩放已随 035 退役）。**无头行**
-  （PLAN-035 rev4 T-18：72px tab 头行占满一整行网格且空旷，退役——
-  **分页 tab 条 = 面板正下缘 28px 预留带内 hover 显隐的双页签直显**
-  （PLAN-040 用户裁定：pill 右上悬浮退役——hover 预览可点中性，
-  IconClick 外层 mouse-area 承载恢复点击，popover 锚点捕获吞点击
-  绕开），main↔system 互换，SelectTab 既有消息面；lazy 语义不变：
-  非活动页 face 不渲染 + 孵化 Tick 停订）；
-  face 卡 = 网格单元整数倍：宽 **2 格（168）缺省 / 3 格（256）声明或
-  存储**，高 = **满框 2 行格（152）**，卡框线落 88/80 节距网格线；
-  `dashboard_layout` 直出视口绝对矩形（外框 + 格位同一算式，chrome
-  wrapper 与 face 卡永远同源）。8 列单卡行装不下者裁剪 + dev 日志
-  （滚动/增高挂平板网格 v2，PLAN-024 §9.3）。
-- **tab 化**：双固定页签「小组件」(main) /「系统」(system)（stella
-  widget-tabs 语言：居中 pill，激活 `bg-primary/15 text-primary`）。
-  face → tab 映射 = 注册表 category（`system` → 系统页，其余 → 小组件
-  页）。**降耗**：非活动页/面板隐藏时孵化会话 `.Tick` 停订（订阅随消息
-  周期重评估）——重轮询组件"平时不看不影响 CPU"。
-- **× hover 显隐**：面板级 mouse-area enter/leave → show_close；× 条件
-  渲染，槽位固定不跳版。
+- **z 序与命中一致（PLAN-119 修订，关闭 DEBT-024 顶层覆层）**：独立活小组件在
+  `view_desktop()` 中渲染于壁纸与桌面图标之上、全部应用虚拟窗之下（`window_layers`
+  之前），退役旧顶层固定 8×2 覆层（`dashboard_cards`）。点击经单源宿主路由
+  `hit_widget_button` 仲裁——任意可见应用窗或活动岛覆盖处严格阻断小组件点击，编辑态
+  冻结业务交互同时允许 ≥6px 拾取拖拽，单次点击仅派发一次动作（零双触冒泡）。
+- **常驻语义与显隐**：boot 挂载并默认在桌面层可见；任务栏 `▦` 钮与桌面空白右键
+  「桌面小组件」（`dashboard_toggle`）切换 `widgets_host.visible_on_desktop`；
+  `dashboard_close` 仅隐藏桌面小组件层，不影响已授权后台业务（如音乐播放）。
+- **统一网格几何（替代旧 8×2 固定框裁切）**：独立小组件直接消费 PLAN-118 统一整数格
+  （`GridMetrics::physical_rect`），`012-clock` 与 `013-todo` 按源内 `// dashboard span: 3`
+  解析为宽 3 格（`256×152`），`020-music-player` 与 `025-sys-monitor` 为宽 2 格（`168×152`），
+  屏幕空间不足时进入统一暂存队列而非静默裁切。
+- **按工作区显隐与降耗（AC-04）**：小组件按挂载 `workspace_id` 决定可见性（`m.visible`），
+  切离工作区或被窗口完全遮挡时立即停订 UI `Tick` 订阅（隐藏期间零多余重绘），重显或
+  主题翻转时立即拉取最新 `revision` 首帧刷新。
 
-## SD-02 face（活渲染面）
+## SD-02 编译活视图校验与交互动作（PLAN-119 / UX-03 修订）
 
-- **face = app `view mini` 命名视图的宿主拆借渲染**（`view_named`，与
-  主窗同 component/VM 桥——状态一致即视觉一致，非截图/缩放）；事件带
-  face app 标签直达该会话（卡内交互零中转）。
-- **格位（PLAN-035 SD-02 修订；PLAN-040 复核与 SD-01 满框 2 行格 152px
-  口径对齐，T-18 残留清零；PLAN-041 SD-01 span 收缩）**：`dashboard_layout`
-  行主序单卡行 next-fit（**span 2|3 缺省 2**，卡高恒 2 行格 = 152px；
-  **溢出时 span-3 卡依序收缩到 2（收缩仅本布局生效，不回写声明/存储；
-  双行 wrap 会把 2 格高卡折半高/溢框，弃）——全容纳仍不下才裁剪 + dev
-  日志**）；
-  span 三级消费序 = 存储覆写 `shell.dashboard.span.<app>` → **app 源
-  声明标记**（源内唯一标记 `dashboard span: N`，N∈{2,3}；注释形态
-  `// dashboard span: 3`，全文扫描、不锚定 `view mini` 位置——头注
-  提前含该字样会误锚，012-clock 实测在案；parser view-tag 无 props
-  通道，文本契约与 `view mini` grep 探测同族）→ 缺省 2；旧存储 "1"
-  迁移读作 2。face 卡 px
-  spacer 链定位（真实 Stack 子层 padding/align 不可依赖——notification
-  O1 家法）。
-- **卡体双击 → 三态打开**：已有窗 → activate 聚焦（跨分区）；孵化会话
-  → **升格开窗**（`open_window_for_session`——为既有会话建虚拟窗，
-  face/窗零分家）；无会话 → launch。合成消息 `__dashboard_open:<id>`
-  + update 拦截臂；卡内交互控件优先命中（N6d 内外层机制）。
-- **占位卡**：无会话且不可孵化（daemon/back_root/exe 门）→ 宿主合成面
-  （标题 + "未运行 — 点击启动"），点击 = `__dashboard_launch:<id>`。
-- **face 时钟活值（PLAN-041 SD-02）**：012-clock mini 的日期 = civil 算法
-  活值（源内内联 Hinnant 整除式，随孵化会话 tick 每拍重算——禁止硬编码
-  日期初始值：曾致 face/主视图日期恒停旧日）；时间 = 语义 token
-  （`text-foreground`）活绑定。face 值的"陈旧/缺席"现象根因 = 宿主呈现
-  停摆（纯订阅 tick 不触发 present，PLAN-041 T-14 修——见 showdesk-ux-polish
-  present 契约），非 face 值通道缺陷。
+- **编译声明校验门（AC-01）**：宿主经 `validate_mini_view_source` + `resolve_mini_source_path`
+  调用真实 AutoUI 方言编译器（`auto_ui_dialect::UiParser` + `lower_ui`）校验 `widget`
+  的 `named_views` 是否声明 `"mini"` 并提取消息表，仅放行已注册、协议版本匹配
+  （`MINI_PROTOCOL_VERSION = 1`）且后端可用的四源活视图（`012-clock`、`013-todo`、
+  `020-music-player`、`025-sys-monitor`）；注释、伪声明、未注册、版本失配或后端不可用
+  一律具名拒绝（`MiniRejectReason`），禁止以静态启动卡冒充活视图。
+- **卡内按钮优先与双击开窗（AC-02）**：卡片内部交互按钮（待办勾选、音乐上一曲/播放暂停/
+  下一曲、时钟计时、监视器刷新）优先命中且固定行高与渲染像素对齐；点击卡片空白区单次
+  吞并防穿透底层图标，450 ms 内双击空白区或点击右上 `↗` 触发打开/升格主窗。
+- **时钟、监视器、待办与音乐真源**：
+  - `012-clock`：消费系统真实本地时区偏移（`chrono::Local::now().offset()`）与 Hinnant
+    民历算法，支持跨分/跨日刷新及计时器状态同步至活动岛。
+  - `025-sys-monitor`：真实采样 Linux `/proc/stat` 与 `/proc/meminfo` 并维护 16 点趋势。
+  - `013-todo`：单源原子工作项存储（`AUTO_TODO_WORK_ITEMS_FILE` 同步注入子进程），单次
+    勾选严格一次写入，只读 `git:` 项拒绝写入。
+  - `020-music-player`：严格单播放实例（`playback_instance_count == 1`），桌面小组件、
+    活动岛与主窗共享同一曲目、秒数与队列。
 
-## SD-03 faces 推导与孵化
+## SD-03 受管无窗会话、升降格与代次释放（PLAN-119 / UX-03 修订）
 
-- **两级推导**：①注册表全量扫 `view mini` 文本探测（grep 级，含未
-  运行）；②会话化后 `named_views()` 精确确认（文本误报兜底）。
-- **三态**：running（有窗）/ hatched（静默孵化 windowless 会话）/
-  placeholder（不可孵化）。**孵化门**：非 outproc/exe 且
-  `daemon`/`back_root` 均无（inproc 合并 VM 内 back_port 不构成外部
-  依赖——025-sys-monitor 以孵化形态直显真数据）。孵化会话常驻不回收；
-  `shell.dashboard.enabled`（csv，缺席=全纳入）过滤 + span 读回。
-- **注入面**：`face_ids/titles/icons/statuses/spans/tabs` 平行字符串
-  列表 + `__dashboard_faces` 合同面 Obj 数组 + `__panel_w/h/top` px
-  几何（宿主单一事实，.at 镜像）。faces 读回必须走物化读
-  （`read_state_as_vec`——write_state_vec 落 VM 堆为 VmRef）。
-- **孵化会话上行（PLAN-035 SD-03）**：联合排空段扩容——windowless
-  孵化会话不在 `wm.wins`，其 `__desktop_cmd`（notify 词面）自
-  PLAN-035 起并入注册表窗分段排空（registry_id = 孵化映射键，归因
-  沿用；词表白名单不变）。孵化发件方自持去重旗标（如 music 空曲库
-  一次性通知），宿主 push_notification 另有尾条 kind+msg 去重。
+- **单源会话与升降格（AC-02）**：`WidgetHub::open_or_promote` 统一裁决——主窗已在则切回
+  其所在工作区并聚焦（`FocusExistingWindow`），无窗受管会话原地升格（`PromoteWindowless`），
+  并发启动自动合并（`CoalescedPendingLaunch`），启动失败即时清理 `pending_launches` 防卡死；
+  关闭主窗不中断已授权后台播放或传输任务。
+- **幂等动作回执与代次隔离（AC-02 / AC-04）**：变更动作携带 `(request_id, mount_gen, expected_rev)`
+  并返回可查询的 `ActionReceipt`；重复 `request_id` 返回 `DuplicateNoOp`、旧修订返回
+  `StaleRevision`、旧代次或断线挂载返回 `StaleGeneration`（零副作用）。断线卡片显示上次
+  更新时间与可点 `[重试]` 恢复入口；末视图卸载释放全部专属表面与 Tick 订阅
+  （`exclusive_surfaces == 0`、`active_subs == 0`）。
 
-## SD-04 配置与持久化
+## SD-04 持久化、总线动词与协议兼容（PLAN-119 / UX-03 修订）
 
-- `shell.dashboard.enabled`（csv 纳入清单；缺席 = 未配置 = 首次召唤
-  自动纳入全部候选）、`span.<app>`（PLAN-035："2"|"3"，缺省 2；旧
-  "1" 迁移读作 2）。宿主
-  `storage_host_read`/`storage_host_publish` 直读写（非几何无动词，
-  boot 生效——既定判定）；编辑 popover UI 入口延后（F-01，命令/存储链
-  已通并有词表测试）。
-- 协议 v1.8（auto-lang `schema/projection-protocol-v1.md` §6）：入向
-  `__dashboard_faces`/`__wm_dashboard`/几何注入；出向
-  `__dashboard_cmd`（toggle/close/pin/unpin/span/launch 六动词，面板
-  上行）+ shell `__desktop_cmd` 的 `dashboard_toggle`（dock 钮）。
+- 布局与跨度配置由 PLAN-118 `desktop-layout.json` 承载（见 SD-06）；旧 `shell.dashboard.enabled`
+  与 `span.<app>` 仅在首启迁移阶段只读消费，不再双写旧 `desktop-storage.json`。
+- 协议 v1.8 保持向后兼容：`shell/dashboard.at` 与 `shell/desktop.at` 继续发射
+  `dashboard_toggle` / `dashboard_close`，宿主统一映射至桌面层独立活小组件显隐；新增
+  `island_toggle`、`island_action`、`island_privacy`、`widget_unmount`、`widget_disconnect`
+  总线动词与 `[ux-widget]` / `[ux-island]` 轨迹面，由 `scripts/tests/test_desktop_ux_03.py` 守护。
 
 ## SD-05 快照冻结集（任务栏/pager 缩略末帧保留）
 
@@ -135,3 +94,23 @@
   `sync_snapshot_frozen`（sync 每 tick 全量校正）+
   `service_snapshot_requests`/`SnapshotShot` 裁剪回调跳过；语义决策
   记录归 auto-lang `architecture.md` ADR-23。
+
+## SD-06 独立小组件插槽与旧配置迁移（PLAN-118 / UX-02）
+
+- **统一网格插槽（AC-01）**：桌面小组件以 `ObjectKind::Widget` 接入统一桌面网格，
+  声明 `SpanBounds { min_w, min_h, pref_w, pref_h, max_w, max_h }`（例如 3×2 =
+  256×152），不再被右上固定 8×2 外框静默裁切；屏幕空间不足时走统一暂存队列并
+  在恢复原屏后还原原位。
+- **旧配置精确映射（AC-04）**：
+  - `shell.dashboard.enabled`：**缺键**时发现全部候选小组件；**显式空串 `""`**
+    视为用户主动清空，迁入 0 个小组件（不触发默认播种）。
+  - `shell.dashboard.span.<app>`：旧值 `"1"` 与 `"2"` 均映射为跨度 `2`，`"3"`
+    映射为 `3`；非法或缺失值回退至应用源内 `dashboard span: N` 声明，再回退
+    缺省 `2`。
+  - 保留 `main`/`system` 分类筛选、原有顺序及一次性「保持旧排列」选项；已卸载
+    或缺失应用的小组件与快捷方式生成可修复占位对象（`missing_app: true`），
+    不静默丢弃用户槽位。
+- **实现锚**：auto-ui `crates/auto-ui-runtime/src/ui/desktop_layout.rs`
+  （`resolve_legacy_widget_span` / `preview_legacy_migration`）、auto-os
+  `host/desktop/src/desktop_layout.rs`、`shell/dashboard.at`、
+  `scripts/tests/test_desktop_ux_02.py`。

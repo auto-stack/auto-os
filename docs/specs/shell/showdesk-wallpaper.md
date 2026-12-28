@@ -133,6 +133,31 @@
   实机深浅切换跟随（MCP acceptance，config 实录）。钦定值：深=
   `D:/Down/stella-os/wallpapers/purple.png`、浅=`.../songyu.png`。
 
+## SD-06 多维布局键继承与版本化持久化恢复（PLAN-118 / UX-02）
+
+- **布局键扩展（AC-04）**：独立版本化文件 `desktop-layout.json`（`schema_version: 2`）
+  以四维 `LayoutKey = (user, workspace_id, output_profile, wallpaper_key)` 索引
+  布局页，沿用 SD-04 路径斜线归一 + ASCII 小写折叠 + FNV-1a 64 位指纹算法
+  （`#hex`/`builtin:`/空壁纸落 `default` 底稿）。新工作区或新壁纸仅在首次命中
+  时继承一次底稿，之后互不覆盖；仅显式标记 `all_workspaces = true` 的对象跨区
+  共享。`wallpaper_path_dark`/`wallpaper_path_light` 与活跃 `wallpaper_path`
+  单值播种语义保持不变。
+- **幂等旧布局迁移（AC-04）**：首启若无新版布局文件，先只读预演旧
+  `desktop-storage.json`（读取 `entry_migration.rs` 已完成的 `kanban → 013-todo`
+  结果），依次消费 `shell.desktop.positions.wp/<fp>` 与 `shell.desktop.positions`
+  （同 ID 末值胜），排除 `shell.desktop.hidden` 并保留固定栏差异与自定义项；
+  迁移标记（`migrated_from_legacy: true`、`migration_count: 1`）与迁入内容在
+  同一原子提交落盘，后续重启不再重复导入，且**不双写**旧 `desktop-storage.json`。
+- **写安全、并发合并与损坏恢复（AC-05）**：写路受 `auto_host_runtime::state_file::with_lock`
+  进程间文件锁保护，锁内重读盘上最新版本——若修改键集无交集则自动合并并递增
+  修订，若同修订修改同键则拒绝覆盖并返回 `RevisionConflict`；落盘先备份 `.bak`、
+  写同目录临时文件并 `sync_all` 原子替换、最后回读校验通过才确认提交。若主文件
+  损坏，隔离为 `.corrupt.bak` 后优先从 `.bak` 恢复，若备份亦缺失则安全降级回旧
+  读路预演并给出显式提示。
+- **实现锚**：auto-ui `crates/auto-ui-runtime/src/ui/desktop_layout.rs`（`LayoutStore` /
+  `preview_legacy_migration`）、auto-os `host/desktop/src/desktop_layout.rs`、
+  验证夹具 `scripts/tests/test_desktop_ux_02.py`（V-04/V-05 + 真双进程并发锁测）。
+
 ## 验证
 
 - 宿主单测（auto-lang，`cargo t <filter>`，Category A 允许——本 spec 由
