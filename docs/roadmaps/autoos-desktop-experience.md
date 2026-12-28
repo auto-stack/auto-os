@@ -13,7 +13,7 @@
 | [UX-01](#ux-01) | [PLAN-117](../plans/archive/117-desktop-ux-01-window-regression.md) · 两窗两区与桌面交互回归修复（Linux r2 已归档） | 无 | Linux 基线已合入；Windows 125%/175% 补验统一移交 PLAN-124 | 同版 AutoUI、Notes、Calc 及可复建组合 |
 | [UX-02](#ux-02) | [PLAN-118](../plans/archive/118-desktop-ux-02-grid-migration.md) · 统一网格、应用与资料橱窗及旧布局迁移（Linux r2 已归档；[报告](../reports/plan-118.md) / [复审](../reviews/plan-118-review.md)） | 117 | Linux 基线已合入；Windows 125%～200% 补验统一移交 PLAN-124 | Explorer Seam B 只读代理与原子持久化已实证 |
 | [UX-03](#ux-03) | [PLAN-119](../plans/archive/119-desktop-ux-03-widgets-island.md) · 可交互小组件、活动岛与共享业务状态（r2 · Linux 已完成，Windows 移交 124） | 118 | 已完成归档（[报告](../reports/plan-119.md) · [复审](../reviews/plan-119-review.md)） | 编译 mini 与四个应用状态回执 |
-| [UX-04](#ux-04) | [PLAN-120](../plans/120-desktop-ux-04-workspaces-motion.md) · 虚拟桌面、窗口管理与切换动效（r2 · Linux 先行） | 117、118 | 117 后做窗口与基线，118 后接布局记忆（Windows 移交 124） | 实际多窗、合成测点、Launcher |
+| [UX-04](#ux-04) | [PLAN-120](../plans/archive/120-desktop-ux-04-workspaces-motion.md) · 虚拟桌面、窗口管理与切换动效（r2 · Linux 已完成，Windows 移交 124） | 117、118 | 已完成归档（[报告](../reports/plan-120.md) · [复审](../reviews/plan-120-review.md)） | 实际多窗、合成测点、Launcher |
 | [UX-05](#ux-05) | [PLAN-121](../plans/121-desktop-ux-05-notifications-acs.md) · 通知中心与 ACS 任务、通知及提醒接入（r2 · Linux 先行） | 117、119、120 | 117 后修收件，119、120 后联调岛和跳转（Windows 移交 124） | ACS-07 摘要与提醒，ACS-01 实际权限 |
 | [UX-06](#ux-06) | [PLAN-122](../plans/122-desktop-ux-06-tray-aunix-session.md) · 系统托盘、设备控制与 Aunix 独立会话（r2 · Linux/Aunix 先行） | 117、120、121 | 117 后做 Linux 托盘和 COSMIC，120、121 后验自有会话（Windows 移交 124） | 设计 04 分站交件、可信登录与退回 COSMIC |
 | [UX-07](#ux-07) | [PLAN-123](../plans/123-desktop-ux-07-auto-customization.md) · Auto 桌面变体、隔离预览与安全回滚（r2 · Linux 先行） | 118、119、120、121、122 | 118～122 接口稳定后试内置变体（Windows 移交 124） | 受限编译、进程隔离、可信恢复 |
@@ -101,7 +101,7 @@ AutoOS 负责 [Shell 源码](../../shell) 与真实场景。AutoUI 负责 [宿�
 
 <a id="ux-04"></a>
 
-### UX-04 · [PLAN-120](../plans/120-desktop-ux-04-workspaces-motion.md) · 工作区、切换体验与动效
+### UX-04 · [PLAN-120](../plans/archive/120-desktop-ux-04-workspaces-motion.md) · 工作区、切换体验与动效
 
 接 UX-01，布局记忆接 UX-02。AutoOS 定义工作与休闲的布局、常用入口、窗口归属和提醒偏好。AutoUI 管理焦点、预览、输入法和合成时序。
 

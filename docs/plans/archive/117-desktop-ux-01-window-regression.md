@@ -27,7 +27,7 @@ total_steps: 6
 
 **范围**　恢复新建、移窗、切区、最近窗口顺序（MRU）、最小化再激活和临时显示桌面。复核图标、任务栏、主题、壁纸、启动器、平铺及重开，记录现版四张卡和空通知的实况。
 
-**非目标**　不在这里实现完整总览、布局算法与动效（[PLAN-120](../120-desktop-ux-04-workspaces-motion.md)）、活卡（[PLAN-119](119-desktop-ux-03-widgets-island.md)）或通知存储（[PLAN-121](../121-desktop-ux-05-notifications-acs.md)）。不接管 Windows 自身的虚拟桌面，不恢复 AutoVM。
+**非目标**　不在这里实现完整总览、布局算法与动效（[PLAN-120](120-desktop-ux-04-workspaces-motion.md)）、活卡（[PLAN-119](119-desktop-ux-03-widgets-island.md)）或通知存储（[PLAN-121](../121-desktop-ux-05-notifications-acs.md)）。不接管 Windows 自身的虚拟桌面，不恢复 AutoVM。
 
 ## 2. 架构方案
 
@@ -72,14 +72,14 @@ Windows 恢复后先运行 `python3 -B scripts/tests/test_v_shell_age.py --candi
 - V-01 · AC-01。125%、175% 各录修前与修后。图标双击开便笺输入“甲乙”并置光标于中间，开计算器算 2+3，点栏回便笺插入“中”。同时核顶层窗、子 PID、键事件与“甲中乙”、5。错工具摘要应在孵化前拒绝。
 - V-02 · AC-02。先以两窗同区召唤切换器，核第二项预选、Enter 切到前一窗、Esc 取消与实际收键。建二区，移计算器，一区→二区→一区两轮。每步记录窗口矩形、可见帧、栏、MRU、前台与实际收键对象。最小化后点栏恢复，临时露桌两次。空区按键不落回隐藏窗。关闭再开，旧槽事件不得命中新代。
 - V-03 · AC-03。按住鼠标或拼音预编辑中换区，取消后向新窗输入。外点收板不能点击穿透。故意保持窗口数相同而换区，回放旧投影、双焦点与旧回调，检查器必须判失败。
-- V-04 · AC-04。缩放、重开、深浅热切与自选图，打开启动器、设置、网格及主从平铺，记真实矩形。按债务步骤记录四个 mini 与空曲库通知。失败分别移交 [PLAN-118](118-desktop-ux-02-grid-migration.md)、[PLAN-119](119-desktop-ux-03-widgets-island.md)、[PLAN-120](../120-desktop-ux-04-workspaces-motion.md)、[PLAN-121](../121-desktop-ux-05-notifications-acs.md)，关联原始记录。图标、双击开窗、壁纸或任务栏若较 UI-278 退化，在本案修复并同版重放。
+- V-04 · AC-04。缩放、重开、深浅热切与自选图，打开启动器、设置、网格及主从平铺，记真实矩形。按债务步骤记录四个 mini 与空曲库通知。失败分别移交 [PLAN-118](118-desktop-ux-02-grid-migration.md)、[PLAN-119](119-desktop-ux-03-widgets-island.md)、[PLAN-120](120-desktop-ux-04-workspaces-motion.md)、[PLAN-121](../121-desktop-ux-05-notifications-acs.md)，关联原始记录。图标、双击开窗、壁纸或任务栏若较 UI-278 退化，在本案修复并同版重放。
 
 ## 7. 验收标准
 
 - AC-01　同一合格候选仅一个可见桌面顶层窗，两个应用各有真实业务结果。重激活不增进程，错候选拒绝。
 - AC-02　两轮逐步核对全相符，文档、光标、计算结果和窗口身份保留。显示桌面不产生可切入的额外区。
 - AC-03　错投键、旧代误激活、残影、点击穿透和双重焦点均为零。空区、关闭与恢复均有明确归属。
-- AC-04　已工作的图标、壁纸、双主题、任务栏和缩放重开无回归。按设计 §6.3 留存同机热态与冷态数据供 [PLAN-120](../120-desktop-ux-04-workspaces-motion.md) 比较。既有未恢复项逐条有首次失败、责任和复验入口，组合债保持 open。
+- AC-04　已工作的图标、壁纸、双主题、任务栏和缩放重开无回归。按设计 §6.3 留存同机热态与冷态数据供 [PLAN-120](120-desktop-ux-04-workspaces-motion.md) 比较。既有未恢复项逐条有首次失败、责任和复验入口，组合债保持 open。
 
 ## 8. 执行步骤
 

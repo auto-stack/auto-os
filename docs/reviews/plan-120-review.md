@@ -1,6 +1,6 @@
 # PLAN-120 r2 · Linux 独立正式复审（第 1 次）
 
-2026-12-28 · 第 1 次 · `review_scope: final` · `verdict: needs_fix` · [计划](../plans/120-desktop-ux-04-workspaces-motion.md) · [实施报告](../reports/plan-120.md)
+2026-12-28 · 第 1 次 · `review_scope: final` · `verdict: needs_fix` · [计划](../plans/archive/120-desktop-ux-04-workspaces-motion.md) · [实施报告](../reports/plan-120.md)
 
 **结论：`needs_fix`（退回 `executing` 返修，不放行合并）。** 本轮独立复审在冻结基线与已签录 debug 制品上复验了全部 Rust 单测（`desktop_ux04` 4/4、`desktop_host` 37/37、`desktop_widgets` 5/5、`desktop_layout` 8/8、`shell-pack` 14/14、`test_shell_pack_lib_freshness` 1/1）、Python 套件（`test_desktop_ux_04.py` 5/5、`test_desktop_ux_03.py` 6/6、`test_desktop_ux_02.py` 7/7、`test_desktop_ux_01.py` 11/11）、组合元数据体检（26/26）以及独立私有显示 `Xvfb :192` 真窗重放与反例探测：纯逻辑核心 `ui::desktop_ux04` 与 `--ux04-op` CLI 夹具均绿灯，且全部 10 个新增用例实测远低于 10.000 s 门禁、零测试内隐式编译、全 debug profile；然而，深度代码审查与 `Xvfb :192` 实机反例揭示 **4 项阻塞性契约缺陷（`F-01`～`F-04`）与 1 项中危规范/报告对账缺陷（`F-05`）**：
 
@@ -185,7 +185,7 @@
 
 # PLAN-120 r2 · 第二轮返修后的 Linux 独立正式复审（第 2 次 / Final Pass）
 
-2026-12-28 · 第 2 次 · `review_scope: final` · `verdict: pass` · [计划](../plans/120-desktop-ux-04-workspaces-motion.md) · [实施报告](../reports/plan-120.md)
+2026-12-28 · 第 2 次 · `review_scope: final` · `verdict: pass` · [计划](../plans/archive/120-desktop-ux-04-workspaces-motion.md) · [实施报告](../reports/plan-120.md)
 
 **结论：`pass`（Spark Linux ARM64 r2 范围内正式通过，放行至 `T-07 merge` 收口）。** 首轮复审提出的 4 项 Blocker（`F-01`～`F-04`）与 1 项 Medium（`F-05`）均已在 `auto-ui@bfbecdeb` 与 `auto-os@32ef46fc` 中完整根修并通过独立复验：
 - `F-01`：`Workspaces::from_registry()` 取消 `clamp(1, count)` 按真实持久化 ID 落位，私有 `Xvfb :193` 实机复测 `[id=3]` 非连续工作区冷启首条 `[ux-state]` 精确为 `"ws":3,"count":1`；非空区删除改为两步确认/取消（`request_delete_workspace` / `confirm_delete_workspace` / `cancel_delete_workspace`）并在活跃区变更后调用 `sync_active_workspace_context()`，同步落地 `shell/shell.at`「确认迁移删除」「取消删除」按钮；`sync_shell_projection` 指纹纳入 `ux04_workspaces.doc.revision` 与 `pending_delete.is_some()`；宿主接入 `capture_live_session_windows()` 与 `restore_session_item()`。
