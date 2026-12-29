@@ -160,7 +160,7 @@ python3 -B experiments/zcore/arm64/check.py --manifest "$M" --run "$OUT"
 
 ## 8. 执行步骤
 
-首期只登记计划。获准执行后从含本计划的 Spark `main` 建 `plan-153-dev`，路径 `~/autostack/.wt/os-153/auto-os`。主检出维护计划，构建和制盘在独立 Linux 目录。工作树内不建链接。上游源码和 SFS 制备留在 `P` 下的实验副本，使用私有 0700 目录，统一制备和验收前核实整机空闲。若接入任务系统，以以下 T 编号逐项登记。每步在此记录提交、命令、耗时及证据路径。
+已获准从含本计划的 Spark `main` 建 `plan-153-dev`，路径 `~/autostack/.wt/os-153/auto-os`。主检出维护计划，构建和制盘在独立 Linux 目录。工作树内不建链接。上游源码和 SFS 制备留在 `P` 下的实验副本，使用私有 0700 目录，统一制备和验收前核实整机空闲。若接入任务系统，以以下 T 编号逐项登记。每步在此记录提交、命令、耗时及证据路径。
 
 - [ ] T-01 · work · 无前置。新增 `experiments/zcore/arm64/README.md` 与 `prepare.py`。核实 §3 工具、干净输入和 QEMU 能力，盘点 Aunix 基盘及重建条件，生成清单并执行 V-01 工具检查。关联 AC-01。
 - [ ] T-02 · work · 依赖 T-01。按 §6 编译并冻结唯一 `hello-ac.elf`，新增 `experiments/zcore/arm64/check.py` 和 `tests/test_zcore_arm64.py` 的 ELF 检查及 V-01 反例。关联 AC-01、AC-05。
@@ -169,6 +169,8 @@ python3 -B experiments/zcore/arm64/check.py --manifest "$M" --run "$OUT"
 - [ ] T-05 · work · 依赖 T-03、T-04。用 ARM64 监督入口复跑 V-03～V-05。确需修补时在 `experiments/zcore/arm64/patches/` 新增最小补丁和复现说明。原版已通过则保留无补丁结果。关联 AC-03、AC-04。
 - [ ] T-06 · work · 依赖 T-05。完善 `check.py`、单测和真实反例，执行 §6 全套，冻结连续冷启与全部失败记录，新增 `docs/reports/plan-153.md`。关联 AC-01～AC-05。
 - [ ] T-07 · work · 依赖 T-06。从干净树离线复算并核对复跑说明、报告与债务，按实际结果更新设计 06 和 K-05，准备独立复审材料。关联 AC-05。
+
+**实施记录** · P、分支和基线见 §9。T-01 完成三仓干净独立检出，核对两个 Git blob，私有 nightly、31 个 Ubuntu 包和 QEMU 两个二进制与预期一致。旧基盘未保留，按 OS-103 同锁 COSMIC 制备。私有 Nix dry-run 28.475 s，350 项待建、936 项缓存。首次下载 128.033 s 停滞，保留原日志并经 HTTP/1.1 重试。10:50 起全机 PLAN-1520 正在编译，按 10 秒复查后再制备。等待期间的定向离线检查仅用合成样本，ELF 7/7（0.046 s）、QMP 10/10（0.033 s），不计来宾成绩。
 
 review 独立核验 r1 与实施提交，复算正反例并独立重放同一矩阵。merge 在同步后的组合上复核改动和受影响验收、运行应用子模块体检，按复审结果处理报告与归档。任何必验项受阻时保留未完成状态。
 
