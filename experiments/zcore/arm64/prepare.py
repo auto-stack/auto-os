@@ -27,7 +27,7 @@ def zenv():
 
 def run(cmd, dest, cwd=P, environment=None):
     start = time.monotonic()
-    with dest.open("xb") as f:
+    with dest.open("x") as f:
         print(list(map(str, cmd)), cwd, file=f, flush=True)
         ret = sp.run(cmd, cwd=cwd, env=environment or env(), stdout=f, stderr=sp.STDOUT)
         print("exit", ret.returncode, "seconds", time.monotonic()-start, file=f)
@@ -47,8 +47,7 @@ def inventory(dest):
     for name, blob in [(SOURCE, "a9c3571caa1af8d9918aa815c45a9ed2eb6330ff"),
                        (EXAMPLE, "1f108f7882d5cf979d2352694ad2baa1af414f8b")]:
         require(output("git", "hash-object", name, cwd=LANG) == blob, name)
-    require(os.sysconf("SC_PAGE_SIZE") == 4096 and platform.machine() == "aarch64"
-            and os.access("/dev/kvm", os.R_OK | os.W_OK), "Spark host")
+    require(os.sysconf("SC_PAGE_SIZE") == 4096 and platform.machine() == "aarch64", "Spark host")
     require(sha(QEMU) == QEMU_SHA and sha(IMG) == IMG_SHA, "PLAN-112 QEMU")
     run(["bash", HERE / "tools.sh", "verify"], dest / "packages.log")
     accels = output(QEMU, "-accel", "help").split()
@@ -75,6 +74,7 @@ def inventory(dest):
               TOOLS / "usr/lib/aarch64-linux-musl/musl-gcc.specs", *modules]
     files += sorted((UP / "prebuilt/firmware/aarch64").iterdir())
     return dict(host=platform.uname()._asdict(), pages=4096, accelerators=accels,
+                kvm_access=os.access("/dev/kvm", os.R_OK | os.W_OK),
                 commits={str(k): v for k, v in PINS.items()}, tools=[tool(p) for p in native],
                 inputs={str(p): sha(p) for p in files}, musl_target=output(gcc, "-dumpmachine"),
                 sample=elf, sample_sha=sha(sample), rust=output("rustc", "-vV"),
