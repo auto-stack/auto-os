@@ -1,0 +1,43 @@
+diff --git a/kernel-hal/src/bare/debug_console.rs b/kernel-hal/src/bare/debug_console.rs
+index c4fe1ac..3d0925f 100644
+--- a/kernel-hal/src/bare/debug_console.rs
++++ b/kernel-hal/src/bare/debug_console.rs
+@@ -1,4 +1,4 @@
+-//! QEMU-only kernel diagnostics, separate from the guest console UART.
++//! QEMU-only kernel diagnostics, separate from user output.
+ 
+ pub fn write(text: &str) {
+     #[cfg(target_arch = "x86_64")]
+@@ -8,7 +8,21 @@ pub fn write(text: &str) {
+             core::arch::asm!("out dx, al", in("dx") 0xe9u16, in("al") byte, options(nomem, nostack, preserves_flags))
+         };
+     }
+-    #[cfg(any(target_arch = "aarch64", target_arch = "riscv64"))]
++    // KVM traps HLT #0xf000. Use Rayboot's QEMU virt PL011, mapped at
++    // this high alias before KCONFIG is available and by zCore thereafter.
++    // Frame each debug fragment while DEBUG_WRITER is locked. The guest
++    // serial console stays unframed. These test records are ASCII.
++    #[cfg(target_arch = "aarch64")]
++    for byte in core::iter::once(2).chain(text.bytes()).chain(core::iter::once(3)) {
++        const UART: usize = 0xffff_0000_0900_0000;
++        unsafe {
++            while core::ptr::read_volatile((UART + 0x18) as *const u32) & (1 << 5) != 0 {
++                core::hint::spin_loop();
++            }
++            core::ptr::write_volatile(UART as *mut u32, byte as u32);
++        }
++    }
++    #[cfg(target_arch = "riscv64")]
+     {
+         // SYS_WRITE0 is routed to the QEMU semihosting chardev. Chunking avoids
+         // allocation and bounds stack use even while reporting a kernel panic.
+@@ -16,9 +30,6 @@ pub fn write(text: &str) {
+             let mut buffer = [0u8; 256];
+             buffer[..chunk.len()].copy_from_slice(chunk);
+             unsafe {
+-                #[cfg(target_arch = "aarch64")]
+-                core::arch::asm!("hlt #0xf000", inout("x0") 4usize => _, in("x1") buffer.as_ptr(), options(nostack));
+-                #[cfg(target_arch = "riscv64")]
+                 core::arch::asm!(
+                     ".option push", ".option norvc", ".balign 16",
+                     "slli zero, zero, 31", "ebreak", "srai zero, zero, 7",

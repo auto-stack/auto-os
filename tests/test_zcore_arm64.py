@@ -280,6 +280,10 @@ class Matrix(Timed):
                 check.one(m, "digest", d, "cold1", "kvm", "hello")
             with self.assertRaisesRegex(ValueError, "wrong run"):
                 check.one(m, "other", d, "cold1", "kvm", "hello")
+            r["actual_argv"] = r["argv"]
+            r.update(terminated=True, returncode=0)
+            with self.assertRaisesRegex(ValueError, "failed boot"):
+                check.one(m, "digest", d, "cold1", "kvm", "hello")
 
     def test_heterogeneous_inputs(self):
         from unittest.mock import patch, MagicMock
@@ -297,3 +301,68 @@ class Matrix(Timed):
             stamp.update(suite="tcg")
             with self.assertRaisesRegex(ValueError, "wrong suite"):
                 suite(m, "digest", root)
+
+
+class PL011(Timed):
+    def test_interleaved_fragments(self):
+        from common import split_uart
+        raw = b"UEFI\r\n\x02[0] \x03\x02init\n\x03OS153_READY\n\x02read\n\x03"
+        self.assertEqual(split_uart(raw), (b"UEFI\r\nOS153_READY\n", b"[0] init\nread\n"))
+
+    def test_damaged_frame(self):
+        from common import split_uart
+        for bad in (b"\x02unclosed", b"\x03", b"\x02one\x02two\x03\x03"):
+            with self.subTest(raw=bad), self.assertRaisesRegex(ValueError, "PL011"):
+                split_uart(bad)
+
+    def test_diagnostics_are_not_user_output(self):
+        from common import split_uart
+        serial, kernel = split_uart(b"\x02OS153_END fake\n\x03OS153_ERROR op=read\n")
+        self.assertEqual(serial, b"OS153_ERROR op=read\n")
+        self.assertEqual(kernel, b"OS153_END fake\n")
+
+    def test_no_hlt_backend_for_pl011(self):
+        from common import command
+        zcore = dict(firmware={"path": "QEMU_EFI.fd"}, patches={"0006-pl011.patch": "test"})
+        for mode in ("tcg", "kvm"):
+            cmd = command({"zcore": zcore}, mode, "1"*32)
+            self.assertNotIn("-semihosting-config", cmd)
+            self.assertEqual(cmd[cmd.index("-accel")+1], mode)
+            self.assertIn("-serial", cmd)
+        zcore["patches"] = {}
+        self.assertIn("-semihosting-config", command({"zcore": zcore}, "tcg", "2"*32))
+
+    def test_pinned_uefi_menu(self):
+        from common import command, BOOT_MENU
+        zcore = dict(firmware={"path": "QEMU_EFI.fd"}, boot_menu=BOOT_MENU)
+        for mode in ("tcg", "kvm"):
+            cmd = command({"zcore": zcore}, mode, "3"*32)
+            self.assertEqual(cmd[cmd.index("-boot")+1], "menu=on,splash-time=0")
+        zcore["boot_menu"] = "menu=off"
+        with self.assertRaisesRegex(ValueError, "firmware menu"):
+            command({"zcore": zcore}, "kvm", "4"*32)
+
+    def test_replay_even_if_split_log_hashes_match(self):
+        from tempfile import TemporaryDirectory
+        from check import verify_capture
+        from common import sha
+        m = {"zcore": {"patches": {"0006-pl011.patch": "test"}}}
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "serial.raw").write_bytes(b"UEFI\n\x02init\n\x03OS153_READY\n")
+            (d / "serial.log").write_bytes(b"UEFI\nOS153_READY\n")
+            (d / "kernel.log").write_bytes(b"init\n")
+            (d / "qemu.log").write_bytes(b"")
+            r = dict(console="serial.raw", logs={p.name: sha(p) for p in d.iterdir()})
+            verify_capture(m, "kvm", d, r)
+            for target in ("kernel.log", "serial.log", "serial.raw"):
+                with self.subTest(target=target):
+                    p = d / target
+                    original = p.read_bytes()
+                    row = dict(r, logs=r["logs"].copy())
+                    # Alter one side of the evidence and refresh its digest.
+                    p.write_bytes(original.replace(b"\n", b"!\n", 1))
+                    row["logs"][target] = sha(p)
+                    with self.assertRaisesRegex(ValueError, "PL011 replay"):
+                        verify_capture(m, "kvm", d, row)
+                    p.write_bytes(original)

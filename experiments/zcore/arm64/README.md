@@ -55,7 +55,9 @@ prep freeze --payload "$S" --zcore "$P/up/manifest.json" --out "$P/original"
 python3 -B "$D/run.py" --manifest "$P/original/manifest.json" --out "$P/up01" --suite upstream
 ```
 
-上游对照依次试 TCG 和 KVM，即便前者失败也保留后者。命令只做引导与取证，退出码不能代替应用判据。临时故障定位可用 `--suite diagnose --only reference` 或 `--only cold1`。检查每轮的 `process.json`、`serial.log`、`qemu.log` 与 zCore 的 `kernel.log`。各阶段时限为 QMP 10 s、Aunix 180 s、TCG 60 s、KVM 30 s、终止回收 5 s。时限在运行前确定，保留每轮实际耗时，本期未引入窗口性能指标。
+上游对照依次试 TCG 和 KVM，即便前者失败也保留后者。命令只做引导与取证，退出码不能代替应用判据。临时故障定位可用 `--suite diagnose --only reference` 或 `--only cold1`。检查每轮的 `process.json`、`serial.log`、`qemu.log` 与 zCore 的 `kernel.log`。新清单在两种 zCore 配置上均显式传递 `-boot menu=on,splash-time=0`，用同一份固件跳过 UEFI 倒计时。应用 0006 后不传 semihosting 参数，保留 `serial.raw`。检查器按 PL011 分帧协议重建用户与内核日志，并核对两份日志及原件的摘要。
+
+各阶段时限为 QMP 10 s、Aunix 180 s、TCG 60 s、KVM 30 s、终止回收 5 s。时限在运行前确定，保留每轮实际耗时，本期未引入窗口性能指标。
 
 `sfs.rs` 使用锁定的 xtask 依赖执行同一序列化函数，避免下载替代固件或生成通用根目录。将 `aarch64.img` 嵌入内核后，用 mtools 写入独立 FAT 镜像，读回三件文件并按页核验内嵌字节。外盘只含不同标记。QEMU 不暴露宿主目录、主机网络、图形前端或默认监视器。关闭默认设备，单独提供 PL011、EFI 启动盘和 VirtIO MMIO 外盘。Aunix 使用四核 8 GiB 的原版 virt 配置，COSMIC 设备保留，验证只覆盖静态进程。
 

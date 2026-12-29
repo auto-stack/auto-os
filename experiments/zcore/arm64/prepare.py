@@ -227,14 +227,14 @@ def kernel(dest, images, variant):
 
 
 def freeze(stage, z, linux):
-    from common import LIMITS
+    from common import BOOT_MENU, LIMITS
     data = dict(inventory=ref(P / "inventory/manifest.json"), hello=read(P / "hello/manifest.json"),
                 stage=stage, limits=LIMITS)
     if linux:
         data["aunix"] = dict(read(P / "aunix-base.json"), payload=stage["payload"])
     if z:
         require(z["files"] == stage["files"], "mixed payload")
-        data["zcore"] = z
+        data["zcore"] = dict(z, boot_menu=BOOT_MENU)
     return data
 
 

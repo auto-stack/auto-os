@@ -10,7 +10,7 @@ import subprocess as sp
 import sys
 import time
 
-from common import (is_linux, budget, logs, HERE, IMG, QEMU, QEMU_SHA, IMG_SHA, CASES,
+from common import (is_linux, budget, logs, framed, split_uart, HERE, IMG, QEMU, QEMU_SHA, IMG_SHA, CASES,
                     TCG_CASES, LIMITS, env, fresh, sha, require, read, write, scope, command, media)
 import check
 
@@ -73,7 +73,7 @@ def wait_guest(proc, d, r, mon):
     deadline = start + budget(r["mode"])
     if not is_linux(r["mode"]):
         while proc.poll() is None:
-            if b"OS153_READY" in (d / "serial.log").read_bytes():
+            if b"OS153_READY" in (d / r["console"]).read_bytes():
                 r["ready"] = time.monotonic() - start
                 r["challenge"] = r["token"] + " " + r["case"] + "\n"
                 for ch in r["challenge"].encode():
@@ -99,12 +99,13 @@ def boot(m, d, label, mode, case, manifest_sha):
     argv = command(m, mode, token)
     r = dict(token=token, label=label, mode=mode, case=case, argv=argv, limits=LIMITS,
              manifest=manifest_sha, uid=os.getuid(), qmp=[], copies={}, start=time.monotonic_ns())
+    r["console"] = "serial.raw" if framed(m, mode) else "serial.log"
     proc = None
     try:
         copy_media(m, d, r)
         r["setup"] = time.monotonic() - start
         launched = time.monotonic()
-        with (d / "serial.log").open("xb") as serial, (d / "qemu.log").open("xb") as log, \
+        with (d / r["console"]).open("xb") as serial, (d / "qemu.log").open("xb") as log, \
                 socket.socket(socket.AF_UNIX) as sock:
             proc = sp.Popen(argv, cwd=d, stdin=sp.PIPE, stdout=serial, stderr=log,
                             env=dict(env(), HOME=str(d), TMPDIR=str(d)), start_new_session=True)
@@ -143,7 +144,14 @@ def boot(m, d, label, mode, case, manifest_sha):
         r["cleanup"] = time.monotonic() - cleanup
         if is_linux(mode):
             r["base_after"] = sha(Path(m["aunix"]["bundle"]) / "root.raw")
-        r["logs"] = {n: sha(d / n) for n in logs(mode) if (d / n).exists()}
+        if framed(m, mode) and (d / "serial.raw").is_file():
+            try:
+                uart, debug = split_uart((d / "serial.raw").read_bytes())
+                (d / "serial.log").write_bytes(uart)
+                (d / "kernel.log").write_bytes(debug)
+            except ValueError as exc:
+                r["error"] = str(exc)
+        r["logs"] = {n: sha(d / n) for n in logs(m, mode) if (d / n).exists()}
         r["stop"] = time.monotonic_ns()
         r["elapsed"] = time.monotonic() - start
         write(d / "process.json", r)

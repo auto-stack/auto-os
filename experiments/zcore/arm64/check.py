@@ -7,7 +7,7 @@ import time
 import hashlib
 import struct
 
-from common import (is_linux, budget, logs, HERE, P, UP, PINS, SOURCE, LANG, LLD, CMDLINE,
+from common import (is_linux, budget, logs, framed, split_uart, HERE, P, UP, PINS, SOURCE, LANG, LLD, CMDLINE, BOOT_MENU,
                     EMBEDDED, EXTERNAL, SWAPPED,
                     CASES, TCG_CASES, LIMITS, QEMU, QEMU_SHA, require, read, sha, media, command)
 
@@ -126,6 +126,8 @@ def inputs(m):
         for name, digest in z["patches"].items():
             require(sha(HERE / "patches" / name) == digest, name)
         require(z["files"] == stage["files"] and z["cmdline"] == CMDLINE, "mixed inputs")
+        if framed(m, "kvm"):
+            require(z.get("boot_menu") == BOOT_MENU, "firmware menu")
         require(z["make"] == ["make", "-C", "zCore", "kernel", "ARCH=aarch64", "PLATFORM=qemu",
                               "LINUX=1", "TEST=1", "SMP=1", "MODE=debug", "LIBOS="], "bare build")
         require(set(z["boot"]) == {"os", "EFI/Boot/Boot.json", "EFI/Boot/bootaa64.efi"}
@@ -308,19 +310,27 @@ def wrong_disk(s):
     raise ValueError("accepted external disk")
 
 
+def verify_capture(m, mode, d, r):
+    require(r["logs"] == {n: sha(d / n) for n in logs(m, mode)}, "changed logs")
+    if framed(m, mode):
+        require(r.get("console") == "serial.raw", "wrong PL011 capture")
+        require(split_uart((d / "serial.raw").read_bytes()) ==
+                ((d / "serial.log").read_bytes(), (d / "kernel.log").read_bytes()), "PL011 replay")
+
+
 def one(m, digest, d, label, mode, case):
     r = read(d / "process.json")
     require((r["label"], r["mode"], r["case"]) == (label, mode, case)
             and r["manifest"] == digest and r["limits"] == LIMITS, "wrong run")
     require(re.fullmatch(r"[0-9a-f]{32}", r["token"]), "nonce format")
-    require("error" not in r and "timeout" not in r and "terminated" not in r, "failed boot")
+    require(not {"error", "timeout", "terminated"} & r.keys(), "failed boot")
     require(r["uid"] == os.getuid() and r["exe"] == str(QEMU) and r["exe_sha"] == QEMU_SHA
             and r["cwd"] == str(d) and r["actual_argv"] == r["argv"] == command(m, mode, r["token"]),
             "wrong QEMU process or argv")
     require(r["returncode"] == 0 and 0 < r["handshake"] <= LIMITS["qmp"]
             and 0 < r["guest"] <= budget(mode) and r["stop"] > r["start"], "incomplete run")
     qmp(r)
-    require(r["logs"] == {n: sha(d / n) for n in logs(mode)}, "changed logs")
+    verify_capture(m, mode, d, r)
     copies = media(m, label, mode)
     if is_linux(mode):
         copies["layer.qcow2"] = None

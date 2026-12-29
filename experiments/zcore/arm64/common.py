@@ -78,6 +78,8 @@ CASES = [
 # Diagnostic records never enter the native matrix or the cold-boot count.
 TCG_CASES = [(label, "tcg", case) for label, _, case in [CASES[1], *CASES[5:]]]
 CMDLINE = "LOG=info:ROOTPROC=/bin/supervise"
+# ArmVirt reads etc/boot-menu-wait only when the menu selector is enabled.
+BOOT_MENU = "menu=on,splash-time=0"
 EMBEDDED = "OS153_EMBEDDED"
 EXTERNAL = "OS153_EXTERNAL"
 SWAPPED = "OS153_REPLACED"
@@ -91,8 +93,34 @@ def budget(mode):
     return LIMITS["aunix" if is_linux(mode) else mode]
 
 
-def logs(mode):
-    return ["serial.log", "qemu.log"] + ([] if is_linux(mode) else ["kernel.log"])
+def framed(m, mode):
+    return not is_linux(mode) and "0006-pl011.patch" in m["zcore"].get("patches", {})
+
+
+def logs(m, mode):
+    names = ["serial.log", "qemu.log"]
+    if not is_linux(mode):
+        names.append("kernel.log")
+    if framed(m, mode):
+        names.append("serial.raw")
+    return names
+
+
+def split_uart(raw):
+    """Demultiplex the PL011 capture. Keep the original bytes for offline replay."""
+    serial, kernel = bytearray(), bytearray()
+    debug = False
+    for byte in raw:
+        if byte == 2:
+            require(not debug, "nested PL011 frame")
+            debug = True
+        elif byte == 3:
+            require(debug, "orphan PL011 terminator")
+            debug = False
+        else:
+            (kernel if debug else serial).append(byte)
+    require(not debug, "truncated PL011 frame")
+    return bytes(serial), bytes(kernel)
 
 
 def media(m, label, mode):
@@ -122,10 +150,14 @@ def command(m, mode, token):
                        "-device", "virtio-blk-pci,drive=payload",
                        "-device", "virtio-gpu-pci", "-device", "virtio-keyboard-pci",
                        "-device", "virtio-tablet-pci"]
-    return args + ["-bios", m["zcore"]["firmware"]["path"],
-                   "-chardev", "file,id=kernel-log,path=kernel.log",
-                   "-semihosting-config", "enable=on,target=native,chardev=kernel-log",
-                   "-drive", "if=none,id=boot,file=esp.img,format=raw,readonly=on",
+    args += ["-bios", m["zcore"]["firmware"]["path"]]
+    if not framed(m, mode):
+        args += ["-chardev", "file,id=kernel-log,path=kernel.log",
+                 "-semihosting-config", "enable=on,target=native,chardev=kernel-log"]
+    if "boot_menu" in m["zcore"]:
+        require(m["zcore"]["boot_menu"] == BOOT_MENU, "unexpected firmware menu")
+        args += ["-boot", BOOT_MENU]
+    return args + ["-drive", "if=none,id=boot,file=esp.img,format=raw,readonly=on",
                    "-device", "virtio-blk-pci,drive=boot,bootindex=1",
                    "-drive", "file=external.img,if=none,format=raw,id=x0,readonly=on",
                    "-device", "virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0"]

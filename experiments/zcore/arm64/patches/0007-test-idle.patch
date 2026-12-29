@@ -1,0 +1,17 @@
+diff --git a/vendor/preemptive-scheduler/src/arch/aarch64/mod.rs b/vendor/preemptive-scheduler/src/arch/aarch64/mod.rs
+index 600fff5..43ad8d0 100644
+--- a/vendor/preemptive-scheduler/src/arch/aarch64/mod.rs
++++ b/vendor/preemptive-scheduler/src/arch/aarch64/mod.rs
+@@ -31,6 +31,12 @@ pub(crate) fn wait_for_interrupt() {
+     if !enable {
+         intr_on();
+     }
++    // The userspace GICv2 path can leave an idle KVM vCPU stuck at WFI.
++    // Keep IRQs enabled while the test executor polls for runnable work.
++    // Sleepers remain pending until the timer IRQ wakes the actual task.
++    #[cfg(feature = "baremetal-test")]
++    core::hint::spin_loop();
++    #[cfg(not(feature = "baremetal-test"))]
+     cortex_a::asm::wfi();
+     if !enable {
+         intr_off();
