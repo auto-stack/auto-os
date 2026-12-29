@@ -34,3 +34,27 @@ bash "$D/tools.sh" fetch
 )
 python3 -B "$D/prepare.py" inventory --out "$P/inventory"
 ```
+
+## 冻结程序与制盘
+
+首次 `inventory` 核对宿主工具、自有模块、编译样本和固件。下面各项制备保存运行参数、耗时、退出状态与清单。若有重试，在后续命令中选用相应的成功清单。保留失败目录。Aunix 的导出与基盘构建见[同锁制备](aunix/README.md)，在进入 `freeze --aunix` 前完成。载荷盘由 `payload` 自动制备。
+
+```bash
+prep() { python3 -B "$D/prepare.py" "$@"; }
+prep hello --out "$P/hello"
+readelf -hld "$P/hello/native/hello-ac.elf"
+sha256sum "$P/hello/native/hello-ac.elf"
+prep payload --out "$P/stage"
+S="$P/stage/manifest.json"
+prep freeze --payload "$S" --aunix --out "$P/linux"
+python3 -B "$D/run.py" --manifest "$P/linux/manifest.json" --out "$P/linux01" --suite aunix
+prep sfs --payload "$S" --out "$P/sfs"
+I="$P/sfs/manifest.json"
+prep vanilla --images "$I" --out "$P/up"
+prep freeze --payload "$S" --zcore "$P/up/manifest.json" --out "$P/original"
+python3 -B "$D/run.py" --manifest "$P/original/manifest.json" --out "$P/up01" --suite upstream
+```
+
+上游对照依次试 TCG 和 KVM，即便前者失败也保留后者。命令只做引导与取证，退出码不能代替应用判据。临时故障定位可用 `--suite diagnose --only reference` 或 `--only cold1`。检查每轮的 `process.json`、`serial.log`、`qemu.log` 与 zCore 的 `kernel.log`。各阶段时限为 QMP 10 s、Aunix 180 s、TCG 60 s、KVM 30 s、终止回收 5 s。时限在运行前确定，保留每轮实际耗时，本期未引入窗口性能指标。
+
+`sfs.rs` 使用锁定的 xtask 依赖执行同一序列化函数，避免下载替代固件或生成通用根目录。将 `aarch64.img` 嵌入内核后，用 mtools 写入独立 FAT 镜像，读回三件文件并按页核验内嵌字节。外盘只含不同标记。QEMU 不暴露宿主目录、主机网络、图形前端或默认监视器。关闭默认设备，单独提供 PL011、EFI 启动盘和 VirtIO MMIO 外盘。Aunix 使用四核 8 GiB 的原版 virt 配置，COSMIC 设备保留，验证只覆盖静态进程。
