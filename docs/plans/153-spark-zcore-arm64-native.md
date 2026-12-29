@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 5
+current_step: 6
 total_steps: 7
 ---
 
@@ -167,7 +167,7 @@ python3 -B experiments/zcore/arm64/check.py --manifest "$M" --run "$OUT"
 - [x] T-03 · work · 依赖 T-02。先确认或重建 Aunix 基盘。新增 `experiments/zcore/arm64/run.py` 的 Aunix 路径与 `experiments/zcore/arm64/native/supervise.c`。执行 V-02、V-04、V-05，建立 A 的对照记录。关联 AC-02。
 - [x] T-04 · work · 依赖 T-01、T-02。实现 `prepare.py` 和 `run.py` 的上游原版制盘与引导。若 T-03 缺少基盘，可先建共用入口，按单写者顺序接入两个来宾。复核内嵌 SFS、早期日志、中断和用户进程，在 TCG、KVM 依次执行 V-03、V-04，保存首处分歧。关联 AC-03。
 - [x] T-05 · work · 依赖 T-03、T-04。用 ARM64 监督入口复跑 V-03～V-05。确需修补时在 `experiments/zcore/arm64/patches/` 新增最小补丁和复现说明。原版已通过则保留无补丁结果。关联 AC-03、AC-04。
-- [ ] T-06 · work · 依赖 T-05。完善 `check.py`、单测和真实反例，执行 §6 全套，冻结连续冷启与全部失败记录，新增 `docs/reports/plan-153.md`。关联 AC-01～AC-05。
+- [x] T-06 · work · 依赖 T-05。完善 `check.py`、单测和真实反例，执行 §6 全套，冻结连续冷启与全部失败记录，新增 `docs/reports/plan-153.md`。关联 AC-01～AC-05。
 - [ ] T-07 · work · 依赖 T-06。从干净树离线复算并核对复跑说明、报告与债务，按实际结果更新设计 06 和 K-05，准备独立复审材料。关联 AC-05。
 
 **实施记录** · P、分支和基线见 §9。T-01 完成三仓干净独立检出，核对两个 Git blob，私有 nightly、31 个 Ubuntu 包和 QEMU 两个二进制与预期一致。旧基盘未保留，按 OS-103 同锁 COSMIC 制备。私有 Nix dry-run 28.475 s，350 项待建、936 项缓存。首次下载 128.033 s 停滞，保留原日志并经 HTTP/1.1 重试。10:50 起全机 PLAN-1520 正在编译，按 10 秒复查后再制备。等待期间的定向离线检查仅用合成样本，ELF 7/7（0.046 s）、QMP 10/10（0.033 s），不计来宾成绩。
@@ -191,6 +191,8 @@ T-03 补验通过 · 2026-12-29 16:14:46 恢复执行，检查前已存在 zpm:r
 T-04 补验完成 · 上游原版的失败对照已在两种加速器实测，V-03 完整通过仍须 T-05。P/up02/cold1 以指定用户态 GICv2 进入 running，30 s 后停在 UEFI，CPU PC 0x7bb1b95c，只有 101 字节控制序列。旧适配版 P/kvm-diag01 同样超时。P/fw03～05 寄存器采样可影响固件等待，fw06 仅查状态、fw07 关闭菜单和 fw08 仅设倒计时均未在 7 s 内进入内核。fw09 用 `-boot menu=on,splash-time=0` 进入 Rayboot。原版 fw10、fw11 仅改该参数，不采样寄存器、不注入输入或 IRQ，QMP 确认 KVM 已启用且运行。分别在 0.631、0.960 s 观察到同一异常，保存后用 QMP quit 结束诊断。PC 0xffff000040254798 对应 kernel-hal/src/bare/debug_console.rs 的 HLT #0xf000。P/logs/up-verify 复核原版 TCG 与两次 KVM 的命令、盘、QMP 对端和首错，0.386 s。与原版 TCG 在 write 的 panic 分开保留，均不计成功冷启。
 
 T-05 完成 · T-03、T-04 补验提交为 `22f36e0`、`6df84b1`。新增 0006 PL011 日志分帧与 0007 ARM64 测试调度器空闲轮询。[补丁说明](../../experiments/zcore/arm64/patches/README.md)记录逐项复现。P/kvm-diag06 在睡眠阻塞至 30 秒超时，PC 0xffff000040260c58 紧邻 WFI，P/irq01、irq02 证明寄存器采样会改变观察结果。两次制盘分别从 16:35:19、17:03:02 等整机空闲约 1574、1499 秒，P/k06、k07 增量 debug 制盘 3.261、1.785 秒。P/m07 同一清单运行 `--suite diagnose`，KVM cold1（PID 395823）1.388 秒、TCG reference（PID 395873）2.060 秒。两端均在 128458 个有效页、只读内嵌盘、真实 IRQ 30 及 33、阻塞后唤醒、相同子 PID 1039 装载和正常回收、双流与双 EOF 上通过 V-03～05。P/logs/pair07 复算 0.270 秒，unitK07 单测 45/45 共 0.067 秒。诊断未计入连续三次验收。空闲轮询仅适用于 baremetal-test，未验证 WFI 节能唤醒。
+
+T-06 完成 · `3cb79a1` 干净树，17:28:27 整机空闲，按 §6 执行，P/batch02/manifest.json SHA-256 为 `2c0735a04a996b297588554c660671f0cc7a125c2cc8dbcc3350edda97e57a63`。P/native02 十轮 135.922 秒。Aunix KVM 107.948 秒（来宾 97.414 秒，含 VT 服务关机等待）、zCore TCG 2.018 秒、KVM 冷启动 PID 398442、398447、398525 依次 1.180、1.605、1.563 秒。正例均为原 SHA-256、14 字节、空 stderr、双 EOF、正常退出 0。五个 KVM 真实反例分别拒绝错误盘标记、多字节、非空 stderr、退出 7 和信号 4。P/logs/native-check02 复算 5.758 秒，P/logs/summary02 提取与比对 5.788 秒。AC-01～05 已取得全部证据。两份索引复核通过，P/evidence02/SHA256SUMS 共 437 项。见[正式十轮记录](../reports/plan-153.md#41-同一清单的十轮验收)。
 
 review 独立核验 r1 与实施提交，复算正反例并独立重放同一矩阵。merge 在同步后的组合上复核改动和受影响验收、运行应用子模块体检，按复审结果处理报告与归档。任何必验项受阻时保留未完成状态。
 
