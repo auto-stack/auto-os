@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-153
-status: execution_done
+status: executing
 feature_name: spark-zcore-arm64-native
 author: [Codex]
 plan_revision: 1
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 7
+current_step: 5
 total_steps: 7
 ---
 
@@ -21,7 +21,7 @@ total_steps: 7
 
 ## 0. 变更摘要
 
-承接 [K-05 A、B](../roadmaps/autoos-kernel-ports.md#k-05)。在 Spark 编译一次 ARM64 Auto 程序，先用 Aunix 来宾建立预期，再交给独立引导的 zCore。验证同一份 ELF 能否在两个内核上直接运行。r1 的 T-01～T-07 已完成，首轮复审发现已修复，待独立复验。任务及证据见 §8 和[执行报告](../reports/plan-153.md)。
+承接 [K-05 A、B](../roadmaps/autoos-kernel-ports.md#k-05)。在 Spark 编译一次 ARM64 Auto 程序，先用 Aunix 来宾建立预期，再交给独立引导的 zCore。验证同一份 ELF 能否在两个内核上直接运行。r1 的 AC-01～05 功能验收已通过。第二轮独立复审仍有新增测试耗时问题，T-06、T-07 待处理。任务及证据见 §8 和[执行报告](../reports/plan-153.md)。
 
 ## 1. 目标
 
@@ -167,8 +167,8 @@ python3 -B experiments/zcore/arm64/check.py --manifest "$M" --run "$OUT"
 - [x] T-03 · work · 依赖 T-02。先确认或重建 Aunix 基盘。新增 `experiments/zcore/arm64/run.py` 的 Aunix 路径与 `experiments/zcore/arm64/native/supervise.c`。执行 V-02、V-04、V-05，建立 A 的对照记录。关联 AC-02。
 - [x] T-04 · work · 依赖 T-01、T-02。实现 `prepare.py` 和 `run.py` 的上游原版制盘与引导。若 T-03 缺少基盘，可先建共用入口，按单写者顺序接入两个来宾。复核内嵌 SFS、早期日志、中断和用户进程，在 TCG、KVM 依次执行 V-03、V-04，保存首处分歧。关联 AC-03。
 - [x] T-05 · work · 依赖 T-03、T-04。用 ARM64 监督入口复跑 V-03～V-05。确需修补时在 `experiments/zcore/arm64/patches/` 新增最小补丁和复现说明。原版已通过则保留无补丁结果。关联 AC-03、AC-04。
-- [x] T-06 · work · 依赖 T-05。完善 `check.py`、单测和真实反例，执行 §6 全套，冻结连续冷启与全部失败记录，新增 `docs/reports/plan-153.md`。关联 AC-01～AC-05。
-- [x] T-07 · work · 依赖 T-06。从干净树离线复算并核对复跑说明、报告与债务，按实际结果更新设计 06 和 K-05，准备独立复审材料。关联 AC-05。
+- [ ] T-06 · work · 依赖 T-05。完善 `check.py`、单测和真实反例，执行 §6 全套，冻结连续冷启与全部失败记录，新增 `docs/reports/plan-153.md`。关联 AC-01～AC-05。
+- [ ] T-07 · work · 依赖 T-06。从干净树离线复算并核对复跑说明、报告与债务，按实际结果更新设计 06 和 K-05，准备独立复审材料。关联 AC-05。
 
 **实施记录（按时间顺序，首批阻塞已在后续补验解决）** · P、分支和基线见 §9。T-01 完成三仓干净独立检出，核对两个 Git blob，私有 nightly、31 个 Ubuntu 包和 QEMU 两个二进制与预期一致。旧基盘未保留，按 OS-103 同锁 COSMIC 制备。私有 Nix dry-run 28.475 s，350 项待建、936 项缓存。首次下载 128.033 s 停滞，保留原日志并经 HTTP/1.1 重试。10:50 起全机 PLAN-1520 正在编译，按 10 秒复查后再制备。等待期间的定向离线检查仅用合成样本，ELF 7/7（0.046 s）、QMP 10/10（0.033 s），不计来宾成绩。
 
@@ -212,6 +212,10 @@ review 独立核验 r1 与实施提交，复算正反例并独立重放同一矩
 
 - 2026-12-30 · `stage: work` · r1 修复一轮 · `outcome: pass` · `next: review`。实施树、基线和 §3 依赖不变。`b6500d6963b9cf81a544ad15479cca1013c1817b` 仅改离线核验、测试和说明，未改动内核、ELF、时限及启动入口。T-06 修复 F-01、F-02，新增关机终态核验。T-07 在该干净树重放两组各 12 项独立反例和对照，全部符合预期（0.805、0.694 秒）。两套真实十轮复算 5.605、5.628 秒，旧 zCore TCG、Aunix KVM 和 Aunix TCG 专项分别为 0.374、5.240、5.221 秒。51/51 单测 0.067 秒，整机等待 65.444 秒。见 P/review153-01/work2。AC-01～04 原始结果沿用，AC-05 的缺陷已定位修复。待复审者再次独立重跑，判定完整验收及时间要求。
 
+- 2026-12-30 · `stage: review` · r1 · `review_scope: final` · `reviewed_commit: 450b5561d75b6033a8fda7b4b6503fb71897a01c` · `outcome: needs_fix` · `next: work`。同一独立复审者 final153，基线 f69d179，第二轮复审文档 `9b339bd`。F-01、F-02 关闭，AC-01～05 功能实测通过。两轮均超过通用测试成本上限，F-03 未通过，重开 T-06、T-07，5/7。前轮误收源于只核对汇总事件及漏查清理时限，六项新增永久测试与新旧批次针对性变异已覆盖。剩余耗时来自完整系统运行，未出现原缺陷回归。见[第二轮独立复审](../reviews/plan-153.md#第二轮终审)。本地提交，未合入、归档或推送。
+
 ## 10. 待澄清事项
+
+F-03 · 按 r1 的来宾分段上限，Aunix 正常断电、独立 zCore TCG 和三次连续 KVM 冷启以及全部反例均符合预期。auto-plan-review 引用的通用测试成本上限另覆盖新增用例及完整命令。第二轮 Aunix 107.409518 秒，整套 125.429 秒。待明确 A/B 正式整机运行的适用计时规则，保留独立复审门。复验原件见 P/review153-01 和 P/review153-02。
 
 ARM64 测试调度器空闲轮询仅支持本期引导与原生程序验证。恢复 WFI 的条件见[债务台账](DEBTS.md#zcore-arm64-153)。K-05 C～E 另行立项。若后续需全局安装、跨仓源码改动、GICv3 驱动或扩大范围，先说明原因并取得用户确认。
