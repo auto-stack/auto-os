@@ -27,7 +27,9 @@ Spark 为 Ubuntu 24.04.3、Linux `6.11.0-1014-nvidia`、AArch64、4 KiB 页，`/
 
 ## PLAN-153 执行进度 · 2026-12-29
 
-独立实施树为 `~/autostack/.wt/os-153/auto-os`，分支 `plan-153-dev`。[阶段报告](../reports/plan-153.md)已区分接收时的 KVM 探针、上游原版、适配版及两个 TCG 来宾的结果。会话切换后需再次确认当前用户能打开 `/dev/kvm`。按[恢复说明](../../experiments/zcore/arm64/README.md#在-spark-恢复本次执行)复用冻结 ELF 和基盘，从 Aunix KVM 开始补验。保留失败批次和既有诊断，等待整机空闲再启动。K-05 A、B 尚未签收。
+独立实施树为 `~/autostack/.wt/os-153/auto-os`，分支 `plan-153-dev`。K-05 A、B 已完成实施，待独立复审。[执行报告](../reports/plan-153.md)区分了上游原版、适配版、失败批次及正式十轮。私有目录 `~/autostack/plan-artifacts/plan-153/auto-os` 中的 `batch02/manifest.json`、`native02` 和 `evidence02` 分别保存联合输入、原始进程与来宾记录、输出及摘要索引。按[复跑说明](../../experiments/zcore/arm64/README.md#在-spark-恢复本次执行)先离线复算，确认整机空闲且当前会话能访问 KVM 后再选新目录重跑。
+
+适配版使用用户态 GICv2、UEFI 零等待、PL011 分帧和测试调度器轮询。在空闲路径恢复 WFI 时应复查 IRQ 30 的投递。寄存器采样可能使阻塞消失，不能据此签收。正式验收已覆盖同一 ELF、两种加速器、三次 zCore KVM 连续冷启及五项真实反例。动态装载、线程、进程通信与窗口仍属于后续 K-05 C～E。
 
 ## 接收时从哪里读起
 

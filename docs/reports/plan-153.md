@@ -142,4 +142,6 @@ addr2line -e "$P/up/readback/os" -C -f 0xffff000040230fc4 0xffff00004011c578 \
 
 正式证据 `P/evidence02/SHA256SUMS` 覆盖 437 项，自身 SHA-256 为 `08d0fe77f50e2df7d994e1ddc42f61b1e1976c68d0b8ac24c9c7560be5136c52`。两份索引已逐项核对。使用本次检查器复算旧 Aunix KVM、Aunix TCG 和 zCore TCG 专项分别用时 5.400、5.329、1.033 秒。来宾验证结束后再次检查设备，`logs/kvm-access03` 与恢复前的用户、ACL、属主、模式及 API 一致，本次没有新增授权需要撤销。
 
+T-07 从干净提交 `82acf4b1e2b428bc80f6a8d1d643ce7723f43f8d` 重验，见 `logs/clean03` 和 `logs/clean-unit03`。45/45 单测通过，含启动 0.075 秒，最长单例 0.011447 秒以内。默认检查器复算原始十轮共 5.712 秒，单轮复算最长 0.040 秒以内。两份索引、源码提交及清洁状态、累计补丁、工作树无链接、文档链接和 git diff --check 全部通过。
+
 独立复审需在同一实施树核对补丁与原件，再用全新目录重放十轮。首期结论限本次静态 ELF、单核裸机测试内核和指定虚拟硬件。WFI 阻塞及通用信号、可写根盘的边界见[台账](../plans/DEBTS.md#zcore-arm64-153)。K-05 C 优先验证动态装载、TLS、线程和 Unix IPC，D/E 再验证 Counter 独立窗及 RQ 窗。未运行 Windows x86_64 回归，未验证 GICv3、SMP、实板或功耗。

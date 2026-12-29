@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-153
-status: executing
+status: execution_done
 feature_name: spark-zcore-arm64-native
 author: [Codex]
 plan_revision: 1
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 6
+current_step: 7
 total_steps: 7
 ---
 
@@ -21,7 +21,7 @@ total_steps: 7
 
 ## 0. 变更摘要
 
-承接 [K-05 A、B](../roadmaps/autoos-kernel-ports.md#k-05)。在 Spark 编译一次 ARM64 Auto 程序，先用 Aunix 来宾建立预期，再交给独立引导的 zCore。验证同一份 ELF 能否在两个内核上直接运行。已获准按 r1 实施，任务及证据见 §8。
+承接 [K-05 A、B](../roadmaps/autoos-kernel-ports.md#k-05)。在 Spark 编译一次 ARM64 Auto 程序，先用 Aunix 来宾建立预期，再交给独立引导的 zCore。验证同一份 ELF 能否在两个内核上直接运行。r1 的 T-01～T-07 实施验收已通过，待独立复审。任务及证据见 §8 和[执行报告](../reports/plan-153.md)。
 
 ## 1. 目标
 
@@ -58,7 +58,7 @@ linux_hello.at → ace-linux-hello --aarch64 → hello-ac.elf（冻结一次）
 - Spark 接收时能用其他计划留存的 QEMU 创建暂停的实例。默认 KVM 请求 GICv2 失败，改为用户态 GICv2 后 QMP 报告加速已启用。尚未验证 EFI、IRQ、时钟或用户态。缺少指定 nightly、musl、`ld.lld`，Nix 与 Aunix 旧镜像是否可复用也须核实。
 - 历史编译器 `4e0745ae687d2c1aa8840a87ed1ae39a87e0bb93` 在 Spark 本地缺失。经比对，新基线的 `ace-linux-hello.rs` 与 `linux_hello.at` 的 Git blob 分别为 `1f108f7882d5cf979d2352694ad2baa1af414f8b` 和 `a9c3571caa1af8d9918aa815c45a9ed2eb6330ff`，均与旧版相同。按新提交冻结整个编译环境，重新建立 ARM64 基准，禁止拿旧 x86 制品摘要签收。
 - [既有 ARM64 探针](../../scripts/probe_arm64_guest.py) 的 `connect`、`QMP.verify` 和 `observe` 提供对端和运行状态检查。其 `machine`、`validate_bundle`、`witness` 绑定 Linux 来宾配置。[原生检查器](../../experiments/zcore/check_native.py) 固定 x86 OVMF、rboot 和装载条件。分别提取适用的检查原则，保留旧用例原有断言。
-- 用户本次授权同步、设计、路线与计划登记。后续 work 的写入范围拟限 `auto-os` 新实验目录、计划及其证据文档。其他仓以干净固定版本只读参与。zCore 只改隔离实验副本，保留可重放补丁。Windows 继续暂停内核开发，Spark 现有桌面工作和其他计划产物不作构建输入。涉及发布、全局安装、改兄弟仓或新增 GICv3 驱动时重新确认范围。
+- 立项阶段已授权同步、设计、路线与计划登记。本轮 work 的写入范围限 `auto-os` 新实验目录、计划及其证据文档。其他仓以干净固定版本只读参与。zCore 只改隔离实验副本，保留可重放补丁。Windows 继续暂停内核开发，Spark 现有桌面工作和其他计划产物不作构建输入。涉及发布、全局安装、改兄弟仓或新增 GICv3 驱动时重新确认范围。
 
 ## 5. 详细设计
 
@@ -140,7 +140,7 @@ sha256sum "$R/native/hello-ac.elf"
 
 V-01、V-04 的伪造记录用离线单测验证。V-03 的错盘和 V-05 的错误程序在真实来宾生成，另立反例清单，记录预期拒绝原因。执行前冻结各阶段超时，保留实际耗时，本期不借用窗口的 10 秒指标。
 
-以下为拟新增入口，均在 AutoOS 实施树根运行。`M` 指向已复核的输入清单，`OUT` 是全新的验收目录。
+以下为实际入口，均在 AutoOS 实施树根运行。`M` 指向已复核的输入清单，`OUT` 是全新的验收目录。
 
 ```bash
 python3 -B -m unittest discover -s tests -p test_zcore_arm64.py -v
@@ -168,9 +168,9 @@ python3 -B experiments/zcore/arm64/check.py --manifest "$M" --run "$OUT"
 - [x] T-04 · work · 依赖 T-01、T-02。实现 `prepare.py` 和 `run.py` 的上游原版制盘与引导。若 T-03 缺少基盘，可先建共用入口，按单写者顺序接入两个来宾。复核内嵌 SFS、早期日志、中断和用户进程，在 TCG、KVM 依次执行 V-03、V-04，保存首处分歧。关联 AC-03。
 - [x] T-05 · work · 依赖 T-03、T-04。用 ARM64 监督入口复跑 V-03～V-05。确需修补时在 `experiments/zcore/arm64/patches/` 新增最小补丁和复现说明。原版已通过则保留无补丁结果。关联 AC-03、AC-04。
 - [x] T-06 · work · 依赖 T-05。完善 `check.py`、单测和真实反例，执行 §6 全套，冻结连续冷启与全部失败记录，新增 `docs/reports/plan-153.md`。关联 AC-01～AC-05。
-- [ ] T-07 · work · 依赖 T-06。从干净树离线复算并核对复跑说明、报告与债务，按实际结果更新设计 06 和 K-05，准备独立复审材料。关联 AC-05。
+- [x] T-07 · work · 依赖 T-06。从干净树离线复算并核对复跑说明、报告与债务，按实际结果更新设计 06 和 K-05，准备独立复审材料。关联 AC-05。
 
-**实施记录** · P、分支和基线见 §9。T-01 完成三仓干净独立检出，核对两个 Git blob，私有 nightly、31 个 Ubuntu 包和 QEMU 两个二进制与预期一致。旧基盘未保留，按 OS-103 同锁 COSMIC 制备。私有 Nix dry-run 28.475 s，350 项待建、936 项缓存。首次下载 128.033 s 停滞，保留原日志并经 HTTP/1.1 重试。10:50 起全机 PLAN-1520 正在编译，按 10 秒复查后再制备。等待期间的定向离线检查仅用合成样本，ELF 7/7（0.046 s）、QMP 10/10（0.033 s），不计来宾成绩。
+**实施记录（按时间顺序，首批阻塞已在后续补验解决）** · P、分支和基线见 §9。T-01 完成三仓干净独立检出，核对两个 Git blob，私有 nightly、31 个 Ubuntu 包和 QEMU 两个二进制与预期一致。旧基盘未保留，按 OS-103 同锁 COSMIC 制备。私有 Nix dry-run 28.475 s，350 项待建、936 项缓存。首次下载 128.033 s 停滞，保留原日志并经 HTTP/1.1 重试。10:50 起全机 PLAN-1520 正在编译，按 10 秒复查后再制备。等待期间的定向离线检查仅用合成样本，ELF 7/7（0.046 s）、QMP 10/10（0.033 s），不计来宾成绩。
 
 T-01 · `15a61f7` 及后续日志修复。11:15:50 首次空闲时发现前台已切换，zpm 打开 /dev/kvm 为 EACCES（P/logs/kvm-access01）。权限按现场记录，KVM 仍须逐实例签收。11:16:07 起继续等 PLAN-1520 boot-2，11:31:14 空闲。两段约 1546 s、905 s（含中间工作，P/logs/occupancy）。首轮主机权限检查、次轮日志打开模式失败均留在 inventory-fail01/02。修正后 `prepare.py inventory` 0.930 s，清单 SHA-256 `d0681b388ec6acfaf8c2931be23b719d61ab00b45583c3d43eaff8b913476984`。Aunix 缓存 936/936 签名有效，重试 692.808 s。QEMU 8.2.2 报告 virt、kvm、tcg，原生 GCC 13.3.0、LLD 18.1.3、musl 样本 ELF64 ARM 无动态依赖。V-01 工具项通过，不含来宾加速结论。
 
@@ -184,7 +184,7 @@ T-04 · 独立 TCG 诊断，不计 KVM 或 Aunix。P/r01 修复内核栈后串�
 
 T-03/T-04 部分结果 · `1c185ab` 制盘及来宾入口，`2e51e69` 上游对照与前三处修复，`5371600` 退出语义和内核取证，`6dedd0d` 增加轮次变异。仅在私有副本复现。P/r04 对 exit7 和 fault 分别得到 1792、4，r05 确认只读内嵌盘、可用页、IRQ 30/33 和阻塞唤醒。独立诊断 `--suite tcg` 重新采集至 P/tcg02，共 29.801 s，正例与五个反例均符合预期。P/linux-tcg01 使用 `--suite aunix-tcg` 诊断同锁 Linux 监督路径，启动至回收 169.029 s。保留原检查器对终端前缀的拒绝，修正后原件复算通过。两端均为 TCG，实际执行同一 ELF，stdout 14 字节且相同、stderr 为空、精确回收并正常退出 0。见[报告](../reports/plan-153.md)与[复跑命令](../../experiments/zcore/arm64/README.md)。
 
-正式批次 · P/batch01/manifest.json 及 P/native01，按 §6 执行。11:48:36 空闲时启动，Aunix KVM 在 QMP 前因设备权限拒绝退出，共 18.377 s。默认检查器 6.300 s 拒绝缺轮次的批次。干净树 P/logs/clean01 单测 39/39 共 0.063 s，Aunix 与 zCore 两个 TCG 诊断分别复算 6.101、0.434 s。P/evidence01/SHA256SUMS 记录 181 项。AC-01 通过，AC-02～05 未签收。KVM 连续冷启 0/3。T-03、T-04 受阻，T-05～T-07 的可独立诊断与文档已保留，待补 KVM 和完整矩阵。恢复顺序见[验证债务](DEBTS.md#zcore-arm64-153)。
+首次失败批次 · P/batch01/manifest.json 及 P/native01，按 §6 执行。11:48:36 空闲时启动，Aunix KVM 在 QMP 前因设备权限拒绝退出，共 18.377 s。默认检查器 6.300 s 拒绝缺轮次的批次。干净树 P/logs/clean01 单测 39/39 共 0.063 s，Aunix 与 zCore 两个 TCG 诊断分别复算 6.101、0.434 s。P/evidence01/SHA256SUMS 记录 181 项。AC-01 通过，AC-02～05 未签收。KVM 连续冷启 0/3。T-03、T-04 受阻，T-05～T-07 的可独立诊断与文档已保留，待补 KVM 和完整矩阵。恢复顺序见[验证债务](DEBTS.md#zcore-arm64-153)。
 
 T-03 补验通过 · 2026-12-29 16:14:46 恢复执行，检查前已存在 zpm:rw-，O_RDWR 打开 /dev/kvm，KVM API 12（P/logs/kvm-access02）。本轮获准临时添加当前用户 ACL 并在验证后撤销，已有访问权故未更改。原始证据 181 项复核一致。空闲后用原清单 P/linux/manifest.json 在 P/linux02 运行 `--suite aunix`，命令总计 119.167 s，其中 QEMU 轮次 112.685 s，QMP 0.513 s，来宾 99.485 s，正常断电，基盘前后相同。PID 326546，QMP 同 PID、UID 1001、present 和 enabled 均 true、cont 后 running。监督 PID 783，回收 PID 784，原摘要、14 字节、空 stderr、双 EOF 及零状态。离线复算 6.608 s。AC-02 通过，V-02、V-04、V-05 见 P/logs/linux02、verify-linux02。
 
@@ -193,6 +193,8 @@ T-04 补验完成 · 上游原版的失败对照已在两种加速器实测，V-
 T-05 完成 · T-03、T-04 补验提交为 `22f36e0`、`6df84b1`。新增 0006 PL011 日志分帧与 0007 ARM64 测试调度器空闲轮询。[补丁说明](../../experiments/zcore/arm64/patches/README.md)记录逐项复现。P/kvm-diag06 在睡眠阻塞至 30 秒超时，PC 0xffff000040260c58 紧邻 WFI，P/irq01、irq02 证明寄存器采样会改变观察结果。两次制盘分别从 16:35:19、17:03:02 等整机空闲约 1574、1499 秒，P/k06、k07 增量 debug 制盘 3.261、1.785 秒。P/m07 同一清单运行 `--suite diagnose`，KVM cold1（PID 395823）1.388 秒、TCG reference（PID 395873）2.060 秒。两端均在 128458 个有效页、只读内嵌盘、真实 IRQ 30 及 33、阻塞后唤醒、相同子 PID 1039 装载和正常回收、双流与双 EOF 上通过 V-03～05。P/logs/pair07 复算 0.270 秒，unitK07 单测 45/45 共 0.067 秒。诊断未计入连续三次验收。空闲轮询仅适用于 baremetal-test，未验证 WFI 节能唤醒。
 
 T-06 完成 · `3cb79a1` 干净树，17:28:27 整机空闲，按 §6 执行，P/batch02/manifest.json SHA-256 为 `2c0735a04a996b297588554c660671f0cc7a125c2cc8dbcc3350edda97e57a63`。P/native02 十轮 135.922 秒。Aunix KVM 107.948 秒（来宾 97.414 秒，含 VT 服务关机等待）、zCore TCG 2.018 秒、KVM 冷启动 PID 398442、398447、398525 依次 1.180、1.605、1.563 秒。正例均为原 SHA-256、14 字节、空 stderr、双 EOF、正常退出 0。五个 KVM 真实反例分别拒绝错误盘标记、多字节、非空 stderr、退出 7 和信号 4。P/logs/native-check02 复算 5.758 秒，P/logs/summary02 提取与比对 5.788 秒。AC-01～05 已取得全部证据。两份索引复核通过，P/evidence02/SHA256SUMS 共 437 项。见[正式十轮记录](../reports/plan-153.md#41-同一清单的十轮验收)。
+
+T-07 完成 · 以 T-06 提交 `82acf4b1e2b428bc80f6a8d1d643ce7723f43f8d` 的干净树执行 §6 的单测与默认复算。P/logs/clean03 与 clean-unit03 记录 45/45 共 0.075 秒、原始十轮复算 5.712 秒、两份证据索引、四个固定源码目录、累计补丁原件、工作树无链接、文档链接及差异检查。设计 06 §1.2、K-05 A/B、交接、债务和报告已同步。复审材料见[复跑说明](../../experiments/zcore/arm64/README.md#在-spark-恢复本次执行)。本轮设备原有 ACL 前后一致，未新增、撤除或修改任何授权。
 
 review 独立核验 r1 与实施提交，复算正反例并独立重放同一矩阵。merge 在同步后的组合上复核改动和受影响验收、运行应用子模块体检，按复审结果处理报告与归档。任何必验项受阻时保留未完成状态。
 
@@ -204,6 +206,8 @@ review 独立核验 r1 与实施提交，复算正反例并独立重放同一矩
 
 - 2026-12-29 · `stage: work` · r1 · `outcome: blocked` · `next: work`。实施代码至 `6dedd0d`，输入固定为 §3，详见 §8。T-01、T-02 完成。执行用户打开 /dev/kvm 返回 EACCES，尚无本轮 KVM 客体运行证据。恢复当前用户正常的设备访问后从 T-03 补验，继续 T-04～T-07。尚未进入独立复审。
 
+- 2026-12-29 · `stage: work` · PLAN-153 r1 · `outcome: pass` · `next: review`（待用户另行启动）。`~/autostack/.wt/os-153/auto-os`，`plan-153-dev`，基线 `f69d179`，执行代码 `3cb79a1`，含正式报告的干净核验提交 `82acf4b1e2b428bc80f6a8d1d643ce7723f43f8d`。依赖为 §3 的 zCore 8de51f4、auto-lang 823efda、auto-os-distro 1097f41、nightly-2026-09-01 及 QEMU 8.2.2。T-01～07、V-01～06、AC-01～05 通过，正式十轮 135.922 秒，干净树单测 0.075 秒、默认复算 5.712 秒。完整命令、逐例耗时、失败记录与证据索引见 §8 及[报告](../reports/plan-153.md)。独立复审、复审重放、合入前组合与子模块检查均待后续执行。未合入、归档或推送。
+
 ## 10. 待澄清事项
 
-产品范围不变。当前执行阻塞为 Spark 设备访问，未修改主机权限或他人会话。T-01 负责人核实宿主工具与源代码。Aunix 基盘可验证或可重建是 T-03 的前提，缺件时单独记录，不阻塞 T-04 的引导诊断。T-04、T-05 负责人用同一制品比较早期日志和定时中断。若必须新增 GICv3 驱动、改动外仓或调整验收基线，保留失败证据，由负责人提交范围和验收修订供用户确认。
+本期无阻塞。ARM64 测试调度器空闲轮询仅支持本期引导与原生程序验证。恢复 WFI 的条件见[债务台账](DEBTS.md#zcore-arm64-153)。K-05 C～E 另行立项。若后续需全局安装、跨仓源码改动、GICv3 驱动或扩大范围，先说明原因并取得用户确认。

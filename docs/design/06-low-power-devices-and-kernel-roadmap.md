@@ -1,6 +1,6 @@
 # AutoOS 低功耗设备与内核路线
 
-**目标设计 r8 · 2026-12-29**。x86_64 已依次验证 [StarryOS](../roadmaps/autoos-kernel-ports.md#k-01) 和 [zCore](../roadmaps/autoos-kernel-ports.md#k-02) 的应用用例。ARM64 在 [Spark 上先验证 zCore 独立启动与原生程序](#spark-arm64)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
+**目标设计 r8 · 2026-12-29**。x86_64 已依次验证 [StarryOS](../roadmaps/autoos-kernel-ports.md#k-01) 和 [zCore](../roadmaps/autoos-kernel-ports.md#k-02) 的应用用例。ARM64 已在 [Spark 上验证 zCore 独立启动与静态原生程序](#spark-arm64)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
 
 AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的设备。首个市场切入点是厂商控制应用的专用触控平板、便携终端和控制屏。这些设备需要触控、多应用或进程隔离、本地存储、联网和可靠更新，适合用同一业务流程直接对比出厂 Android。手表和眼镜沿用 AutoUI 的应用与交互模型，按各自硬件和负载决定运行哪些系统服务。
 
@@ -48,7 +48,9 @@ AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的�
 | 中断与加速 | 先以 TCG、Cortex-A72、GICv2 建立参照，再用相同启动制品切到 KVM、host CPU 和 QEMU 用户态 GICv2 | 从目标 QEMU 实例核对加速状态，并在来宾中验证中断和进程执行。TCG 单列功能结果，KVM 承担正式验收 |
 | 扩展到窗口 | 原生程序通过后再验证 ARM64 动态加载、线程、Unix 域套接字、共享映射、显示和输入 | 先在独立窗验证真实交互，再在 RQ 窗验证通信、宿主启动与回收。安装包和运行库按 ARM64 重新锁定 |
 
-[接收探针](../guides/spark-zcore-arm64-handoff.md#spark-receipt)表明 Spark 可以同时启用 KVM 和用户态 GICv2，地址布局符合固定版本的 GIC-400 驱动。[PLAN-153 的阶段实测](../reports/plan-153.md)已在 TCG 上完成 Aunix 和独立 zCore 的同一 ELF 对照，区分了调度器栈、进程栈、固定映射和退出状态四处故障。KVM 证据仍止于接收时的虚拟机初始化，执行时当前账号无法打开设备。遇到串口静默时先检查固件交接、装载地址和早期日志，再比较两种加速器的首次分歧。只有定位到中断投递、唤醒或后续性能瓶颈后，才评估 GICv3 适配成本。
+[接收探针](../guides/spark-zcore-arm64-handoff.md#spark-receipt)确认了 GIC-400 的地址布局。[PLAN-153 实测](../reports/plan-153.md)在 Aunix KVM、独立 zCore TCG 及连续三次 zCore KVM 冷启动中直接执行同一份静态 Auto ELF，输出和退出状态一致。错盘、错误双流、非零退出和异常终止均被拒绝。zCore 使用单核、用户态 GICv2 和相同的 UEFI 启动制品，跳过固件菜单等待，内核经 PL011 输出。适配覆盖两处栈对齐、固定地址映射、终止语义和启动取证。
+
+用户态 GICv2 路径下，调度器 WFI 曾在定时中断拉高后仍停住。测试内核暂以开中断轮询维持空闲调度，已观察到阻塞任务随 IRQ 30 到期唤醒。该结果不覆盖低功耗空闲或实体板。后续按[验证债务](../plans/DEBTS.md#zcore-arm64-153)定位 WFI 和中断投递，单独评估是否需要 GICv3。
 
 ARM64 的 StarryOS 分支沿用同一份 Linux 对照方法，单独重放 K-01。zCore 的首期不依赖 StarryOS 会话或 K-04 系统集成。两条线的虚拟机结果都只覆盖实测的内核和应用组合。实板另验驱动、恢复和能耗。分期和当前状态见 [K-05](../roadmaps/autoos-kernel-ports.md#k-05)。
 
@@ -144,7 +146,7 @@ ESP32 和 MMU 原型可在各自移植面独立推进。共享接口的决策用
 
 **第二期实测**　[PLAN-142](../plans/archive/142-zcore-x86-64-native-counter.md) 在 x86_64 QEMU 上以 rboot 引导本地适配的 zCore Linux 裸机模式。与首期使用同一份原生程序、安装态 Counter、启动器和 RQHost。来宾内单窗口 Wayland 合成器使用共享内存、fb0 和 PS/2 输入。原生双流、两种窗口的递增、复位、关闭重开，以及自动宿主回收和显式宿主断连均已连续两轮通过。每次冷启仍从独立副本运行。自动宿主须在 5 秒内就绪，每例的 10 秒预算覆盖输入、证据验证和清理。K-02 已通过独立复审，合入并归档。见[阶段报告](../reports/plan-142.md)和[限制](../plans/DEBTS.md#zcore-qemu-142)。
 
-**现有内核适配独立推进。** x86_64 两项应用验证完成后，优先在 Spark 开展 [ARM64 对照](#spark-arm64)。下列设备与自研内核里程碑不阻塞该实验。
+**现有内核适配独立推进。** x86_64 两项应用验证和 Spark 的 [ARM64 静态程序对照](#spark-arm64)已完成，ARM64 接下来验证 Linux 兼容接口。下列设备与自研内核里程碑不阻塞该实验。
 
 1. **触控平板参考镜像。** 在一块 ARM64 触屏板完成启动、应用交互、持久化、熄屏深睡和唤醒。与出厂系统做同业务、同硬件对照，确认较少内存或较低能耗怎样影响产品配置。
 2. **原生 Wayland＋RQHost 会话。** 嵌套验证两路应用共存，实机验证 DRM/KMS 物理输出、全屏直出、视频叠加以及 GPU 回退。在此基础上按设备启用证明有收益的专用加速。
