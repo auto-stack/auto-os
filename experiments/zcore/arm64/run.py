@@ -10,7 +10,7 @@ import subprocess as sp
 import sys
 import time
 
-from common import (P, HERE, IMG, QEMU, QEMU_SHA, IMG_SHA, CASES, LIMITS, env, fresh, sha,
+from common import (P, HERE, IMG, QEMU, QEMU_SHA, IMG_SHA, CASES, TCG_CASES, LIMITS, env, fresh, sha,
                     require, read, write, scope, command, media)
 import check
 
@@ -154,16 +154,18 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--suite", choices=("native", "aunix", "upstream", "diagnose"), required=True)
+    parser.add_argument("--suite", choices=("native", "aunix", "upstream", "diagnose", "tcg"), required=True)
     parser.add_argument("--only", choices=[c[0] for c in CASES])
     args = parser.parse_args()
-    require((args.suite == "diagnose") == bool(args.only), "only for diagnostics")
+    require((args.suite == "diagnose" or (args.suite == "tcg" and args.only is not None)) == bool(args.only), "only for diagnostics")
     digest = sha(args.manifest)
     m = read(args.manifest)
     require(sha(QEMU) == QEMU_SHA and sha(IMG) == IMG_SHA, "QEMU")
     check.inputs(m)
-    cases = {"native": CASES, "aunix": CASES[:1], "upstream": CASES[1:3],
+    cases = {"tcg": [c for c in TCG_CASES if not args.only or c[0] == args.only],
+             "native": CASES, "aunix": CASES[:1], "upstream": CASES[1:3],
              "diagnose": [c for c in CASES if c[0] == args.only]}[args.suite]
+    require(cases, "unknown case")
     out = fresh(args.out)
     write(out / "suite.json", dict(manifest=digest, suite=args.suite, cases=cases, limits=LIMITS))
     failures = []

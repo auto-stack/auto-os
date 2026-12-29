@@ -1,0 +1,16 @@
+diff --git a/vendor/preemptive-scheduler/src/executor.rs b/vendor/preemptive-scheduler/src/executor.rs
+index 051d8af..81ce542 100644
+--- a/vendor/preemptive-scheduler/src/executor.rs
++++ b/vendor/preemptive-scheduler/src/executor.rs
+@@ -71,6 +71,11 @@ impl Executor {
+     // stack layout: [executor_addr | context ]
+     fn init_stack_and_context(&mut self) {
+         let mut stack_top = self.stack_base + STACK_SIZE;
++        // executor_entry loads [sp] then branches directly into Rust (AAPCS64).
++        #[cfg(target_arch = "aarch64")]
++        {
++            stack_top = (stack_top & !15) - core::mem::size_of::<usize>();
++        }
+         let self_addr = self as *const Self as usize;
+         stack_top = unsafe { push_stack(stack_top, self_addr) };
+         #[cfg(any(target_arch = "riscv64", target_arch = "aarch64"))]

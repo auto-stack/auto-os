@@ -178,6 +178,10 @@ T-02 · 11:31:20 起 `prepare.py hello --out "$P/hello"`（32.005 s 墙钟，Car
 
 T-03 · 制备成功，V-02 受阻。Aunix 同锁 COSMIC 加串口监督服务，350 项构建和原入口校验 216.697 s，根盘 SHA-256 `99dcd4f76cb6e667a4fc6d71db20250cf0976cd964dadc0c24c3fc4635669236`。监督器及反例、只读载荷制盘和回读 0.285 s。P/linux01 首次 `--suite aunix` 含校验共 17.565 s，QEMU 在 QMP 前报 `failed to initialize kvm: Permission denied`，基盘前后相同。未改宿主权限，未用宿主代跑。Aunix KVM 无法启动期间按 T-04 依赖先独立定位 zCore。离线 Capture 8/8，0.034 s。
 
+T-04 · 上游对照与诊断，KVM 项未过。SFS 首轮 5.744 s，nightly 的 rlib 元数据占位文件导致直接指定 rlib 失败，见 P/sfs-fail01。改用 crate 搜索后原锁成功，打包回读 0.555 s，原版 debug 构建制盘 29.656 s。P/up01 依序 TCG 5.284 s（PID 3993719，QMP running，enabled=false），KVM 0.094 s（PID 3993763，权限拒绝）。TCG 固件、Rayboot、内核页表、首进程成功，首次 write 在 get_file_like 初始化 u128 时 panic，即使 QEMU 返回 0。P/dbg2/trace 记录未对齐地址 0xffff00004091a508。
+
+T-04 · 独立 TCG 诊断，不计 KVM 或 Aunix。P/r01 修复内核栈后串口回显、标记、摘要和阻塞唤醒可见，子进程因 SP 未对齐 exit_group(70)。P/r02 修复用户栈后 0x230460 写故障，wait4 伪零。P/r03 修复固定地址后首次得到准确 14 字节及双 EOF，但 P/r03-exit7 与 r03-fault 真实反例仍报伪零。各次启动 5.578、5.359、5.425、5.257、5.230 s。详见报告及 P/logs/adapt*。T-03、T-04 未签收，后续材料限独立诊断。
+
 review 独立核验 r1 与实施提交，复算正反例并独立重放同一矩阵。merge 在同步后的组合上复核改动和受影响验收、运行应用子模块体检，按复审结果处理报告与归档。任何必验项受阻时保留未完成状态。
 
 ## 9. 复审记录

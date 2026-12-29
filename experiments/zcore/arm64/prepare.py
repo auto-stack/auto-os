@@ -146,8 +146,8 @@ def sfs(dest, stage):
                     libs[item["target"]["name"]] = path
     args = []
     for dep in ("rcore_fs", "rcore_fs_sfs", "rcore_fs_fuse"):
-        args += ["--extern", f"{dep}={libs[dep]}"]
-    for parent in sorted({Path(p).parent for p in libs.values()}):
+        args += ["-L", f"crate={Path(libs[dep]).parent}", "--extern", dep]
+    for parent in sorted((UP / "target/debug/build").glob("*/*/out")):
         args += ["-L", f"dependency={parent}"]
     run(["rustc", "--edition=2021", *args, HERE / "sfs.rs", "-o", dest / "pack"],
         dest / "pack.log", UP, zenv())

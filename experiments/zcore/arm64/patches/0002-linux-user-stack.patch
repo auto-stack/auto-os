@@ -1,0 +1,19 @@
+diff --git a/linux-object/src/loader/abi.rs b/linux-object/src/loader/abi.rs
+index 6c9b936..c8d3932 100644
+--- a/linux-object/src/loader/abi.rs
++++ b/linux-object/src/loader/abi.rs
+@@ -42,6 +42,14 @@ impl ProcInitInfo {
+                 writer.sp
+             })
+             .collect();
++        // Place AAPCS64 padding between the strings and AT_NULL, never
++        // between argc, argv, envp and auxv. Each auxv pair is 16 bytes.
++        #[cfg(target_arch = "aarch64")]
++        {
++            let words = 1 + argv.len() + 1 + envs.len() + 1;
++            let pad = (writer.sp - words * core::mem::size_of::<usize>()) % 16;
++            writer.push_slice(&[0u8; 16][..pad]);
++        }
+         // auxiliary vector entries
+         writer.push_slice(&[null::<u8>(), null::<u8>()]);
+         for (&type_, &value) in self.auxv.iter() {

@@ -75,6 +75,8 @@ CASES = [
     ("wrong-disk", "kvm", "hello"),
     *((case, "kvm", case) for case in ("extra", "stderr", "exit7", "fault")),
 ]
+# Diagnostic records never enter the native matrix or the cold-boot count.
+TCG_CASES = [(label, "tcg", case) for label, _, case in [CASES[1], *CASES[5:]]]
 CMDLINE = "LOG=info:ROOTPROC=/bin/supervise"
 EMBEDDED = "OS153_EMBEDDED"
 EXTERNAL = "OS153_EXTERNAL"
