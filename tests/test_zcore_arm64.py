@@ -264,3 +264,36 @@ class Matrix(Timed):
     def test_incomplete_set(self):
         with self.assertRaisesRegex(ValueError, "incomplete matrix"):
             suite({"zcore": {}}, "digest", Path("not-used"))
+
+    def test_snapshot_or_mixed_manifest(self):
+        from unittest.mock import patch
+        import check
+        d = Path("/diagnostic/cold1")
+        r = dict(pid=1, uid=check.os.getuid(), token="a"*32, label="cold1", mode="kvm",
+                 case="hello", cwd=str(d), exe=str(check.QEMU), exe_sha=check.QEMU_SHA,
+                 manifest="digest", limits=check.LIMITS)
+        m = {"zcore": {"firmware": {"path": "QEMU_EFI.fd"}}}
+        r["argv"] = check.command(m, "kvm", r["token"])
+        r["actual_argv"] = r["argv"] + ["-loadvm", "old"]
+        with patch.object(check, "read", return_value=r):
+            with self.assertRaisesRegex(ValueError, "argv"):
+                check.one(m, "digest", d, "cold1", "kvm", "hello")
+            with self.assertRaisesRegex(ValueError, "wrong run"):
+                check.one(m, "other", d, "cold1", "kvm", "hello")
+
+    def test_heterogeneous_inputs(self):
+        from unittest.mock import patch, MagicMock
+        import check
+        root = MagicMock(spec=Path)
+        m = {"aunix": {}, "zcore": {}}
+        stamp = dict(manifest="digest", suite="native", cases=list(map(list, CASES)),
+                     limits=check.LIMITS)
+        names = [Path(c[0]) for c in CASES] + [Path("suite.json")]
+        with patch.object(check, "read", return_value=stamp):
+            for paths in (names[1:], names + [Path("cold1-failed")]):
+                root.iterdir.return_value = paths
+                with self.assertRaisesRegex(ValueError, "missing or extra"):
+                    suite(m, "digest", root)
+            stamp.update(suite="tcg")
+            with self.assertRaisesRegex(ValueError, "wrong suite"):
+                suite(m, "digest", root)
