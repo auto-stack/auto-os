@@ -1,41 +1,181 @@
 ---
+roadmap_id: K-05
 plan_id: PLAN-153
-status: drafting               # drafting → executing → execution_done → reviewed → archived
+status: drafting
 feature_name: spark-zcore-arm64-native
-author: []
+author: [Codex]
+plan_revision: 1
+lead_repo: auto-os
+depends_on: [PLAN-103, PLAN-142]
 created_at: 2026-12-29
 updated_at: 2026-12-29
-
-# /auto-plan:review 结束时填写：
 supersedes_spec_components: []
 new_spec_components: []
-touched_goals: []             # 引用 docs/specs/goals.md 的 GOAL-NNN
-
-affects: []                   # 受影响的 specs 路径，如 [auto-lang/vm]
+touched_goals: []
+affects: [auto-os/release]
 current_step: 0
-total_steps: 0
+total_steps: 7
 ---
 
-# [PLAN-153] spark-zcore-arm64-native
+# [PLAN-153] Spark ARM64 上独立启动 zCore 并运行 Auto 原生程序
 
-## 变更摘要
+## 0. 变更摘要
 
-## 目标
+承接 [K-05 A、B](../roadmaps/autoos-kernel-ports.md#k-05)。在 Spark 编译一次 ARM64 Auto 程序，先用 Aunix 来宾建立预期，再交给独立引导的 zCore。验证同一份 ELF 能否在两个内核上直接运行。当前仅完成调研和立项，所有实施项、正例和反例均待执行。
 
-## 架构方案
+## 1. 目标
 
-## 需求分析与背景调查
-（从 docs/specs/overview.md 与相关 module spec 取材）
+1. 重建可复跑的 Spark 工具环境，记录制品来源，保留未打补丁的 zCore 对照。
+2. 使用单 vCPU 启动 zCore Linux 兼容环境，分开验证 TCG 和 KVM。定位从固件到用户程序的首次失败。
+3. 以 Aunix KVM 的结果为对照，在 zCore KVM 连续三次冷启动中核对同一 ELF 的输出、错误流和退出原因。
 
-## 详细设计
+本期止于静态原生程序。完整 GNU 用户空间、多线程与窗口 IPC、Counter 独立窗和 RQ 窗归入 K-05 C～E。StarryOS ARM64、SMP、实体板、整机安装和性能承诺另行验收。
 
-## 测试设计
+## 2. 架构方案
 
-## 验收标准
+```text
+linux_hello.at → ace-linux-hello --aarch64 → hello-ac.elf（冻结一次）
+  ├─ Aunix ARM64 / KVM                   → Linux 对照
+  └─ zCore Linux / UEFI / 内嵌 SFS
+       ├─ TCG / Cortex-A72 / GICv2       → 单核启动与功能定位
+       └─ KVM / host / 用户态 GICv2      → 单核冷启动验收 × 3
+```
 
-## 执行步骤
-（原子任务：精确文件路径 + 确切操作 + 验证命令；每步完成后追加 [✅ 已完成] 一行证据）
+每个来宾在执行前核对同一摘要。宿主将实际进程、QMP 会话、启动输入和来宾串口绑定到本轮标识，离线检查器独立复算结果。TCG 与 KVM 共用相同的 zCore 启动制品，分开记录加速器、CPU 型号和中断控制器。Aunix 沿用自身已验证的机器配置。
 
-## 复审记录
+## 3. 技术栈
 
-## 待澄清事项
+| 输入 | 首选固定版本 | 核对内容 |
+|---|---|---|
+| Spark | AArch64、4 KiB 页、QEMU 8.2.2 `virt` | `/dev/kvm`、QEMU 程序与模块、GIC 能力、实际 argv。私有工具按 [PLAN-112](../reports/plan-112.md) 核对来源和摘要 |
+| Auto | `auto-lang@823efda9ec4a796a0b6b88d2a1cdbb0a3e66152f` | 保持 `Cargo.lock`，核对 Rust、链接器、源码和输出。工作目录必须干净 |
+| Aunix | `auto-os-distro@1097f41c9e59e8c49e41d030a8c1f87c7cd2d1ee` | [原 ARM64 入口](../guides/aunix-arm64-kvm.md)锁定的 Nix 输入、内核、根盘和启动参数。使用隔离写层 |
+| zCore | [8de51f4ee053bcaaf435897febf648bcb4d45479](https://github.com/rcore-os/zCore/tree/8de51f4ee053bcaaf435897febf648bcb4d45479) | `nightly-2026-09-01`、rust-src、llvm-tools-preview、ARM64 宿主可执行的 musl 工具、UEFI 和 SFS。原版与适配版分开构建 |
+
+## 4. 需求分析与背景调查
+
+- 需求依据为[设计 06 r8 §1.2](../design/06-low-power-devices-and-kernel-roadmap.md#spark-arm64)、[交接与接收记录](../guides/spark-zcore-arm64-handoff.md#spark-receipt)、[PLAN-103](../reports/plan-103-delivery.md)、[PLAN-113](../reports/plan-113.md) 和 [PLAN-142 §6](archive/142-zcore-x86-64-native-counter.md#6-测试设计)。沿用 [PLAN-125](../reports/plan-125.md) 的原生输出标准。x86_64 的固定地址取指失败仅是定位线索。
+- Spark 接收时能用其他计划留存的 QEMU 创建暂停的实例。默认 KVM 请求 GICv2 失败，改为用户态 GICv2 后 QMP 报告加速已启用。尚未验证 EFI、IRQ、时钟或用户态。缺少指定 nightly、musl、`ld.lld`，Nix 与 Aunix 旧镜像是否可复用也须核实。
+- 历史编译器 `4e0745ae687d2c1aa8840a87ed1ae39a87e0bb93` 在 Spark 本地缺失。经比对，新基线的 `ace-linux-hello.rs` 与 `linux_hello.at` 的 Git blob 分别为 `1f108f7882d5cf979d2352694ad2baa1af414f8b` 和 `a9c3571caa1af8d9918aa815c45a9ed2eb6330ff`，均与旧版相同。按新提交冻结整个编译环境，重新建立 ARM64 基准，禁止拿旧 x86 制品摘要签收。
+- [既有 ARM64 探针](../../scripts/probe_arm64_guest.py) 的 `connect`、`QMP.verify` 和 `observe` 提供对端和运行状态检查。其 `machine`、`validate_bundle`、`witness` 绑定 Linux 来宾配置。[原生检查器](../../experiments/zcore/check_native.py) 固定 x86 OVMF、rboot 和装载条件。分别提取适用的检查原则，保留旧用例原有断言。
+- 用户本次授权同步、设计、路线与计划登记。后续 work 的写入范围拟限 `auto-os` 新实验目录、计划及其证据文档。其他仓以干净固定版本只读参与。zCore 只改隔离实验副本，保留可重放补丁。Windows 继续暂停内核开发，Spark 现有桌面工作和其他计划产物不作构建输入。涉及发布、全局安装、改兄弟仓或新增 GICv3 驱动时重新确认范围。
+
+## 5. 详细设计
+
+### 5.1 工具和输入
+
+工具、原始源码、补丁、固件、应用、镜像和每轮输出分目录。清单记录来源提交、文件 SHA-256、版本、实际参数和构建日志。以 `file`、`readelf -h` 确认工具本身能在 Spark 执行，再用 `-dumpmachine` 和小样本检查输出目标。只读参考 PLAN-1523 的 QEMU 工具版本，正式复验使用本计划独立准备的副本。不得向 Nix 暴露主检出或用户目录。
+
+[旧制备脚本](../../scripts/prepare_arm64_guest.py)的 Counter 专用清单保持不变。先恢复可核对的 Aunix 基盘，必要时按固定版本在私有环境重建。在隔离副本中引入本实验的来宾监督入口和只读载荷，记录新增内容及其摘要。核对 Linux 来宾身份、内核和基盘，启动前后基盘摘要相同。缺基盘且无法重建时保留 A 未通过，可独立定位 B 的启动问题。
+
+### 5.2 独立引导与故障定位
+
+按 [Makefile](https://github.com/rcore-os/zCore/blob/8de51f4ee053bcaaf435897febf648bcb4d45479/zCore/Makefile#L219-L270) 显式选择 `ARCH=aarch64 PLATFORM=qemu LINUX=1 SMP=1 MODE=debug`，关闭 LibOS。记录 `QEMU_EFI.fd`、`EFI/Boot/bootaa64.efi`、`Boot.json`、`disk/os` 和 cmdline 的最终内容摘要。根盘路径以 [fs.rs](https://github.com/rcore-os/zCore/blob/8de51f4ee053bcaaf435897febf648bcb4d45479/zCore/src/fs.rs#L17-L80) 为准。内嵌 SFS 与外盘分别放不同标记，来宾报告实际读取结果。换内嵌内容后须重建内核并复核最终启动副本。
+
+| 观察顺序 | 通过信号 | 失败时先检查 |
+|---|---|---|
+| 固件与内核入口 | 可区分固件、启动器和 zCore 本体的早期输出 | 核对装载地址、入口、semihosting 与 PL011 的输出路径。必要时补最小串口诊断 |
+| 内存及中断 | 记录有效可用页、连续定时中断和一次阻塞后定时唤醒 | 先看内嵌镜像占用和内核 512 MiB 物理区间，再对比 IRQ、GICD 和 GICC。QEMU 配 1 GiB 不代表内核可用 1 GiB |
+| 根盘和进程 | 读回预期标记，BusyBox 或最小静态首进程正常进入用户态 | 核对 SFS、首进程路径、ELF 映射、取指和异常寄存器 |
+| Auto 执行 | 捕获执行结果、两条流的 EOF 及真实子进程退出 | 按 `execve`、装载、取指、系统调用、信号和回收顺序保存首错 |
+
+先保存上游原版的结果，再按最小复现修补。旧补丁树 `86335bf7ec27a335f3658fdcb9f1e97bcb2d5350` 仅供查阅，不整组移入。每个实验补丁注明原因、关联反例与撤回后的差异。若 KVM 独有的中断故障可以稳定复现，再评估 GICv3 方案。
+
+### 5.3 每轮取证
+
+使用独立 QEMU 进程、私有 Unix QMP 套接字、串口、磁盘副本和随机轮次标识。禁用联网、端口转发、共享宿主目录及默认 `/tmp/serial.out`。启动前绑定 QMP 对端 PID、UID、轮次名和请求 ID。保存 `query-kvm` 和 `query-status`，执行 `cont` 后确认运行状态。通过独立的轮次输入或串口问答取得本轮来宾回显，不因更换轮次而重新编译 ELF 或改变冻结根盘。
+
+来宾内 ARM64 监督程序校验将执行的只读文件，记录子 PID、执行路径和 `execve` 失败信息。优先用两个独立临时文件捕获 stdout、stderr。先以 `wait4` 回收指定 PID，保存原始状态字、退出码和信号，再分别用 `pread64` 从偏移 0 读到 EOF。若使用管道，须在子进程运行时并发排空两条流，并核对 EOF 与回收结果。
+
+[原监督程序](../../experiments/zcore/native/supervise.c)记录过故障后等待状态仍为 0 的情况。zCore 还须从内核日志独立核对同一 PID 的装载与正常退出路径，出现异常终止、证据冲突或缺失时判失败。保留原始字节、失败、超时、退出及清理结果。每次超时只回收本轮进程，复跑另建目录，任何失败中断连续通过计数。
+
+### 规范增量
+
+无。首期实验验证既有原生执行语义，未改变发布、安装或 ABI 合同。按实测更新设计 06、K-05 和交接入口，报告分别列出上游与适配版、TCG 与 KVM。已复现缺陷或验证缺口按[债务台账](DEBTS.md)记录复现步骤、责任、关闭条件及本计划编号。
+
+## 6. 测试设计
+
+以下均为执行期命令，当前未运行。`P` 为本计划私有目录，`R` 为其中新建的空轮次目录的绝对路径，`LANG_SRC` 为 §3 的干净编译器检出。先核对实际工具和输出目录，所有命令以失败即停方式执行。
+
+```bash
+set -euo pipefail
+export ARM64_GUEST_SCOPE="$HOME/autostack/plan-artifacts/plan-153/auto-os"
+P="$ARM64_GUEST_SCOPE"
+test -d "$P"
+test -d "$R"
+[[ "$R" == "$P/"* ]]
+[[ "$(realpath -e "$R")" == "$R" ]]
+test -z "$(ls -A "$R")"
+test "$(git -C "$LANG_SRC" rev-parse HEAD)" = 823efda9ec4a796a0b6b88d2a1cdbb0a3e66152f
+test -z "$(git -C "$LANG_SRC" status --porcelain)"
+mkdir "$R/native"
+(
+  cd "$LANG_SRC"
+  export CARGO_TARGET_DIR="$R/cargo-target"
+  ACE_LINUX_ELF_LINKER="$(command -v ld.lld)"
+  export ACE_LINUX_ELF_LINKER
+  test -x "$ACE_LINUX_ELF_LINKER"
+  cargo run --locked -p ace-native --example ace-linux-hello -- \
+    crates/native/tests/cases/linux_hello.at "$R/native" --aarch64
+)
+readelf -h -l -d "$R/native/hello-ac.elf"
+sha256sum "$R/native/hello-ac.elf"
+```
+
+目标内核的两组关键参数如下。专用启动器另加固件、磁盘、私有串口和 QMP，保存最终 argv。先以 TCG 检查原版，再用相同输入尝试 KVM。上游 `ACCEL=1` 只影响 x86 路径。
+
+```text
+-machine virt,gic-version=2                    -accel tcg -cpu cortex-a72 -smp 1 -m 1G -S -nic none
+-machine virt,gic-version=2,kernel-irqchip=off -accel kvm -cpu host       -smp 1 -m 1G -S -nic none
+```
+
+| 用例 | 通过条件 | 必须拒绝或单列的情况 |
+|---|---|---|
+| V-01 输入 | 工具能在 AArch64 宿主执行。ELF64、小端、`EM_AARCH64=183`，无 `PT_INTERP` 或动态依赖，入口落入可执行装载段 | 错架构、入口越界、单字节替换、误用同目录 `hello.abc` |
+| V-02 Aunix | 独立 ARM64 Linux KVM 来宾直接执行，记录实际 ELF 摘要与 V-05 的完整结果 | 宿主执行、仅旧 A2R 截图或换包 |
+| V-03 启动 | 两种加速器下分别核对 §5.2 的内核入口、IRQ、唤醒、根盘和用户进程 | 只见固件或 banner、仅换外盘仍读旧内嵌镜像、LibOS |
+| V-04 轮次 | QMP 对端、轮次、运行状态和来宾回显一致。KVM 要求 `present=true` 且 `enabled=true`，TCG 要求 `enabled=false` | 重放前轮日志、错 PID、仅 `prelaunch`、将 TCG 标作 KVM |
+| V-05 执行 | 监督进程确认子进程成功执行同一摘要文件，stdout 恰为 `48656c6c6f2c20776f726c64210a`（14 字节），stderr 为空，正常退出 0，无信号。zCore 内核退出记录吻合 | 多一字节、stderr 非空、正确输出后退出 7、信号死亡、故障后伪零状态、缺 EOF 或回收了错误子进程 |
+| V-06 重复性 | 同批固定输入，Aunix KVM 至少一次、zCore TCG 至少一次、zCore KVM 连续三次从新进程和新盘副本冷启，逐轮满足对应检查 | 恢复快照、重用运行中实例、漏掉失败、混用原版与补丁版凑次数 |
+
+V-01、V-04 的伪造记录用离线单测验证。V-03 的错盘和 V-05 的错误程序在真实来宾生成，另立反例清单，记录预期拒绝原因。执行前冻结各阶段超时，保留实际耗时，本期不借用窗口的 10 秒指标。
+
+以下为拟新增入口，均在 AutoOS 实施树根运行。`M` 指向已复核的输入清单，`OUT` 是全新的验收目录。
+
+```bash
+python3 -B -m unittest discover -s tests -p test_zcore_arm64.py -v
+python3 -B experiments/zcore/arm64/run.py --manifest "$M" --out "$OUT" --suite native
+python3 -B experiments/zcore/arm64/check.py --manifest "$M" --run "$OUT"
+```
+
+<a id="ac"></a>
+
+## 7. 验收标准
+
+- AC-01 · V-01 通过。可从固定提交与工具重建，清单能区分宿主工具、目标 ELF、原版与适配版。
+- AC-02 · V-02、V-04、V-05 在 Aunix KVM 通过，保存来宾身份和精确双流，无需替换程序。
+- AC-03 · zCore 独立内核在 TCG 和 KVM 均通过 V-03、V-04，原版首错和必要的最小补丁可复查。
+- AC-04 · zCore 通过 V-05、V-06，与 Aunix 实际执行同一 SHA-256 的 ELF，跨来宾逐字节和退出状态一致。
+- AC-05 · 全部反例按预期拒绝，独立检查器能从原始记录复算各项结果。报告列出失败、复现命令和未覆盖项，归档不扩大支持承诺。
+
+## 8. 执行步骤
+
+首期只登记计划。获准执行后从含本计划的 Spark `main` 建 `plan-153-dev`，路径 `~/autostack/.wt/os-153/auto-os`。主检出维护计划，构建和制盘在独立 Linux 目录。工作树内不建链接。上游源码和 SFS 制备留在 `P` 下的实验副本，使用私有 0700 目录，统一制备和验收前核实整机空闲。若接入任务系统，以以下 T 编号逐项登记。每步在此记录提交、命令、耗时及证据路径。
+
+- [ ] T-01 · work · 无前置。新增 `experiments/zcore/arm64/README.md` 与 `prepare.py`。核实 §3 工具、干净输入和 QEMU 能力，盘点 Aunix 基盘及重建条件，生成清单并执行 V-01 工具检查。关联 AC-01。
+- [ ] T-02 · work · 依赖 T-01。按 §6 编译并冻结唯一 `hello-ac.elf`，新增 `experiments/zcore/arm64/check.py` 和 `tests/test_zcore_arm64.py` 的 ELF 检查及 V-01 反例。关联 AC-01、AC-05。
+- [ ] T-03 · work · 依赖 T-02。先确认或重建 Aunix 基盘。新增 `experiments/zcore/arm64/run.py` 的 Aunix 路径与 `experiments/zcore/arm64/native/supervise.c`。执行 V-02、V-04、V-05，建立 A 的对照记录。关联 AC-02。
+- [ ] T-04 · work · 依赖 T-01、T-02。实现 `prepare.py` 和 `run.py` 的上游原版制盘与引导。若 T-03 缺少基盘，可先建共用入口，按单写者顺序接入两个来宾。复核内嵌 SFS、早期日志、中断和用户进程，在 TCG、KVM 依次执行 V-03、V-04，保存首处分歧。关联 AC-03。
+- [ ] T-05 · work · 依赖 T-03、T-04。用 ARM64 监督入口复跑 V-03～V-05。确需修补时在 `experiments/zcore/arm64/patches/` 新增最小补丁和复现说明。原版已通过则保留无补丁结果。关联 AC-03、AC-04。
+- [ ] T-06 · work · 依赖 T-05。完善 `check.py`、单测和真实反例，执行 §6 全套，冻结连续冷启与全部失败记录，新增 `docs/reports/plan-153.md`。关联 AC-01～AC-05。
+- [ ] T-07 · work · 依赖 T-06。从干净树离线复算并核对复跑说明、报告与债务，按实际结果更新设计 06 和 K-05，准备独立复审材料。关联 AC-05。
+
+review 独立核验 r1 与实施提交，复算正反例并独立重放同一矩阵。merge 在同步后的组合上复核改动和受影响验收、运行应用子模块体检，按复审结果处理报告与归档。任何必验项受阻时保留未完成状态。
+
+## 9. 复审记录
+
+- 2026-12-29 · `stage: new` · PLAN-153 r1 · `outcome: pass` · `next: work`。用户要求在 Spark 完成设计、路线和计划登记。基线为 `auto-os@b9fbb5b79b0faaef215b0653c6ea20609085fe9b` 的交接文档、PLAN-142 §6～7，以及本次同批提交的设计 06 r8 §1.2、K-05 A/B、本文 §1～8。此条只记录计划就绪，工作、独立复审和合入均未开始。
+
+## 10. 待澄清事项
+
+当前无阻碍排期的产品决策。T-01 负责人核实宿主工具与源代码。Aunix 基盘可验证或可重建是 T-03 的前提，缺件时单独记录，不阻塞 T-04 的引导诊断。T-04、T-05 负责人用同一制品比较早期日志和定时中断。若必须新增 GICv3 驱动、改动外仓或调整验收基线，保留失败证据，由负责人提交范围和验收修订供用户确认。

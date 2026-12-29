@@ -1,8 +1,8 @@
 # AutoOS 现有内核适配路线
 
-2026-12-27 · [设计 06 §1.1](../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports) · [Linux 安装态应用合同](../specs/release/linux-app-launch.md)
+2026-12-29 · [设计 06 §1.1](../design/06-low-power-devices-and-kernel-roadmap.md#kernel-ports) · [Linux 安装态应用合同](../specs/release/linux-app-launch.md)
 
-**先支持 StarryOS，再支持 zCore。** 首期用两份现有程序回答两个问题。Auto 编译器生成的静态程序能否直接执行？带动态库、图形和输入依赖的 AutoUI 应用能否完成一次真实交互？Linux 继续作为发行主线和行为对照。这里只跟踪现有内核的适配，ESP32 RTOS 与自研 MMU 内核沿用[设计 06 §4](../design/06-low-power-devices-and-kernel-roadmap.md#4-自研内核与兼容范围)的里程碑。
+**x86_64 先验证 StarryOS，再验证 zCore。ARM64 从 Spark 上的 zCore 原生程序开始。** 应用层用两份现有程序回答两个问题。Auto 编译器生成的静态程序能否直接执行？带动态库、图形和输入依赖的 AutoUI 应用能否完成一次真实交互？Linux 继续作为发行主线和行为对照。这里只跟踪现有内核的适配，ESP32 RTOS 与自研 MMU 内核沿用[设计 06 §4](../design/06-low-power-devices-and-kernel-roadmap.md#4-自研内核与兼容范围)的里程碑。
 
 | 阶段 | 交付范围 | 启动条件 | 状态 |
 |---|---|---|---|
@@ -10,9 +10,9 @@
 | [K-02](#k-02) | zCore 独立内核，复用首期应用与对照 | K-01 已通过，[可复跑用例](../../experiments/starryos/README.md)已交付 | [PLAN-142](../plans/archive/142-zcore-x86-64-native-counter.md) 已通过并归档 · [报告](../reports/plan-142.md) · [复审](../reviews/plan-142.md) |
 | [K-03](#k-03) | AutoOS 桌面、应用与本地服务 | 对应内核通过应用验收，先在 StarryOS 上开展 | [PLAN-144](../plans/archive/144-starryos-desktop-session.md) · Weston 会话已归档，[K-03B](#k-03b) 普通用户会话已归档 |
 | [K-04](#k-04) | Aunix 系统启动、登录与恢复 | StarryOS 完成 K-03，发行仓锁定系统输入 | 候选 |
-| [K-05](#k-05) | ARM64 虚拟机与目标设备 | StarryOS 的 x86_64 用例稳定，具备同架构 Linux 对照 | 候选 |
+| [K-05](#k-05) | Spark ARM64 来宾与后续设备 | K-02 提供行为基线，Aunix 提供同架构 Linux 对照 | [PLAN-153](../plans/153-spark-zcore-arm64-native.md) 已登记 A、B，待执行 |
 
-K-01、K-02 已归档。K-03 先复用 K-01 的 x86_64 QEMU 和 D06 r05 载荷。StarryOS 上的 Weston 会话、自有合成器直驱输出和 zCore 会话分别记录。K-04、K-05 仍为候选。
+K-01、K-02 已归档。K-03 先复用 K-01 的 x86_64 QEMU 和 D06 r05 载荷。StarryOS 上的 Weston 会话、自有合成器直驱输出和 zCore 会话分别记录。K-04 仍为候选。K-05 可先验证独立内核和应用。
 
 <a id="k-01"></a>
 
@@ -66,8 +66,16 @@ AutoOS 负责装配与验证。用同一份 x86_64 `hello-ac.elf` 在 Aunix 和 
 
 ## K-05 · 在 ARM64 上复验并选择设备
 
-**Spark 交接**　Windows 端暂停内核开发，保留 x86_64 回归基线。[zCore ARM64 接手说明](../guides/spark-zcore-arm64-handoff.md)汇集锁定版本、启动差异和既有验收依据。由 Spark 端核实现场并规划后续工作，本次未立项或启动来宾。
+[设计 06 §1.2](../design/06-low-power-devices-and-kernel-roadmap.md#spark-arm64)把 ARM64 的构建与验证放在 Spark。Windows 端保留 x86_64 回归。[接收记录](../guides/spark-zcore-arm64-handoff.md#spark-receipt)已确认 QEMU 在暂停状态下能同时启用 KVM 和用户态 GICv2。zCore 启动与程序执行均待验证。
 
-用[已有 ARM64 来宾记录](../reports/plan-113.md)选择 Linux 对照，按同一源码重建 ARM64 制品，在该架构的 Linux 和目标内核之间比对同一份 ELF。先重放 K-01，再按已获支持的层级扩到会话。选板后另测启动链、显示、触摸、存储、网络、睡眠与唤醒。
+| 阶段 | 依赖与工作 | 退出条件 | 状态 |
+|---|---|---|---|
+| A · ARM64 对照 | 从 [Aunix 记录](../reports/plan-113.md)恢复 Linux 来宾，锁定工具、固件与 Auto 编译输入 | 生成静态 AArch64 ELF，Aunix KVM 来宾直接执行，留下制品摘要、双流和退出记录 | [PLAN-153](../plans/153-spark-zcore-arm64-native.md) 待执行 |
+| B · zCore 独立启动 | 复用 A 的原生程序，先用单核 TCG 定位，再以 KVM 验收 | 同一 ELF 在独立 zCore 上结果一致，连续三次 KVM 冷启动通过，[首期正反例](../plans/153-spark-zcore-arm64-native.md#ac)全部满足 | 同一计划，待执行 |
+| C · Linux 兼容接口 | B 通过后，锁定 ARM64 GNU 加载器和库，按调用补齐线程与进程通信 | 动态装载、TLS、futex、进程回收、Unix 对端身份、传 fd、共享映射和单实例锁均有正反例 | 候选 |
+| D · Counter 独立窗 | C 通过后，核实 ARM64 安装入口、显示设备、合成器和输入回路 | 同一应用在 Aunix 与 zCore 均有真实画面和输入，0 → 1 → 2 → 复位 0，关闭后由新进程重开为 0 | 候选 |
+| E · Counter RQ 窗 | 复用 D 的制品和操作，增加 RQHost 自动启动、显式断连、末窗回收 | 复跑 [K-02 用例](../reports/plan-142.md)，两轮各 9 例、10 次冷启，自动监听 ≤ 5 秒，含准备与清理每例 ≤ 10.000 秒 | 候选 |
 
-**退出条件**按虚拟机和实际板型分别记录。仅有虚拟机结果时，不作实机可用性、功耗或驱动兼容承诺。
+A、B 共用一次立项。仅 A 成功或只有 TCG 成功时，B 保持未通过。C～E 根据前一阶段实测另行确定改动仓库和实施计划。窗口时限在 E 验收，首期只记录分段耗时。
+
+**其他验证线。** StarryOS 在 A 提供稳定输入后可单独重放 K-01，再按已验层级扩展至会话。两条内核线可以共享只读输入，各自使用独立输出与运行记录。选板后按板型验证启动、显示、触摸、存储、网络、睡眠与唤醒。虚拟机结果不覆盖实机驱动和功耗。

@@ -2,9 +2,28 @@
 
 2026-12-28 · [内核适配路线 K-05](../roadmaps/autoos-kernel-ports.md#k-05) · [x86_64 复现入口](../../experiments/zcore/README.md) · [已知限制](../plans/DEBTS.md#zcore-qemu-142)
 
-**交接状态**　Windows 端暂停内核开发，保留 x86_64 专项回归能力和历史原件。Spark 端接收本仓后，负责核实现场、决定是否以及如何立项。本次交接未在 Spark 验证 ARM64 zCore，也没有创建实施分支或新计划。没有搬运磁盘、在 Spark 安装工具或启动来宾。
+**交出时的状态（2026-12-28）**　Windows 端暂停内核开发，保留 x86_64 专项回归能力和历史原件。Spark 端接收本仓后，负责核实现场、决定是否以及如何立项。本次交接未在 Spark 验证 ARM64 zCore，也没有创建实施分支或新计划。没有搬运磁盘、在 Spark 安装工具或启动来宾。
 
 要回答的核心问题是，同一份 ARM64 Auto 原生 ELF 和同一套 AutoUI 应用，能否在 Aunix 与独立启动的 zCore Linux 兼容环境中给出一致结果。Spark 原生 Linux、Aunix 来宾、zCore LibOS、zCore 独立内核各有不同的证据范围。请在记录中分别标明宿主、来宾、加速器和应用架构。
+
+<a id="spark-receipt"></a>
+
+## Spark 接收记录 · 2026-12-29
+
+接收时核对了 `b567065` 的交接资料，立项前已同步 `auto-os/main` 至 `b9fbb5b`，下列 14 份补丁的 Git 树未变。后续以[设计 06 §1.2](../design/06-low-power-devices-and-kernel-roadmap.md#spark-arm64)、[K-05](../roadmaps/autoos-kernel-ports.md#k-05) 和 [PLAN-153](../plans/153-spark-zcore-arm64-native.md) 为准。文末问题保留交接时的原意。
+
+Spark 为 Ubuntu 24.04.3、Linux `6.11.0-1014-nvidia`、AArch64、4 KiB 页，`/dev/kvm` 可读写，KVM API 为 12。接收时从 auto-lang PLAN-1523 保留的私有工具中运行 QEMU 8.2.2。默认路径没有系统级 QEMU，rustup 只有 stable，现场未发现所需的 musl 编译器和 `ld.lld`。后续在本计划的私有目录核实工具，避免依赖其他任务的缓存寿命。
+
+以下探针使用 `virt`、单 vCPU、`-S -nodefaults -nic none`，没有挂载固件或磁盘。通过 QMP 检查 `query-status`、`query-kvm`、`query-gic-capabilities`，用 `info qtree` 和 `info mtree` 核实设备类型及地址。
+
+| 加速器与 CPU | 机器选项 | 观察到的结果 |
+|---|---|---|
+| KVM、host | `gic-version=2` | 初始化失败，`KVM does not support GICv2 emulation` |
+| KVM、host | `gic-version=3` 或 `host` | 均能初始化，使用内核 GICv3，缺少 GICv2 CPU 接口 |
+| TCG、cortex-a72 | `gic-version=2` | GICv2 可用，KVM 的 `enabled=false` |
+| KVM、host | `gic-version=2,kernel-irqchip=off` | `present=true` 且 `enabled=true`，QEMU 提供 `arm_gic` |
+
+最后一行的 GICD、GICC、PL011、VirtIO MMIO 和 RAM 起始地址依次为 `0x08000000`、`0x08010000`、`0x09000000`、`0x0a000000`、`0x40000000`。成功探针均停在 `prelaunch`，未执行来宾指令。中断、时钟、启动器、SFS 和 Auto 程序仍需真实运行验证。
 
 ## 接收时从哪里读起
 
@@ -71,6 +90,6 @@ df -h "$HOME"
 - **安装与窗口。** [装配](../../experiments/zcore/stage.md)的 7 件载荷和 337 件 GNU 文件、[安装器](../../host/desktop/src/linux_pkg.rs)的 ABI 校验均针对 x86_64。ARM 需明确应用、启动器、RQHost、动态加载器与库的配套来源，遵循[安装契约](../specs/release/linux-app-launch.md)。开发包直启与已安装入口分别记录。上游 `GRAPHIC=on` 没给 ARM 添加显示和输入设备。原[单窗合成器](../../experiments/zcore/display/README.md)依赖 fb0 和事件设备，驱动、画面输出与输入回路均需实证。不要沿用 x86 的 PS/2 假设。
 - **判定。** [原用例](../../experiments/zcore/run_case.py)和[反例检查](../../experiments/zcore/check_controls.py)给出行为标准。分别保留独立窗与 RQ 窗的 0 → 1 → 2 → 复位 0、关闭和新进程重开。核对 UID、Unix 套接字对端、传 fd、共享映射、单实例互斥、真实画面与输入。自动 RQHost 监听不超过 5 秒，末窗回收和显式宿主断开分测。原 T-07 为连续两轮、每轮 9 例 10 次冷启，自动化单例最多 10.000 秒，含准备和清理。保留超时、跳过及首错，诊断计时与验收分列。
 
-## 留给 Spark 端的决定
+## 交出时留给 Spark 端的决定
 
 请由 Spark 端根据当前 KVM、GIC、固件、可用内存、交叉工具和 ARM64 应用制品的实况，判断哪些工作可直接开展、哪些需要上游或跨仓改动。接手记录应说明实测与未测、首个阻断点、可复现输入、建议范围和验收条件。若决定立项，在 auto-os 依 [AGENTS.md](../../AGENTS.md) 取号，关联 K-05。StarryOS、zCore、Aunix 及实板分别记账，保留已归档的 K-01 与 K-02 结论。
