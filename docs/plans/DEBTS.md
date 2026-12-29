@@ -1,5 +1,14 @@
 # Known debt and verification limits
 
+<a id="zcore-arm64-153"></a>
+
+## Spark 上的 zCore ARM64 原生验证（open）
+
+[PLAN-153](153-spark-zcore-arm64-native.md) · [阶段报告](../reports/plan-153.md) · [复现与补验](../../experiments/zcore/arm64/README.md#在-spark-恢复本次执行)
+
+- **KVM 设备访问与来宾验证缺口**　K-05 A/B 执行者负责。切换前台会话后，当前账号对 /dev/kvm 无读写权。linux01、up01/cold1、native01 均在 QMP 前报 Permission denied。恢复授权访问后，重放原版 KVM，补齐 Aunix KVM、适配版独立 zCore TCG 和三次连续 KVM 冷启及真实反例。须同批、同一 ELF、QMP running、退出与双流均可独立复算，才关闭。接收时 prelaunch 和两个 TCG 结果不计入 KVM。
+- **固定上游 ARM64 故障**　K-05 内核适配负责人跟踪。原版首次 write 在未对齐内核栈上 panic，依次修复后还暴露用户 SP、固定 ELF 地址映射及故障伪零。按[补丁顺序](../../experiments/zcore/arm64/patches/README.md)回退可复现。实验版单核 TCG 已验证，KVM 尚未验证。以目标基线两种加速器的正例、退出 7、非法指令与错盘等全部判据通过并明确保留的补丁边界为关闭条件。信号分派与可写根盘未作扩展承诺。
+
 <a id="starryos-usability-147"></a>
 <a id="starryos-usability-151"></a>
 

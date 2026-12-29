@@ -58,3 +58,50 @@ python3 -B "$D/run.py" --manifest "$P/original/manifest.json" --out "$P/up01" --
 上游对照依次试 TCG 和 KVM，即便前者失败也保留后者。命令只做引导与取证，退出码不能代替应用判据。临时故障定位可用 `--suite diagnose --only reference` 或 `--only cold1`。检查每轮的 `process.json`、`serial.log`、`qemu.log` 与 zCore 的 `kernel.log`。各阶段时限为 QMP 10 s、Aunix 180 s、TCG 60 s、KVM 30 s、终止回收 5 s。时限在运行前确定，保留每轮实际耗时，本期未引入窗口性能指标。
 
 `sfs.rs` 使用锁定的 xtask 依赖执行同一序列化函数，避免下载替代固件或生成通用根目录。将 `aarch64.img` 嵌入内核后，用 mtools 写入独立 FAT 镜像，读回三件文件并按页核验内嵌字节。外盘只含不同标记。QEMU 不暴露宿主目录、主机网络、图形前端或默认监视器。关闭默认设备，单独提供 PL011、EFI 启动盘和 VirtIO MMIO 外盘。Aunix 使用四核 8 GiB 的原版 virt 配置，COSMIC 设备保留，验证只覆盖静态进程。
+
+## 适配版和正式验收
+
+执行脚本前在 Spark 检查 `uptime`、`free -h` 和全机 `ps -eo pid,ppid,etime,comm,args`，有其他编译、测试或虚拟机占用时等待。确认当前账号对 `/dev/kvm` 有读写权。每套件只用一个冻结清单。当前轮次、失败和制品摘要见[阶段报告](../../../docs/reports/plan-153.md)。已有批次恢复时直接使用下节的原件。
+
+在全新的制备目录完成上游对照后执行以下命令。`adapted` 从上游独立克隆，在实验副本按序应用[补丁](patches/README.md)。增量构建前把补丁重放到单独的 Git 索引，对比完整 diff。任何补丁或内嵌盘变更都须重建并使用新清单。
+
+```bash
+set -euo pipefail
+prep adapted --images "$I" --out "$P/adapted01"
+prep freeze --payload "$S" --aunix --zcore "$P/adapted01/manifest.json" --out "$P/joint01"
+M="$P/joint01/manifest.json"
+OUT="$P/native-fresh01"
+python3 -B -m unittest discover -s tests -p test_zcore_arm64.py -v
+python3 -B "$D/run.py" --manifest "$M" --out "$OUT" --suite native
+python3 -B "$D/check.py" --manifest "$M" --run "$OUT"
+```
+
+`native` 依次运行 Aunix KVM、zCore TCG、zCore KVM 三次冷启，最后以同一 zCore KVM 配置换外盘、增加 stdout 字节、写 stderr、退出 7、执行 UDF。每轮独立进程、盘副本、QMP 和随机标识。重跑从新的 OUT 开始。不能把不同目录的通过次数拼在一起。监督器先核验来宾中的文件，分别捕获两个已取消目录链接的临时文件，等指定子进程结束后从偏移 0 读到 EOF，再次核对载荷。检查器交叉核对内核加载、退出或异常、回收与首进程退出，拒绝故障后伪零。错误程序必须在来宾内实际产生预期的错误，启动失败不算反例成功。
+
+## 在 Spark 恢复本次执行
+
+在实施树根执行。保留原目录，复跑时确认下列新目录尚不存在。前两项是 TCG 专项复算，单独保留在两份诊断清单中。原始 serial.log 保存系统终端控制符，检查器只识别记录前缀。原始 QMP 事务在 process.json 的 qmp 数组。
+
+```bash
+set -euo pipefail
+export ARM64_GUEST_SCOPE="$HOME/autostack/plan-artifacts/plan-153/auto-os"
+P="$ARM64_GUEST_SCOPE"
+D="$PWD/experiments/zcore/arm64"
+(cd "$P" && sha256sum --quiet -c evidence01/SHA256SUMS)
+python3 -B "$D/check.py" --manifest "$P/linux/manifest.json" --suite aunix-tcg --run "$P/linux-tcg01"
+python3 -B "$D/check.py" --manifest "$P/m05/manifest.json" --suite tcg --run "$P/tcg02"
+```
+
+重新采集可用 `run.py --manifest "$P/m05/manifest.json" --out "$P/tcg03" --suite tcg`，Aunix 服务诊断用 `--manifest "$P/linux/manifest.json" --out "$P/linux-tcg02" --suite aunix-tcg`。均以 `python3 -B "$D/run.py"` 调用，随后指定相同套件复算。两种诊断均要求 QMP enabled=false。仅定位单个程序时，TCG 套件可加 `--only exit7` 等用例名，单例目录不能通过完整套件复算。
+
+恢复 KVM 后依次补 Aunix 对照、原版 zCore KVM 首错和适配版启动诊断。用 QMP 的 present、enabled 和 running 及两条独立日志判断能否进入最终批次。在原版首错后先复查是否为 KVM 独有问题。若还要修改适配，重新制备并冻结，保留本次所有原件。
+
+```bash
+test -r /dev/kvm && test -w /dev/kvm || exit 1
+python3 -B "$D/run.py" --manifest "$P/linux/manifest.json" --out "$P/linux02" --suite aunix
+python3 -B "$D/check.py" --manifest "$P/linux/manifest.json" --run "$P/linux02" --suite aunix
+python3 -B "$D/run.py" --manifest "$P/original/manifest.json" --out "$P/up02" --suite diagnose --only cold1
+python3 -B "$D/run.py" --manifest "$P/m05/manifest.json" --out "$P/kvm-diag01" --suite diagnose --only cold1
+```
+
+若制品未变，复核后使用 `M="$P/batch01/manifest.json"` 和 `OUT="$P/native02"` 执行上面的单测、正式运行和默认复算三条命令。Aunix 关机可能等待 OS-103 的本地 VT 服务 90 秒，保留原 180 秒上限，禁止抢先结束虚拟机或将中断轮次计为通过。

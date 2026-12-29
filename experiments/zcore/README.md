@@ -6,7 +6,7 @@
 
 本实验在独立复审后由 PLAN-127 换号为 PLAN-142。命令、脚本注释、OS127 日志、历史工作路径和原始证据沿用执行时的编号。
 
-Spark 端请先读 [zCore ARM64 接手说明](../../docs/guides/spark-zcore-arm64-handoff.md)。以下命令仅适用于 x86_64，不能直接用于 ARM64 来宾。
+Spark 端请先读 [zCore ARM64 接手说明](../../docs/guides/spark-zcore-arm64-handoff.md)，执行见 [PLAN-153 ARM64 入口](arm64/README.md)。以下命令仅适用于 x86_64，不能直接用于 ARM64 来宾。
 
 ## 单独准备
 
