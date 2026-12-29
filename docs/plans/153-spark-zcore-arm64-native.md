@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 2
+current_step: 3
 total_steps: 7
 ---
 
@@ -164,7 +164,7 @@ python3 -B experiments/zcore/arm64/check.py --manifest "$M" --run "$OUT"
 
 - [x] T-01 · work · 无前置。新增 `experiments/zcore/arm64/README.md` 与 `prepare.py`。核实 §3 工具、干净输入和 QEMU 能力，盘点 Aunix 基盘及重建条件，生成清单并执行 V-01 工具检查。关联 AC-01。
 - [x] T-02 · work · 依赖 T-01。按 §6 编译并冻结唯一 `hello-ac.elf`，新增 `experiments/zcore/arm64/check.py` 和 `tests/test_zcore_arm64.py` 的 ELF 检查及 V-01 反例。关联 AC-01、AC-05。
-- [ ] T-03 · work · 依赖 T-02。先确认或重建 Aunix 基盘。新增 `experiments/zcore/arm64/run.py` 的 Aunix 路径与 `experiments/zcore/arm64/native/supervise.c`。执行 V-02、V-04、V-05，建立 A 的对照记录。关联 AC-02。
+- [x] T-03 · work · 依赖 T-02。先确认或重建 Aunix 基盘。新增 `experiments/zcore/arm64/run.py` 的 Aunix 路径与 `experiments/zcore/arm64/native/supervise.c`。执行 V-02、V-04、V-05，建立 A 的对照记录。关联 AC-02。
 - [ ] T-04 · work · 依赖 T-01、T-02。实现 `prepare.py` 和 `run.py` 的上游原版制盘与引导。若 T-03 缺少基盘，可先建共用入口，按单写者顺序接入两个来宾。复核内嵌 SFS、早期日志、中断和用户进程，在 TCG、KVM 依次执行 V-03、V-04，保存首处分歧。关联 AC-03。
 - [ ] T-05 · work · 依赖 T-03、T-04。用 ARM64 监督入口复跑 V-03～V-05。确需修补时在 `experiments/zcore/arm64/patches/` 新增最小补丁和复现说明。原版已通过则保留无补丁结果。关联 AC-03、AC-04。
 - [ ] T-06 · work · 依赖 T-05。完善 `check.py`、单测和真实反例，执行 §6 全套，冻结连续冷启与全部失败记录，新增 `docs/reports/plan-153.md`。关联 AC-01～AC-05。
@@ -185,6 +185,8 @@ T-04 · 独立 TCG 诊断，不计 KVM 或 Aunix。P/r01 修复内核栈后串�
 T-03/T-04 部分结果 · `1c185ab` 制盘及来宾入口，`2e51e69` 上游对照与前三处修复，`5371600` 退出语义和内核取证，`6dedd0d` 增加轮次变异。仅在私有副本复现。P/r04 对 exit7 和 fault 分别得到 1792、4，r05 确认只读内嵌盘、可用页、IRQ 30/33 和阻塞唤醒。独立诊断 `--suite tcg` 重新采集至 P/tcg02，共 29.801 s，正例与五个反例均符合预期。P/linux-tcg01 使用 `--suite aunix-tcg` 诊断同锁 Linux 监督路径，启动至回收 169.029 s。保留原检查器对终端前缀的拒绝，修正后原件复算通过。两端均为 TCG，实际执行同一 ELF，stdout 14 字节且相同、stderr 为空、精确回收并正常退出 0。见[报告](../reports/plan-153.md)与[复跑命令](../../experiments/zcore/arm64/README.md)。
 
 正式批次 · P/batch01/manifest.json 及 P/native01，按 §6 执行。11:48:36 空闲时启动，Aunix KVM 在 QMP 前因设备权限拒绝退出，共 18.377 s。默认检查器 6.300 s 拒绝缺轮次的批次。干净树 P/logs/clean01 单测 39/39 共 0.063 s，Aunix 与 zCore 两个 TCG 诊断分别复算 6.101、0.434 s。P/evidence01/SHA256SUMS 记录 181 项。AC-01 通过，AC-02～05 未签收。KVM 连续冷启 0/3。T-03、T-04 受阻，T-05～T-07 的可独立诊断与文档已保留，待补 KVM 和完整矩阵。恢复顺序见[验证债务](DEBTS.md#zcore-arm64-153)。
+
+T-03 补验通过 · 2026-12-29 16:14:46 恢复执行，检查前已存在 zpm:rw-，O_RDWR 打开 /dev/kvm，KVM API 12（P/logs/kvm-access02）。本轮获准临时添加当前用户 ACL 并在验证后撤销，已有访问权故未更改。原始证据 181 项复核一致。空闲后用原清单 P/linux/manifest.json 在 P/linux02 运行 `--suite aunix`，命令总计 119.167 s，其中 QEMU 轮次 112.685 s，QMP 0.513 s，来宾 99.485 s，正常断电，基盘前后相同。PID 326546，QMP 同 PID、UID 1001、present 和 enabled 均 true、cont 后 running。监督 PID 783，回收 PID 784，原摘要、14 字节、空 stderr、双 EOF 及零状态。离线复算 6.608 s。AC-02 通过，V-02、V-04、V-05 见 P/logs/linux02、verify-linux02。
 
 review 独立核验 r1 与实施提交，复算正反例并独立重放同一矩阵。merge 在同步后的组合上复核改动和受影响验收、运行应用子模块体检，按复审结果处理报告与归档。任何必验项受阻时保留未完成状态。
 
