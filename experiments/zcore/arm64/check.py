@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import time
 import hashlib
+import math
 import struct
 
 from common import (is_linux, budget, logs, framed, split_uart, HERE, P, UP, PINS, SOURCE, LANG, LLD, CMDLINE, BOOT_MENU,
@@ -224,6 +225,12 @@ def linux(m, log, r):
         require(log.splitlines().count(line) == 1 and log.find(line, cursor) >= 0, line)
         cursor = log.index(line, cursor) + len(line)
     require(log.find("OS153_START ") > cursor, "Aunix ordering")
+    power_down(log)
+
+
+def power_down(log):
+    # OS103's service exits before the rest of the VM has shut down.
+    ordered(log, "OS153_END ", "System Power Off", "reboot: Power down")
 
 
 def ordered(log, *parts):
@@ -265,8 +272,26 @@ def termination(log, s, e, entry):
     errors = [line for line in log.splitlines() if " ERROR " in line]
     require(len(errors) == root_rc and all(line.endswith(root) for line in errors),
             "unexpected kernel error")
-    ordered(log, f"fork: {parent} -> {pid}", f'execve: path: "{s["path"]}"', events[0],
-            "write: fd=FileDesc(1)", *events[1:], root, "shutdown...")
+    # This fixture has exactly one parent and one child. Do not accept
+    # internally consistent OS153 records that contradict the raw calls.
+    fork = f"fork: {parent} -> {pid}"
+    require(re.findall(r"\] (fork: .*)$", log, re.M) == [fork], "fork PID mismatch")
+    waits = re.findall(r"\] (wait4:.*)$", log, re.M)
+    require(len(waits) == 1 and waits[0].startswith(f"wait4: target=Pid({pid}), "),
+            "wait4 target mismatch")
+    # wait4 may already be blocked before execve or may start after exit.
+    ordered(log, fork, waits[0], events[2])
+    child_calls = []
+    if not e["signal"]:
+        if s["case"] == "exit7":
+            child_calls.append('exit: code=7')
+        child_calls.append(f'exit_group: code={e["rc"]}')
+    parent_call = f"exit_group: code={root_rc}"
+    calls = re.findall(r"\] (exit(?:_group)?:.*)$", log, re.M)
+    require(calls == [*child_calls, parent_call], "exit syscall mismatch")
+    ordered(log, fork, f'execve: path: "{s["path"]}"', events[0],
+            "write: fd=FileDesc(1)", *child_calls, events[1], events[2],
+            f"<= Ok({pid})", parent_call, events[3], root, "shutdown...")
 
 
 def kernel(m, d, serial, s, e):
@@ -318,6 +343,21 @@ def verify_capture(m, mode, d, r):
                 ((d / "serial.log").read_bytes(), (d / "kernel.log").read_bytes()), "PL011 replay")
 
 
+def timing(r, mode):
+    stages = ("setup", "handshake", "guest", "cleanup")
+    for field in (*stages, "elapsed"):
+        n = r.get(field)
+        require(type(n) in (int, float) and math.isfinite(n) and n >= 0,
+                f"invalid {field} duration")
+    require(0 < r["handshake"] <= LIMITS["qmp"] and 0 < r["guest"] <= budget(mode),
+            "incomplete run")
+    require(r["cleanup"] <= LIMITS["cleanup"], "cleanup timeout")
+    # The outer wall clock includes extra checks (notably the Aunix base
+    # digest). It must cover all disjoint phases and the inner boot clock.
+    require(sum(r[k] for k in stages) <= r["elapsed"]
+            and 0 < r["stop"] - r["start"] <= r["elapsed"] * 1e9, "inconsistent duration")
+
+
 def one(m, digest, d, label, mode, case):
     r = read(d / "process.json")
     require((r["label"], r["mode"], r["case"]) == (label, mode, case)
@@ -327,8 +367,8 @@ def one(m, digest, d, label, mode, case):
     require(r["uid"] == os.getuid() and r["exe"] == str(QEMU) and r["exe_sha"] == QEMU_SHA
             and r["cwd"] == str(d) and r["actual_argv"] == r["argv"] == command(m, mode, r["token"]),
             "wrong QEMU process or argv")
-    require(r["returncode"] == 0 and 0 < r["handshake"] <= LIMITS["qmp"]
-            and 0 < r["guest"] <= budget(mode) and r["stop"] > r["start"], "incomplete run")
+    require(r["returncode"] == 0, "incomplete run")
+    timing(r, mode)
     qmp(r)
     verify_capture(m, mode, d, r)
     copies = media(m, label, mode)

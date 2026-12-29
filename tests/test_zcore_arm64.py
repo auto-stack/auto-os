@@ -186,11 +186,15 @@ class Kernel(Timed):
         self.s = dict(pid=11, path="bin/hello-ac.elf", case="hello")
         self.e = dict(child=22, status=0, rc=0, signal=0)
         self.log = """[info] fork: 11 -> 22
+[info] wait4: target=Pid(22), wstatus=0x1000, options=(empty)
 [info] execve: path: "bin/hello-ac.elf"
 [info] OS153_LOAD pid=22 path=bin/hello-ac.elf entry=0x210248 sp=0x4000
 [info] write: fd=FileDesc(1)
+[info] exit_group: code=0
 [info] OS153_EXIT pid=22 code=0
 [info] OS153_WAIT parent=11 pid=22 status=0
+[info] <= Ok(22)
+[info] exit_group: code=0
 [info] OS153_EXIT pid=11 code=0
 [info] process "root"(11) exited with code 0
 [info] shutdown...
@@ -218,6 +222,49 @@ class Kernel(Timed):
 
     def test_wrong_child(self):
         self.reject("WAIT parent=11 pid=22", "WAIT parent=11 pid=23", "wait mismatch")
+
+    def test_raw_pid_or_wait_conflict(self):
+        self.reject("-> 22", "-> 220", "fork PID")
+        self.reject("Pid(22)", "Pid(23)", "wait4 target")
+        self.reject("wait4:", "other:", "wait4 target")
+        self.reject("<= Ok(22)", "<= Ok(23)", "missing or unordered")
+
+    def test_wait_after_exit_is_valid(self):
+        lines = self.log.splitlines()
+        wait = lines.pop(1)
+        lines.insert(lines.index("[info] OS153_WAIT parent=11 pid=22 status=0"), wait)
+        self.verify("\n".join(lines))
+
+    def test_conflicting_or_missing_exit_call(self):
+        call = "[info] exit_group: code=0"
+        for i in (self.log.index(call), self.log.rindex(call)):
+            for replacement in ("", call[:-1]+"7", call+"\n"+call):
+                with self.subTest(i=i, replacement=replacement), self.assertRaisesRegex(
+                        ValueError, "exit syscall"):
+                    self.verify(self.log[:i]+replacement+self.log[i+len(call):])
+
+    def test_last_thread_exit_and_fatal_paths(self):
+        parent = self.log.replace("pid=11 code=0", "pid=11 code=1").replace(
+            "exited with code 0", "exited with code 1").replace(
+            "[info] process", "[x ERROR x] process").replace(
+            "Ok(22)\n[info] exit_group: code=0", "Ok(22)\n[info] exit_group: code=1")
+        before = "[info] exit_group: code=0\n[info] OS153_EXIT pid=22 code=0"
+        for case, rc, sig, status, calls in [
+            ("exit7", 7, 0, 1792, "[info] exit: code=7\n[info] exit_group: code=7\n"
+                                  "[info] OS153_EXIT pid=22 code=7"),
+            ("fault", -1, 4, 4, "[info] OS153_FATAL pid=22 signal=4 esr=0x2000000"),
+        ]:
+            with self.subTest(case=case):
+                self.s["case"] = case
+                self.s["path"] = "bin/"+case
+                self.e.update(rc=rc, signal=sig, status=status)
+                log = parent.replace("hello-ac.elf", case).replace(before, calls).replace(
+                    "status=0", f"status={status}")
+                self.verify(log)
+                bad = (log.replace("exit: code=7", "exit: code=0") if not sig else
+                       log.replace(calls, "[info] exit_group: code=0\n"+calls))
+                with self.assertRaisesRegex(ValueError, "exit syscall"):
+                    self.verify(bad)
 
     def test_wrong_pc_or_stack(self):
         self.reject("0x210248", "0x410248", "entry")
@@ -366,3 +413,28 @@ class PL011(Timed):
                     with self.assertRaisesRegex(ValueError, "PL011 replay"):
                         verify_capture(m, "kvm", d, row)
                     p.write_bytes(original)
+
+
+class Completion(Timed):
+    def test_cleanup_limits_and_total(self):
+        from check import timing
+        row = dict(setup=0.5, handshake=0.5, guest=1, cleanup=5,
+                   elapsed=7, start=1, stop=7_000_000_001)
+        timing(row, "kvm")
+        for n in (None, True, -1, float("nan"), float("inf"), 5.001):
+            with self.subTest(cleanup=n), self.assertRaisesRegex(ValueError, "cleanup"):
+                timing(dict(row, cleanup=n), "kvm")
+        with self.assertRaisesRegex(ValueError, "duration"):
+            timing(dict(row, elapsed=6.99, stop=6_990_000_001), "kvm")
+        row.pop("cleanup")
+        with self.assertRaisesRegex(ValueError, "cleanup"):
+            timing(row, "kvm")
+
+    def test_guest_reaches_power_down(self):
+        from check import power_down
+        end = "OS153_END nonce=...\n"
+        power = "System Power Off\n[97.2] reboot: Power down\n"
+        power_down(end+power)
+        for bad in (end, power+end, end+"System Power Off\n"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "missing or unordered"):
+                power_down(bad)
