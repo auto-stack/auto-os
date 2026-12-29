@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-153
-status: drafting
+status: executing
 feature_name: spark-zcore-arm64-native
 author: [Codex]
 plan_revision: 1
@@ -21,7 +21,7 @@ total_steps: 7
 
 ## 0. 变更摘要
 
-承接 [K-05 A、B](../roadmaps/autoos-kernel-ports.md#k-05)。在 Spark 编译一次 ARM64 Auto 程序，先用 Aunix 来宾建立预期，再交给独立引导的 zCore。验证同一份 ELF 能否在两个内核上直接运行。当前仅完成调研和立项，所有实施项、正例和反例均待执行。
+承接 [K-05 A、B](../roadmaps/autoos-kernel-ports.md#k-05)。在 Spark 编译一次 ARM64 Auto 程序，先用 Aunix 来宾建立预期，再交给独立引导的 zCore。验证同一份 ELF 能否在两个内核上直接运行。已获准按 r1 实施，任务及证据见 §8。
 
 ## 1. 目标
 
@@ -95,7 +95,7 @@ linux_hello.at → ace-linux-hello --aarch64 → hello-ac.elf（冻结一次）
 
 ## 6. 测试设计
 
-以下均为执行期命令，当前未运行。`P` 为本计划私有目录，`R` 为其中新建的空轮次目录的绝对路径，`LANG_SRC` 为 §3 的干净编译器检出。先核对实际工具和输出目录，所有命令以失败即停方式执行。
+以下为执行期命令。`P` 为本计划私有目录，`R` 为其中新建的空轮次目录的绝对路径，`LANG_SRC` 为 §3 的干净编译器检出。先核对实际工具和输出目录，所有命令以失败即停方式执行。
 
 ```bash
 set -euo pipefail
@@ -179,3 +179,5 @@ review 独立核验 r1 与实施提交，复算正反例并独立重放同一矩
 ## 10. 待澄清事项
 
 当前无阻碍排期的产品决策。T-01 负责人核实宿主工具与源代码。Aunix 基盘可验证或可重建是 T-03 的前提，缺件时单独记录，不阻塞 T-04 的引导诊断。T-04、T-05 负责人用同一制品比较早期日志和定时中断。若必须新增 GICv3 驱动、改动外仓或调整验收基线，保留失败证据，由负责人提交范围和验收修订供用户确认。
+
+- 2026-12-29 · `stage: work` · r1 · 从远端 main `f69d179e3163c5d8c98ed1176a98633e7f4c5033` 创建 `~/autostack/.wt/os-153/auto-os`，分支 `plan-153-dev`。T-01 开始。P 为 `~/autostack/plan-artifacts/plan-153/auto-os`，权限 0700。用户授权执行至 T-07 和本地提交，未授权全局安装、外仓修改、GICv3、复审、合入或推送。
