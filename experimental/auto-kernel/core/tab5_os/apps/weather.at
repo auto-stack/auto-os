@@ -1,0 +1,63 @@
+// App 3: 中文多城市天气
+if .active_app == 3 && !.locked {
+    col {
+        id: "app_weather"
+        style: "w-full gap-4"
+        row {
+            style: "w-full items-center justify-between"
+            row {
+                style: "gap-3"
+                for c in 0..4 {
+                    button .city_names[c] {
+                        style: "px-5 py-2 rounded-lg bg-secondary text-secondary-foreground text-base"
+                        onclick: .PickCity(c)
+                    }
+                }
+            }
+            button (label: if .use_fahrenheit { "单位: ℉" } else { "单位: ℃" }) {
+                id: "btn_w_unit"
+                style: "px-5 py-2 rounded-lg bg-primary text-primary-foreground text-base"
+                onclick: .ToggleUnit
+            }
+        }
+        col {
+            style: "w-full p-6 rounded-2xl bg-card border border-border gap-4"
+            row {
+                style: "w-full items-center justify-between"
+                col {
+                    style: "gap-1"
+                    text .cur_city {
+                        id: "lbl_w_city"
+                        style: "text-3xl font-bold text-foreground"
+                    }
+                    text .cur_cond {
+                        id: "lbl_w_cond"
+                        style: "text-xl text-muted-foreground"
+                    }
+                }
+                text f"${.cur_temp}${.cur_unit}" {
+                    id: "lbl_w_temp"
+                    style: "text-4xl font-bold text-primary"
+                }
+            }
+            row {
+                style: "w-full gap-4"
+                col {
+                    style: kpi_card
+                    text "相对湿度" { style: "text-sm text-muted-foreground" }
+                    text f"${.cur_hum}%" { style: "text-2xl font-bold text-foreground" }
+                }
+                col {
+                    style: kpi_card
+                    text "风速" { style: "text-sm text-muted-foreground" }
+                    text f"${.cur_wind} km/h" { style: "text-2xl font-bold text-foreground" }
+                }
+                col {
+                    style: kpi_card
+                    text "空气质量" { style: "text-sm text-muted-foreground" }
+                    text "优 · AQI 28" { style: "text-2xl font-bold text-success" }
+                }
+            }
+        }
+    }
+}

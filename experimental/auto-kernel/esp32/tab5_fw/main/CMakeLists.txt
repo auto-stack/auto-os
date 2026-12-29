@@ -31,6 +31,7 @@ idf_component_register(
         "${AUTO_OS_ESP32_DIR}/unified/rtos_ui_bridge.c"
         "${KERNEL_GEN_DIR}/generated.c"
         "${UI_GEN_DIR}/app_gen.c"
+        "${UI_GEN_DIR}/lv_font_cjk_gen.c"
     INCLUDE_DIRS
         "."
         "${AUTO_OS_ESP32_DIR}/port"

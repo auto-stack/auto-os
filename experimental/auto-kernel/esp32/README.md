@@ -59,12 +59,18 @@ python3 -B scripts/verify_rv32.py "$OUT_RV" r02 --icount-shift 4
   ```bash
   bash scripts/prepare_unified.sh "$A/out/unified-r01" && python3 -B scripts/verify_unified.py "$A/out/unified-r01"
   ```
-- **路线 4：M5Stack Tab5 可烧录 ESP-IDF v5.5.2 `esp32p4` 固件（[tab5_fw/](tab5_fw/)）**：
-  完全离线编译，集成真实 Tab5 BSP（I2C0 GPIO 31/32、PI4IOE5V6408 `0x43`/`0x44`、MIPI-DSI PHY LDO ch3 2500 mV、2-lane 720×1280 DPI 双 PSRAM 帧缓冲 + DMA2D、ILI9881C+GT911 / ST7123 TDDI 自动探测、ESP32-P4 硬件 PPA 90° 横屏旋转、LEDC GPIO 22 背光、NVS 持久化、USB Serial/JTAG 单线控制台）与统一 AutoOS RTOS + 6 应用套件，直接产出 ELF 与合并 16 MiB `flash.bin`：
+- **路线 4 & 方向 1+2：中文生产级 Tab5 OS 桌面外壳（[core/tab5_os/](../core/tab5_os/tab5_os.at)）+ 全板外设 BSP + 可烧录 `esp32p4` 固件（[tab5_fw/](tab5_fw/)）**：
+  - `a2lvgl` 新增 `--font-prefix`（对接离线 4-bpp Noto Sans CJK SC 子集裁剪脚本 [gen_cjk_font.py](scripts/gen_cjk_font.py)，自动 `.fallback` 回退 Montserrat 与 FontAwesome 图标）、`--keyboard`（`textarea`/`input` 聚焦自动弹出底部 `lv_keyboard` 软键盘）、`--anim`（`lv_anim_t` 180 ms 缓出淡入+位移动画）与模块化 `// @include` 多文件组合。
+  - Tab5 桌面外壳拆分为 8 个独立应用模块（计算器、秒表、多城市天气、系统遥测、5×5 扫雷、软键盘记事本、系统设置、硬件外设）+ 下拉快捷控制中心（直控 LEDC GPIO 22 背光、ES8388 音量、深浅色/护眼 Solarized 主题、自动旋转、C6 电源）+ 锁屏休眠界面。
+  - 实板 BSP（[tab5_bsp.c](tab5_fw/main/tab5_bsp.c)）已覆盖 I2C0、PI4IOE5V6408（`0x43`/`0x44`）、MIPI-DSI 720×1280 + PPA 90°/270° 自动旋转、ILI9881C+GT911 / ST7123 自动探测、BMI270 IMU（`0x68`）、RX8130CE RTC（`0x32`）、INA226 电池监测（`0x41`）、ES8388 音频（`0x10`）与 NVS 持久化：
   ```bash
-  bash scripts/prepare_tab5_fw.sh "$A/out/tab5-fw-r01"
-  # 上电接 USB-C 后单命令烧录并查看串口日志：
-  esptool.py --chip esp32p4 -p /dev/ttyACM0 -b 460800 write_flash 0x0 "$A/out/tab5-fw-r01/flash.bin"
+  # 1. Host + 四架构 freestanding + 6 张 1280x720 中文 PNG 验收 & X11 桌面实时交互预览：
+  bash scripts/prepare_tab5_os.sh "$A/out/tab5-os-r01"
+  bash scripts/run_x11.sh tab5-os
+  # 2. 离线构建 M5Stack Tab5 ESP32-P4 生产固件 (ELF + 合并 16 MiB flash.bin)：
+  bash scripts/prepare_tab5_fw.sh "$A/out/tab5-fw-r02"
+  # 3. 接 USB-C 后单命令烧录并查看串口日志：
+  esptool.py --chip esp32p4 -p /dev/ttyACM0 -b 460800 write_flash 0x0 "$A/out/tab5-fw-r02/flash.bin"
   ```
 
 ### 3. ESP32-S3（Xtensa 保留回归）

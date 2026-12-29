@@ -32,14 +32,23 @@ mkdir -p "$kgen" "$ugen"
 
 # 1. Emit AutoOS RTOS kernel (core/kernel.at -> generated.c) via a2c (reuse cached target if present).
 cached_kgen="/home/zpm/autostack/plan-artifacts/plan-126/out/unified-r01/kernel_gen"
-if [[ ! -f "$kgen/generated.c" && -f "$cached_kgen/generated.c" ]]; then
-    cp "$cached_kgen/generated.c" "$cached_kgen/a2x_c_runtime.h" "$cached_kgen/foreign_imports.h" "$kgen/"
-else
-    python3 -B "$root/port/generator/prepare.py" "$kgen"
+if [[ ! -f "$kgen/generated.c" ]]; then
+    if [[ -f "$cached_kgen/generated.c" ]]; then
+        cp "$cached_kgen/generated.c" "$cached_kgen/a2x_c_runtime.h" "$cached_kgen/foreign_imports.h" "$kgen/"
+    else
+        python3 -B "$root/port/generator/prepare.py" "$kgen"
+    fi
 fi
 
-# 2. Emit AutoUI Tab5 6-App Suite (core/tab5_suite.at -> app_gen.{h,c}) via a2lvgl.
-"$a2lvgl_bin" "$root/../core/tab5_suite.at" "$ugen" --header app_gen.h --source app_gen.c
+# 2. Emit Modular Chinese AutoOS Tab5 OS Shell (core/tab5_os/tab5_os.at -> app_gen.{h,c})
+#    with Noto Sans CJK SC font subset + auto-popup virtual keyboard + smooth view animations.
+"$a2lvgl_bin" "$root/../core/tab5_os/tab5_os.at" "$ugen" \
+    --header app_gen.h --source app_gen.c \
+    --font-prefix lv_font_cjk --keyboard --anim
+/usr/bin/python3 "$root/scripts/gen_cjk_font.py" \
+    --sources "$root/../core/tab5_os/tab5_os.at" \
+    --out-c "$ugen/lv_font_cjk_gen.c" \
+    --prefix lv_font_cjk
 
 # 3. Offline ESP-IDF v5.5.2 esp32p4 build.
 fw_dir="$root/tab5_fw"

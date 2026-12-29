@@ -1,0 +1,39 @@
+// App 2: 中文精准秒表
+if .active_app == 2 && !.locked {
+    col {
+        id: "app_stopwatch"
+        style: "w-full items-center gap-5"
+        col {
+            style: "w-[640px] p-8 rounded-2xl bg-card border border-border items-center gap-5"
+            text "精准秒表 (100ms LVGL 定时器 · AutoOS IPC 驱动)" {
+                style: "text-xl text-muted-foreground"
+            }
+            text f"${.sw_mins}分 ${.sw_secs}.${.sw_d}秒" {
+                id: "lbl_sw_time"
+                style: "text-4xl font-bold text-primary"
+            }
+            row {
+                style: "gap-4"
+                button (label: if .sw_running { "暂停" } else { "开始" }) {
+                    id: "btn_sw_toggle"
+                    style: "w-[160px] h-[54px] rounded-xl bg-primary text-primary-foreground text-xl"
+                    onclick: .SwToggle
+                }
+                button "计次" {
+                    id: "btn_sw_lap"
+                    style: "w-[130px] h-[54px] rounded-xl bg-accent text-accent-foreground text-xl"
+                    onclick: .SwLap
+                }
+                button "重置" {
+                    id: "btn_sw_reset"
+                    style: "w-[130px] h-[54px] rounded-xl bg-secondary text-secondary-foreground text-xl"
+                    onclick: .SwReset
+                }
+            }
+            text f"已计次: ${.sw_laps}  |  上次记录: ${.sw_last_lap} × 0.1s" {
+                id: "lbl_sw_lap"
+                style: "text-base text-muted-foreground"
+            }
+        }
+    }
+}

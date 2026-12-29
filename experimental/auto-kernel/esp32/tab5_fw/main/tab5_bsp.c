@@ -1,4 +1,4 @@
-/* M5Stack Tab5 (ESP32-P4NRW32) Hardware BSP implementation for ESP-IDF v5.5.2. */
+/* M5Stack Tab5 (ESP32-P4NRW32) Full Hardware BSP for ESP-IDF v5.5.2. */
 #include "tab5_bsp.h"
 
 #include <string.h>
@@ -25,7 +25,6 @@ static const char *TAG = "tab5_bsp";
 #define PI4IO_REG_IO_DIR        0x03
 #define PI4IO_REG_OUT_SET       0x05
 #define PI4IO_REG_OUT_H_IM      0x07
-#define PI4IO_REG_IN_DEF_STA    0x09
 #define PI4IO_REG_PULL_EN       0x0B
 #define PI4IO_REG_PULL_SEL      0x0D
 
@@ -41,6 +40,11 @@ static struct {
     i2c_master_dev_handle_t ioe1_dev;
     i2c_master_dev_handle_t ioe2_dev;
     i2c_master_dev_handle_t touch_dev;
+    i2c_master_dev_handle_t imu_dev;
+    i2c_master_dev_handle_t rtc_dev;
+    i2c_master_dev_handle_t batt_dev;
+    i2c_master_dev_handle_t audio_dev;
+
     esp_ldo_channel_handle_t dsi_ldo;
     esp_lcd_dsi_bus_handle_t dsi_bus;
     esp_lcd_panel_io_handle_t dbi_io;
@@ -49,53 +53,65 @@ static struct {
 
     void *dpi_fbs[2];
     uint8_t active_fb;
-    uint16_t *landscape_canvas; /* 1280x720 RGB565 cache-aligned PSRAM shadow canvas */
+    uint16_t *landscape_canvas;
     size_t landscape_bytes;
-    uint16_t *lv_draw_buf;      /* 1280x80 RGB565 partial render strip */
+    uint16_t *lv_draw_buf;
     size_t lv_draw_bytes;
 
     tab5_hw_info_t info;
     uint8_t ioe1_out;
     uint8_t ioe2_out;
+    bool auto_rotate;
+    bool inverted_landscape;
 } g_bsp;
 
-static esp_err_t pi4io_write_reg(i2c_master_dev_handle_t dev, uint8_t reg, uint8_t val)
+static esp_err_t i2c_write_u8(i2c_master_dev_handle_t dev, uint8_t reg, uint8_t val)
 {
     if (!dev) {
         return ESP_ERR_INVALID_STATE;
     }
     uint8_t buf[2] = { reg, val };
-    return i2c_master_transmit(dev, buf, sizeof(buf), 100);
+    return i2c_master_transmit(dev, buf, sizeof(buf), 50);
+}
+
+static esp_err_t i2c_read_regs(i2c_master_dev_handle_t dev, uint8_t reg, uint8_t *out, size_t len)
+{
+    if (!dev) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    return i2c_master_transmit_receive(dev, &reg, 1, out, len, 50);
+}
+
+static esp_err_t i2c_probe_and_add(uint8_t addr, i2c_master_dev_handle_t *out_dev)
+{
+    esp_err_t err = i2c_master_probe(g_bsp.i2c_bus, addr, 40);
+    if (err != ESP_OK) {
+        return err;
+    }
+    i2c_device_config_t cfg = {
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7,
+        .device_address = addr,
+        .scl_speed_hz = TAB5_I2C_FREQ_HZ,
+    };
+    return i2c_master_bus_add_device(g_bsp.i2c_bus, &cfg, out_dev);
 }
 
 static esp_err_t pi4io_init_expander(uint8_t addr, uint8_t dir_mask, uint8_t init_out,
                                      i2c_master_dev_handle_t *out_dev)
 {
-    esp_err_t probe = i2c_master_probe(g_bsp.i2c_bus, addr, 50);
-    if (probe != ESP_OK) {
-        ESP_LOGW(TAG, "PI4IOE5V6408 @ 0x%02x not detected (%s)", addr, esp_err_to_name(probe));
-        return probe;
-    }
-
-    i2c_device_config_t dev_cfg = {
-        .dev_addr_length = I2C_ADDR_BIT_LEN_7,
-        .device_address = addr,
-        .scl_speed_hz = TAB5_I2C_FREQ_HZ,
-    };
-    esp_err_t err = i2c_master_bus_add_device(g_bsp.i2c_bus, &dev_cfg, out_dev);
+    esp_err_t err = i2c_probe_and_add(addr, out_dev);
     if (err != ESP_OK) {
+        ESP_LOGW(TAG, "PI4IOE5V6408 @ 0x%02x not detected (%s)", addr, esp_err_to_name(err));
         return err;
     }
-
-    /* Reset & configure outputs (1 = output, 0 = input; disable high-Z on outputs). */
-    (void)pi4io_write_reg(*out_dev, PI4IO_REG_CHIP_RESET, 0xFF);
+    (void)i2c_write_u8(*out_dev, PI4IO_REG_CHIP_RESET, 0xFF);
     vTaskDelay(pdMS_TO_TICKS(5));
-    (void)pi4io_write_reg(*out_dev, PI4IO_REG_IO_DIR, dir_mask);
-    (void)pi4io_write_reg(*out_dev, PI4IO_REG_OUT_H_IM, (uint8_t)(~dir_mask));
-    (void)pi4io_write_reg(*out_dev, PI4IO_REG_PULL_EN, (uint8_t)(~dir_mask));
-    (void)pi4io_write_reg(*out_dev, PI4IO_REG_PULL_SEL, 0x00);
-    (void)pi4io_write_reg(*out_dev, PI4IO_REG_OUT_SET, init_out);
-    ESP_LOGI(TAG, "PI4IOE5V6408 @ 0x%02x initialized (dir=0x%02x out=0x%02x)", addr, dir_mask, init_out);
+    (void)i2c_write_u8(*out_dev, PI4IO_REG_IO_DIR, dir_mask);
+    (void)i2c_write_u8(*out_dev, PI4IO_REG_OUT_H_IM, (uint8_t)(~dir_mask));
+    (void)i2c_write_u8(*out_dev, PI4IO_REG_PULL_EN, (uint8_t)(~dir_mask));
+    (void)i2c_write_u8(*out_dev, PI4IO_REG_PULL_SEL, 0x00);
+    (void)i2c_write_u8(*out_dev, PI4IO_REG_OUT_SET, init_out);
+    ESP_LOGI(TAG, "PI4IOE5V6408 @ 0x%02x ready (dir=0x%02x out=0x%02x)", addr, dir_mask, init_out);
     return ESP_OK;
 }
 
@@ -132,6 +148,157 @@ void tab5_bsp_set_backlight(uint8_t percent)
     (void)ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
 }
 
+void tab5_bsp_set_volume(uint8_t percent)
+{
+    if (percent > 100u) {
+        percent = 100u;
+    }
+    /* Toggle NS4150 speaker amp via PI4IOE1.P1 */
+    if (g_bsp.ioe1_dev) {
+        if (percent > 0u) {
+            g_bsp.ioe1_out |= TAB5_E1_SPK_EN_BIT;
+        } else {
+            g_bsp.ioe1_out &= (uint8_t)(~TAB5_E1_SPK_EN_BIT);
+        }
+        (void)i2c_write_u8(g_bsp.ioe1_dev, PI4IO_REG_OUT_SET, g_bsp.ioe1_out);
+    }
+    /* Program ES8388 LOUT1 (0x2E) & ROUT1 (0x2F) analog output gain [0..33] */
+    if (g_bsp.audio_dev) {
+        uint8_t gain = (uint8_t)(((uint32_t)percent * 33u) / 100u);
+        (void)i2c_write_u8(g_bsp.audio_dev, 0x2E, gain);
+        (void)i2c_write_u8(g_bsp.audio_dev, 0x2F, gain);
+    }
+}
+
+void tab5_bsp_set_wifi_power(bool on)
+{
+    if (!g_bsp.ioe2_dev) {
+        return;
+    }
+    if (on) {
+        g_bsp.ioe2_out |= TAB5_E2_WLAN_PWR_BIT;
+    } else {
+        g_bsp.ioe2_out &= (uint8_t)(~TAB5_E2_WLAN_PWR_BIT);
+    }
+    (void)i2c_write_u8(g_bsp.ioe2_dev, PI4IO_REG_OUT_SET, g_bsp.ioe2_out);
+}
+
+void tab5_bsp_set_auto_rotate(bool enable)
+{
+    g_bsp.auto_rotate = enable;
+    if (!enable) {
+        g_bsp.inverted_landscape = false;
+    }
+}
+
+static void tab5_init_onboard_peripherals(void)
+{
+    /* 1. BMI270 6-axis IMU (0x68): verify chip ID 0x24 and enable accel. */
+    if (i2c_probe_and_add(TAB5_IMU_BMI270_ADDR, &g_bsp.imu_dev) == ESP_OK) {
+        uint8_t chip_id = 0;
+        if (i2c_read_regs(g_bsp.imu_dev, 0x00, &chip_id, 1) == ESP_OK) {
+            /* Disable advance power save & enable accelerometer (PWR_CONF=0x00, PWR_CTRL=0x04) */
+            (void)i2c_write_u8(g_bsp.imu_dev, 0x7C, 0x00);
+            vTaskDelay(pdMS_TO_TICKS(1));
+            (void)i2c_write_u8(g_bsp.imu_dev, 0x7D, 0x04);
+            g_bsp.info.has_bmi270 = true;
+            ESP_LOGI(TAG, "BMI270 IMU @ 0x68 ready (chip_id=0x%02x)", chip_id);
+        }
+    }
+
+    /* 2. RX8130CE Hardware RTC (0x32) */
+    if (i2c_probe_and_add(TAB5_RTC_RX8130_ADDR, &g_bsp.rtc_dev) == ESP_OK) {
+        g_bsp.info.has_rx8130 = true;
+        ESP_LOGI(TAG, "RX8130CE RTC @ 0x32 ready");
+    }
+
+    /* 3. INA226 Battery Monitor (0x41) */
+    if (i2c_probe_and_add(TAB5_BATT_INA226_ADDR, &g_bsp.batt_dev) == ESP_OK) {
+        g_bsp.info.has_ina226 = true;
+        ESP_LOGI(TAG, "INA226 Battery Monitor @ 0x41 ready");
+    }
+
+    /* 4. ES8388 Audio Codec (0x10): basic DAC standby & mute-free default setup */
+    if (i2c_probe_and_add(TAB5_AUDIO_ES8388_ADDR, &g_bsp.audio_dev) == ESP_OK) {
+        (void)i2c_write_u8(g_bsp.audio_dev, 0x04, 0x3C); /* LOUT1/ROUT1 enabled */
+        g_bsp.info.has_es8388 = true;
+        ESP_LOGI(TAG, "ES8388 Audio Codec @ 0x10 ready");
+    }
+}
+
+static uint8_t bcd_to_u8(uint8_t bcd)
+{
+    return (uint8_t)(((bcd >> 4) * 10u) + (bcd & 0x0Fu));
+}
+
+void tab5_bsp_poll_sensors(tab5_sensors_t *out)
+{
+    memset(out, 0, sizeof(*out));
+    out->inverted_landscape = g_bsp.inverted_landscape;
+
+    /* RX8130CE RTC (regs 0x10=sec, 0x11=min, 0x12=hour in BCD) */
+    if (g_bsp.info.has_rx8130 && g_bsp.rtc_dev) {
+        uint8_t t[3] = { 0 };
+        if (i2c_read_regs(g_bsp.rtc_dev, 0x10, t, sizeof(t)) == ESP_OK) {
+            int32_t ss = (int32_t)bcd_to_u8(t[0] & 0x7Fu);
+            int32_t mm = (int32_t)bcd_to_u8(t[1] & 0x7Fu);
+            int32_t hh = (int32_t)bcd_to_u8(t[2] & 0x3Fu);
+            if (hh < 24 && mm < 60 && ss < 60) {
+                out->rtc_valid = true;
+                out->hh = hh;
+                out->mm = mm;
+                out->ss = ss;
+            }
+        }
+    }
+
+    /* INA226 Bus Voltage (reg 0x02, big-endian, 1.25 mV/LSB; auto-scales 1S vs 2S NP-F550) */
+    if (g_bsp.info.has_ina226 && g_bsp.batt_dev) {
+        uint8_t raw[2] = { 0 };
+        if (i2c_read_regs(g_bsp.batt_dev, 0x02, raw, sizeof(raw)) == ESP_OK) {
+            uint16_t bus = (uint16_t)(((uint16_t)raw[0] << 8) | raw[1]);
+            int32_t mv = (int32_t)(((uint32_t)bus * 125u) / 100u);
+            if (mv > 1000) {
+                int32_t vmin = (mv > 5500) ? 6600 : 3300;
+                int32_t vmax = (mv > 5500) ? 8400 : 4200;
+                int32_t pct = ((mv - vmin) * 100) / (vmax - vmin);
+                if (pct < 0) pct = 0;
+                if (pct > 100) pct = 100;
+                out->batt_valid = true;
+                out->batt_mv = mv;
+                out->batt_pct = pct;
+            }
+        }
+    }
+
+    /* BMI270 Accelerometer (regs 0x0C..0x11 = ax, ay, az int16 LE; ~16384 LSB/g at +-2g) */
+    if (g_bsp.info.has_bmi270 && g_bsp.imu_dev) {
+        uint8_t raw[6] = { 0 };
+        if (i2c_read_regs(g_bsp.imu_dev, 0x0C, raw, sizeof(raw)) == ESP_OK) {
+            int16_t ax = (int16_t)((uint16_t)raw[0] | ((uint16_t)raw[1] << 8));
+            int16_t ay = (int16_t)((uint16_t)raw[2] | ((uint16_t)raw[3] << 8));
+            /* Small-angle linear tilt approximation (-90..+90 deg) without libm atan2 */
+            int32_t pitch = ((int32_t)ax * 90) / 16384;
+            int32_t roll = ((int32_t)ay * 90) / 16384;
+            if (pitch > 90) pitch = 90;
+            if (pitch < -90) pitch = -90;
+            if (roll > 90) roll = 90;
+            if (roll < -90) roll = -90;
+            out->imu_valid = true;
+            out->pitch_deg = pitch;
+            out->roll_deg = roll;
+            if (g_bsp.auto_rotate) {
+                if (roll > 45) {
+                    g_bsp.inverted_landscape = true;
+                } else if (roll < -45) {
+                    g_bsp.inverted_landscape = false;
+                }
+                out->inverted_landscape = g_bsp.inverted_landscape;
+            }
+        }
+    }
+}
+
 static void tab5_send_dsi_table(const tab5_dsi_cmd_t *cmds, size_t count)
 {
     for (size_t i = 0; i < count; ++i) {
@@ -146,10 +313,9 @@ static void tab5_send_dsi_table(const tab5_dsi_cmd_t *cmds, size_t count)
     }
 }
 
-/* Standard ILI9881C 2-lane MIPI-DSI RGB565 wakeup sequence (Tab5 Rev 1). */
 static const uint8_t ili_page0[] = { 0x98, 0x81, 0x00 };
 static const uint8_t ili_page1[] = { 0x98, 0x81, 0x01 };
-static const uint8_t ili_2lane[] = { 0x01 }; /* 2-lane MIPI-DSI */
+static const uint8_t ili_2lane[] = { 0x01 };
 static const uint8_t ili_rgb565[] = { 0x55 };
 static const uint8_t ili_madctl[] = { 0x00 };
 static const uint8_t ili_teon[] = { 0x00 };
@@ -165,7 +331,6 @@ static const tab5_dsi_cmd_t k_ili9881c_cmds[] = {
     { 0x29, NULL,       0,                 20 },
 };
 
-/* Standard ST7123 / ST7121 TDDI 2-lane MIPI-DSI RGB565 wakeup sequence (Tab5 Rev 2). */
 static const uint8_t st7123_rgb565[] = { 0x55 };
 static const tab5_dsi_cmd_t k_st7123_cmds[] = {
     { 0x3A, st7123_rgb565, sizeof(st7123_rgb565), 1 },
@@ -197,17 +362,12 @@ static esp_err_t tab5_detect_touch_and_panel(void)
     } else {
         g_bsp.info.panel_rev = TAB5_PANEL_ILI9881C_GT911;
         g_bsp.info.touch_addr = 0;
-        ESP_LOGW(TAG, "No touch IC responded on I2C0 (0x55/0x14/0x5D); defaulting panel to ILI9881C");
+        ESP_LOGW(TAG, "No touch IC on I2C0 (0x55/0x14/0x5D); defaulting panel to ILI9881C");
     }
 #endif
 
     if (g_bsp.info.touch_addr != 0u) {
-        i2c_device_config_t tcfg = {
-            .dev_addr_length = I2C_ADDR_BIT_LEN_7,
-            .device_address = g_bsp.info.touch_addr,
-            .scl_speed_hz = TAB5_I2C_FREQ_HZ,
-        };
-        if (i2c_master_bus_add_device(g_bsp.i2c_bus, &tcfg, &g_bsp.touch_dev) == ESP_OK) {
+        if (i2c_probe_and_add(g_bsp.info.touch_addr, &g_bsp.touch_dev) == ESP_OK) {
             g_bsp.info.touch_ready = true;
         }
     }
@@ -216,18 +376,15 @@ static esp_err_t tab5_detect_touch_and_panel(void)
 
 static esp_err_t tab5_init_mipi_dsi_display(void)
 {
-    /* 1. Power MIPI-DSI PHY via ESP32-P4 internal LDO channel 3 (2500 mV). */
     esp_ldo_channel_config_t ldo_cfg = {
         .chan_id = TAB5_MIPI_LDO_CHAN,
         .voltage_mv = TAB5_MIPI_LDO_MV,
     };
     esp_err_t err = esp_ldo_acquire_channel(&ldo_cfg, &g_bsp.dsi_ldo);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "LDO ch%d acquire failed: %s", TAB5_MIPI_LDO_CHAN, esp_err_to_name(err));
         return err;
     }
 
-    /* 2. Initialize 2-lane MIPI-DSI bus (900 Mbps/lane for 720x1280 @ ~60 Hz). */
     esp_lcd_dsi_bus_config_t bus_cfg = {
         .bus_id = 0,
         .num_data_lanes = 2,
@@ -236,11 +393,9 @@ static esp_err_t tab5_init_mipi_dsi_display(void)
     };
     err = esp_lcd_new_dsi_bus(&bus_cfg, &g_bsp.dsi_bus);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "esp_lcd_new_dsi_bus failed: %s", esp_err_to_name(err));
         return err;
     }
 
-    /* 3. Create DBI command IO and send panel-specific wakeup commands. */
     esp_lcd_dbi_io_config_t dbi_cfg = {
         .virtual_channel = 0,
         .lcd_cmd_bits = 8,
@@ -248,7 +403,6 @@ static esp_err_t tab5_init_mipi_dsi_display(void)
     };
     err = esp_lcd_new_panel_io_dbi(g_bsp.dsi_bus, &dbi_cfg, &g_bsp.dbi_io);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "esp_lcd_new_panel_io_dbi failed: %s", esp_err_to_name(err));
         return err;
     }
 
@@ -258,7 +412,6 @@ static esp_err_t tab5_init_mipi_dsi_display(void)
         tab5_send_dsi_table(k_ili9881c_cmds, sizeof(k_ili9881c_cmds) / sizeof(k_ili9881c_cmds[0]));
     }
 
-    /* 4. Create DPI video panel (720x1280 portrait, RGB565, 2 PSRAM FBs, DMA2D). */
     esp_lcd_dpi_panel_config_t dpi_cfg = {
         .virtual_channel = 0,
         .dpi_clk_src = MIPI_DSI_DPI_CLK_SRC_DEFAULT,
@@ -282,24 +435,20 @@ static esp_err_t tab5_init_mipi_dsi_display(void)
     };
     err = esp_lcd_new_panel_dpi(g_bsp.dsi_bus, &dpi_cfg, &g_bsp.dpi_panel);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "esp_lcd_new_panel_dpi failed: %s", esp_err_to_name(err));
         return err;
     }
 
     err = esp_lcd_panel_init(g_bsp.dpi_panel);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "esp_lcd_panel_init failed: %s", esp_err_to_name(err));
         return err;
     }
 
     err = esp_lcd_dpi_panel_get_frame_buffer(
         g_bsp.dpi_panel, 2, &g_bsp.dpi_fbs[0], &g_bsp.dpi_fbs[1]);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "get_frame_buffer failed: %s", esp_err_to_name(err));
         return err;
     }
 
-    /* 5. Register ESP32-P4 PPA SRM client for hardware 90-degree landscape->portrait rotation. */
     ppa_client_config_t ppa_cfg = {
         .oper_type = PPA_OPERATION_SRM,
         .max_pending_trans_num = 1,
@@ -307,11 +456,8 @@ static esp_err_t tab5_init_mipi_dsi_display(void)
     };
     if (ppa_register_client(&ppa_cfg, &g_bsp.ppa_srm) == ESP_OK) {
         g_bsp.info.ppa_ready = true;
-    } else {
-        ESP_LOGW(TAG, "PPA SRM registration failed; using CPU rotation fallback");
     }
 
-    /* Allocate 64-byte cache-aligned 1280x720 PSRAM landscape canvas + 80-line LVGL strip. */
     g_bsp.landscape_bytes = (size_t)TAB5_LCD_LOGICAL_W * TAB5_LCD_LOGICAL_H * sizeof(uint16_t);
     g_bsp.landscape_canvas = (uint16_t *)heap_caps_aligned_calloc(
         64, 1, g_bsp.landscape_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -321,25 +467,23 @@ static esp_err_t tab5_init_mipi_dsi_display(void)
         64, 1, g_bsp.lv_draw_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 
     if (!g_bsp.landscape_canvas || !g_bsp.lv_draw_buf) {
-        ESP_LOGE(TAG, "PSRAM canvas allocation failed");
         return ESP_ERR_NO_MEM;
     }
 
     g_bsp.info.display_ready = true;
-    ESP_LOGI(TAG, "MIPI-DSI 720x1280 RGB565 + PPA ready (fb0=%p fb1=%p canvas=%p)",
-             g_bsp.dpi_fbs[0], g_bsp.dpi_fbs[1], g_bsp.landscape_canvas);
+    ESP_LOGI(TAG, "MIPI-DSI 720x1280 RGB565 + PPA ready (fb0=%p fb1=%p)",
+             g_bsp.dpi_fbs[0], g_bsp.dpi_fbs[1]);
     return ESP_OK;
 }
 
 esp_err_t tab5_bsp_init(tab5_hw_info_t *out_info)
 {
     memset(&g_bsp, 0, sizeof(g_bsp));
+    g_bsp.auto_rotate = true;
 
-    /* 1. Backlight off during reset/init. */
     tab5_init_backlight_pwm();
     tab5_bsp_set_backlight(0);
 
-    /* 2. Initialize shared internal I2C0 master bus (GPIO 31 SDA, GPIO 32 SCL). */
     i2c_master_bus_config_t i2c_cfg = {
         .i2c_port = TAB5_I2C_PORT,
         .sda_io_num = TAB5_I2C_SDA_GPIO,
@@ -356,29 +500,27 @@ esp_err_t tab5_bsp_init(tab5_hw_info_t *out_info)
         return err;
     }
 
-    /* 3. Initialize PI4IOE5V6408 expanders (0x43, 0x44) and pulse LCD_RST / TP_RST. */
     uint8_t e1_dir = TAB5_E1_WIFI_ANT_BIT | TAB5_E1_SPK_EN_BIT | TAB5_E1_EXT5V_EN_BIT |
                      TAB5_E1_LCD_RST_BIT | TAB5_E1_TP_RST_BIT | TAB5_E1_CAM_RST_BIT;
-    g_bsp.ioe1_out = TAB5_E1_EXT5V_EN_BIT; /* hold LCD_RST & TP_RST low briefly */
+    g_bsp.ioe1_out = TAB5_E1_EXT5V_EN_BIT;
     if (pi4io_init_expander(TAB5_PI4IOE1_ADDR, e1_dir, g_bsp.ioe1_out, &g_bsp.ioe1_dev) == ESP_OK) {
         g_bsp.info.has_pi4ioe1 = true;
         vTaskDelay(pdMS_TO_TICKS(15));
         g_bsp.ioe1_out |= (TAB5_E1_LCD_RST_BIT | TAB5_E1_TP_RST_BIT);
-        (void)pi4io_write_reg(g_bsp.ioe1_dev, PI4IO_REG_OUT_SET, g_bsp.ioe1_out);
+        (void)i2c_write_u8(g_bsp.ioe1_dev, PI4IO_REG_OUT_SET, g_bsp.ioe1_out);
         vTaskDelay(pdMS_TO_TICKS(120));
     }
 
     uint8_t e2_dir = TAB5_E2_WLAN_PWR_BIT | TAB5_E2_USB5V_EN_BIT;
-    g_bsp.ioe2_out = TAB5_E2_USB5V_EN_BIT; /* keep C6 rail off until Phase 2 Wi-Fi enable */
+    g_bsp.ioe2_out = TAB5_E2_USB5V_EN_BIT;
     if (pi4io_init_expander(TAB5_PI4IOE2_ADDR, e2_dir, g_bsp.ioe2_out, &g_bsp.ioe2_dev) == ESP_OK) {
         g_bsp.info.has_pi4ioe2 = true;
     }
 
-    /* 4. Auto-detect Tab5 Rev1 (ILI9881C + GT911) vs Rev2 (ST7123 TDDI). */
     (void)tab5_detect_touch_and_panel();
-
-    /* 5. Bring up MIPI-DSI 720x1280 panel + PPA hardware rotator. */
+    tab5_init_onboard_peripherals();
     err = tab5_init_mipi_dsi_display();
+
     if (out_info) {
         *out_info = g_bsp.info;
     }
@@ -390,7 +532,6 @@ static void tab5_present_landscape_to_dpi(void)
     void *dst_fb = g_bsp.dpi_fbs[g_bsp.active_fb];
     size_t fb_bytes = (size_t)TAB5_LCD_PHYS_W * TAB5_LCD_PHYS_H * sizeof(uint16_t);
 
-    /* Writeback landscape canvas from CPU cache to PSRAM before PPA DMA reads it. */
     (void)esp_cache_msync(
         g_bsp.landscape_canvas,
         g_bsp.landscape_bytes,
@@ -418,7 +559,8 @@ static void tab5_present_landscape_to_dpi(void)
                 .block_offset_y = 0,
                 .srm_cm = PPA_SRM_COLOR_MODE_RGB565,
             },
-            .rotation_angle = PPA_SRM_ROTATION_ANGLE_270,
+            .rotation_angle = g_bsp.inverted_landscape ? PPA_SRM_ROTATION_ANGLE_90
+                                                       : PPA_SRM_ROTATION_ANGLE_270,
             .scale_x = 1.0f,
             .scale_y = 1.0f,
             .mode = PPA_TRANS_MODE_BLOCKING,
@@ -429,20 +571,19 @@ static void tab5_present_landscape_to_dpi(void)
     }
 
     if (!rotated) {
-        /* Fallback 90-degree CW (270 CCW) CPU rotation if PPA is unavailable. */
         const uint16_t *src = g_bsp.landscape_canvas;
         uint16_t *dst = (uint16_t *)dst_fb;
         for (int y = 0; y < TAB5_LCD_LOGICAL_H; ++y) {
-            int dx = TAB5_LCD_PHYS_W - 1 - y;
+            int dx = g_bsp.inverted_landscape ? y : (TAB5_LCD_PHYS_W - 1 - y);
             for (int x = 0; x < TAB5_LCD_LOGICAL_W; ++x) {
-                dst[x * TAB5_LCD_PHYS_W + dx] = src[y * TAB5_LCD_LOGICAL_W + x];
+                int dy = g_bsp.inverted_landscape ? (TAB5_LCD_PHYS_H - 1 - x) : x;
+                dst[dy * TAB5_LCD_PHYS_W + dx] = src[y * TAB5_LCD_LOGICAL_W + x];
             }
         }
         (void)esp_cache_msync(
             dst_fb, fb_bytes, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_TYPE_DATA);
     }
 
-    /* Notify DPI controller to scan out the updated framebuffer. */
     (void)esp_lcd_panel_draw_bitmap(
         g_bsp.dpi_panel, 0, 0, TAB5_LCD_PHYS_W, TAB5_LCD_PHYS_H, dst_fb);
     g_bsp.active_fb ^= 1u;
@@ -484,8 +625,7 @@ static bool tab5_read_gt911(int32_t *out_px, int32_t *out_py)
     }
     bool pressed = false;
     if ((status & 0x80u) != 0u) {
-        uint8_t points = status & 0x0Fu;
-        if (points > 0u) {
+        if ((status & 0x0Fu) > 0u) {
             uint8_t reg_pt[2] = { 0x81, 0x50 };
             uint8_t pt[4] = { 0 };
             if (i2c_master_transmit_receive(g_bsp.touch_dev, reg_pt, 2, pt, sizeof(pt), 20) == ESP_OK) {
@@ -534,9 +674,8 @@ static void tab5_lvgl_touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
                        : tab5_read_gt911(&px, &py);
 
     if (pressed) {
-        /* Map native portrait (720x1280) to rotated landscape (1280x720) matching PPA 270 CCW. */
-        int32_t lx = py;
-        int32_t ly = TAB5_LCD_LOGICAL_H - 1 - px;
+        int32_t lx = g_bsp.inverted_landscape ? (TAB5_LCD_LOGICAL_W - 1 - py) : py;
+        int32_t ly = g_bsp.inverted_landscape ? px : (TAB5_LCD_LOGICAL_H - 1 - px);
         if (lx < 0) lx = 0;
         if (lx >= TAB5_LCD_LOGICAL_W) lx = TAB5_LCD_LOGICAL_W - 1;
         if (ly < 0) ly = 0;
@@ -562,23 +701,22 @@ lv_indev_t *tab5_bsp_lvgl_touch_create(void)
 void tab5_nvs_load_settings(tab5_settings_t *settings)
 {
     settings->dark_mode = true;
+    settings->solarized = false;
+    settings->auto_rotate = true;
     settings->active_app = 0;
     settings->backlight_pct = 85;
+    settings->volume_pct = 65;
 
     nvs_handle_t h;
     if (nvs_open("autoos_tab5", NVS_READONLY, &h) == ESP_OK) {
-        uint8_t dm = 1;
+        uint8_t u = 0;
         int32_t app = 0;
-        uint8_t bl = 85;
-        if (nvs_get_u8(h, "dark_mode", &dm) == ESP_OK) {
-            settings->dark_mode = (dm != 0u);
-        }
-        if (nvs_get_i32(h, "active_app", &app) == ESP_OK && app >= 0 && app <= 5) {
-            settings->active_app = app;
-        }
-        if (nvs_get_u8(h, "backlight", &bl) == ESP_OK && bl >= 10 && bl <= 100) {
-            settings->backlight_pct = bl;
-        }
+        if (nvs_get_u8(h, "dark_mode", &u) == ESP_OK) settings->dark_mode = (u != 0u);
+        if (nvs_get_u8(h, "solarized", &u) == ESP_OK) settings->solarized = (u != 0u);
+        if (nvs_get_u8(h, "auto_rot", &u) == ESP_OK) settings->auto_rotate = (u != 0u);
+        if (nvs_get_i32(h, "active_app", &app) == ESP_OK && app >= 0 && app <= 8) settings->active_app = app;
+        if (nvs_get_u8(h, "backlight", &u) == ESP_OK && u >= 10 && u <= 100) settings->backlight_pct = u;
+        if (nvs_get_u8(h, "volume", &u) == ESP_OK && u <= 100) settings->volume_pct = u;
         nvs_close(h);
     }
 }
@@ -588,8 +726,11 @@ void tab5_nvs_save_settings(const tab5_settings_t *settings)
     nvs_handle_t h;
     if (nvs_open("autoos_tab5", NVS_READWRITE, &h) == ESP_OK) {
         (void)nvs_set_u8(h, "dark_mode", settings->dark_mode ? 1u : 0u);
+        (void)nvs_set_u8(h, "solarized", settings->solarized ? 1u : 0u);
+        (void)nvs_set_u8(h, "auto_rot", settings->auto_rotate ? 1u : 0u);
         (void)nvs_set_i32(h, "active_app", settings->active_app);
         (void)nvs_set_u8(h, "backlight", settings->backlight_pct);
+        (void)nvs_set_u8(h, "volume", settings->volume_pct);
         (void)nvs_commit(h);
         nvs_close(h);
     }

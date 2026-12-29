@@ -1,0 +1,27 @@
+// App 1: 中文 4x4 触控计算器
+if .active_app == 1 && !.locked {
+    col {
+        id: "app_calc"
+        style: "w-full items-center gap-4"
+        col {
+            style: "w-[460px] p-6 rounded-2xl bg-card border border-border gap-4"
+            text .calc_expr {
+                id: "lbl_calc_expr"
+                style: "w-full text-sm text-muted-foreground text-right"
+            }
+            text f"${.calc_val}" {
+                id: "lbl_calc_val"
+                style: "w-full text-4xl font-bold text-foreground text-right"
+            }
+            grid (id: "calc_grid", cols: 4, gap: 12) {
+                style: "w-full"
+                for k in 0..16 {
+                    button .calc_keys[k] {
+                        style: calc_btn
+                        onclick: .CalcKey(k)
+                    }
+                }
+            }
+        }
+    }
+}

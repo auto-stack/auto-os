@@ -1,0 +1,36 @@
+// App 0: 中文 4x2 桌面应用抽屉
+if .active_app == 0 && !.locked {
+    col {
+        id: "app_launcher"
+        style: "w-full gap-3"
+        row {
+            style: "w-full items-center justify-between"
+            text "桌面应用 · 声明式 AutoUI + LVGL v9" {
+                style: "text-xl font-bold text-foreground"
+            }
+            text f"运行 ${.uptime_s}s · NVS 已存 ${.nvs_saves} 次" {
+                id: "lbl_home_sub"
+                style: "text-sm text-muted-foreground"
+            }
+        }
+        grid (id: "launcher_grid", cols: 4, gap: 16) {
+            style: "w-full"
+            for i in 0..8 {
+                col {
+                    style: tile_card
+                    onclick: .OpenApp(i + 1)
+                    text .app_titles[i] {
+                        style: "text-2xl font-bold text-primary"
+                    }
+                    text .app_subs[i] {
+                        style: "text-sm text-muted-foreground"
+                    }
+                    button "打开" {
+                        style: "w-[120px] h-[38px] rounded-lg bg-primary text-primary-foreground mt-1"
+                        onclick: .OpenApp(i + 1)
+                    }
+                }
+            }
+        }
+    }
+}

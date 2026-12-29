@@ -1,0 +1,513 @@
+// AutoOS M5Stack Tab5 桌面外壳 (1280x720 中文生产版)
+// 100% 声明式 AutoUI，模块化 // @include 拆分 8 个应用 + 下拉控制中心 + 锁屏休眠 + 软键盘 + 动画。
+
+style nav_btn = "px-4 py-2 rounded-lg bg-secondary text-secondary-foreground text-sm"
+style tile_card = "p-4 rounded-2xl bg-card border border-border items-center justify-center gap-2"
+style kpi_card = "p-4 rounded-xl bg-card border border-border flex-1 gap-1"
+style calc_btn = "h-[64px] rounded-xl bg-secondary text-secondary-foreground text-2xl"
+
+widget App {
+    msg {
+        OpenApp(int),
+        GoHome,
+        ToggleTheme,
+        CyclePalette,
+        ToggleCtrl,
+        SetBrightness(int),
+        SetVolume(int),
+        ToggleAutoRotate,
+        ToggleWifi,
+        SleepScreen,
+        WakeScreen,
+        SaveNvs,
+        Tick,
+        // 计算器
+        CalcKey(int),
+        // 秒表
+        SwToggle,
+        SwReset,
+        SwLap,
+        // 天气
+        PickCity(int),
+        ToggleUnit,
+        // 遥测
+        ChartToggle,
+        ChartReset,
+        // 扫雷
+        MineTap(int),
+        MineModeToggle,
+        MineReset,
+        // 触控笔记
+        NoteChanged(str),
+        NotePreset(int),
+        NoteClear
+    }
+
+    model {
+        // 系统桌面 & 控制中心状态
+        var dark_mode bool = true
+        var theme_name str = "Auto"
+        var active_app int = 0
+        var ctrl_open bool = false
+        var locked bool = false
+        var brightness int = 85
+        var volume int = 65
+        var auto_rotate bool = true
+        var wifi_on bool = false
+        var nvs_saves int = 0
+        var uptime_s int = 0
+        var sub_ticks int = 0
+
+        // 实时硬件传感器遥测 (由 Task 1 从 RX8130CE / INA226 / BMI270 / SD 同步)
+        var clock_hh int = 16
+        var clock_mm int = 30
+        var clock_ss int = 0
+        var batt_pct int = 88
+        var batt_mv int = 4120
+        var imu_pitch int = 2
+        var imu_roll int = -1
+        var sd_present bool = false
+
+        // 桌面 8 应用元数据 (4x2 网格)
+        var app_titles = ["计算器", "精准秒表", "实时天气", "系统遥测", "扫雷 5x5", "触控笔记", "系统设置", "硬件外设"]
+        var app_subs = ["4x4 触控键盘", "100ms 硬件定时", "多城市温湿度", "CPU / 传感器", "经典逻辑益智", "软键盘记事本", "亮度音量主题", "Tab5 板载总线"]
+
+        // App 1: 计算器
+        var calc_keys = ["7", "8", "9", "/", "4", "5", "6", "*", "1", "2", "3", "-", "C", "0", "=", "+"]
+        var calc_val int = 0
+        var calc_acc int = 0
+        var calc_op int = 0
+        var calc_fresh bool = true
+        var calc_expr str = "就绪"
+
+        // App 2: 秒表
+        var sw_running bool = false
+        var sw_tenths int = 0
+        var sw_laps int = 0
+        var sw_last_lap int = 0
+
+        // App 3: 天气
+        var city_idx int = 0
+        var use_fahrenheit bool = false
+        var city_names = ["北京", "东京", "旧金山", "伦敦"]
+        var city_temp_c = [18, 22, 16, 12]
+        var city_hum = [42, 65, 71, 80]
+        var city_wind = [14, 19, 24, 16]
+        var city_cond = ["晴朗微风", "多云转晴", "海风清爽", "小雨绵绵"]
+
+        // App 4: 遥测图表
+        var chart_running bool = true
+        var chart_seq int = 0
+        var cpu_sample int = 38
+        var ram_pct int = 92
+
+        // App 5: 扫雷 5x5
+        var mine_state = [
+            0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0
+        ]
+        var mine_map = [
+            0, 0, 1, 0, 0,
+            0, 0, 0, 0, 1,
+            1, 0, 0, 0, 0,
+            0, 0, 0, 1, 0,
+            0, 1, 0, 0, 0
+        ]
+        var mine_adj = [
+            " ", "1", "*", "2", "1",
+            "1", "2", "1", "2", "*",
+            "*", "1", "1", "2", "2",
+            "2", "2", "2", "*", "1",
+            "1", "*", "2", "1", "1"
+        ]
+        var mine_flag_mode bool = false
+        var mine_status int = 0
+        var mine_opened int = 0
+        var mine_flags int = 0
+
+        // App 6: 触控笔记 (聚焦自动弹出 LVGL 虚拟键盘)
+        var note_text str = "AutoOS Tab5 笔记: ESP32-P4 + LVGL v9 中文与软键盘就绪!"
+        var note_chars int = 56
+    }
+
+    design {
+        theme: .theme_name
+        mode: if .dark_mode { "dark" } else { "light" }
+    }
+
+    computed {
+        clk_h_pad => if .clock_hh < 10 { "0" } else { "" }
+        clk_m_pad => if .clock_mm < 10 { "0" } else { "" }
+        clk_s_pad => if .clock_ss < 10 { "0" } else { "" }
+        sw_mins => .sw_tenths / 600
+        sw_secs => (.sw_tenths / 10) % 60
+        sw_d => .sw_tenths % 10
+        cur_city => .city_names[.city_idx]
+        cur_temp => if .use_fahrenheit { (.city_temp_c[.city_idx] * 9) / 5 + 32 } else { .city_temp_c[.city_idx] }
+        cur_unit => if .use_fahrenheit { "℉" } else { "℃" }
+        cur_hum => .city_hum[.city_idx]
+        cur_wind => .city_wind[.city_idx]
+        cur_cond => .city_cond[.city_idx]
+        mines_left => 5 - .mine_flags
+    }
+
+    timer {
+        Tick (every_ms: 100)
+    }
+
+    view {
+        screen {
+            id: "suite_root"
+            style: "bg-background text-foreground"
+            col {
+                style: "w-full h-full p-4 gap-3"
+
+                // ==================== 顶部 OS 状态栏 ====================
+                row {
+                    style: "w-full h-[56px] px-5 bg-card border border-border rounded-xl items-center justify-between"
+                    row {
+                        style: "items-center gap-3"
+                        button "主屏" {
+                            id: "btn_home"
+                            style: "px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm"
+                            onclick: .GoHome
+                        }
+                        text "AutoOS Tab5" {
+                            style: "text-xl font-bold text-foreground"
+                        }
+                        badge (text: "ESP32-P4 + C6", variant: "primary") {}
+                    }
+                    row {
+                        style: "items-center gap-4"
+                        text f"${.clk_h_pad}${.clock_hh}:${.clk_m_pad}${.clock_mm}:${.clk_s_pad}${.clock_ss}" {
+                            id: "lbl_clock"
+                            style: "text-base font-bold text-foreground"
+                        }
+                        text f"电量 ${.batt_pct}%" {
+                            id: "lbl_batt"
+                            style: "text-sm text-success"
+                        }
+                        text f"亮度 ${.brightness}%" {
+                            id: "lbl_bright_top"
+                            style: "text-sm text-muted-foreground"
+                        }
+                        button (label: if .ctrl_open { "收起控制中心" } else { "控制中心" }) {
+                            id: "btn_ctrl"
+                            style: "px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm"
+                            onclick: .ToggleCtrl
+                        }
+                    }
+                }
+
+                // ==================== 下拉快捷控制中心 (动画展开) ====================
+                if .ctrl_open {
+                    col {
+                        id: "ctrl_center"
+                        style: "w-full p-5 rounded-2xl bg-card border border-primary gap-4"
+                        row {
+                            style: "w-full items-center justify-between"
+                            text "快捷控制中心 · 硬件直控" {
+                                style: "text-xl font-bold text-foreground"
+                            }
+                            row {
+                                style: "gap-2"
+                                button (label: if .dark_mode { "深色模式" } else { "浅色模式" }) {
+                                    id: "btn_theme"
+                                    style: nav_btn
+                                    onclick: .ToggleTheme
+                                }
+                                button f"色盘: ${.theme_name}" {
+                                    id: "btn_palette"
+                                    style: nav_btn
+                                    onclick: .CyclePalette
+                                }
+                                button "息屏休眠" {
+                                    id: "btn_sleep"
+                                    style: "px-4 py-2 rounded-lg bg-destructive text-destructive-foreground text-sm"
+                                    onclick: .SleepScreen
+                                }
+                            }
+                        }
+                        row {
+                            style: "w-full gap-6 items-center"
+                            col {
+                                style: "flex-1 gap-2"
+                                text f"屏幕背光 (LEDC GPIO22): ${.brightness}%" {
+                                    id: "lbl_ctrl_bright"
+                                    style: "text-sm text-muted-foreground"
+                                }
+                                slider (id: "sld_ctrl_bright", min: 10, max: 100, value: .brightness) {
+                                    style: "w-full"
+                                    onchange: .SetBrightness
+                                }
+                            }
+                            col {
+                                style: "flex-1 gap-2"
+                                text f"扬声器音量 (ES8388): ${.volume}%" {
+                                    id: "lbl_ctrl_vol"
+                                    style: "text-sm text-muted-foreground"
+                                }
+                                slider (id: "sld_ctrl_vol", min: 0, max: 100, value: .volume) {
+                                    style: "w-full"
+                                    onchange: .SetVolume
+                                }
+                            }
+                            row {
+                                style: "gap-3 items-center"
+                                button (label: if .auto_rotate { "自动旋转: 开" } else { "自动旋转: 关" }) {
+                                    id: "btn_rot"
+                                    style: nav_btn
+                                    onclick: .ToggleAutoRotate
+                                }
+                                button (label: if .wifi_on { "C6 Wi-Fi: 开" } else { "C6 Wi-Fi: 关" }) {
+                                    id: "btn_wifi"
+                                    style: nav_btn
+                                    onclick: .ToggleWifi
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ==================== 锁屏 / 休眠界面 ====================
+                if .locked {
+                    col {
+                        id: "lock_overlay"
+                        style: "w-full p-10 rounded-2xl bg-card border border-primary items-center justify-center gap-6"
+                        text "AutoOS Tab5 已进入低功耗锁屏" {
+                            style: "text-xl text-muted-foreground"
+                        }
+                        text f"${.clk_h_pad}${.clock_hh}:${.clk_m_pad}${.clock_mm}:${.clk_s_pad}${.clock_ss}" {
+                            id: "lbl_lock_time"
+                            style: "text-4xl font-bold text-primary"
+                        }
+                        text f"电池 ${.batt_pct}% (${.batt_mv} mV) · 运行 ${.uptime_s} 秒" {
+                            style: "text-base text-muted-foreground"
+                        }
+                        button "点击唤醒屏幕" {
+                            id: "btn_wake"
+                            style: "w-[260px] h-[56px] rounded-xl bg-primary text-primary-foreground text-xl"
+                            onclick: .WakeScreen
+                        }
+                    }
+                }
+
+                // ==================== 模块化 8 应用路由 ====================
+                // @include "apps/launcher.at"
+                // @include "apps/calculator.at"
+                // @include "apps/stopwatch.at"
+                // @include "apps/weather.at"
+                // @include "apps/telemetry.at"
+                // @include "apps/minesweeper.at"
+                // @include "apps/notes.at"
+                // @include "apps/settings.at"
+            }
+        }
+    }
+
+    on {
+        .OpenApp(idx) -> {
+            .active_app = idx
+            .ctrl_open = false
+        }
+        .GoHome -> {
+            .active_app = 0
+            .ctrl_open = false
+        }
+        .ToggleTheme -> {
+            .dark_mode = !.dark_mode
+        }
+        .CyclePalette -> {
+            if .theme_name == "Auto" {
+                .theme_name = "Solarized"
+            } else {
+                .theme_name = "Auto"
+            }
+        }
+        .ToggleCtrl -> {
+            .ctrl_open = !.ctrl_open
+        }
+        .SetBrightness(v) -> {
+            if v < 10 {
+                .brightness = 10
+            } else if v > 100 {
+                .brightness = 100
+            } else {
+                .brightness = v
+            }
+        }
+        .SetVolume(v) -> {
+            if v < 0 {
+                .volume = 0
+            } else if v > 100 {
+                .volume = 100
+            } else {
+                .volume = v
+            }
+        }
+        .ToggleAutoRotate -> {
+            .auto_rotate = !.auto_rotate
+        }
+        .ToggleWifi -> {
+            .wifi_on = !.wifi_on
+        }
+        .SleepScreen -> {
+            .ctrl_open = false
+            .locked = true
+        }
+        .WakeScreen -> {
+            .locked = false
+        }
+        .SaveNvs -> {
+            .nvs_saves += 1
+        }
+        .Tick -> {
+            .sub_ticks += 1
+            if .sub_ticks >= 10 {
+                .sub_ticks = 0
+                .uptime_s += 1
+                .clock_ss += 1
+                if .clock_ss >= 60 {
+                    .clock_ss = 0
+                    .clock_mm += 1
+                    if .clock_mm >= 60 {
+                        .clock_mm = 0
+                        .clock_hh = (.clock_hh + 1) % 24
+                    }
+                }
+            }
+            if .sw_running {
+                .sw_tenths += 1
+            }
+            if .chart_running {
+                if .sub_ticks == 0 || .sub_ticks == 5 {
+                    .chart_seq += 1
+                    .cpu_sample = 24 + ((.chart_seq * 17) % 66)
+                }
+            }
+        }
+        .CalcKey(k) -> {
+            if k == 12 {
+                .calc_val = 0
+                .calc_acc = 0
+                .calc_op = 0
+                .calc_fresh = true
+                .calc_expr = "已清零"
+            } else if k == 3 {
+                .calc_acc = .calc_val
+                .calc_op = 4
+                .calc_fresh = true
+                .calc_expr = "除法 /"
+            } else if k == 7 {
+                .calc_acc = .calc_val
+                .calc_op = 3
+                .calc_fresh = true
+                .calc_expr = "乘法 *"
+            } else if k == 11 {
+                .calc_acc = .calc_val
+                .calc_op = 2
+                .calc_fresh = true
+                .calc_expr = "减法 -"
+            } else if k == 15 {
+                .calc_acc = .calc_val
+                .calc_op = 1
+                .calc_fresh = true
+                .calc_expr = "加法 +"
+            } else if k == 14 {
+                if .calc_op == 1 {
+                    .calc_val = .calc_acc + .calc_val
+                } else if .calc_op == 2 {
+                    .calc_val = .calc_acc - .calc_val
+                } else if .calc_op == 3 {
+                    .calc_val = .calc_acc * .calc_val
+                } else if .calc_op == 4 {
+                    if .calc_val != 0 {
+                        .calc_val = .calc_acc / .calc_val
+                    }
+                }
+                .calc_op = 0
+                .calc_fresh = true
+                .calc_expr = "计算结果 ="
+            } else {
+                let d = if k == 0 { 7 } else if k == 1 { 8 } else if k == 2 { 9 } else if k == 4 { 4 } else if k == 5 { 5 } else if k == 6 { 6 } else if k == 8 { 1 } else if k == 9 { 2 } else if k == 10 { 3 } else { 0 }
+                if .calc_fresh {
+                    .calc_val = d
+                    .calc_fresh = false
+                } else {
+                    .calc_val = .calc_val * 10 + d
+                }
+            }
+        }
+        .SwToggle -> { .sw_running = !.sw_running }
+        .SwReset -> {
+            .sw_running = false
+            .sw_tenths = 0
+            .sw_laps = 0
+            .sw_last_lap = 0
+        }
+        .SwLap -> {
+            .sw_laps += 1
+            .sw_last_lap = .sw_tenths
+        }
+        .PickCity(c) -> { .city_idx = c }
+        .ToggleUnit -> { .use_fahrenheit = !.use_fahrenheit }
+        .ChartToggle -> { .chart_running = !.chart_running }
+        .ChartReset -> {
+            .chart_seq = 0
+            .cpu_sample = 30
+        }
+        .MineModeToggle -> { .mine_flag_mode = !.mine_flag_mode }
+        .MineReset -> {
+            .mine_status = 0
+            .mine_opened = 0
+            .mine_flags = 0
+            .mine_flag_mode = false
+            for i in 0..25 {
+                .mine_state[i] = 0
+            }
+        }
+        .MineTap(idx) -> {
+            if .mine_status == 0 {
+                if .mine_flag_mode {
+                    if .mine_state[idx] == 0 {
+                        .mine_state[idx] = 2
+                        .mine_flags += 1
+                    } else if .mine_state[idx] == 2 {
+                        .mine_state[idx] = 0
+                        .mine_flags -= 1
+                    }
+                } else if .mine_state[idx] == 0 {
+                    .mine_state[idx] = 1
+                    if .mine_map[idx] == 1 {
+                        .mine_status = 2
+                    } else {
+                        .mine_opened += 1
+                        if .mine_opened >= 20 {
+                            .mine_status = 1
+                        }
+                    }
+                }
+            }
+        }
+        .NoteChanged(s) -> {
+            .note_text = s
+            .note_chars = len(s)
+        }
+        .NotePreset(p) -> {
+            if p == 1 {
+                .note_text = "Tab5 实板点亮检查: MIPI-DSI 画面正常，触控响应灵敏!"
+                .note_chars = 52
+            } else {
+                .note_text = "AutoOS RTOS 内核调度: Task2 UI 抢占 + Task1 传感器轮询正常。"
+                .note_chars = 58
+            }
+        }
+        .NoteClear -> {
+            .note_text = ""
+            .note_chars = 0
+        }
+    }
+}

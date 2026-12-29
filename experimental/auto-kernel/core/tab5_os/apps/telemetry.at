@@ -1,0 +1,56 @@
+// App 4: 实时系统遥测 + 传感器仪表盘
+if .active_app == 4 && !.locked {
+    col {
+        id: "app_telemetry"
+        style: "w-full gap-4"
+        row {
+            style: "w-full items-center justify-between"
+            text f"实时系统遥测 (采样 #${.chart_seq})" {
+                id: "lbl_chart_hdr"
+                style: "text-2xl font-bold text-foreground"
+            }
+            row {
+                style: "gap-3"
+                button (label: if .chart_running { "暂停采样" } else { "继续采样" }) {
+                    id: "btn_chart_toggle"
+                    style: "px-5 py-2 rounded-lg bg-primary text-primary-foreground text-base"
+                    onclick: .ChartToggle
+                }
+                button "复位" {
+                    id: "btn_chart_reset"
+                    style: nav_btn
+                    onclick: .ChartReset
+                }
+            }
+        }
+        row {
+            style: "w-full gap-4"
+            col {
+                style: "flex-1 p-5 rounded-2xl bg-card border border-border gap-3"
+                text f"ESP32-P4 负载趋势: ${.cpu_sample}%" {
+                    id: "lbl_cpu_val"
+                    style: "text-lg font-bold text-primary"
+                }
+                chart (id: "cht_live", type: "line", min: 0, max: 100, count: 16, points: [28, 34, 41, 37, 45, 52, 48, 39, 44, 58, 62, 51, 46, 40, 36, 38], value: .cpu_sample, color: "#38bdf8") {
+                    style: "w-full h-[240px]"
+                }
+            }
+            col {
+                style: "w-[360px] p-5 rounded-2xl bg-card border border-border items-center gap-3"
+                text "32MB PSRAM 可用率" {
+                    style: "text-lg font-bold text-foreground"
+                }
+                gauge (id: "g_ram", min: 0, max: 100, value: .ram_pct, indicator: "#22c55e") {
+                    style: "w-[170px] h-[170px]"
+                }
+                text f"剩余 ${.ram_pct}% · 电池 ${.batt_mv} mV" {
+                    style: "text-sm text-muted-foreground"
+                }
+                text f"BMI270 倾角: 俯仰 ${.imu_pitch}° / 横滚 ${.imu_roll}°" {
+                    id: "lbl_imu"
+                    style: "text-sm text-primary"
+                }
+            }
+        }
+    }
+}

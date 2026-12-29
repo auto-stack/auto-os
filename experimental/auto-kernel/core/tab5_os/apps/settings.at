@@ -1,0 +1,130 @@
+// App 7: 系统设置 (直控亮度/音量/主题/NVS) + App 8: 硬件外设一览
+if .active_app == 7 && !.locked {
+    col {
+        id: "app_settings"
+        style: "w-full gap-4"
+        row {
+            style: "w-full items-center justify-between"
+            text "系统设置 · NVS 持久化直控" {
+                style: "text-2xl font-bold text-foreground"
+            }
+            button f"立即保存到 NVS (已存 ${.nvs_saves} 次)" {
+                id: "btn_save_nvs"
+                style: "px-5 py-2 rounded-lg bg-primary text-primary-foreground text-base"
+                onclick: .SaveNvs
+            }
+        }
+        row {
+            style: "w-full gap-4"
+            col {
+                style: "flex-1 p-5 rounded-2xl bg-card border border-border gap-4"
+                text f"屏幕背光亮度: ${.brightness}%" {
+                    id: "lbl_set_bright"
+                    style: "text-lg font-bold text-foreground"
+                }
+                slider (id: "sld_set_bright", min: 10, max: 100, value: .brightness) {
+                    style: "w-full"
+                    onchange: .SetBrightness
+                }
+                text f"扬声器音量 (ES8388): ${.volume}%" {
+                    id: "lbl_set_vol"
+                    style: "text-lg font-bold text-foreground"
+                }
+                slider (id: "sld_set_vol", min: 0, max: 100, value: .volume) {
+                    style: "w-full"
+                    onchange: .SetVolume
+                }
+            }
+            col {
+                style: "flex-1 p-5 rounded-2xl bg-card border border-border gap-4"
+                text "显示与连接开关" {
+                    style: "text-lg font-bold text-foreground"
+                }
+                row {
+                    style: "w-full items-center justify-between"
+                    text "界面深色模式" { style: "text-base text-foreground" }
+                    button (label: if .dark_mode { "已开启深色" } else { "已开启浅色" }) {
+                        style: nav_btn
+                        onclick: .ToggleTheme
+                    }
+                }
+                row {
+                    style: "w-full items-center justify-between"
+                    text "配色风格 (Auto / Solarized 护眼)" { style: "text-base text-foreground" }
+                    button f"当前: ${.theme_name}" {
+                        style: nav_btn
+                        onclick: .CyclePalette
+                    }
+                }
+                row {
+                    style: "w-full items-center justify-between"
+                    text "BMI270 陀螺仪自动旋转" { style: "text-base text-foreground" }
+                    button (label: if .auto_rotate { "开启" } else { "关闭" }) {
+                        style: nav_btn
+                        onclick: .ToggleAutoRotate
+                    }
+                }
+                row {
+                    style: "w-full items-center justify-between"
+                    text "ESP32-C6 Wi-Fi 无线协处理器" { style: "text-base text-foreground" }
+                    button (label: if .wifi_on { "开启" } else { "关闭" }) {
+                        style: nav_btn
+                        onclick: .ToggleWifi
+                    }
+                }
+            }
+        }
+    }
+}
+
+if .active_app == 8 && !.locked {
+    col {
+        id: "app_hwinfo"
+        style: "w-full p-5 rounded-2xl bg-card border border-border gap-4"
+        text "M5Stack Tab5 板载硬件与外设总线状态" {
+            style: "text-2xl font-bold text-foreground"
+        }
+        table (id: "tbl_hw", col_width: 380) {
+            table-row {
+                table-cell (text: "子系统") {}
+                table-cell (text: "芯片 / 接口") {}
+                table-cell (text: "实时状态") {}
+            }
+            table-row {
+                table-cell (text: "主控 SoC") {}
+                table-cell (text: "ESP32-P4NRW32 (360MHz)") {}
+                table-cell (text: "16MB Flash / 32MB PSRAM") {}
+            }
+            table-row {
+                table-cell (text: "显示与旋转") {}
+                table-cell (text: "MIPI-DSI 2-Lane + 硬件 PPA") {}
+                table-cell (text: "1280x720 RGB565 双帧缓冲") {}
+            }
+            table-row {
+                table-cell (text: "电容触控") {}
+                table-cell (text: "GT911 / ST7123 (I2C0)") {}
+                table-cell (text: "自动探测 + 底部虚拟键盘") {}
+            }
+            table-row {
+                table-cell (text: "陀螺仪 IMU") {}
+                table-cell (text: "BMI270 (I2C0 0x68)") {}
+                table-cell (text: f"俯仰 ${.imu_pitch}° / 横滚 ${.imu_roll}°") {}
+            }
+            table-row {
+                table-cell (text: "硬件时钟 RTC") {}
+                table-cell (text: "RX8130CE (I2C0 0x32)") {}
+                table-cell (text: f"时间 ${.clk_h_pad}${.clock_hh}:${.clk_m_pad}${.clock_mm}:${.clk_s_pad}${.clock_ss}") {}
+            }
+            table-row {
+                table-cell (text: "电池监测") {}
+                table-cell (text: "INA226 (I2C0 0x41)") {}
+                table-cell (text: f"${.batt_pct}% (${.batt_mv} mV)") {}
+            }
+            table-row {
+                table-cell (text: "音频与存储") {}
+                table-cell (text: "ES8388 (0x10) + MicroSD") {}
+                table-cell (text: f"音量 ${.volume}% · 运行 ${.uptime_s}s") {}
+            }
+        }
+    }
+}
