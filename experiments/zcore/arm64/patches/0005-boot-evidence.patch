@@ -1,0 +1,104 @@
+diff --git a/kernel-hal/src/bare/arch/aarch64/drivers.rs b/kernel-hal/src/bare/arch/aarch64/drivers.rs
+index 1e4ab7e..40c7cef 100644
+--- a/kernel-hal/src/bare/arch/aarch64/drivers.rs
++++ b/kernel-hal/src/bare/arch/aarch64/drivers.rs
+@@ -38,11 +38,19 @@ pub fn init() {
+     }
+ }
+ 
++// Observe actual IRQ dispatch, without acknowledging the GIC twice or
++// acquiring the log lock inside the interrupt handler.
++use core::sync::atomic::{AtomicUsize, Ordering};
++pub(crate) static TIMER_IRQS: AtomicUsize = AtomicUsize::new(0);
++pub(crate) static UART_IRQS: AtomicUsize = AtomicUsize::new(0);
++
+ fn handle_timer_irq() {
++    TIMER_IRQS.fetch_add(1, Ordering::Relaxed);
+     set_next_trigger();
+     crate::timer::timer_tick();
+ }
+ 
+ fn handle_uart_irq() {
++    UART_IRQS.fetch_add(1, Ordering::Relaxed);
+     crate::drivers::all_uart().first_unwrap().handle_irq(0);
+ }
+diff --git a/kernel-hal/src/common/future.rs b/kernel-hal/src/common/future.rs
+index 1b1c553..51b524b 100644
+--- a/kernel-hal/src/common/future.rs
++++ b/kernel-hal/src/common/future.rs
+@@ -41,7 +41,16 @@ impl Future for SleepFuture {
+     type Output = ();
+ 
+     fn poll(self: Pin<&mut Self>, cx: &mut Context) -> Poll<Self::Output> {
+-        if timer::timer_now() >= self.deadline {
++        let now = timer::timer_now();
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        {
++            use crate::arch::drivers::{TIMER_IRQS, UART_IRQS};
++            use core::sync::atomic::Ordering::Relaxed;
++            info!("OS153_SLEEP ready={} now={} deadline={} irq30={} irq33={}",
++                  now >= self.deadline, now.as_nanos(), self.deadline.as_nanos(),
++                  TIMER_IRQS.load(Relaxed), UART_IRQS.load(Relaxed));
++        }
++        if now >= self.deadline {
+             return Poll::Ready(());
+         }
+         if self.deadline.as_nanos() < i64::MAX as u128 {
+diff --git a/linux-object/src/fs/rcore_fs_wrapper.rs b/linux-object/src/fs/rcore_fs_wrapper.rs
+index c28f2ea..a665c0d 100644
+--- a/linux-object/src/fs/rcore_fs_wrapper.rs
++++ b/linux-object/src/fs/rcore_fs_wrapper.rs
+@@ -29,6 +29,13 @@ impl Device for MemBuf {
+         buf[..len].copy_from_slice(&slice[offset..offset + len]);
+         Ok(len)
+     }
++    // The experiment embeds an immutable payload. /tmp is a separate RamFS.
++    #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++    fn write_at(&self, _offset: usize, _buf: &[u8]) -> Result<usize> {
++        Err(DevError)
++    }
++
++    #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
+     fn write_at(&self, offset: usize, buf: &[u8]) -> Result<usize> {
+         let mut slice = self.0.write();
+         let len = buf.len().min(slice.len() - offset);
+diff --git a/zCore/src/fs.rs b/zCore/src/fs.rs
+index 53313bb..c88c83a 100644
+--- a/zCore/src/fs.rs
++++ b/zCore/src/fs.rs
+@@ -26,6 +26,8 @@ cfg_if! {
+                 #[cfg(not(feature = "mock-disk"))] {
+                     use linux_object::fs::rcore_fs_wrapper::*;
+                     if let Some(initrd) = init_ram_disk() {
++                        #[cfg(all(target_arch = "aarch64", feature = "link-user-img"))]
++                        info!("OS153_SFS embedded_bytes={} readonly=1", initrd.len());
+                         Arc::new(MemBuf::new(initrd))
+                     } else {
+                         let block = kernel_hal::drivers::all_block().first_unwrap();
+diff --git a/zCore/src/memory.rs b/zCore/src/memory.rs
+index a6c70fb..51f8e4e 100644
+--- a/zCore/src/memory.rs
++++ b/zCore/src/memory.rs
+@@ -68,6 +68,8 @@ pub fn init() {
+ /// 将一些内存区域注册到分配器。
+ pub fn insert_regions(regions: &[Range<PhysAddr>]) {
+     let mut heap = HEAP.0.lock();
++    #[cfg(target_arch = "aarch64")]
++    let before = heap.free();
+     let offset = phys_to_virt_offset();
+     regions
+         .iter()
+@@ -78,6 +80,13 @@ pub fn insert_regions(regions: &[Range<PhysAddr>]) {
+                 region.len(),
+             );
+         });
++    #[cfg(target_arch = "aarch64")]
++    {
++        let free = heap.free();
++        drop(heap);
++        log::info!("OS153_RAM regions={:x?} added_pages={} free_bytes={}",
++                   regions, (free - before) >> PAGE_BITS, free);
++    }
+ }
+ 
+ pub fn frame_alloc(frame_count: usize, align_log2: usize) -> Option<PhysAddr> {

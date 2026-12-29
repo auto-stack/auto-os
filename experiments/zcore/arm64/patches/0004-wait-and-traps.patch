@@ -1,0 +1,106 @@
+diff --git a/linux-syscall/src/task.rs b/linux-syscall/src/task.rs
+index 9b8a3f7..7679fba 100644
+--- a/linux-syscall/src/task.rs
++++ b/linux-syscall/src/task.rs
+@@ -228,7 +228,16 @@ impl Syscall<'_> {
+             }
+             WaitTarget::Pid(pid) => (pid, wait_child(self.zircon_process(), pid, nohang).await?),
+         };
++        // The kernel keeps an exit code for its root process. Only wait4
++        // exposes a Linux wait status. Fatal traps use a disjoint internal range.
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        let code = match code {
++            -383..=-257 => -256 - code,
++            _ => (code & 0xff) << 8,
++        };
+         wstatus.write_if_not_null(code)?;
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        info!("OS153_WAIT parent={} pid={} status={}", self.zircon_process().id(), pid, code);
+         Ok(pid as usize)
+     }
+ 
+@@ -304,6 +313,9 @@ impl Syscall<'_> {
+         // Workaround, the child process could NOT exit correctly
+         self.thread
+             .with_context(|ctx| ctx.setup_uspace(entry, sp, &[0, 0, 0]))?;
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        info!("OS153_LOAD pid={} path={} entry={:#x} sp={:#x}",
++              self.zircon_process().id(), proc.execute_path(), entry, sp);
+         Ok(0)
+     }
+ 
+@@ -351,6 +363,10 @@ impl Syscall<'_> {
+     /// last thread in the thread group.
+     pub fn sys_exit(&mut self, exit_code: i32) -> SysResult {
+         info!("exit: code={}", exit_code);
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        if self.zircon_process().thread_ids().len() == 1 {
++            return self.sys_exit_group(exit_code);
++        }
+         self.thread.exit_linux(exit_code);
+         Err(LxError::ENOSYS)
+     }
+@@ -363,6 +379,10 @@ impl Syscall<'_> {
+     pub fn sys_exit_group(&mut self, exit_code: i32) -> SysResult {
+         info!("exit_group: code={}", exit_code);
+         let proc = self.zircon_process();
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        let exit_code = exit_code & 0xff;
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        info!("OS153_EXIT pid={} code={}", proc.id(), exit_code);
+         proc.exit(exit_code as i64);
+         Err(LxError::ENOSYS)
+     }
+diff --git a/loader/src/linux.rs b/loader/src/linux.rs
+index 1243681..79c9992 100644
+--- a/loader/src/linux.rs
++++ b/loader/src/linux.rs
+@@ -77,10 +77,9 @@ async fn run_user(thread: CurrentThread) {
+         trace!("ctx = {:#x?}", ctx);
+         ctx.enter_uspace();
+         debug!(
+-            "back from user: tid = {} pc = {:x} trap reason = {:?}",
++            "back from user: tid = {} pc = {:x}",
+             thread.id(),
+             ctx.get_field(UserContextField::InstrPointer),
+-            ctx.trap_reason(),
+         );
+         trace!("ctx = {:#x?}", ctx);
+         // handle trap/interrupt/syscall
+@@ -158,7 +157,9 @@ macro_rules! run_with_irq_enable {
+ }
+ 
+ async fn handle_user_trap(thread: &CurrentThread, mut ctx: Box<UserContext>) -> ZxResult {
++    // Decoding an IRQ acknowledges it on the GIC. Read the reason once.
+     let reason = ctx.trap_reason();
++    debug!("trap reason = {:?}", reason);
+     if let TrapReason::Syscall = reason {
+         let num = syscall_num(&ctx);
+         let args = syscall_args(&ctx);
+@@ -196,6 +197,11 @@ async fn handle_user_trap(thread: &CurrentThread, mut ctx: Box<UserContext>) ->
+             );
+             let vmar = thread.proc().vmar();
+             vmar.handle_page_fault(vaddr, flags).inspect_err(|err| {
++                #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++                {
++                    info!("OS153_FATAL pid={} signal=11 address={:#x}", pid, vaddr);
++                    thread.proc().exit(-256 - Signal::SIGSEGV as i64);
++                }
+                 error!(
+                     "failed to handle page fault from user mode @ {:#x}({:?}): {:?}\n{:#x?}",
+                     vaddr,
+@@ -211,6 +217,14 @@ async fn handle_user_trap(thread: &CurrentThread, mut ctx: Box<UserContext>) ->
+                 .map_err(|_| ZxError::BAD_STATE)?;
+             Ok(())
+         }
++        // AArch64 EC=0 (unknown instruction, including UDF) is fatal
++        // for our static Linux processes without a signal handler.
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        TrapReason::GernelFault(esr) if esr >> 26 == 0 => {
++            info!("OS153_FATAL pid={} signal=4 esr={:#x}", pid, esr);
++            thread.proc().exit(-256 - Signal::SIGILL as i64);
++            Err(ZxError::NOT_SUPPORTED)
++        }
+         _ => {
+             error!(
+                 "unsupported trap from user mode: {:x?}, pid={}, {:#x?}",

@@ -7,8 +7,9 @@ import time
 import hashlib
 import struct
 
-from common import (HERE, P, UP, PINS, SOURCE, LANG, CMDLINE, EMBEDDED, EXTERNAL, SWAPPED,
-                    CASES, LIMITS, QEMU, QEMU_SHA, require, read, sha, media, command)
+from common import (is_linux, budget, logs, HERE, P, UP, PINS, SOURCE, LANG, LLD, CMDLINE,
+                    EMBEDDED, EXTERNAL, SWAPPED,
+                    CASES, TCG_CASES, LIMITS, QEMU, QEMU_SHA, require, read, sha, media, command)
 
 
 def check_elf(data, expected):
@@ -63,9 +64,12 @@ def qmp(r, paused=False):
     values = [v for _, v in replies]
     require(values[0] == {} and values[1] == {"name": "os153-" + r["token"]}, "QMP round")
     kvm = values[2]
-    require(kvm.get("present") is True and kvm.get("enabled") is (r["mode"] != "tcg"), "QMP KVM")
+    require(kvm.get("present") is True and kvm.get("enabled") is (r["mode"] in ("aunix", "kvm")), "QMP KVM")
     require(values[3]["status"] == "prelaunch" and values[3]["running"] is False, "prelaunch")
     require(isinstance(values[4], list) and values[4], "GIC capabilities")
+    if not is_linux(r["mode"]):
+        require(any(g.get("version") == 2 and g.get("emulated") is True
+                    for g in values[4]), "GICv2 emulation")
     if not paused:
         require(values[5] == {} and values[6]["running"] is True and
                 values[6]["status"] == "running", "not running")
@@ -90,6 +94,8 @@ def inputs(m):
     require(h["source"] == sha(LANG / SOURCE) and h["lock"] == sha(LANG / "Cargo.lock")
             and h["inventory"] == m["inventory"]["sha256"]
             and h["sha256"] == stage["files"]["bin/hello-ac.elf"], "different Auto ELF")
+    require(h == read(P / "hello/manifest.json") and h["linker"] == sha(LLD)
+            and Path(h["path"]).name == "hello-ac.elf", "wrong AC artifact")
     check_elf(verified(h).read_bytes(), h["sha256"])
     for key, root in [("files", Path(stage["root"])), ("native", HERE / "native")]:
         for name, digest in stage[key].items():
@@ -120,6 +126,10 @@ def inputs(m):
         for name, digest in z["patches"].items():
             require(sha(HERE / "patches" / name) == digest, name)
         require(z["files"] == stage["files"] and z["cmdline"] == CMDLINE, "mixed inputs")
+        require(z["make"] == ["make", "-C", "zCore", "kernel", "ARCH=aarch64", "PLATFORM=qemu",
+                              "LINUX=1", "TEST=1", "SMP=1", "MODE=debug", "LIBOS="], "bare build")
+        require(set(z["boot"]) == {"os", "EFI/Boot/Boot.json", "EFI/Boot/bootaa64.efi"}
+                and z["offset"] % 4096 == 0, "wrong ESP")
         root = Path(z["esp"]["path"]).parent / "readback"
         for name, digest in z["boot"].items():
             require(sha(root / name) == digest, name)
@@ -132,6 +142,8 @@ def inputs(m):
         with (root / "os").open("rb") as elf:
             elf.seek(z["offset"])
             require(elf.read(len(image)) == image, "kernel SFS")
+        require(len({z[k]["sha256"] for k in ("embedded", "external", "swapped")}) == 3,
+                "aliased SFS")
         for key, marker in [("embedded", EMBEDDED), ("external", EXTERNAL), ("swapped", SWAPPED)]:
             disk = Path(z[key]["path"])
             require((disk.parent / (key + "-readback/marker")).read_text() == marker + "\n"
@@ -178,8 +190,15 @@ def supervision(log, token, case, files):
     require(s["nonce"] == t["nonce"] == e["nonce"] == token and s["case"] == case, "guest replay")
     name = "bin/hello-ac.elf" if case == "hello" else "bin/" + case
     require(s["path"] == name and s["sha256"] == files[name], "guest SHA/path")
-    require(s["marker"] == EMBEDDED, "root marker")
+    marker(s["marker"], EMBEDDED)
     return s, e
+
+
+def linux_serial(log):
+    # systemd may reset the terminal just before a record. Consume only
+    # complete, leading VT controls. Never rewrite the record or stream bytes.
+    return re.sub(r"^(?:\x1b(?:\[[0-?]*[ -/]*[@-~]|\]104\x1b\\|[78]))+(?=OS(?:103 |153_))",
+                  "", log, flags=re.M)
 
 
 def linux(m, log, r):
@@ -205,33 +224,128 @@ def linux(m, log, r):
     require(log.find("OS153_START ") > cursor, "Aunix ordering")
 
 
+def ordered(log, *parts):
+    pos = 0
+    for part in parts:
+        index = log.find(part, pos)
+        require(index >= 0, f"missing or unordered: {part}")
+        pos = index + len(part)
+
+
+def wake(log):
+    polls = re.findall(r"OS153_SLEEP ready=(true|false) now=(\d+) deadline=(\d+) "
+                       r"irq30=(\d+) irq33=(\d+)$", log, re.M)
+    require(len(polls) >= 2 and all(p[0] == "false" for p in polls[:-1])
+            and polls[-1][0] == "true", "sleep did not block")
+    start, deadline, ticks, uart = map(int, polls[0][1:])
+    end, target, last, rx = map(int, polls[-1][1:])
+    require(start < deadline == target <= end and last >= ticks + 3 and rx == uart > 0,
+            "timer IRQ/PL011 wake")
+
+
+def termination(log, s, e, entry):
+    parent, pid = s["pid"], e["child"]
+    root_rc = int(s["case"] != "hello")
+    events = re.findall(r"\] (OS153_(?:LOAD|EXIT|WAIT|FATAL)\b.*)$", log, re.M)
+    require(len(events) == 4, "missing or conflicting child evidence")
+    load = re.fullmatch(rf'OS153_LOAD pid={pid} path={re.escape(s["path"])} '
+                        rf'entry={entry:#x} sp=(0x[0-9a-f]+)', events[0])
+    require(load and int(load[1], 16) > 0 and int(load[1], 16) % 16 == 0, "ELF entry/SP")
+    if e["signal"]:
+        require(e["signal"] == 4 and e["rc"] == -1 and e["status"] == 4
+                and events[1] == f"OS153_FATAL pid={pid} signal=4 esr=0x2000000", "fatal cause")
+    else:
+        require(0 <= e["rc"] <= 255 and e["status"] == e["rc"] << 8
+                and events[1] == f'OS153_EXIT pid={pid} code={e["rc"]}', "kernel exit mismatch")
+    require(events[2:] == [f'OS153_WAIT parent={parent} pid={pid} status={e["status"]}',
+                           f"OS153_EXIT pid={parent} code={root_rc}"], "kernel wait mismatch")
+    root = f'process "root"({parent}) exited with code {root_rc}'
+    errors = [line for line in log.splitlines() if " ERROR " in line]
+    require(len(errors) == root_rc and all(line.endswith(root) for line in errors),
+            "unexpected kernel error")
+    ordered(log, f"fork: {parent} -> {pid}", f'execve: path: "{s["path"]}"', events[0],
+            "write: fd=FileDesc(1)", *events[1:], root, "shutdown...")
+
+
+def kernel(m, d, serial, s, e):
+    z = m["zcore"]
+    log = (d / "kernel.log").read_text()
+    ordered(serial, "Current EL: 1", "Detect QEMU device", "loading kernel to memory",
+            "kernel entry: 0xffff000040080000", CMDLINE, "uart_base: 0x9000000",
+            "gic_base: 0x8000000", "exit boot services", "jump to kernel", "OS153_READY")
+    require(not re.search("panic|unsupported trap|failed to handle page fault|LibOS", log, re.I),
+            "kernel fault")
+    size = Path(z["embedded"]["path"]).stat().st_size
+    ordered(log, "Primary CPU 0 init early", "IRQ register handler 33", "IRQ register handler 30",
+            CMDLINE, "OS153_RAM ", "initialized kernel page table", "found a block device",
+            f"OS153_SFS embedded_bytes={size} readonly=1", "Opening the rootfs",
+            'Run Linux process: args=["/bin/supervise"]', "set user page_table",
+            "nanosleep: deadline=", "OS153_SLEEP ready=false", "OS153_SLEEP ready=true", "fork: ")
+    ram = re.findall(r"OS153_RAM regions=\[([0-9a-f]+)\.\.60000000\] "
+                     r"added_pages=(\d+) free_bytes=(\d+)$", log, re.M)
+    require(len(ram) == 1, "physical memory")
+    bottom, pages, free = int(ram[0][0], 16), int(ram[0][1]), int(ram[0][2])
+    require(bottom >= 0x40080000 + size and bottom + 4096 * pages == 0x60000000
+            and 0 < pages * 4096 <= free <= 512 << 20, "page accounting")
+    wake(log)
+    path = Path(m["stage"]["root"]) / s["path"]
+    entry = check_elf(path.read_bytes(), s["sha256"])
+    termination(log, s, e, entry)
+
+
+def marker(actual, expected):
+    require(actual == expected, "root marker")
+
+
+def wrong_disk(s):
+    # The same marker predicate must reject the claim that the swapped disk booted.
+    marker(s["marker"], EMBEDDED)
+    try:
+        marker(s["marker"], SWAPPED)
+    except ValueError as exc:
+        require(str(exc) == "root marker", "wrong rejection")
+        return
+    raise ValueError("accepted external disk")
+
+
 def one(m, digest, d, label, mode, case):
     r = read(d / "process.json")
     require((r["label"], r["mode"], r["case"]) == (label, mode, case)
             and r["manifest"] == digest and r["limits"] == LIMITS, "wrong run")
+    require(re.fullmatch(r"[0-9a-f]{32}", r["token"]), "nonce format")
+    require("error" not in r and "timeout" not in r and "terminated" not in r, "failed boot")
     require(r["uid"] == os.getuid() and r["exe"] == str(QEMU) and r["exe_sha"] == QEMU_SHA
             and r["cwd"] == str(d) and r["actual_argv"] == r["argv"] == command(m, mode, r["token"]),
             "wrong QEMU process or argv")
-    require("error" not in r and "timeout" not in r and "terminated" not in r
-            and r["returncode"] == 0 and 0 < r["handshake"] <= LIMITS["qmp"]
-            and 0 < r["guest"] <= LIMITS[mode] and r["stop"] > r["start"], "incomplete run")
+    require(r["returncode"] == 0 and 0 < r["handshake"] <= LIMITS["qmp"]
+            and 0 < r["guest"] <= budget(mode) and r["stop"] > r["start"], "incomplete run")
     qmp(r)
-    for name, src in media(m, label, mode).items():
+    require(r["logs"] == {n: sha(d / n) for n in logs(mode)}, "changed logs")
+    copies = media(m, label, mode)
+    if is_linux(mode):
+        copies["layer.qcow2"] = None
+    require(set(copies) == set(r["copies"]), "wrong disk set")
+    for name, src in copies.items():
         path = d / name
         require(path.resolve(strict=True) == path and path.stat().st_nlink == 1 and
-                path.stat().st_ino == r["copies"][name] and sha(path) == src["sha256"], name)
+                path.stat().st_ino == r["copies"][name], name)
+        if src is not None:
+            require(sha(path) == src["sha256"], name)
     log = (d / "serial.log").read_bytes().decode("utf-8", errors="replace").replace("\r", "")
-    if mode == "aunix":
+    if is_linux(mode):
+        log = linux_serial(log)
         linux(m, log, r)
     else:
         require(r["challenge"] == r["token"] + " " + case + "\n" and
                 log.count("OS153_READY") == 1 and log.index("OS153_READY") < log.index("OS153_START "),
                 "missing challenge")
     s, e = supervision(log, r["token"], case, m["stage"]["files"])
-    if mode != "aunix":
+    if not is_linux(mode):
         kernel(m, d, log, s, e)
     if case == "hello":
         result(s, e)
+        if label == "wrong-disk":
+            wrong_disk(s)
     else:
         control(case, s, e)
     return r
@@ -255,22 +369,32 @@ def control(case, s, e):
     raise ValueError(f"accepted {case}")
 
 
-def suite(m, digest, root):
-    require({"aunix", "zcore"} <= set(m), "incomplete matrix inputs")
-    require(read(root / "suite.json") == dict(manifest=digest, suite="native",
-            cases=list(map(list, CASES)), limits=LIMITS), "wrong suite")
-    require({p.name for p in root.iterdir()} == {"suite.json", *(label for label, _, _ in CASES)},
+def distinct(seen, last, r):
+    require(r["start"] > last, "boot order")
+    for tag, key in [("pid", r["pid"]), ("nonce", r["token"]),
+                     *(("inode", ino) for ino in r["copies"].values())]:
+        require((tag, key) not in seen, f"reused {tag}")
+        seen.add((tag, key))
+    return r["stop"]
+
+
+def suite(m, digest, root, name="native"):
+    cases = {"native": CASES, "tcg": TCG_CASES, "aunix": CASES[:1],
+             "aunix-tcg": [("linux-diag", "aunix-tcg", "hello")]}[name]
+    if name == "native":
+        require({"aunix", "zcore"} <= set(m), "incomplete matrix inputs")
+    require(read(root / "suite.json") == dict(manifest=digest, suite=name,
+            cases=list(map(list, cases)), limits=LIMITS), "wrong suite")
+    require({p.name for p in root.iterdir()} == {"suite.json", *(label for label, _, _ in cases)},
             "missing or extra attempt")
     seen, last = set(), 0
-    for label, mode, case in CASES:
+    for label, mode, case in cases:
         start = time.monotonic()
         r = one(m, digest, root / label, label, mode, case)
-        require(r["start"] > last, "boot order")
-        last = r["stop"]
-        for tag, key in [("pid", r["pid"]), ("nonce", r["token"]), *r["copies"].items()]:
-            require((tag, key) not in seen, f"reused {tag}")
-            seen.add((tag, key))
-        print(label, mode, r["pid"], "pass" if label in [x[0] for x in CASES[:5]] else "rejected",
+        last = distinct(seen, last, r)
+        outcome = {"wrong-disk": "rejected root marker", "extra": "rejected stdout",
+                   "stderr": "rejected stderr", "exit7": "rejected exit", "fault": "rejected signal"}
+        print(label, mode, r["pid"], outcome.get(label, "pass"),
               f'boot={r["elapsed"]:.6f} verify={time.monotonic()-start:.6f}', flush=True)
 
 
@@ -278,10 +402,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--run", type=Path, required=True)
+    parser.add_argument("--suite", choices=("native", "tcg", "aunix", "aunix-tcg"), default="native")
     args = parser.parse_args()
     start = time.monotonic()
     m = read(args.manifest)
     inputs(m)
     print(f"inputs={time.monotonic()-start:.6f}")
-    suite(m, sha(args.manifest), args.run)
+    print("suite=" + args.suite)
+    suite(m, sha(args.manifest), args.run, args.suite)
     print(f"verified={time.monotonic()-start:.6f}")

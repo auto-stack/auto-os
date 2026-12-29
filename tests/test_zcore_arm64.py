@@ -8,6 +8,8 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments/zcore/arm64"))
 from check import check_elf, qmp, supervision, result, HELLO, control
+from check import termination, wake, wrong_disk, distinct, linux_serial, suite
+from common import CASES, EMBEDDED, SWAPPED
 
 
 class Timed(unittest.TestCase):
@@ -177,3 +179,88 @@ class Capture(Timed):
     def test_exec_failed(self):
         with self.assertRaisesRegex(ValueError, "supervisor failure"):
             self.parse(self.log + "OS153_ERROR op=execve value=-8\n")
+
+
+class Kernel(Timed):
+    def setUp(self):
+        self.s = dict(pid=11, path="bin/hello-ac.elf", case="hello")
+        self.e = dict(child=22, status=0, rc=0, signal=0)
+        self.log = """[info] fork: 11 -> 22
+[info] execve: path: "bin/hello-ac.elf"
+[info] OS153_LOAD pid=22 path=bin/hello-ac.elf entry=0x210248 sp=0x4000
+[info] write: fd=FileDesc(1)
+[info] OS153_EXIT pid=22 code=0
+[info] OS153_WAIT parent=11 pid=22 status=0
+[info] OS153_EXIT pid=11 code=0
+[info] process "root"(11) exited with code 0
+[info] shutdown...
+"""
+        self.verify(self.log)
+
+    def verify(self, log):
+        termination(log, self.s, self.e, 0x210248)
+
+    def reject(self, old, new, why):
+        with self.assertRaisesRegex(ValueError, why):
+            self.verify(self.log.replace(old, new))
+
+    def test_fault_after_output_fake_zero(self):
+        self.reject("EXIT pid=22 code=0", "FATAL pid=22 signal=4 esr=0x2000000", "exit mismatch")
+
+    def test_conflicting_kernel_exit(self):
+        self.reject("EXIT pid=22 code=0", "EXIT pid=22 code=7", "exit mismatch")
+
+    def test_missing_load(self):
+        self.reject("OS153_LOAD", "OTHER_LOAD", "missing")
+
+    def test_duplicate_exit(self):
+        self.reject("OS153_WAIT", "OS153_EXIT pid=22 code=0\n[info] OS153_WAIT", "conflicting")
+
+    def test_wrong_child(self):
+        self.reject("WAIT parent=11 pid=22", "WAIT parent=11 pid=23", "wait mismatch")
+
+    def test_wrong_pc_or_stack(self):
+        self.reject("0x210248", "0x410248", "entry")
+        self.reject("0x4000", "0x4008", "SP")
+
+    def test_no_timer_ticks(self):
+        log = ("OS153_SLEEP ready=false now=1 deadline=20 irq30=50 irq33=4\n"
+               "OS153_SLEEP ready=true now=21 deadline=20 irq30=54 irq33=4")
+        wake(log)
+        with self.assertRaisesRegex(ValueError, "timer IRQ"):
+            wake(log.replace("=54", "=50"))
+
+    def test_wrong_disk(self):
+        wrong_disk(dict(marker=EMBEDDED))
+        with self.assertRaisesRegex(ValueError, "root marker"):
+            wrong_disk(dict(marker=SWAPPED))
+
+
+class Matrix(Timed):
+    def test_production_matrix_requires_kvm(self):
+        self.assertEqual(CASES[:5], [("linux", "aunix", "hello"), ("reference", "tcg", "hello"),
+                                    *((f"cold{i}", "kvm", "hello") for i in (1, 2, 3))])
+        self.assertEqual([label for label, _, _ in CASES[5:]],
+                         ["wrong-disk", "extra", "stderr", "exit7", "fault"])
+        self.assertTrue(all(mode == "kvm" for _, mode, _ in CASES[5:]))
+
+    def test_reuse(self):
+        r = dict(pid=6, token="a", start=1, stop=2, copies={"esp.img": 10, "external.img": 11})
+        seen = set()
+        last = distinct(seen, 0, r)
+        for diff, why in [({"start": 2}, "order"), ({"pid": 6}, "pid"),
+                          ({"token": "a"}, "nonce"), ({"copies": {"esp.img": 11}}, "inode")]:
+            next_run = dict(pid=7, token="b", start=3, stop=4, copies={"esp.img": 12})
+            with self.subTest(diff=diff), self.assertRaisesRegex(ValueError, why):
+                distinct(seen.copy(), last, dict(next_run, **diff))
+
+    def test_linux_vt_prefix_only(self):
+        esc = "\x1b[!p\x1b]104\x1b\\\x1b[0m\x1b[?7h\x1b7\x1b[6n\x1b8"
+        row = "OS153_MEDIA hello_sha256="
+        self.assertEqual(linux_serial(esc + row), row)
+        self.assertEqual(linux_serial("X" + esc + row), "X" + esc + row)
+        self.assertEqual(linux_serial(row + esc + "1"), row + esc + "1")
+
+    def test_incomplete_set(self):
+        with self.assertRaisesRegex(ValueError, "incomplete matrix"):
+            suite({"zcore": {}}, "digest", Path("not-used"))

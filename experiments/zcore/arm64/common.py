@@ -83,17 +83,29 @@ EXTERNAL = "OS153_EXTERNAL"
 SWAPPED = "OS153_REPLACED"
 
 
+def is_linux(mode):
+    return mode in ("aunix", "aunix-tcg")
+
+
+def budget(mode):
+    return LIMITS["aunix" if is_linux(mode) else mode]
+
+
+def logs(mode):
+    return ["serial.log", "qemu.log"] + ([] if is_linux(mode) else ["kernel.log"])
+
+
 def media(m, label, mode):
-    if mode == "aunix":
+    if is_linux(mode):
         return {"payload.ext4": m["aunix"]["payload"]}
     return {"esp.img": m["zcore"]["esp"],
             "external.img": m["zcore"]["swapped" if label == "wrong-disk" else "external"]}
 
 
 def command(m, mode, token):
-    linux = mode == "aunix"
-    accel = "tcg" if mode == "tcg" else "kvm"
-    machine = {"aunix": "virt", "kvm": "virt,gic-version=2,kernel-irqchip=off",
+    linux = is_linux(mode)
+    accel = "tcg" if mode in ("tcg", "aunix-tcg") else "kvm"
+    machine = {"aunix": "virt", "aunix-tcg": "virt", "kvm": "virt,gic-version=2,kernel-irqchip=off",
                "tcg": "virt,gic-version=2"}[mode]
     args = [str(QEMU), "-L", str(TOOLS / "usr/share/qemu"), "-no-user-config", "-nodefaults",
             "-machine", machine, "-accel", accel, "-cpu", "host" if accel == "kvm" else "cortex-a72",

@@ -10,8 +10,8 @@ import subprocess as sp
 import sys
 import time
 
-from common import (P, HERE, IMG, QEMU, QEMU_SHA, IMG_SHA, CASES, TCG_CASES, LIMITS, env, fresh, sha,
-                    require, read, write, scope, command, media)
+from common import (is_linux, budget, logs, HERE, IMG, QEMU, QEMU_SHA, IMG_SHA, CASES,
+                    TCG_CASES, LIMITS, env, fresh, sha, require, read, write, scope, command, media)
 import check
 
 sys.path.insert(0, str(HERE.parents[2] / "scripts"))
@@ -56,7 +56,7 @@ def copy_media(m, d, r):
         target.chmod(0o400)
         require(sha(target) == src["sha256"], name)
         r["copies"][name] = target.stat().st_ino
-    if r["mode"] == "aunix":
+    if is_linux(r["mode"]):
         base = Path(m["aunix"]["bundle"]) / "root.raw"
         r["base_before"] = sha(base)
         require(r["base_before"] == m["aunix"]["sha256"]["root.raw"], "changed Aunix base")
@@ -70,8 +70,8 @@ def copy_media(m, d, r):
 
 def wait_guest(proc, d, r, mon):
     start = time.monotonic()
-    deadline = start + LIMITS[r["mode"]]
-    if r["mode"] != "aunix":
+    deadline = start + budget(r["mode"])
+    if not is_linux(r["mode"]):
         while proc.poll() is None:
             if b"OS153_READY" in (d / "serial.log").read_bytes():
                 r["ready"] = time.monotonic() - start
@@ -141,8 +141,9 @@ def boot(m, d, label, mode, case, manifest_sha):
             proc.stdin.close()
             r["returncode"] = proc.returncode
         r["cleanup"] = time.monotonic() - cleanup
-        if mode == "aunix":
+        if is_linux(mode):
             r["base_after"] = sha(Path(m["aunix"]["bundle"]) / "root.raw")
+        r["logs"] = {n: sha(d / n) for n in logs(mode) if (d / n).exists()}
         r["stop"] = time.monotonic_ns()
         r["elapsed"] = time.monotonic() - start
         write(d / "process.json", r)
@@ -154,18 +155,25 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--suite", choices=("native", "aunix", "upstream", "diagnose", "tcg"), required=True)
+    parser.add_argument("--suite", required=True,
+                        choices=("native", "aunix", "upstream", "diagnose", "tcg", "aunix-tcg"))
     parser.add_argument("--only", choices=[c[0] for c in CASES])
     args = parser.parse_args()
-    require((args.suite == "diagnose" or (args.suite == "tcg" and args.only is not None)) == bool(args.only), "only for diagnostics")
+    require(args.suite != "diagnose" or args.only, "missing --only")
+    require(not args.only or args.suite in ("diagnose", "tcg"), "only for diagnostics")
     digest = sha(args.manifest)
     m = read(args.manifest)
     require(sha(QEMU) == QEMU_SHA and sha(IMG) == IMG_SHA, "QEMU")
     check.inputs(m)
-    cases = {"tcg": [c for c in TCG_CASES if not args.only or c[0] == args.only],
+    cases = {"aunix-tcg": [("linux-diag", "aunix-tcg", "hello")],
+             "tcg": [c for c in TCG_CASES if not args.only or c[0] == args.only],
              "native": CASES, "aunix": CASES[:1], "upstream": CASES[1:3],
              "diagnose": [c for c in CASES if c[0] == args.only]}[args.suite]
     require(cases, "unknown case")
+    if args.suite == "native":
+        require({"aunix", "zcore"} <= set(m), "incomplete matrix inputs")
+    if args.suite == "upstream":
+        require(m["zcore"]["variant"] == "vanilla", "requires pristine upstream")
     out = fresh(args.out)
     write(out / "suite.json", dict(manifest=digest, suite=args.suite, cases=cases, limits=LIMITS))
     failures = []
@@ -173,7 +181,7 @@ def main():
         d = fresh(out / label)
         try:
             boot(m, d, label, mode, case, digest)
-            if args.suite in ("native", "aunix"):
+            if args.suite in ("native", "aunix", "aunix-tcg"):
                 check.one(m, digest, d, label, mode, case)
         except Exception as exc:
             failures.append((label, repr(exc)))
