@@ -163,10 +163,14 @@ pub fn canonical_brick_catalog() -> Vec<BrickDescriptor> {
             display_name: "Download Brick".to_string(),
             legacy_package: Some("downloadsfp".to_string()),
             provider_repo: "auto-get".to_string(),
-            consumers: vec!["027-file-manager".to_string(), "auto-scape".to_string()],
+            consumers: vec![
+                "027-file-manager".to_string(),
+                "auto-scape".to_string(),
+                "acs-studio".to_string(),
+            ],
             wire_protocol: "downloads.fpack/1".to_string(),
             preserved_behavior: "Submit, track progress, reveal files; AutoScape native client shares same task".to_string(),
-            cross_repo_status: CrossRepoMigrationStatus::AutoOsBridgeReadyProductRepoPending,
+            cross_repo_status: CrossRepoMigrationStatus::ProductRepoMigrated,
         },
         BrickDescriptor {
             brick_package: "todo-brick".to_string(),
@@ -662,9 +666,11 @@ mod tests {
             assert_eq!(r_new.brick.wire_protocol, proto);
         }
 
-        // Notes Brick migrated (Pilot Group 1: auto-notes -> auto-reader)
+        // Notes Brick & Download Brick migrated (Pilot Groups 1 & 2)
         let r_notes = resolve_brick_name("notes-brick").unwrap();
         assert_eq!(r_notes.brick.cross_repo_status, CrossRepoMigrationStatus::ProductRepoMigrated);
+        let r_dl = resolve_brick_name("download-brick").unwrap();
+        assert_eq!(r_dl.brick.cross_repo_status, CrossRepoMigrationStatus::ProductRepoMigrated);
 
         // Sticker Brick unified pre-release (no legacy alias)
         let r_stk = resolve_brick_name("sticker-brick").unwrap();
@@ -714,8 +720,11 @@ mod tests {
         assert!(ok_rep.ok);
         assert_eq!(ok_rep.legacy_scripts_preserved.len(), 6);
         assert_eq!(ok_rep.forbidden_brick_v1_violations.len(), 0);
-        assert_eq!(ok_rep.migrated_product_repos, vec!["auto-notes".to_string()]);
-        assert_eq!(ok_rep.pending_external_product_repos.len(), 4);
+        assert_eq!(
+            ok_rep.migrated_product_repos,
+            vec!["auto-notes".to_string(), "auto-get".to_string()]
+        );
+        assert_eq!(ok_rep.pending_external_product_repos.len(), 3);
 
         // Inject forbidden `.brick/1` & `.brick/2` in scripts AND root apps.manifest -> audit fails closed!
         let bad_file = tmp.join("scripts/bad_proto.py");

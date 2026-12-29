@@ -14,7 +14,7 @@
       "path": "apps/auto-acs-studio",
       "repo": "apps/auto-acs-studio",
       "url": "https://github.com/auto-stack/auto-acs-studio.git",
-      "commit": "ec99361d695af42ab900b13f808a11087142cd22"
+      "commit": "0b82521398ec1763ed9c399cce7befa5ac819960"
     },
     {
       "name": "auto-blog",
@@ -78,7 +78,7 @@
       "path": "apps/auto-explorer",
       "repo": "apps/auto-explorer",
       "url": "https://github.com/auto-stack/auto-explorer.git",
-      "commit": "62ed98b4bc3c1dc77f07e3e035a67127299104ac"
+      "commit": "4980c462c657ebb54da08672154d0ed147534a57"
     },
     {
       "name": "auto-get",
@@ -86,7 +86,7 @@
       "path": "apps/auto-get",
       "repo": "apps/auto-get",
       "url": "https://github.com/auto-stack/auto-get.git",
-      "commit": "0b49579e97f08d701b1271f3b40519bd17c5209c"
+      "commit": "8159d543df6cdb2ec9a2fb6cae794bd3da084821"
     },
     {
       "name": "auto-launcher",
