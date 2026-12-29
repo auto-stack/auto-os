@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 1
+current_step: 2
 total_steps: 7
 ---
 
@@ -163,7 +163,7 @@ python3 -B experiments/zcore/arm64/check.py --manifest "$M" --run "$OUT"
 已获准从含本计划的 Spark `main` 建 `plan-153-dev`，路径 `~/autostack/.wt/os-153/auto-os`。主检出维护计划，构建和制盘在独立 Linux 目录。工作树内不建链接。上游源码和 SFS 制备留在 `P` 下的实验副本，使用私有 0700 目录，统一制备和验收前核实整机空闲。若接入任务系统，以以下 T 编号逐项登记。每步在此记录提交、命令、耗时及证据路径。
 
 - [x] T-01 · work · 无前置。新增 `experiments/zcore/arm64/README.md` 与 `prepare.py`。核实 §3 工具、干净输入和 QEMU 能力，盘点 Aunix 基盘及重建条件，生成清单并执行 V-01 工具检查。关联 AC-01。
-- [ ] T-02 · work · 依赖 T-01。按 §6 编译并冻结唯一 `hello-ac.elf`，新增 `experiments/zcore/arm64/check.py` 和 `tests/test_zcore_arm64.py` 的 ELF 检查及 V-01 反例。关联 AC-01、AC-05。
+- [x] T-02 · work · 依赖 T-01。按 §6 编译并冻结唯一 `hello-ac.elf`，新增 `experiments/zcore/arm64/check.py` 和 `tests/test_zcore_arm64.py` 的 ELF 检查及 V-01 反例。关联 AC-01、AC-05。
 - [ ] T-03 · work · 依赖 T-02。先确认或重建 Aunix 基盘。新增 `experiments/zcore/arm64/run.py` 的 Aunix 路径与 `experiments/zcore/arm64/native/supervise.c`。执行 V-02、V-04、V-05，建立 A 的对照记录。关联 AC-02。
 - [ ] T-04 · work · 依赖 T-01、T-02。实现 `prepare.py` 和 `run.py` 的上游原版制盘与引导。若 T-03 缺少基盘，可先建共用入口，按单写者顺序接入两个来宾。复核内嵌 SFS、早期日志、中断和用户进程，在 TCG、KVM 依次执行 V-03、V-04，保存首处分歧。关联 AC-03。
 - [ ] T-05 · work · 依赖 T-03、T-04。用 ARM64 监督入口复跑 V-03～V-05。确需修补时在 `experiments/zcore/arm64/patches/` 新增最小补丁和复现说明。原版已通过则保留无补丁结果。关联 AC-03、AC-04。
@@ -173,6 +173,8 @@ python3 -B experiments/zcore/arm64/check.py --manifest "$M" --run "$OUT"
 **实施记录** · P、分支和基线见 §9。T-01 完成三仓干净独立检出，核对两个 Git blob，私有 nightly、31 个 Ubuntu 包和 QEMU 两个二进制与预期一致。旧基盘未保留，按 OS-103 同锁 COSMIC 制备。私有 Nix dry-run 28.475 s，350 项待建、936 项缓存。首次下载 128.033 s 停滞，保留原日志并经 HTTP/1.1 重试。10:50 起全机 PLAN-1520 正在编译，按 10 秒复查后再制备。等待期间的定向离线检查仅用合成样本，ELF 7/7（0.046 s）、QMP 10/10（0.033 s），不计来宾成绩。
 
 T-01 · `15a61f7` 及后续日志修复。11:15:50 首次空闲时发现前台已切换，zpm 打开 /dev/kvm 为 EACCES（P/logs/kvm-access01）。权限按现场记录，KVM 仍须逐实例签收。11:16:07 起继续等 PLAN-1520 boot-2，11:31:14 空闲。两段约 1546 s、905 s（含中间工作，P/logs/occupancy）。首轮主机权限检查、次轮日志打开模式失败均留在 inventory-fail01/02。修正后 `prepare.py inventory` 0.930 s，清单 SHA-256 `d0681b388ec6acfaf8c2931be23b719d61ab00b45583c3d43eaff8b913476984`。Aunix 缓存 936/936 签名有效，重试 692.808 s。QEMU 8.2.2 报告 virt、kvm、tcg，原生 GCC 13.3.0、LLD 18.1.3、musl 样本 ELF64 ARM 无动态依赖。V-01 工具项通过，不含来宾加速结论。
+
+T-02 · 11:31:20 起 `prepare.py hello --out "$P/hello"`（32.005 s 墙钟，Cargo 31.833 s，dev），清单 SHA-256 `35837161d68b858a4d3b79abd74227ca6c93d0347163826f61da11e001796817`。唯一 AC ELF 2464 B，入口 0x210248，三段静态可执行文件 `83e2380fad6676a93eb2f49f0b9994f162931d9602787710e498b8c10367e36d`。V-01 实件与四项逐一变异 0.021 s，拒绝 EM_X86_64、入口 0、尾字节翻转、同目录 305 B hello.abc（P/logs/real-elf）。编译器工作树与锁未变。AC-01 生成和检查通过。
 
 review 独立核验 r1 与实施提交，复算正反例并独立重放同一矩阵。merge 在同步后的组合上复核改动和受影响验收、运行应用子模块体检，按复审结果处理报告与归档。任何必验项受阻时保留未完成状态。
 
