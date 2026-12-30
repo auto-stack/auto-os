@@ -267,6 +267,12 @@ def verify(z: dict, files: dict, development=False):
     variant = z["variant"]
     require(variant != "development" or development, "development kernel forbidden")
     paths = series(variant)
+    if development:
+        # An earlier diagnostic may predate later C patches. Even here it
+        # must be a contiguous prefix containing the seven A/B patches.
+        count = len(z["patches"])
+        require(7 <= count <= len(paths) and (variant != "c" or count > 7), "bad patch prefix")
+        paths = paths[:count]
     require(z["patches"] == {p.name: sha(p) for p in paths}, "kernel patch identity")
     esp = Path(z["esp"]["path"])
     dest = esp.parent

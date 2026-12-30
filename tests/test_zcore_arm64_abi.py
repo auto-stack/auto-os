@@ -39,3 +39,64 @@ class Historical(Timed):
     def test_no_basename_fallback(self):
         with self.assertRaises(FileNotFoundError):
             native.inventory_input(ARM / "missing/tools.sha512", native.TOOLS_LOCK)
+
+
+class Capture(Timed):
+    def test_uart_fragments(self):
+        # Do not let coalescing 03 02 hide either an orphan or a nested frame.
+        import itertools
+        for size in range(7):
+            for row in itertools.product((2, 3, 65, 66), repeat=size):
+                raw = bytes(row)
+                payload = [bytearray(), bytearray()]
+                active = 0
+                for b in raw:
+                    if b in (2, 3):
+                        if b != 2+active:
+                            break
+                        active = 1-active
+                    else:
+                        payload[active].append(b)
+                else:
+                    if not active:
+                        self.assertEqual(native.split_uart(raw), tuple(payload))
+                        continue
+                with self.assertRaises(ValueError):
+                    native.split_uart(raw)
+
+    def test_uart_binary(self):
+        body = bytes(i for i in range(256) if i not in (2,3))
+        self.assertEqual(native.split_uart(body+b"\x02"+body+b"\x03\x02\x03"+body),
+                         (body+body,body))
+
+    def test_runtime_fault(self):
+        # The narrow name exception must not exempt real LibOS or panic logs.
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            serial = " ".join(("Current EL: 1", "Detect QEMU device", "loading kernel to memory",
+                               "kernel entry: 0xffff000040080000", native.CMDLINE, "uart_base: 0x9000000",
+                               "gic_base: 0x8000000", "exit boot services", "jump to kernel", "OS153_READY"))
+            for fault in ("panic", "LibOS", "LibOS156probeX", "libOS156xxxxx.so.1x"):
+                (d/"kernel.log").write_text("libos156probe.so.1 "+fault)
+                with self.assertRaisesRegex(ValueError, "kernel fault"):
+                    native.boot_log({"zcore":{}}, d, serial)
+
+
+class AbiOracle(Timed):
+    @classmethod
+    def setUpClass(cls):
+        sys.path.append(str(ARM/"abi"))
+        import events
+        cls.events = events
+
+    def test_interleaved_calls(self):
+        raw = ("[log] OS156_CALL pid=7 thread=9 nr=98 args=[1000, 80, 0, 0, 0, 0]\n"
+               "[log] OS156_CALL pid=7 thread=8 nr=98 args=[1000, 81, 1, 0, 0, 0]\n"
+               "[log] OS156_RET pid=7 thread=8 nr=98 result=Ok(1)\n"
+               "[log] OS156_RET pid=7 thread=9 nr=98 result=Ok(0)\n")
+        self.assertEqual([s for _,_,s,_ in self.events.trace(raw)[7]], ["Ok(1)", "Ok(0)"])
+        for bad in (raw.replace("thread=8","thread=9"), raw.replace("RET pid=7","RET pid=8"),
+                    raw.rsplit("[log]",1)[0]):
+            with self.assertRaises(ValueError):
+                self.events.trace(bad)

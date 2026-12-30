@@ -55,3 +55,9 @@ ac02 用 0.283413747 秒追加制备工具、实际符号和版本闭包、唯�
 | g04 / rg04 | 3.275043 / 26.696832 | 补真正的保护更新、子区域 RELRO、EL0 不可访问的保留页。直接读库、检查辅助向量、拒绝两个错误 exec、加载器缺库退出 127、静态 Auto 五轮。check-g04 在缺库项误认 libos156xxxxx.so.1 为 LibOS，增加与良库同样的精确文件名例外 |
 
 check-g04b 等待约 169 秒后对上述原件复算通过（0.417454134 秒，五轮）。g05 以 c 模式从干净上游索引重放 0001～0008，完整差异与 g04 同为 `3b4698d0fb0276a5720dc79a9a547ac955670245b0b3e026ada85ad3732da26c`。每次构建仍以自己的内核摘要为准。T-04 单项命令为计划的 kernel 制备与 diagnose，g01～04 用 development，g05 用 c，--mode kvm --case 分别为 load、load、load、load,nointerp,wrongarch,nolib,hello 和下一步的 tls。单轮复算在 P/one.py 直接调用 verify156.one，交付接口为 check.py --suite diagnose。休眠、制备及运行时限分别记录在各自 .load、.time 与 process.json。g01 制备前等待约 113 秒。
+
+## T-05 · TLS、pthread、futex
+
+- 0008 上的 rg05/tls（运行命令 6.027677 秒）在 clone3 被杀，状态 65280。t01 只加 clone3 的 ENOSYS 回退。rt01（4.504238 秒）捕获 ARM64 clone 的 x0=0x3d0f00，x3=0xd2e8a0，x4=0xd2e250，未支持标志触发 panic。
+- 参考 K-02 0010 的 TID 与启动顺序，保留 ARM64 参数序，按标志写入并清零。t02 制备 1.279425 秒失败，移动 child_tid 后取地址，改成转移前保存。该轮闸门等待约 152 秒。t03 制备 2.446581 秒，rt03 运行 12.227802 秒。TLS 主线程与两个工作线程的 TP 和四个变量正确。futex 对照在 elf.c:404 退出 124，op=0x89 意外立即返回，0x8a 掩码 2 得 ENOSYS。t03more 两轮（11.934970 秒）中，badtls 检出串值，threads 的 join 虽然返回正确，内核却在 CLEAR 前多次返回 0，且 CLEAR 唤醒数为 0，不能签收。
+- check-t03（0.634761 秒）复算 TLS 原件。t04 进入制备前等待 226.837 秒。rt04 四次 KVM 共 25.174528 秒，队列、掩码 2 不匹配、掩码 1 唤醒及 join 的清零唤醒均到达，但绝对等待的轮询没有未就绪样本。rt04/futex/kernel.log 中时钟采样 3930416304 ns，目标 3935416304 ns，首轮轮询已到 3936025264 ns。检查时不能凭用户态 ETIMEDOUT 签收。保留 5 ms 和 IRQ 要求，降低逐调用打印的重复量，保留原始调用和带线程的结果、实际页表切换以及 A、B 监督器的返回行。

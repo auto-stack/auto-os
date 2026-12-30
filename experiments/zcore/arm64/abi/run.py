@@ -44,12 +44,18 @@ def main():
         kernel.verify(m["zcore"],m["stage"]["files"],development=args.suite=="diagnose")
     out = fresh(args.out)
     write(out/"suite.json",dict(manifest=digest,suite=args.suite,cases=cases,limits=ab.LIMITS))
+    from verify156 import one
+    import profile156
+    seen,last = set(),0
     failed = False
     for label,mode,case in cases:
         d = fresh(out/label)
         try:
             print(label,mode,case,"starting",flush=True)
             boot(m,d,label,mode,case,digest,TOOLS)
+            if args.suite in ("full","aunix"):
+                record = one(m,digest,d,label,mode,case)
+                last = profile156.legacy.distinct(seen,last,record)
             print(label,"returned",time.monotonic()-start,flush=True)
         except Exception:
             failed = True

@@ -107,7 +107,14 @@ def logs(m, mode):
 
 
 def split_uart(raw):
-    """Demultiplex the PL011 capture. Keep the original bytes for offline replay."""
+    """Check every boundary, then coalesce adjacent debug fragments."""
+    framing = raw.translate(None, bytes(range(2)) + bytes(range(4,256)))
+    if framing == b"\x02\x03" * (len(framing)//2):
+        blocks = raw.replace(b"\x03\x02", b"").split(b"\x02")
+        pairs = [block.split(b"\x03",1) for block in blocks[1:]]
+        return (blocks[0] + b"".join(tail for _,tail in pairs),
+                b"".join(chunk for chunk,_ in pairs))
+    # Retain the exact first-error diagnostic for malformed framing.
     serial, kernel = bytearray(), bytearray()
     debug = False
     for byte in raw:

@@ -1,0 +1,525 @@
+diff --git a/kernel-hal/src/bare/arch/aarch64/vm.rs b/kernel-hal/src/bare/arch/aarch64/vm.rs
+index c662c56..b5550f9 100644
+--- a/kernel-hal/src/bare/arch/aarch64/vm.rs
++++ b/kernel-hal/src/bare/arch/aarch64/vm.rs
+@@ -125,7 +125,11 @@ hal_fn_impl! {
+         fn activate_paging(vmtoken: PhysAddr) {
+             let check_if_user = (vmtoken & USER_TABLE_FLAG) != 0;
+             let vmtoken = vmtoken & PHYS_ADDR_MASK;
+-            info!("set {} page_table @ {:#x}", if check_if_user { "user" } else { "kernel" }, vmtoken);
++            // A synchronous PL011 line per syscall skews short user deadlines.
++            // Report actual changes without dropping the TTBR write or TLB flush.
++            if !check_if_user || TTBR0_EL1.get() as usize != vmtoken {
++                info!("set {} page_table @ {:#x}", if check_if_user { "user" } else { "kernel" }, vmtoken);
++            }
+             if check_if_user {
+                 TTBR0_EL1.set(vmtoken as _);
+             } else {
+diff --git a/linux-object/src/thread.rs b/linux-object/src/thread.rs
+index 5c92d39..cd5155e 100644
+--- a/linux-object/src/thread.rs
++++ b/linux-object/src/thread.rs
+@@ -7,6 +7,7 @@ use alloc::sync::Arc;
+ use kernel_hal::context::{UserContext, UserContextField};
+ use kernel_hal::sync::{Mutex, MutexGuard};
+ use kernel_hal::user::{Out, UserInPtr, UserOutPtr, UserPtr};
++use zircon_object::object::KernelObject;
+ use zircon_object::task::{CurrentThread, Process, Thread};
+ use zircon_object::ZxResult;
+ 
+@@ -37,6 +38,7 @@ pub trait CurrentThreadExt {
+ impl ThreadExt for Thread {
+     fn create_linux(proc: &Arc<Process>) -> ZxResult<Arc<Self>> {
+         let linux_thread = Mutex::new(LinuxThread {
++            leader: proc.thread_ids().is_empty(),
+             clear_child_tid: 0.into(),
+             signals: Sigset::default(),
+             signal_mask: Sigset::default(),
+@@ -112,7 +114,8 @@ impl CurrentThreadExt for CurrentThread {
+                         clear_child_tid.write(0).unwrap();
+                         let uaddr = clear_child_tid.as_addr();
+                         let futex = self.proc().linux().get_futex(uaddr);
+-                        futex.wake(1);
++                        let count = futex.wake(1);
++                        info!("OS156_CLEAR pid={} thread={} addr={:#x} wake={}", self.proc().id(), self.id(), uaddr, count);
+                     }
+                 }
+             }
+@@ -141,6 +144,8 @@ pub struct RobustList {
+ 
+ /// Linux specific thread information.
+ pub struct LinuxThread {
++    /// Linux thread-group leader, even after other threads have exited.
++    pub leader: bool,
+     /// Kernel performs futex wake when thread exits.
+     /// Ref: <http://man7.org/linux/man-pages/man2/set_tid_address.2.html>
+     clear_child_tid: UserOutPtr<i32>,
+diff --git a/linux-syscall/src/lib.rs b/linux-syscall/src/lib.rs
+index 6cc91be..408ed92 100644
+--- a/linux-syscall/src/lib.rs
++++ b/linux-syscall/src/lib.rs
+@@ -274,6 +274,13 @@ impl Syscall<'_> {
+         if actor.2 {
+             info!("OS156_RET pid={} thread={} nr={} result={:?}", actor.0, actor.1, num, ret);
+         }
++        // OS156_RET already records each result with its actual actor. Keep
++        // the supervisor's untagged returns for the A/B wait4 cross-check.
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        if !actor.2 {
++            info!("<= {:?}", ret);
++        }
++        #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
+         info!("<= {:?}", ret);
+         match ret {
+             Ok(value) => value as isize,
+@@ -289,6 +296,7 @@ impl Syscall<'_> {
+         match sys_type {
+             // GNU libc disables restartable sequences on ENOSYS.
+             Sys::RSEQ => Err(LxError::ENOSYS),
++            Sys::CLONE3 => Err(LxError::ENOSYS),
+             Sys::CLONE => self.sys_clone(a0, a1, a2.into(), a3, a4.into()),
+             _ => self.unknown_syscall(sys_type),
+         }
+diff --git a/linux-syscall/src/misc.rs b/linux-syscall/src/misc.rs
+index d4557c7..3be6a37 100644
+--- a/linux-syscall/src/misc.rs
++++ b/linux-syscall/src/misc.rs
+@@ -1,5 +1,4 @@
+ use super::*;
+-use bitflags::bitflags;
+ use core::time::Duration;
+ use kernel_hal::timer::timer_now;
+ use linux_object::time::*;
+@@ -72,7 +71,7 @@ impl Syscall<'_> {
+     /// - `val` -  a value whose meaning and purpose depends on op
+     /// - `val2` - provides a timeout for the attempt or acts as val2 when op is REQUEUE
+     /// - `uaddr2` - when op is REQUEUE, points to the target futex
+-    /// - `_val3` - is not used
++    /// - `val3` - nonzero bit mask for WAIT_BITSET and WAKE_BITSET
+     pub async fn sys_futex(
+         &self,
+         uaddr: usize,
+@@ -80,42 +79,99 @@ impl Syscall<'_> {
+         val: u32,
+         val2: usize,
+         uaddr2: usize,
+-        _val3: u32,
++        val3: u32,
+     ) -> SysResult {
+         debug!(
+             "Futex uaddr: {:#x}, op: {:x}, val: {}, val2(timeout_addr): {:x}",
+             uaddr, op, val, val2,
+         );
+-        let op = FutexFlags::from_bits_truncate(op);
+-        if !op.contains(FutexFlags::PRIVATE) {
+-            warn!("process-shared futex is unimplemented");
+-            // return Err(LxError::ENOSYS);
++        // The command is an integer, not a bit set. In particular, truncating 9
++        // to the low three bits would turn a WAIT_BITSET into a WAKE.
++        let cmd = op & !(FutexFlags::PRIVATE | FutexFlags::CLOCK_REALTIME);
++        let realtime = op & FutexFlags::CLOCK_REALTIME != 0;
++        if realtime && cmd != FutexFlags::WAIT_BITSET {
++            return Err(LxError::ENOSYS);
+         }
+-        let op = op - FutexFlags::PRIVATE;
++        let mask = match cmd {
++            FutexFlags::WAIT_BITSET | FutexFlags::WAKE_BITSET if val3 == 0 => {
++                return Err(LxError::EINVAL);
++            }
++            FutexFlags::WAIT_BITSET | FutexFlags::WAKE_BITSET => val3,
++            FutexFlags::WAIT | FutexFlags::WAKE | FutexFlags::REQUEUE => u32::MAX,
++            _ => return Err(LxError::ENOSYS),
++        };
++        let readable = |addr, len| {
++            if cfg!(target_os = "none") {
++                self.zircon_process()
++                    .vmar()
++                    .check_user_range(addr, len, zircon_object::vm::MMUFlags::READ)
++                    .map_err(|_| LxError::EFAULT)?;
++            }
++            Ok::<(), LxError>(())
++        };
++        if uaddr & 3 != 0 {
++            return Err(LxError::EINVAL);
++        }
++        readable(uaddr, 4)?;
++        // glibc joins via non-private WAIT_BITSET on the clear_child_tid word.
++        // Both variants still use process-local keys; no cross-process sharing.
+         let futex = self.linux_process().get_futex(uaddr);
+-        match op {
+-            FutexFlags::WAIT => {
+-                let future = futex.wait(val as _);
+-                let timeout_addr: UserInPtr<TimeSpec> = val2.into();
+-                let res = if let Some(timeout) = timeout_addr.read_if_not_null().unwrap() {
++        match cmd {
++            FutexFlags::WAIT | FutexFlags::WAIT_BITSET => {
++                let deadline = if val2 == 0 {
++                    None
++                } else {
++                    readable(val2, core::mem::size_of::<TimeSpec>())?;
++                    let ptr: UserInPtr<TimeSpec> = val2.into();
++                    let ts = ptr.read()?;
++                    if ts.sec > isize::MAX as usize || ts.nsec >= 1_000_000_000 {
++                        return Err(LxError::EINVAL);
++                    }
++                    let time = Duration::from(ts);
++                    Some(if cmd == FutexFlags::WAIT {
++                        timer_now().saturating_add(time)
++                    } else if realtime && !cfg!(target_os = "none") {
++                        let remaining = time.saturating_sub(kernel_hal::timer::timer_now_realtime());
++                        timer_now().saturating_add(remaining)
++                    } else {
++                        // Bare metal exposes the same counter on both clocks.
++                        time
++                    })
++                };
++                let future = futex.wait_masked(val as i32, mask, self.thread.inner());
++                let res = if let Some(end) = deadline {
+                     self.thread
+-                        .blocking_run(
+-                            future,
+-                            ThreadState::BlockedFutex,
+-                            timer_now() + Duration::from(timeout),
+-                            None,
+-                        )
++                        .blocking_run(future, ThreadState::BlockedFutex, end, None)
+                         .await
+                 } else {
+                     future.await
+                 };
+-                match res {
+-                    Ok(_) => Ok(0),
+-                    Err(e) => Err(e.into()),
++                #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++                {
++                    // OS153_SLEEP records the corresponding IRQ30 samples at
++                    // this exact monotonic deadline, in nanoseconds.
++                    let reason = match res {
++                        Ok(()) => "wake",
++                        Err(zircon_object::ZxError::TIMED_OUT) => "timeout",
++                        Err(zircon_object::ZxError::BAD_STATE) => "mismatch",
++                        Err(_) => "interrupted",
++                    };
++                    info!(
++                        "OS156_FUTEX pid={} thread={} addr={:#x} mask={} reason={} deadline={} now={}",
++                        self.zircon_process().id(), self.thread.id(), uaddr, mask, reason,
++                        deadline.unwrap_or_default().as_nanos(), timer_now().as_nanos()
++                    );
+                 }
++                res.map(|()| 0).map_err(LxError::from)
++            }
++            FutexFlags::WAKE | FutexFlags::WAKE_BITSET => {
++                Ok(futex.wake_masked(val as usize, mask))
+             }
+-            FutexFlags::WAKE => Ok(futex.wake(val as _)),
+             FutexFlags::REQUEUE => {
++                if uaddr == uaddr2 || uaddr2 & 3 != 0 {
++                    return Err(LxError::EINVAL);
++                }
++                readable(uaddr2, 4)?;
+                 let requeue_futex = self.linux_process().get_futex(uaddr2);
+                 let res = futex.requeue(0, val as _, val2, &requeue_futex, None, false);
+                 match res {
+@@ -184,24 +240,16 @@ impl Syscall<'_> {
+     }
+ }
+ 
+-bitflags! {
+-    /// for op argument in futex()
+-    struct FutexFlags: u32 {
+-        /// tests that the value at the futex word pointed
+-        /// to by the address uaddr still contains the expected value val,
+-        /// and if so, then sleeps waiting for a FUTEX_WAKE operation on the futex word.
+-        const WAIT      = 0;
+-        /// wakes at most val of the waiters that are waiting on the futex word at the address uaddr.
+-        const WAKE      = 1;
+-        /// wakes up a maximum of val waiters that are waiting on the futex at uaddr.  If there are more than val waiters, then the remaining waiters are removed from the wait queue of the source futex at uaddr and added to the wait queue of the target futex at uaddr2.  The val2 argument specifies an upper limit on the number of waiters that are requeued to the futex at uaddr2.
+-        const REQUEUE   = 3;
+-        /// (unsupported) is used after an attempt to acquire the lock via an atomic user-mode instruction failed.
+-        const LOCK_PI   = 6;
+-        /// (unsupported) is called when the user-space value at uaddr cannot be changed atomically from a TID (of the owner) to 0.
+-        const UNLOCK_PI = 7;
+-        /// can be employed with all futex operations, tells the kernel that the futex is process-private and not shared with another process
+-        const PRIVATE   = 0x80;
+-    }
++struct FutexFlags;
++
++impl FutexFlags {
++    const WAIT: u32 = 0;
++    const WAKE: u32 = 1;
++    const REQUEUE: u32 = 3;
++    const WAIT_BITSET: u32 = 9;
++    const WAKE_BITSET: u32 = 10;
++    const PRIVATE: u32 = 0x80;
++    const CLOCK_REALTIME: u32 = 0x100;
+ }
+ 
+ const USER_STACK_SIZE: usize = 8 * 1024 * 1024; // 8 MB, the default config of Linux
+diff --git a/linux-syscall/src/task.rs b/linux-syscall/src/task.rs
+index 7d233ad..479bed3 100644
+--- a/linux-syscall/src/task.rs
++++ b/linux-syscall/src/task.rs
+@@ -128,11 +128,8 @@ impl Syscall<'_> {
+             warn!("sys_clone is calling sys_fork instead, ignoring other args");
+             return self.sys_fork();
+         }
+-        if flags != 0x7d_0f00 && flags != 0x5d_0f00 {
+-            // 0x5d0f00: gcc of alpine linux
+-            // 0x7d0f00: pthread_create of alpine linux
+-            // warn!("sys_clone only support musl pthread_create");
+-            panic!("unsupported sys_clone flags: {:#x}", flags);
++        if !matches!(flags, 0x3d_0f00 | 0x7d_0f00 | 0x5d_0f00) || newsp == 0 || newsp % 16 != 0 {
++            return Err(LxError::EINVAL);
+         }
+         let new_thread = Thread::create_linux(self.zircon_process())?;
+         let mut new_ctx = self.thread.context_cloned()?;
+@@ -140,13 +137,20 @@ impl Syscall<'_> {
+         new_ctx.set_field(UserContextField::ThreadPointer, newtls);
+         new_ctx.set_field(UserContextField::ReturnValue, 0);
+         new_thread.with_context(|ctx| *ctx = new_ctx)?;
+-        new_thread.start(self.thread_fn)?;
+-
+         let tid = new_thread.id();
+-        info!("clone: {} -> {}", self.thread.id(), tid);
+-        parent_tid.write(tid as i32)?;
+-        child_tid.write(tid as i32)?;
+-        new_thread.set_tid_address(child_tid);
++        if _flags.contains(CloneFlags::PARENT_SETTID) {
++            parent_tid.write(tid as i32)?;
++        }
++        if _flags.contains(CloneFlags::CHILD_SETTID) {
++            child_tid.write(tid as i32)?;
++        }
++        let clear_addr = child_tid.as_addr();
++        if _flags.contains(CloneFlags::CHILD_CLEARTID) {
++            new_thread.set_tid_address(child_tid);
++        }
++        info!("OS156_CLONE pid={} tid={} sp={:#x} tls={:#x} ptid={:#x} ctid={:#x}",
++              self.zircon_process().id(), tid, newsp, newtls, parent_tid.as_addr(), clear_addr);
++        new_thread.start(self.thread_fn)?;
+         Ok(tid as usize)
+     }
+ 
+@@ -345,7 +349,11 @@ impl Syscall<'_> {
+     /// In a multithreaded process, all threads have the same PID, but each one has a unique TID.
+     pub fn sys_gettid(&self) -> SysResult {
+         info!("gettid:");
+-        let tid = self.thread.id();
++        let tid = if self.thread.lock_linux().leader {
++            self.zircon_process().id()
++        } else {
++            self.thread.id()
++        };
+         Ok(tid as usize)
+     }
+ 
+@@ -431,7 +439,11 @@ impl Syscall<'_> {
+     pub fn sys_set_tid_address(&self, tidptr: UserOutPtr<i32>) -> SysResult {
+         info!("set_tid_address: {:?}", tidptr);
+         self.thread.set_tid_address(tidptr);
+-        let tid = self.thread.id();
++        let tid = if self.thread.lock_linux().leader {
++            self.zircon_process().id()
++        } else {
++            self.thread.id()
++        };
+         Ok(tid as usize)
+     }
+ 
+diff --git a/linux-syscall/src/time.rs b/linux-syscall/src/time.rs
+index 71cf469..4109ffa 100644
+--- a/linux-syscall/src/time.rs
++++ b/linux-syscall/src/time.rs
+@@ -21,7 +21,7 @@ impl Syscall<'_> {
+         let ts = TimeSpec::now();
+         buf.write(ts)?;
+ 
+-        info!("TimeSpec: {:?}", ts);
++        debug!("TimeSpec: {:?}", ts);
+ 
+         Ok(0)
+     }
+diff --git a/zircon-object/src/signal/futex.rs b/zircon-object/src/signal/futex.rs
+index 2940376..cdfeb03 100644
+--- a/zircon-object/src/signal/futex.rs
++++ b/zircon-object/src/signal/futex.rs
+@@ -69,16 +69,42 @@ impl Futex {
+     ///
+     /// The owner of the futex is set to nothing, regardless of the wake count.
+     pub fn wake(&self, wake_count: usize) -> usize {
++        self.wake_masked(wake_count, u32::MAX)
++    }
++
++    /// Wake at most `wake_count` waiters whose bit sets intersect `mask`.
++    pub fn wake_masked(&self, wake_count: usize, mask: u32) -> usize {
+         let mut inner = self.inner.lock();
+         inner.set_owner(None);
+-        for i in 0..wake_count {
+-            if let Some(waiter) = inner.waiter_queue.pop_front() {
+-                waiter.wake();
+-            } else {
+-                return i;
++        let mut count = 0;
++        let mut pos = 0;
++        while count < wake_count && pos < inner.waiter_queue.len() {
++            if inner.waiter_queue[pos].mask & mask == 0 {
++                pos += 1;
++                continue;
++            }
++            let waiter = inner.waiter_queue.remove(pos).unwrap();
++            #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++            if let Some(thread) = &waiter.thread {
++                info!(
++                    "OS156_WAKE pid={} thread={} addr={:#x} mask={}",
++                    thread.proc().id(), thread.id(), self.value as *const AtomicI32 as usize, mask
++                );
+             }
++            waiter.wake();
++            count += 1;
+         }
+-        wake_count
++        count
++    }
++
++    /// Use a Linux bit set to select eligible wakeups for the calling thread.
++    pub fn wait_masked(
++        self: &Arc<Self>,
++        current_value: i32,
++        mask: u32,
++        thread: Arc<Thread>,
++    ) -> impl Future<Output = ZxResult> {
++        self.wait_inner(current_value, Some(thread), None, mask)
+     }
+ 
+     // ------ Advanced APIs on Zircon ------
+@@ -116,6 +142,16 @@ impl Futex {
+         current_value: i32,
+         thread: Option<Arc<Thread>>,
+         new_owner: Option<Arc<Thread>>,
++    ) -> impl Future<Output = ZxResult> {
++        self.wait_inner(current_value, thread, new_owner, u32::MAX)
++    }
++
++    fn wait_inner(
++        self: &Arc<Self>,
++        current_value: i32,
++        thread: Option<Arc<Thread>>,
++        new_owner: Option<Arc<Thread>>,
++        mask: u32,
+     ) -> impl Future<Output = ZxResult> {
+         #[must_use = "wait does nothing unless polled/`await`-ed"]
+         struct FutexFuture {
+@@ -127,50 +163,53 @@ impl Futex {
+             type Output = ZxResult;
+ 
+             fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+-                let mut inner = self.waiter.inner.lock();
+-                // check wakeup
+-                if inner.woken {
+-                    // set new owner on success
+-                    inner.futex.inner.lock().set_owner(self.new_owner.clone());
+-                    return Poll::Ready(Ok(()));
+-                }
+-                // first time?
+-                if inner.waker.is_none() {
+-                    // check value
+-                    let value = inner.futex.value.load(Ordering::SeqCst);
+-                    if value != self.current_value {
+-                        return Poll::Ready(Err(ZxError::BAD_STATE));
++                self.waiter.with_queue(|queue, inner| {
++                    if inner.woken {
++                        queue.set_owner(self.new_owner.clone());
++                        return Poll::Ready(Ok(()));
+                     }
+-                    // check new owner
+-                    let mut futex = inner.futex.inner.lock();
+-                    if !futex.is_valid_new_owner(&self.new_owner) {
+-                        return Poll::Ready(Err(ZxError::INVALID_ARGS));
++                    if inner.waker.is_none() {
++                        // Serialize compare-and-enqueue with wake on this key.
++                        let value = inner.futex.value.load(Ordering::SeqCst);
++                        if value != self.current_value {
++                            return Poll::Ready(Err(ZxError::BAD_STATE));
++                        }
++                        if !queue.is_valid_new_owner(&self.new_owner) {
++                            return Poll::Ready(Err(ZxError::INVALID_ARGS));
++                        }
++                        queue.waiter_queue.push_back(self.waiter.clone());
++                        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++                        if let Some(thread) = &self.waiter.thread {
++                            info!(
++                                "OS156_QUEUE pid={} thread={} addr={:#x} mask={} value={}",
++                                thread.proc().id(), thread.id(),
++                                inner.futex.value as *const AtomicI32 as usize,
++                                self.waiter.mask, value as u32
++                            );
++                        }
+                     }
+-                    futex.waiter_queue.push_back(self.waiter.clone());
+-                    drop(futex);
+-                    inner.waker.replace(cx.waker().clone());
+-                }
+-                Poll::Pending
++                    inner.waker = Some(cx.waker().clone());
++                    Poll::Pending
++                })
+             }
+         }
+-        // The FutexFuture will be dropped when the thread is no longer waiting
+-        // if we wake without be woken, remove myself from the waiter_queue
++        // Timed-out and cancelled waits cannot consume a later wake.
+         impl Drop for FutexFuture {
+             fn drop(&mut self) {
+-                let inner = self.waiter.inner.lock();
+-                if !inner.woken {
+-                    let futex = inner.futex.clone();
+-                    let queue = &mut futex.inner.lock().waiter_queue;
+-                    if let Some(pos) = queue.iter().position(|x| Arc::ptr_eq(x, &self.waiter)) {
+-                        // Nobody cares about the order of queue, so just remove faster
+-                        queue.swap_remove_back(pos);
++                self.waiter.with_queue(|queue, inner| {
++                    if !inner.woken && inner.waker.is_some() {
++                        let q = &mut queue.waiter_queue;
++                        if let Some(pos) = q.iter().position(|x| Arc::ptr_eq(x, &self.waiter)) {
++                            q.remove(pos);
++                        }
+                     }
+-                }
++                });
+             }
+         }
+         FutexFuture {
+             waiter: Arc::new(Waiter {
+                 thread,
++                mask,
+                 inner: Mutex::new(WaiterInner {
+                     waker: None,
+                     woken: false,
+@@ -277,6 +316,7 @@ impl FutexInner {
+ struct Waiter {
+     /// The thread waiting on the futex.
+     thread: Option<Arc<Thread>>,
++    mask: u32,
+     inner: Mutex<WaiterInner>,
+ }
+ 
+@@ -288,6 +328,19 @@ struct WaiterInner {
+ }
+ 
+ impl Waiter {
++    // Wake and requeue already take the queue lock before the waiter lock.
++    // A requeue can change the key between the snapshot and taking both locks.
++    fn with_queue<R>(&self, action: impl FnOnce(&mut FutexInner, &mut WaiterInner) -> R) -> R {
++        loop {
++            let futex = self.inner.lock().futex.clone();
++            let mut queue = futex.inner.lock();
++            let mut inner = self.inner.lock();
++            if Arc::ptr_eq(&futex, &inner.futex) {
++                return action(&mut queue, &mut inner);
++            }
++        }
++    }
++
+     /// Wake up the waiting thread.
+     fn wake(&self) {
+         let mut inner = self.inner.lock();

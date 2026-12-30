@@ -108,3 +108,80 @@ def check(m,log,found):
                 all(s=="Ok(0)" for _,s in selected(own,226)) and
                 len(selected(own,226))>=6 and "mprotect: unimplemented" not in part,
                 "GNU fallback or protection")
+        if name in ("tls","badtls","threads","futex"):
+            threads(part,r,own)
+
+
+def threads(part,r,own):
+    name,pid,details = r["case"],r["child"],r["details"]
+    expected = details["tids"][-2:]
+    clones = re.findall(rf"\] OS156_CLONE pid={pid} tid=(\d+) sp=(0x\w+) tls=(0x\w+) "
+                        r"ptid=(0x\w+) ctid=(0x\w+)$",part,re.M)
+    registered = [[int(n,0) for n in fields] for fields in clones]
+    require([c[0] for c in registered]==expected, "registered TIDs")
+    requests = selected(own,220)
+    if name=="threads":
+        args,result = requests.pop(0)
+        require(args[0]==0x10100 and args[1] and result=="Err(EINVAL)", "invalid clone")
+    require(len(requests)==2 and [s for a,s in selected(own,435)]==["Err(ENOSYS)"],
+            "pthread fallback")
+    clears = re.findall(rf"\] OS156_CLEAR pid={pid} thread=(\d+) addr=(0x\w+) wake=(\d+)$",part,re.M)
+    require(len(clears)==2,"missing thread exit")
+    for (args,result),(tid,sp,tls,pt,ct) in zip(requests,registered):
+        require(args[:5]==[0x3d0f00,sp,pt,tls,ct] and pt==ct and min(pt,tls,sp)>0
+                and result==f"Ok({tid})","clone arguments")
+        require(any(int(t)==tid and int(a,16)==ct and int(n)<=1 for t,a,n in clears),"TID clear")
+        require(any(c==93 and a[0]==0 and tid==t for c,a,s,t in own),"worker exit")
+    if name in ("tls","badtls"):
+        tp = [int(a) for a in re.findall(rb"^before (\d+) ",r["stdout"],re.M)]
+        require(tp[1:]==[c[2] for c in registered],"TLS vs clone")
+    require(len(selected(own,96))==1 and selected(own,96)[0][1]==f"Ok({pid})","leader clear TID")
+    if name=="threads":
+        tid,_,_,_,ct = registered[0]
+        waits = [(args,res) for args,res in selected(own,98)
+                 if args[0]==ct and args[1]&127==9 and args[2]==tid]
+        require(len(waits)==1 and waits[0][1]=="Ok(0)","join blocking")
+        legacy.ordered(part, f"nr=98 args=[{ct:x}, 109, {tid:x}, ",
+                       f"OS156_CLEAR pid={pid} thread={tid} addr={ct:#x} wake=1",
+                       "nr=98 result=Ok(0)", f"OS156_CLEAR pid={pid} thread={expected[1]} ")
+    if name=="futex":
+        addr = details["address"]
+        ops = [(a[1],a[2],a[5]&0xffffffff,s) for a,s in selected(own,98) if a[0]==addr]
+        require(ops.count((128,29,1,"Ok(0)"))==1 and ops.count((137,29,1,"Ok(0)"))==1,
+                "real waits")
+        require(ops.count((129,1,1,"Ok(1)"))==1 and
+                [item for item in ops if item[0]==138]==
+                [(138,1,2,"Ok(0)"),(138,1,1,"Ok(1)"),(138,1,1,"Ok(0)"),(138,1,0,"Err(EINVAL)")],
+                "wake counts and masks")
+        require(ops[-7:]==[(128,30,0,"Err(EAGAIN)"),(137,29,0,"Err(EINVAL)"),
+                           (138,1,0,"Err(EINVAL)"),(128,29,1,"Err(ETIMEDOUT)"),
+                           (129,1,0,"Ok(0)"),(137,29,1,"Err(ETIMEDOUT)"),(129,1,0,"Ok(0)")],
+                "timeout syscall results")
+        deadlines = re.findall(rf"OS156_FUTEX pid={pid} thread=\d+ addr={addr:#x} mask=(\d+) "
+                               r"reason=timeout deadline=(\d+) now=(\d+)",part)
+        require(len(deadlines)==2,"missing timeout")
+        users = re.findall(rb"^timeout (\d+) (\d+) (\d+) (\d+) (\d+) ",r["stdout"],re.M)
+        for (mask,deadline,now),user in zip(deadlines,users):
+            op,start,arg,want,end = map(int,user)
+            require((int(mask)==(1 if op else 0xffffffff)) and
+                    (int(deadline)==want if op else int(deadline)>=want) and
+                    start<int(deadline)<=int(now)<=end,"deadline vs clock")
+            samples = re.findall(r"OS153_SLEEP ready=(true|false) now=(\d+) deadline="+deadline+
+                                 r" irq30=(\d+)",part)
+            require(len(samples)>=2 and samples[0][0]=="false" and samples[-1][0]=="true" and
+                    int(samples[0][1])<int(deadline)<=int(samples[-1][1]) and
+                    int(samples[-1][2])>int(samples[0][2]),"timeout without timer interrupt")
+        for tid,mask in zip(expected,(0xffffffff,1)):
+            queue = f"OS156_QUEUE pid={pid} thread={tid} addr={addr:#x} mask={mask} value=29"
+            wake = f"OS156_WAKE pid={pid} thread={tid} addr={addr:#x} mask={mask}"
+            finish = f"OS156_FUTEX pid={pid} thread={tid} addr={addr:#x} mask={mask} reason=wake"
+            middle = [f"nr=98 args=[{addr:x}, 8a, 1, 0, 0, 2]", "nr=98 result=Ok(0)",
+                      f"nr=98 args=[{addr:x}, 8a, 1, 0, 0, 1]"] if mask==1 else []
+            require(part.count(queue)==part.count(wake)==part.count(finish)==1,"waiter identity")
+            legacy.ordered(part,queue,*middle,wake,finish)
+    elif name=="threads":
+        first = registered[0]
+        leader = next(t for n,a,s,t in own if n==96)
+        identity = f"pid={pid} thread={leader} addr={first[4]:#x} mask=4294967295"
+        legacy.ordered(part, f"OS156_QUEUE {identity} value={first[0]}",
+                       f"OS156_WAKE {identity}", f"OS156_FUTEX {identity} reason=wake")
