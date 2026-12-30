@@ -1,6 +1,6 @@
 # AutoOS 低功耗设备与内核路线
 
-**目标设计 r8 · 2026-12-29**。x86_64 已依次验证 [StarryOS](../roadmaps/autoos-kernel-ports.md#k-01) 和 [zCore](../roadmaps/autoos-kernel-ports.md#k-02) 的应用用例。ARM64 已在 [Spark 上验证 zCore 独立启动与静态原生程序](#spark-arm64)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
+**目标设计 r9 · 2026-12-30**。x86_64 已依次验证 [StarryOS](../roadmaps/autoos-kernel-ports.md#k-01) 和 [zCore](../roadmaps/autoos-kernel-ports.md#k-02) 的应用用例。ARM64 已在 [Spark 上验证 zCore 独立启动与静态原生程序](#spark-arm64)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
 
 AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的设备。首个市场切入点是厂商控制应用的专用触控平板、便携终端和控制屏。这些设备需要触控、多应用或进程隔离、本地存储、联网和可靠更新，适合用同一业务流程直接对比出厂 Android。手表和眼镜沿用 AutoUI 的应用与交互模型，按各自硬件和负载决定运行哪些系统服务。
 
@@ -46,13 +46,33 @@ AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的�
 | 生成与对照 | 同一份 `linux_hello.at` 用直接 AC 路径生成一次静态 AArch64 ELF。Aunix 与 zCore 从各自核验过的只读载荷执行同一制品 | 两个来宾执行前均校验相同 SHA-256。监督进程分别记录子进程、标准输出、标准错误和退出原因 |
 | 独立启动 | zCore 使用 Linux 兼容模式、UEFI、单 vCPU 和内嵌 SFS，先保留上游原版。固件、启动器、配置、内核与实际根盘一起锁定 | 早期日志、定时中断与唤醒、首个用户进程、根盘标记逐项可见。宿主 Linux 和 LibOS 的记录只用于诊断 |
 | 中断与加速 | 先以 TCG、Cortex-A72、GICv2 建立参照，再用相同启动制品切到 KVM、host CPU 和 QEMU 用户态 GICv2 | 从目标 QEMU 实例核对加速状态，并在来宾中验证中断和进程执行。TCG 单列功能结果，KVM 承担正式验收 |
-| 扩展到窗口 | 原生程序通过后再验证 ARM64 动态加载、线程、Unix 域套接字、共享映射、显示和输入 | 先在独立窗验证真实交互，再在 RQ 窗验证通信、宿主启动与回收。安装包和运行库按 ARM64 重新锁定 |
+| [Linux 兼容接口](#spark-linux-abi) | 同一套 GNU 动态程序先在 Aunix 上建立预期，再在 zCore 上复验 | 验证装载与线程隔离，跟踪进程、连接、文件与映射从创建到释放的全过程 |
+| 扩展到窗口 | C 通过后再按 ARM64 锁定实际应用包、显示、输入和运行库 | D 验独立窗的真实交互，E 验 RQ 窗的通信、宿主启动与回收 |
 
 [接收探针](../guides/spark-zcore-arm64-handoff.md#spark-receipt)确认了 GIC-400 的地址布局。[PLAN-153 实测](../reports/plan-153.md)在 Aunix KVM、独立 zCore TCG 及连续三次 zCore KVM 冷启动中直接执行同一份静态 Auto ELF，输出和退出状态一致。错盘、错误双流、非零退出和异常终止均被拒绝。zCore 使用单核、用户态 GICv2 和相同的 UEFI 启动制品，跳过固件菜单等待，内核经 PL011 输出。适配覆盖两处栈对齐、固定地址映射、终止语义和启动取证。
 
 用户态 GICv2 路径下，调度器 WFI 曾在定时中断拉高后仍停住。测试内核暂以开中断轮询维持空闲调度，已观察到阻塞任务随 IRQ 30 到期唤醒。该结果不覆盖低功耗空闲或实体板。后续按[验证债务](../plans/DEBTS.md#zcore-arm64-153)定位 WFI 和中断投递，单独评估是否需要 GICv3。
 
 ARM64 的 StarryOS 分支沿用同一份 Linux 对照方法，单独重放 K-01。zCore 的首期不依赖 StarryOS 会话或 K-04 系统集成。两条线的虚拟机结果都只覆盖实测的内核和应用组合。实板另验驱动、恢复和能耗。分期和当前状态见 [K-05](../roadmaps/autoos-kernel-ports.md#k-05)。
+
+<a id="spark-linux-abi"></a>
+
+#### K-05 C · 两个内核执行同一套 GNU 动态程序
+
+**设计提案，尚未执行。** [PLAN-156 r1](../plans/156-spark-zcore-arm64-linux-abi.md) 先把窗口启动依赖拆成能单独复现的 Linux 接口，再用同一组进程把它们串起来。保留 A、B 的静态 Auto 程序作回归。C 的新增载荷是带私有共享库的 AArch64 GNU PIE 和测试助手。它们可以验证用户态 ABI，不能据此宣布 AutoUI、Wayland 或完整 GNU 用户空间已经可用。
+
+**保留 Aunix 的加载路径。** [PLAN-111](../reports/plan-111.md) 在 Aunix 目标编译时使用固定 Nix 解释器和运行库搜索路径。PLAN-153 基盘中仍有同版 glibc。C 拟让两端直接执行同一 ELF，保留绝对 `PT_INTERP`，按各对象的 `DT_RUNPATH` 查找直接依赖。Aunix 读取原基盘与只读载荷盘，zCore 从内嵌 SFS 的相同绝对路径读取同字节文件。比较进程实际映射和函数结果，禁止借宿主库、手工启动解释器或靠环境变量补库。[加载器搜索规则](https://man7.org/linux/man-pages/man8/ld.so.8.html)
+
+| 边界 | 拟采用的语义 | 能区分错误实现的观察 |
+|---|---|---|
+| 内核与 GNU 加载器 | 内核分别映射主程序和解释器，按主程序构造初始栈，先进入解释器。由 GNU 加载器完成动态重定位、装库和 TLS 初始化 | 缺解释器时调用者能在旧进程映像中继续运行。缺私有库时解释器已经执行，但进不了主程序。[Linux ELF 装载](https://github.com/torvalds/linux/blob/v6.12/fs/binfmt_elf.c) |
+| 线程与等待 | 每个线程有自己的线程指针和 TLS。退出线程清除 TID 并唤醒等待者。进程退出由直接父进程或指定的后代回收者收取 | 两个并存的线程阻塞再恢复仍读到各自的值。唤醒数、超时、等待状态和第二次回收能互相核对。[glibc 的 join 路径](https://codebrowser.dev/glibc/glibc/nptl/pthread_join_common.c.html) |
+| 本地通信 | 非零身份的进程经路径型 Unix 流套接字相连。内核提供连接时的对端凭据。用户态比对身份后才交付数据 | 双方读到真实对端，错误身份在传数据前被拒。传 fd 后，发送者关闭原描述符，接收者仍能操作已去名的文件。[Unix 套接字](https://man7.org/linux/man-pages/man7/unix.7.html) |
+| 文件、映射和锁 | 描述符表项保存关闭标记，打开文件描述保存偏移及锁归属，共享映射按文件对象和页偏移关联。三者分别管理寿命 | 关 fd 后映射仍互见，私有写入不外泄。复制 fd 后关一份仍持锁，独立打开者直到解锁或最后引用释放才能接管。[映射](https://man7.org/linux/man-pages/man2/mmap.2.html) · [文件锁](https://man7.org/linux/man-pages/man2/flock.2.html) |
+
+**与应用的接点。** [Linux 启动规范](../specs/release/linux-app-launch.md)保留 RQ 会话入口。AutoUI 的 [transport.rs](https://github.com/auto-stack/auto-ui/blob/8909a68b721e85bf21a348e9486b166a57be5c3b/crates/auto-ui-runtime/src/ui/desktop_protocol/transport.rs) 在连接和接受两侧核对 UID，以非阻塞独占锁争用单实例。[shm.rs](https://github.com/auto-stack/auto-ui/blob/8909a68b721e85bf21a348e9486b166a57be5c3b/crates/auto-ui-runtime/src/ui/desktop_protocol/shm.rs) 按名称打开普通文件，先查长度，再映射共享段。C 分开验收这条路径和 `SCM_RIGHTS` 传递路径，再验证所收 fd 能直接映射。单独通过传 fd 不能说明按名重开可用。真实安装、窗口、事件循环及宿主就绪时限留给 D、E。
+
+zCore 的起点是 [A、B 七份补丁](../../experiments/zcore/arm64/patches/README.md)。按 Aunix 对照与 ARM64 首错逐项加补丁，保留改动前的复现和修复后的反例。[K-02](../reports/plan-142.md) 的 x86_64 寄存器、图形驱动和调度优化不随通用逻辑移植。单核、用户态 GICv2 与测试调度器的空闲轮询限制继续有效。
 
 ## 2. 低功耗 Linux 设备发行
 
