@@ -54,8 +54,8 @@ run_stage 2 "AutoOS v1 + LVGL unified 2-task regression" \
         /usr/bin/python3 -B "'"$root"'/scripts/verify_unified.py" "'"$out"'/unified"
     '
 
-# Stage 3: AutoOS v2 Microkernel + 4-task Chinese Tab5 OS + 10k-event stress + S3/P4/C6 audit
-run_stage 3 "AutoOS v2 Microkernel + 4-task Tab5 OS + 10k-event zero-leak stress" \
+# Stage 3: AutoOS v2 Microkernel + 5-task Chinese Tab5 OS (incl. C6 Wi-Fi) + 10k-event stress + S3/P4/C6 audit
+run_stage 3 "AutoOS v2 Microkernel + 5-task Tab5 OS (C6 Wi-Fi) + 10k-event zero-leak stress" \
     bash "$root/scripts/prepare_kernel_v2.sh" "$out/kernel-v2"
 
 # Stage 4: AutoOS v2 4-task bare-metal RV32 (-nostdlib P4/C6/C3) + QEMU esp32c3 live proof

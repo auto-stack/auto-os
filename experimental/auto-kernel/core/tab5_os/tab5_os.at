@@ -40,7 +40,17 @@ widget App {
         // 触控笔记
         NoteChanged(str),
         NotePreset(int),
-        NoteClear
+        NoteClear,
+        // ESP32-C6 Wi-Fi 无线协处理器管理
+        OpenWifiSettings,
+        SetSettingsTab(int),
+        ToggleWifiAnt,
+        WifiScan,
+        WifiPick(int),
+        WifiSsidChanged(str),
+        WifiPassChanged(str),
+        WifiConnect,
+        WifiDisconnect
     }
 
     model {
@@ -131,6 +141,22 @@ widget App {
         // App 6: 触控笔记 (聚焦自动弹出 LVGL 虚拟键盘)
         var note_text str = "AutoOS Tab5 笔记: ESP32-P4 + LVGL v9 中文与软键盘就绪!"
         var note_chars int = 56
+
+        // App 7-WiFi: ESP32-C6 无线协处理器与 Wi-Fi 管理 (由 Task 5 通过 SDIO2 驱动)
+        var settings_tab int = 0
+        var wifi_ext_ant bool = false
+        var wifi_state int = 0
+        var wifi_rssi int = -62
+        var wifi_link_status str = "已关闭"
+        var wifi_ip str = "未分配"
+        var wifi_target_ssid str = "AutoOS-Lab-5G"
+        var wifi_password str = ""
+        var wifi_status_msg str = "点击扫描或输入 SSID，聚焦输入框自动弹出软键盘"
+        var wifi_scan_req int = 0
+        var wifi_conn_req int = 0
+        var wifi_disc_req int = 0
+        var wifi_ssids = ["AutoOS-Lab-5G", "M5Stack-Tab5-AP", "Office-WiFi6", "Guest-2.4G"]
+        var wifi_rssis = [-46, -54, -67, -78]
     }
 
     design {
@@ -152,6 +178,7 @@ widget App {
         cur_wind => .city_wind[.city_idx]
         cur_cond => .city_cond[.city_idx]
         mines_left => 5 - .mine_flags
+        wifi_ant_label => if .wifi_ext_ant { "外置 MMCX" } else { "板载 3D" }
     }
 
     timer {
@@ -182,6 +209,10 @@ widget App {
                     }
                     row {
                         style: "items-center gap-4"
+                        text f"Wi-Fi: ${.wifi_link_status}" {
+                            id: "lbl_wifi_top"
+                            style: "text-sm text-primary"
+                        }
                         text f"${.clk_h_pad}${.clock_hh}:${.clk_m_pad}${.clock_mm}:${.clk_s_pad}${.clock_ss}" {
                             id: "lbl_clock"
                             style: "text-base font-bold text-foreground"
@@ -266,6 +297,11 @@ widget App {
                                     id: "btn_wifi"
                                     style: nav_btn
                                     onclick: .ToggleWifi
+                                }
+                                button "Wi-Fi 设置" {
+                                    id: "btn_wifi_cfg"
+                                    style: nav_btn
+                                    onclick: .OpenWifiSettings
                                 }
                             }
                         }
@@ -353,6 +389,15 @@ widget App {
         }
         .ToggleWifi -> {
             .wifi_on = !.wifi_on
+            if .wifi_on {
+                .wifi_link_status = "SDIO2 唤醒中"
+                .wifi_status_msg = "正在为 ESP32-C6 上电并握手 SDIO2..."
+            } else {
+                .wifi_state = 0
+                .wifi_ip = "未分配"
+                .wifi_link_status = "已关闭"
+                .wifi_status_msg = "ESP32-C6 无线协处理器已断电节能"
+            }
         }
         .SleepScreen -> {
             .ctrl_open = false
@@ -508,6 +553,49 @@ widget App {
         .NoteClear -> {
             .note_text = ""
             .note_chars = 0
+        }
+        .OpenWifiSettings -> {
+            .active_app = 7
+            .settings_tab = 1
+            .ctrl_open = false
+        }
+        .SetSettingsTab(t) -> {
+            .settings_tab = t
+        }
+        .ToggleWifiAnt -> {
+            .wifi_ext_ant = !.wifi_ext_ant
+        }
+        .WifiScan -> {
+            .wifi_on = true
+            .wifi_state = 1
+            .wifi_link_status = "扫描中"
+            .wifi_status_msg = "Task 5 正在通过 ESP32-C6 扫描 2.4G/Wi-Fi6 信道..."
+            .wifi_scan_req += 1
+        }
+        .WifiPick(idx) -> {
+            .wifi_target_ssid = .wifi_ssids[idx]
+            .wifi_rssi = .wifi_rssis[idx]
+            .wifi_status_msg = "已选择目标热点，请输入密码后点击连接"
+        }
+        .WifiSsidChanged(s) -> {
+            .wifi_target_ssid = s
+        }
+        .WifiPassChanged(s) -> {
+            .wifi_password = s
+        }
+        .WifiConnect -> {
+            .wifi_on = true
+            .wifi_state = 2
+            .wifi_link_status = "连接中"
+            .wifi_status_msg = "正在通过 ESP32-C6 SDIO2 建立 WPA2/WPA3 连接..."
+            .wifi_conn_req += 1
+        }
+        .WifiDisconnect -> {
+            .wifi_state = 0
+            .wifi_ip = "未分配"
+            .wifi_link_status = "已断开"
+            .wifi_status_msg = "已主动断开当前 Wi-Fi 连接"
+            .wifi_disc_req += 1
         }
     }
 }

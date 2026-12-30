@@ -183,6 +183,20 @@ void tab5_bsp_set_wifi_power(bool on)
     (void)i2c_write_u8(g_bsp.ioe2_dev, PI4IO_REG_OUT_SET, g_bsp.ioe2_out);
 }
 
+void tab5_bsp_set_wifi_antenna(bool external)
+{
+    if (!g_bsp.ioe1_dev) {
+        return;
+    }
+    if (external) {
+        g_bsp.ioe1_out |= TAB5_E1_WIFI_ANT_BIT;
+    } else {
+        g_bsp.ioe1_out &= (uint8_t)(~TAB5_E1_WIFI_ANT_BIT);
+    }
+    (void)i2c_write_u8(g_bsp.ioe1_dev, PI4IO_REG_OUT_SET, g_bsp.ioe1_out);
+    ESP_LOGI(TAG, "ESP32-C6 Wi-Fi antenna -> %s", external ? "External MMCX" : "Internal 3D");
+}
+
 void tab5_bsp_set_auto_rotate(bool enable)
 {
     g_bsp.auto_rotate = enable;
@@ -829,20 +843,28 @@ void tab5_nvs_load_settings(tab5_settings_t *settings)
     settings->dark_mode = true;
     settings->solarized = false;
     settings->auto_rotate = true;
+    settings->wifi_on = false;
+    settings->wifi_ext_ant = false;
     settings->active_app = 0;
     settings->backlight_pct = 85;
     settings->volume_pct = 65;
+    strncpy(settings->wifi_ssid, "AutoOS-Lab-5G", sizeof(settings->wifi_ssid) - 1u);
+    settings->wifi_ssid[sizeof(settings->wifi_ssid) - 1u] = '\0';
 
     nvs_handle_t h;
     if (nvs_open("autoos_tab5", NVS_READONLY, &h) == ESP_OK) {
         uint8_t u = 0;
         int32_t app = 0;
+        size_t slen = sizeof(settings->wifi_ssid);
         if (nvs_get_u8(h, "dark_mode", &u) == ESP_OK) settings->dark_mode = (u != 0u);
         if (nvs_get_u8(h, "solarized", &u) == ESP_OK) settings->solarized = (u != 0u);
         if (nvs_get_u8(h, "auto_rot", &u) == ESP_OK) settings->auto_rotate = (u != 0u);
+        if (nvs_get_u8(h, "wifi_on", &u) == ESP_OK) settings->wifi_on = (u != 0u);
+        if (nvs_get_u8(h, "wifi_ant", &u) == ESP_OK) settings->wifi_ext_ant = (u != 0u);
         if (nvs_get_i32(h, "active_app", &app) == ESP_OK && app >= 0 && app <= 8) settings->active_app = app;
         if (nvs_get_u8(h, "backlight", &u) == ESP_OK && u >= 10 && u <= 100) settings->backlight_pct = u;
         if (nvs_get_u8(h, "volume", &u) == ESP_OK && u <= 100) settings->volume_pct = u;
+        (void)nvs_get_str(h, "wifi_ssid", settings->wifi_ssid, &slen);
         nvs_close(h);
     }
 }
@@ -854,9 +876,12 @@ void tab5_nvs_save_settings(const tab5_settings_t *settings)
         (void)nvs_set_u8(h, "dark_mode", settings->dark_mode ? 1u : 0u);
         (void)nvs_set_u8(h, "solarized", settings->solarized ? 1u : 0u);
         (void)nvs_set_u8(h, "auto_rot", settings->auto_rotate ? 1u : 0u);
+        (void)nvs_set_u8(h, "wifi_on", settings->wifi_on ? 1u : 0u);
+        (void)nvs_set_u8(h, "wifi_ant", settings->wifi_ext_ant ? 1u : 0u);
         (void)nvs_set_i32(h, "active_app", settings->active_app);
         (void)nvs_set_u8(h, "backlight", settings->backlight_pct);
         (void)nvs_set_u8(h, "volume", settings->volume_pct);
+        (void)nvs_set_str(h, "wifi_ssid", settings->wifi_ssid);
         (void)nvs_commit(h);
         nvs_close(h);
     }

@@ -88,9 +88,12 @@ typedef struct {
     bool dark_mode;
     bool solarized;
     bool auto_rotate;
+    bool wifi_on;
+    bool wifi_ext_ant;
     int32_t active_app;
     uint8_t backlight_pct;
     uint8_t volume_pct;
+    char wifi_ssid[33];
 } tab5_settings_t;
 
 typedef struct {
@@ -138,6 +141,9 @@ void tab5_bsp_set_volume(uint8_t percent);
 
 /* Enable/disable ESP32-C6 wireless companion power rail via PI4IOE2.P0. */
 void tab5_bsp_set_wifi_power(bool on);
+
+/* Switch ESP32-C6 Wi-Fi antenna between internal 3D (false) and external MMCX (true) via PI4IOE1.P0. */
+void tab5_bsp_set_wifi_antenna(bool external);
 
 /* Enable/disable BMI270 180-degree landscape auto-rotation via hardware PPA. */
 void tab5_bsp_set_auto_rotate(bool enable);

@@ -56,20 +56,20 @@ python3 -B scripts/verify_rv32.py "$OUT_RV" r02 --icount-shift 4
   ```
 - **路线 3 & 方向 3 + 方向 C：AutoOS v2 实用级微内核（[core/kernel_v2.at](../core/kernel_v2.at)）+ 4 任务 Tab5 多任务统一运行时（[rtos_ui_bridge_v2.c](unified/rtos_ui_bridge_v2.c)）+ RV32 4 任务裸机抢占 QEMU 实证（[v2_baremetal.c](port/riscv32/v2_baremetal.c)）**：
   - 保留 Phase-1 2 任务诊断内核（[core/kernel.at](../core/kernel.at)）及全部 RV32/S3 QEMU 回归不变，新增纯 Auto 编写的 **AutoOS v2 微内核**（`a2c` 同一发码链生成，512 字 / 2 KiB 静态槽位，零 libc/FreeRTOS）：支持 **16 静态任务 + 优先级位图调度、8 个多槽位 IPC 队列（最高 16 槽）、8 个计数信号量、8 个可重入优先级继承（PIP）互斥锁、8 个单次/周期软件定时器（支持直投 IPC 队列）以及 O(1) `k2_next_deadline` / `k2_advance` 无滴答空闲**。
-  - Tab5 固件运行 4 个真实微内核任务：Task 4（优先级 24，LVGL UI 渲染与事件）、Task 3（优先级 18，背光/音频/PPA/C6 硬件直控）、Task 2（优先级 10，1 s 软件定时器驱动传感器轮询，与 Task 4 共享 PIP 互斥锁防优先级反转）、Task 1（优先级 4，信号量驱动后台 NVS 持久化），并通过 [stress_v2.c](unified/stress_v2.c) 完成 **10,000 次事件连续压测**（稳态 `delta=+0B` 零泄漏、1% 碎片率、3.02 µs/event）。
+  - Tab5 固件运行 **5 个真实 AutoOS v2 微内核任务**：Task 4（优先级 24，LVGL UI 渲染与事件）、Task 3（优先级 18，背光/音频/PPA/C6 指令分发）、**Task 5（优先级 14，ESP32-C6-MINI-1U SDIO2 无线协处理器管理，经 `K2_Q_WIFI_REQ` 队列唤醒并受 `MTX_MODEL` PIP 保护）**、Task 2（优先级 10，1 s 软件定时器驱动传感器轮询，与 Task 4 共享 PIP 互斥锁防优先级反转）、Task 1（优先级 4，信号量驱动后台 NVS 持久化），并通过 [stress_v2.c](unified/stress_v2.c) 完成 **10,000 次事件连续压测**（稳态 1% 碎片率、零异常/零丢包）。
   - 方向 C 新增 `-nostdlib` 零 FreeRTOS / 零 libc / 零 ROM 调用的 **RV32 4 任务裸机镜像**（仅链接 `entry.o + v2_baremetal.o + observe_v2.o + generated.o`，代码体积 `11.7 KiB`，支持 `esp32p4`/`esp32c6`/`esp32c3`），在 `qemu-system-riscv32` 冷启动实证真实 TG0/T0 硬件中断抢占、16 位时钟回绕、软件定时器自动投递与 **硬件抢占下的 PIP 防优先级反转**（`pip_boosts=1 pip_beat_mid=1 guards=ok`）：
   ```bash
-  # v2 微内核单测 + 4 任务中文 Tab5 仿真 + 10,000 次零泄漏压测 + 四架构零泄漏闭环审计：
+  # v2 微内核单测 + 5 任务中文 Tab5（含 C6 Wi-Fi）仿真 + 10,000 次零泄漏压测 + 四架构零泄漏闭环审计：
   bash scripts/prepare_kernel_v2.sh "$A/out/kernel-v2-full"
   # 方向 C：RV32 4 任务裸机镜像 (P4/C6/C3 -nostdlib) + QEMU esp32c3 实时硬件抢占与 PIP 验收：
   bash scripts/prepare_rv32_v2.sh "$A/out/rv32-v2-r01"
   # v1 2 任务诊断统一运行时保留回归：
   bash scripts/prepare_unified.sh "$A/out/unified-r01" && python3 -B scripts/verify_unified.py "$A/out/unified-r01"
   ```
-- **路线 4 & 方向 1+2+A：中文生产级 Tab5 OS 桌面外壳（[core/tab5_os/](../core/tab5_os/tab5_os.at)）+ 全板外设 BSP + 上板 Bring-up 诊断控制台 + 一键全栈 CI 门禁（[ci_all.sh](scripts/ci_all.sh)）**：
-  - `a2lvgl` 新增 `--font-prefix`（对接离线 4-bpp Noto Sans CJK SC 子集裁剪脚本 [gen_cjk_font.py](scripts/gen_cjk_font.py)，自动 `.fallback` 回退 Montserrat 与 FontAwesome 图标）、`--keyboard`（`textarea`/`input` 聚焦自动弹出底部 `lv_keyboard` 软键盘）、`--anim`（`lv_anim_t` 180 ms 缓出淡入+位移动画）与模块化 `// @include` 多文件组合。
-  - Tab5 桌面外壳拆分为 8 个独立应用模块（计算器、秒表、多城市天气、系统遥测、5×5 扫雷、软键盘记事本、系统设置、硬件外设）+ 下拉快捷控制中心（直控 LEDC GPIO 22 背光、ES8388 音量、深浅色/护眼 Solarized 主题、自动旋转、C6 电源）+ 锁屏休眠界面。
-  - 实板 BSP（[tab5_bsp.c](tab5_fw/main/tab5_bsp.c)）已覆盖完整 ILI9881C 720×1280 2-lane MIPI-DSI 初始化表、I2C0 开机全总线扫描、MIPI-DSI 硬件彩条自检（`esp_lcd_dpi_panel_set_pattern`）、PI4IOE5V6408（`0x43`/`0x44`）、PPA 90°/270° 自动旋转、ILI9881C+GT911 / ST7123 自动探测、BMI270 IMU（`0x68`）、RX8130CE RTC（`0x32`）、INA226 电池监测（`0x41`）、ES8388 音频（`0x10`）与 NVS 持久化；[main.c](tab5_fw/main/main.c) 内置 USB Serial/JTAG 交互式 Bring-up 诊断控制台（支持 `help | scan | bar | hbar | ui | rot | bl <10..100> | vol <0..100> | info | reboot`）：
+- **路线 4 & 方向 1+2+A+B：中文生产级 Tab5 OS 桌面外壳（[core/tab5_os/](../core/tab5_os/tab5_os.at)）+ ESP32-C6 SDIO2 无线协处理器（[tab5_c6_wifi.c](tab5_fw/main/tab5_c6_wifi.c)）+ 上板 Bring-up 诊断控制台 + 一键全栈 CI 门禁（[ci_all.sh](scripts/ci_all.sh)）**：
+  - `a2lvgl` 新增 `--font-prefix`（对接离线 4-bpp Noto Sans CJK SC 子集裁剪脚本 [gen_cjk_font.py](scripts/gen_cjk_font.py)，自动扫描 `.at` 与 C 动态提示字并 `.fallback` 回退 Montserrat / FontAwesome）、`--keyboard`（`textarea`/`input` 聚焦自动弹出底部 `lv_keyboard` 软键盘）、`--anim`（`lv_anim_t` 180 ms 缓出淡入+位移动画）与模块化 `// @include` 多文件组合。
+  - Tab5 桌面外壳拆分为 8 个独立应用模块（计算器、秒表、多城市天气、系统遥测、5×5 扫雷、软键盘记事本、系统设置 + **ESP32-C6 Wi-Fi 网络管理页（扫描列表/SSID与密码软键盘输入/板载与外置 MMCX 天线切换）**、硬件外设）+ 顶部状态栏实时 Wi-Fi 状态 + 下拉快捷控制中心 + 锁屏休眠界面。
+  - 实板 BSP（[tab5_bsp.c](tab5_fw/main/tab5_bsp.c) + [tab5_c6_wifi.c](tab5_fw/main/tab5_c6_wifi.c)）已覆盖完整 ILI9881C 720×1280 2-lane MIPI-DSI 初始化表、I2C0 开机全总线扫描、MIPI-DSI 硬件彩条自检（`esp_lcd_dpi_panel_set_pattern`）、**ESP32-C6 SDIO2 4-bit 主机握手（`SDMMC_HOST_SLOT_1`, GPIO 12/13/11/10/9/8 + GPIO 15 复位 + PI4IOE2.P0 电源 + PI4IOE1.P0 天线切换 + SDIO CIS MANFID 读取）**、PI4IOE5V6408（`0x43`/`0x44`）、PPA 90°/270° 自动旋转、ILI9881C+GT911 / ST7123 自动探测、BMI270 IMU（`0x68`）、RX8130CE RTC（`0x32`）、INA226 电池监测（`0x41`）、ES8388 音频（`0x10`）与 NVS 持久化；[main.c](tab5_fw/main/main.c) 内置 USB Serial/JTAG 交互式 Bring-up 诊断控制台（支持 `help | scan | bar | hbar | ui | rot | bl <10..100> | vol <0..100> | wifi on|off|probe|scan|status | ant int|ext | info | reboot`）：
   ```bash
   # 一键全栈离线 CI 门禁（5 阶段：a2lvgl单测 -> v1回归 -> v2+10k压测 -> RV32裸机QEMU -> Tab5 P4固件）：
   bash scripts/ci_all.sh

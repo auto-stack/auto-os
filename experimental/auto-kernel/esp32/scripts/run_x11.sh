@@ -83,7 +83,7 @@ if [[ "$target" == "tab5-os" ]]; then
     "$a2lvgl_bin" "$src_at" "$out" --header app_gen.h --source app_gen.c \
         --font-prefix lv_font_cjk --keyboard --anim >/dev/null
     /usr/bin/python3 "$root/scripts/gen_cjk_font.py" \
-        --sources "$src_at" --out-c "$out/lv_font_cjk_gen.c" --prefix lv_font_cjk >/dev/null
+        --sources "$src_at" "$root/tab5_fw/main/tab5_c6_wifi.c" "$root/unified/host_tab5_os_v2_sim.c" --out-c "$out/lv_font_cjk_gen.c" --prefix lv_font_cjk >/dev/null
     extra_srcs+=("$out/lv_font_cjk_gen.c")
 else
     "$a2lvgl_bin" "$src_at" "$out" --header app_gen.h --source app_gen.c >/dev/null

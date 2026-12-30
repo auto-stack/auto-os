@@ -44,7 +44,7 @@ fi
     --header app_gen.h --source app_gen.c \
     --font-prefix lv_font_cjk --keyboard --anim
 /usr/bin/python3 "$root/scripts/gen_cjk_font.py" \
-    --sources "$root/../core/tab5_os/tab5_os.at" \
+    --sources "$root/../core/tab5_os/tab5_os.at" "$root/tab5_fw/main/tab5_c6_wifi.c" "$root/unified/host_tab5_os_v2_sim.c" \
     --out-c "$ugen/lv_font_cjk_gen.c" \
     --prefix lv_font_cjk
 

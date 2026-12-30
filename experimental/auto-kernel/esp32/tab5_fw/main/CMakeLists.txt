@@ -27,6 +27,7 @@ idf_component_register(
     SRCS
         "main.c"
         "tab5_bsp.c"
+        "tab5_c6_wifi.c"
         "${AUTO_OS_ESP32_DIR}/port/observe_v2.c"
         "${AUTO_OS_ESP32_DIR}/unified/rtos_ui_bridge_v2.c"
         "${KERNEL_GEN_DIR}/generated.c"
@@ -46,6 +47,8 @@ idf_component_register(
         esp_driver_gpio
         esp_driver_ledc
         esp_driver_ppa
+        esp_driver_sdmmc
+        sdmmc
         esp_hw_support
         esp_mm
         esp_timer
