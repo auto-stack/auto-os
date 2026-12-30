@@ -109,7 +109,7 @@ def verify(c, foreign):
             rb'OS156_MAP pid=' + viewer + rb' path=frame addr=0x\w+ len=0x1000 offset=0x1000 prot=3',
             lambda m: m[0].replace(b'offset=0x1000', b'offset=0x0'))
     ret('dup', 'lock duplicate', c.child('lock'), 23, rb'Ok\(\d+\)', b'Err(EBADF)')
-    _, client = re.findall(rb'\] fork: ' + c.child('joint') + rb' -> (\d+)$', log)
+    _, client = re.findall(rb'\] fork: ' + c.child('joint') + rb' -> (\d+)$', log, re.M)
     ret('eof', 'joint stream', client, 63, rb'Ok\(0\)', b'Ok(1)')
     c.process('one-ns', 'monotonic interval', lambda r: r.update(stop=r['start'] + 1))
     c.regex('service', 'Aunix service', 'serial.log', rb'Stopped [^\n]*os153-native\.service',
