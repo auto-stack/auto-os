@@ -1,0 +1,376 @@
+diff --git a/kernel-hal/src/bare/arch/aarch64/timer.rs b/kernel-hal/src/bare/arch/aarch64/timer.rs
+index db44199..5c25012 100644
+--- a/kernel-hal/src/bare/arch/aarch64/timer.rs
++++ b/kernel-hal/src/bare/arch/aarch64/timer.rs
+@@ -9,9 +9,10 @@ pub fn timer_now() -> Duration {
+     unsafe { barrier::isb(barrier::SY) }
+     // Fuchsia's vDSO reads CNTVCT_EL0 directly. Use the same counter in the
+     // kernel so deadlines and vDSO timestamps share one time base.
+-    let cur_cnt = CNTVCT_EL0.get() * 1_000_000_000;
++    let cur_cnt = CNTVCT_EL0.get();
+     let freq = CNTFRQ_EL0.get();
+-    Duration::from_nanos(cur_cnt / freq)
++    // Scale only the sub-second remainder (CNTFRQ is 32 bits).
++    Duration::new(cur_cnt / freq, ((cur_cnt % freq) * 1_000_000_000 / freq) as u32)
+ }
+ 
+ pub fn set_next_trigger() {
+diff --git a/linux-object/src/process.rs b/linux-object/src/process.rs
+index e3ef44d..86b40d6 100644
+--- a/linux-object/src/process.rs
++++ b/linux-object/src/process.rs
+@@ -13,7 +13,13 @@ use alloc::{
+     sync::{Arc, Weak},
+     vec::Vec,
+ };
+-use core::sync::atomic::AtomicI32;
++use core::{
++    future::{poll_fn, Future},
++    mem::take,
++    pin::Pin,
++    sync::atomic::AtomicI32,
++    task::Poll,
++};
+ use hashbrown::HashMap;
+ use kernel_hal::sync::{Mutex, MutexGuard};
+ use kernel_hal::VirtAddr;
+@@ -54,9 +60,12 @@ impl ProcessExt for Process {
+     fn fork_from(parent: &Arc<Self>) -> ZxResult<Arc<Self>> {
+         let linux_parent = parent.linux();
+         let mut linux_parent_inner = linux_parent.inner.lock();
++        if linux_parent_inner.released {
++            return Err(zircon_object::ZxError::BAD_STATE);
++        }
+         let new_linux_proc = LinuxProcess {
+             root_inode: linux_parent.root_inode.clone(),
+-            parent: Arc::downgrade(parent),
++            parent: Mutex::new(Arc::downgrade(parent)),
+             inner: Mutex::new(LinuxProcessInner {
+                 execute_path: linux_parent_inner.execute_path.clone(),
+                 current_working_directory: linux_parent_inner.current_working_directory.clone(),
+@@ -66,17 +75,20 @@ impl ProcessExt for Process {
+             }),
+         };
+         let new_proc = Process::create_with_ext(&parent.job(), "", new_linux_proc)?;
++        new_proc.vmar().fork_from(&parent.vmar())?;
+         linux_parent_inner
+             .children
+             .insert(new_proc.id(), new_proc.clone());
+-        new_proc.vmar().fork_from(&parent.vmar())?;
+ 
+-        // notify parent on terminated
+-        let parent = parent.clone();
++        // Resolve the current parent at termination, including after adoption.
++        // A strong capture of either process would keep an unreaped pair alive.
++        let child = Arc::downgrade(&new_proc);
+         new_proc.add_signal_callback(Box::new(move |signal| {
+             if signal.contains(Signal::PROCESS_TERMINATED) {
+-                info!("Received signal: {:?}", signal);
+-                parent.signal_set(Signal::SIGCHLD);
++                if let Some(parent) = child.upgrade().and_then(|p| p.linux().parent()) {
++                    parent.signal_set(Signal::SIGCHLD);
++                }
++                return true;
+             }
+             false
+         }));
+@@ -93,53 +105,62 @@ impl ProcessExt for Process {
+ /// - the child was resumed by a signal. TODO
+ pub async fn wait_child(proc: &Arc<Process>, pid: KoID, nonblock: bool) -> LxResult<ExitCode> {
+     loop {
+-        let mut inner = proc.linux().inner.lock();
+-        let child = inner.children.get(&pid).ok_or(LxError::ECHILD)?;
+-        if let Status::Exited(code) = child.status() {
+-            inner.children.remove(&pid);
+-            return Ok(code as ExitCode);
+-        }
+-        if nonblock {
+-            return Err(LxError::EAGAIN);
+-        }
+-        let child: Arc<dyn KernelObject> = child.clone();
+-        drop(inner);
+-        child.signal_clear(Signal::PROCESS_TERMINATED);
++        let child: Arc<dyn KernelObject> = {
++            let mut inner = proc.linux().inner.lock();
++            let child = inner.children.get(&pid).ok_or(LxError::ECHILD)?;
++            if let Status::Exited(code) = child.status() {
++                inner.children.remove(&pid);
++                return Ok(code as ExitCode);
++            }
++            if nonblock {
++                return Err(LxError::EAGAIN);
++            }
++            child.clone()
++        };
++        // Termination is permanent. Clearing it here could lose an exit
++        // between the status check and registration of this waiter.
+         child.wait_signal(Signal::PROCESS_TERMINATED).await;
+     }
+ }
+ 
+ /// Wait for state changes in a child of the calling process.
+ pub async fn wait_child_any(proc: &Arc<Process>, nonblock: bool) -> LxResult<(KoID, ExitCode)> {
+-    loop {
++    let object: Arc<dyn KernelObject> = proc.clone();
++    let mut changed = object.wait_signal(Signal::SIGCHLD);
++    poll_fn(|cx| {
+         let mut inner = proc.linux().inner.lock();
+         if inner.children.is_empty() {
+-            return Err(LxError::ECHILD);
++            return Poll::Ready(Err(LxError::ECHILD));
++        }
++        // Clear before scanning. Keep the child table locked through waiter
++        // registration so a competing wait cannot clear an intervening exit.
++        if !nonblock {
++            proc.signal_clear(Signal::SIGCHLD);
+         }
+         for (&pid, child) in inner.children.iter() {
+             if let Status::Exited(code) = child.status() {
+                 inner.children.remove(&pid);
+-                return Ok((pid, code as ExitCode));
++                return Poll::Ready(Ok((pid, code as ExitCode)));
+             }
+         }
+-        drop(inner);
+         if nonblock {
+-            warn!("Nonblock flag isn't supported");
+-            // return Err(LxError::EAGAIN);
++            return Poll::Ready(Err(LxError::EAGAIN));
+         }
+-        let proc: Arc<dyn KernelObject> = proc.clone();
+-        proc.signal_clear(Signal::SIGCHLD);
+-        //等待进程结束信号
+-        proc.wait_signal(Signal::SIGCHLD).await;
+-    }
++        if Pin::new(&mut changed).poll(cx).is_ready() {
++            changed = object.wait_signal(Signal::SIGCHLD);
++            cx.waker().wake_by_ref();
++        }
++        Poll::Pending
++    })
++    .await
+ }
+ 
+ /// Linux specific process information.
+ pub struct LinuxProcess {
+     /// The root INode of file system
+     root_inode: Arc<dyn INode>,
+-    /// Parent process
+-    parent: Weak<Process>,
++    /// Read by the termination callback independently of the child table.
++    parent: Mutex<Weak<Process>>,
+     /// Inner
+     inner: Mutex<LinuxProcessInner>,
+ }
+@@ -165,6 +186,10 @@ struct LinuxProcessInner {
+     futexes: HashMap<VirtAddr, Arc<Futex>>,
+     /// Child processes
+     children: HashMap<KoID, Arc<Process>>,
++    /// Retained by exec, reset by fork.
++    subreaper: bool,
++    /// No new children or adoptions once exit has begun.
++    released: bool,
+     /// Signal actions
+     signal_actions: SignalActions,
+ }
+@@ -229,7 +254,7 @@ impl LinuxProcess {
+ 
+         LinuxProcess {
+             root_inode: crate::fs::create_root_fs(rootfs), //Arc::clone(&ROOT_INODE),访问磁盘可能更快？
+-            parent: Weak::default(),
++            parent: Mutex::new(Weak::new()),
+             inner: Mutex::new(LinuxProcessInner {
+                 files,
+                 ..Default::default()
+@@ -352,7 +377,60 @@ impl LinuxProcess {
+ 
+     /// Get parent process.
+     pub fn parent(&self) -> Option<Arc<Process>> {
+-        self.parent.upgrade()
++        self.parent.lock().upgrade()
++    }
++
++    /// Select this process as a reaper for orphaned descendants.
++    pub fn set_subreaper(&self, value: bool) {
++        self.inner.lock().subreaper = value;
++    }
++
++    /// Return the process's PR_SET_CHILD_SUBREAPER setting.
++    pub fn is_subreaper(&self) -> bool {
++        self.inner.lock().subreaper
++    }
++
++    /// Drop this process's file references and hand off all unreaped children
++    /// before publishing its own exit status. Other open file references survive.
++    pub fn release(&self, pid: u64) {
++        // Serialize ancestry changes, including simultaneous exits in a chain.
++        static REPARENT: Mutex<()> = Mutex::new(());
++        let guard = REPARENT.lock();
++        let (files, children) = {
++            let mut inner = self.inner.lock();
++            if inner.released {
++                return;
++            }
++            inner.released = true;
++            (take(&mut inner.files), take(&mut inner.children))
++        };
++        if !children.is_empty() {
++            let mut ancestor = self.parent();
++            while let Some(parent) = ancestor {
++                ancestor = parent.linux().parent();
++                let mut target = parent.linux().inner.lock();
++                if target.released || (!target.subreaper && ancestor.is_some()) {
++                    continue;
++                }
++                let mut notify = false;
++                for (id, child) in children {
++                    *child.linux().parent.lock() = Arc::downgrade(&parent);
++                    // If termination already notified the old parent, replay
++                    // the notification. Otherwise the callback sees the new one.
++                    notify |= child.signal().contains(Signal::PROCESS_TERMINATED);
++                    target.children.insert(id, child);
++                    info!("OS156_ADOPT child={} old={} new={}", id, pid, parent.id());
++                }
++                drop(target);
++                if notify {
++                    parent.signal_set(Signal::SIGCHLD);
++                }
++                break;
++            }
++        }
++        drop(guard);
++        // Destructors can wake pipe or socket peers. Run outside all table locks.
++        drop(files);
+     }
+ 
+     /// Get current working directory.
+diff --git a/linux-syscall/src/lib.rs b/linux-syscall/src/lib.rs
+index 408ed92..3e47952 100644
+--- a/linux-syscall/src/lib.rs
++++ b/linux-syscall/src/lib.rs
+@@ -249,7 +249,7 @@ impl Syscall<'_> {
+             Sys::GETGROUPS => self.unimplemented("getgroups", Ok(0)),
+             Sys::SETGROUPS => self.unimplemented("setgroups", Ok(0)),
+             //            Sys::SETPRIORITY => self.sys_set_priority(a0),
+-            Sys::PRCTL => self.unimplemented("prctl", Ok(0)),
++            Sys::PRCTL => self.sys_prctl(a0, a1, a2, a3, a4),
+             Sys::MEMBARRIER => self.unimplemented("membarrier", Ok(0)),
+             Sys::PRLIMIT64 => self.sys_prlimit64(a0, a1, a2.into(), a3.into()),
+             //            Sys::REBOOT => self.sys_reboot(a0 as u32, a1 as u32, a2 as u32, a3.into()),
+diff --git a/linux-syscall/src/task.rs b/linux-syscall/src/task.rs
+index 479bed3..5337a80 100644
+--- a/linux-syscall/src/task.rs
++++ b/linux-syscall/src/task.rs
+@@ -62,14 +62,25 @@ impl Syscall<'_> {
+     ///   as the corresponding file descriptor in the parent.
+     ///   This means that the two file descriptors share open file status flags and file offset.
+     pub fn sys_fork(&self) -> SysResult {
++        self.fork_child(None)
++    }
++
++    fn fork_child(&self, ctid: Option<UserOutPtr<i32>>) -> SysResult {
+         info!("fork:");
+         let new_proc = Process::fork_from(self.zircon_process())?;
+         let new_thread = Thread::create_linux(&new_proc)?;
+         let mut new_ctx = self.thread.context_cloned()?;
+         new_ctx.set_field(UserContextField::ReturnValue, 0);
+         new_thread.with_context(|ctx| *ctx = new_ctx)?;
+-        new_thread.start(self.thread_fn)?;
++        if let Some(ptr) = ctid {
++            let addr = ptr.as_addr();
++            let pid = new_proc.id() as i32;
++            new_proc.vmar().write_memory(addr, &pid.to_ne_bytes())?;
++            new_thread.set_tid_address(ptr);
++            info!("OS156_FORK pid={} ctid={:#x}", pid, addr);
++        }
+         info!("fork: {} -> {}", self.zircon_process().id(), new_proc.id());
++        new_thread.start(self.thread_fn)?;
+         Ok(new_proc.id() as usize)
+     }
+ 
+@@ -123,6 +134,13 @@ impl Syscall<'_> {
+             "clone: flags={:#x}, newsp={:#x}, parent_tid={:?}, child_tid={:?}, newtls={:#x}",
+             flags, newsp, parent_tid, child_tid, newtls
+         );
++        if flags == 0x1200011 {
++            // GNU fork: CHILD_SETTID and CHILD_CLEARTID in the child's VM only.
++            if child_tid.is_null() || child_tid.as_addr() & 3 != 0 {
++                return Err(LxError::EFAULT);
++            }
++            return self.fork_child(Some(child_tid));
++        }
+         if flags == 0x4111 || flags == 0x11 {
+             // VFORK | VM | SIGCHILD
+             warn!("sys_clone is calling sys_fork instead, ignoring other args");
+@@ -226,11 +244,15 @@ impl Syscall<'_> {
+             "wait4: target={:?}, wstatus={:?}, options={:?}",
+             target, wstatus, flags,
+         );
+-        let (pid, code) = match target {
++        let child = match target {
+             WaitTarget::AnyChild | WaitTarget::AnyChildInGroup => {
+-                wait_child_any(self.zircon_process(), nohang).await?
++                wait_child_any(self.zircon_process(), nohang).await
+             }
+-            WaitTarget::Pid(pid) => (pid, wait_child(self.zircon_process(), pid, nohang).await?),
++            WaitTarget::Pid(pid) => wait_child(self.zircon_process(), pid, nohang).await.map(|s| (pid, s)),
++        };
++        let (pid, code) = match child {
++            Err(LxError::EAGAIN) if nohang => return Ok(0),
++            result => result?,
+         };
+         // The kernel keeps an exit code for its root process. Only wait4
+         // exposes a Linux wait status. Fatal traps use a disjoint internal range.
+@@ -245,6 +267,24 @@ impl Syscall<'_> {
+         Ok(pid as usize)
+     }
+ 
++    /// Child subreaper state belongs to the process, not the calling thread.
++    pub fn sys_prctl(&self, cmd: usize, arg: usize, a2: usize, a3: usize, a4: usize) -> SysResult {
++        let proc = self.linux_process();
++        if a2 | a3 | a4 != 0 {
++            return Err(LxError::EINVAL);
++        }
++        match cmd {
++            36 => proc.set_subreaper(arg != 0),
++            37 => {
++                let mut result: UserOutPtr<i32> = arg.into();
++                result.write(i32::from(proc.is_subreaper()))?;
++            }
++            _ => return Err(LxError::EINVAL),
++        }
++        info!("OS156_REAPER pid={} cmd={} enabled={}", self.zircon_process().id(), cmd, proc.is_subreaper());
++        Ok(0)
++    }
++
+     /// `sys_execve` executes the program referred to by `path`
+     /// (see [linux man execve(2)](https://www.man7.org/linux/man-pages/man2/execve.2.html)).
+     /// This causes the program that is currently being run
+@@ -405,6 +445,7 @@ impl Syscall<'_> {
+         let exit_code = exit_code & 0xff;
+         #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+         info!("OS153_EXIT pid={} code={}", proc.id(), exit_code);
++        proc.linux().release(proc.id());
+         proc.exit(exit_code as i64);
+         Err(LxError::ENOSYS)
+     }
+diff --git a/loader/src/linux.rs b/loader/src/linux.rs
+index 79c9992..2e730dc 100644
+--- a/loader/src/linux.rs
++++ b/loader/src/linux.rs
+@@ -200,6 +200,7 @@ async fn handle_user_trap(thread: &CurrentThread, mut ctx: Box<UserContext>) ->
+                 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+                 {
+                     info!("OS153_FATAL pid={} signal=11 address={:#x}", pid, vaddr);
++                    thread.proc().linux().release(pid);
+                     thread.proc().exit(-256 - Signal::SIGSEGV as i64);
+                 }
+                 error!(
+@@ -222,6 +223,7 @@ async fn handle_user_trap(thread: &CurrentThread, mut ctx: Box<UserContext>) ->
+         #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+         TrapReason::GernelFault(esr) if esr >> 26 == 0 => {
+             info!("OS153_FATAL pid={} signal=4 esr={:#x}", pid, esr);
++            thread.proc().linux().release(pid);
+             thread.proc().exit(-256 - Signal::SIGILL as i64);
+             Err(ZxError::NOT_SUPPORTED)
+         }

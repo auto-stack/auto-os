@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 5
+current_step: 6
 total_steps: 9
 ---
 
@@ -226,7 +226,8 @@ python3 -B "$D/controls.py" --manifest "$M" --run "$P/full01" --out "$P/controls
   - 2026-12-30 · [T-04 实测](../reports/plan-156.md)。rg04 五轮成功，g05 重放 0008-gnu。
 - [x] T-05 适配线程。依赖 T-04。核 `linux-syscall/src/{task,misc,lib}.rs`、`kernel-hal/src/common/context.rs`、`linux-object/src/{thread,process}.rs` 及 `zircon-object/src/signal/futex.rs`。按 §5.2 复跑 TLS、clone、join、超时及掩码对照。V-03～V-05，AC-03。
   - 2026-12-30 · [诊断记录](../reports/plan-156.md)。rt03 和 t03more 定位掩码及 join 误判。rt05 四轮通过，详见 8f8c001 及后续验证。
-- [ ] T-06 适配进程回收。依赖 T-05。核 `sys_wait4/sys_exit/sys_exit_group`、`wait_child/wait_child_any`、prctl 和父子表变化，扩展 `D/check.py` 区分线程、进程和跨代等待。V-06、V-07、V-13，AC-04、AC-07。
+- [x] T-06 适配进程回收。依赖 T-05。核 `sys_wait4/sys_exit/sys_exit_group`、`wait_child/wait_child_any`、prctl 和父子表变化，扩展 `D/check.py` 区分线程、进程和跨代等待。V-06、V-07、V-13，AC-04、AC-07。
+  - 2026-12-30 · [T-06 实测](../reports/plan-156.md)。rp02 四轮、check-p02b 通过。
 - [ ] T-07 适配本地通信。依赖 T-06。按 §5.3 核 `linux-syscall/src/{lib,net}.rs`、`linux-object/src/net/`、`linux-object/src/process.rs` 和 fd 表。验证身份、连接、传递引用和拒绝回滚。V-08、V-09，AC-05、AC-06。V-09 的锁联合验证由 T-08 完成。
 - [ ] T-08 适配共享映射和单实例锁。依赖 T-07。核 `sys_mmap`、`get_vmo`、`dup`、`sys_flock` 与退出释放。执行 V-09～V-12 的全部分项及联合对照，记录对象持有和最后释放。AC-05、AC-06。
 - [ ] T-09 冻结并验收。依赖 T-08。完成 `D/controls.py`、检查器与离线单测。从干净副本重放完整补丁，按 §6.2 新目录串行跑全套。提交 `D/README.md`、补丁与首错索引、`docs/reports/plan-156.md` 及设计、路线和债务的实测更新。V-01～V-14、AC-01～AC-07 均满足后方可转 execution_done，交独立复审。
@@ -244,6 +245,8 @@ T-04～T-08 每次先复现最小失败，只提交必要差异。每份补丁�
 2026-12-30 · stage: work · r1 · 基线 `71997c5c9e83deaa71b4066aa193f3cb210374a8`，在 §8 指定的独立实施树、分支和私有目录启动 T-01。当前会话已有 KVM 访问权限，没有变更 ACL。
 
 ## 10. 待澄清事项
+
+- 2026-12-30 用户允许开发阶段并行做单项离线复算、增量构建和单例诊断。统一制备、正式全套及三次冷启动继续等整机空闲。
 
 - **2026-12-30 用户批准本计划专项计时规则。** [PLAN-153 r1 的特批](archive/153-spark-zcore-arm64-native.md#6-测试设计)仅适用于该计划，交付复验中 Aunix 正常断电全轮用时 107.610210 秒。PLAN-156 r1 的整机基线、诊断、正式验收及其运行包装命令按每轮 QMP 10 秒、Aunix 180 秒、zCore TCG 60 秒、zCore KVM 30 秒、回收 5 秒分阶段判定。约束适用于每次启动，不能合并或借用余量。记录准备、握手、来宾、关机、清理、摘要复核和整条命令墙钟。普通离线新增单测和离线测试包装命令仍逐项 ≤10.000 秒，含准备、子进程、断言和清理。不提前断电、不跳反例、不以旧授权签收。
 - **技术核实由 work 负责。** T-02 以目标工具实测冻结完整 GNU 闭包、加载失败诊断和实际 pthread 调用。T-03 以两种加速器确认首错、内存余量和日志承载能力。当前未知项不得先填成功。缺原件时先按原锁恢复，无法恢复则保留阻断，不能默换版本。

@@ -110,6 +110,8 @@ def check(m,log,found):
                 "GNU fallback or protection")
         if name in ("tls","badtls","threads","futex"):
             threads(part,r,own)
+        if name in ("wait","adopt"):
+            processes(part,r,calls)
 
 
 def threads(part,r,own):
@@ -185,3 +187,47 @@ def threads(part,r,own):
         identity = f"pid={pid} thread={leader} addr={first[4]:#x} mask=4294967295"
         legacy.ordered(part, f"OS156_QUEUE {identity} value={first[0]}",
                        f"OS156_WAKE {identity}", f"OS156_FUTEX {identity} reason=wake")
+
+
+def processes(part,r,calls):
+    pid = r["child"]
+    children = r["details"]["children"]
+    forked = [tuple(map(int,row)) for row in re.findall(r"\] fork: (\d+) -> (\d+)$",part,re.M)]
+    waits = [tuple(map(int,row)) for row in re.findall(
+        r"\] OS153_WAIT parent=(\d+) pid=(\d+) status=(\d+)$",part,re.M)]
+    expected = [(pid,c) for c in children]
+    if r["case"]=="adopt":
+        expected[-1]=(children[0],children[1])
+    require(forked==[(r["pid"],pid), *expected] and set(calls)=={pid,*children},"fork tree")
+    for parent,child in expected:
+        require(sum(a[0]==0x1200011 and s==f"Ok({child})"
+                    for a,s in selected(calls[parent],220))==1,"fork syscall")
+    if r["case"]=="wait":
+        a,b,c,d = children
+        outcomes = [(a,1792),(b,4),(d,1280),(c,768)]
+        require(r["details"]["fault_status"]==4 and
+                f"OS153_FATAL pid={b} signal=4 esr=0x2000000" in part,"UDF signal")
+        legacy.ordered(part,f"OS153_EXIT pid={c} code=3", f"OS153_EXIT pid={d} code=5",
+                       f"OS153_WAIT parent={pid} pid={d} ", f"OS153_WAIT parent={pid} pid={c} ")
+        want = [(a,1,"Ok(0)"),(-1,1,"Ok(0)"),(a,0,f"Ok({a})"),(a,0,"Err(ECHILD)"),
+                (-1,1,"Err(ECHILD)"),(b,0,f"Ok({b})"),(d,0,f"Ok({d})"),(c,0,f"Ok({c})"),
+                (-1,1,"Err(ECHILD)")]
+    else:
+        a,b = children
+        outcomes = [(a,0),(b,2304)]
+        want = [(b,1,"Err(ECHILD)"),(a,0,f"Ok({a})"),(b,0,f"Ok({b})"),(-1,1,"Err(ECHILD)")]
+        require([(a[0],s) for a,s in selected(calls[pid],167)] ==
+                [(37,"Ok(0)"),(36,"Ok(0)"),(37,"Ok(0)")],"subreaper calls")
+        require([s for a,s in selected(calls[b],173)]==[f"Ok({a})",f"Ok({pid})"],"getppid")
+        legacy.ordered(part, f"OS156_REAPER pid={pid} cmd=37 enabled=false",
+                       f"OS156_REAPER pid={pid} cmd=36 enabled=true",
+                       f"OS156_REAPER pid={pid} cmd=37 enabled=true",
+                       "nr=260 result=Err(ECHILD)", f"OS156_ADOPT child={b} old={a} new={pid}",
+                       f"OS153_WAIT parent={pid} pid={a} status=0", f"OS153_EXIT pid={b} code=9")
+    require(waits==[(pid,c,s) for c,s in outcomes],"reap status")
+    observed = [(a[0]&0xffffffff,a[2],s) for a,s in selected(calls[pid],260)]
+    require(observed==[(target&0xffffffff,flags,s) for target,flags,s in want],"wait4 call order")
+    for c,status in outcomes:
+        if status!=4:
+            require([a[0] for a,s in selected(calls[c],94)]==[status>>8],"child exit")
+            legacy.ordered(part,f"OS153_EXIT pid={c} code={status>>8}",f"OS153_WAIT parent={pid} pid={c} ")
