@@ -59,7 +59,7 @@ ARM64 的 StarryOS 分支沿用同一份 Linux 对照方法，单独重放 K-01�
 
 #### K-05 C · 两个内核执行同一套 GNU 动态程序
 
-**实施验收通过，待独立复审。** [PLAN-156 r1](../plans/156-spark-zcore-arm64-linux-abi.md) 先把窗口启动依赖拆成能单独复现的 Linux 接口，再用同一组进程把它们串起来。保留 A、B 的静态 Auto 程序作回归。C 的新增载荷是带私有共享库的 AArch64 GNU PIE 和测试助手。它们可以验证用户态 ABI，不能据此宣布 AutoUI、Wayland 或完整 GNU 用户空间已经可用。
+**返工实施通过，待重新独立复审。** [PLAN-156 r1](../plans/156-spark-zcore-arm64-linux-abi.md) 先把窗口启动依赖拆成能单独复现的 Linux 接口，再用同一组进程把它们串起来。保留 A、B 的静态 Auto 程序作回归。C 的新增载荷是带私有共享库的 AArch64 GNU PIE 和测试助手。它们可以验证用户态 ABI，不能据此宣布 AutoUI、Wayland 或完整 GNU 用户空间已经可用。
 
 **保留 Aunix 的加载路径。** [PLAN-111](../reports/plan-111.md) 在 Aunix 目标编译时使用固定 Nix 解释器和运行库搜索路径。PLAN-153 基盘中仍有同版 glibc。C 让两端直接执行同一 ELF，保留绝对 `PT_INTERP`，按各对象的 `DT_RUNPATH` 查找直接依赖。Aunix 读取原基盘与只读载荷盘，zCore 从内嵌 SFS 的相同绝对路径读取同字节文件。比较进程实际映射和函数结果，禁止借宿主库、手工启动解释器或靠环境变量补库。[加载器搜索规则](https://man7.org/linux/man-pages/man8/ld.so.8.html)
 
@@ -74,7 +74,7 @@ ARM64 的 StarryOS 分支沿用同一份 Linux 对照方法，单独重放 K-01�
 
 zCore 的起点是 [A、B 七份补丁](../../experiments/zcore/arm64/patches/README.md)。按 Aunix 对照与 ARM64 首错逐项加补丁，保留改动前的复现和修复后的反例。[K-02](../reports/plan-142.md) 的 x86_64 寄存器、图形驱动和调度优化不随通用逻辑移植。单核、用户态 GICv2 与测试调度器的空闲轮询限制继续有效。
 
-**2026-12-30 实测。** 在七补丁上增加[五份 ARM64 补丁](../../experiments/zcore/arm64/abi/patches/README.md)，从干净源码重放。GNU PIE 使用 glibc 2.42-100，主程序依赖私库和 libc，libc 再依赖固定解释器。[同批十轮](../reports/plan-156.md#full01)中，Aunix KVM、zCore TCG 和连续三次 zCore KVM 都完成了 16 个场景。另五轮单独检验外盘与静态错误程序。最后一项联合验证使用同一组进程先按名建图，再按收到的 fd 建图，确认关 fd 后仍能双向更新，清理后第二实例重建连接并接管。当前共享仅覆盖同时存在的固定大小文件视图，未证明写回、跨进程 futex 或完整权限模型。见[复跑说明](../../experiments/zcore/arm64/abi/README.md)和[债务](../plans/DEBTS.md#zcore-arm64-156)。
+**2026-12-30 返工实测。** 在 A、B 七补丁上增加[七份 ARM64 补丁](../../experiments/zcore/arm64/abi/patches/README.md)，从干净源码重放。GNU PIE 使用 glibc 2.42-100，主程序依赖私库和 libc，libc 再依赖固定解释器。[同批十轮](../reports/plan-156.md#repair01)中，Aunix KVM、zCore TCG 和连续三次 zCore KVM 都完成了 17 个场景。另五轮单独检验外盘与静态错误程序。栈保护与释放按原始调用和页表结果核实。新增退出场景中，正常和致命退出均保留对端读写能力，最后一方被回收后共享对象的强引用归零。联合验证使用同一组进程先按名建图，再按收到的 fd 建图，确认关 fd 后仍能双向更新，清理后第二实例重建连接并接管。当前共享仅覆盖同时存在的固定大小文件视图，未证明写回、跨进程 futex 或完整权限模型。见[复跑说明](../../experiments/zcore/arm64/abi/README.md)和[债务](../plans/DEBTS.md#zcore-arm64-156)。
 
 ## 2. 低功耗 Linux 设备发行
 

@@ -2,6 +2,8 @@
 
 [计划](../plans/156-spark-zcore-arm64-linux-abi.md) · [K-05 C](../roadmaps/autoos-kernel-ports.md#k-05)
 
+**2026-12-30 · [返工后的实施验收](#repair01)通过，待重新独立复审。** 原始执行与[首次复审](../reviews/plan-156.md)保留作对照。以下 T-01～T-09 记录截至第一次交接。
+
 在 Spark 的 `~/autostack/.wt/os-156/auto-os`、`plan-156-dev` 基于 `71997c5c9e83deaa71b4066aa193f3cb210374a8` 执行。本报告以 P 指 `~/autostack/plan-artifacts/plan-156/auto-os`，A 指相邻 PLAN-153 的只读来源。P/logs 下同名 .cmd 和 .time 分别记录参数和含启动、收尾的墙钟纳秒。未拆分计时的阶段不单列。整机时限按用户批准的 §10。
 
 ## T-01 · 恢复归档输入
@@ -255,3 +257,312 @@ Aunix 的监督器结束后还有约 91 秒正常关机，包含 os103-password.
 本地实施的测试结论绑定 fff676c、c01 和 full01。独立复审须在本工作树稳定提交上重查调用链、全部补丁和遗留问题，另取新目录等待空闲后重跑完整矩阵与所有反例。未合入、归档、推送或启动复审。未修改系统权限、全局工具、其他仓源码或桌面检出。
 
 下一步优先在复审中复核共享对象的释放和进入内核的边界。通过后再为 K-05 D 核实真实 Counter 的 GNU 闭包、显示和输入依赖，先建 Aunix 窗口对照。E 再衔接 RQHost、事件循环及窗口生命周期。当前不覆盖完整权限、SMP、硬件或功耗，见[兼容性债务](../plans/DEBTS.md#zcore-arm64-156)和 [WFI 债务](../plans/DEBTS.md#zcore-arm64-153)。
+
+<a id="repair01"></a>
+
+## r1 首轮返工 · F-01～F-04
+
+**2026-12-30 · work 通过，待重新独立复审。** 从 [复审退回记录](../reviews/plan-156.md) 对应的 `668a47c1cd46ff407975e3f11d0efb292b6a8d0d` 出发，仍在 Spark 的原实施树、原分支工作。路径准入提交 `76772bb`，统一制备和正式验收的代码提交 `e1946239630b6b78b485cd0890a122b35a4db537`。以下 B 指 `P/repair01`。原 c01、full01、review156-01 与 PLAN-153 原件均保留。上方报告中的“待独立复审”和批次数字是首次实施时的记录。
+
+### 修复依据与撤回对照
+
+1. **F-04 · T-01。** 原实现仅对回退目标检查实际路径。`links-before` 重现已有链接和含 `..` 的路径被误收。现在[旧输入检查](../../experiments/zcore/arm64/check.py)先核原址、父目录与规范形式，再决定是否允许唯一缺项按固定摘要重定位。包内已有的 `musl-gcc` 只接受固定相对目标。未创建链接。以同一份 `P/review156-01/links.py` 重跑，`links-after` 接受合法重定位，拒绝伪摘要、原址链接及父级回退。9 项路径测试通过。四批旧原件共 40 轮按原顺序复算，全部在 10 秒内完成。此处使用 T-01 刚修复的检查代码，后续增量没有再改旧输入或旧复算入口。
+2. **F-01 · T-04、T-05。** 旧测试只看到线程成功完成，没有核实栈上的每次内存建议。`B/old-stack.py` 取 full01/cold1 的真实 TLS 子进程 1142，旧的两次 0x66 和两次 4 均返回成功，新断言以 `stack guard advice` 拒绝。补丁 [0013](../../experiments/zcore/arm64/abi/patches/0013-guards.patch) 只在裸 ARM64 上将不支持的 MADV_GUARD_INSTALL 返回 EINVAL。glibc 2.42-100 首次在同一线程和同一 64 KiB 范围执行 mprotect(PROT_NONE)，后续也能先禁用整个栈再开放可写后缀。内核读回每页权限。对独占私有匿名栈的 MADV_DONTNEED 撤销页表映射并核实范围内已提交页归零。[检查器](../../experiments/zcore/arm64/abi/stack_check.py)把两种安装方式、栈地址、clone、释放区间、清零退出和复用逐个关联。dev01 的 tls、threads、futex 单独冷启和 dev01-full 诊断留存原始记录。
+3. **F-02 · T-06、T-08。** 原 map、joint 主动解除映射，避开了 GNU 子区和父区的强引用环。新 [lifetime 探针](../../experiments/zcore/arm64/abi/guest/ipc.c)先 fork、重新执行，再建文件。两端独立 open 和 MAP_SHARED，关 fd、去名后子进程写入，正常退出或触发 UDF。父进程 wait 后仍能读回 9111、9112，写到 9211、9212，最后也带着两份映射退出。`k12/kernel.patch` 与 c01 逐字节相同。prelife 能跑完，却不能证明释放。仅加 `B/observe.patch` 后，obs01-lifetime 显示 VMO 1141、1159 在最后回收后仍各有两个强引用。`check-observer` 在 `post-wait references` 拒绝。补丁 [0014](../../experiments/zcore/arm64/abi/patches/0014-exit-vmar.patch) 在线程全部停止后清空根 VMAR，再发布终止通知，两种 wait 都等通知后再取状态。登记表通过弱引用观察，不持有被测对象。dev01-lifetime 中回收后的读数由 `2,2,2,2,2` 变为 `1,1,1,0,0`。后两次观测分别对应最后两个对象。
+4. **F-03 · T-09。** 旧复算能配对调用和返回，却漏核了实际返回值、调用者、时间和收尾。[原始事件](../../experiments/zcore/arm64/abi/events.py)与 [IPC 事件](../../experiments/zcore/arm64/abi/ipc_events.py)改按角色核实 exec 的参数指针、路径、环境和轮次，核描述符寿命、映射偏移、线程和排队事件。静态程序保持原字节和 argv，监督器也为它传递本轮环境令牌。dev02-stderr 单独检验了这条路径。[过程检查](../../experiments/zcore/arm64/abi/verify156.py)核实单调时间区间覆盖握手、来宾、清理和摘要，另核准备与总时长。Aunix 要求 os153-native.service 的正式启动和成功停止记录包围监督器运行，并先于系统断电。
+
+### 取证条件、制备与复跑
+
+`B/logs/` 下每条命令有原样参数 `.cmd`、负载 `.load`、代码及工作树状态 `.head`、输出及纳秒 `.time`。`B/gate` 采集整机 uptime、free 和进程列表，`B/record` 分开记录排队和命令。未发现共享租约。T-01 先等前一批外部任务，正式阶段又遇到其他计划的构建和测试。等待期间只并行进行已授权的开发诊断和文档整理，没有干预其他用户或任务。统一制备和正式批次均在空闲采样后启动。其间有外部任务新启动，例如载荷开始后出现 PLAN-1535 构建，Aunix 关机期间有 ace-av 和 lang-1535 作业（见 logs 下的 c02.load、full-during.snapshot）。未中断已启动的串行批次，下一入口再次检查。当前账号已有 KVM 权限，全程未改 ACL。制备前可用盘约 2.3 TiB。
+
+历次准入检查等待合计 725.246 秒，按首次采样至首次空闲采样的墙钟差计算。其余需要等待的入口在首次采样时空闲。
+
+| 入口 | 等待起 | 等待止 | 秒 |
+|---|---|---|---:|
+| hist-native02 | 2026-12-30T22:59:19.908+08:00 | 2026-12-30T23:05:29.922+08:00 | 370.013 |
+| payload | 2026-12-30T23:46:42.790+08:00 | 2026-12-30T23:51:49.482+08:00 | 306.692 |
+| c02 | 2026-12-30T23:51:55.910+08:00 | 2026-12-30T23:52:29.283+08:00 | 33.373 |
+| unit153 | 2026-12-30T23:52:43.939+08:00 | 2026-12-30T23:52:50.015+08:00 | 6.076 |
+| check | 2026-12-30T23:55:46.315+08:00 | 2026-12-30T23:55:55.407+08:00 | 9.092 |
+
+开发中 `B/before` 保留原检查与制备代码和新增 lifetime 输入，`B/before-dev`、`B/diag`、`B/static` 及同名日志记录对照路径。复现旧行为时在独立私有副本按顺序应用 0001～0012 后引入 `B/observe.patch`，以 development 配合 `--suite diagnose --mode kvm --case lifetime`，只用于诊断。正式制备前保留增量树到 `P/src/adapted-dev02`，从 `8de51f4` 重新独立 clone，用固定 Rust nightly-2026-09-01、GCC 15.3.0、glibc 2.42-100、QEMU 8.2.2 和 §3 锁定的输入。清单 c02 采用与前轮相同的 Aunix 基盘和静态原件。A、B 七补丁起点复算一致，C 继承 0008～0012 并增补 0013～0014。全量重放的实际 diff 与隔离索引及 dev02 逐字节相同。T-02、T-03 的首次对照继续保留，T-06、T-07 的回归纳入新十轮。
+
+**制品交叉核对。** 编表时 `rollup01` 额外假设开发版与正式版的所有文件都相同，在监督器摘要处停止。两份监督器以 `-g` 编译，分别把 `payload-dev2` 和 `payload` 的生成头目录写进 .debug_line_str。首个不同字节在文件偏移 26658，位于 .debug_line。`rollup02` 核实源码、生成头、工具链和其余文件一致，两个 PT_LOAD 的文件区间分别为 `[0, 0x4db4)`、`[0x4f00, 0x5008)`，至 0x5008 的字节完全相同。正式批次另核 Aunix vdb 与 zCore SFS 的监督器**全文件**摘要相同，保留原准入标准。汇总脚本两版为 `B/rollup-v1.py`、`B/rollup.py`，成功用时 0.090315502 秒。
+
+| 冻结项 | SHA-256 |
+|---|---|
+| `payload/manifest.json` | `0f95283a3fbbf7b9ae63be4186960455647d8c511ef3a11c805e305f072d1560` |
+| `c02/manifest.json` | `5fa2c95c1407d942fcc1056417b00df7ba04f316d14e0fc7e416eb8519f3b968` |
+| `Aunix root.raw` | `99dcd4f76cb6e667a4fc6d71db20250cf0976cd964dadc0c24c3fc4635669236` |
+| `Aunix payload.ext4` | `bd40a74940d621d78b8e63cbd677b17f7cac9883f87efbafb56fcc6ace4c863f` |
+| `c02/kernel.patch` | `f0d6fa334fe080f1a8bfe5a52265374c1c26e0d5368fcd817295de70fd8f34e0` |
+| `0013-guards.patch` | `d18c6fbaf738571612cf23ea22dec2d024e5455d04fc7875af63316396bd566a` |
+| `0014-exit-vmar.patch` | `30acf9704deda4cda29438865421b891c277c79d52c79508b6791547044c3854` |
+| `c02/embedded.img` | `c440d7ea3823141566aaa9d03dd63a787f479e1211b1a247e4a9a1740a73a1ac` |
+| `c02/esp.img` | `16227a3bd650ba18b6c2d6f8386fcc4c5233fc3be70a846774b775cf5422cb39` |
+| `zCore os` | `d5d861c914f3dc3068c2b9081b47c837a1a577bc90a89052a6b227f7eb04c014` |
+| `bin/exit7` | `d503ffe52d478799ee245c1cf79eb3f08d7f0cc27e5553b7303da0a5adc6adf1` |
+| `bin/extra` | `550560dec88537e69ab25fbef83d19ba2f9797bdba52b66da8dd6e4a67949a18` |
+| `bin/fault` | `d17e55a5967245ee99472e0b637fdcc24ed05a54e197d85afdfbc9da9fdc5380` |
+| `bin/hello-ac.elf` | `83e2380fad6676a93eb2f49f0b9994f162931d9602787710e498b8c10367e36d` |
+| `bin/stderr` | `9c9987722edfff483a36d8ebb18b2af162cf8162173580dea68d8fe99e2f82f6` |
+| `bin/supervise` | `cc2087ea8981a895c9b8b603f112fbb184d573e31f9c2441f32127ae0b3abf1e` |
+| `nix/store/y8g2m8zha8fdwd6klf3jngqndf9nv9j2-glibc-2.42-100/lib/ld-linux-aarch64.so.1` | `59c7c3632ea58c57300ce9a0aed04afec1b236d0d1609af1b38859b62cc60b08` |
+| `nix/store/y8g2m8zha8fdwd6klf3jngqndf9nv9j2-glibc-2.42-100/lib/libc.so.6` | `d9dd89e0d66017fca3aa229cfe311b5ff819c03a691c844749185d0c07043868` |
+| `run/os153/bad/bin/probe` | `d0800121bfce6a9cbf4ef33a395f92c83e190cf6f73220fd2e2e7df726d74bfc` |
+| `run/os153/bad/lib/libos156probe.so.1` | `5f2dd3761a16c04c590575cd0bb06131c69050f85280b85fce1c85196b265bb0` |
+| `run/os153/bin/nointerp` | `5647c91c86b1a2f527a6a10638bae6cd5009bbc0b290623a44130e6cc1841b18` |
+| `run/os153/bin/nolib` | `62312a6df391097a2c9c203800f6595a31e9e511c3f4ff0a97e7d072449318b3` |
+| `run/os153/bin/probe` | `fbd2ed7ca98889eebb67e270a555f91f76ad83fc7b1214056ee04c8e55228181` |
+| `run/os153/bin/wrongarch` | `00b6163db0c44d8d7b0139f0e7f83578522ac6a58391e06cd03ed852af08351c` |
+| `run/os153/lib/libos156probe.so.1` | `40aa54543348156592ed07f34f1f5061186e75ce59e0bb6e98273272604fb3c0` |
+
+命令模板见[复跑说明](../../experiments/zcore/arm64/abi/README.md)。本批 `B/official` 和 `B/offline02` 逐项等空闲并要求实施树干净，具体参数见对应日志。复跑时另取输出名，保留来源批次，禁止覆盖原件。制备命令只负责显式编译及冻结，正式运行与离线检查都不编译。每个离线命令外层用 `timeout 9.94s`，连同启动和退出按 10.000 秒核实。开发、正式和离线结果各自记录。
+
+### 逐项验收
+
+| 验收 | 新批实测及对应拒绝 |
+|---|---|
+| AC-01 · V-01、V-02、V-14 | 固定 A、B 与 GNU 闭包，核对两盘程序、加载器及库。4 项输入变异按目标拒绝。每次使用独立 QMP、进程和盘副本，重新拆分 PL011，复算原件和未变副本均通过 |
+| AC-02 · V-02 | GNU 直接装载，入口、栈、辅助向量、构造、BSS、动态映射与原始调用吻合。缺解释器 ENOENT，错架构 ENOEXEC，拒绝后原 CLOEXEC 文件仍可用。缺库由 ld.so 拒绝，退出 127 |
+| AC-03 · V-03～05 | 正确 TLS 隔离，坏库串值被发现。无效 clone、tryjoin 忙、join 值和 TID 清零通过。普通和掩码唤醒、空唤醒、错值、非法掩码及相对和绝对超时符合预期。新增线程栈核验见下 |
+| AC-04 · V-06、V-07 | WNOHANG 两路、定向等待、退出 7、信号 4、再次回收 ECHILD、托管开关及三代父子关系一致，回收孙进程状态 2304 |
+| AC-05 · V-08、V-12 | Unix 双向凭据和 UID/GID 1000 对照成立。拒绝回升权限、重复 bind 和异身份握手，能按同身份重连并在原实例退出后接管 |
+| AC-06 · V-09～12 | fd 传递后可读写，偏移共享，坏 fd、截断、断开、CLOEXEC 与引用回滚符合预期。按名、按传入 fd 和第二页共享，私有写隔离，超长拒绝。dup、关一份、解锁、持有者退出、EOF、重建连接和锁接管均通过。主动解除与 lifetime 两种自动清理路径均通过 |
+| AC-07 · V-13、V-14 | 五轮完整引导各执行原 hello，stdout 恰为 `48656c6c6f2c20776f726c64210a` 共 14 字节，stderr 空、双 EOF、状态 0。另五轮实际 KVM 分别核错外盘仍取内嵌标记、尾随 00、stderr 48、退出 7 原始 1792、UDF 信号 4。所有轮次均自然退出 |
+
+**离线首错与重试。** 首次 `controls` 在 61 个证据变异后中断。构造 joint EOF 反例时，fork 行尾模式缺少多行标志，错误地从整份内核串口找到了 0 个子进程。实际为 1732→1759、1787，后者 nr=63 返回 0。提交 `29356062a3c1ebeadbe6fd3e19150e214941de70` 只给 [repair_controls.py](../../experiments/zcore/arm64/abi/repair_controls.py) 这条定位表达式补 `re.M`。它不在制备、来宾或正式检查器的调用链内。内核、载荷、冻结清单、十轮运行代码及接受与拒绝判据完全未变。保留 `B/controls` 和错误栈，待空闲后用 `controls02` 从头重跑所有输入和证据变异。完整实机十轮此前已经一次通过，未发生引导中断、跳轮或补轮。下表汇总成功反例命令的逐项时间，第一次的分项留在原目录同名 JSON。
+
+逐轮从实际 QMP 回复核实 present=true，Aunix 及 8 轮 zCore KVM 均 enabled=true，reference 的 TCG 为 false。十个 QEMU PID 互异且与各自 QMP 对端一致，执行区间无重叠，返回 0。Aunix 基盘前后摘要一致，服务成功停止并完成系统断电。zCore 均核实 GICv2、UEFI、内嵌 SFS、真实睡眠和定时唤醒、首进程退出与 shutdown。原始记录位于 `B/full/<轮次>/` 下的 process.json、serial.log、qemu.log 以及 zCore 的 serial.raw、kernel.log。
+
+| zCore | 0x66 返回 EINVAL | 保护段 | 释放 | 正常 / UDF / 父 PID | 两个 VMO | 依时序的强引用数 |
+|---|---:|---:|---:|---|---|---|
+| reference | 4 | 7 | 8 | 1844 / 1871 / 1815 | 1899 / 1920 | 1,1,1,0,0 |
+| cold1 | 4 | 7 | 8 | 1844 / 1872 / 1815 | 1902 / 1920 | 1,1,1,0,0 |
+| cold2 | 4 | 7 | 8 | 1844 / 1872 / 1815 | 1902 / 1920 | 1,1,1,0,0 |
+| cold3 | 4 | 7 | 8 | 1844 / 1872 / 1815 | 1902 / 1920 | 1,1,1,0,0 |
+
+保留原有 51 个证据变异及其拒绝原因，新增 29 项。首轮复审误收的 13 项全部按目标拒绝，另保留已知负控和静态轮挑战对照。F-01 增补 8 种栈证据变化，F-02 增补 6 种过早释放及泄漏对照。跨批样本取自 `P/full01/cold2`（批次 `807f35b208fc77fef4f0ba7f47aee5f9`），将 nointerp 的 fork 至 wait 全段移入本批 cold1 的隔离副本。重算通道、原始串口和日志摘要后，整批以 `exec challenge` 拒绝。变异偏移、复原、来源与索引见 `B/controls02/`，原件及未变隔离副本完整复算通过。
+
+### 修复后正式十轮计时
+
+批次 `4101f59df751e2a0e4770e7f2c56e39b`，`full/suite.json` 的索引 SHA-256 为 `b9f815c080d96f7b7e3cf9b80f38c815a138dd7948d1839328c36ba9fc7e15c3`。运行命令 `full` 含每轮复核，墙钟 175.973985298 秒。
+
+下表单位为秒。QMP 握手上限 10，来宾上限分别为 Aunix KVM 180、zCore TCG 60、zCore KVM 30，清理上限 5。各阶段独立判定。关机取观察到监督器结束至 QEMU 退出的时长，已计入来宾。
+
+| 目录 | 模式 | QEMU PID | 准备 | QMP | 来宾 | 其中关机 | 清理 | 摘要复核 | 整轮 | 分段计时 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| linux | aunix | 3809420 | 5.555808 | 0.234165 | 98.786192 | 91.306071 | 0.000010 | 5.690078 | 110.266318 | 限内 |
+| reference | tcg | 3822645 | 0.073201 | 0.047947 | 13.481182 | 0.015536 | 0.000009 | 0.006861 | 13.609259 | 限内 |
+| cold1 | kvm | 3823203 | 0.074408 | 0.047161 | 11.244522 | 0.015429 | 0.000013 | 0.011644 | 11.377827 | 限内 |
+| cold2 | kvm | 3824206 | 0.067090 | 0.047594 | 11.271955 | 0.003176 | 0.000009 | 0.006915 | 11.393611 | 限内 |
+| cold3 | kvm | 3824756 | 0.070807 | 0.048622 | 11.374552 | 0.015503 | 0.000012 | 0.011370 | 11.505437 | 限内 |
+| wrong-disk | kvm | 3825180 | 0.067478 | 0.046973 | 3.110639 | 0.007296 | 0.000029 | 0.003207 | 3.228389 | 限内 |
+| extra | kvm | 3825905 | 0.071040 | 0.046614 | 3.144245 | 0.007257 | 0.000009 | 0.001846 | 3.263810 | 限内 |
+| stderr | kvm | 3826410 | 0.069424 | 0.047010 | 3.262066 | 0.007277 | 0.000012 | 0.003163 | 3.381760 | 限内 |
+| exit7 | kvm | 3827027 | 0.073779 | 0.047321 | 3.214062 | 0.007320 | 0.000015 | 0.003091 | 3.338339 | 限内 |
+| fault | kvm | 3827728 | 0.067713 | 0.046916 | 3.214293 | 0.007290 | 0.000013 | 0.003269 | 3.332282 | 限内 |
+
+### 完整引导内的 17 个场景
+
+各轮列出监督器实际回收的子进程 PID。末列依次为 reference、cold1、cold2、cold3 各自从 fork 到 OS153_WAIT 的内核时钟差，单位为秒。Aunix 无逐场景时钟。
+
+| 场景 | linux | reference | cold1 | cold2 | cold3 | zCore 四轮用时 |
+| --- | --- | --- | --- | --- | --- | --- |
+| hello | 784 | 1054 | 1054 | 1054 | 1054 | 0.059612 / 0.029975 / 0.030301 / 0.029945 |
+| load | 785 | 1069 | 1069 | 1069 | 1069 | 0.202233 / 0.173336 / 0.167117 / 0.168236 |
+| nointerp | 786 | 1099 | 1099 | 1099 | 1099 | 0.050257 / 0.071330 / 0.068236 / 0.069408 |
+| wrongarch | 787 | 1112 | 1112 | 1112 | 1112 | 0.040907 / 0.070667 / 0.068607 / 0.068752 |
+| nolib | 788 | 1125 | 1125 | 1125 | 1125 | 0.076367 / 0.085453 / 0.085583 / 0.083546 |
+| tls | 789 | 1142 | 1142 | 1142 | 1142 | 0.714056 / 0.405470 / 0.407705 / 0.396591 |
+| badtls | 792 | 1178 | 1178 | 1178 | 1178 | 0.709685 / 0.413810 / 0.402340 / 0.410401 |
+| threads | 795 | 1215 | 1215 | 1215 | 1215 | 0.692763 / 0.359841 / 0.364030 / 0.352114 |
+| futex | 798 | 1257 | 1257 | 1257 | 1257 | 0.500200 / 0.365251 / 0.366121 / 0.357521 |
+| wait | 801 | 1292 | 1292 | 1292 | 1292 | 0.477756 / 0.347378 / 0.353217 / 0.341138 |
+| adopt | 813 | 1383 | 1383 | 1383 | 1383 | 0.335768 / 0.295782 / 0.295398 / 0.290956 |
+| uds | 816 | 1447 | 1447 | 1447 | 1447 | 0.665756 / 0.607251 / 0.602893 / 0.617077 |
+| rights | 819 | 1533 | 1533 | 1533 | 1533 | 0.762961 / 0.755973 / 0.740043 / 0.753192 |
+| map | 821 | 1607 | 1607 | 1607 | 1607 | 0.429601 / 0.428574 / 0.440414 / 0.430283 |
+| lock | 823 | 1663 | 1663 | 1663 | 1663 | 0.500793 / 0.468805 / 0.477970 / 0.461751 |
+| joint | 826 | 1732 | 1732 | 1732 | 1732 | 0.674371 / 0.771778 / 0.778311 / 0.776840 |
+| lifetime | 829 | 1815 | 1815 | 1815 | 1815 | 0.906996 / 0.849455 / 0.861998 / 0.837093 |
+
+### 其他整机命令的已记录阶段
+
+按命令标识和轮次查找。分段计时仅表示用时，开发诊断的探针结论另记。
+
+| 命令及轮次 | 模式 | QEMU PID | 准备 | QMP | 来宾 | 其中关机 | 清理 | 摘要复核 | 整轮 | 分段计时 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| dev-prelife/lifetime | kvm | 3517089 | 0.069534 | 0.046022 | 4.600674 | 0.063738 | 0.000013 | 0.004323 | 4.720646 | 限内 |
+| obs01-lifetime/lifetime | kvm | 3520109 | 0.073228 | 0.047106 | 4.760881 | 0.063928 | 0.000013 | 0.004508 | 4.885813 | 限内 |
+| dev01-lifetime/lifetime | kvm | 3523628 | 0.078155 | 0.063354 | 4.816487 | 0.031579 | 0.000013 | 0.004608 | 4.962703 | 限内 |
+| dev01-tls/tls | kvm | 3524501 | 0.080519 | 0.048457 | 3.568681 | 0.015411 | 0.000013 | 0.004133 | 3.701880 | 限内 |
+| dev01-threads/threads | kvm | 3524851 | 0.075283 | 0.046727 | 3.731781 | 0.007351 | 0.000013 | 0.004098 | 3.857990 | 限内 |
+| dev01-futex/futex | kvm | 3525126 | 0.075834 | 0.046488 | 3.565841 | 0.015551 | 0.000010 | 0.002580 | 3.690809 | 限内 |
+| dev01-full/full | kvm | 3659667 | 0.079789 | 0.046134 | 9.790973 | 0.031518 | 0.000029 | 0.013944 | 9.931005 | 限内 |
+| dev02-stderr/stderr | kvm | 3733095 | 0.078251 | 0.055650 | 3.349713 | 0.015525 | 0.000012 | 0.003599 | 3.487303 | 限内 |
+
+### 包装命令墙钟
+
+按启动先后列出 logs 下的 .time，参数见同名 .cmd。计时含命令启动、准备、子进程、断言与清理，不含启动前等待空闲。普通离线命令限 10.000 秒。退出码另列，保留此前失败记录。
+
+| 命令标识 | 类别 | 退出码 | 墙钟秒 | 计时规则 |
+| --- | --- | --- | --- | --- |
+| links-before | 离线 | 1 | 0.064753776 | 限内 |
+| links-after | 离线 | 0 | 0.067021063 | 限内 |
+| path-tests | 离线 | 0 | 0.056646380 | 限内 |
+| dev-payload | 制备 | 0 | 14.407401259 | — |
+| dev-k12 | 制备 | 0 | 4.116490629 | — |
+| dev-prelife | 整机 | 0 | 5.304591848 | 分阶段 |
+| obs01 | 制备 | 0 | 3.113250907 | — |
+| obs01-lifetime | 整机 | 0 | 5.480668334 | 分阶段 |
+| dev01 | 制备 | 0 | 3.662991326 | — |
+| dev01-lifetime | 整机 | 0 | 5.594622156 | 分阶段 |
+| dev01-tls | 整机 | 0 | 4.356951238 | 分阶段 |
+| dev01-threads | 整机 | 0 | 4.462944687 | 分阶段 |
+| dev01-futex | 整机 | 0 | 4.318989405 | 分阶段 |
+| hist-native02 | 离线 | 0 | 9.709950767 | 限内 |
+| hist-review153-01 | 离线 | 0 | 7.173469002 | 限内 |
+| hist-review153-02 | 离线 | 0 | 6.544594025 | 限内 |
+| hist-delivery153 | 离线 | 0 | 6.571851841 | 限内 |
+| dev01-full | 整机 | 0 | 10.670620633 | 分阶段 |
+| check-dev01 | 离线 | 0 | 0.747601481 | 限内 |
+| check-observer | 离线 | 1 | 0.863494583 | 限内 |
+| old-stack | 离线 | 0 | 0.057793657 | 限内 |
+| dev-payload2 | 制备 | 0 | 13.197189275 | — |
+| dev02 | 制备 | 0 | 2.797199083 | — |
+| dev02-stderr | 整机 | 0 | 4.112909371 | 分阶段 |
+| check-dev02 | 离线 | 0 | 0.696177534 | 限内 |
+| payload | 制备 | 0 | 6.352522676 | — |
+| c02 | 制备 | 0 | 14.595213203 | — |
+| unit153 | 离线 | 0 | 0.076553845 | 限内 |
+| unit156 | 离线 | 0 | 0.093046777 | 限内 |
+| full | 整机 | 0 | 175.973985298 | 分阶段 |
+| check | 离线 | 0 | 1.197072949 | 限内 |
+| controls | 离线 | 1 | 3.197807944 | 限内 |
+| controls02 | 离线 | 0 | 4.112352727 | 限内 |
+| summary | 离线 | 0 | 0.041729053 | 限内 |
+| rollup01 | 离线 | 1 | 0.077175723 | 限内 |
+| rollup02 | 离线 | 0 | 0.090315502 | 限内 |
+
+### 离线逐项计时
+
+单测 13 项，输入反例 4 项，证据反例 80 项。证据索引 `6795142eecfbe6b60a5ccda3faa9415af5bfe6f6dfa803630693128e66da895d`。单项记录取自 `logs/unit156`、`controls02/inputs.json` 与 `controls02/results.json`。共同准备与清理计入 `unit156`、`controls02` 各自的命令墙钟。
+
+| 类别 | 项目 | 检查目标或实际拒绝理由 | 秒 | 结果 |
+| --- | --- | --- | --- | --- |
+| 单测 | AbiOracle.test_interleaved_calls | 按线程配对，拒绝进程串线、缺失及重叠 | 0.000334047 | 通过 |
+| 单测 | Capture.test_runtime_fault | 区分缺库、内核 panic 和 LibOS | 0.011905332 | 通过 |
+| 单测 | Capture.test_uart_binary | 保留串口二进制数据 | 0.000044528 | 通过 |
+| 单测 | Capture.test_uart_fragments | 拆帧并拒绝非法嵌套 | 0.018245676 | 通过 |
+| 单测 | Historical.test_changed_byte | 拒绝单字节替换 | 0.000623902 | 通过 |
+| 单测 | Historical.test_digest | 拒绝错误摘要 | 0.000079920 | 通过 |
+| 单测 | Historical.test_missing_under_link | 拒绝父目录为链接的缺失路径 | 0.000052096 | 通过 |
+| 单测 | Historical.test_no_basename_fallback | 拒绝不同目录的同名文件 | 0.000085647 | 通过 |
+| 单测 | Historical.test_noncanonical | 拒绝非规范路径 | 0.000049392 | 通过 |
+| 单测 | Historical.test_only_packaged_musl_target | 拒绝非发行包约定的 musl 链接目标 | 0.000128960 | 通过 |
+| 单测 | Historical.test_original_link | 拒绝原位置的有效链接和悬空链接 | 0.000220719 | 通过 |
+| 单测 | Historical.test_pinned | 允许固定历史路径按原摘要重定位 | 0.000159695 | 通过 |
+| 单测 | Historical.test_relocation_link | 拒绝指向链接的重定位目标 | 0.000151808 | 通过 |
+| 输入 | architecture | `EM_AARCH64` | 0.010413670 | 预期拒绝 |
+| 输入 | missing-dependency | `guest closure` | 0.057826884 | 预期拒绝 |
+| 输入 | old-sfs | `embedded SFS files` | 0.008643306 | 预期拒绝 |
+| 输入 | same-name-library | `dependency/TLS /run/os153/lib/libos156probe.so.1` | 0.014507473 | 预期拒绝 |
+| 证据 | adopt-parent | `getppid` | 0.038570551 | 预期拒绝 |
+| 证据 | ancillary-byte | `ancillary delivery` | 0.040639908 | 预期拒绝 |
+| 证据 | backing-file | `wrong qcow2 backing` | 0.000750517 | 预期拒绝 |
+| 证据 | base-change | `Aunix base` | 0.000850501 | 预期拒绝 |
+| 证据 | conflicting-exit | `exit status` | 0.034672763 | 预期拒绝 |
+| 证据 | cross-batch | `wrong batch` | 0.000273056 | 预期拒绝 |
+| 证据 | digest-overrun | `digest timing` | 0.000304610 | 预期拒绝 |
+| 证据 | discard-false-success | `stack DECOMMIT proof` | 0.038068389 | 预期拒绝 |
+| 证据 | discard-range | `stack discard range` | 0.038128388 | 预期拒绝 |
+| 证据 | discard-reuse | `stack DECOMMIT proof` | 0.037932868 | 预期拒绝 |
+| 证据 | dup | `lock duplicate` | 0.042345248 | 预期拒绝 |
+| 证据 | duplicate-case | `load executable` | 0.006485901 | 预期拒绝 |
+| 证据 | duplicate-end | `extra supervisor records` | 0.006830110 | 预期拒绝 |
+| 证据 | duplicate-round | `wrong suite` | 0.000075328 | 预期拒绝 |
+| 证据 | early-takeover | `lock timeline` | 0.043252678 | 预期拒绝 |
+| 证据 | eof | `joint stream` | 0.043188293 | 预期拒绝 |
+| 证据 | exec-errno | `nointerp exec errno` | 0.006521996 | 预期拒绝 |
+| 证据 | exec-fd | `failed exec descriptor` | 0.034921741 | 预期拒绝 |
+| 证据 | exit-fatal-early | `post-wait references` | 0.044680722 | 预期拒绝 |
+| 证据 | exit-fatal-last | `post-wait references` | 0.044761393 | 预期拒绝 |
+| 证据 | exit-fatal-leak | `post-wait references` | 0.044790387 | 预期拒绝 |
+| 证据 | exit-normal-early | `post-wait references` | 0.044775250 | 预期拒绝 |
+| 证据 | exit-normal-last | `post-wait references` | 0.044732898 | 预期拒绝 |
+| 证据 | exit-normal-leak | `post-wait references` | 0.044752768 | 预期拒绝 |
+| 证据 | foreign-challenge | `wrong batch challenge` | 0.000292242 | 预期拒绝 |
+| 证据 | foreign-peer | `peer credentials` | 0.039496221 | 预期拒绝 |
+| 证据 | foreign-view | `shared offsets or private isolation` | 0.041694988 | 预期拒绝 |
+| 证据 | guard-false-success | `stack guard advice` | 0.038107237 | 预期拒绝 |
+| 证据 | guard-missing | `stack guard fallback` | 0.038012388 | 预期拒绝 |
+| 证据 | guard-no-proof | `stack GUARD proof` | 0.037805363 | 预期拒绝 |
+| 证据 | guard-pages | `stack GUARD proof` | 0.037978676 | 预期拒绝 |
+| 证据 | guard-range | `stack guard mprotect` | 0.038047028 | 预期拒绝 |
+| 证据 | guest-replay | `supervisor start, nonce or marker` | 0.006654956 | 预期拒绝 |
+| 证据 | hello-exit | `hello static result` | 0.006476284 | 预期拒绝 |
+| 证据 | kernel-exit | `exit status` | 0.034603721 | 预期拒绝 |
+| 证据 | known-negative | `exec syscall` | 0.034534697 | 预期拒绝 |
+| 证据 | kvm-disabled | `QMP KVM` | 0.000098337 | 预期拒绝 |
+| 证据 | late-observer | `observer after shutdown` | 0.000242226 | 预期拒绝 |
+| 证据 | late-ready | `challenge timing` | 0.001618571 | 预期拒绝 |
+| 证据 | linux-maps | `mapping source /run/os153/lib/libos156xxxxx.so.1` | 0.002082574 | 预期拒绝 |
+| 证据 | linux-power | `missing or unordered: reboot: Power down` | 0.001229704 | 预期拒绝 |
+| 证据 | map-fd | `file mmap syscall` | 0.034976062 | 预期拒绝 |
+| 证据 | mapped-file | `mapped library source` | 0.035606706 | 预期拒绝 |
+| 证据 | offset | `sender shared offset` | 0.040854325 | 预期拒绝 |
+| 证据 | omit-round | `wrong suite` | 0.000110769 | 预期拒绝 |
+| 证据 | omitted-case | `wrongarch executable` | 0.006502988 | 预期拒绝 |
+| 证据 | one-ns | `monotonic interval` | 0.005751191 | 预期拒绝 |
+| 证据 | over-cleanup | `cleanup timeout` | 0.000088241 | 预期拒绝 |
+| 证据 | over-guest | `incomplete run` | 0.000090624 | 预期拒绝 |
+| 证据 | over-handshake | `incomplete run` | 0.000097265 | 预期拒绝 |
+| 证据 | page | `view mapping` | 0.041619211 | 预期拒绝 |
+| 证据 | pl011-replay | `PL011 replay` | 0.006229178 | 预期拒绝 |
+| 证据 | prctl | `subreaper calls` | 0.038644006 | 预期拒绝 |
+| 证据 | qemu-exit | `incomplete run` | 0.000098704 | 预期拒绝 |
+| 证据 | qmp-id | `QMP reply ID` | 0.000101999 | 预期拒绝 |
+| 证据 | qmp-peer | `QMP peer` | 0.000134705 | 预期拒绝 |
+| 证据 | qmp-presence | `QMP KVM` | 0.000099729 | 预期拒绝 |
+| 证据 | qmp-round | `QMP round` | 0.000107232 | 预期拒绝 |
+| 证据 | queue | `timeout queue` | 0.037578416 | 预期拒绝 |
+| 证据 | raw-exec | `exec syscall` | 0.035079006 | 预期拒绝 |
+| 证据 | raw-exit | `exit syscall` | 0.034505529 | 预期拒绝 |
+| 证据 | raw-mask | `wake counts and masks` | 0.037512111 | 预期拒绝 |
+| 证据 | reuse-pid | `reused pid` | 0.044452094 | 预期拒绝 |
+| 证据 | service | `Aunix service` | 0.001719947 | 预期拒绝 |
+| 证据 | shutdown | `missing or unordered: shutdown...` | 0.034294887 | 预期拒绝 |
+| 证据 | splice | `exec challenge` | 0.084582991 | 预期拒绝 |
+| 证据 | static-exit | `static exit syscall` | 0.008862445 | 预期拒绝 |
+| 证据 | static-token | `exec challenge` | 0.008797996 | 预期拒绝 |
+| 证据 | static-write | `static write syscall` | 0.008811227 | 预期拒绝 |
+| 证据 | stderr-eof | `hello result, stream length or EOF` | 0.006539579 | 预期拒绝 |
+| 证据 | stdout-eof | `hello result, stream length or EOF` | 0.006581901 | 预期拒绝 |
+| 证据 | swapped-drive | `external.img` | 0.010006964 | 预期拒绝 |
+| 证据 | tcg-enabled | `QMP KVM` | 0.000099200 | 预期拒绝 |
+| 证据 | tid | `gettid actor` | 0.036904586 | 预期拒绝 |
+| 证据 | timeout | `failed boot` | 0.000086624 | 预期拒绝 |
+| 证据 | tls-value | `shared-DSO TLS contamination` | 0.009225982 | 预期拒绝 |
+| 证据 | wait-status | `WNOHANG, direct reap or duplicate wait` | 0.009261855 | 预期拒绝 |
+| 证据 | wake-count | `futex wake count or wait return` | 0.009273536 | 预期拒绝 |
+| 证据 | write | `static write syscall` | 0.034701772 | 预期拒绝 |
+| 证据 | wrong-manifest | `wrong run` | 0.000086576 | 预期拒绝 |
+
+### 交接与限制
+
+阶段证据绑定 `e194623` 与离线反例定位补正 `2935606`。本轮只改本仓实施树和本计划私有目录，未改其他检出。正式数据位于 `B/full`，十轮索引为 `B/summary.json`，输入和证据反例在 `B/controls02`。重新复算时从实施树根运行，使用新建输出目录并保存墙钟。下例的 P、D 与复跑说明一致。实机代码标识另存于 `B/boot-code`，离线修正提交见 `B/code`。
+
+```bash
+B="$P/repair01"
+M="$B/c02/manifest.json"
+timeout 9.94s python3 -B "$D/check.py" --manifest "$M" --run "$B/full"
+timeout 9.94s python3 -B "$D/controls.py" --manifest "$M" --run "$B/full" \
+  --foreign "$P/full01" --out "$P/fresh-offline01"
+```
+
+本轮文档检查 `docs01` 用时 0.142472913 秒。对照 668a47c 检查 7 份 Markdown、345 处可达引用、76 个锚点及 15 段 Bash 语法，50 处新增或改行引用均可解析。60 处旧引用仍无法从独立实施树直接解析，均未改动。计划 r1 的 §5、§6.1、§7、§10 与退回时一致，原独立复审报告不变。补记后用同一命令再核，记录见 `B/logs/docs02.time`。
+
+下一步由独立复审者在本实施树最终提交上复核两份增量及既有补丁、退出对象和跨批拒绝证据，另用新目录等空闲后重跑。保留 [OS153-INVENTORY-PATH](../plans/DEBTS.md#os153-inventory-path)、[受测 ABI 范围](../plans/DEBTS.md#zcore-arm64-156)和 [WFI](../plans/DEBTS.md#zcore-arm64-153) 的待办。没有验证 SMP、任意 madvise、完整权限、通用文件写回、Counter 或 RQ 窗口。无规范增量。
+
+截至本次核对，远端跟踪引用 `origin/main@c852d9b` 已归档另一份 ACS-15 同号计划，且占用 `docs/reports/plan-156.md`。合入前须协调编号和报告路径，再核主线组合、子模块和落地主检出。保持本次 r1 及证据身份，未合入、归档或推送。

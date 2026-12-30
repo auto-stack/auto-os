@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-156
-status: executing
+status: execution_done
 feature_name: spark-zcore-arm64-linux-abi
 author: [Codex]
 plan_revision: 1
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 5
+current_step: 9
 total_steps: 9
 ---
 
@@ -23,7 +23,7 @@ total_steps: 9
 
 承接 [K-05 C](../roadmaps/autoos-kernel-ports.md#k-05) 与[设计 06 r9](../design/06-low-power-devices-and-kernel-roadmap.md#spark-linux-abi)。[PLAN-153](archive/153-spark-zcore-arm64-native.md) 已验证静态 Auto ELF。下一步用同一份动态程序检验两种内核能否装入相同的 GNU 运行库，并保持线程、进程和跨进程资源的正确行为。
 
-**r1 首次独立复审要求返工，保留 T-02、T-03、T-06、T-07。** [实施批次](../reports/plan-156.md#full01)和[独立复审](../reviews/plan-156.md)均完成十轮。线程栈保护、退出释放、证据冲突和旧路径准入尚未通过。未合入、归档或推送。
+**r1 返工实施通过，待重新独立复审。** [首轮复审](../reviews/plan-156.md)的 F-01～F-04 已修复。[新证据](../reports/plan-156.md#repair01)覆盖全部十轮、静态原件、共享映射退出清理及跨批拒绝。未合入、归档或推送。
 
 ## 1. 目标
 
@@ -124,7 +124,7 @@ total_steps: 9
 
 ## 6. 测试设计
 
-**work 首轮及独立复审的结果分别见 §9。按 F-01～F-04 重开关联取证，修复后须整批重验。** 测试按输入、真实来宾和离线反例分层。V-02～V-12 的正常与拒绝路径均须在每次完整来宾运行中实际触发。用例独立进程隔离，期望失败的子进程由外层核对后回收。除明确的预期错误外，要求每个用例的完整输出匹配对应协议、stderr 空、正常退出 0。对 PID、虚址、fd 号、CPU 能力与调度顺序核关系，不能把 Aunix 某次实值硬编码给 zCore。
+**两次实施与中间的独立复审记录见 §9。返工后已按原标准在新目录完成全套。** 测试按输入、真实来宾和离线反例分层。V-02～V-12 的正常与拒绝路径均须在每次完整来宾运行中实际触发。用例独立进程隔离，期望失败的子进程由外层核对后回收。除明确的预期错误外，要求每个用例的完整输出匹配对应协议、stderr 空、正常退出 0。对 PID、虚址、fd 号、CPU 能力与调度顺序核关系，不能把 Aunix 某次实值硬编码给 zCore。
 
 ### 6.1 用例与判据
 
@@ -216,7 +216,7 @@ python3 -B "$D/controls.py" --manifest "$M" --run "$P/full01" --foreign "$P/revi
 
 所有九项均为 `owner_stage: work`，已获授权。在 `~/autostack/spark-k05/auto-os` 确认含 r1 的最新基线，使用唯一实施树 `~/autostack/.wt/os-156/auto-os`、分支 `plan-156-dev`。私有根为 §6.2 的 P，当前账号独占、0700、目录及文件禁止覆盖。zCore 仅改 P 内独立实验副本，补丁保存到 D 下。其他仓只读，禁用跨仓链接。任务以本节为准，有原生任务跟踪器时按同一 ID 登记。每项完成后回填提交、命令、逐例结果及证据路径。
 
-以下勾选反映首轮复审后的状态，各项下原实测保留为历史。T-01 修复 F-04，T-04、T-05 修复 F-01，T-08 修复 F-02 并复验联合 EOF 和锁的 dup。若改动退出链，同步回归 T-06。T-09 负责 F-03 的原始调用、跨批、计时及服务收尾核验，重新冻结和整批取证。保留 T-02、T-03 的基线和 T-06、T-07 的实测行为，托管参数及传 fd 偏移的验据问题归 T-09。
+以下勾选反映首轮返工后的状态，各项下原实测保留为历史。T-01 修复 F-04，T-04、T-05 修复 F-01，T-08 修复 F-02 并复验联合 EOF 和锁的 dup。若改动退出链，同步回归 T-06。T-09 负责 F-03 的原始调用、跨批、计时及服务收尾核验，重新冻结和整批取证。保留 T-02、T-03 的基线和 T-06、T-07 的实测行为，托管参数及传 fd 偏移的验据问题归 T-09。
 
 - [x] T-01 恢复基线。依赖实施授权。核 §3、清单和工作目录，新增 `D/replay153.py` 受控解析唯一旧路径，沿用 [旧检查器](../../experiments/zcore/arm64/check.py) 全部语义，补 `tests/test_zcore_arm64_abi.py` 的路径拒绝对照。按 §6.2 单独复算四批，记录平台、权限、可用空间和时限决定。更新复跑说明与路径债务。V-01 旧输入部分，AC-01。
   - 2026-12-30 · [T-01 记录](../reports/plan-156.md)。4 项路径测试、四次旧证据复算（40 轮）均通过，原件不变。
@@ -225,22 +225,26 @@ python3 -B "$D/controls.py" --manifest "$M" --run "$P/full01" --foreign "$P/revi
   - 2026-12-30 · [T-02 实测](../reports/plan-156.md)。payload03、aunix01、ac01，16 个场景及自然断电通过。
 - [x] T-03 建立 zCore 改动前记录。依赖 T-02。用 [sfs.rs](../../experiments/zcore/arm64/sfs.rs) 与 [prepare.py](../../experiments/zcore/arm64/prepare.py) 的装配规则在 D 实现 `kernel --variant ab` 和 `baseline`。从固定上游重放七补丁，逐字节核 diff，换入新 SFS。两种加速器分别留下静态回归、最早失败和未达项目。V-01、V-02、V-13、V-14，AC-01、AC-02、AC-07。
   - 2026-12-30 · [T-03 实测](../reports/plan-156.md)。ab01、before01，静态通过，两种加速器动态首错一致。
-- [ ] T-04 适配 GNU 装载。依赖 T-03。新增 `D/patches/`，按 §4.2 的 `sys_execve`、`LinuxElfLoader::load`、ELF 映射与系统调用分派逐项定位。`kernel --variant c` 从固定基线按序重放，复验 V-02 的所有入口和 V-13 正例，核两端装载文件。AC-01、AC-02。
+- [x] T-04 适配 GNU 装载。依赖 T-03。新增 `D/patches/`，按 §4.2 的 `sys_execve`、`LinuxElfLoader::load`、ELF 映射与系统调用分派逐项定位。`kernel --variant c` 从固定基线按序重放，复验 V-02 的所有入口和 V-13 正例，核两端装载文件。AC-01、AC-02。
   - 2026-12-30 · [T-04 实测](../reports/plan-156.md)。rg04 五轮成功，g05 重放 0008-gnu。
-  - 2026-12-30 · 返工。0013 对未实现的栈保护建议返回 EINVAL，dev01-full 的装载与静态路径通过。待统一制备及正式验收。
-- [ ] T-05 适配线程。依赖 T-04。核 `linux-syscall/src/{task,misc,lib}.rs`、`kernel-hal/src/common/context.rs`、`linux-object/src/{thread,process}.rs` 及 `zircon-object/src/signal/futex.rs`。按 §5.2 复跑 TLS、clone、join、超时及掩码对照。V-03～V-05，AC-03。
+  - 2026-12-30 · 返工。0013 对未实现的栈保护建议返回 EINVAL，dev01-full 的装载与静态路径通过。
+  - 2026-12-30 · `e194623` / `2935606` [正式复验](../reports/plan-156.md#repair01)。每次完整引导均通过装载及三项拒绝。
+- [x] T-05 适配线程。依赖 T-04。核 `linux-syscall/src/{task,misc,lib}.rs`、`kernel-hal/src/common/context.rs`、`linux-object/src/{thread,process}.rs` 及 `zircon-object/src/signal/futex.rs`。按 §5.2 复跑 TLS、clone、join、超时及掩码对照。V-03～V-05，AC-03。
   - 2026-12-30 · [诊断记录](../reports/plan-156.md)。rt03 和 t03more 定位掩码及 join 误判。rt05 四轮通过，详见 8f8c001 及后续验证。
-  - 2026-12-30 · 返工。full01 的 TLS 空成功被拒。dev01 的 tls、threads、futex 冷启及单次完整诊断核对了保护、释放和复用。待统一制备及正式验收。
+  - 2026-12-30 · 返工。full01 的 TLS 空成功被拒。dev01 的 tls、threads、futex 冷启及单次完整诊断核对了保护、释放和复用。
+  - 2026-12-30 · `e194623` / `2935606` [正式复验](../reports/plan-156.md#repair01)。四轮完整 zCore 启动逐栈核验保护与释放，8 项变异全部命中拒绝条件。
 - [x] T-06 适配进程回收。依赖 T-05。核 `sys_wait4/sys_exit/sys_exit_group`、`wait_child/wait_child_any`、prctl 和父子表变化，扩展 `D/check.py` 区分线程、进程和跨代等待。V-06、V-07、V-13，AC-04、AC-07。
   - 2026-12-30 · [T-06 实测](../reports/plan-156.md)。rp02 四轮、check-p02b 通过。
 - [x] T-07 适配本地通信。依赖 T-06。按 §5.3 核 `linux-syscall/src/{lib,net}.rs`、`linux-object/src/net/`、`linux-object/src/process.rs` 和 fd 表。验证身份、连接、传递引用和拒绝回滚。V-08、V-09，AC-05、AC-06。V-09 的锁联合验证由 T-08 完成。
   - 2026-12-30 · [T-07 实测](../reports/plan-156.md)。ri04 凭据与流通过，传递、坏 fd 及 exec 达标。队列持锁场景复现假成功，由 T-08 关闭。
-- [ ] T-08 适配共享映射和单实例锁。依赖 T-07。核 `sys_mmap`、`get_vmo`、`dup`、`sys_flock` 与退出释放。执行 V-09～V-12 的全部分项及联合对照，记录对象持有和最后释放。AC-05、AC-06。
+- [x] T-08 适配共享映射和单实例锁。依赖 T-07。核 `sys_mmap`、`get_vmo`、`dup`、`sys_flock` 与退出释放。执行 V-09～V-12 的全部分项及联合对照，记录对象持有和最后释放。AC-05、AC-06。
   - 2026-12-30 · [T-08 实测](../reports/plan-156.md)。rm01 的 rights、map、lock、joint 及 check-m01c 全部通过。
-  - 2026-12-30 · 返工。obs01-lifetime 实测两个对象泄漏，0014 修复后相同退出路径的强引用归零。dev01-full 同时核了回收、锁与联合 EOF。待统一制备及正式验收。
-- [ ] T-09 冻结并验收。依赖 T-08。完成 `D/controls.py`、检查器与离线单测。从干净副本重放完整补丁，按 §6.2 新目录串行跑全套。提交 `D/README.md`、补丁与首错索引、`docs/reports/plan-156.md` 及设计、路线和债务的实测更新。V-01～V-14、AC-01～AC-07 均满足后方可转 execution_done，交独立复审。
+  - 2026-12-30 · 返工。obs01-lifetime 实测两个对象泄漏，0014 修复后相同退出路径的强引用归零。dev01-full 同时核了回收、锁与联合 EOF。
+  - 2026-12-30 · `e194623` / `2935606` [正式复验](../reports/plan-156.md#repair01)。五轮完整引导均通过 lifetime、回收及联合场景，6 项退出引用变异被拒。
+- [x] T-09 冻结并验收。依赖 T-08。完成 `D/controls.py`、检查器与离线单测。从干净副本重放完整补丁，按 §6.2 新目录串行跑全套。提交 `D/README.md`、补丁与首错索引、`docs/reports/plan-156.md` 及设计、路线和债务的实测更新。V-01～V-14、AC-01～AC-07 均满足后方可转 execution_done，交独立复审。
   - 2026-12-30 · fff676c，[T-09 实测](../reports/plan-156.md#full01)。c01 干净重放通过，full01、check-full01、controls01 通过。
-  - 2026-12-30 · 返工。F-03 补充原始调用、挑战、单调时间与服务收尾检查，dev02-stderr 核了静态轮挑战。待统一制备及正式验收。
+  - 2026-12-30 · 返工。F-03 补充原始调用、挑战、单调时间与服务收尾检查，dev02-stderr 核了静态轮挑战。
+  - 2026-12-30 · `e194623` / `2935606` [正式复验](../reports/plan-156.md#repair01)。验证 13 项误收、原负控和静态挑战，完成 c02、full、check、controls02 及 summary。
 
 T-04～T-08 每次先复现最小失败，只提交必要差异。每份补丁记录所依赖的前序、来源、可重放命令、撤回后现象及相邻正例。已有行为若已通过则只补证据。诊断入口示例为 `python3 -B "$D/run.py" --suite diagnose --mode tcg --case load --manifest "$M" --out "$P/diag01"`，按用例更换模式、编号与输出目录。分项不能替代 T-09。
 
@@ -251,6 +255,7 @@ T-04～T-08 每次先复现最小失败，只提交必要差异。每份补丁�
 | 2026-12-30 | new | PLAN-156 | 1 | pass | work，待用户下达实施指令，从 T-01 开始。整机时限见 §10 |
 | 2026-12-30 | work | PLAN-156 | 1 | pass | execution_done，停在独立复审前，未合入、归档或推送 |
 | 2026-12-30 | review | PLAN-156 | 1 | needs_fix | executing，回 work 处理 [F-01～F-04](../reviews/plan-156.md)，不进入 merge |
+| 2026-12-30 | work | PLAN-156 | 1 | pass | 返工 execution_done，交独立复审，未合入、归档或推送 |
 
 表中 new 行只记录立项。用户指定 K-05 C 范围，源基线为 `auto-os@5bdeb87c9869704cfcd734ece903ac3ca20ef189` 的设计 06 §1.2、路线 K-05 与 PLAN-153 归档交付，取号提交 `1da30f0`。立项稿以包含本文件第 0～10 节、设计 06 r9 与路线 C 的同次 Git 提交为准。实际 work 入口记录该提交及与最新 main 的差异。技能来源 `~/.agents/skills/`，`auto-plan-new/SKILL.md`、其 `references/verification-contract.md`、`auto-plan-design/SKILL.md` 的 SHA-256 前缀分别为 `55c8253975c1`、`73ea4ef36cd8`、`4270e3824115`。立项检查已核对文档结构、任务与验收编号、相对链接和锚点、示例命令的 shell 语法及 §3 所列制品身份。未进行执行验收或独立复审。
 
@@ -274,6 +279,17 @@ T-04～T-08 每次先复现最小失败，只提交必要差异。每份补丁�
 重开 T-01、T-04、T-05、T-08、T-09，保留 T-02、T-03、T-06、T-07，进度 4/9。影响 V-01～V-14 的准入、取证或整批签收，AC-01～AC-07 的结论逐项见报告。修复后在新目录按 §6、§10 重新验证并独立复审。远端已有同号 ACS-15 归档，合入前另行协调编号与报告路径。未合入、归档或推送。
 
 2026-12-30 · stage: work · r1 首轮返工。自 `668a47c1cd46ff407975e3f11d0efb292b6a8d0d` 在 §8 的实施树修复 F-01～F-04，保持 §10。证据为 `P/repair01`，不改原件、不改 ACL，只在本地提交。
+
+2026-12-30 · stage: work · PLAN-156 r1 · outcome: pass · [F-01～F-04 修复和整批证据](../reports/plan-156.md#repair01)。实施树 `~/autostack/.wt/os-156/auto-os`，分支 `plan-156-dev`，路径检查 `76772bb`，制备和十轮实测 `e1946239630b6b78b485cd0890a122b35a4db537`，离线 EOF 反例定位补正后 `29356062a3c1ebeadbe6fd3e19150e214941de70`。T-01～T-09、V-01～V-14、AC-01～AC-07 满足本阶段要求。§3 锁定版本不变，zCore 8de51f4 加 0001～0014，Aunix 1097f41，auto-lang 823efda 原 ELF，glibc 2.42-100，Rust nightly-2026-09-01。无 SD 增量，未改 ACL。
+
+| 返工结果 | 本次记录，单位为秒 |
+|---|---|
+| T-01 | 9 项路径检查，四批 40/40。native02、review153-01、review153-02、delivery153 依次 9.709951、7.173469、6.544594、6.571852 |
+| T-04～08 | GNU 栈保护与释放、进程终止后回收、托管和 IPC 取证通过。T-02、T-03 保留已通过的基线。开发单项诊断及撤回对照见报告 |
+| T-09 | 重新制备载荷 6.352523、内核 14.595213。正式 10/10 共 175.973985，连续 KVM 三次整轮 11.377827、11.393611、11.505437，均正常关机，§10 分段合规 |
+| T-09 离线 | 51/51、13/13 单测 0.076554、0.093047。原件复算 1.197073。首个离线反例命令定位 joint 子进程失败（3.197808），仅修反例定位，重跑 4 个输入及 80 个证据反例全部按预期拒绝 4.112353，证据索引 0.041729，交叉统计 0.090316。等待、单项计时及失败保留在报告和 `P/repair01/logs` |
+
+下一步在稳定提交上独立复审，另取新目录重跑。主线等价性、同号 ACS-15 计划与报告路径冲突、组合健康、落地主检出复算及后续交付留给合入阶段。此次停在独立复审前。
 
 ## 10. 待澄清事项
 
