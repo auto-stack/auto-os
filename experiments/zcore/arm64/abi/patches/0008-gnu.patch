@@ -1,0 +1,497 @@
+diff --git a/kernel-hal/src/bare/arch/aarch64/vm.rs b/kernel-hal/src/bare/arch/aarch64/vm.rs
+index 78dd031..c662c56 100644
+--- a/kernel-hal/src/bare/arch/aarch64/vm.rs
++++ b/kernel-hal/src/bare/arch/aarch64/vm.rs
+@@ -259,6 +259,11 @@ impl From<MMUFlags> for PTF {
+         if f.is_empty() {
+             return flags;
+         }
++        // Linux PROT_NONE must reserve the VA, but allow no EL0 access.
++        // Keep a valid, privileged read-only NX leaf for unmap/protect.
++        if f.contains(MMUFlags::USER) && !f.intersects(MMUFlags::RXW) {
++            return flags | PTF::VALID | PTF::AP_RO | PTF::PXN | PTF::UXN;
++        }
+         // AArch64 has no execute-only leaf encoding: executable mappings are
+         // valid and implicitly readable even when the ELF segment has PF_X
+         // without PF_R (as current Fuchsia userboot does).
+diff --git a/linux-object/src/loader/abi.rs b/linux-object/src/loader/abi.rs
+index c8d3932..088c2f9 100644
+--- a/linux-object/src/loader/abi.rs
++++ b/linux-object/src/loader/abi.rs
+@@ -7,6 +7,8 @@ use core::mem::{align_of, size_of_val};
+ use core::ops::Deref;
+ use core::ptr::null;
+ 
++pub(super) const STACK_LIMIT: usize = 0x4000;
++
+ /// process init information
+ pub struct ProcInitInfo {
+     /// args strings
+@@ -20,10 +22,22 @@ pub struct ProcInitInfo {
+ impl ProcInitInfo {
+     /// push process init information into stack
+     pub fn push_at(&self, stack_top: usize) -> Stack {
++        self.push_for(stack_top, None)
++    }
++
++    pub(super) fn push_for(&self, stack_top: usize, execfn: Option<&str>) -> Stack {
+         let mut writer = Stack::new(stack_top);
+         // from stack_top:
+         // program name
+-        writer.push_str(&self.args[0]);
++        writer.push_str(execfn.unwrap_or(&self.args[0]));
++        let extra = execfn.map(|_| {
++            let filename = writer.sp;
++            let mut random = [0u8; 16];
++            kernel_hal::rand::fill_random(&mut random);
++            writer.push_slice(&random);
++            // AT_RANDOM and AT_EXECFN refer to bytes in the new stack.
++            [25usize, writer.sp, 31, filename]
++        });
+         // environment strings
+         let envs: Vec<_> = self
+             .envs
+@@ -52,6 +66,9 @@ impl ProcInitInfo {
+         }
+         // auxiliary vector entries
+         writer.push_slice(&[null::<u8>(), null::<u8>()]);
++        if let Some(pairs) = extra {
++            writer.push_slice(&pairs);
++        }
+         for (&type_, &value) in self.auxv.iter() {
+             writer.push_slice(&[type_ as usize, value]);
+         }
+@@ -81,8 +98,8 @@ impl Stack {
+     /// create a stack
+     #[allow(clippy::uninit_vec, unsafe_code)] // FIXME: 这是什么东西？！为什么要这么做？！实在难以理解！！
+     fn new(sp: usize) -> Self {
+-        let mut data = Vec::with_capacity(0x4000);
+-        unsafe { data.set_len(0x4000) };
++        let mut data = Vec::with_capacity(STACK_LIMIT);
++        unsafe { data.set_len(STACK_LIMIT) };
+         Stack {
+             sp,
+             stack_top: sp,
+diff --git a/linux-object/src/loader/gnu.rs b/linux-object/src/loader/gnu.rs
+new file mode 100644
+index 0000000..4cfdd6c
+--- /dev/null
++++ b/linux-object/src/loader/gnu.rs
+@@ -0,0 +1,168 @@
++//! AArch64 Linux exec of a PIE with a self-relocating runtime linker.
++//! Validate and retain both files before invalidating the calling image.
++use super::{abi, LinuxElfLoader};
++use crate::error::{LxError, LxResult};
++use crate::fs::INodeExt;
++use alloc::{collections::BTreeMap, string::String, sync::Arc, vec::Vec};
++use core::ops::Range;
++use xmas_elf::{header::{Machine, Type}, program::Type as Ph, ElfFile};
++use zircon_object::{util::elf_loader::VmarExt, vm::*};
++
++/// A validated executable and interpreter, with absolute virtual address ranges.
++pub struct GnuExec<'a> {
++    main: ElfFile<'a>,
++    interp: &'a str,
++    linker: Vec<u8>,
++    app: Range<usize>,
++    ld: Range<usize>,
++    stack: Range<usize>,
++    initial: abi::Stack,
++}
++
++fn elf64(data: &[u8]) -> LxResult<ElfFile<'_>> {
++    // xmas-elf 0.7 assumes a complete ELF64 header and program table.
++    if data.len() < 64 || &data[..7] != b"\x7fELF\x02\x01\x01" {
++        return Err(LxError::ENOEXEC);
++    }
++    let elf = ElfFile::new(data).map_err(|_| LxError::ENOEXEC)?;
++    let h = &elf.header.pt2;
++    if h.machine().as_machine() != Machine::AArch64 || h.header_size() != 64
++        || h.ph_entry_size() != 56 || h.ph_count() == 0 || h.ph_offset() < 64
++        || h.ph_offset() % 8 != 0 || h.ph_offset() > data.len() as u64
++        || 56 * h.ph_count() as usize > data.len() - h.ph_offset() as usize
++    {
++        return Err(LxError::ENOEXEC);
++    }
++    Ok(elf)
++}
++
++fn interpreter<'a>(elf: &ElfFile<'a>) -> LxResult<Option<&'a str>> {
++    let mut path = None;
++    for p in elf.program_iter() {
++        if p.get_type().map_err(|_| LxError::ENOEXEC)? != Ph::Interp {
++            continue;
++        }
++        let end = p.offset().checked_add(p.file_size()).ok_or(LxError::ENOEXEC)?;
++        let bytes = elf.input.get(p.offset() as usize..end as usize)
++            .and_then(|s| s.strip_suffix(&[0])).ok_or(LxError::ENOEXEC)?;
++        if path.is_some() || !bytes.starts_with(b"/") || bytes.contains(&0) {
++            return Err(LxError::ENOEXEC);
++        }
++        path = Some(core::str::from_utf8(bytes).map_err(|_| LxError::ENOEXEC)?);
++    }
++    Ok(path)
++}
++
++fn align_up(value: usize, align: usize) -> LxResult<usize> {
++    value.checked_add(align - 1).map(|n| n & !(align - 1)).ok_or(LxError::ENOEXEC)
++}
++
++fn layout(elf: &ElfFile<'_>, floor: usize) -> LxResult<Range<usize>> {
++    let h = &elf.header.pt2;
++    if h.type_().as_type() != Type::SharedObject {
++        return Err(LxError::ENOEXEC);
++    }
++    let mut align = PAGE_SIZE;
++    let mut end = 0;
++    let mut has_headers = false;
++    let mut has_entry = false;
++    for p in elf.program_iter().filter(|p| p.get_type() == Ok(Ph::Load)) {
++        let a = p.align() as usize;
++        let va = p.virtual_addr() as usize;
++        let offset = p.offset() as usize;
++        let size = p.file_size() as usize;
++        let mem = p.mem_size() as usize;
++        if !a.is_power_of_two() || va % a != offset % a || va % PAGE_SIZE != offset % PAGE_SIZE
++            || round_down_pages(va) < end || mem == 0 || size > mem
++            || offset > elf.input.len() || size > elf.input.len() - offset
++        {
++            return Err(LxError::ENOEXEC);
++        }
++        align = align.max(a);
++        end = align_up(va.checked_add(mem).ok_or(LxError::ENOEXEC)?, PAGE_SIZE)?;
++        has_headers |= offset == 0 && va == 0 && p.flags().is_read()
++            && size >= h.ph_offset() as usize + h.ph_count() as usize * 56;
++        has_entry |= p.flags().is_execute()
++            && (va..va + size).contains(&(h.entry_point() as usize));
++    }
++    if !has_headers || !has_entry {
++        return Err(LxError::ENOEXEC);
++    }
++    let start = align_up(floor, align)?;
++    Ok(start..start.checked_add(end).ok_or(LxError::ENOEXEC)?)
++}
++
++impl LinuxElfLoader {
++    /// Inspect PT_INTERP without following it recursively or parsing GNU sections.
++    /// The original static program path remains responsible for files without it.
++    pub fn prepare_gnu<'a>(
++        &self,
++        vmar: &VmAddressRegion,
++        data: &'a [u8],
++        path: &str,
++        args: &[String],
++        envs: &[String],
++        ids: [usize; 4],
++    ) -> LxResult<Option<GnuExec<'a>>> {
++        let main = elf64(data)?;
++        let Some(interp) = interpreter(&main)? else { return Ok(None) };
++        let app = layout(&main, vmar.addr())?;
++        let linker = self.root_inode.lookup(interp)?.read_as_vec()?;
++        let ld_elf = elf64(&linker)?;
++        if interpreter(&ld_elf)?.is_some() {
++            return Err(LxError::ENOEXEC);
++        }
++        let ld = layout(&ld_elf, app.end)?;
++        let stack = ld.end..ld.end.checked_add(self.stack_pages * PAGE_SIZE).ok_or(LxError::ENOMEM)?;
++        if !vmar.contains(stack.end - 1) {
++            return Err(LxError::ENOMEM);
++        }
++        let h = &main.header.pt2;
++        let [uid, euid, gid, egid] = ids;
++        let auxv = BTreeMap::from([
++            (abi::AT_BASE, ld.start),
++            (abi::AT_ENTRY, app.start + h.entry_point() as usize),
++            (abi::AT_PHDR, app.start + h.ph_offset() as usize),
++            (abi::AT_PHENT, h.ph_entry_size() as usize),
++            (abi::AT_PHNUM, h.ph_count() as usize),
++            (abi::AT_PAGESZ, PAGE_SIZE),
++            (11, uid), (12, euid), (13, gid), (14, egid),
++            (16, 3), // AT_HWCAP: FP and ASIMD, common to both target CPUs.
++            (17, 100), // AT_CLKTCK
++            (23, (uid != euid || gid != egid) as usize), // AT_SECURE
++            (26, 0), // AT_HWCAP2: no optional extensions advertised.
++        ]);
++        // argc and two vector terminators, auxv plus RANDOM/EXECFN/NULL,
++        // two sets of strings, executable filename, entropy and alignment.
++        let fixed = 3 * 8 + (auxv.len() + 3) * 16 + path.len() + 1 + 16 + 15;
++        let need = args.iter().chain(envs).try_fold(fixed, |n, s| n.checked_add(s.len() + 9));
++        if need.ok_or(LxError::E2BIG)? > abi::STACK_LIMIT.min(stack.len()) {
++            return Err(LxError::E2BIG);
++        }
++        let info = abi::ProcInitInfo { args: args.to_vec(), envs: envs.to_vec(), auxv };
++        let initial = info.push_for(stack.end, Some(path));
++        Ok(Some(GnuExec { main, interp, linker, app, ld, stack, initial }))
++    }
++}
++
++impl GnuExec<'_> {
++    /// Map both PT_LOAD sets. GNU ld.so owns all relocations, including RELR.
++    pub fn install(self, vmar: &Arc<VmAddressRegion>, pid: u64) -> LxResult<(usize, usize)> {
++        let linker = elf64(&self.linker)?;
++        for (range, elf) in [(&self.app, &self.main), (&self.ld, &linker)] {
++            let image = vmar.allocate_at(range.start - vmar.addr(), range.len(),
++                                         VmarFlags::CAN_MAP_RXW, PAGE_SIZE)?;
++            image.load_from_elf(elf)?;
++        }
++        let stack = VmObject::new_paged(self.stack.len() / PAGE_SIZE);
++        stack.write(self.stack.len() - self.initial.len(), &self.initial)?;
++        vmar.map_at(self.stack.start - vmar.addr(), stack, 0, self.stack.len(),
++                    MMUFlags::READ | MMUFlags::WRITE | MMUFlags::USER)?;
++        let pc = self.ld.start + linker.header.pt2.entry_point() as usize;
++        let sp = self.stack.end - self.initial.len();
++        info!("OS156_LOAD pid={} pc={:#x} base={:#x} interpreter={:#x} sp={:#x} entry={:#x} ld={}",
++              pid, pc, self.app.start, self.ld.start, sp,
++              self.app.start + self.main.header.pt2.entry_point() as usize, self.interp);
++        Ok((pc, sp))
++    }
++}
+diff --git a/linux-object/src/loader/mod.rs b/linux-object/src/loader/mod.rs
+index 4d26b6b..7a90233 100644
+--- a/linux-object/src/loader/mod.rs
++++ b/linux-object/src/loader/mod.rs
+@@ -11,6 +11,10 @@ use {
+ };
+ 
+ mod abi;
++#[cfg(all(target_arch = "aarch64", target_os = "none"))]
++mod gnu;
++#[cfg(all(target_arch = "aarch64", target_os = "none"))]
++pub use gnu::GnuExec;
+ 
+ /// Linux ELF Program Loader.
+ pub struct LinuxElfLoader {
+diff --git a/linux-syscall/src/lib.rs b/linux-syscall/src/lib.rs
+index abba6a1..6cc91be 100644
+--- a/linux-syscall/src/lib.rs
++++ b/linux-syscall/src/lib.rs
+@@ -77,6 +77,12 @@ impl Syscall<'_> {
+             }
+         };
+         let [a0, a1, a2, a3, a4, a5] = args;
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        let actor = (self.zircon_process().id(), self.thread.id(), self.linux_process().parent().is_some());
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        if actor.2 {
++            info!("OS156_CALL pid={} thread={} nr={} args={:x?}", actor.0, actor.1, num, args);
++        }
+         let ret = match sys_type {
+             Sys::READ => self.sys_read(a0.into(), a1.into(), a2).await,
+             Sys::WRITE => self.sys_write(a0.into(), a1.into(), a2),
+@@ -264,6 +270,10 @@ impl Syscall<'_> {
+             #[cfg(target_arch = "aarch64")]
+             _ => self.aarch64_syscall(sys_type, args).await,
+         };
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        if actor.2 {
++            info!("OS156_RET pid={} thread={} nr={} result={:?}", actor.0, actor.1, num, ret);
++        }
+         info!("<= {:?}", ret);
+         match ret {
+             Ok(value) => value as isize,
+@@ -277,6 +287,8 @@ impl Syscall<'_> {
+         let [a0, a1, a2, a3, a4, _a5] = args;
+         debug!("aarch6464_syscall: {:?}, args: {:?}", sys_type, args);
+         match sys_type {
++            // GNU libc disables restartable sequences on ENOSYS.
++            Sys::RSEQ => Err(LxError::ENOSYS),
+             Sys::CLONE => self.sys_clone(a0, a1, a2.into(), a3, a4.into()),
+             _ => self.unknown_syscall(sys_type),
+         }
+diff --git a/linux-syscall/src/task.rs b/linux-syscall/src/task.rs
+index 7679fba..7d233ad 100644
+--- a/linux-syscall/src/task.rs
++++ b/linux-syscall/src/task.rs
+@@ -290,29 +290,43 @@ impl Syscall<'_> {
+         let inode = proc.lookup_inode(path)?;
+         let data = inode.read_as_vec()?;
+ 
+-        proc.remove_cloexec_files();
+-
+-        // 注意！即将销毁旧应用程序的用户空间，现在将必要的信息拷贝到内核！
+-        // Notice! About to destroy the user space of the old application, now copy the necessary information into kernel!
+         let path = path.to_string();
+         let vmar = self.zircon_process().vmar();
+-        vmar.clear()?;
+-
+-        // Modify exec path
+-        proc.set_execute_path(&path);
+-
+-        let (entry, sp) = LinuxElfLoader {
++        let loader = LinuxElfLoader {
+             syscall_entry: self.syscall_entry,
+             stack_pages: USER_STACK_PAGES,
+             root_inode: proc.root_inode().clone(),
+-        }
+-        .load(&vmar, &data, args, envs, path)?;
++        };
++        // Resolve the interpreter while the old image and CLOEXEC descriptors
++        // are still intact. Return to the caller on ENOENT or ENOEXEC.
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        let prepared = loader.prepare_gnu(&vmar, &data, &path, &args, &envs, [0; 4])
++            .inspect_err(|err| {
++                info!("OS156_REJECT pid={} path={} errno={:?}",
++                      self.zircon_process().id(), path, err);
++            })?;
++        vmar.clear()?;
++        proc.remove_cloexec_files();
++        proc.set_execute_path(&path);
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        let (entry, sp) = {
++            self.thread.set_tid_address(0.into());
++            match prepared {
++                Some(image) => image.install(&vmar, self.zircon_process().id())?,
++                None => loader.load(&vmar, &data, args, envs, path)?,
++            }
++        };
++        #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
++        let (entry, sp) = loader.load(&vmar, &data, args, envs, path)?;
+ 
+         // TODO: use right signal
+         // self.zircon_process().signal_set(Signal::SIGNALED);
+         // Workaround, the child process could NOT exit correctly
+-        self.thread
+-            .with_context(|ctx| ctx.setup_uspace(entry, sp, &[0, 0, 0]))?;
++        self.thread.with_context(|ctx| {
++            #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++            ctx.set_field(UserContextField::ThreadPointer, 0);
++            ctx.setup_uspace(entry, sp, &[0, 0, 0]);
++        })?;
+         #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+         info!("OS153_LOAD pid={} path={} entry={:#x} sp={:#x}",
+               self.zircon_process().id(), proc.execute_path(), entry, sp);
+diff --git a/linux-syscall/src/vm.rs b/linux-syscall/src/vm.rs
+index 34dc791..1238dd4 100644
+--- a/linux-syscall/src/vm.rs
++++ b/linux-syscall/src/vm.rs
+@@ -1,6 +1,14 @@
+ use super::*;
+ use bitflags::bitflags;
+-use zircon_object::vm::{pages, MMUFlags, VmObject};
++use zircon_object::vm::{pages, MMUFlags, VmObject, PAGE_SIZE};
++
++// Linux accepts a byte count. The VMAR API requires a whole-page range.
++fn page_len(len: usize) -> SysResult {
++    len.checked_add(PAGE_SIZE - 1)
++        .map(|n| n & !(PAGE_SIZE - 1))
++        .filter(|n| *n != 0)
++        .ok_or(LxError::EINVAL)
++}
+ 
+ /// Syscalls for virtual memory.
+ ///
+@@ -90,11 +98,17 @@ impl Syscall<'_> {
+         let proc = self.zircon_process();
+         let vmar = proc.vmar();
+ 
+-        if flags.contains(MmapFlags::FIXED) {
+-            // unmap first
++        let len = page_len(len)?;
++        let vmar_offset = if flags.contains(MmapFlags::FIXED) {
++            let end = addr.checked_add(len).ok_or(LxError::EINVAL)?;
++            if !vmar.contains(addr) || !vmar.contains(end - 1) {
++                return Err(LxError::EINVAL);
++            }
+             vmar.unmap(addr, len)?;
+-        }
+-        let vmar_offset = flags.contains(MmapFlags::FIXED).then(|| addr - vmar.addr());
++            Some(addr - vmar.addr())
++        } else {
++            None
++        };
+         if flags.contains(MmapFlags::ANONYMOUS) {
+             if flags.contains(MmapFlags::SHARED) {
+                 return Err(LxError::EINVAL);
+@@ -106,6 +120,11 @@ impl Syscall<'_> {
+             let file_like = self.linux_process().get_file_like(fd)?;
+             let vmo = file_like.get_vmo(offset as usize, len)?;
+             let addr = vmar.map(vmar_offset, vmo.clone(), 0, vmo.len(), prot.to_flags())?;
++            #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++            if let Ok(file) = self.linux_process().get_file(fd) {
++                info!("OS156_MAP pid={} path={} addr={:#x} len={:#x} offset={:#x} prot={}",
++                      proc.id(), file.path(), addr, len, offset, prot.bits());
++            }
+             Ok(addr)
+         }
+     }
+@@ -113,7 +132,7 @@ impl Syscall<'_> {
+     /// Set protection on a region of memory
+     /// (see [linux man mprotect(2)](https://www.man7.org/linux/man-pages/man2/mprotect.2.html)).
+     ///
+-    /// **NOTE!** This syscall is now unimplemented. Calling it always return `Ok(0)`.
++    /// The Linux loader applies RELRO after relocation.
+     ///
+     /// `sys_mprotect` changes the access protections for the calling process's memory pages
+     /// containing any part of the address range in the interval `[addr, addr+len-1]`.
+@@ -144,6 +163,13 @@ impl Syscall<'_> {
+             "mprotect: addr={:#x}, size={:#x}, prot={:?}",
+             addr, len, prot
+         );
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        {
++            let len = page_len(len)?;
++            addr.checked_add(len).ok_or(LxError::EINVAL)?;
++            self.zircon_process().vmar().protect(addr, len, prot.to_flags())?;
++        }
++        #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
+         warn!("mprotect: unimplemented");
+         Ok(0)
+     }
+@@ -165,6 +191,8 @@ impl Syscall<'_> {
+         info!("munmap: addr={:#x}, size={:#x}", addr, len);
+         let proc = self.thread.proc();
+         let vmar = proc.vmar();
++        let len = page_len(len)?;
++        addr.checked_add(len).ok_or(LxError::EINVAL)?;
+         vmar.unmap(addr, len)?;
+         Ok(0)
+     }
+@@ -217,7 +245,7 @@ impl MmapProt {
+         if self.contains(MmapProt::EXEC) {
+             flags |= MMUFlags::EXECUTE;
+         }
+-        // FIXME: hack for unimplemented mprotect
++        #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
+         if self.is_empty() {
+             flags |= MMUFlags::READ | MMUFlags::WRITE;
+         }
+diff --git a/zircon-object/src/vm/vmar.rs b/zircon-object/src/vm/vmar.rs
+index ba95af7..98b95ef 100644
+--- a/zircon-object/src/vm/vmar.rs
++++ b/zircon-object/src/vm/vmar.rs
+@@ -328,11 +328,15 @@ impl VmAddressRegion {
+         let mut guard = self.inner.lock();
+         let inner = guard.as_mut().ok_or(ZxError::BAD_STATE)?;
+         let end_addr = addr + len;
+-        // check if there are overlapping subregion
++        // A Linux RELRO range may belong to a nested executable VMAR.
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        if let Some(child) = inner.children.iter().find(|c| c.addr() <= addr && end_addr <= c.end_addr()) {
++            return child.protect(addr, len, flags);
++        }
+         if inner
+             .children
+             .iter()
+-            .any(|child| child.end_addr() >= addr && child.addr() <= end_addr)
++            .any(|child| child.end_addr() > addr && child.addr() < end_addr)
+         {
+             return Err(ZxError::INVALID_ARGS);
+         }
+@@ -922,7 +926,7 @@ impl VmMapping {
+                 .unmap_cont(begin, cut_len)
+                 .expect("failed to unmap");
+             inner.size = new_len;
+-            inner.flags.truncate(new_len);
++            inner.flags.truncate(pages(new_len));
+             None
+         } else {
+             // superset: [---xxxx---]
+@@ -945,7 +949,7 @@ impl VmMapping {
+                 }),
+             });
+             inner.size = new_len1;
+-            inner.flags.truncate(new_len1);
++            inner.flags.truncate(pages(new_len1));
+             Some(new_mapping)
+         }
+     }

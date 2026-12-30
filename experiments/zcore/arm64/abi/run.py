@@ -34,6 +34,14 @@ def main():
     m = load(args.manifest)
     digest = sha(args.manifest)
     cases = matrix(args.suite,args.mode,args.case)
+    import admission
+    admission.verify(m,base=False)
+    if args.suite != "aunix":
+        import kernel
+        variant = m["zcore"]["variant"]
+        if args.suite != "diagnose":
+            require(variant == ("c" if args.suite == "full" else "ab"),"wrong patch series")
+        kernel.verify(m["zcore"],m["stage"]["files"],development=args.suite=="diagnose")
     out = fresh(args.out)
     write(out/"suite.json",dict(manifest=digest,suite=args.suite,cases=cases,limits=ab.LIMITS))
     failed = False

@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 3
+current_step: 4
 total_steps: 9
 ---
 
@@ -222,7 +222,8 @@ python3 -B "$D/controls.py" --manifest "$M" --run "$P/full01" --out "$P/controls
   - 2026-12-30 · [T-02 实测](../reports/plan-156.md)。payload03、aunix01、ac01，16 个场景及自然断电通过。
 - [x] T-03 建立 zCore 改动前记录。依赖 T-02。用 [sfs.rs](../../experiments/zcore/arm64/sfs.rs) 与 [prepare.py](../../experiments/zcore/arm64/prepare.py) 的装配规则在 D 实现 `kernel --variant ab` 和 `baseline`。从固定上游重放七补丁，逐字节核 diff，换入新 SFS。两种加速器分别留下静态回归、最早失败和未达项目。V-01、V-02、V-13、V-14，AC-01、AC-02、AC-07。
   - 2026-12-30 · [T-03 实测](../reports/plan-156.md)。ab01、before01，静态通过，两种加速器动态首错一致。
-- [ ] T-04 适配 GNU 装载。依赖 T-03。新增 `D/patches/`，按 §4.2 的 `sys_execve`、`LinuxElfLoader::load`、ELF 映射与系统调用分派逐项定位。`kernel --variant c` 从固定基线按序重放，复验 V-02 的所有入口和 V-13 正例，核两端装载文件。AC-01、AC-02。
+- [x] T-04 适配 GNU 装载。依赖 T-03。新增 `D/patches/`，按 §4.2 的 `sys_execve`、`LinuxElfLoader::load`、ELF 映射与系统调用分派逐项定位。`kernel --variant c` 从固定基线按序重放，复验 V-02 的所有入口和 V-13 正例，核两端装载文件。AC-01、AC-02。
+  - 2026-12-30 · [T-04 实测](../reports/plan-156.md)。rg04 五轮成功，g05 重放 0008-gnu。
 - [ ] T-05 适配线程。依赖 T-04。核 `linux-syscall/src/{task,misc,lib}.rs`、`kernel-hal/src/common/context.rs`、`linux-object/src/{thread,process}.rs` 及 `zircon-object/src/signal/futex.rs`。按 §5.2 复跑 TLS、clone、join、超时及掩码对照。V-03～V-05，AC-03。
 - [ ] T-06 适配进程回收。依赖 T-05。核 `sys_wait4/sys_exit/sys_exit_group`、`wait_child/wait_child_any`、prctl 和父子表变化，扩展 `D/check.py` 区分线程、进程和跨代等待。V-06、V-07、V-13，AC-04、AC-07。
 - [ ] T-07 适配本地通信。依赖 T-06。按 §5.3 核 `linux-syscall/src/{lib,net}.rs`、`linux-object/src/net/`、`linux-object/src/process.rs` 和 fd 表。验证身份、连接、传递引用和拒绝回滚。V-08、V-09，AC-05、AC-06。V-09 的锁联合验证由 T-08 完成。

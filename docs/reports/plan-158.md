@@ -42,3 +42,16 @@ P/aunix01/linux，QEMU PID 2504180，KVM present/enabled 均 true。基盘前后
 - ab01，13.818478817 秒，含 make dev 11.989819174 秒。按 §6.2 使用 payload03。清单 `62ee8e5610e2374eb4648f7fd2e56834fd54b154f01e642f597eb284f6dde870`。git diff 与隔离索引重放及 A 原件三方相同，SHA-256 e307324f…460a56。SFS 8759808 字节，RAM 0x40d6d000..0x60000000，新增 127635 页，free_bytes=524884440。
 - before01，16.744189632 秒。独立进程 TCG hello/load 2517669、2517871，4.869277、3.491747 秒。KVM hello/load 2518037、2518088，5.371970、2.937707 秒。两次 hello 均通过，内嵌标记、定时唤醒、双流、退出、回收及关机完整。abcheck01（0.147731529 秒）首报 kernel fault，经核是旧检查器不区分大小写，把 libos156probe.so.1 当作 LibOS。仅排除该特定库名后，abcheck02（0.191872773 秒）两份原件重验通过。
 - 两次 load 在独立内核中均读到原路径解释器，递归加载时 `zircon-object/src/util/elf_loader.rs:200:81` 对 Invalid sh type 解包 panic，未到动态程序入口。QEMU 进程返回 0 不能代替来宾通过。其余动态项未达。证据在 P/before01/{tcg,kvm}-{hello,load} 下的 serial.raw、kernel.log、serial.log、process.json。此批为 T-04 的撤回对照。
+
+## T-04 · 直接执行 GNU PIE
+
+ac02 用 0.283413747 秒追加制备工具、实际符号和版本闭包、唯一变异、SFS 暂存及 vdb 回读检查，并复算 aunix01。Aunix 的 10945564672 字节原盘整盘摘要由启动器在 QEMU 前后分别计算。离线每轮核这两个值和实际 backing 路径，另从当前盘读取解释器及 libc 校验。制备与验收分离。
+
+| 制备 / 同名 r 前缀运行 | 制备秒 / 整条运行秒 | 首个可归因结果 |
+|---|---:|---|
+| g01 / rg01 | 3.286921 / 6.230000 | 跳过旧节解析，直接进解释器 0x25dd40，PIE 入口 0x201ec0。首次装载私库以 0x21028 字节 MAP_FIXED，EINVAL，ld.so 退出 127 |
+| g02 / rg02 | 2.479587 / 6.695696 | 使用 K-02 0005 页长处理。两库均有 RX 与 RW 映射。293 号 rseq 未实现，旧分派杀进程，状态 65280 |
+| g03 / rg03 | 2.252375 / 6.224391 | 只针对 rseq 返回 ENOSYS，glibc 继续执行，到达 main。日志显示 6 次 mprotect 仍为空成功，保留该轮作为保护修复前的对照 |
+| g04 / rg04 | 3.275043 / 26.696832 | 补真正的保护更新、子区域 RELRO、EL0 不可访问的保留页。直接读库、检查辅助向量、拒绝两个错误 exec、加载器缺库退出 127、静态 Auto 五轮。check-g04 在缺库项误认 libos156xxxxx.so.1 为 LibOS，增加与良库同样的精确文件名例外 |
+
+check-g04b 等待约 169 秒后对上述原件复算通过（0.417454134 秒，五轮）。g05 以 c 模式从干净上游索引重放 0001～0008，完整差异与 g04 同为 `3b4698d0fb0276a5720dc79a9a547ac955670245b0b3e026ada85ad3732da26c`。每次构建仍以自己的内核摘要为准。T-04 单项命令为计划的 kernel 制备与 diagnose，g01～04 用 development，g05 用 c，--mode kvm --case 分别为 load、load、load、load,nointerp,wrongarch,nolib,hello 和下一步的 tls。单轮复算在 P/one.py 直接调用 verify156.one，交付接口为 check.py --suite diagnose。休眠、制备及运行时限分别记录在各自 .load、.time 与 process.json。g01 制备前等待约 113 秒。

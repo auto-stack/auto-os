@@ -147,5 +147,8 @@ if __name__ == '__main__':
         require(m['sources']==source() and 'zcore' not in m,'wrong payload')
         m['zcore'] = kernel.build(dest,m,args.variant)
     m['seconds'] = time.monotonic()-start
+    import admission
+    admission.verify(m,base=args.action=="payload")
+    m["seconds"] = time.monotonic()-start
     write(dest/'manifest.json',transform(m,True))
     print(dest,sha(dest/'manifest.json'),m['seconds'])

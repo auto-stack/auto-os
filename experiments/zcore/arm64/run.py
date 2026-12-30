@@ -85,6 +85,20 @@ def wait_guest(proc, d, r, mon):
                 break
             time.sleep(.02)
     try:
+        if r.get("no_monitor"):
+            # Read only the passive serial capture. The guest initiates its own
+            # shutdown. Keep the same deadline for the entire guest phase.
+            with (d / r["console"]).open("rb") as capture:
+                suffix = b""
+                while True:
+                    data = suffix + capture.read()
+                    if b"OS156_END " in data:
+                        r["observer_end"] = time.monotonic() - start
+                        break
+                    if proc.poll() is not None:
+                        break
+                    suffix = data[-10:]
+                    time.sleep(min(0.01, remaining(deadline)))
         proc.wait(timeout=remaining(deadline))
     except (sp.TimeoutExpired, TimeoutError):
         r["timeout"] = True
@@ -126,8 +140,10 @@ def boot(m, d, label, mode, case, manifest_sha, tools=TOOLS):
             mon = Monitor(sock, deadline, r["qmp"])
             mon.start(r)
             r["handshake"] = time.monotonic() - launched
-            wait_guest(proc, d, r, mon)
-            r["guest"] = time.monotonic() - launched - r["handshake"]
+            try:
+                wait_guest(proc, d, r, mon)
+            finally:
+                r["guest"] = time.monotonic() - launched - r["handshake"]
     except Exception as exc:
         r["error"] = repr(exc)
         raise
@@ -145,6 +161,7 @@ def boot(m, d, label, mode, case, manifest_sha, tools=TOOLS):
             proc.stdin.close()
             r["returncode"] = proc.returncode
         r["cleanup"] = time.monotonic() - cleanup
+        digest_start = time.monotonic()
         if is_linux(mode):
             r["base_after"] = sha(Path(m["aunix"]["bundle"]) / "root.raw")
         if framed(m, mode) and (d / "serial.raw").is_file():
@@ -155,6 +172,7 @@ def boot(m, d, label, mode, case, manifest_sha, tools=TOOLS):
             except ValueError as exc:
                 r["error"] = str(exc)
         r["logs"] = {n: sha(d / n) for n in logs(m, mode) if (d / n).exists()}
+        r["digest_time"] = time.monotonic() - digest_start
         r["stop"] = time.monotonic_ns()
         r["elapsed"] = time.monotonic() - start
         write(d / "process.json", r)
