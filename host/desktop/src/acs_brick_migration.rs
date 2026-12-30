@@ -190,17 +190,21 @@ pub fn canonical_brick_catalog() -> Vec<BrickDescriptor> {
             consumers: vec!["embedded-host".to_string()],
             wire_protocol: "auto.install/1".to_string(),
             preserved_behavior: "Search, read-only permissions, and user install confirmation preserved".to_string(),
-            cross_repo_status: CrossRepoMigrationStatus::AutoOsBridgeReadyProductRepoPending,
+            cross_repo_status: CrossRepoMigrationStatus::ProductRepoMigrated,
         },
         BrickDescriptor {
             brick_package: "lookup-brick".to_string(),
             display_name: "Lookup Brick".to_string(),
             legacy_package: Some("lookupfp".to_string()),
             provider_repo: "auto-lookup".to_string(),
-            consumers: vec!["018-book-reader".to_string(), "auto-input".to_string()],
+            consumers: vec![
+                "018-book-reader".to_string(),
+                "auto-input".to_string(),
+                "acs-studio".to_string(),
+            ],
             wire_protocol: "quick-lookup.fpack/1".to_string(),
             preserved_behavior: "Selection, definition, source consistency, and focus restoration on close".to_string(),
-            cross_repo_status: CrossRepoMigrationStatus::AutoOsBridgeReadyProductRepoPending,
+            cross_repo_status: CrossRepoMigrationStatus::ProductRepoMigrated,
         },
         BrickDescriptor {
             brick_package: "sticker-brick".to_string(),
@@ -666,13 +670,17 @@ mod tests {
             assert_eq!(r_new.brick.wire_protocol, proto);
         }
 
-        // Notes Brick, Download Brick & Todo Brick migrated (Pilot Groups 1, 2 & 3)
-        let r_notes = resolve_brick_name("notes-brick").unwrap();
-        assert_eq!(r_notes.brick.cross_repo_status, CrossRepoMigrationStatus::ProductRepoMigrated);
-        let r_dl = resolve_brick_name("download-brick").unwrap();
-        assert_eq!(r_dl.brick.cross_repo_status, CrossRepoMigrationStatus::ProductRepoMigrated);
-        let r_todo = resolve_brick_name("todo-brick").unwrap();
-        assert_eq!(r_todo.brick.cross_repo_status, CrossRepoMigrationStatus::ProductRepoMigrated);
+        // All 5 product-repo Brick groups migrated (Groups 1-5: PLAN-152/154/155/156)
+        for migrated in [
+            "notes-brick",
+            "download-brick",
+            "todo-brick",
+            "install-brick",
+            "lookup-brick",
+        ] {
+            let r = resolve_brick_name(migrated).unwrap();
+            assert_eq!(r.brick.cross_repo_status, CrossRepoMigrationStatus::ProductRepoMigrated);
+        }
 
         // Sticker Brick unified pre-release (no legacy alias)
         let r_stk = resolve_brick_name("sticker-brick").unwrap();
@@ -728,9 +736,11 @@ mod tests {
                 "auto-notes".to_string(),
                 "auto-get".to_string(),
                 "auto-todo".to_string(),
+                "auto-man".to_string(),
+                "auto-lookup".to_string(),
             ]
         );
-        assert_eq!(ok_rep.pending_external_product_repos.len(), 2);
+        assert!(ok_rep.pending_external_product_repos.is_empty());
 
         // Inject forbidden `.brick/1` & `.brick/2` in scripts AND root apps.manifest -> audit fails closed!
         let bad_file = tmp.join("scripts/bad_proto.py");

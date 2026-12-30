@@ -14,7 +14,7 @@
       "path": "apps/auto-acs-studio",
       "repo": "apps/auto-acs-studio",
       "url": "https://github.com/auto-stack/auto-acs-studio.git",
-      "commit": "0b82521398ec1763ed9c399cce7befa5ac819960"
+      "commit": "712780beb3d00bc95c6649fdb3d9dc478c536498"
     },
     {
       "name": "auto-blog",

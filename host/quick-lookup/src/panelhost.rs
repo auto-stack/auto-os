@@ -129,12 +129,16 @@ fn alloc_free_port() -> u16 {
 }
 
 fn stage_app(inst: &Install, token: &str, ctl_port: u16) -> Result<(PathBuf, u16, u16), String> {
-    let panel_at = inst.lookupfp_dir.join("fp_lookup_panel.at");
-    if !panel_at.is_file() {
-        return Err(format!("lookupfp panel missing: {}", panel_at.display()));
+    let legacy_panel_at = inst.lookupfp_dir.join("fp_lookup_panel.at");
+    if !legacy_panel_at.is_file() {
+        return Err(format!("lookupfp panel missing: {}", legacy_panel_at.display()));
+    }
+    let canonical_panel_at = inst.lookupfp_dir.join("lookup_panel.at");
+    if !canonical_panel_at.is_file() {
+        return Err(format!("lookup-brick panel missing: {}", canonical_panel_at.display()));
     }
     if !inst.lookupfp_panel_sha256.is_empty() {
-        let h = win32::sha256_file(&panel_at)?;
+        let h = win32::sha256_file(&legacy_panel_at)?;
         if h.to_ascii_lowercase() != inst.lookupfp_panel_sha256 {
             return Err("lookupfp_panel_sha256_mismatch".into());
         }
@@ -145,7 +149,7 @@ fn stage_app(inst: &Install, token: &str, ctl_port: u16) -> Result<(PathBuf, u16
     let bp = inst.back_port_hint();
     let lpath = inst.lookupfp_dir.to_string_lossy().replace('\\', "/").replace('"', "");
     let pac = format!(
-        "name: \"quick-lookup-panel\"\nversion: \"1.0.0\"\nscene: \"ui\"\nrender: \"av\"\ntitle: \"{}\"\nwindow: \"720x600\"\nfront_port: {}\nback_port: {}\n\ndep lookupfp {{\n    path: \"{}\"\n}}\n",
+        "name: \"quick-lookup-panel\"\nversion: \"1.0.0\"\nscene: \"ui\"\nrender: \"av\"\ntitle: \"{}\"\nwindow: \"720x600\"\nfront_port: {}\nback_port: {}\n\ndep lookup_brick {{\n    path: \"{}\"\n}}\n",
         inst.window_title, fp, bp, lpath
     );
     std::fs::write(app_dir.join("pac.at"), pac).map_err(|e| e.to_string())?;

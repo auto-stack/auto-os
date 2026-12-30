@@ -78,12 +78,9 @@ def case_v01_catalog_and_dual_name_aliases(desktop_bin: Path) -> None:
         assert r_new["brick"] == r_old["brick"]
         assert r_new["brick"]["wire_protocol"] == proto
 
-    r_notes = run_json_cli(desktop_bin, ["--acs-brick-audit", "--op", "resolve", "--name", "notes-brick"])
-    assert r_notes["brick"]["cross_repo_status"] == "product_repo_migrated"
-    r_dl = run_json_cli(desktop_bin, ["--acs-brick-audit", "--op", "resolve", "--name", "download-brick"])
-    assert r_dl["brick"]["cross_repo_status"] == "product_repo_migrated"
-    r_todo = run_json_cli(desktop_bin, ["--acs-brick-audit", "--op", "resolve", "--name", "todo-brick"])
-    assert r_todo["brick"]["cross_repo_status"] == "product_repo_migrated"
+    for migrated in ("notes-brick", "download-brick", "todo-brick", "install-brick", "lookup-brick"):
+        r = run_json_cli(desktop_bin, ["--acs-brick-audit", "--op", "resolve", "--name", migrated])
+        assert r["brick"]["cross_repo_status"] == "product_repo_migrated"
 
     r_stk = run_json_cli(desktop_bin, ["--acs-brick-audit", "--op", "resolve", "--name", "sticker-brick"])
     assert r_stk["brick"]["legacy_package"] is None
@@ -117,10 +114,8 @@ def case_v03_live_autoos_repo_audit(desktop_bin: Path) -> None:
     assert "scripts/brick_provision_downloads_policy.py" in rep["brick_wrappers_present"]
     assert len(rep["compat_comm_specs_present"]) == 4
     assert rep["forbidden_brick_v1_violations"] == []
-    assert rep["migrated_product_repos"] == ["auto-notes", "auto-get", "auto-todo"]
-    assert set(rep["pending_external_product_repos"]) == {
-        "auto-man", "auto-lookup"
-    }
+    assert rep["migrated_product_repos"] == ["auto-notes", "auto-get", "auto-todo", "auto-man", "auto-lookup"]
+    assert rep["pending_external_product_repos"] == []
 
 
 def case_v04_negative_mutations_fail_closed(desktop_bin: Path) -> None:

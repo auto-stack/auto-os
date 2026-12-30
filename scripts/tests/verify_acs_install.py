@@ -146,10 +146,11 @@ def case_v01(binary: str):
         ])
         assert plan["interface"] == "auto.install/1" and plan["created_by_entry"] == "cli"
 
-        # Manager window (auto-store) & Embedded entry (installfp) read the EXACT same plan
+        # Manager window (auto-store) & Embedded entry (install-brick + legacy installfp) read the EXACT same plan
         p_store = op_json(binary, state, "get-plan", ["--caller", "auto-store", "--principal", "alice", "--plan-id", plan["plan_id"]])
         p_emb = op_json(binary, state, "get-plan", ["--caller", "installfp", "--principal", "alice", "--plan-id", plan["plan_id"]])
-        assert p_store == plan and p_emb == plan
+        p_brick = op_json(binary, state, "get-plan", ["--caller", "install-brick", "--principal", "alice", "--plan-id", plan["plan_id"]])
+        assert p_store == plan and p_emb == plan and p_brick == plan
 
         # Manager window submits -> Embedded entry & CLI read back identical task_id
         sub = op_json(binary, state, "submit", [
@@ -237,12 +238,13 @@ def case_v03(binary: str):
         cls = op_json(binary, state, "close-window", ["--caller", "auto-store", "--principal", "alice", "--window-id", "win-store-1"])
         assert cls["open_windows"] == 0 and cls["active_tasks"] == 1 and cls["can_exit"] is False, cls
 
-        # UI caller (installfp) CANNOT drive tasks directly (P0-1)
-        ui_drv = op_json(binary, state, "drive", [
-            "--caller", "installfp", "--principal", "alice", "--task-id", sub["task_id"],
-            "--outcome", "succeed", "--now-ms", "10400"
-        ], expect_ok=False)
-        assert "permission_denied" in ui_drv.stderr, ui_drv.stderr
+        # UI callers (install-brick + legacy installfp) CANNOT drive tasks directly (P0-1)
+        for ui_caller in ("install-brick", "installfp"):
+            ui_drv = op_json(binary, state, "drive", [
+                "--caller", ui_caller, "--principal", "alice", "--task-id", sub["task_id"],
+                "--outcome", "succeed", "--now-ms", "10400"
+            ], expect_ok=False)
+            assert "permission_denied" in ui_drv.stderr, ui_drv.stderr
 
         # Background worker finishes task while window closed
         op_json(binary, state, "drive", [

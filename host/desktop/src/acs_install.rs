@@ -52,6 +52,7 @@ const ALLOWED_CALLERS: &[&str] = &[
     "install-ui",
     "auto-os-config",
     "auto-launcher",
+    "install-brick",
     "installfp",
     "readonly-viewer",
 ];
@@ -64,6 +65,7 @@ const WRITE_CAPABLE_CALLERS: &[&str] = &[
     "install-ui",
     "auto-os-config",
     "auto-launcher",
+    "install-brick",
     "installfp",
 ];
 
@@ -187,7 +189,7 @@ fn entry_point_for_caller(caller: &str) -> EntryPoint {
     match caller {
         "auto-cli" | "auto-man" => EntryPoint::Cli,
         "auto-store" | "install-ui" => EntryPoint::ManagerWindow,
-        "auto-os-config" | "auto-launcher" | "installfp" | "readonly-viewer" => {
+        "auto-os-config" | "auto-launcher" | "install-brick" | "installfp" | "readonly-viewer" => {
             EntryPoint::EmbeddedEntry
         }
         _ => EntryPoint::HostAdmin,

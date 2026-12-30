@@ -652,7 +652,7 @@ class TestAssembly(unittest.TestCase):
             self.assertTrue(any("missing pac.at" in e for e in errs_pac), errs_pac)
             (sub_dst / "pac.at").write_bytes(pac_backup)
 
-            # Negative 4: Missing Brick dependency (lookupfp)
+            # Negative 4: Missing Brick dependency (lookup_brick)
             shutil.rmtree(ws / "apps" / "auto-lookup")
             errs_dep = check_assembly_workspace(ws)
             self.assertTrue(any("unresolved dep" in e and "auto-lookup" in e for e in errs_dep), errs_dep)
@@ -889,7 +889,7 @@ class TestInstalledLaunch(unittest.TestCase):
             self.assertEqual(st_g["st_active_guide_mode"], "ui_brick")
             self.assertIs(st_g["st_guide_runnable"], True)
             self.assertEqual(st_g["st_copy_count"], 1)
-            self.assertIn("FpDownloadButton", st_g["st_isolated_clipboard"])
+            self.assertIn("DownloadButton", st_g["st_isolated_clipboard"])
         finally:
             chmod_tree_writable(td)
             shutil.rmtree(td, ignore_errors=True)
@@ -903,8 +903,8 @@ class TestInstalledLaunch(unittest.TestCase):
                 app_root=bundle,
                 script=(
                     "3:send:0:HandleTab:bricks,"
-                    "4:send:0:HandleComposerAdd:FpDownloadButton,"
-                    "5:send:0:HandleComposerAdd:FpLookupPanel,"
+                    "4:send:0:HandleComposerAdd:DownloadButton,"
+                    "5:send:0:HandleComposerAdd:LookupPanel,"
                     "6:send:0:HandleComposerSelect:inst-1,"
                     "7:send:0:HandleComposerMoveDown,"
                     "8:send:0:HandleFlowTemplate:screenshot_to_notify,"
@@ -915,8 +915,8 @@ class TestInstalledLaunch(unittest.TestCase):
             )
             st1 = parse_state_map(ev1)
             self.assertEqual(st1["st_brick_lock_status"], "ok")
-            self.assertIn("downloadsfp(fpack@0.1.0/ns:downloads)", st1["st_brick_verified_packages"])
-            self.assertIn("lookupfp(fpack@0.1.0/ns:lookup)", st1["st_brick_verified_packages"])
+            self.assertIn("download_brick(download-brick@0.2.0/ns:downloads)", st1["st_brick_verified_packages"])
+            self.assertIn("lookup_brick(lookup-brick@0.2.0/ns:lookup)", st1["st_brick_verified_packages"])
             self.assertEqual(st1["st_brick_layout_order"], "inst-2@sidebar,inst-1@toolbar")
             self.assertEqual(st1["st_sim_status"], "completed")
             self.assertEqual(st1["st_sim_steps_executed"], 4)

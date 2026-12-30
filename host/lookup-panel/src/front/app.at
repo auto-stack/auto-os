@@ -1,10 +1,10 @@
-// Shared quick-lookup panel window (AutoOS PLAN-087 T-03).
-// Mounts AutoLookup's `lookupfp` FpLookupPanel unchanged. All network, policy,
+// Shared quick-lookup panel window (AutoOS PLAN-087 T-03; ACS-15 `lookup-brick`).
+// Mounts AutoLookup's `lookup-brick` LookupPanel unchanged. All network, policy,
 // peer-identity verification, credential lookup and query execution live in
 // `ql-broker` / panel-host over the verified loopback control channel; widget
 // state carries only view fields (never cred or policy contents).
 
-use lookupfp.fp_lookup_panel: FpLookupPanel
+use lookup_brick.lookup_panel: LookupPanel
 use panel_config: ctl_url, ctl_token
 use std.json: json_parse_str, json_parse_int, json_kind_at, json_str
 
@@ -56,7 +56,7 @@ widget App {
         col {
             style: "w-full h-full bg-background text-foreground"
             if .panel_open {
-                FpLookupPanel (
+                LookupPanel (
                     query_text: .query_text,
                     shown_query: .shown_query,
                     source: .source,
