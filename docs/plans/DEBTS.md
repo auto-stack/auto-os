@@ -2,10 +2,11 @@
 
 <a id="os153-inventory-path"></a>
 
-## OS153-INVENTORY-PATH · 归档后的 ARM64 证据复算（open）
+## OS153-INVENTORY-PATH · 归档后的 ARM64 证据复算（实施树已验证，待独立复审）
 
 - 2026-12-30，[PLAN-156](156-spark-zcore-arm64-linux-abi.md) 立项盘点。以 `~/autostack/plan-artifacts/plan-153/auto-os` 为根，检查 `inventory/manifest.json` 的 `inputs`。39 项中仅 `~/autostack/.wt/os-153/auto-os/experiments/zcore/arm64/tools.sha512` 随实施树清理而缺失。[旧检查器 inputs](../../experiments/zcore/arm64/check.py) 按原绝对路径逐项读取，会在此处中断。当前主检出同相对路径文件的 SHA-256 与原记录均为 `19544a7dcf7d36f4d645a96e5fa21d82a198772d0cd0f1ca645565102f27f639`。此处核对了清单与文件，未重跑历史批次。
 - K-05 维护者在 PLAN-156 T-01 提供可复现的只读复算入口，记录唯一旧路径、固定版本的仓内相对路径及摘要。拒绝替换内容、其他缺项或任意路径回退。原清单、归档证据和已清理工作树保持原状。能从现有主检出完整复算四批历史记录并验证上述拒绝路径，更新复跑说明后方可关闭。此项与 WFI 唤醒分开跟踪。
+- [T-01 复算](../reports/plan-156.md)已按原摘要验证四批 40 轮，并拒绝错误摘要、字节替换和任意同名缺项。见[新入口](../../experiments/zcore/arm64/abi/replay153.py)。
 
 <a id="zcore-arm64-153"></a>
 

@@ -83,12 +83,27 @@ def verified(ref):
     return path
 
 
+OLD_TOOLS = Path("/home/zpm/autostack/.wt/os-153/auto-os/experiments/zcore/arm64/tools.sha512")
+TOOLS_LOCK = "19544a7dcf7d36f4d645a96e5fa21d82a198772d0cd0f1ca645565102f27f639"
+
+
+def inventory_input(path, digest):
+    original = Path(path)
+    if str(path) == str(OLD_TOOLS):
+        require(digest == TOOLS_LOCK, "historical tool index")
+        if not original.exists() and not original.is_symlink():
+            path = HERE / "tools.sha512"
+            require(path.resolve(strict=True) == path, "linked tool index")
+            print(f"relocated {original} -> {path} sha256={digest}")
+    require(sha(path) == digest, f"input: {path}")
+
+
 def inputs(m):
     require(m["limits"] == LIMITS, "timeouts changed")
     inv = read(verified(m["inventory"]))
     require(inv["commits"] == {str(k): v for k, v in PINS.items()}, "source identity")
     for path, digest in inv["inputs"].items():
-        require(sha(path) == digest, f"input: {path}")
+        inventory_input(path, digest)
     for tool in inv["tools"]:
         require(sha(tool["path"]) == tool["sha256"], tool["path"])
     h, stage = m["hello"], m["stage"]

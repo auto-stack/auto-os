@@ -82,6 +82,14 @@ python3 -B "$D/check.py" --manifest "$M" --run "$OUT"
 
 ## 在 Spark 恢复本次执行
 
+归档后原工作树已清理。PLAN-156 为 inventory 中原实施树的 tools.sha512 增加唯一的同摘要定位。下列新入口在仓库根运行。每个 batch 独立调用一次，保留原清单和检查判据。
+
+```bash
+for batch in native02 review153-01/native review153-02/native delivery153/native; do
+  python3 -B experiments/zcore/arm64/abi/replay153.py --source "$HOME/autostack/plan-artifacts/plan-153/auto-os" --batch "$batch" || exit 1
+done
+```
+
 在仓库根执行。离线复算保留原件，不启动 QEMU。先核对执行、复审及合入证据索引自身的摘要与[执行报告](../../../docs/reports/plan-153.md)及[复审记录](../../../docs/reviews/plan-153.md)一致。两种空格分隔格式须分组校验。第一份封存历史诊断和失败批次，第二份还覆盖 KVM 定位、正式十轮的原始记录和逐轮输出。冻结输入、基盘、盘副本、QMP 完整事务、退出与实际双流由默认检查器另行复核。
 
 ```bash

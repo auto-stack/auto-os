@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 0
+current_step: 1
 total_steps: 9
 ---
 
@@ -216,7 +216,8 @@ python3 -B "$D/controls.py" --manifest "$M" --run "$P/full01" --out "$P/controls
 
 所有九项均为 `owner_stage: work`，已获授权。在 `~/autostack/spark-k05/auto-os` 确认含 r1 的最新基线，使用唯一实施树 `~/autostack/.wt/os-156/auto-os`、分支 `plan-156-dev`。私有根为 §6.2 的 P，当前账号独占、0700、目录及文件禁止覆盖。zCore 仅改 P 内独立实验副本，补丁保存到 D 下。其他仓只读，禁用跨仓链接。任务以本节为准，有原生任务跟踪器时按同一 ID 登记。每项完成后回填提交、命令、逐例结果及证据路径。
 
-- [ ] T-01 恢复基线。依赖实施授权。核 §3、清单和工作目录，新增 `D/replay153.py` 受控解析唯一旧路径，沿用 [旧检查器](../../experiments/zcore/arm64/check.py) 全部语义，补 `tests/test_zcore_arm64_abi.py` 的路径拒绝对照。按 §6.2 单独复算四批，记录平台、权限、可用空间和时限决定。更新复跑说明与路径债务。V-01 旧输入部分，AC-01。
+- [x] T-01 恢复基线。依赖实施授权。核 §3、清单和工作目录，新增 `D/replay153.py` 受控解析唯一旧路径，沿用 [旧检查器](../../experiments/zcore/arm64/check.py) 全部语义，补 `tests/test_zcore_arm64_abi.py` 的路径拒绝对照。按 §6.2 单独复算四批，记录平台、权限、可用空间和时限决定。更新复跑说明与路径债务。V-01 旧输入部分，AC-01。
+  - 2026-12-30 · [T-01 记录](../reports/plan-156.md)。4 项路径测试、四次旧证据复算（40 轮）均通过，原件不变。
 - [ ] T-02 建立 Aunix 对照。依赖 T-01 及 §10 的整机计时决定。新增 `D/guest/` 下的监督器、PIE、DSO、助手与负件源码，`D/{prepare,run,check}.py` 支持独立私有根和 Aunix。按 §6.2 制备载荷、执行 `aunix`，冻结场景、屏障、协议、预期错误与实际库闭包。若 Linux 对照失败先修探针。V-01～V-13 的 Aunix 部分，AC-01～AC-07。
 - [ ] T-03 建立 zCore 改动前记录。依赖 T-02。用 [sfs.rs](../../experiments/zcore/arm64/sfs.rs) 与 [prepare.py](../../experiments/zcore/arm64/prepare.py) 的装配规则在 D 实现 `kernel --variant ab` 和 `baseline`。从固定上游重放七补丁，逐字节核 diff，换入新 SFS。两种加速器分别留下静态回归、最早失败和未达项目。V-01、V-02、V-13、V-14，AC-01、AC-02、AC-07。
 - [ ] T-04 适配 GNU 装载。依赖 T-03。新增 `D/patches/`，按 §4.2 的 `sys_execve`、`LinuxElfLoader::load`、ELF 映射与系统调用分派逐项定位。`kernel --variant c` 从固定基线按序重放，复验 V-02 的所有入口和 V-13 正例，核两端装载文件。AC-01、AC-02。
