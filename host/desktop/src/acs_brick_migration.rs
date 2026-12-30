@@ -180,7 +180,7 @@ pub fn canonical_brick_catalog() -> Vec<BrickDescriptor> {
             consumers: vec!["015-notes".to_string(), "016-calendar".to_string()],
             wire_protocol: "work-items.fpack/1".to_string(),
             preserved_behavior: "Both action-item and schedule views available with unchanged permission scope".to_string(),
-            cross_repo_status: CrossRepoMigrationStatus::AutoOsBridgeReadyProductRepoPending,
+            cross_repo_status: CrossRepoMigrationStatus::ProductRepoMigrated,
         },
         BrickDescriptor {
             brick_package: "install-brick".to_string(),
@@ -666,11 +666,13 @@ mod tests {
             assert_eq!(r_new.brick.wire_protocol, proto);
         }
 
-        // Notes Brick & Download Brick migrated (Pilot Groups 1 & 2)
+        // Notes Brick, Download Brick & Todo Brick migrated (Pilot Groups 1, 2 & 3)
         let r_notes = resolve_brick_name("notes-brick").unwrap();
         assert_eq!(r_notes.brick.cross_repo_status, CrossRepoMigrationStatus::ProductRepoMigrated);
         let r_dl = resolve_brick_name("download-brick").unwrap();
         assert_eq!(r_dl.brick.cross_repo_status, CrossRepoMigrationStatus::ProductRepoMigrated);
+        let r_todo = resolve_brick_name("todo-brick").unwrap();
+        assert_eq!(r_todo.brick.cross_repo_status, CrossRepoMigrationStatus::ProductRepoMigrated);
 
         // Sticker Brick unified pre-release (no legacy alias)
         let r_stk = resolve_brick_name("sticker-brick").unwrap();
@@ -722,9 +724,13 @@ mod tests {
         assert_eq!(ok_rep.forbidden_brick_v1_violations.len(), 0);
         assert_eq!(
             ok_rep.migrated_product_repos,
-            vec!["auto-notes".to_string(), "auto-get".to_string()]
+            vec![
+                "auto-notes".to_string(),
+                "auto-get".to_string(),
+                "auto-todo".to_string(),
+            ]
         );
-        assert_eq!(ok_rep.pending_external_product_repos.len(), 3);
+        assert_eq!(ok_rep.pending_external_product_repos.len(), 2);
 
         // Inject forbidden `.brick/1` & `.brick/2` in scripts AND root apps.manifest -> audit fails closed!
         let bad_file = tmp.join("scripts/bad_proto.py");

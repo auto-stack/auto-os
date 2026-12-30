@@ -38,7 +38,7 @@
       "path": "apps/auto-calendar",
       "repo": "apps/auto-calendar",
       "url": "https://github.com/auto-stack/auto-calendar.git",
-      "commit": "511558437aa379435b025bc5bbe63f983627aa4e"
+      "commit": "2baf180455a8cd8375666d8d29528df0e0c44fd6"
     },
     {
       "name": "auto-charts",
@@ -126,7 +126,7 @@
       "path": "apps/auto-notes",
       "repo": "apps/auto-notes",
       "url": "https://github.com/auto-stack/auto-notes.git",
-      "commit": "88289d9de60330100c18ed7eeae3c394b91caa71"
+      "commit": "bba32d000887f326daa5faf39ba51111752f9e3f"
     },
     {
       "name": "auto-os-config",
@@ -198,7 +198,7 @@
       "path": "apps/auto-todo",
       "repo": "apps/auto-todo",
       "url": "https://github.com/auto-stack/auto-todo.git",
-      "commit": "6333ada05566ac695027a28d76051090da1025e6"
+      "commit": "962805e414d80592f1d67572c0eef07c32cccab7"
     },
     {
       "name": "auto-video",
