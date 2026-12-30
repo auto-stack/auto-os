@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 6
+current_step: 7
 total_steps: 9
 ---
 
@@ -228,7 +228,8 @@ python3 -B "$D/controls.py" --manifest "$M" --run "$P/full01" --out "$P/controls
   - 2026-12-30 · [诊断记录](../reports/plan-156.md)。rt03 和 t03more 定位掩码及 join 误判。rt05 四轮通过，详见 8f8c001 及后续验证。
 - [x] T-06 适配进程回收。依赖 T-05。核 `sys_wait4/sys_exit/sys_exit_group`、`wait_child/wait_child_any`、prctl 和父子表变化，扩展 `D/check.py` 区分线程、进程和跨代等待。V-06、V-07、V-13，AC-04、AC-07。
   - 2026-12-30 · [T-06 实测](../reports/plan-156.md)。rp02 四轮、check-p02b 通过。
-- [ ] T-07 适配本地通信。依赖 T-06。按 §5.3 核 `linux-syscall/src/{lib,net}.rs`、`linux-object/src/net/`、`linux-object/src/process.rs` 和 fd 表。验证身份、连接、传递引用和拒绝回滚。V-08、V-09，AC-05、AC-06。V-09 的锁联合验证由 T-08 完成。
+- [x] T-07 适配本地通信。依赖 T-06。按 §5.3 核 `linux-syscall/src/{lib,net}.rs`、`linux-object/src/net/`、`linux-object/src/process.rs` 和 fd 表。验证身份、连接、传递引用和拒绝回滚。V-08、V-09，AC-05、AC-06。V-09 的锁联合验证由 T-08 完成。
+  - 2026-12-30 · [T-07 实测](../reports/plan-156.md)。ri04 凭据与流通过，传递、坏 fd 及 exec 达标。队列持锁场景复现假成功，由 T-08 关闭。
 - [ ] T-08 适配共享映射和单实例锁。依赖 T-07。核 `sys_mmap`、`get_vmo`、`dup`、`sys_flock` 与退出释放。执行 V-09～V-12 的全部分项及联合对照，记录对象持有和最后释放。AC-05、AC-06。
 - [ ] T-09 冻结并验收。依赖 T-08。完成 `D/controls.py`、检查器与离线单测。从干净副本重放完整补丁，按 §6.2 新目录串行跑全套。提交 `D/README.md`、补丁与首错索引、`docs/reports/plan-156.md` 及设计、路线和债务的实测更新。V-01～V-14、AC-01～AC-07 均满足后方可转 execution_done，交独立复审。
 

@@ -49,15 +49,23 @@ def check(m,log,found):
     require([(int(i),int(s)) for i,s in re.findall(
         rf"\] OS153_WAIT parent={parent} pid=(\d+) status=(\d+)$",log,re.M)]
         == [(r["child"],r["status"]) for r in found.values()],"supervisor waits")
+    # A child may exit while its parent is inside wait4. Match both events
+    # to the same subtree and reject contradictory or orphaned records.
+    exits = [(parent,0)]
+    fatal = []
     cursor = 0
     for name,r in found.items():
         pid = r["child"]
         start = log.index(f"] fork: {parent} -> {pid}\n",cursor)
         end = log.index(f"] OS153_WAIT parent={parent} pid={pid} status={r['status']}\n",start)
         part = log[start:end]
+        gap = log[cursor:start]
+        require(not re.search(r"\] (?:OS156_(?:CALL|RET)|fork: )",gap),"orphan syscall")
         cursor = end
         legacy.ordered(part,f"wait4: target=Pid({pid}),")
-        require(part.count(f"] OS153_EXIT pid={pid} code={r['rc']}\n")==1,"exit status")
+        exits.append((pid,r["rc"]))
+        require(re.findall(rf"\] OS153_EXIT pid={pid} code=(.*)$",part,re.M)==[str(r["rc"])],
+                "exit status")
         legacy.ordered(part,f'execve: path: "{r["path"]}"', f"exit_group: code={r['rc']}\n",
                        f"OS153_EXIT pid={pid} code={r['rc']}\n")
         calls = trace(part)
@@ -112,6 +120,24 @@ def check(m,log,found):
             threads(part,r,own)
         if name in ("wait","adopt"):
             processes(part,r,calls)
+            kids = r["details"]["children"]
+            if name=="wait":
+                fatal.append((kids[1],4))
+                exits.extend(zip((kids[0],kids[2],kids[3]),(7,3,5)))
+            else:
+                exits.extend(zip(kids,(0,9)))
+        if name in ("uds","rights","map","lock","joint"):
+            from ipc_events import verify
+            verify(part,r,calls)
+            exits.extend((kid,0) for kid in r["details"])
+    require(not re.search(r"\] (?:OS156_(?:CALL|RET)|fork: )",log[cursor:]),"late syscall")
+    def pairs(pattern):
+        return sorted(tuple(map(int,row)) for row in re.findall(pattern,log,re.M))
+    require(pairs(r"\] OS153_EXIT pid=(\d+) code=(-?\d+)$")==sorted(exits),"exit status")
+    require(pairs(r"\] OS153_FATAL pid=(\d+) signal=(\d+) ")==fatal,"fatal signal")
+    require(sorted(pid for pid,_ in exits+fatal if pid!=parent)==
+            sorted(int(v) for v in re.findall(r"\] OS153_WAIT parent=\d+ pid=(\d+) ",log)),
+            "unmatched wait")
 
 
 def threads(part,r,own):
