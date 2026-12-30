@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-153
-status: execution_done
+status: reviewed
 feature_name: spark-zcore-arm64-native
 author: [Codex]
 plan_revision: 1
@@ -21,7 +21,7 @@ total_steps: 7
 
 ## 0. 变更摘要
 
-承接 [K-05 A、B](../roadmaps/autoos-kernel-ports.md#k-05)。在 Spark 编译一次 ARM64 Auto 程序，先用 Aunix 来宾建立预期，再交给独立引导的 zCore。验证同一份 ELF 能否在两个内核上直接运行。r1 的 T-01～T-07 已按用户确认的专项计时规则复核，待独立终审。任务及证据见 §8 和[执行报告](../reports/plan-153.md)。
+承接 [K-05 A、B](../roadmaps/autoos-kernel-ports.md#k-05)。在 Spark 编译一次 ARM64 Auto 程序，先用 Aunix 来宾建立预期，再交给独立引导的 zCore。验证同一份 ELF 能否在两个内核上直接运行。r1 通过独立终审。任务及证据见 §8 和[执行报告](../reports/plan-153.md)。
 
 ## 1. 目标
 
@@ -217,6 +217,8 @@ review 独立核验 r1 与实施提交，复算正反例并独立重放同一矩
 - 2026-12-30 · `stage: review` · r1 · `review_scope: final` · `reviewed_commit: 450b5561d75b6033a8fda7b4b6503fb71897a01c` · `outcome: needs_fix` · `next: work`。同一独立复审者 final153，基线 f69d179，第二轮复审文档 `9b339bd`。F-01、F-02 关闭，AC-01～05 功能实测通过。两轮均超过通用测试成本上限，F-03 未通过，重开 T-06、T-07，5/7。前轮误收源于只核对汇总事件及漏查清理时限，六项新增永久测试与新旧批次针对性变异已覆盖。剩余耗时来自完整系统运行，未出现原缺陷回归。见[第二轮独立复审](../reviews/plan-153.md#第二轮终审)。本地提交，未合入、归档或推送。
 
 - 2026-12-30 · `stage: work` · r1 计时复核 · `outcome: pass` · `next: review`。用户批准 §6 的专项计时规则并要求保留完整矩阵及正常关机。复核 `bc247cd` 与 `450b556` 的运行与检查代码、测试、七份补丁及联合清单均未变。T-06、T-07 恢复至 7/7。P/delivery153/timing.log 复查原批和两轮复审共 30 个来宾，分阶段均在限内。单测 51/51 共 0.101 秒，最长单项 0.013839 秒以内。三批默认复算分别 5.782、5.804、5.847 秒，四份索引逐项通过。未裁剪、替换或拼接任何轮次。
+
+- 2026-12-30 · `stage: review` · r1 · `review_scope: final` · `reviewed_commit: c31c2282263aa78ae7c6c1c59f8592c8f730f0af` · `outcome: pass` · `next: merge`。原独立终审者 final153 按用户批准的 §6 专项规则复核三套真实矩阵及 51 项普通单测。F-03 关闭，F-01、F-02 保持关闭。T-01～07、V-01～06、AC-01～05 全部通过，7/7。见[第三轮终审](../reviews/plan-153.md#第三轮终审)，文档单独提交 `04154b8`。用户授权通过后合入 main、归档、推送。
 
 ## 10. 待澄清事项
 
