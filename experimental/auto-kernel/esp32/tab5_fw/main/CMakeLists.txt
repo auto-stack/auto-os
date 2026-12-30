@@ -27,8 +27,8 @@ idf_component_register(
     SRCS
         "main.c"
         "tab5_bsp.c"
-        "${AUTO_OS_ESP32_DIR}/port/observe.c"
-        "${AUTO_OS_ESP32_DIR}/unified/rtos_ui_bridge.c"
+        "${AUTO_OS_ESP32_DIR}/port/observe_v2.c"
+        "${AUTO_OS_ESP32_DIR}/unified/rtos_ui_bridge_v2.c"
         "${KERNEL_GEN_DIR}/generated.c"
         "${UI_GEN_DIR}/app_gen.c"
         "${UI_GEN_DIR}/lv_font_cjk_gen.c"

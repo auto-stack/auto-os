@@ -30,13 +30,13 @@ kgen="$gen_dir/kernel_gen"
 ugen="$gen_dir/ui_gen"
 mkdir -p "$kgen" "$ugen"
 
-# 1. Emit AutoOS RTOS kernel (core/kernel.at -> generated.c) via a2c (reuse cached target if present).
-cached_kgen="/home/zpm/autostack/plan-artifacts/plan-126/out/unified-r01/kernel_gen"
+# 1. Emit AutoOS v2 Microkernel (core/kernel_v2.at -> generated.c) via a2c.
+cached_kgen="/home/zpm/autostack/plan-artifacts/plan-126/out/kernel-v2-r01/gen"
 if [[ ! -f "$kgen/generated.c" ]]; then
     if [[ -f "$cached_kgen/generated.c" ]]; then
         cp "$cached_kgen/generated.c" "$cached_kgen/a2x_c_runtime.h" "$cached_kgen/foreign_imports.h" "$kgen/"
     else
-        python3 -B "$root/port/generator/prepare.py" "$kgen"
+        python3 -B "$root/port/generator/prepare_v2.py" "$kgen"
     fi
 fi
 

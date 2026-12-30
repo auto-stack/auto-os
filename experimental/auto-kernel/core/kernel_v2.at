@@ -1,0 +1,650 @@
+// AutoOS v2 Production Microkernel (pure scalar Auto -> a2c freestanding C11).
+//
+// Zero dynamic allocation, zero libc, zero FreeRTOS.
+// Backing store: 512 static 32-bit words via port_load(slot, 0) / port_store(slot, val).
+//
+// Features:
+//   - 16 static tasks (tid 1..16), priorities 1..31, ready bitmask, O(16) deterministic dispatch
+//   - 8 IPC message queues (qid 0..7, configurable capacity 1..16, highest-prio waiter wake)
+//   - 8 counting semaphores (sid 0..7, bounded max_count, timed/infinite waits)
+//   - 8 recursive mutexes (mid 0..7) with full Priority Inheritance Protocol (PIP)
+//   - 8 software timers (tmr 0..7, one-shot & periodic auto-reload, direct IPC queue posting)
+//   - 16-bit wrapping tick clock (0..65535), tickless next-deadline calculation & batch advance
+//
+// Slot Map (512 words = 2048 B static DRAM):
+//   0..15     : Globals (0=clock, 1=asleep, 2=ready_mask, 3=running_tid,
+//               4=task_count, 5=switches, 6=pi_boosts, 7=timer_fires)
+//   16..143   : 16 TCBs (tid 1..16, base = 16 + (tid-1)*8)
+//               +0 state (0=unused, 1=ready, 2=sleep, 3=wait_q, 4=wait_sem, 5=wait_mtx)
+//               +1 base_prio (1..31)
+//               +2 eff_prio  (1..31, boosted by PIP)
+//               +3 deadline  (0..65535, or -1 for infinite wait)
+//               +4 wait_obj  (qid / sid / mid)
+//               +5 result    (>=0 ok/msg, -1 empty/full, -2 blocked, -3 timeout, -4 err)
+//               +6 wakes     (wake counter mod 65536)
+//               +7 wake_tick (last wake tick)
+//   144..303  : 8 IPC Queues (qid 0..7, base = 144 + qid*20)
+//               +0 cap (1..16), +1 depth, +2 head, +3 sent_total, +4..+19 ring[16]
+//   304..335  : 8 Counting Semaphores (sid 0..7, base = 304 + sid*4)
+//               +0 active, +1 count, +2 max_count, +3 gives_total
+//   336..367  : 8 Priority-Inheritance Mutexes (mid 0..7, base = 336 + mid*4)
+//               +0 active, +1 owner_tid (0=free), +2 lock_depth, +3 inherit_count
+//   368..431  : 8 Software Timers (tmr 0..7, base = 368 + tmr*8)
+//               +0 active, +1 periodic, +2 period, +3 deadline,
+//               +4 target_qid (-1=none), +5 payload, +6 fires, +7 missed
+
+fn k2_ld(slot int) int { return port_load(slot, 0) }
+fn k2_st(slot int, val int) int { return port_store(slot, val) }
+
+fn k2_wrap(v int) int {
+    if v > 65535 { return v - 65536 }
+    if v < 0 { return v + 65536 }
+    return v
+}
+
+fn k2_tcb(tid int) int { return 16 + (tid - 1) * 8 }
+fn k2_qbase(qid int) int { return 144 + qid * 20 }
+fn k2_sbase(sid int) int { return 304 + sid * 4 }
+fn k2_mbase(mid int) int { return 336 + mid * 4 }
+fn k2_tbase(tmr int) int { return 368 + tmr * 8 }
+
+fn k2_bit(tid int) int {
+    var p = 1
+    var k = 1
+    for k < tid {
+        p = p * 2
+        k = k + 1
+    }
+    return p
+}
+
+fn k2_has_bit(mask int, b int) int {
+    return (mask / b) % 2
+}
+
+fn k2_ready_set(tid int) int {
+    let mask = k2_ld(2)
+    let b = k2_bit(tid)
+    if k2_has_bit(mask, b) == 0 {
+        return k2_st(2, mask + b)
+    }
+    return mask
+}
+
+fn k2_ready_clr(tid int) int {
+    let mask = k2_ld(2)
+    let b = k2_bit(tid)
+    if k2_has_bit(mask, b) != 0 {
+        return k2_st(2, mask - b)
+    }
+    return mask
+}
+
+fn k2_reset(now int) int {
+    if now < 0 { return -4 }
+    if now > 65535 { return -4 }
+    var i = 0
+    for i < 432 {
+        let _w = k2_st(i, 0)
+        i = i + 1
+    }
+    let _c = k2_st(0, now)
+    return 0
+}
+
+fn k2_clock() int { return k2_ld(0) }
+fn k2_asleep() int { return k2_ld(1) }
+fn k2_ready_mask() int { return k2_ld(2) }
+fn k2_running() int { return k2_ld(3) }
+fn k2_task_count() int { return k2_ld(4) }
+fn k2_switches() int { return k2_ld(5) }
+fn k2_pi_boosts() int { return k2_ld(6) }
+fn k2_timer_fires() int { return k2_ld(7) }
+
+fn k2_task_create(tid int, prio int) int {
+    if tid < 1 { return -4 }
+    if tid > 16 { return -4 }
+    if prio < 1 { return -4 }
+    if prio > 31 { return -4 }
+    let b = k2_tcb(tid)
+    if k2_ld(b) != 0 { return -4 }
+    let _s0 = k2_st(b, 1)
+    let _s1 = k2_st(b + 1, prio)
+    let _s2 = k2_st(b + 2, prio)
+    let _s3 = k2_st(b + 3, -1)
+    let _s4 = k2_st(b + 4, -1)
+    let _s5 = k2_st(b + 5, 0)
+    let _s6 = k2_st(b + 6, 0)
+    let _s7 = k2_st(b + 7, -1)
+    let _r = k2_ready_set(tid)
+    let _tc = k2_st(4, k2_ld(4) + 1)
+    let _a = k2_st(1, 0)
+    return tid
+}
+
+fn k2_task_state(tid int) int {
+    if tid < 1 { return -4 }
+    if tid > 16 { return -4 }
+    return k2_ld(k2_tcb(tid))
+}
+
+fn k2_task_prio(tid int) int {
+    if tid < 1 { return -4 }
+    if tid > 16 { return -4 }
+    return k2_ld(k2_tcb(tid) + 2)
+}
+
+fn k2_task_base_prio(tid int) int {
+    if tid < 1 { return -4 }
+    if tid > 16 { return -4 }
+    return k2_ld(k2_tcb(tid) + 1)
+}
+
+fn k2_task_result(tid int) int {
+    if tid < 1 { return -4 }
+    if tid > 16 { return -4 }
+    return k2_ld(k2_tcb(tid) + 5)
+}
+
+fn k2_task_wakes(tid int) int {
+    if tid < 1 { return -4 }
+    if tid > 16 { return -4 }
+    return k2_ld(k2_tcb(tid) + 6)
+}
+
+fn k2_task_wake_tick(tid int) int {
+    if tid < 1 { return -4 }
+    if tid > 16 { return -4 }
+    return k2_ld(k2_tcb(tid) + 7)
+}
+
+fn k2_block(tid int, state int, obj int, ticks int) int {
+    let b = k2_tcb(tid)
+    let _s = k2_st(b, state)
+    if ticks < 0 {
+        let _d = k2_st(b + 3, -1)
+    } else {
+        let _d = k2_st(b + 3, k2_wrap(k2_ld(0) + ticks))
+    }
+    let _o = k2_st(b + 4, obj)
+    let _r = k2_st(b + 5, -2)
+    let _c = k2_ready_clr(tid)
+    return -2
+}
+
+fn k2_wake(tid int, value int) int {
+    let b = k2_tcb(tid)
+    let _s = k2_st(b, 1)
+    let _d = k2_st(b + 3, -1)
+    let _o = k2_st(b + 4, -1)
+    let _v = k2_st(b + 5, value)
+    let _w = k2_st(b + 6, k2_wrap(k2_ld(b + 6) + 1))
+    let _t = k2_st(b + 7, k2_ld(0))
+    let _r = k2_ready_set(tid)
+    let _a = k2_st(1, 0)
+    return 0
+}
+
+// Pick highest effective-priority READY task (deterministic tie-break: lower tid wins).
+fn k2_pick_ready() int {
+    let mask = k2_ld(2)
+    if mask == 0 { return -1 }
+    var best_tid = -1
+    var best_prio = -1
+    var tid = 1
+    var b = 1
+    for tid <= 16 {
+        if k2_has_bit(mask, b) != 0 {
+            let p = k2_ld(k2_tcb(tid) + 2)
+            if p > best_prio {
+                best_prio = p
+                best_tid = tid
+            }
+        }
+        b = b * 2
+        tid = tid + 1
+    }
+    return best_tid
+}
+
+fn k2_dispatch() int {
+    let best = k2_pick_ready()
+    if best < 0 {
+        let _r = k2_st(3, 0)
+        return port_observe(-1, -1)
+    }
+    let prev = k2_ld(3)
+    if prev != best {
+        let _sw = k2_st(5, k2_ld(5) + 1)
+    }
+    let _r = k2_st(3, best)
+    let p = k2_ld(k2_tcb(best) + 2)
+    return port_observe(best, p)
+}
+
+fn k2_idle() int {
+    if k2_pick_ready() < 0 {
+        let _r = k2_st(3, 0)
+        return k2_st(1, 1)
+    }
+    return k2_st(1, 0)
+}
+
+// Find highest-priority task blocked in `state` waiting on `obj` (-1 if none).
+fn k2_find_waiter(state int, obj int) int {
+    var best_tid = -1
+    var best_prio = -1
+    var tid = 1
+    for tid <= 16 {
+        let b = k2_tcb(tid)
+        if k2_ld(b) == state {
+            if k2_ld(b + 4) == obj {
+                let p = k2_ld(b + 2)
+                if p > best_prio {
+                    best_prio = p
+                    best_tid = tid
+                }
+            }
+        }
+        tid = tid + 1
+    }
+    return best_tid
+}
+
+// Recompute `eff_prio(tid)` = max(base_prio(tid), max eff_prio of waiters on all mutexes owned by tid).
+fn k2_recalc_eff_prio(tid int) int {
+    let b = k2_tcb(tid)
+    var eff = k2_ld(b + 1)
+    var mid = 0
+    for mid < 8 {
+        let mb = k2_mbase(mid)
+        if k2_ld(mb) == 1 {
+            if k2_ld(mb + 1) == tid {
+                let w = k2_find_waiter(5, mid)
+                if w > 0 {
+                    let wp = k2_ld(k2_tcb(w) + 2)
+                    if wp > eff {
+                        eff = wp
+                    }
+                }
+            }
+        }
+        mid = mid + 1
+    }
+    return k2_st(b + 2, eff)
+}
+
+// ==================== Sleep ====================
+fn k2_sleep(tid int, ticks int) int {
+    if tid < 1 { return -4 }
+    if tid > 16 { return -4 }
+    if ticks < 1 { return -4 }
+    if ticks > 32767 { return -4 }
+    if k2_ld(k2_tcb(tid)) != 1 { return -4 }
+    return k2_block(tid, 2, -1, ticks)
+}
+
+// ==================== 8 Multi-Slot IPC Queues ====================
+fn k2_q_init(qid int, cap int) int {
+    if qid < 0 { return -4 }
+    if qid > 7 { return -4 }
+    if cap < 1 { return -4 }
+    if cap > 16 { return -4 }
+    let qb = k2_qbase(qid)
+    let _c = k2_st(qb, cap)
+    let _d = k2_st(qb + 1, 0)
+    let _h = k2_st(qb + 2, 0)
+    let _t = k2_st(qb + 3, 0)
+    return 0
+}
+
+fn k2_q_depth(qid int) int {
+    if qid < 0 { return -4 }
+    if qid > 7 { return -4 }
+    return k2_ld(k2_qbase(qid) + 1)
+}
+
+fn k2_q_send(qid int, value int, level int) int {
+    if qid < 0 { return -4 }
+    if qid > 7 { return -4 }
+    if value < 0 { return -4 }
+    if level != 0 {
+        if level != 2 { return -4 }
+    }
+    let qb = k2_qbase(qid)
+    let cap = k2_ld(qb)
+    if cap < 1 { return -4 }
+    let waiter = k2_find_waiter(3, qid)
+    if waiter > 0 {
+        let _s = k2_st(qb + 3, k2_ld(qb + 3) + 1)
+        return k2_wake(waiter, value)
+    }
+    let depth = k2_ld(qb + 1)
+    if depth >= cap { return -1 }
+    let head = k2_ld(qb + 2)
+    let tail = (head + depth) % cap
+    let _p = k2_st(qb + 4 + tail, value)
+    let _d = k2_st(qb + 1, depth + 1)
+    let _s = k2_st(qb + 3, k2_ld(qb + 3) + 1)
+    return 0
+}
+
+fn k2_q_recv(tid int, qid int, ticks int) int {
+    if tid < 1 { return -4 }
+    if tid > 16 { return -4 }
+    if qid < 0 { return -4 }
+    if qid > 7 { return -4 }
+    if ticks < -1 { return -4 }
+    if ticks > 32767 { return -4 }
+    let b = k2_tcb(tid)
+    if k2_ld(b) != 1 { return -4 }
+    let qb = k2_qbase(qid)
+    let cap = k2_ld(qb)
+    if cap < 1 { return -4 }
+    let depth = k2_ld(qb + 1)
+    if depth > 0 {
+        let head = k2_ld(qb + 2)
+        let payload = k2_ld(qb + 4 + head)
+        let _nh = k2_st(qb + 2, (head + 1) % cap)
+        let _nd = k2_st(qb + 1, depth - 1)
+        return k2_st(b + 5, payload)
+    }
+    if ticks == 0 {
+        return k2_st(b + 5, -1)
+    }
+    return k2_block(tid, 3, qid, ticks)
+}
+
+// ==================== 8 Counting Semaphores ====================
+fn k2_sem_init(sid int, initial int, max_count int) int {
+    if sid < 0 { return -4 }
+    if sid > 7 { return -4 }
+    if max_count < 1 { return -4 }
+    if max_count > 32767 { return -4 }
+    if initial < 0 { return -4 }
+    if initial > max_count { return -4 }
+    let sb = k2_sbase(sid)
+    let _a = k2_st(sb, 1)
+    let _c = k2_st(sb + 1, initial)
+    let _m = k2_st(sb + 2, max_count)
+    let _g = k2_st(sb + 3, 0)
+    return 0
+}
+
+fn k2_sem_count(sid int) int {
+    if sid < 0 { return -4 }
+    if sid > 7 { return -4 }
+    return k2_ld(k2_sbase(sid) + 1)
+}
+
+fn k2_sem_give(sid int) int {
+    if sid < 0 { return -4 }
+    if sid > 7 { return -4 }
+    let sb = k2_sbase(sid)
+    if k2_ld(sb) != 1 { return -4 }
+    let waiter = k2_find_waiter(4, sid)
+    if waiter > 0 {
+        let _g = k2_st(sb + 3, k2_ld(sb + 3) + 1)
+        return k2_wake(waiter, 0)
+    }
+    let cnt = k2_ld(sb + 1)
+    let mx = k2_ld(sb + 2)
+    if cnt >= mx { return -1 }
+    let _nc = k2_st(sb + 1, cnt + 1)
+    let _g = k2_st(sb + 3, k2_ld(sb + 3) + 1)
+    return 0
+}
+
+fn k2_sem_take(tid int, sid int, ticks int) int {
+    if tid < 1 { return -4 }
+    if tid > 16 { return -4 }
+    if sid < 0 { return -4 }
+    if sid > 7 { return -4 }
+    if ticks < -1 { return -4 }
+    if ticks > 32767 { return -4 }
+    let b = k2_tcb(tid)
+    if k2_ld(b) != 1 { return -4 }
+    let sb = k2_sbase(sid)
+    if k2_ld(sb) != 1 { return -4 }
+    let cnt = k2_ld(sb + 1)
+    if cnt > 0 {
+        let _nc = k2_st(sb + 1, cnt - 1)
+        return k2_st(b + 5, 0)
+    }
+    if ticks == 0 {
+        return k2_st(b + 5, -1)
+    }
+    return k2_block(tid, 4, sid, ticks)
+}
+
+// ==================== 8 Priority-Inheritance Recursive Mutexes ====================
+fn k2_mtx_init(mid int) int {
+    if mid < 0 { return -4 }
+    if mid > 7 { return -4 }
+    let mb = k2_mbase(mid)
+    let _a = k2_st(mb, 1)
+    let _o = k2_st(mb + 1, 0)
+    let _d = k2_st(mb + 2, 0)
+    let _i = k2_st(mb + 3, 0)
+    return 0
+}
+
+fn k2_mtx_owner(mid int) int {
+    if mid < 0 { return -4 }
+    if mid > 7 { return -4 }
+    return k2_ld(k2_mbase(mid) + 1)
+}
+
+fn k2_mtx_lock(tid int, mid int, ticks int) int {
+    if tid < 1 { return -4 }
+    if tid > 16 { return -4 }
+    if mid < 0 { return -4 }
+    if mid > 7 { return -4 }
+    if ticks < -1 { return -4 }
+    if ticks > 32767 { return -4 }
+    let b = k2_tcb(tid)
+    if k2_ld(b) != 1 { return -4 }
+    let mb = k2_mbase(mid)
+    if k2_ld(mb) != 1 { return -4 }
+    let owner = k2_ld(mb + 1)
+    if owner == 0 {
+        let _o = k2_st(mb + 1, tid)
+        let _d = k2_st(mb + 2, 1)
+        return k2_st(b + 5, 0)
+    }
+    if owner == tid {
+        let _d = k2_st(mb + 2, k2_ld(mb + 2) + 1)
+        return k2_st(b + 5, 0)
+    }
+    if ticks == 0 {
+        return k2_st(b + 5, -1)
+    }
+    // Priority Inheritance Protocol (PIP): boost owner if caller has higher effective priority!
+    let my_p = k2_ld(b + 2)
+    let ob = k2_tcb(owner)
+    let own_p = k2_ld(ob + 2)
+    if my_p > own_p {
+        let _bp = k2_st(ob + 2, my_p)
+        let _ic = k2_st(mb + 3, k2_ld(mb + 3) + 1)
+        let _pb = k2_st(6, k2_ld(6) + 1)
+    }
+    return k2_block(tid, 5, mid, ticks)
+}
+
+fn k2_mtx_unlock(tid int, mid int) int {
+    if tid < 1 { return -4 }
+    if tid > 16 { return -4 }
+    if mid < 0 { return -4 }
+    if mid > 7 { return -4 }
+    let mb = k2_mbase(mid)
+    if k2_ld(mb) != 1 { return -4 }
+    if k2_ld(mb + 1) != tid { return -4 }
+    let depth = k2_ld(mb + 2)
+    if depth > 1 {
+        let _nd = k2_st(mb + 2, depth - 1)
+        return 0
+    }
+    // Release ownership before recalculating caller's effective priority.
+    let waiter = k2_find_waiter(5, mid)
+    if waiter > 0 {
+        let _o = k2_st(mb + 1, waiter)
+        let _d = k2_st(mb + 2, 1)
+        let _rp = k2_recalc_eff_prio(tid)
+        let _w = k2_wake(waiter, 0)
+        let _rw = k2_recalc_eff_prio(waiter)
+        return 0
+    }
+    let _o = k2_st(mb + 1, 0)
+    let _d = k2_st(mb + 2, 0)
+    let _rp = k2_recalc_eff_prio(tid)
+    return 0
+}
+
+// ==================== 8 Software Timers ====================
+fn k2_tmr_start(tmr int, period int, periodic int, target_qid int, payload int) int {
+    if tmr < 0 { return -4 }
+    if tmr > 7 { return -4 }
+    if period < 1 { return -4 }
+    if period > 32767 { return -4 }
+    if periodic < 0 { return -4 }
+    if periodic > 1 { return -4 }
+    if target_qid < -1 { return -4 }
+    if target_qid > 7 { return -4 }
+    if payload < 0 { return -4 }
+    let tb = k2_tbase(tmr)
+    let _a = k2_st(tb, 1)
+    let _p = k2_st(tb + 1, periodic)
+    let _pr = k2_st(tb + 2, period)
+    let _dl = k2_st(tb + 3, k2_wrap(k2_ld(0) + period))
+    let _q = k2_st(tb + 4, target_qid)
+    let _pl = k2_st(tb + 5, payload)
+    let _f = k2_st(tb + 6, 0)
+    let _m = k2_st(tb + 7, 0)
+    return 0
+}
+
+fn k2_tmr_stop(tmr int) int {
+    if tmr < 0 { return -4 }
+    if tmr > 7 { return -4 }
+    let _a = k2_st(k2_tbase(tmr), 0)
+    return 0
+}
+
+fn k2_tmr_fires(tmr int) int {
+    if tmr < 0 { return -4 }
+    if tmr > 7 { return -4 }
+    return k2_ld(k2_tbase(tmr) + 6)
+}
+
+// ==================== Tick, Software Timers & Tickless Idle ====================
+fn k2_process_at(now int) int {
+    // 1. Fire any due software timers (auto-posting into their target IPC queues).
+    var tmr = 0
+    for tmr < 8 {
+        let tb = k2_tbase(tmr)
+        if k2_ld(tb) == 1 {
+            if k2_ld(tb + 3) == now {
+                let _f = k2_st(tb + 6, k2_ld(tb + 6) + 1)
+                let _gf = k2_st(7, k2_ld(7) + 1)
+                if k2_ld(tb + 1) == 1 {
+                    let _ndl = k2_st(tb + 3, k2_wrap(now + k2_ld(tb + 2)))
+                } else {
+                    let _stop = k2_st(tb, 0)
+                }
+                let qid = k2_ld(tb + 4)
+                if qid >= 0 {
+                    let rc = k2_q_send(qid, k2_ld(tb + 5), 2)
+                    if rc < 0 {
+                        let _ms = k2_st(tb + 7, k2_ld(tb + 7) + 1)
+                    }
+                }
+            }
+        }
+        tmr = tmr + 1
+    }
+
+    // 2. Expire any blocked tasks whose timeout deadline reached `now`.
+    var tid = 1
+    for tid <= 16 {
+        let b = k2_tcb(tid)
+        let st = k2_ld(b)
+        if st >= 2 {
+            let dl = k2_ld(b + 3)
+            if dl == now {
+                let old_obj = k2_ld(b + 4)
+                let _w = k2_wake(tid, -3)
+                // If timed out waiting on a mutex, recalc owner's priority inheritance!
+                if st == 5 {
+                    let owner = k2_ld(k2_mbase(old_obj) + 1)
+                    if owner > 0 {
+                        let _rp = k2_recalc_eff_prio(owner)
+                    }
+                }
+            }
+        }
+        tid = tid + 1
+    }
+    return now
+}
+
+fn k2_tick() int {
+    let now = k2_st(0, k2_wrap(k2_ld(0) + 1))
+    return k2_process_at(now)
+}
+
+// Compute minimum ticks until next pending task deadline or active software timer (1..32767).
+fn k2_next_deadline() int {
+    let now = k2_ld(0)
+    var min_d = 32767
+    var tid = 1
+    for tid <= 16 {
+        let b = k2_tcb(tid)
+        if k2_ld(b) >= 2 {
+            let dl = k2_ld(b + 3)
+            if dl >= 0 {
+                let d = k2_wrap(dl - now)
+                if d < min_d {
+                    min_d = d
+                }
+            }
+        }
+        tid = tid + 1
+    }
+    var tmr = 0
+    for tmr < 8 {
+        let tb = k2_tbase(tmr)
+        if k2_ld(tb) == 1 {
+            let d = k2_wrap(k2_ld(tb + 3) - now)
+            if d < min_d {
+                min_d = d
+            }
+        }
+        tmr = tmr + 1
+    }
+    return min_d
+}
+
+// Tickless batch advance by `delta` (0..32767): jumps directly from deadline to deadline!
+fn k2_advance(delta int) int {
+    if delta < 0 { return -4 }
+    if delta > 32767 { return -4 }
+    var rem = delta
+    for rem > 0 {
+        let next_d = k2_next_deadline()
+        if next_d == 0 {
+            let _p = k2_process_at(k2_ld(0))
+            let _t = k2_tick()
+            rem = rem - 1
+        } else {
+            if next_d <= rem {
+                let target = k2_st(0, k2_wrap(k2_ld(0) + next_d))
+                let _p = k2_process_at(target)
+                rem = rem - next_d
+            } else {
+                let _f = k2_st(0, k2_wrap(k2_ld(0) + rem))
+                rem = 0
+            }
+        }
+    }
+    return k2_ld(0)
+}

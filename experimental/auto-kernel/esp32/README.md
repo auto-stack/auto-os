@@ -54,9 +54,13 @@ python3 -B scripts/verify_rv32.py "$OUT_RV" r02 --icount-shift 4
   bash scripts/prepare_suite.sh "$A/out/a2lvgl-suite" && python3 -B scripts/verify_suite.py "$A/out/a2lvgl-suite"
   bash scripts/run_x11.sh tab5-suite "$A/out/x11-preview"   # 支持 001..008 / gallery / tab5-suite
   ```
-- **路线 3：AutoOS RTOS 内核（[kernel.at](../core/kernel.at)）+ LVGL 多任务统一运行时（[unified/rtos_ui_bridge.c](unified/rtos_ui_bridge.c)）**：
-  所有触摸点击、按钮事件与 100 ms LVGL 定时器均通过整数打包经 `fn_send()` 进入 AutoOS 内核 IPC 队列，唤醒高优先级 Task 2（UI）并通过 `fn_dispatch()` 调度，低优先级 Task 1（后台周期任务）按 `fn_sleep(1, 100)` 唤醒，双任务阻塞后进入 `fn_idle()` / O(1) `fn_advance()` 无滴答空闲；同步完成 Host / ESP32-S3 / ESP32-P4 / ESP32-C6 四架构 `-std=c11 -ffreestanding -Wall -Werror` 与零符号泄漏审计：
+- **路线 3 & 方向 3：AutoOS v2 实用级微内核（[core/kernel_v2.at](../core/kernel_v2.at)）+ 4 任务 Tab5 多任务统一运行时（[rtos_ui_bridge_v2.c](unified/rtos_ui_bridge_v2.c)）**：
+  - 保留 Phase-1 2 任务诊断内核（[core/kernel.at](../core/kernel.at)）及全部 RV32/S3 QEMU 回归不变，新增纯 Auto 编写的 **AutoOS v2 微内核**（`a2c` 同一发码链生成，512 字 / 2 KiB 静态槽位，零 libc/FreeRTOS）：支持 **16 静态任务 + 优先级位图调度、8 个多槽位 IPC 队列（最高 16 槽）、8 个计数信号量、8 个可重入优先级继承（PIP）互斥锁、8 个单次/周期软件定时器（支持直投 IPC 队列）以及 O(1) `k2_next_deadline` / `k2_advance` 无滴答空闲**。
+  - Tab5 固件运行 4 个真实微内核任务：Task 4（优先级 24，LVGL UI 渲染与事件）、Task 3（优先级 18，背光/音频/PPA/C6 硬件直控）、Task 2（优先级 10，1 s 软件定时器驱动传感器轮询，与 Task 4 共享 PIP 互斥锁防优先级反转）、Task 1（优先级 4，信号量驱动后台 NVS 持久化）：
   ```bash
+  # v2 微内核单测（含 PIP 嵌套防反转、16 位时钟回绕）+ 4 任务中文 Tab5 仿真 + 四架构零泄漏闭环审计：
+  bash scripts/prepare_kernel_v2.sh "$A/out/kernel-v2-full"
+  # v1 2 任务诊断统一运行时保留回归：
   bash scripts/prepare_unified.sh "$A/out/unified-r01" && python3 -B scripts/verify_unified.py "$A/out/unified-r01"
   ```
 - **路线 4 & 方向 1+2：中文生产级 Tab5 OS 桌面外壳（[core/tab5_os/](../core/tab5_os/tab5_os.at)）+ 全板外设 BSP + 可烧录 `esp32p4` 固件（[tab5_fw/](tab5_fw/)）**：
