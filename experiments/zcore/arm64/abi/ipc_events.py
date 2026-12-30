@@ -47,6 +47,10 @@ def verify(part, r, calls):
         peers(part,case,pid,kids,calls)
     if case in ("rights","joint"):
         rights(part,case,pid,kids,calls,r["stdout"])
+    if case in ("map","joint"):
+        views(part,case,pid,kids,calls)
+    if case in ("rights","lock","joint"):
+        locks(part,case,pid,kids,calls)
 
 
 def peers(part,case,pid,kids,calls):
@@ -130,3 +134,109 @@ def rights(part,case,pid,kids,calls,stdout):
         require(scans[-36:]==[(i,"Ok(0)" if mask&(1<<i) else "Err(EBADF)")
                                for mask in masks for i in range(12)], "receiver fd table")
         require(scans[-38:-36]==[(marked,"Err(EBADF)"),(kept,"Ok(0)")],"descriptor exec")
+
+
+def views(part,case,pid,kids,calls):
+    rows = re.findall(r"\] OS156_VIEW pid=(\d+) fd=(\d+) inode=(\d+) object=(\d+) vmo=(\d+) "
+                      r"shared=(true|false) addr=(0x\w+)$",part,re.M)
+    table = [(*map(int,a),shared=="true",int(addr,16)) for *a,shared,addr in rows]
+    count = 5 if case=="map" else 8
+    require(len(table)==part.count("] OS156_VIEW ")==count,"view count")
+    if case=="map":
+        a,b,c,d,e = table
+        require([row[0] for row in table]==[pid,kids[0],kids[0],pid,pid] and
+                a[2]==b[2]!=d[2] and a[3]!=b[3] and b[2:5]==c[2:5] and
+                a[4]==b[4] and d[2:4]==e[2:4] and len({a[4],d[4],e[4]})==3 and
+                [row[5] for row in table]==[True]*4+[False], "shared offsets or private isolation")
+    else:
+        require(len({v[4] for v in table})==len({v[2] for v in table})==4, "session reuse")
+        transfers = re.findall(r"OS156_SCM .*?object=(\d+) byte=67",part)
+        for i,(owner,client) in enumerate(((kids[0],pid),(pid,kids[1]))):
+            a,b,c,d = table[i*4:i*4+4]
+            require((a[0],b[0],c[0],d[0])==(owner,client,owner,client) and
+                    a[2]==b[2] and a[3]!=b[3] and a[4]==b[4] and c[2:5]==d[2:5] and
+                    str(c[3])==transfers[2*i] and all(r[5] for r in (a,b,c,d)), "session views")
+    for p,actor in calls.items():
+        actual = [(a,s) for a,s in selected(actor,222) if a[3] in (1,2)]
+        want = []
+        for i,(owner,fd,_,_,_,shared,addr) in enumerate(table):
+            if owner!=p:
+                continue
+            length = 8192 if case=="map" and i in (0,1,3) else 4096
+            offset = 4096 if case=="map" and i==2 else 0
+            want.append(([0,length,3,1 if shared else 2,fd,offset],f"Ok({addr})"))
+        require(actual==want, "mmap argument or result")
+        # The loader may have earlier unmapped its padding at the same VA.
+        live = {}
+        started = False
+        for n,a,s,_ in actor:
+            if n==222 and a[3] in (1,2):
+                addr = int(s[3:-1])
+                require(addr not in live, "overlapping views")
+                live[addr] = a[1]
+                started = True
+            if started and n==215:
+                require(live.pop(a[0],None)==a[1] and s=="Ok(0)", "unmap lifetime")
+        require(not live,"unreleased view")
+
+
+def locks(part,case,pid,kids,calls):
+    # Reconstruct owners from acquisition, explicit unlock and last drop.
+    # A successful takeover requires a real release on the same inode.
+    pattern = (r"\] OS156_(?:LOCK pid=(\d+) fd=(\d+) inode=(\d+) object=(\d+) "
+               r"op=(\d+) result=(Ok\(\(\)\)|Err\(EAGAIN\))|UNLOCK object=(\d+))$")
+    held, keys, sequence, raw = {}, {}, [], {p:[] for p in calls}
+    for p,fd,inode,obj,op,result,dropped in re.findall(pattern,part,re.M):
+        if dropped:
+            key = int(dropped)
+            require(key in keys and held.get(keys[key])==key,"last lock release")
+            del held[keys[key]]
+            sequence.append(("drop",key))
+            continue
+        p,fd,inode,obj,op = map(int,(p,fd,inode,obj,op))
+        require(keys.setdefault(obj,inode)==inode and op in (6,8), "lock object")
+        if op==8:
+            require(held.pop(inode,None)==obj,"unlock owner")
+            event = "unlock"
+        elif inode in held:
+            require(held[inode]!=obj,"spurious contention")
+            event = "busy"
+        else:
+            held[inode] = obj
+            event = "claim"
+        require(result==("Err(EAGAIN)" if event=="busy" else "Ok(())"), "lock timeline")
+        sequence.append((event,obj))
+        raw[p].append((fd,op,result if event=="busy" else "Ok(0)"))
+    require(not held and len(sequence)==part.count("] OS156_LOCK ")+part.count("] OS156_UNLOCK "),
+            "lock leak")
+    for p,actor in calls.items():
+        require([(a[0],a[1],s) for a,s in selected(actor,32)]==raw[p], "flock syscall")
+    objects = list(keys)
+    if case=="rights":
+        require(len(objects)==4 and len(set(keys.values()))==2,"held file pair")
+        expected = []
+        for i in (0,2):
+            a,b = objects[i:i+2]
+            expected.extend([("claim",a),("busy",b),("drop",a),("claim",b),("drop",b)])
+            legacy.ordered(part, f"object={a} op=6 result=Ok(())", f"object={a} byte={84 if i==0 else 68}",
+                           f"object={b} op=6 result=Err(EAGAIN)",
+                           f"object={a} byte=84 cloexec=0" if i==0 else f"OS156_DISCARD object={a}",
+                           f"OS156_UNLOCK object={a}", f"object={b} op=6 result=Ok(())")
+    elif case=="lock":
+        require(len(objects)==4 and len(set(keys.values()))==2,"lock file identity")
+        a,b,c,d = objects
+        expected = [("claim",a),("busy",b),("claim",c),("drop",c),("busy",d),("busy",d),
+                    ("unlock",a),("claim",d),("drop",d),("claim",b),("unlock",b),("claim",a),
+                    ("busy",b),("drop",a),("claim",b),("drop",b)]
+        legacy.ordered(part,f"OS153_EXIT pid={kids[0]} ",f"OS156_UNLOCK object={d}",
+                       f"OS153_WAIT parent={pid} pid={kids[0]} ",f"object={b} op=6 result=Ok(())",
+                       f"OS153_WAIT parent={pid} pid={kids[1]} ",f"object={b} op=6 result=Err(EAGAIN)",
+                       f"OS156_UNLOCK object={a}",f"object={b} op=6 result=Ok(())")
+    else:
+        require(len(objects)==3 and len(set(keys.values()))==1,"takeover inode")
+        a,b,c = objects
+        expected = [("claim",a),("busy",b),("drop",a),("claim",b),("drop",b),("claim",c),("drop",c)]
+        legacy.ordered(part,f"OS156_UNLOCK object={a}",f"OS153_WAIT parent={pid} pid={kids[0]} ",
+                       f"object={b} op=6 result=Ok(())", f"OS153_WAIT parent={pid} pid={kids[1]} ",
+                       f"OS156_UNLOCK object={b}", f"object={c} op=6 result=Ok(())")
+    require(sequence==expected, "lock reference order")

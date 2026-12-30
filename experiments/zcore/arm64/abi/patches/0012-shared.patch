@@ -1,0 +1,246 @@
+diff --git a/linux-object/src/fs/file.rs b/linux-object/src/fs/file.rs
+index d725301..301ec10 100644
+--- a/linux-object/src/fs/file.rs
++++ b/linux-object/src/fs/file.rs
+@@ -1,11 +1,11 @@
+ //! File handle for process
+ 
+-use alloc::{boxed::Box, string::String, sync::Arc};
++use alloc::{boxed::Box, string::String, sync::Arc, vec::Vec};
+ 
+ use async_trait::async_trait;
+-use kernel_hal::sync::RwLock;
++use kernel_hal::sync::{Mutex, RwLock};
+ 
+-use rcore_fs::vfs::{FileType, FsError, INode, Metadata, PollStatus};
++use rcore_fs::vfs::{FileSystem, FileType, FsError, INode, Metadata, PollStatus};
+ use zircon_object::object::*;
+ use zircon_object::vm::{pages, VmObject};
+ 
+@@ -112,6 +112,29 @@ pub struct File {
+ 
+ impl_kobject!(File);
+ 
++// MountFS may wrap the same inode anew for each lookup. The mount and
++// inode number identify the file, while each independent open has its own KoID.
++struct HeldFlock {
++    fs: Arc<dyn FileSystem>,
++    inode: usize,
++    owner: KoID,
++    exclusive: bool,
++}
++
++static FLOCKS: Mutex<Vec<HeldFlock>> = Mutex::new(Vec::new());
++
++impl Drop for File {
++    fn drop(&mut self) {
++        // dup, fork and queued SCM_RIGHTS all keep this same File alive.
++        let mut locks = FLOCKS.lock();
++        if let Some(index) = locks.iter().position(|entry| entry.owner == self.id()) {
++            let held = locks.swap_remove(index);
++            drop(locks);
++            info!("OS156_UNLOCK object={}", held.owner);
++        }
++    }
++}
++
+ impl FileInner {
+     /// read from file
+     async fn read(&mut self, buf: &mut [u8]) -> LxResult<usize> {
+@@ -177,6 +200,49 @@ impl File {
+         })
+     }
+ 
++    /// Nonblocking whole-file locks on regular files, owned by this open.
++    pub fn flock(&self, operation: usize) -> LxResult<()> {
++        const SH: usize = 1;
++        const EX: usize = 2;
++        const NB: usize = 4;
++        const UN: usize = 8;
++        let kind = operation & !NB;
++        if !matches!(kind, SH | EX | UN) {
++            return Err(LxError::EINVAL);
++        }
++        if kind != UN && operation & NB == 0 {
++            return Err(LxError::ENOSYS);
++        }
++        let inode = self.inode();
++        let meta = inode.metadata()?;
++        if meta.type_ != FileType::File {
++            return Err(LxError::ENOSYS);
++        }
++        let fs = inode.fs();
++        let owner = self.id();
++        let mut locks = FLOCKS.lock();
++        // Unlock or convert only the lock held through this open description.
++        locks.retain(|entry| entry.owner != owner);
++        if kind == UN {
++            return Ok(());
++        }
++        if locks.iter().any(|entry| {
++            entry.inode == meta.inode
++                && Arc::ptr_eq(&entry.fs, &fs)
++                && (entry.exclusive || kind == EX)
++        }) {
++            return Err(LxError::EAGAIN);
++        }
++        locks.try_reserve(1).map_err(|_| LxError::ENOLCK)?;
++        locks.push(HeldFlock {
++            fs,
++            inode: meta.inode,
++            owner,
++            exclusive: kind == EX,
++        });
++        Ok(())
++    }
++
+     /// Returns the file path.
+     pub fn path(&self) -> &String {
+         &self.path
+diff --git a/linux-object/src/fs/mod.rs b/linux-object/src/fs/mod.rs
+index 7ca454b..fb65264 100644
+--- a/linux-object/src/fs/mod.rs
++++ b/linux-object/src/fs/mod.rs
+@@ -5,6 +5,7 @@ mod file;
+ mod ioctl;
+ mod pipe;
+ mod pseudo;
++mod shared;
+ pub mod rcore_fs_wrapper;
+ mod stdio;
+ 
+diff --git a/linux-object/src/fs/shared.rs b/linux-object/src/fs/shared.rs
+new file mode 100644
+index 0000000..1e59652
+--- /dev/null
++++ b/linux-object/src/fs/shared.rs
+@@ -0,0 +1,53 @@
++//! Shared views of fixed-size regular files in the single-core RamFS guest.
++//! The mapping, not the registry, keeps the VMO alive. RamFS allocates a
++//! fresh monotonically increasing inode number on each create.
++use super::{File, FileLike, FileSystem, FileType, LxError, LxResult, VmObject};
++use alloc::{sync::{Arc, Weak}, vec::Vec};
++use kernel_hal::sync::Mutex;
++use zircon_object::vm::{pages, PAGE_SIZE};
++
++struct Backing {
++    fs: Weak<dyn FileSystem>,
++    inode: usize,
++    pages: Weak<VmObject>,
++}
++
++static SHARED: Mutex<Vec<Backing>> = Mutex::new(Vec::new());
++
++impl File {
++    /// Sample the file on the first shared map. The offset is relative to
++    /// this whole-file VMO even when the first view is a single later page.
++    /// Coherence with ordinary I/O and writeback are outside this profile.
++    pub fn shared_vmo(&self, offset: usize, len: usize, write: bool) -> LxResult<Arc<VmObject>> {
++        if !self.flags().readable() || (write && !self.flags().writable()) {
++            return Err(LxError::EACCES);
++        }
++        let node = self.inode();
++        let meta = node.metadata()?;
++        let rounded = meta.size.checked_add(PAGE_SIZE-1).ok_or(LxError::EINVAL)? & !(PAGE_SIZE-1);
++        if meta.type_ != FileType::File || offset.checked_add(len).ok_or(LxError::EINVAL)? > rounded {
++            return Err(LxError::EINVAL);
++        }
++        let fs = Arc::downgrade(&node.fs());
++        let mut table = SHARED.lock();
++        table.retain(|e| e.pages.strong_count() != 0);
++        if let Some(vmo) = table.iter()
++            .find(|e| e.inode == meta.inode && Weak::ptr_eq(&e.fs, &fs))
++            .and_then(|e| e.pages.upgrade())
++        {
++            return Ok(vmo);
++        }
++        let vmo = VmObject::new_paged(pages(meta.size));
++        let mut buf = vec![0u8; PAGE_SIZE];
++        for start in (0..meta.size).step_by(PAGE_SIZE) {
++            let n = (meta.size - start).min(PAGE_SIZE);
++            if node.read_at(start, &mut buf[..n])? != n {
++                return Err(LxError::EIO);
++            }
++            vmo.write(start, &buf[..n])?;
++        }
++        table.try_reserve(1).map_err(|_| LxError::ENOMEM)?;
++        table.push(Backing { fs, inode: meta.inode, pages: Arc::downgrade(&vmo) });
++        Ok(vmo)
++    }
++}
+diff --git a/linux-syscall/src/file/fd.rs b/linux-syscall/src/file/fd.rs
+index da4c978..73596b1 100644
+--- a/linux-syscall/src/file/fd.rs
++++ b/linux-syscall/src/file/fd.rs
+@@ -144,22 +144,16 @@ impl Syscall<'_> {
+         Ok(0)
+     }
+ 
+-    /// apply or remove an advisory lock on an open file
+-    /// TODO: handle operation
++    /// Apply or remove an advisory lock on an open file.
+     pub fn sys_flock(&mut self, fd: FileDesc, operation: usize) -> SysResult {
+-        bitflags! {
+-            struct Operation: u8 {
+-                const LOCK_SH = 1;
+-                const LOCK_EX = 2;
+-                const LOCK_NB = 4;
+-                const LOCK_UN = 8;
+-            }
+-        }
+-        let operation = Operation::from_bits(operation as u8).unwrap();
+-        info!("flock: fd: {:?}, operation: {:?}", fd, operation);
+-        let proc = self.linux_process();
+-
+-        proc.get_file(fd)?;
++        let file = self.linux_process().get_file(fd)?;
++        let inode = file.metadata()?.inode;
++        let result = file.flock(operation);
++        info!(
++            "OS156_LOCK pid={} fd={} inode={} object={} op={} result={:?}",
++            self.zircon_process().id(), i32::from(fd), inode, file.id(), operation, result
++        );
++        result?;
+         Ok(0)
+     }
+ }
+diff --git a/linux-syscall/src/vm.rs b/linux-syscall/src/vm.rs
+index 1238dd4..e30c524 100644
+--- a/linux-syscall/src/vm.rs
++++ b/linux-syscall/src/vm.rs
+@@ -99,6 +99,9 @@ impl Syscall<'_> {
+         let vmar = proc.vmar();
+ 
+         let len = page_len(len)?;
++        if offset as usize % PAGE_SIZE != 0 {
++            return Err(LxError::EINVAL);
++        }
+         let vmar_offset = if flags.contains(MmapFlags::FIXED) {
+             let end = addr.checked_add(len).ok_or(LxError::EINVAL)?;
+             if !vmar.contains(addr) || !vmar.contains(end - 1) {
+@@ -117,11 +120,22 @@ impl Syscall<'_> {
+             let addr = vmar.map(vmar_offset, vmo.clone(), 0, vmo.len(), prot.to_flags())?;
+             Ok(addr)
+         } else {
+-            let file_like = self.linux_process().get_file_like(fd)?;
+-            let vmo = file_like.get_vmo(offset as usize, len)?;
+-            let addr = vmar.map(vmar_offset, vmo.clone(), 0, vmo.len(), prot.to_flags())?;
++            let (vmo, start) = if flags.contains(MmapFlags::SHARED) {
++                let file = self.linux_process().get_file(fd)?;
++                let vmo = file.shared_vmo(offset as usize, len, prot.contains(MmapProt::WRITE))?;
++                (vmo, offset as usize)
++            } else {
++                let file = self.linux_process().get_file_like(fd)?;
++                (file.get_vmo(offset as usize, len)?, 0)
++            };
++            let addr = vmar.map(vmar_offset, vmo.clone(), start, len, prot.to_flags())?;
+             #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+             if let Ok(file) = self.linux_process().get_file(fd) {
++                if !file.path().starts_with('/') {
++                    info!("OS156_VIEW pid={} fd={} inode={} object={} vmo={} shared={} addr={:#x}",
++                          proc.id(), usize::from(fd), file.inode().metadata()?.inode, file.id(),
++                          vmo.id(), flags.contains(MmapFlags::SHARED), addr);
++                }
+                 info!("OS156_MAP pid={} path={} addr={:#x} len={:#x} offset={:#x} prot={}",
+                       proc.id(), file.path(), addr, len, offset, prot.bits());
+             }
