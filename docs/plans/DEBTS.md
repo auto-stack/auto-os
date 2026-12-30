@@ -4,7 +4,7 @@
 
 ## Spark 上的 zCore ARM64 空闲唤醒（open）
 
-[PLAN-153](153-spark-zcore-arm64-native.md) · [执行报告](../reports/plan-153.md) · [复现与补验](../../experiments/zcore/arm64/README.md#在-spark-恢复本次执行)
+[PLAN-153](archive/153-spark-zcore-arm64-native.md) · [执行报告](../reports/plan-153.md) · [复现与补验](../../experiments/zcore/arm64/README.md#在-spark-恢复本次执行)
 
 - **WFI 与用户态 GICv2（open）**　K-05 内核适配负责人跟踪。用 `m06/manifest.json` 运行 `--suite diagnose --only cold1`，在首次 20 ms 睡眠时观察 IRQ 30 和调度器。原件 kvm-diag06 超时 PC 0xffff000040260c58，irq01 中断拉高后未继续，irq02 采样寄存器会改变行为。故障归属待定。0007 仅让 ARM64 baremetal-test 空闲时开中断轮询，保留任务的实际阻塞和定时器唤醒，但耗用 CPU。关闭需恢复 WFI，不依赖寄存器采样或外部刺激，在同样 GICv2 路线复跑 TCG 和 KVM 矩阵，并额外核对重复空闲与定时唤醒。低功耗和实体板另验。
 - **KVM 验证缺口（本期已补齐）**　首次 linux01、up01/cold1、native01 在 QMP 前因设备访问被拒。恢复时当前会话已有权限。native02 的 Aunix KVM、适配版独立 zCore TCG、三次连续 KVM 冷启和真实反例均通过，保留历史失败。复跑前检查当前账号权限。

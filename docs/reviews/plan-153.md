@@ -1,6 +1,6 @@
 # PLAN-153 r1 · Spark ARM64 原生 ELF 独立复审
 
-2026-12-30 · `review_scope: final` · [计划](../plans/153-spark-zcore-arm64-native.md) · [执行报告](../reports/plan-153.md) · [复跑入口](../../experiments/zcore/arm64/README.md#在-spark-恢复本次执行)
+2026-12-30 · `review_scope: final` · [计划](../plans/archive/153-spark-zcore-arm64-native.md) · [执行报告](../reports/plan-153.md) · [复跑入口](../../experiments/zcore/arm64/README.md#在-spark-恢复本次执行)
 
 **最终结论为 pass。** [第三轮终审](#第三轮终审)关闭 F-03。前两轮的发现和修复记录保留如下。
 

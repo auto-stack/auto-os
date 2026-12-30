@@ -1,8 +1,8 @@
 # Spark 上的 AArch64 原生 ELF
 
-[PLAN-153 r1](../../../docs/plans/153-spark-zcore-arm64-native.md) · [K-05 A/B](../../../docs/roadmaps/autoos-kernel-ports.md#k-05)
+[PLAN-153 r1](../../../docs/plans/archive/153-spark-zcore-arm64-native.md) · [K-05 A/B](../../../docs/roadmaps/autoos-kernel-ports.md#k-05)
 
-在 `plan-153-dev` 实施树运行。先查全机编译、测试与虚拟机占用，空闲后串行制备。所有输出使用独立的 0700 目录。失败时保留原目录，用新名字重试。检查与运行入口不编译。
+在包含 PLAN-153 的 AutoOS 仓库根运行。先查全机编译、测试与虚拟机占用，空闲后串行制备。所有输出使用独立的 0700 目录。失败时保留原目录，用新名字重试。检查与运行入口不编译。
 
 ## 工具和源码
 
@@ -82,7 +82,7 @@ python3 -B "$D/check.py" --manifest "$M" --run "$OUT"
 
 ## 在 Spark 恢复本次执行
 
-在实施树根执行。离线复算保留原件，不启动 QEMU。先核对两份证据索引自身的摘要与[执行报告](../../../docs/reports/plan-153.md)一致。第一份封存历史诊断和失败批次，第二份还覆盖 KVM 定位、正式十轮的原始记录和逐轮输出。冻结输入、基盘、盘副本、QMP 完整事务、退出与实际双流由默认检查器另行复核。
+在仓库根执行。离线复算保留原件，不启动 QEMU。先核对执行、复审及合入证据索引自身的摘要与[执行报告](../../../docs/reports/plan-153.md)及[复审记录](../../../docs/reviews/plan-153.md)一致。两种空格分隔格式须分组校验。第一份封存历史诊断和失败批次，第二份还覆盖 KVM 定位、正式十轮的原始记录和逐轮输出。冻结输入、基盘、盘副本、QMP 完整事务、退出与实际双流由默认检查器另行复核。
 
 ```bash
 set -euo pipefail
@@ -92,11 +92,14 @@ D="$PWD/experiments/zcore/arm64"
 M="$P/batch02/manifest.json"
 (
   cd "$P"
-  sha256sum evidence0{1,2}/SHA256SUMS
+  sha256sum evidence0{1,2}/SHA256SUMS review153-0{1,2}/SHA256SUMS delivery153/SHA256SUMS
   sha256sum --quiet -c evidence0{1,2}/SHA256SUMS
+  sha256sum --quiet -c review153-0{1,2}/SHA256SUMS delivery153/SHA256SUMS
 )
 python3 -B -m unittest discover -s tests -p test_zcore_arm64.py -v
-python3 -B "$D/check.py" --manifest "$M" --run "$P/native02"
+for batch in native02 review153-01/native review153-02/native delivery153/native; do
+  python3 -B "$D/check.py" --manifest "$M" --run "$P/$batch"
+done
 ```
 
 整机空闲且当前会话可读写 KVM 时，可用同一清单重新采集。OUT 必须是尚不存在的目录。Aunix 关机可能等待 OS-103 的本地 VT 服务约 90 秒。保留 180 秒上限，不能提前关机或计入未完成轮次。

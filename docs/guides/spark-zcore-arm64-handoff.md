@@ -10,7 +10,7 @@
 
 ## Spark 接收记录 · 2026-12-29
 
-接收时核对了 `b567065` 的交接资料，立项前已同步 `auto-os/main` 至 `b9fbb5b`，下列 14 份补丁的 Git 树未变。后续以[设计 06 §1.2](../design/06-low-power-devices-and-kernel-roadmap.md#spark-arm64)、[K-05](../roadmaps/autoos-kernel-ports.md#k-05) 和 [PLAN-153](../plans/153-spark-zcore-arm64-native.md) 为准。文末问题保留交接时的原意。
+接收时核对了 `b567065` 的交接资料，立项前已同步 `auto-os/main` 至 `b9fbb5b`，下列 14 份补丁的 Git 树未变。后续以[设计 06 §1.2](../design/06-low-power-devices-and-kernel-roadmap.md#spark-arm64)、[K-05](../roadmaps/autoos-kernel-ports.md#k-05) 和 [PLAN-153](../plans/archive/153-spark-zcore-arm64-native.md) 为准。文末问题保留交接时的原意。
 
 Spark 为 Ubuntu 24.04.3、Linux `6.11.0-1014-nvidia`、AArch64、4 KiB 页，`/dev/kvm` 可读写，KVM API 为 12。接收时从 auto-lang PLAN-1523 保留的私有工具中运行 QEMU 8.2.2。默认路径没有系统级 QEMU，rustup 只有 stable，现场未发现所需的 musl 编译器和 `ld.lld`。后续在本计划的私有目录核实工具，避免依赖其他任务的缓存寿命。
 
@@ -25,9 +25,9 @@ Spark 为 Ubuntu 24.04.3、Linux `6.11.0-1014-nvidia`、AArch64、4 KiB 页，`/
 
 最后一行的 GICD、GICC、PL011、VirtIO MMIO 和 RAM 起始地址依次为 `0x08000000`、`0x08010000`、`0x09000000`、`0x0a000000`、`0x40000000`。成功探针均停在 `prelaunch`，未执行来宾指令。中断、时钟、启动器、SFS 和 Auto 程序仍需真实运行验证。
 
-## PLAN-153 执行进度 · 2026-12-29
+## PLAN-153 交付结果 · 2026-12-30
 
-独立实施树为 `~/autostack/.wt/os-153/auto-os`，分支 `plan-153-dev`。K-05 A、B 功能已复验，[第二轮复审](../reviews/plan-153.md#第二轮终审)仍有整机验收计时项待处理。[执行报告](../reports/plan-153.md)区分了上游原版、适配版、失败批次及正式十轮。私有目录 `~/autostack/plan-artifacts/plan-153/auto-os` 中的 `batch02/manifest.json`、`native02` 和 `evidence02` 分别保存联合输入、原始进程与来宾记录、输出及摘要索引。按[复跑说明](../../experiments/zcore/arm64/README.md#在-spark-恢复本次执行)先离线复算，确认整机空闲且当前会话能访问 KVM 后再选新目录重跑。
+K-05 A、B 已通过[独立终审](../reviews/plan-153.md#第三轮终审)，合入 main 并归档。Spark 主检出为 `~/autostack/spark-k05/auto-os`。[执行报告](../reports/plan-153.md)区分了上游原版、适配版、失败批次及正式十轮。私有目录 `~/autostack/plan-artifacts/plan-153/auto-os` 中的 `batch02/manifest.json`、`native02` 和 `evidence02` 分别保存联合输入、原始进程与来宾记录、输出及摘要索引。合入复验原件位于同级 `delivery153/native`。按[复跑说明](../../experiments/zcore/arm64/README.md#在-spark-恢复本次执行)先离线复算，确认整机空闲且当前会话能访问 KVM 后再选新目录重跑。
 
 适配版使用用户态 GICv2、UEFI 零等待、PL011 分帧和测试调度器轮询。在空闲路径恢复 WFI 时应复查 IRQ 30 的投递。寄存器采样可能使阻塞消失，不能据此签收。正式验收已覆盖同一 ELF、两种加速器、三次 zCore KVM 连续冷启及五项真实反例。动态装载、线程、进程通信与窗口仍属于后续 K-05 C～E。
 
