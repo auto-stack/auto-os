@@ -153,10 +153,11 @@ widget Desktop {
         var __wm_layout str = "free"
         var __dock_position str = "bottom"
         var __dock_enabled str = "1"
-        // Plan 505 B1：任务栏边线类（宿主投影——top→border-b / bottom→
-        // border-t；容器/注册件的 if 样式表达式在实机装配层不稳，边线类
-        // 改数据驱动拼接（"grid grid-cols-" + n 先例形态））。
-        var __dock_border str = "border-t"
+        // 四边贴边任务栏动态对齐、边线与弹层方向（宿主投影单源派生，避免嵌套 if style 表达）。
+        var __dock_root_align str = "flex-col-reverse"
+        var __dock_border str = "border-t border-white/15"
+        var __dock_pop_place str = "top"
+        var __dock_pop_start str = "top-start"
         // Plan 497 G1：dock 时钟（HH:MM 本地）。宿主 ServiceTick 帧泵注入
         // （分钟变化才写——稳态零重建）；本地 tick 非驱动事实投影，不进
         // 指纹门控组（协议字段表外注记，零协议改动）。
@@ -185,28 +186,413 @@ widget Desktop {
 
     view {
         col {
-            // Plan 505 B1（债 P487-3 清偿）：任务栏单份承载——原 top/bottom 双
-            // 分支 ~150 行重复收敛为参数化单份：位置由容器 flex-col-reverse
-            // 数据级翻转承载（子序 [taskbar, spacer] 反转即 [spacer,
-            // taskbar]——iced 臂 col_reverse 412 已有；Vue 轨同 class 原生），
-            // 任务栏边线随位置 border-b/border-t。
-            style: if .__wm_variant_id == "split_top_bar_dock" {
-                "w-full h-full justify-between"
-            } else {
-                "w-full h-full flex-col-reverse"
-            }
+            // 0px 贴边全宽/全高任务栏根容器：w-screen h-screen 触发 native_projector
+            // 零外边距模式（root_margin = 0），__dock_root_align 驱动下/上/左/右/分栏五态。
+            style: "w-screen h-screen gap-0 " + .__dock_root_align
             if .__dock_enabled == "1" {
-                taskbar {
-                    // PLAN-526 T7：bg-card/95——与虚拟窗标题栏同 alpha 口径
-                    // （518 G6 off 档 0.95；原不透明 bg-card 实测与窗带异色）。
-                    // PLAN-035 T-16：px-2 → pl-2——右 padding 把 sliver 顶离
-                    // 窗口右缘（高亮右侧残留奶白条）；细条贴缘后高亮即占满
-                    // 分隔线右侧（SD-05 布局合同补充）。
-                    style: if .__wm_variant_id == "split_top_bar_dock" {
-                        "h-14 w-full flex items-center gap-2 pl-2 bg-card/95 border-b"
-                    } else {
-                        "h-14 w-full flex items-center gap-2 pl-2 bg-card/95 " + .__dock_border
+                if .__wm_variant_id != "split_top_bar_dock" && (.__dock_position == "left" || .__dock_position == "right") {
+                    // 左侧 / 右侧 64px 贴边全高竖排任务栏：
+                    // 顶部：启动器 + 虚拟桌面 + 固定/运行应用（侧边聚焦条）
+                    // 底部：保留 44×44 原尺寸 Tile 双钮 + 2列×5行无黑块小图标托盘 + 叠排时钟 + 贴底显示桌面条
+                    col {
+                        style: "w-16 h-screen items-center gap-1 pt-2 bg-[#111a24]/88 " + .__dock_border
+                        button (icon: "iconfile:launcher", variant: "ghost") {
+                            onclick: .SummonLauncher
+                            style: "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
+                        }
+                        for active in .__wm_workspaces {
+                            if active.current == "1" {
+                                popover (open: .workspace_open == "1", placement: .__dock_pop_start, ondismiss: .WinMenuClose, class: "p-3 border rounded-xl bg-card") {
+                                    col {
+                                        style: "relative w-11 h-11"
+                                        button (icon: "iconfile:desktop-switch", variant: "ghost") {
+                                            onclick: .WorkspaceMenu
+                                            style: if .workspace_open == "1" {
+                                                "h-11 w-11 px-0 text-4xl rounded-xl bg-white/50 text-foreground hover:bg-white/50"
+                                            } else {
+                                                "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
+                                            }
+                                        }
+                                        text active.label {
+                                            style: "absolute bottom-0 left-7 h-4 w-4 px-0 rounded-full bg-[#818cf8] text-[#0f172a] text-[10px] font-semibold text-center"
+                                        }
+                                    }
+                                    col {
+                                        style: "w-96 gap-2"
+                                        row {
+                                            style: "w-96 items-center justify-between"
+                                            text "虚拟桌面切换" { style: "text-sm font-medium text-foreground" }
+                                            text "Ctrl+Alt+←/→" { style: "text-xs text-muted-foreground" }
+                                        }
+                                        row {
+                                            style: "w-96 gap-2 items-center"
+                                            for ws in .__wm_workspaces {
+                                                button (text: ws.name, variant: "ghost") {
+                                                    onclick: .SetWorkspace(ws.id)
+                                                    style: if ws.current == "1" {
+                                                        "w-28 h-12 rounded-xl bg-primary text-primary-foreground text-sm font-medium"
+                                                    } else {
+                                                        "w-28 h-12 rounded-xl bg-muted/60 text-foreground hover:bg-primary/15 text-sm"
+                                                    }
+                                                }
+                                            }
+                                            button (text: "＋ 新建桌面", variant: "ghost") {
+                                                onclick: .WorkspaceAdd
+                                                style: "w-28 h-12 rounded-xl bg-muted text-foreground hover:bg-primary/20 text-xs font-medium"
+                                            }
+                                        }
+                                        row {
+                                            style: "w-96 gap-1"
+                                            button (text: "窗口切换", variant: "ghost") {
+                                                onclick: .SwitcherToggle
+                                                style: "flex-1 h-8 rounded-lg bg-muted/60 text-foreground hover:bg-primary/20 text-xs"
+                                            }
+                                            button (text: "工作模板", variant: "ghost") {
+                                                onclick: .WorkspaceTemplate("work")
+                                                style: "flex-1 h-8 rounded-lg bg-muted/60 text-foreground hover:bg-primary/20 text-xs"
+                                            }
+                                            button (text: "休闲模板", variant: "ghost") {
+                                                onclick: .WorkspaceTemplate("leisure")
+                                                style: "flex-1 h-8 rounded-lg bg-muted/60 text-foreground hover:bg-primary/20 text-xs"
+                                            }
+                                            button (text: "复制布局", variant: "ghost") {
+                                                onclick: .WorkspaceDuplicate(active.id)
+                                                style: "flex-1 h-8 rounded-lg bg-muted/60 text-foreground hover:bg-primary/15 text-xs"
+                                            }
+                                            button (text: "删除当前区", variant: "ghost") {
+                                                onclick: .WorkspaceDelete(active.id)
+                                                style: "flex-1 h-8 rounded-lg bg-muted/60 text-foreground hover:bg-destructive/20 text-xs"
+                                            }
+                                        }
+                                        row {
+                                            style: "w-96 gap-1"
+                                            button (text: "确认迁移删除", variant: "ghost") {
+                                                onclick: .WorkspaceDeleteConfirm
+                                                style: "flex-1 h-7 rounded-lg bg-muted/40 text-foreground hover:bg-destructive/20 text-xs"
+                                            }
+                                            button (text: "取消删除", variant: "ghost") {
+                                                onclick: .WorkspaceDeleteCancel
+                                                style: "flex-1 h-7 rounded-lg bg-muted/40 text-foreground hover:bg-primary/10 text-xs"
+                                            }
+                                        }
+                                        text "Ctrl+Alt+N 新建  ·  Ctrl+Alt+D 显示桌面  ·  Alt+Tab 窗口切换" { style: "text-xs text-muted-foreground" }
+                                    }
+                                }
+                            }
+                        }
+                        for p in .__dock_pinned {
+                            row {
+                                style: "w-14 h-11 items-center gap-1"
+                                if .__dock_position == "left" {
+                                    if .__wm_focused_app == p.id {
+                                        div { style: "w-1 h-7 rounded-full bg-primary" }
+                                    } else {
+                                        if p.running == "1" {
+                                            div { style: "w-1 h-5 rounded-full bg-muted-foreground/60" }
+                                        } else {
+                                            div { style: "w-1 h-4" }
+                                        }
+                                    }
+                                }
+                                popover (open: .win_menu == "app:" + p.id, placement: .__dock_pop_place, ondismiss: .WinMenuClose, class: "p-1 border rounded bg-card") {
+                                    button (icon: p.icon, variant: "ghost") {
+                                        onclick: .ActivateApp(p.id)
+                                        oncontextmenu.prevent: .PinMenu(p.id)
+                                        style: if .__wm_focused_app == "" + p.id {
+                                            "h-11 w-11 px-0 text-4xl rounded-xl bg-white/50 text-foreground hover:bg-white/50"
+                                        } else {
+                                            "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
+                                        }
+                                    }
+                                    col {
+                                        style: "w-40 gap-1"
+                                        button (text: "取消固定", variant: "ghost") {
+                                            onclick: .DockUnpin(p.id)
+                                            style: "h-8 px-2 text-sm rounded-md bg-transparent text-foreground hover:bg-primary/10 text-left"
+                                        }
+                                        for w in .__wm_wins {
+                                            if w.app == p.id {
+                                                button (text: "聚焦 " + w.title, variant: "ghost") {
+                                                    onclick: .WinFocus(w.wid)
+                                                    style: "h-8 px-2 text-sm rounded-md bg-transparent text-foreground hover:bg-primary/10 text-left truncate max-w-full"
+                                                }
+                                                button (text: "关闭 " + w.title, variant: "ghost") {
+                                                    onclick: .WinClose(w.wid)
+                                                    style: "h-8 px-2 text-sm rounded-md bg-transparent text-error hover:bg-primary/10 text-left truncate max-w-full"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                if .__dock_position == "right" {
+                                    if .__wm_focused_app == p.id {
+                                        div { style: "w-1 h-7 rounded-full bg-primary" }
+                                    } else {
+                                        if p.running == "1" {
+                                            div { style: "w-1 h-5 rounded-full bg-muted-foreground/60" }
+                                        } else {
+                                            div { style: "w-1 h-4" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        for w in .__wm_wins {
+                            if w.native == "1" {
+                                mouse-area {
+                                    popover (open: .win_menu == w.wid, placement: .__dock_pop_place, ondismiss: .WinMenuClose, class: "p-1 border rounded bg-card") {
+                                        button (text: w.title) {
+                                            onclick: .NativeFocus(w.wid)
+                                            oncontextmenu.prevent: .WinMenu(w.wid)
+                                            style: "h-10 w-12 truncate px-1 text-xs rounded-xl bg-transparent text-foreground hover:bg-white/50"
+                                        }
+                                        col {
+                                            style: "w-36 gap-1"
+                                            button (text: "聚焦", variant: "ghost") {
+                                                onclick: .NativeFocus(w.wid)
+                                                style: "h-8 px-2 text-sm rounded-md bg-transparent text-foreground hover:bg-primary/10 text-left"
+                                            }
+                                            button (text: "关闭", variant: "ghost") {
+                                                onclick: .NativeClose(w.wid)
+                                                style: "h-8 px-2 text-sm rounded-md bg-transparent text-error hover:bg-primary/10 text-left"
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                if w.pinned == "1" || w.dup_app == "1" {
+                                } else {
+                                    row {
+                                        style: "w-14 h-11 items-center gap-1"
+                                        if .__dock_position == "left" {
+                                            if w.focused == "1" {
+                                                div { style: "w-1 h-7 rounded-full bg-primary" }
+                                            } else {
+                                                div { style: "w-1 h-5 rounded-full bg-muted-foreground/60" }
+                                            }
+                                        }
+                                        mouse-area (onclick: .IconClick(w.wid), onmouseenter: .HoverWin(w.wid)) {
+                                            popover (open: (.dock_hover == w.wid && .win_menu == "") || .win_menu == w.wid, placement: .__dock_pop_place, ondismiss: .WinMenuClose, class: "p-1 border rounded bg-card") {
+                                                button (icon: w.icon, variant: "ghost") {
+                                                    onclick: .IconClick(w.wid)
+                                                    oncontextmenu.prevent: .WinMenu(w.wid)
+                                                    style: if w.focused == "1" {
+                                                        "h-11 w-11 px-0 text-4xl rounded-xl bg-white/50 text-foreground hover:bg-white/50"
+                                                    } else {
+                                                        "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
+                                                    }
+                                                }
+                                                if .win_menu == w.wid {
+                                                    col {
+                                                        style: "w-36 gap-1"
+                                                        button (text: "聚焦", variant: "ghost") {
+                                                            onclick: .WinFocus(w.wid)
+                                                            style: "h-8 px-2 text-sm rounded-md bg-transparent text-foreground hover:bg-primary/10 text-left"
+                                                        }
+                                                        button (text: "最小化", variant: "ghost") {
+                                                            onclick: .WinMin(w.wid)
+                                                            style: "h-8 px-2 text-sm rounded-md bg-transparent text-foreground hover:bg-primary/10 text-left"
+                                                        }
+                                                        button (text: "关闭", variant: "ghost") {
+                                                            onclick: .WinClose(w.wid)
+                                                            style: "h-8 px-2 text-sm rounded-md bg-transparent text-error hover:bg-primary/10 text-left"
+                                                        }
+                                                        if w.app != "" {
+                                                            button (text: "固定到任务栏", variant: "ghost") {
+                                                                onclick: .DockPin(w.app)
+                                                                style: "h-8 px-2 text-sm rounded-md bg-transparent text-foreground hover:bg-primary/10 text-left"
+                                                            }
+                                                        }
+                                                    }
+                                                } else {
+                                                    col {
+                                                        style: "gap-1"
+                                                        for win in .__wm_wins {
+                                                            if win.app == w.app {
+                                                                mouse-area (onclick: .WinFocus(win.wid)) {
+                                                                    window_thumbnail (wid: win.wid, fallback_icon: win.icon) { style: "w-48 h-28 rounded" }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if .__dock_position == "right" {
+                                            if w.focused == "1" {
+                                                div { style: "w-1 h-7 rounded-full bg-primary" }
+                                            } else {
+                                                div { style: "w-1 h-5 rounded-full bg-muted-foreground/60" }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        spacer {
+                            style: "flex-1 w-8"
+                        }
+                        // 两个 Tile 平铺按钮在左右侧竖栏中严格保持 44×44 原尺寸！
+                        button (icon: "iconfile:layout-grid", variant: "ghost") {
+                            onclick: .LayoutGrid
+                            style: if .__wm_layout == "grid" {
+                                "h-11 w-11 px-0 text-4xl rounded-xl bg-white/50 text-foreground hover:bg-white/50"
+                            } else {
+                                "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
+                            }
+                        }
+                        button (icon: "iconfile:layout-stack", variant: "ghost") {
+                            onclick: .LayoutStack
+                            style: if .__wm_layout == "master-stack" {
+                                "h-11 w-11 px-0 text-4xl rounded-xl bg-white/50 text-foreground hover:bg-white/50"
+                            } else {
+                                "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
+                            }
+                        }
+                        // 竖排转置 2列 × 5行 无黑块小图标托盘（w-14=56px，内含 2×22px + 4px gap + 8px padding = 56px）
+                        col {
+                            style: "w-14 gap-1 p-1 rounded-xl bg-white/5 border border-white/10"
+                            row {
+                                style: "items-center gap-1"
+                                button (icon: "lucide:shield#6ee7b7", variant: "ghost") {
+                                    onclick: .TrayToggle
+                                    style: if .__wm_tray_open == "1" {
+                                        "w-[22px] h-6 px-0 text-sm rounded-md bg-primary/30 text-primary-foreground"
+                                    } else {
+                                        "w-[22px] h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
+                                    }
+                                }
+                                button (icon: "lucide:wifi#7dd3fc", variant: "ghost") {
+                                    onclick: .TrayToggle
+                                    style: if .__wm_tray_privacy == "1" {
+                                        "w-[22px] h-6 px-0 text-sm rounded-md bg-error/25 text-error"
+                                    } else {
+                                        "w-[22px] h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
+                                    }
+                                }
+                            }
+                            row {
+                                style: "items-center gap-1"
+                                button (icon: "lucide:volume-2#e2e8f0", variant: "ghost") {
+                                    onclick: .TrayToggle
+                                    style: "w-[22px] h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
+                                }
+                                button (text: .__wm_tray_input, variant: "ghost") {
+                                    onclick: .TrayInputCycle
+                                    style: "w-[22px] h-6 px-0 text-[10px] font-semibold rounded-md bg-white/10 text-[#c7ceff] border border-white/20 hover:bg-primary/25"
+                                }
+                            }
+                            row {
+                                style: "items-center gap-1"
+                                button (icon: "lucide:pencil#cbd5e1", variant: "ghost") {
+                                    onclick: .DesktopEditToggle
+                                    style: "w-[22px] h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
+                                }
+                                button (icon: "lucide:sparkles#fcd34d", variant: "ghost") {
+                                    onclick: .IslandToggle
+                                    style: "w-[22px] h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
+                                }
+                            }
+                            row {
+                                style: "items-center gap-1"
+                                button (icon: "lucide:layout-dashboard#a5b4fc", variant: "ghost") {
+                                    onclick: .DashboardToggle
+                                    style: if .__wm_dashboard == "1" {
+                                        "w-[22px] h-6 px-0 text-sm rounded-md bg-white/25 text-foreground hover:bg-white/25"
+                                    } else {
+                                        "w-[22px] h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
+                                    }
+                                }
+                                col {
+                                    style: "relative w-[22px] h-6"
+                                    button (icon: "lucide:bell#fdba74", variant: "ghost") {
+                                        onclick: .NotificationToggle
+                                        style: if .__wm_notes_visible == "1" {
+                                            "w-[22px] h-6 px-0 text-sm rounded-md bg-white/25 text-foreground hover:bg-white/25"
+                                        } else {
+                                            "w-[22px] h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
+                                        }
+                                    }
+                                    if .__wm_notes_badge != "" {
+                                        text .__wm_notes_badge {
+                                            style: "absolute -top-1 -right-1 h-4 w-4 px-0 rounded-full bg-error text-white text-[10px] font-semibold text-center"
+                                        }
+                                    }
+                                }
+                            }
+                            row {
+                                style: "items-center gap-1"
+                                if .__wm_tray_battery == "1" {
+                                    button (icon: "lucide:battery#6ee7b7", variant: "ghost") {
+                                        onclick: .TrayToggle
+                                        style: "w-[22px] h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
+                                    }
+                                } else {
+                                    button (icon: "lucide:sliders#cbd5e1", variant: "ghost") {
+                                        onclick: .TrayToggle
+                                        style: "w-[22px] h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
+                                    }
+                                }
+                                popover (open: .shutdown_ask == "1", placement: .__dock_pop_place, ondismiss: .ShutdownCancel, class: "p-3 border rounded-xl bg-card") {
+                                    button (icon: "lucide:power#fca5a5", variant: "ghost") {
+                                        onclick: .ShutdownRequest
+                                        style: if .shutdown_ask == "1" {
+                                            "w-[22px] h-6 px-0 text-sm rounded-md bg-white/25 text-foreground hover:bg-white/25"
+                                        } else {
+                                            "w-[22px] h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
+                                        }
+                                    }
+                                    col {
+                                        style: "w-52 gap-2"
+                                        text "系统与会话" { style: "text-sm font-medium text-foreground" }
+                                        button (text: "⚙ 系统设置", variant: "ghost") {
+                                            onclick: .OpenSettingsPanel
+                                            style: "w-52 h-8 px-3 text-sm rounded-md bg-muted/60 text-foreground hover:bg-primary/20 text-left"
+                                        }
+                                        text "退出 Auto 桌面？" { style: "text-xs text-muted-foreground" }
+                                        row {
+                                            style: "gap-2"
+                                            button (text: "取消", variant: "ghost") {
+                                                onclick: .ShutdownCancel
+                                                style: "h-8 px-3 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                            }
+                                            button (text: "退出", variant: "primary") {
+                                                onclick: .ShutdownConfirm
+                                                style: "h-8 px-3 text-sm rounded-md bg-primary text-primary-foreground hover:bg-primary/90"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        mouse-area (onclick: .TrayClockToggle) {
+                            col {
+                                style: "w-14 items-center px-0 cursor-pointer gap-0"
+                                text .__wm_clock {
+                                    style: "text-xs font-semibold text-white tabular-nums leading-tight text-center"
+                                }
+                                text .__wm_date {
+                                    style: "text-[10px] text-white/60 tabular-nums leading-tight text-center"
+                                }
+                            }
+                        }
+                        mouse-area (onclick: .ShowDesktopToggle, onmouseenter: .SliverHover, onmouseleave: .SliverUnhover) {
+                            col {
+                                style: if .sliver_hover == "1" {
+                                    "w-16 h-2 border-t border-border bg-foreground/10"
+                                } else {
+                                    "w-16 h-2 border-t border-border"
+                                }
+                            }
+                        }
                     }
+                } else {
+                    taskbar {
+                        style: if .__wm_variant_id == "split_top_bar_dock" {
+                            "h-14 w-full flex items-center gap-2 pl-2 bg-[#0e1720]/84 border-b border-white/15"
+                        } else {
+                            "h-14 w-full flex items-center gap-2 pl-2 bg-[#111a24]/88 " + .__dock_border
+                        }
 
                     // Plan 503：launcher 召唤钮。
                     // PLAN-526 T17：全任务栏 icon 统一 start 规格——容器
@@ -231,7 +617,7 @@ widget Desktop {
                         style: "items-center gap-0"
                         for active in .__wm_workspaces {
                             if active.current == "1" {
-                                popover (open: .workspace_open == "1", placement: "top-start", ondismiss: .WinMenuClose, class: "p-3 border rounded-xl bg-card") {
+                                popover (open: .workspace_open == "1", placement: .__dock_pop_start, ondismiss: .WinMenuClose, class: "p-3 border rounded-xl bg-card") {
                                     col {
                                         style: "relative w-11 h-11"
                                         button (icon: "iconfile:desktop-switch", variant: "ghost") {
@@ -243,7 +629,7 @@ widget Desktop {
                                             }
                                         }
                                         text active.label {
-                                            style: "absolute bottom-0 right-0 h-4 min-w-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold flex items-center justify-center"
+                                            style: "absolute bottom-0 left-7 h-4 w-4 px-0 rounded-full bg-[#818cf8] text-[#0f172a] text-[10px] font-semibold text-center"
                                         }
                                     }
                                     col {
@@ -330,7 +716,7 @@ widget Desktop {
                             // PLAN-012 W7：聚焦附加底色高亮（与 hover 同款
                             // bg-foreground/10 常驻——Win11 形态；判据 =
                             // __wm_focused_app 标量投影）。
-                            popover (open: .win_menu == "app:" + p.id, placement: "top", ondismiss: .WinMenuClose, class: "p-1 border rounded bg-card") {
+                            popover (open: .win_menu == "app:" + p.id, placement: .__dock_pop_place, ondismiss: .WinMenuClose, class: "p-1 border rounded bg-card") {
                                 button (icon: p.icon, variant: "ghost") {
                                     onclick: .ActivateApp(p.id)
                                     oncontextmenu.prevent: .PinMenu(p.id)
@@ -405,7 +791,7 @@ widget Desktop {
                                 // 承接关闭（popover 与 hover 缩略同容器，win_menu
                                 // 态切换内容）。
                                 mouse-area {
-                                    popover (open: .win_menu == w.wid, placement: "top", ondismiss: .WinMenuClose, class: "p-1 border rounded bg-card") {
+                                    popover (open: .win_menu == w.wid, placement: .__dock_pop_place, ondismiss: .WinMenuClose, class: "p-1 border rounded bg-card") {
                                         button (text: w.title) {
                                             onclick: .NativeFocus(w.wid)
                                             oncontextmenu.prevent: .WinMenu(w.wid)
@@ -473,7 +859,7 @@ widget Desktop {
                                         // 开启期抑制 hover 预览）；ondismiss 改菜单专用
                                         // 关闭——原 HoverEnd 兼清使菜单被 hover-leave
                                         // 秒关（菜单项不可达，用户实测）。
-                                        popover (open: (.dock_hover == w.wid && .win_menu == "") || .win_menu == w.wid, placement: "top", ondismiss: .WinMenuClose, class: "p-1 border rounded bg-card") {
+                                        popover (open: (.dock_hover == w.wid && .win_menu == "") || .win_menu == w.wid, placement: .__dock_pop_place, ondismiss: .WinMenuClose, class: "p-1 border rounded bg-card") {
                                             button (icon: w.icon, variant: "ghost") {
                                                 // The compiled button requires a primary action even when
                                                 // the outer mouse-area handles an open preview.
@@ -571,21 +957,20 @@ widget Desktop {
                             "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
                         }
                     }
-                    // 右侧双排小图标托盘（方案 A · 2×5 紧凑网格）：
-                    // 充分利用 56px (h-14) 任务栏高度，将代理/VPN、网络、音量、语言、电量
-                    // 以及整理桌面/活动岛/小组件/通知/系统与电源统一收为 28×24 小图标；
+                    // 右侧双排小图标托盘（方案 A/B 融合 · 2×5 无黑块通透网格）：
+                    // 借助 native_projector 真实 alpha 透传，9 枚小图标零黑底浮在磨砂玻璃上；
                     // 左侧两个 Tile 平铺按钮严格保持 44×44 原尺寸不变。
                     col {
-                        style: "w-44 gap-1 px-2 py-0 rounded-xl bg-muted/40 border"
+                        style: "w-44 gap-1 px-2 py-0 rounded-xl bg-white/5 border border-white/10"
                         // 上排：系统状态与插件（代理/VPN · 网络 · 音量 · 语言 · 电量/控制）
                         row {
                             style: "items-center gap-1"
                             button (icon: "lucide:shield#6ee7b7", variant: "ghost") {
                                 onclick: .TrayToggle
                                 style: if .__wm_tray_open == "1" {
-                                    "w-7 h-6 px-0 text-sm rounded-md bg-primary text-primary-foreground"
+                                    "w-7 h-6 px-0 text-sm rounded-md bg-primary/30 text-primary-foreground"
                                 } else {
-                                    "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                    "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
                                 }
                             }
                             button (icon: "lucide:wifi#7dd3fc", variant: "ghost") {
@@ -593,26 +978,26 @@ widget Desktop {
                                 style: if .__wm_tray_privacy == "1" {
                                     "w-7 h-6 px-0 text-sm rounded-md bg-error/25 text-error"
                                 } else {
-                                    "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                    "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
                                 }
                             }
                             button (icon: "lucide:volume-2#e2e8f0", variant: "ghost") {
                                 onclick: .TrayToggle
-                                style: "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                style: "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
                             }
                             button (text: .__wm_tray_input, variant: "ghost") {
                                 onclick: .TrayInputCycle
-                                style: "w-7 h-6 px-0 text-xs font-semibold rounded-md bg-muted/60 text-foreground hover:bg-primary/20"
+                                style: "w-7 h-6 px-0 text-[10px] font-semibold rounded-md bg-white/10 text-[#c7ceff] border border-white/20 hover:bg-primary/25"
                             }
                             if .__wm_tray_battery == "1" {
                                 button (icon: "lucide:battery#6ee7b7", variant: "ghost") {
                                     onclick: .TrayToggle
-                                    style: "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                    style: "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
                                 }
                             } else {
                                 button (icon: "lucide:sliders#cbd5e1", variant: "ghost") {
                                     onclick: .TrayToggle
-                                    style: "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                    style: "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
                                 }
                             }
                         }
@@ -621,18 +1006,18 @@ widget Desktop {
                             style: "items-center gap-1"
                             button (icon: "lucide:pencil#cbd5e1", variant: "ghost") {
                                 onclick: .DesktopEditToggle
-                                style: "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                style: "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
                             }
                             button (icon: "lucide:sparkles#fcd34d", variant: "ghost") {
                                 onclick: .IslandToggle
-                                style: "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                style: "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
                             }
                             button (icon: "lucide:layout-dashboard#a5b4fc", variant: "ghost") {
                                 onclick: .DashboardToggle
                                 style: if .__wm_dashboard == "1" {
-                                    "w-7 h-6 px-0 text-sm rounded-md bg-white/50 text-foreground hover:bg-white/50"
+                                    "w-7 h-6 px-0 text-sm rounded-md bg-white/25 text-foreground hover:bg-white/25"
                                 } else {
-                                    "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                    "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
                                 }
                             }
                             col {
@@ -640,24 +1025,24 @@ widget Desktop {
                                 button (icon: "lucide:bell#fdba74", variant: "ghost") {
                                     onclick: .NotificationToggle
                                     style: if .__wm_notes_visible == "1" {
-                                        "w-7 h-6 px-0 text-sm rounded-md bg-white/50 text-foreground hover:bg-white/50"
+                                        "w-7 h-6 px-0 text-sm rounded-md bg-white/25 text-foreground hover:bg-white/25"
                                     } else {
-                                        "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                        "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
                                     }
                                 }
                                 if .__wm_notes_badge != "" {
                                     text .__wm_notes_badge {
-                                        style: "absolute -top-1 -right-1 h-4 min-w-4 px-1 rounded-full bg-error text-primary-foreground text-[10px] font-semibold flex items-center justify-center"
+                                        style: "absolute -top-1 -right-1 h-4 w-4 px-0 rounded-full bg-error text-white text-[10px] font-semibold text-center"
                                     }
                                 }
                             }
-                            popover (open: .shutdown_ask == "1", placement: "top", ondismiss: .ShutdownCancel, class: "p-3 border rounded-xl bg-card") {
+                            popover (open: .shutdown_ask == "1", placement: .__dock_pop_place, ondismiss: .ShutdownCancel, class: "p-3 border rounded-xl bg-card") {
                                 button (icon: "lucide:power#fca5a5", variant: "ghost") {
                                     onclick: .ShutdownRequest
                                     style: if .shutdown_ask == "1" {
-                                        "w-7 h-6 px-0 text-sm rounded-md bg-white/50 text-foreground hover:bg-white/50"
+                                        "w-7 h-6 px-0 text-sm rounded-md bg-white/25 text-foreground hover:bg-white/25"
                                     } else {
-                                        "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                        "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/20"
                                     }
                                 }
                                 col {
@@ -683,15 +1068,15 @@ widget Desktop {
                             }
                         }
                     }
-                    // PLAN-122 (UX-06)：点击时钟打开日历/时区/提醒弹层（tray_clock_toggle）。
+                    // PLAN-122 (UX-06)：点击时钟打开日历/时区/提醒弹层（参考图 B 主次分明字号）。
                     mouse-area (onclick: .TrayClockToggle) {
                         col {
-                            style: "items-center px-2 cursor-pointer"
+                            style: "items-center px-2 cursor-pointer gap-0"
                             text .__wm_clock {
-                                style: "text-xs text-muted-foreground tabular-nums leading-tight"
+                                style: "text-sm font-semibold text-white tabular-nums leading-tight"
                             }
                             text .__wm_date {
-                                style: "text-[10px] text-muted-foreground leading-tight"
+                                style: "text-[10px] text-white/60 tabular-nums leading-tight"
                             }
                         }
                     }
@@ -731,39 +1116,49 @@ widget Desktop {
                             }
                         }
                     }
+                    }
                 }
             }
-            // 虚拟窗层让位（flex-1 在 iced 适配器只映射主轴（row=宽），
-            // 纵向撑开须显式 h-full —— 463 T5 实测修正）。
-            if .__wm_variant_id != "split_top_bar_dock" {
-                spacer {
-                    style: "w-full h-full"
-                }
-            }
-            // PLAN-123 (UX-07) A · 独立底坞（split_top_bar_dock 变体下在视口底部呈现独立居中的底坞）。
+            // 独立底坞（PLAN-123 split_top_bar_dock 变体）
             if .__wm_variant_id == "split_top_bar_dock" {
                 row {
-                    style: "w-full h-14 flex items-center justify-center pb-2"
+                    style: "w-full h-16 flex items-center justify-center pb-2"
                     row {
-                        style: "h-12 px-3 items-center gap-2 rounded-2xl bg-card/95 border"
+                        style: "h-14 px-3 items-center gap-2 rounded-2xl bg-[#111a24]/86 border border-white/15"
                         button (icon: "iconfile:launcher", variant: "ghost") {
                             onclick: .SummonLauncher
-                            style: "h-10 w-10 px-0 text-3xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
+                            style: "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/25"
                         }
                         button (icon: "iconfile:desktop-switch", variant: "ghost") {
                             onclick: .SwitcherToggle
-                            style: "h-10 w-10 px-0 text-3xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
+                            style: "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/25"
                         }
                         for p in .__dock_pinned {
                             button (icon: p.icon, variant: "ghost") {
                                 onclick: .ActivateApp(p.id)
-                                style: "h-10 w-10 px-0 text-3xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
+                                style: "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/25"
                             }
                         }
                         for w in .__wm_wins {
                             button (text: w.title, variant: "ghost") {
                                 onclick: .WinFocus(w.wid)
-                                style: "h-9 px-2 text-xs rounded-lg bg-muted/60 text-foreground hover:bg-primary/20"
+                                style: "h-9 px-3 text-xs font-medium rounded-xl bg-white/10 text-white hover:bg-primary/30"
+                            }
+                        }
+                        button (icon: "iconfile:layout-grid", variant: "ghost") {
+                            onclick: .LayoutGrid
+                            style: if .__wm_layout == "grid" {
+                                "h-11 w-11 px-0 text-4xl rounded-xl bg-white/25 text-foreground hover:bg-white/25"
+                            } else {
+                                "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/25"
+                            }
+                        }
+                        button (icon: "iconfile:layout-stack", variant: "ghost") {
+                            onclick: .LayoutStack
+                            style: if .__wm_layout == "master-stack" {
+                                "h-11 w-11 px-0 text-4xl rounded-xl bg-white/25 text-foreground hover:bg-white/25"
+                            } else {
+                                "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/25"
                             }
                         }
                     }
@@ -786,8 +1181,24 @@ widget Desktop {
             var pos str = storage.get("shell.dock.position")
             if pos == "top" {
                 .__dock_position = "top"
-                .__dock_border = "border-b"
-                .__wm_variant_id = "split_top_bar_dock"
+                .__dock_root_align = ""
+                .__dock_border = "border-b border-white/15"
+                .__dock_pop_place = "bottom"
+                .__dock_pop_start = "bottom-start"
+            }
+            if pos == "left" {
+                .__dock_position = "left"
+                .__dock_root_align = ""
+                .__dock_border = "border-r border-white/15"
+                .__dock_pop_place = "right"
+                .__dock_pop_start = "right"
+            }
+            if pos == "right" {
+                .__dock_position = "right"
+                .__dock_root_align = "flex-row-reverse"
+                .__dock_border = "border-l border-white/15"
+                .__dock_pop_place = "left"
+                .__dock_pop_start = "left"
             }
             var en str = storage.get("shell.dock.enabled")
             if en == "false" {

@@ -123,14 +123,15 @@ widget DesktopSurface {
         var __wp_x float = 0.0
         var __wp_y float = 0.0
         var wp_paths = []
+        // 四边贴边任务栏动态方向内边距（宿主注入单源派生，与 GridMetrics 像素级对齐）。
+        var __dock_position str = "bottom"
+        var __desktop_inset_pad str = "p-4"
     }
 
     view {
-        // 根：全屏透明容器（纯色壁纸时 __desktop_bg 带 bg-[#hex] 实铺）。
-        // PLAN-526 T10：内容包 mouse-area——onclick（原布局件 490 G4 左键）
-        // + oncontextmenu（右键空白菜单；Q6 实测桌面空白无右键闭环）。
+        // 根：0px 贴边全屏透明容器，方向内边距自动避让上下左右任务栏。
         col {
-            style: "w-full h-full p-3 ${.__desktop_bg}"
+            style: "w-screen h-screen " + .__desktop_inset_pad + " " + .__desktop_bg
             // 背景按视口命中。Pointer 锚使用打开菜单时的右键坐标。
             mouse-area (onclick: .BlankPress, onmouseup: .BlankDrop, oncontextmenu.prevent: .BlankMenu) {
                 style: "w-screen h-screen"
@@ -198,9 +199,9 @@ widget DesktopSurface {
                     }
                 } else {
                     col {
-                        style: "h-10 w-10 items-center justify-center rounded-xl bg-[" + e.color + "]"
+                        style: "h-12 w-12 p-3 items-center justify-center rounded-xl bg-[" + e.color + "] border border-white/20"
                         icon (name: e.icon) {
-                            style: "w-5 h-5 text-white"
+                            style: "w-6 h-6 text-white"
                         }
                     }
                 }
@@ -231,12 +232,10 @@ widget DesktopSurface {
                                 }
                             }
                             text e.label {
-                                // 2026-09-15：暗壁纸可读性三级配色——图片壁纸
-                                // （__desktop_bg 空）= 白字 + 半透明深色底片
-                                // （明暗混合壁纸平均亮度判不准，底片恒可读）；
-                                // 纯色壁纸按亮度白字/前景色。
+                                // 参考图 A/B/C：去掉不透明纯黑胶带，借 native_projector 真实 alpha
+                                // 与单次水平居中呈现通透悬空标签（微弱 16% 暗晕兼顾亮/暗壁纸可读性）。
                                 style: if .__desktop_bg == "" {
-                                    "text-xs text-white truncate w-full text-center rounded-md bg-black/30"
+                                    "text-xs text-white truncate w-full text-center px-1 py-0 rounded-md bg-black/16"
                                 } else {
                                     if .__desktop_label_dark == "1" {
                                         "text-xs text-white truncate w-full text-center"
