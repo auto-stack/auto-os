@@ -315,7 +315,7 @@ def boot_log(m, d, serial):
     ordered(serial, "Current EL: 1", "Detect QEMU device", "loading kernel to memory",
             "kernel entry: 0xffff000040080000", CMDLINE, "uart_base: 0x9000000",
             "gic_base: 0x8000000", "exit boot services", "jump to kernel", "OS153_READY")
-    require(not re.search("panic|unsupported trap|failed to handle page fault|LibOS", log, re.I),
+    require(not re.search(r"panic|unsupported trap|failed to handle page fault|LibOS(?!156probe\.so\.1\b)", log, re.I),
             "kernel fault")
     size = Path(z["embedded"]["path"]).stat().st_size
     ordered(log, "Primary CPU 0 init early", "IRQ register handler 33", "IRQ register handler 30",
