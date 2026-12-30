@@ -192,3 +192,5 @@ T-07 从干净提交 `82acf4b1e2b428bc80f6a8d1d643ce7723f43f8d` 重验，见 `lo
 五个正例再次核对同一 ELF、14 字节 stdout、空 stderr、双 EOF、正确 PID 与正常退出 0。Aunix 自行断电，三次 zCore KVM 的 IRQ 30 依次为 66→86、64→84、69→89。五项真实反例均被目标判据拒绝。默认复算 5.683 秒，独立交叉核验 0.378 秒，额外两个对照与十个异常输入 0.712 秒。未新增 KVM ACL，检查前后相同。
 
 合入证据索引 `P/delivery153/SHA256SUMS` 覆盖 194 项，SHA-256 为 `765a56e57defb9c517a263383194ae9bc3a34e34da90ae8c41895edbe5a38b2f`。已通过主检出快进并复核交付的 33 个文件。归档只更新记录、路线状态与相对链接。保留 OS-153-WFI 复现制品与失败历史，关闭条件见[台账](../plans/DEBTS.md#zcore-arm64-153)。K-05 C～E 仍需单独立项。
+
+归档提交 `7f1041691b7b08be005b316ebce08356ad4bad40`。主检出复核 51 项单测和全部四套矩阵，时长见[归档计划 §9](../plans/archive/153-spark-zcore-arm64-native.md#9-复审记录)。实施树及本地分支已在检查后清理。私有目录按 OS-153-WFI 保留。变基前的 23 个提交另存为 `P/landing153/pre-rebase.bundle`，依赖基线 f69d179，SHA-256 为 `4aa0442c8dd673fe2c01b223df39286a0b6d58213fdb45e43323cb8dc758a113`，已通过 git bundle verify。
