@@ -58,11 +58,11 @@ def write(path, data):
         print(json.dumps(data, indent=2, sort_keys=True), file=f)
 
 
-def env():
-    lib = TOOLS / "usr/lib/aarch64-linux-gnu"
+def env(tools=TOOLS):
+    lib = tools / "usr/lib/aarch64-linux-gnu"
     return dict(os.environ, LD_LIBRARY_PATH=str(lib), QEMU_MODULE_DIR=str(lib / "qemu"),
-                LC_ALL="C", TMPDIR=str(P / "tmp"),
-                PATH=f"{TOOLS}/usr/bin:{TOOLS}/usr/sbin:" + os.environ["PATH"])
+                LC_ALL="C", TMPDIR=str(tools.parent / "tmp"),
+                PATH=f"{tools}/usr/bin:{tools}/usr/sbin:" + os.environ["PATH"])
 
 # Fixed before boot. Per-stage wall clocks, including failed runs, are recorded.
 LIMITS = dict(qmp=10, aunix=180, tcg=60, kvm=30, cleanup=5)
@@ -130,12 +130,12 @@ def media(m, label, mode):
             "external.img": m["zcore"]["swapped" if label == "wrong-disk" else "external"]}
 
 
-def command(m, mode, token):
+def command(m, mode, token, tools=TOOLS):
     linux = is_linux(mode)
     accel = "tcg" if mode in ("tcg", "aunix-tcg") else "kvm"
     machine = {"aunix": "virt", "aunix-tcg": "virt", "kvm": "virt,gic-version=2,kernel-irqchip=off",
                "tcg": "virt,gic-version=2"}[mode]
-    args = [str(QEMU), "-L", str(TOOLS / "usr/share/qemu"), "-no-user-config", "-nodefaults",
+    args = [str(tools / "usr/bin/qemu-system-aarch64"), "-L", str(tools / "usr/share/qemu"), "-no-user-config", "-nodefaults",
             "-machine", machine, "-accel", accel, "-cpu", "host" if accel == "kvm" else "cortex-a72",
             "-S", "-smp", "4" if linux else "1", "-m", "8192" if linux else "1G",
             "-nic", "none", "-name", "os153-" + token, "-display", "none", "-monitor", "none",

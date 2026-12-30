@@ -1,0 +1,55 @@
+"""Cold boots only. Never prepare, restore a snapshot or rebuild on a miss."""
+import argparse
+import time
+import traceback
+from pathlib import Path
+from profile156 import (ab, TOOLS, CASES, SUITE, scope, fresh, load, sha, write, require)
+from run import boot
+
+
+def matrix(suite, mode, case):
+    if suite == "full":
+        return CASES
+    if suite == "aunix":
+        return CASES[:1]
+    if suite == "baseline":
+        return [(m + "-" + c, m, c) for m in ("tcg", "kvm") for c in ("hello", "load")]
+    require(suite == "diagnose" and mode in ("kvm","tcg") and case, "diagnostic only")
+    cases = case.split(",")
+    require(all(c in SUITE + ["full", "exit7", "stderr", "extra", "fault"] for c in cases)
+            and len(set(cases)) == len(cases), "unknown or duplicate case")
+    return [(c,mode,c) for c in cases]
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--suite", choices=["aunix", "baseline", "diagnose", "full"], required=True)
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--mode")
+    parser.add_argument("--case")
+    args = parser.parse_args()
+    start = time.monotonic()
+    scope()
+    m = load(args.manifest)
+    digest = sha(args.manifest)
+    cases = matrix(args.suite,args.mode,args.case)
+    out = fresh(args.out)
+    write(out/"suite.json",dict(manifest=digest,suite=args.suite,cases=cases,limits=ab.LIMITS))
+    failed = False
+    for label,mode,case in cases:
+        d = fresh(out/label)
+        try:
+            print(label,mode,case,"starting",flush=True)
+            boot(m,d,label,mode,case,digest,TOOLS)
+            print(label,"returned",time.monotonic()-start,flush=True)
+        except Exception:
+            failed = True
+            if args.suite != 'baseline':
+                raise
+            traceback.print_exc()
+    require(not failed, "incomplete baseline")
+
+
+if __name__ == "__main__":
+    main()

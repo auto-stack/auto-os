@@ -10,7 +10,7 @@ import subprocess as sp
 import sys
 import time
 
-from common import (is_linux, budget, logs, framed, split_uart, HERE, IMG, QEMU, QEMU_SHA, IMG_SHA, CASES,
+from common import (is_linux, budget, logs, framed, split_uart, HERE, TOOLS, IMG, QEMU, QEMU_SHA, IMG_SHA, CASES,
                     TCG_CASES, LIMITS, env, fresh, sha, require, read, write, scope, command, media)
 import check
 
@@ -49,7 +49,7 @@ class Monitor(QMP):
         check.qmp(r)
 
 
-def copy_media(m, d, r):
+def copy_media(m, d, r, tools=TOOLS):
     for name, src in media(m, r["label"], r["mode"]).items():
         target = d / name
         shutil.copyfile(src["path"], target)
@@ -60,11 +60,11 @@ def copy_media(m, d, r):
         base = Path(m["aunix"]["bundle"]) / "root.raw"
         r["base_before"] = sha(base)
         require(r["base_before"] == m["aunix"]["sha256"]["root.raw"], "changed Aunix base")
-        sp.run([IMG, "create", "-q", "-f", "qcow2", "-F", "raw", "-b", base, "layer.qcow2"],
-               cwd=d, env=env(), check=True)
+        sp.run([tools / "usr/bin/qemu-img", "create", "-q", "-f", "qcow2", "-F", "raw", "-b", base, "layer.qcow2"],
+               cwd=d, env=env(tools), check=True)
         import json
         r["overlay"] = json.loads(sp.check_output(
-            [IMG, "info", "--output=json", "-f", "qcow2", "layer.qcow2"], cwd=d, env=env()))
+            [tools / "usr/bin/qemu-img", "info", "--output=json", "-f", "qcow2", "layer.qcow2"], cwd=d, env=env(tools)))
         r["copies"]["layer.qcow2"] = (d / "layer.qcow2").stat().st_ino
 
 
@@ -88,27 +88,30 @@ def wait_guest(proc, d, r, mon):
         proc.wait(timeout=remaining(deadline))
     except (sp.TimeoutExpired, TimeoutError):
         r["timeout"] = True
-        mon.deadline = time.monotonic() + 1
-        mon.ask("human-monitor-command", **{"command-line": "info registers"})
+        if not r.get("no_monitor", False):
+            mon.deadline = time.monotonic() + 1
+            mon.ask("human-monitor-command", **{"command-line": "info registers"})
         raise
 
 
-def boot(m, d, label, mode, case, manifest_sha):
+def boot(m, d, label, mode, case, manifest_sha, tools=TOOLS):
     start = time.monotonic()
     token = secrets.token_hex(16)
-    argv = command(m, mode, token)
+    argv = command(m, mode, token, tools)
     r = dict(token=token, label=label, mode=mode, case=case, argv=argv, limits=LIMITS,
              manifest=manifest_sha, uid=os.getuid(), qmp=[], copies={}, start=time.monotonic_ns())
+    if m.get("plan") == 156:
+        r["no_monitor"] = True
     r["console"] = "serial.raw" if framed(m, mode) else "serial.log"
     proc = None
     try:
-        copy_media(m, d, r)
+        copy_media(m, d, r, tools)
         r["setup"] = time.monotonic() - start
         launched = time.monotonic()
         with (d / r["console"]).open("xb") as serial, (d / "qemu.log").open("xb") as log, \
                 socket.socket(socket.AF_UNIX) as sock:
             proc = sp.Popen(argv, cwd=d, stdin=sp.PIPE, stdout=serial, stderr=log,
-                            env=dict(env(), HOME=str(d), TMPDIR=str(d)), start_new_session=True)
+                            env=dict(env(tools), HOME=str(d), TMPDIR=str(d)), start_new_session=True)
             r["pid"] = proc.pid
             deadline = launched + LIMITS["qmp"]
             connect(sock, d / "qmp.sock", proc, deadline)
@@ -118,7 +121,7 @@ def boot(m, d, label, mode, case, manifest_sha):
             r["exe"] = str((child / "exe").resolve(strict=True))
             r["exe_sha"] = sha(child / "exe")
             r["cwd"] = str((child / "cwd").resolve(strict=True))
-            require(r["exe"] == str(QEMU) and r["exe_sha"] == QEMU_SHA and r["actual_argv"] == argv
+            require(r["exe"] == argv[0] and r["exe_sha"] == QEMU_SHA and r["actual_argv"] == argv
                     and r["cwd"] == str(d), "wrong process")
             mon = Monitor(sock, deadline, r["qmp"])
             mon.start(r)

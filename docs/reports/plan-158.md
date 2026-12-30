@@ -19,3 +19,20 @@
 | replay-delivery153 | 合入验收 | 6.706569575 | 10/10 |
 
 均为独立离线命令，未跳过。旧输入版本与 §3 一致，ARM64 七补丁目录 Git 树 9c9c11e265e7ef7b6992bb23ef75d1be26d278b3。区分早期执行证据和新版内核的验证结果。
+
+## T-02 · Aunix GNU 对照
+
+P/logs/bootstrap（75.265118260 秒）按 A 单独复制工具、Nix 输入、依赖和源码。整机闸门记录见 bootstrap-idle、boot01.load、prep01.load、payload01～03.load。其他 Cargo 构建及测试期间等待，后四份有负载的采样跨度分别为 40.40、28.23、40.47、64.68 秒。payload02 等待结束时仍忙，未启动制备。
+
+- payload01（1.140281260 秒）首次失败。静态监督器局部数组的隐式补零引入未链接的 memset，改为逐字节写入。readelf 还显示默认 wrapper 加入 GCC 目录和无用的 libpthread.so.0，改用目标专属 NIX_DONT_SET_RPATH 与 --as-needed，保留 -pthread。
+- payload03（0.687676878 秒）在隔离挂载中制备。清单 SHA-256 为 `f9dc56bed430bbc833e8f246957b113c84f4994e5e7952c6ec31f5597a892d13`，正常主程序为 `db7d12997a80104475b8340a5e323a61c46912f49fc1fea3fb0d5828f48d96c1`。命令及版本、链接对象、重定位和版本表保存在制备日志。主 PIE 需要 libos156probe.so.1 与 libc.so.6，私库无额外依赖。libc 需要原路径 ld-linux-aarch64.so.1。基盘 debugfs 导出和 Nix 目录两件散列逐项相同。监督器静态无解释器和动态重定位，vdb 逐件回读。
+
+P/aunix01/linux，QEMU PID 2504180，KVM present/enabled 均 true。基盘前后 SHA-256 均为 §3 固定值。准备 14.030407、QMP 0.420956、来宾含关机 99.007194、清理 0.000011、整轮 122.403542、整条命令 122.484416 秒。ac01 在 0.086771392 秒内以串口、过程及盘副本复算 16 个场景。原始命令同计划 §6.2，输入改为 payload03。新载荷输入准入另核。
+
+| 项目 | Aunix 实测，原件见 serial.log 及 process.json |
+|---|---|
+| V-02 | PID 790。屏障处四件的地址和 proc 映射一致，另有 vDSO。ld.so 在 Linux 按页取基址。缺解释器和错架构返回 2、8，均可继续读写 fd 3 的 16 字节。缺库关闭错误管道，ld.so 报 libos156xxxxx.so.1 不存在，stderr 按 supervision.MISSING 的整行比较，退出 127 |
+| V-03～05 | PID 794、797、800、803。良库三线程隔离，故障库检出串值。join 确实等待，两个掩码区分。相对和绝对超时均为 -110，随后 WAKE 返回 0 |
+| V-06～07 | PID 806、818。807 两次存活检查为 0，退出为 1792，另核 UDF 和定向回收。819 退出，820 的父改为 818，回收为 2304，复等 -10 |
+| V-08～12 | PID 821、824、826、828、831。异 UID 拒绝后同 UID 重连，传 fd、截断、断开、两类映射、锁竞争和两轮接管均满足 ipc_check 完整协议，清尾 ECHILD |
+| V-13 | 789，stdout 14 字节，stderr 0，双 EOF、正常 0 |

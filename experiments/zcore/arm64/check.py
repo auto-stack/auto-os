@@ -10,7 +10,7 @@ import struct
 
 from common import (is_linux, budget, logs, framed, split_uart, HERE, P, UP, PINS, SOURCE, LANG, LLD, CMDLINE, BOOT_MENU,
                     EMBEDDED, EXTERNAL, SWAPPED,
-                    CASES, TCG_CASES, LIMITS, QEMU, QEMU_SHA, require, read, sha, media, command)
+                    CASES, TCG_CASES, LIMITS, TOOLS, QEMU, QEMU_SHA, require, read, sha, media, command)
 
 
 def check_elf(data, expected):
@@ -215,11 +215,11 @@ def supervision(log, token, case, files):
 def linux_serial(log):
     # systemd may reset the terminal just before a record. Consume only
     # complete, leading VT controls. Never rewrite the record or stream bytes.
-    return re.sub(r"^(?:\x1b(?:\[[0-?]*[ -/]*[@-~]|\]104\x1b\\|[78]))+(?=OS(?:103 |153_))",
+    return re.sub(r"^(?:\x1b(?:\[[0-?]*[ -/]*[@-~]|\]104\x1b\\|[78]))+(?=OS(?:103 |153_|156_))",
                   "", log, flags=re.M)
 
 
-def linux(m, log, r):
+def linux(m, log, r, prefix="OS153"):
     a = m["aunix"]
     nonce = r["token"]
     root = a["sha256"]["root.raw"]
@@ -239,13 +239,13 @@ def linux(m, log, r):
     for line in expected:
         require(log.splitlines().count(line) == 1 and log.find(line, cursor) >= 0, line)
         cursor = log.index(line, cursor) + len(line)
-    require(log.find("OS153_START ") > cursor, "Aunix ordering")
-    power_down(log)
+    require(log.find(prefix + "_START ") > cursor, "Aunix ordering")
+    power_down(log, prefix)
 
 
-def power_down(log):
+def power_down(log, prefix="OS153"):
     # OS103's service exits before the rest of the VM has shut down.
-    ordered(log, "OS153_END ", "System Power Off", "reboot: Power down")
+    ordered(log, prefix + "_END ", "System Power Off", "reboot: Power down")
 
 
 def ordered(log, *parts):
@@ -309,7 +309,7 @@ def termination(log, s, e, entry):
             f"<= Ok({pid})", parent_call, events[3], root, "shutdown...")
 
 
-def kernel(m, d, serial, s, e):
+def boot_log(m, d, serial):
     z = m["zcore"]
     log = (d / "kernel.log").read_text()
     ordered(serial, "Current EL: 1", "Detect QEMU device", "loading kernel to memory",
@@ -329,6 +329,11 @@ def kernel(m, d, serial, s, e):
     bottom, pages, free = int(ram[0][0], 16), int(ram[0][1]), int(ram[0][2])
     require(bottom >= 0x40080000 + size and bottom + 4096 * pages == 0x60000000
             and 0 < pages * 4096 <= free <= 512 << 20, "page accounting")
+    return log
+
+
+def kernel(m, d, serial, s, e):
+    log = boot_log(m, d, serial)
     wake(log)
     path = Path(m["stage"]["root"]) / s["path"]
     entry = check_elf(path.read_bytes(), s["sha256"])
@@ -373,14 +378,14 @@ def timing(r, mode):
             and 0 < r["stop"] - r["start"] <= r["elapsed"] * 1e9, "inconsistent duration")
 
 
-def one(m, digest, d, label, mode, case):
+def process(m, digest, d, label, mode, case, tools=TOOLS):
     r = read(d / "process.json")
     require((r["label"], r["mode"], r["case"]) == (label, mode, case)
             and r["manifest"] == digest and r["limits"] == LIMITS, "wrong run")
     require(re.fullmatch(r"[0-9a-f]{32}", r["token"]), "nonce format")
     require(not {"error", "timeout", "terminated"} & r.keys(), "failed boot")
-    require(r["uid"] == os.getuid() and r["exe"] == str(QEMU) and r["exe_sha"] == QEMU_SHA
-            and r["cwd"] == str(d) and r["actual_argv"] == r["argv"] == command(m, mode, r["token"]),
+    require(r["uid"] == os.getuid() and r["exe"] == str(tools / "usr/bin/qemu-system-aarch64") and r["exe_sha"] == QEMU_SHA
+            and r["cwd"] == str(d) and r["actual_argv"] == r["argv"] == command(m, mode, r["token"], tools),
             "wrong QEMU process or argv")
     require(r["returncode"] == 0, "incomplete run")
     timing(r, mode)
@@ -396,6 +401,11 @@ def one(m, digest, d, label, mode, case):
                 path.stat().st_ino == r["copies"][name], name)
         if src is not None:
             require(sha(path) == src["sha256"], name)
+    return r
+
+
+def one(m, digest, d, label, mode, case):
+    r = process(m, digest, d, label, mode, case)
     log = (d / "serial.log").read_bytes().decode("utf-8", errors="replace").replace("\r", "")
     if is_linux(mode):
         log = linux_serial(log)
