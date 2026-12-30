@@ -140,3 +140,7 @@ python3 -B "$D/run.py" --manifest "$M" --out "$P/up-menu-kvm01" --suite diagnose
 ## 进程与终止证据
 
 在此单父子程序中，检查器逐项匹配完整的 fork PID、wait4 目标及返回值、原始 exit/exit_group 与 OS153_LOAD、EXIT、FATAL、WAIT 事件。父进程可以在子进程 execve 之前阻塞等待。exit7 必须经末线程 exit(7) 转入 exit_group(7)，UDF 必须留下致命原因且不能出现子进程正常退出。Aunix 在 OS153_END 后须出现 System Power Off 和 reboot: Power down。各阶段须有有限、非负且与总耗时相容的计时，清理上限为 5 秒。使用[复审记录](../../../docs/reviews/plan-153.md)中的隔离副本步骤可复核冲突、缺行与截断反例。
+
+## K-05 C 的独立证据
+
+[GNU ABI 复跑指南](abi/README.md)使用 PLAN-156 的独立私有根、清单及监督器。这里的 PLAN-153 静态四批证据继续走原判据，完整动态与 IPC 批次另行验收。

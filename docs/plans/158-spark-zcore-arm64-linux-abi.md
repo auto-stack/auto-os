@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-156
-status: executing
+status: execution_done
 feature_name: spark-zcore-arm64-linux-abi
 author: [Codex]
 plan_revision: 1
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 8
+current_step: 9
 total_steps: 9
 ---
 
@@ -23,7 +23,7 @@ total_steps: 9
 
 承接 [K-05 C](../roadmaps/autoos-kernel-ports.md#k-05) 与[设计 06 r9](../design/06-low-power-devices-and-kernel-roadmap.md#spark-linux-abi)。[PLAN-153](archive/153-spark-zcore-arm64-native.md) 已验证静态 Auto ELF。下一步用同一份动态程序检验两种内核能否装入相同的 GNU 运行库，并保持线程、进程和跨进程资源的正确行为。
 
-**r1 执行中。** 用户已批准实施 T-01～T-09 和 §10 专项时限。只作本地提交，完成后停在独立复审前，不合入、归档或推送。
+**r1 已完成实施，待独立复审。** [正式批次 full01](../reports/plan-156.md#full01) 通过全部十轮、输入和证据反例。仅本地提交，未合入、归档或推送。
 
 ## 1. 目标
 
@@ -65,7 +65,7 @@ total_steps: 9
 | `$G/ld-linux-aarch64.so.1` | 231520 | `59c7c3632ea58c57300ce9a0aed04afec1b236d0d1609af1b38859b62cc60b08` |
 | `$G/libc.so.6` | 2257840 | `d9dd89e0d66017fca3aa229cfe311b5ff819c03a691c844749185d0c07043868` |
 
-这两件是已核实的最低输入。新 PIE 和探针库尚不存在，最终闭包由 T-02 从实际链接结果逐层求出，包含版本化符号、加载路径和实际映射的文件。不能提前把两件视为完整闭包。
+立项时以上两件为最低输入。T-02 已按实际链接结果、版本化符号及运行映射冻结主 PIE、私库、libc 和解释器，详见[载荷及其对照](../reports/plan-156.md)。
 
 ## 4. 需求分析与背景调查
 
@@ -88,13 +88,13 @@ total_steps: 9
 | `linux-syscall/src/{net,lib}.rs` | AF_UNIX 流创建仍在注释中，缺对端凭据和传 fd 的收发闭环。sendmsg、部分身份调用仅返回 0。成功返回不能证明有连接、身份变化或对象转交 |
 | `linux-syscall/src/{file/fd,vm}.rs`、`linux-object/src/fs/{file,mod}.rs` | `sys_flock` 只核 fd，`dup` 复制偏移，`get_vmo` 每次另建对象，`sys_mprotect` 为空成功。`/tmp` 挂 RamFS，`/dev/shm` 是 RandomINode。需单独查真实读写和阻塞结果 |
 
-[旧清单有一处绝对路径失效](DEBTS.md#os153-inventory-path)。[common.py](../../experiments/zcore/arm64/common.py) 固定 P153，[payload.py](../../experiments/zcore/arm64/aunix/payload.py) 仅打包三个文件，[check.py](../../experiments/zcore/arm64/check.py) 的 `check_elf` 排斥动态 ELF，`termination` 只接受四个事件。C 拟单设实验目录和清单，保留旧检查的约束与原始证据。
+[旧清单有一处绝对路径失效](DEBTS.md#os153-inventory-path)。[common.py](../../experiments/zcore/arm64/common.py) 固定 P153，[payload.py](../../experiments/zcore/arm64/aunix/payload.py) 仅打包三个文件，[check.py](../../experiments/zcore/arm64/check.py) 的 `check_elf` 排斥动态 ELF，`termination` 只接受四个事件。C 单设实验目录和清单，保留旧检查的约束与原始证据。
 
 ## 5. 详细设计
 
 ### 5.1 制备、引导和取证
 
-1. 新目录暂记 `D=experiments/zcore/arm64/abi`。T-01 核对旧清单自身及固定源。只有 `inventory/manifest.json` 的已知旧 `tools.sha512` 路径可按固定相对路径和 §4 债务所列摘要重定位。其他缺失、路径穿越、链接、摘要不一致一律拒绝。保留映射记录，不修改历史清单，不重建旧工作树。新增清单使用根标识、相对路径和摘要，能在实施树清理后复核。
+1. 新目录记为 `D=experiments/zcore/arm64/abi`。T-01 核对旧清单自身及固定源。只有 `inventory/manifest.json` 的已知旧 `tools.sha512` 路径可按固定相对路径和 §4 债务所列摘要重定位。其他缺失、路径穿越、链接、摘要不一致一律拒绝。保留映射记录，不修改历史清单，不重建旧工作树。新增清单使用根标识、相对路径和摘要，能在实施树清理后复核。
 2. 经核对的工具和基盘在新私有目录独立制备或复制。使用隔离 Nix 环境，锁定构建参数、开发配置、运行库和完全展开的依赖。用 GNU 编译器一次生成 `-fPIE -pie -pthread` 主程序（ET_DYN，带 PT_INTERP）及 `-fPIC -shared` 私有库，选择基线 ARMv8-A 指令。冻结新助手、每个坏件及与良件的唯一预期差异。禁用宿主 CPU 特化、`LD_PRELOAD`、`LD_LIBRARY_PATH`、nix-ld 和手工 `ld.so 程序`。
 3. Aunix 复用 [guest.nix](../../experiments/zcore/arm64/aunix/guest.nix) 的 `os153-native`，新 vdb 保留 `/run/os153/bin/supervise <nonce> linux`、静态原件和 marker，加入明确白名单内的测试文件。`ro,noload,nodev,nosuid` 挂载，根盘隔离写层，前后验基盘。zCore 保留 `/bin/supervise` 首进程、相同的 `/run/os153` 测试路径和原 Nix 路径。SFS 预置 `/dev`、`/tmp` 挂载点，载荷仅用普通文件。逐项核实权限、长度、摘要、SFS 展开、最终内核内嵌字节及 EFI 三件回读。外盘单独标记。记录内核实际可用页，不能用 QEMU 配额估算。
 4. 新监督器沿用[裸调用监督](../../experiments/zcore/arm64/native/supervise.c)，自身静态，按轮次、用例、实际 PID 启动隔离子进程，执行前后逐项验文件。分别捕获 stdout、stderr，以去名临时文件从偏移 0 读至双 EOF，保留字节、长度、原始 wait 状态、信号和退出原因。多写者按记录分界，PL011 只传编码后的文本。用例输出与内核取证分开，禁止在检查时从待验输出反推期望。失败轮留存全部原件，新目录重试。
@@ -124,7 +124,7 @@ total_steps: 9
 
 ## 6. 测试设计
 
-**全部待执行。** 测试按输入、真实来宾和离线反例分层。V-02～V-12 的正常与拒绝路径均须在每次完整来宾运行中实际触发。用例独立进程隔离，期望失败的子进程由外层核对后回收。除明确的预期错误外，要求每个用例的完整输出匹配对应协议、stderr 空、正常退出 0。对 PID、虚址、fd 号、CPU 能力与调度顺序核关系，不能把 Aunix 某次实值硬编码给 zCore。
+**work 已通过 V-01～V-14，独立复审仍须重跑。** 测试按输入、真实来宾和离线反例分层。V-02～V-12 的正常与拒绝路径均须在每次完整来宾运行中实际触发。用例独立进程隔离，期望失败的子进程由外层核对后回收。除明确的预期错误外，要求每个用例的完整输出匹配对应协议、stderr 空、正常退出 0。对 PID、虚址、fd 号、CPU 能力与调度顺序核关系，不能把 Aunix 某次实值硬编码给 zCore。
 
 ### 6.1 用例与判据
 
@@ -162,7 +162,7 @@ V-01 的损坏清单与 V-02、V-03 的来宾负件分开。后者在制备时�
 
 Aunix 核对 os103 见证、PID 1 架构、vda/vdb、装载文件、父子记录、服务收尾、`System Power Off` 和 `reboot: Power down`。zCore 以进程、线程、文件对象、连接、轮次和用例标识关联内核原始 syscall、装载、退出、异常和回收。核因果顺序，允许父进程先等待或子进程先退出，不允许缺失、重复、串案或冲突。核首进程预期结果、shutdown 和 QEMU 自然退出。超时只清理本轮进程，强制终止不计成功。留存首次失败、修复、撤回对照、完整命令、工具版本、路径、逐过程耗时和证据索引。
 
-**以下是实施期接口约定，尚无新脚本。** 运行目录为将来的实施树根。进入每次统一制备或验证前检查整机 `uptime`、`free -h`、`ps -eo pid,ppid,etime,comm,args` 和已有协调记录，其他构建、测试或来宾在用时等待并记录。T-01 离线复算与 KVM 无关。制备前核磁盘、当前会话 KVM 权限和 §10 的时限决定。只在制备阶段显式编译，使用 debug/dev 和可用的增量缓存。检查、运行及缓存缺失分支都不得编译。
+**复跑示例。** 运行目录为实施树根，实际批号见[执行记录](../reports/plan-156.md)，操作见[复跑说明](../../experiments/zcore/arm64/abi/README.md)。进入每次统一制备或验证前检查整机 `uptime`、`free -h`、`ps -eo pid,ppid,etime,comm,args` 和已有协调记录，其他构建、测试或来宾在用时等待并记录。T-01 离线复算与 KVM 无关。制备前核磁盘、当前会话 KVM 权限和 §10 的时限决定。只在制备阶段显式编译，使用 debug/dev 和可用的增量缓存。检查、运行及缓存缺失分支都不得编译。
 
 ```bash
 set -euo pipefail
@@ -232,24 +232,37 @@ python3 -B "$D/controls.py" --manifest "$M" --run "$P/full01" --out "$P/controls
   - 2026-12-30 · [T-07 实测](../reports/plan-156.md)。ri04 凭据与流通过，传递、坏 fd 及 exec 达标。队列持锁场景复现假成功，由 T-08 关闭。
 - [x] T-08 适配共享映射和单实例锁。依赖 T-07。核 `sys_mmap`、`get_vmo`、`dup`、`sys_flock` 与退出释放。执行 V-09～V-12 的全部分项及联合对照，记录对象持有和最后释放。AC-05、AC-06。
   - 2026-12-30 · [T-08 实测](../reports/plan-156.md)。rm01 的 rights、map、lock、joint 及 check-m01c 全部通过。
-- [ ] T-09 冻结并验收。依赖 T-08。完成 `D/controls.py`、检查器与离线单测。从干净副本重放完整补丁，按 §6.2 新目录串行跑全套。提交 `D/README.md`、补丁与首错索引、`docs/reports/plan-156.md` 及设计、路线和债务的实测更新。V-01～V-14、AC-01～AC-07 均满足后方可转 execution_done，交独立复审。
+- [x] T-09 冻结并验收。依赖 T-08。完成 `D/controls.py`、检查器与离线单测。从干净副本重放完整补丁，按 §6.2 新目录串行跑全套。提交 `D/README.md`、补丁与首错索引、`docs/reports/plan-156.md` 及设计、路线和债务的实测更新。V-01～V-14、AC-01～AC-07 均满足后方可转 execution_done，交独立复审。
+  - 2026-12-30 · fff676c，[T-09 实测](../reports/plan-156.md#full01)。c01 干净重放通过，full01、check-full01、controls01 通过。
 
-T-04～T-08 每次先复现最小失败，只提交必要差异。每份补丁记录所依赖的前序、来源、可重放命令、撤回后现象及相邻正例。已有行为若已通过则只补证据。诊断入口拟为 `python3 -B "$D/run.py" --suite diagnose --mode tcg --case V-02 --manifest "$M" --out "$P/diag01"`，按用例更换模式、编号与输出目录。分项不能替代 T-09。
+T-04～T-08 每次先复现最小失败，只提交必要差异。每份补丁记录所依赖的前序、来源、可重放命令、撤回后现象及相邻正例。已有行为若已通过则只补证据。诊断入口示例为 `python3 -B "$D/run.py" --suite diagnose --mode tcg --case load --manifest "$M" --out "$P/diag01"`，按用例更换模式、编号与输出目录。分项不能替代 T-09。
 
 ## 9. 复审记录
 
 | 日期 | stage | plan_id | plan_revision | outcome | next |
 |---|---|---|---:|---|---|
 | 2026-12-30 | new | PLAN-156 | 1 | pass | work，待用户下达实施指令，从 T-01 开始。整机时限见 §10 |
+| 2026-12-30 | work | PLAN-156 | 1 | pass | execution_done，停在独立复审前，未合入、归档或推送 |
 
-本行只记录立项。用户指定 K-05 C 范围，源基线为 `auto-os@5bdeb87c9869704cfcd734ece903ac3ca20ef189` 的设计 06 §1.2、路线 K-05 与 PLAN-153 归档交付，取号提交 `1da30f0`。立项稿以包含本文件第 0～10 节、设计 06 r9 与路线 C 的同次 Git 提交为准。实际 work 入口记录该提交及与最新 main 的差异。技能来源 `~/.agents/skills/`，`auto-plan-new/SKILL.md`、其 `references/verification-contract.md`、`auto-plan-design/SKILL.md` 的 SHA-256 前缀分别为 `55c8253975c1`、`73ea4ef36cd8`、`4270e3824115`。立项检查已核对文档结构、任务与验收编号、相对链接和锚点、示例命令的 shell 语法及 §3 所列制品身份。未进行执行验收或独立复审。
+表中 new 行只记录立项。用户指定 K-05 C 范围，源基线为 `auto-os@5bdeb87c9869704cfcd734ece903ac3ca20ef189` 的设计 06 §1.2、路线 K-05 与 PLAN-153 归档交付，取号提交 `1da30f0`。立项稿以包含本文件第 0～10 节、设计 06 r9 与路线 C 的同次 Git 提交为准。实际 work 入口记录该提交及与最新 main 的差异。技能来源 `~/.agents/skills/`，`auto-plan-new/SKILL.md`、其 `references/verification-contract.md`、`auto-plan-design/SKILL.md` 的 SHA-256 前缀分别为 `55c8253975c1`、`73ea4ef36cd8`、`4270e3824115`。立项检查已核对文档结构、任务与验收编号、相对链接和锚点、示例命令的 shell 语法及 §3 所列制品身份。未进行执行验收或独立复审。
 
 2026-12-30 · stage: work · r1 · 基线 `71997c5c9e83deaa71b4066aa193f3cb210374a8`，在 §8 指定的独立实施树、分支和私有目录启动 T-01。当前会话已有 KVM 访问权限，没有变更 ACL。
+
+2026-12-30 · stage: work · PLAN-156 r1 · outcome: pass · T-01～T-09、V-01～V-14、AC-01～AC-07 全部满足。实施树 `~/autostack/.wt/os-156/auto-os`，分支 `plan-156-dev`。实测代码 `fff676c50d64b03750e1fd6e30339c4c8f8dc122`，随后只补文档。§3 锁定版本未变，zCore 8de51f4 加 A、B 七补丁与 C 的 0008～0012，GNU glibc 2.42-100，Aunix 1097f41，静态原件来自 auto-lang 823efda。会话未变更 ACL。
+
+| 范围 | 实际结果及墙钟秒 |
+|---|---|
+| 原证据与诊断 | 旧清单四批 40/40 复算，分别为 7.766、6.478、6.616、6.707。T-02～08 开发命令、失败、等待及重试见[报告](../reports/plan-156.md) |
+| 统一制备与离线检查 | 等空闲 527.963，干净重放及制备 14.107。unit153 51/51 用 0.088，unit156 8/8 用 0.090，inputs01 4/4 用 1.079 |
+| full01 | 整条 189.535，10/10 自然退出。Aunix KVM 117.463、TCG 18.497，三轮 KVM 11.787、12.294、11.684，另有五轮静态反例。无跳过 |
+| 离线复核 | check-full01 十轮 1.183，controls01 原件及未改副本、4 项输入与 51 项证据变异共 2.664。逐例时限、准备与清理及未单独观测的时间见[分项表](../reports/plan-156.md#full01) |
+
+下一阶段为 review，须从稳定提交独立复核、重新取证。merge、归档、远端交付均未执行。[已知局限](DEBTS.md#zcore-arm64-156)与 WFI 债务保留。无 SD 或规范台账增量。
 
 ## 10. 待澄清事项
 
 - 2026-12-30 用户允许开发阶段并行做单项离线复算、增量构建和单例诊断。统一制备、正式全套及三次冷启动继续等整机空闲。
 
 - **2026-12-30 用户批准本计划专项计时规则。** [PLAN-153 r1 的特批](archive/153-spark-zcore-arm64-native.md#6-测试设计)仅适用于该计划，交付复验中 Aunix 正常断电全轮用时 107.610210 秒。PLAN-156 r1 的整机基线、诊断、正式验收及其运行包装命令按每轮 QMP 10 秒、Aunix 180 秒、zCore TCG 60 秒、zCore KVM 30 秒、回收 5 秒分阶段判定。约束适用于每次启动，不能合并或借用余量。记录准备、握手、来宾、关机、清理、摘要复核和整条命令墙钟。普通离线新增单测和离线测试包装命令仍逐项 ≤10.000 秒，含准备、子进程、断言和清理。不提前断电、不跳反例、不以旧授权签收。
-- **技术核实由 work 负责。** T-02 以目标工具实测冻结完整 GNU 闭包、加载失败诊断和实际 pthread 调用。T-03 以两种加速器确认首错、内存余量和日志承载能力。当前未知项不得先填成功。缺原件时先按原锁恢复，无法恢复则保留阻断，不能默换版本。
+- **实施期技术核实已完成。** T-02 以目标工具实测冻结完整 GNU 闭包、加载失败诊断和实际 pthread 调用。T-03 以两种加速器确认首错、内存余量和日志承载能力。详见[执行报告](../reports/plan-156.md)。缺原件时先按原锁恢复，无法恢复则保留阻断，不能默换版本。
 - **范围变化由用户决定。** 全局安装、改其他仓源码、变更主基线或验收语义、GICv3、图形窗口及其他扩围均须先说明原因并另获确认。原 ACL 授权不自动延用。
