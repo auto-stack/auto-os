@@ -145,6 +145,14 @@ void tab5_bsp_set_auto_rotate(bool enable);
 /* Poll onboard BMI270 IMU, RX8130CE RTC, and INA226 battery monitor. */
 void tab5_bsp_poll_sensors(tab5_sensors_t *out);
 
+/* Hardware Bring-up Diagnostics:
+ * - Full I2C0 bus scan (0x08..0x77) printing every ACKed chip name to console.
+ * - MIPI-DSI DPI hardware test pattern: 0=UI(NONE), 1=Vertical Bars, 2=Horizontal Bars, 3=BER.
+ * - Toggle 180-degree landscape orientation manually for display/touch alignment checks. */
+int tab5_bsp_i2c_scan(void);
+esp_err_t tab5_bsp_set_test_pattern(int mode);
+void tab5_bsp_toggle_orientation(void);
+
 /* Load / save persistent AutoOS Tab5 settings in NVS ("autoos_tab5"). */
 void tab5_nvs_load_settings(tab5_settings_t *settings);
 void tab5_nvs_save_settings(const tab5_settings_t *settings);

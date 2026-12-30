@@ -313,22 +313,92 @@ static void tab5_send_dsi_table(const tab5_dsi_cmd_t *cmds, size_t count)
     }
 }
 
+/* Full ILI9881C 720x1280 2-lane MIPI-DSI RGB565 init sequence (Page 3 -> Page 1 -> Page 4 -> Page 0). */
 static const uint8_t ili_page0[] = { 0x98, 0x81, 0x00 };
 static const uint8_t ili_page1[] = { 0x98, 0x81, 0x01 };
-static const uint8_t ili_2lane[] = { 0x01 };
-static const uint8_t ili_rgb565[] = { 0x55 };
-static const uint8_t ili_madctl[] = { 0x00 };
-static const uint8_t ili_teon[] = { 0x00 };
+static const uint8_t ili_page3[] = { 0x98, 0x81, 0x03 };
+static const uint8_t ili_page4[] = { 0x98, 0x81, 0x04 };
+static const uint8_t ili_00[] = { 0x00 };
+static const uint8_t ili_01[] = { 0x01 };
+static const uint8_t ili_02[] = { 0x02 };
+static const uint8_t ili_04[] = { 0x04 };
+static const uint8_t ili_06[] = { 0x06 };
+static const uint8_t ili_08[] = { 0x08 };
+static const uint8_t ili_0c[] = { 0x0C };
+static const uint8_t ili_10[] = { 0x10 };
+static const uint8_t ili_15[] = { 0x15 };
+static const uint8_t ili_22[] = { 0x22 };
+static const uint8_t ili_30[] = { 0x30 };
+static const uint8_t ili_35[] = { 0x35 };
+static const uint8_t ili_55[] = { 0x55 };
+static const uint8_t ili_70[] = { 0x70 };
+static const uint8_t ili_80[] = { 0x80 };
+static const uint8_t ili_85[] = { 0x85 };
+static const uint8_t ili_97[] = { 0x97 };
+static const uint8_t ili_b0[] = { 0xB0 };
+static const uint8_t ili_c0[] = { 0xC0 };
 
 static const tab5_dsi_cmd_t k_ili9881c_cmds[] = {
-    { 0xFF, ili_page1,  sizeof(ili_page1),  1 },
-    { 0xB7, ili_2lane,  sizeof(ili_2lane),  1 },
-    { 0xFF, ili_page0,  sizeof(ili_page0),  1 },
-    { 0x3A, ili_rgb565, sizeof(ili_rgb565), 1 },
-    { 0x36, ili_madctl, sizeof(ili_madctl), 1 },
-    { 0x35, ili_teon,   sizeof(ili_teon),   1 },
-    { 0x11, NULL,       0,                120 },
-    { 0x29, NULL,       0,                 20 },
+    /* Page 3: GIP timing base */
+    { 0xFF, ili_page3, sizeof(ili_page3), 0 },
+    { 0x01, ili_00,    1, 0 },
+    { 0x02, ili_00,    1, 0 },
+    { 0x03, ili_70,    1, 0 },
+    { 0x04, ili_00,    1, 0 },
+    { 0x05, ili_00,    1, 0 },
+    { 0x06, ili_08,    1, 0 },
+    { 0x07, ili_00,    1, 0 },
+    { 0x08, ili_00,    1, 0 },
+    { 0x09, ili_01,    1, 0 },
+    { 0x0A, ili_00,    1, 0 },
+    { 0x0B, ili_00,    1, 0 },
+    { 0x0C, ili_01,    1, 0 },
+    { 0x0D, ili_00,    1, 0 },
+    { 0x0E, ili_00,    1, 0 },
+    { 0x0F, ili_00,    1, 0 },
+    { 0x10, ili_00,    1, 0 },
+    /* Page 4: Power & VCOM control */
+    { 0xFF, ili_page4, sizeof(ili_page4), 0 },
+    { 0x6C, ili_15,    1, 0 },
+    { 0x6E, ili_30,    1, 0 },
+    { 0x6F, ili_35,    1, 0 },
+    { 0x3A, ili_97,    1, 0 },
+    { 0x8D, ili_15,    1, 0 },
+    { 0x87, ili_b0,    1, 0 },
+    { 0x26, ili_70,    1, 0 },
+    { 0xB2, ili_c0,    1, 0 },
+    { 0xB5, ili_06,    1, 0 },
+    /* Page 1: Resolution 720x1280, 2-lane DSI, source/power */
+    { 0xFF, ili_page1, sizeof(ili_page1), 0 },
+    { 0x22, ili_08,    1, 0 },
+    { 0x31, ili_00,    1, 0 },
+    { 0x50, ili_85,    1, 0 },
+    { 0x51, ili_85,    1, 0 },
+    { 0x53, ili_30,    1, 0 },
+    { 0x55, ili_30,    1, 0 },
+    { 0x60, ili_22,    1, 0 },
+    { 0x61, ili_00,    1, 0 },
+    { 0x62, ili_10,    1, 0 },
+    { 0x63, ili_10,    1, 0 },
+    { 0x2E, ili_c0,    1, 0 }, /* 1280 vertical lines */
+    { 0xB7, ili_01,    1, 0 }, /* 2-lane MIPI-DSI */
+    { 0xA0, ili_08,    1, 0 },
+    { 0xA1, ili_0c,    1, 0 },
+    { 0xA2, ili_15,    1, 0 },
+    { 0xC0, ili_08,    1, 0 },
+    { 0xC1, ili_0c,    1, 0 },
+    { 0xC2, ili_15,    1, 0 },
+    { 0x29, ili_02,    1, 0 },
+    { 0x2A, ili_04,    1, 0 },
+    { 0x52, ili_00,    1, 0 },
+    { 0x54, ili_80,    1, 0 },
+    /* Page 0: Standard DCS RGB565 + TE + Sleep Out + Display On */
+    { 0xFF, ili_page0, sizeof(ili_page0), 1 },
+    { 0x3A, ili_55,    1, 1 },
+    { 0x36, ili_00,    1, 1 },
+    { 0x35, ili_00,    1, 1 },
+    { 0x11, NULL,      0, 120 },
+    { 0x29, NULL,      0, 20 },
 };
 
 static const uint8_t st7123_rgb565[] = { 0x55 };
@@ -517,6 +587,7 @@ esp_err_t tab5_bsp_init(tab5_hw_info_t *out_info)
         g_bsp.info.has_pi4ioe2 = true;
     }
 
+    (void)tab5_bsp_i2c_scan();
     (void)tab5_detect_touch_and_panel();
     tab5_init_onboard_peripherals();
     err = tab5_init_mipi_dsi_display();
@@ -525,6 +596,61 @@ esp_err_t tab5_bsp_init(tab5_hw_info_t *out_info)
         *out_info = g_bsp.info;
     }
     return err;
+}
+
+static const char *tab5_i2c_chip_name(uint8_t addr)
+{
+    switch (addr) {
+        case TAB5_AUDIO_ES8388_ADDR: return "ES8388 Audio Codec";
+        case TAB5_TOUCH_GT911_ADDR1: return "GT911 Touch (0x14)";
+        case TAB5_TOUCH_GT911_ADDR2: return "GT911 Touch (0x5D)";
+        case TAB5_RTC_RX8130_ADDR:   return "RX8130CE RTC";
+        case 0x36:                   return "MIPI-CSI Camera Sensor";
+        case TAB5_BATT_INA226_ADDR:  return "INA226 Battery Monitor";
+        case TAB5_PI4IOE1_ADDR:      return "PI4IOE5V6408-1 (LCD/TP/SPK)";
+        case TAB5_PI4IOE2_ADDR:      return "PI4IOE5V6408-2 (WLAN/USB5V)";
+        case TAB5_TOUCH_ST7123_ADDR: return "ST7123/ST7121 TDDI Touch";
+        case TAB5_IMU_BMI270_ADDR:   return "BMI270 6-Axis IMU";
+        default:                     return "Unknown I2C Device";
+    }
+}
+
+int tab5_bsp_i2c_scan(void)
+{
+    if (!g_bsp.i2c_bus) {
+        return 0;
+    }
+    int found = 0;
+    ESP_LOGI(TAG, "--- Tab5 I2C0 Bus Scan (GPIO31 SDA / GPIO32 SCL) ---");
+    for (uint8_t addr = 0x08; addr <= 0x77; ++addr) {
+        if (i2c_master_probe(g_bsp.i2c_bus, addr, 15) == ESP_OK) {
+            ESP_LOGI(TAG, "  I2C ACK 0x%02x : %s", (unsigned)addr, tab5_i2c_chip_name(addr));
+            found += 1;
+        }
+    }
+    ESP_LOGI(TAG, "--- I2C0 Scan Complete: %d device(s) online ---", found);
+    return found;
+}
+
+esp_err_t tab5_bsp_set_test_pattern(int mode)
+{
+    if (!g_bsp.dpi_panel) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    mipi_dsi_pattern_type_t pat = MIPI_DSI_PATTERN_NONE;
+    if (mode == 1) pat = MIPI_DSI_PATTERN_BAR_VERTICAL;
+    else if (mode == 2) pat = MIPI_DSI_PATTERN_BAR_HORIZONTAL;
+    else if (mode == 3) pat = MIPI_DSI_PATTERN_BER_VERTICAL;
+    esp_err_t err = esp_lcd_dpi_panel_set_pattern(g_bsp.dpi_panel, pat);
+    ESP_LOGI(TAG, "MIPI-DSI hardware test pattern -> %d (%s)", mode, esp_err_to_name(err));
+    return err;
+}
+
+void tab5_bsp_toggle_orientation(void)
+{
+    g_bsp.inverted_landscape = !g_bsp.inverted_landscape;
+    ESP_LOGI(TAG, "Landscape orientation flipped -> %s",
+             g_bsp.inverted_landscape ? "90 CCW (inverted)" : "270 CCW (normal)");
 }
 
 static void tab5_present_landscape_to_dpi(void)

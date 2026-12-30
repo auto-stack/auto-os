@@ -10,11 +10,13 @@
  *      Task 1 (prio  4): Background Flash NVS Commit (SEM0) */
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "nvs_flash.h"
 
@@ -140,6 +142,58 @@ static void tab5_heartbeat_log(AutoOsV2Ui *rtos, void *ctx)
              heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }
 
+/* Interactive USB Serial/JTAG bring-up diagnostic console task (low priority).
+ * Commands: help | scan | bar | hbar | ui | rot | bl <10..100> | vol <0..100> | info | reboot */
+static void tab5_diag_console_task(void *arg)
+{
+    (void)arg;
+    char line[64];
+    ESP_LOGI(TAG, "Bring-up console ready. Type 'help' for live hardware diagnostics.");
+    for (;;) {
+        if (!fgets(line, sizeof(line), stdin)) {
+            vTaskDelay(pdMS_TO_TICKS(100));
+            continue;
+        }
+        size_t n = strlen(line);
+        while (n > 0 && (line[n - 1] == '\r' || line[n - 1] == '\n' || line[n - 1] == ' ')) {
+            line[--n] = '\0';
+        }
+        if (n == 0) continue;
+
+        if (strcmp(line, "help") == 0) {
+            printf("Tab5 Bring-up CLI: scan | bar | hbar | ui | rot | bl <10..100> | vol <0..100> | info | reboot\n");
+        } else if (strcmp(line, "scan") == 0) {
+            (void)tab5_bsp_i2c_scan();
+        } else if (strcmp(line, "bar") == 0) {
+            (void)tab5_bsp_set_test_pattern(1);
+        } else if (strcmp(line, "hbar") == 0) {
+            (void)tab5_bsp_set_test_pattern(2);
+        } else if (strcmp(line, "ui") == 0) {
+            (void)tab5_bsp_set_test_pattern(0);
+        } else if (strcmp(line, "rot") == 0) {
+            tab5_bsp_toggle_orientation();
+        } else if (strncmp(line, "bl ", 3) == 0) {
+            int v = atoi(line + 3);
+            if (v < 0) v = 0;
+            if (v > 100) v = 100;
+            tab5_bsp_set_backlight((uint8_t)v);
+            (void)autoos_v2_ui_post(&g_rtos, APP_EVT_SET_BRIGHTNESS, v);
+        } else if (strncmp(line, "vol ", 4) == 0) {
+            int v = atoi(line + 4);
+            if (v < 0) v = 0;
+            if (v > 100) v = 100;
+            tab5_bsp_set_volume((uint8_t)v);
+            (void)autoos_v2_ui_post(&g_rtos, APP_EVT_SET_VOLUME, v);
+        } else if (strcmp(line, "info") == 0) {
+            tab5_heartbeat_log(&g_rtos, NULL);
+        } else if (strcmp(line, "reboot") == 0) {
+            esp_restart();
+        } else {
+            printf("Unknown cmd '%s' (type 'help')\n", line);
+        }
+    }
+}
+
 void app_main(void)
 {
     ESP_LOGI(TAG, "=== AutoOS v2 Microkernel Tab5 Boot (16-Task RTOS + CJK + Multi-BSP) ===");
@@ -202,6 +256,9 @@ void app_main(void)
     ESP_LOGI(TAG, "AutoOS v2 4-Task Tab5 OS live (bl=%u%% vol=%u%% next_dl=%dms)",
              (unsigned)g_saved_settings.backlight_pct, (unsigned)g_saved_settings.volume_pct,
              (int)autoos_v2_ui_next_deadline(&g_rtos));
+
+    /* Launch low-priority USB Serial/JTAG bring-up diagnostic CLI task. */
+    (void)xTaskCreate(tab5_diag_console_task, "tab5_diag", 4096, NULL, 1, NULL);
 
     int64_t last_us = esp_timer_get_time();
     for (;;) {

@@ -140,4 +140,11 @@ gcc -O2 -g -std=c11 -Wall -Werror=implicit-function-declaration -Werror=incompat
     -o "$out/host/host_tab5_os_v2_sim"
 "$out/host/host_tab5_os_v2_sim"
 
+# 8. Build & run 10,000-event zero-leak stress benchmark (AutoOS v2 + LVGL + Chinese Tab5 OS).
+gcc -O2 -g -std=c11 -Wall -Werror=implicit-function-declaration -Werror=incompatible-pointer-types \
+    -Wno-unused-but-set-variable "${common_inc[@]}" \
+    "${freestanding_srcs[@]}" "$uni/stress_v2.c" "$lvgl_lib" -lm \
+    -o "$out/host/stress_v2"
+"$out/host/stress_v2" 10000
+
 echo "PREPARE_KERNEL_V2_OK out=$out"
