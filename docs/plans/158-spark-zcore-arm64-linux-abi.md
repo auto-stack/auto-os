@@ -193,7 +193,7 @@ python3 -B -m unittest discover -s tests -p 'test_zcore_arm64.py' -v
 python3 -B -m unittest discover -s tests -p 'test_zcore_arm64_abi.py' -v
 python3 -B "$D/run.py" --suite full --manifest "$M" --out "$P/full01"
 python3 -B "$D/check.py" --manifest "$M" --run "$P/full01"
-python3 -B "$D/controls.py" --manifest "$M" --run "$P/full01" --out "$P/controls01"
+python3 -B "$D/controls.py" --manifest "$M" --run "$P/full01" --foreign "$P/review156-01/full" --out "$P/controls01"
 ```
 
 **阶段责任。** work 完成全部实施任务及 V-01～V-14，逐例记录命令、输入、期望与实测、耗时、状态、首错和证据位置。review 在同一实施树的稳定提交上独立追溯补丁与实际消费者，复算并从新目录重跑完整矩阵和反例，输出 `docs/reviews/plan-156.md`。修复回 work，相关证据重新取得。merge 在获授权后核对主线组合、子模块健康、受影响回归、归档链接及清理后证据复算。三个阶段均不得拿旧结果顶替新执行。未跑或时限未决的必验项保持未通过。
@@ -227,16 +227,20 @@ python3 -B "$D/controls.py" --manifest "$M" --run "$P/full01" --out "$P/controls
   - 2026-12-30 · [T-03 实测](../reports/plan-156.md)。ab01、before01，静态通过，两种加速器动态首错一致。
 - [ ] T-04 适配 GNU 装载。依赖 T-03。新增 `D/patches/`，按 §4.2 的 `sys_execve`、`LinuxElfLoader::load`、ELF 映射与系统调用分派逐项定位。`kernel --variant c` 从固定基线按序重放，复验 V-02 的所有入口和 V-13 正例，核两端装载文件。AC-01、AC-02。
   - 2026-12-30 · [T-04 实测](../reports/plan-156.md)。rg04 五轮成功，g05 重放 0008-gnu。
+  - 2026-12-30 · 返工。0013 对未实现的栈保护建议返回 EINVAL，dev01-full 的装载与静态路径通过。待统一制备及正式验收。
 - [ ] T-05 适配线程。依赖 T-04。核 `linux-syscall/src/{task,misc,lib}.rs`、`kernel-hal/src/common/context.rs`、`linux-object/src/{thread,process}.rs` 及 `zircon-object/src/signal/futex.rs`。按 §5.2 复跑 TLS、clone、join、超时及掩码对照。V-03～V-05，AC-03。
   - 2026-12-30 · [诊断记录](../reports/plan-156.md)。rt03 和 t03more 定位掩码及 join 误判。rt05 四轮通过，详见 8f8c001 及后续验证。
+  - 2026-12-30 · 返工。full01 的 TLS 空成功被拒。dev01 的 tls、threads、futex 冷启及单次完整诊断核对了保护、释放和复用。待统一制备及正式验收。
 - [x] T-06 适配进程回收。依赖 T-05。核 `sys_wait4/sys_exit/sys_exit_group`、`wait_child/wait_child_any`、prctl 和父子表变化，扩展 `D/check.py` 区分线程、进程和跨代等待。V-06、V-07、V-13，AC-04、AC-07。
   - 2026-12-30 · [T-06 实测](../reports/plan-156.md)。rp02 四轮、check-p02b 通过。
 - [x] T-07 适配本地通信。依赖 T-06。按 §5.3 核 `linux-syscall/src/{lib,net}.rs`、`linux-object/src/net/`、`linux-object/src/process.rs` 和 fd 表。验证身份、连接、传递引用和拒绝回滚。V-08、V-09，AC-05、AC-06。V-09 的锁联合验证由 T-08 完成。
   - 2026-12-30 · [T-07 实测](../reports/plan-156.md)。ri04 凭据与流通过，传递、坏 fd 及 exec 达标。队列持锁场景复现假成功，由 T-08 关闭。
 - [ ] T-08 适配共享映射和单实例锁。依赖 T-07。核 `sys_mmap`、`get_vmo`、`dup`、`sys_flock` 与退出释放。执行 V-09～V-12 的全部分项及联合对照，记录对象持有和最后释放。AC-05、AC-06。
   - 2026-12-30 · [T-08 实测](../reports/plan-156.md)。rm01 的 rights、map、lock、joint 及 check-m01c 全部通过。
+  - 2026-12-30 · 返工。obs01-lifetime 实测两个对象泄漏，0014 修复后相同退出路径的强引用归零。dev01-full 同时核了回收、锁与联合 EOF。待统一制备及正式验收。
 - [ ] T-09 冻结并验收。依赖 T-08。完成 `D/controls.py`、检查器与离线单测。从干净副本重放完整补丁，按 §6.2 新目录串行跑全套。提交 `D/README.md`、补丁与首错索引、`docs/reports/plan-156.md` 及设计、路线和债务的实测更新。V-01～V-14、AC-01～AC-07 均满足后方可转 execution_done，交独立复审。
   - 2026-12-30 · fff676c，[T-09 实测](../reports/plan-156.md#full01)。c01 干净重放通过，full01、check-full01、controls01 通过。
+  - 2026-12-30 · 返工。F-03 补充原始调用、挑战、单调时间与服务收尾检查，dev02-stderr 核了静态轮挑战。待统一制备及正式验收。
 
 T-04～T-08 每次先复现最小失败，只提交必要差异。每份补丁记录所依赖的前序、来源、可重放命令、撤回后现象及相邻正例。已有行为若已通过则只补证据。诊断入口示例为 `python3 -B "$D/run.py" --suite diagnose --mode tcg --case load --manifest "$M" --out "$P/diag01"`，按用例更换模式、编号与输出目录。分项不能替代 T-09。
 

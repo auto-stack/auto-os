@@ -201,6 +201,7 @@ static const struct fixture suite[] = {
     {"map", PROBE, "", 0},
     {"lock", PROBE, "", 0},
     {"joint", PROBE, "", 0},
+    {"lifetime", PROBE, "", 0},
 };
 static const struct fixture controls[] = {
     {"extra", "bin/extra", EXTRA_SHA, 0},
@@ -310,7 +311,7 @@ static _Noreturn void child(const struct fixture *f, const char *nonce,
     for (int i = 0; i <= 32; ++i) env[6+i] = nonce[i];
     const char *argv[] = {f->path, f->name, nonce, linux_guest ? "linux" : "zcore", 0};
     const char *envp[] = {env, 0};
-    if (*f->sha) { argv[1] = 0; envp[0] = 0; }
+    if (*f->sha) argv[1] = 0; /* Keep the per-boot challenge even for static ELF. */
     long result = call(execve, f->path, argv, envp, 0);
     if (f->rejection) rejected(c->error[1], result, proof, nonce);
     fail("execve", result);

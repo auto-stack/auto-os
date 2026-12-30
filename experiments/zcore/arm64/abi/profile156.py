@@ -31,7 +31,7 @@ DYNAMIC = {PROBE, BAD+'bin/probe', PREFIX+'lib/'+SO, BAD+'lib/'+SO,
 STATIC = ('hello-ac.elf','extra','stderr','exit7','fault')
 BUNDLE = STORE / '04b0kbv9n7jplm5cr87vh4x3ia5fxprl-os103-cosmic'
 ROOT_SHA = '99dcd4f76cb6e667a4fc6d71db20250cf0976cd964dadc0c24c3fc4635669236'
-SUITE = 'hello load nointerp wrongarch nolib tls badtls threads futex wait adopt uds rights map lock joint'.split()
+SUITE = 'hello load nointerp wrongarch nolib tls badtls threads futex wait adopt uds rights map lock joint lifetime'.split()
 CASES = [(key, mode, 'full' if i < 5 else case) for i, (key,mode,case) in enumerate(ab.CASES)]
 
 

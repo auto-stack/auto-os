@@ -14,7 +14,7 @@ def verify(case, token, pid, stdout: str, mode):
 
     require(mode in ("aunix", "tcg", "kvm"), "unknown platform")
     guest = "linux" if mode == "aunix" else "zcore"
-    require(case in ("uds", "rights", "map", "lock", "joint"), "unknown case")
+    require(case in ("uds", "rights", "map", "lock", "joint", "lifetime"), "unknown case")
     require(re.fullmatch("[0-9a-f]{32}", token), "nonce")
     require(type(pid) is int and 1 < pid < 2**31, "parent PID")
     lines = stdout.split("\n")
@@ -61,6 +61,14 @@ def verify(case, token, pid, stdout: str, mode):
         require(not before & ((1 << marked) | (1 << kept)), "stale transferred fd")
         require(before == truncated and after == before ^ (1 << sock), "receiver fd leak")
         expect("queue action=D before=EWOULDBLOCK after=0")
+    elif case == "lifetime":
+        for i, role in enumerate(("normal", "fatal")):
+            kid, = expect(f"view pid={num} role={role} unlinked=1 wrote={9111+i}")
+            child(kid)
+            # Linux can also record the core bit on UDF.
+            status = ("(?:4|132)" if guest == "linux" else "4") if i else "0"
+            expect(f"survivor pid={pid} wait={kid} status={status} read={9111+i}")
+        expect(f"last pid={pid} live=9211/9212")
     elif case == "map":
         reader, = expect(f"reader pid={num} offset=4096 page2=909 read=1271 wrote=1272")
         child(reader)

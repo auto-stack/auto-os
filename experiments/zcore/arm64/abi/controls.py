@@ -17,6 +17,8 @@ from unittest.mock import patch
 from profile156 import (CASES, LOCK, P, PREFIX, SO, ab, fresh, legacy, load, plain,
                         require, scope, sha, transform, write)
 import input_controls
+import repair_controls
+import stack_check
 import verify156
 
 
@@ -179,7 +181,7 @@ class Replay:
         require(changed, 'process mutation had no effect '+key)
         self.reject(key, reason, label, {self.root/label/'process.json':encode(r)}, changed)
 
-    def replace(self, key, reason, name, old, new, label='cold1'):
+    def replace(self, key, reason, name, old, new, label='cold1', *, whole=False):
         d = self.root/label
         source = self.files[d/name]
         require(old and old != new and source.count(old) == 1, 'ambiguous input '+key)
@@ -197,7 +199,7 @@ class Replay:
         for path, data in changes.items():
             r['logs'][path.name] = digest(data)
         changes[d/'process.json'] = encode(r)
-        self.reject(key, reason, label, changes,
+        self.reject(key, reason, None if whole else label, changes,
                     dict(file=name, offset=start, old_hex=old.hex(), new_hex=new.hex()))
 
     def regex(self, key, reason, name, pattern, edit, label='cold1'):
@@ -372,17 +374,24 @@ def event_controls(c):
             lambda m:m[0].replace(b'Err(EAGAIN)',b'Ok(())'))
 
 
-def verify(manifest, root, out):
+def verify(manifest, root, out, foreign=None):
     start = time.monotonic()
     scope()
     require(root.is_relative_to(P) and root.resolve(strict=True) == root and
             not out.is_relative_to(root), 'evidence scope')
+    if foreign is not None:
+        require(foreign != root and foreign.is_relative_to(P) and
+                foreign.resolve(strict=True) == foreign and not out.is_relative_to(foreign),
+                'foreign evidence scope')
     replay = Replay(manifest, root, fresh(out))
     with patch.object(legacy, 'sha', replay.checked_sha):
         replay.positive()
         process_controls(replay)
         log_controls(replay)
         event_controls(replay)
+        repair_controls.verify(replay, foreign)
+        stack_check.controls(replay)
+        verify156.suite(replay.m, replay.digest, replay.copy, 'full')
     require(sha(manifest) == replay.digest, 'manifest changed')
     for path,(ident,_) in replay.cache.items():
         require(identity(path) == ident, 'input disk changed')
@@ -396,6 +405,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--manifest', type=Path, required=True)
     parser.add_argument('--run', type=Path, required=True)
+    parser.add_argument('--foreign', type=Path,
+                        help='another full batch to splice from (default: this batch, cold2)')
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
-    verify(args.manifest, args.run, args.out)
+    verify(args.manifest, args.run, args.out, args.foreign)

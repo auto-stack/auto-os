@@ -8,7 +8,7 @@ from collections import deque
 import re
 
 FULL = ("hello", "load", "nointerp", "wrongarch", "nolib", "tls", "badtls",
-        "threads", "futex", "wait", "adopt", "uds", "rights", "map", "lock", "joint")
+        "threads", "futex", "wait", "adopt", "uds", "rights", "map", "lock", "joint", "lifetime")
 HELLO = b"Hello, world!\n"
 STATIC = {"hello": (HELLO, b"", 0), "extra": (HELLO + b"\0", b"", 0),
           "stderr": (HELLO, b"H", 0), "exit7": (HELLO, b"", 1792), "fault": (HELLO, b"", 4)}
@@ -123,7 +123,7 @@ def exec_result(lines, name):
     require(error == EXEC[name], f"{name} exec errno")
     require((proof >= 3 and size == 16) if error else (proof == size == 0),
             f"{name} close-on-exec")
-    return child
+    return child, proof
 
 
 def expected(name, stdout, stderr, status):
@@ -141,7 +141,7 @@ def observation(lines, parent, name, files, linux):
     digest = files[path]
     take(lines, rf"OS156_CASE case={name} path={re.escape(path)} sha256={digest}",
          f"{name} executable")
-    exec_child = exec_result(lines, name)
+    exec_record = exec_result(lines, name)
     live = content(lines, "maps").decode("ascii")
     stdout, stderr = content(lines, "stdout"), content(lines, "stderr")
     if linux and name == "load":
@@ -154,13 +154,14 @@ def observation(lines, parent, name, files, linux):
                rf"stdout_len={len(stdout)} stdout_eof=1 stderr_len={len(stderr)} "
                rf"stderr_eof=1 sha256={digest}", f"{name} result, stream length or EOF"))
     require(child == waited > 0 and child != parent, f"{name} wrong child")
-    require(exec_child is None or child == exec_child, f"{name} exec identity")
+    require(exec_record is None or child == exec_record[0], f"{name} exec identity")
     require((rc, signal) == ((-1 if status & 255 else status >> 8), status & 127),
             f"{name} inconsistent status")
     expected(name, stdout, stderr, status)
     # Include the legacy fields for the A/B static controls and kernel checks.
     return dict(case=name, marker="OS153_EMBEDDED", pid=parent, child=child, waited=waited,
                 status=status, rc=rc, signal=signal, path=path, sha256=digest,
+                proof_fd=exec_record[1] if exec_record else None,
                 stdout=stdout, stderr=stderr, stdout_hex=stdout.hex(), stderr_hex=stderr.hex(),
                 stdout_eof=1, stderr_eof=1, maps=live)
 

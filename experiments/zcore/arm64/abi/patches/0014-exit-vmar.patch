@@ -1,0 +1,121 @@
+diff --git a/linux-object/src/fs/mod.rs b/linux-object/src/fs/mod.rs
+index fb65264..28bf500 100644
+--- a/linux-object/src/fs/mod.rs
++++ b/linux-object/src/fs/mod.rs
+@@ -6,6 +6,8 @@ mod ioctl;
+ mod pipe;
+ mod pseudo;
+ mod shared;
++#[cfg(all(target_arch = "aarch64", target_os = "none"))]
++pub use shared::observe_reap;
+ pub mod rcore_fs_wrapper;
+ mod stdio;
+ 
+diff --git a/linux-object/src/fs/shared.rs b/linux-object/src/fs/shared.rs
+index 1e59652..e8b481a 100644
+--- a/linux-object/src/fs/shared.rs
++++ b/linux-object/src/fs/shared.rs
+@@ -10,6 +10,8 @@ struct Backing {
+     fs: Weak<dyn FileSystem>,
+     inode: usize,
+     pages: Weak<VmObject>,
++    #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++    id: u64,
+ }
+ 
+ static SHARED: Mutex<Vec<Backing>> = Mutex::new(Vec::new());
+@@ -47,7 +49,23 @@ impl File {
+             vmo.write(start, &buf[..n])?;
+         }
+         table.try_reserve(1).map_err(|_| LxError::ENOMEM)?;
+-        table.push(Backing { fs, inode: meta.inode, pages: Arc::downgrade(&vmo) });
++        table.push(Backing {
++            fs, inode: meta.inode, pages: Arc::downgrade(&vmo),
++            #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++            id: zircon_object::object::KernelObject::id(&*vmo),
++        });
+         Ok(vmo)
+     }
+ }
++
++/// Snapshot after removal from the child table. Weak references never
++/// contribute to the counts and dead entries can now be retired.
++#[cfg(all(target_arch = "aarch64", target_os = "none"))]
++pub fn observe_reap(pid: u64) {
++    SHARED.lock().retain(|entry| {
++        let live = entry.pages.strong_count();
++        info!("OS156_REFS waited={} inode={} vmo={} live={}",
++              pid, entry.inode, entry.id, live);
++        live != 0
++    });
++}
+diff --git a/linux-object/src/process.rs b/linux-object/src/process.rs
+index 091abe7..5a9bd33 100644
+--- a/linux-object/src/process.rs
++++ b/linux-object/src/process.rs
+@@ -100,6 +100,19 @@ impl ProcessExt for Process {
+     }
+ }
+ 
++// exit_group publishes the code before the last thread has stopped.
++// Do not consume a wait status until VM teardown is complete.
++fn reap_code(child: &Process) -> Option<i64> {
++    #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++    if !child.signal().contains(Signal::PROCESS_TERMINATED) {
++        return None;
++    }
++    match child.status() {
++        Status::Exited(code) => Some(code),
++        _ => None,
++    }
++}
++
+ /// Wait for state changes in a child of the calling process, and obtain information about
+ /// the child whose state has changed.
+ ///
+@@ -112,7 +125,7 @@ pub async fn wait_child(proc: &Arc<Process>, pid: KoID, nonblock: bool) -> LxRes
+         let child: Arc<dyn KernelObject> = {
+             let mut inner = proc.linux().inner.lock();
+             let child = inner.children.get(&pid).ok_or(LxError::ECHILD)?;
+-            if let Status::Exited(code) = child.status() {
++            if let Some(code) = reap_code(child) {
+                 inner.children.remove(&pid);
+                 return Ok(code as ExitCode);
+             }
+@@ -142,7 +155,7 @@ pub async fn wait_child_any(proc: &Arc<Process>, nonblock: bool) -> LxResult<(Ko
+             proc.signal_clear(Signal::SIGCHLD);
+         }
+         for (&pid, child) in inner.children.iter() {
+-            if let Status::Exited(code) = child.status() {
++            if let Some(code) = reap_code(child) {
+                 inner.children.remove(&pid);
+                 return Poll::Ready(Ok((pid, code as ExitCode)));
+             }
+diff --git a/linux-syscall/src/task.rs b/linux-syscall/src/task.rs
+index 4c60931..ee06eea 100644
+--- a/linux-syscall/src/task.rs
++++ b/linux-syscall/src/task.rs
+@@ -263,6 +263,8 @@ impl Syscall<'_> {
+         };
+         wstatus.write_if_not_null(code)?;
+         #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        linux_object::fs::observe_reap(pid);
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+         info!("OS153_WAIT parent={} pid={} status={}", self.zircon_process().id(), pid, code);
+         Ok(pid as usize)
+     }
+diff --git a/zircon-object/src/task/process.rs b/zircon-object/src/task/process.rs
+index 5296ac0..89beb29 100644
+--- a/zircon-object/src/task/process.rs
++++ b/zircon-object/src/task/process.rs
+@@ -232,6 +232,10 @@ impl Process {
+                 0
+             }
+         };
++        // All threads have stopped. Drop the root's mappings and drain
++        // child VMARs (which own their parent) before notifying waiters.
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        self.vmar.clear().expect("live root VMAR at process termination");
+         self.base.signal_set(Signal::PROCESS_TERMINATED);
+         self.exceptionate.shutdown();
+         self.debug_exceptionate.shutdown();

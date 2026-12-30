@@ -1,0 +1,208 @@
+diff --git a/linux-syscall/src/lib.rs b/linux-syscall/src/lib.rs
+index f4f2497..8a47947 100644
+--- a/linux-syscall/src/lib.rs
++++ b/linux-syscall/src/lib.rs
+@@ -150,6 +150,9 @@ impl Syscall<'_> {
+             Sys::MMAP => self.sys_mmap(a0, a1, a2, a3, a4.into(), a5 as _).await,
+             Sys::MPROTECT => self.sys_mprotect(a0, a1, a2),
+             Sys::MUNMAP => self.sys_munmap(a0, a1),
++            #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++            Sys::MADVISE => self.sys_madvise(a0, a1, a2),
++            #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
+             Sys::MADVISE => {
+                 info!("madvise unimplemented");
+                 Ok(0)
+diff --git a/linux-syscall/src/vm.rs b/linux-syscall/src/vm.rs
+index e30c524..de2ef93 100644
+--- a/linux-syscall/src/vm.rs
++++ b/linux-syscall/src/vm.rs
+@@ -116,6 +116,13 @@ impl Syscall<'_> {
+             if flags.contains(MmapFlags::SHARED) {
+                 return Err(LxError::EINVAL);
+             }
++            #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++            let vmo = if flags.contains(MmapFlags::PRIVATE | MmapFlags::STACK) {
++                VmObject::new_private_stack(pages(len)).map_err(|_| LxError::ENOMEM)?
++            } else {
++                VmObject::new_paged(pages(len))
++            };
++            #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
+             let vmo = VmObject::new_paged(pages(len));
+             let addr = vmar.map(vmar_offset, vmo.clone(), 0, vmo.len(), prot.to_flags())?;
+             Ok(addr)
+@@ -181,13 +188,41 @@ impl Syscall<'_> {
+         {
+             let len = page_len(len)?;
+             addr.checked_add(len).ok_or(LxError::EINVAL)?;
+-            self.zircon_process().vmar().protect(addr, len, prot.to_flags())?;
++            let proc = self.zircon_process();
++            let vmar = proc.vmar();
++            vmar.protect(addr, len, prot.to_flags())?;
++            let mapping = vmar.find_mapping(addr).ok_or(LxError::ENOMEM)?;
++            if let Some((base, size)) = mapping.stack_guard().map_err(|_| LxError::EIO)? {
++                info!("OS156_GUARD pid={} thread={} addr={:#x} len={:#x} pages={}",
++                      proc.id(), self.thread.id(), base, size, pages(size));
++            }
+         }
+         #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
+         warn!("mprotect: unimplemented");
+         Ok(0)
+     }
+ 
++    /// Only private anonymous stack discard is supported. In particular,
++    /// MADV_GUARD_INSTALL is unknown, so glibc will use mprotect instead.
++    #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++    pub fn sys_madvise(&self, addr: usize, len: usize, advice: usize) -> SysResult {
++        const MADV_DONTNEED: usize = 4;
++        if advice != MADV_DONTNEED || addr % PAGE_SIZE != 0 {
++            return Err(LxError::EINVAL);
++        }
++        if len == 0 {
++            return Ok(0);
++        }
++        let len = page_len(len)?;
++        addr.checked_add(len).ok_or(LxError::EINVAL)?;
++        let proc = self.zircon_process();
++        let mapping = proc.vmar().find_mapping(addr).ok_or(LxError::ENOMEM)?;
++        mapping.discard_stack(addr, len).map_err(|_| LxError::EINVAL)?;
++        info!("OS156_DECOMMIT pid={} thread={} addr={:#x} len={:#x} pages={}",
++              proc.id(), self.thread.id(), addr, len, pages(len));
++        Ok(0)
++    }
++
+     /// Unmap files or devices into memory
+     /// (see [linux man munmap(2)](https://www.man7.org/linux/man-pages/man2/munmap.2.html)).
+     ///
+@@ -224,6 +259,9 @@ bitflags! {
+         const FIXED = 1 << 4;
+         /// The mapping is not backed by any file. (non-POSIX)
+         const ANONYMOUS = MMAP_ANONYMOUS;
++        /// Linux MAP_STACK on AArch64.
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        const STACK = 0x20000;
+     }
+ }
+ 
+diff --git a/zircon-object/src/vm/vmar.rs b/zircon-object/src/vm/vmar.rs
+index 98b95ef..afeaff2 100644
+--- a/zircon-object/src/vm/vmar.rs
++++ b/zircon-object/src/vm/vmar.rs
+@@ -968,7 +968,59 @@ impl VmMapping {
+         self.permissions.contains(flags & MMUFlags::RXW)
+     }
+ 
++    /// Read back both the logical guard prefix and its EL0 page permissions.
++    /// glibc first protects a prefix of a writable stack. Once it knows
++    /// MADV_GUARD_INSTALL is unavailable, it opens only the writable suffix
++    /// of a PROT_NONE stack. Both paths must leave the same guard in place.
++    #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++    pub fn stack_guard(&self) -> ZxResult<Option<(usize, usize)>> {
++        if !self.vmo.is_private_stack() {
++            return Ok(None);
++        }
++        let inner = self.inner.lock();
++        let count = inner.flags.iter()
++            .take_while(|f| !f.intersects(MMUFlags::RXW))
++            .count();
++        if count == 0 {
++            return Ok(None);
++        }
++        let table = self.page_table.lock();
++        for i in 0..count {
++            match table.query(inner.addr + i * PAGE_SIZE) {
++                Ok((_, f, _)) if !f.intersects(MMUFlags::USER | MMUFlags::WRITE) => {}
++                Err(PagingError::NotMapped) => {}
++                _ => return Err(ZxError::BAD_STATE),
++            }
++        }
++        Ok(Some((inner.addr, count * PAGE_SIZE)))
++    }
++
++    /// Retain the stack's VA and per-page permissions while discarding
++    /// private pages. Remove stale translations before releasing frames.
++    #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++    pub fn discard_stack(&self, addr: usize, len: usize) -> ZxResult {
++        if !self.vmo.is_private_stack() || !page_aligned(addr) || !page_aligned(len) || len == 0 {
++            return Err(ZxError::INVALID_ARGS);
++        }
++        let inner = self.inner.lock();
++        let end = addr.checked_add(len).ok_or(ZxError::INVALID_ARGS)?;
++        if addr < inner.addr || end > inner.end_addr() {
++            return Err(ZxError::INVALID_ARGS);
++        }
++        let offset = inner.vmo_offset + (addr - inner.addr);
++        self.page_table.lock()
++            .unmap_cont(addr, len)
++            .map_err(|_| ZxError::BAD_STATE)?;
++        self.vmo.decommit(offset, len)?;
++        if self.vmo.committed_pages_in_range(pages(offset), pages(offset + len)) != 0 {
++            return Err(ZxError::BAD_STATE);
++        }
++        Ok(())
++    }
++
+     fn protect(&self, flags: MMUFlags, start_index: usize, end_index: usize) {
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        let stack = self.vmo.is_private_stack();
+         let mut inner = self.inner.lock();
+         let mut pg_table = self.page_table.lock();
+         for i in start_index..end_index {
+@@ -976,6 +1028,21 @@ impl VmMapping {
+             new_flags.remove(MMUFlags::RXW);
+             new_flags.insert(flags & MMUFlags::RXW);
+             inner.flags[i] = new_flags;
++            #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++            if stack {
++                // An absent PTE must fault back in. A read after DONTNEED
++                // may also have faulted in the shared read-only zero frame.
++                let addr = inner.addr + i * PAGE_SIZE;
++                match pg_table.query(addr) {
++                    Err(PagingError::NotMapped) => continue,
++                    Ok((pa, _, _)) if new_flags.contains(MMUFlags::WRITE)
++                        && pa == kernel_hal::mem::ZERO_FRAME.paddr() => {
++                        pg_table.unmap(addr).unwrap();
++                        continue;
++                    }
++                    _ => {}
++                }
++            }
+             pg_table
+                 .update(inner.addr + i * PAGE_SIZE, None, Some(new_flags))
+                 .ignore()
+diff --git a/zircon-object/src/vm/vmo/mod.rs b/zircon-object/src/vm/vmo/mod.rs
+index f946b09..92ec1f4 100644
+--- a/zircon-object/src/vm/vmo/mod.rs
++++ b/zircon-object/src/vm/vmo/mod.rs
+@@ -130,6 +130,8 @@ define_count_helper!(VmObject);
+ 
+ #[derive(Default)]
+ struct VmObjectInner {
++    #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++    private_stack: bool,
+     parent: Weak<VmObject>,
+     children: Vec<Weak<VmObject>>,
+     mapping_count: usize,
+@@ -142,6 +144,23 @@ impl VmObject {
+         Self::new_paged_with_resizable(false, pages)
+     }
+ 
++    /// A private Linux stack can start entirely PROT_NONE. Materialize
++    /// private frames before mapping so a later mprotect cannot grant
++    /// write access to the shared zero frame.
++    #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++    pub fn new_private_stack(count: usize) -> ZxResult<Arc<Self>> {
++        let vmo = Self::new_paged(count);
++        vmo.commit(0, vmo.len())?;
++        vmo.inner.lock().private_stack = true;
++        Ok(vmo)
++    }
++
++    #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++    pub(super) fn is_private_stack(&self) -> bool {
++        let inner = self.inner.lock();
++        inner.private_stack && inner.mapping_count == 1 && inner.children.is_empty()
++    }
++
+     /// Create a new VMO, which can be resizable, backing on physical memory allocated in pages.
+     pub fn new_paged_with_resizable(resizable: bool, pages: usize) -> Arc<Self> {
+         Self::new_paged_inner(resizable, false, pages, 0)

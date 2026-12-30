@@ -9,3 +9,5 @@
 | 0010-reap | 继承 0009。区分 ARM64 GNU fork 与线程，补 WNOHANG、subreaper、真实父引用与终止通知、退出释放。ARM 计数器换算改用商与余数 | p00 拒绝 GNU fork。rp01 在 wait4(-1,WNOHANG) 后超时，孙进程仍认旧父。rp02 的 adopt、wait、hello、fault 均到达预期状态 |
 | 0011-uds | 基于 0010，按 K-02 0011 的 Unix 流和队列思路实现 ARM64 单 fd 传递。分离描述符标记与打开对象，修正 low fd、目录属主、凭据快照、降权和清理；不带显示代码 | i00 缺 SETGID，ri01 目录仍属 root，ri02 套接字 ENOSYS。ri04 双向身份及拒绝通过，传 fd、偏移及选择性 exec 通过，持锁队列的竞争留给下一补丁 |
 | 0012-shared | 继承 0011。参考 K-02 0003、0011 中的 fs 身份、inode 号、弱引用和页偏移。非阻塞锁以打开对象为主，映射保存独立 VMO 引用。限固定大小 RamFS 文件的同时视图，不提供普通 I/O 一致性、最后解除后的写回或 fork 后继承共享页 | ri04 竞争误成功，m00 的第二页不可见且 joint 超时。rm01 四轮传递、映射、竞争与接管通过 |
+| 0013-guards | 继承 0012，依据本期 libc 的 pthread_create 实测。裸 ARM64 对不支持的保护建议返回 EINVAL，使 libc 使用 mprotect。读回栈前缀权限，仅对独占匿名私有栈兑现 DONTNEED，撤销页表并核实已提交页数归零 | 退回 0012，full01 的 TLS 子进程在可写栈上收到空成功，无同址回退。修复后核同线程回退、先禁用再开放后缀、TLS、join 与栈复用 |
+| 0014-exit-vmar | 继承 0013，裸 ARM64 最后线程停止后 clear 根 VMAR，wait 以终止信号为准。在移除子表项后读取已登记共享页的弱引用计数 | 仅在 0012 上加观测的 repair01/obs01-lifetime 中，两个对象最终各剩 2 个强引用。补齐清理后 dev01-lifetime 中正常退出、UDF 后各剩 1，最后均归零。显式解除仍由 map、joint 回归 |

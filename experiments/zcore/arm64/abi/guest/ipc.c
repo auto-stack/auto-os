@@ -444,6 +444,71 @@ static void mapping(void) {
     remove_name("frame");
 }
 
+/* V-10: two independently exec'ed children leave a live mapping at
+ * termination. Fork both before creating any backing file or mapping. */
+static const char *const backing[] = { "normal", "fatal" };
+
+static void leave_view(const char *role) {
+    int n, rx, tx;
+    MUST(sscanf(role, "view:%d:%d:%d", &n, &rx, &tx) == 3 && (n == 0 || n == 1));
+    ids(USER);
+    take(rx, 'A');
+    int fd = file(backing[n], 0);
+    Words w = pages(fd, PAGE, 0, MAP_SHARED);
+    shut(fd);
+    put(tx, 'B');
+    take(rx, 'C');
+    MUST(*w == 9101u + n);
+    *w += 10;
+    row("view pid=%d role=%s unlinked=1 wrote=%u\n", getpid(), backing[n], *w);
+    if (n) {
+        __asm__ volatile(".inst 0x00000000");
+        _exit(121);
+    }
+    _exit(0);
+}
+
+static void lifetime(void) {
+    struct channel ch[2];
+    pid_t kids[2];
+    Words live[2];
+    for (int i = 0; i < 2; ++i) {
+        kids[i] = paired(&ch[i]);
+        if (!kids[i]) {
+            if (i) {
+                shut(ch[0].rx);
+                shut(ch[0].tx);
+            }
+            char role[64];
+            snprintf(role, sizeof role, "view:%d:%d:%d", i, ch[i].rx, ch[i].tx);
+            again(role);
+        }
+    }
+    for (int i = 0; i < 2; ++i) {
+        int fd = sized(backing[i], PAGE);
+        live[i] = pages(fd, PAGE, 0, MAP_SHARED);
+        shut(fd);
+        put(ch[i].tx, 'A');
+        take(ch[i].rx, 'B');
+        remove_name(backing[i]);
+        *live[i] = 9101u + i;
+        put(ch[i].tx, 'C');
+        int status = -1;
+        MUST(waitpid(kids[i], &status, 0) == kids[i]);
+        MUST(i ? WIFSIGNALED(status) && WTERMSIG(status) == SIGILL : status == 0);
+        MUST(*live[i] == 9111u + i);
+        row("survivor pid=%d wait=%d status=%d read=%u\n", getpid(), kids[i],
+            status, *live[i]);
+        shut(ch[i].rx);
+        shut(ch[i].tx);
+    }
+    *live[0] += 100;
+    *live[1] += 100;
+    MUST(*live[0] == 9211 && *live[1] == 9212);
+    row("last pid=%d live=%u/%u\n", getpid(), *live[0], *live[1]);
+    /* The last two mappings are released by process exit as well. */
+}
+
 static void same_file(int fd, int other) {
     struct stat a, b;
     MUST(fstat(fd, &a) == 0 && fstat(other, &b) == 0);
@@ -625,7 +690,7 @@ int ipc(const char *name, const char *token) {
     which = name;
     nonce = token;
     MUST(strlen(token) == 32 && strspn(token, "0123456789abcdef") == 32);
-    MUST(strlen(name) <= 6);
+    MUST(strlen(name) <= 8);
     snprintf(runtime, sizeof runtime, "/tmp/os156-%s-%s", token, name);
     snprintf(app, sizeof app, "%s/autoos-rq", runtime);
     snprintf(addr.sun_path, sizeof addr.sun_path, "%s/rq.sock", app);
@@ -634,6 +699,7 @@ int ipc(const char *name, const char *token) {
         MUST(getenv("XDG_RUNTIME_DIR") && !strcmp(getenv("XDG_RUNTIME_DIR"), runtime));
         if (!strcmp(name, "uds") && !strcmp(role, "uds")) uds_exec();
         else if (!strcmp(name, "rights") && !strncmp(role, "rights:", 7)) rights_exec(role);
+        else if (!strcmp(name, "lifetime")) leave_view(role);
         else fail(__LINE__, "bad exec role");
         return 0;
     }
@@ -647,6 +713,7 @@ int ipc(const char *name, const char *token) {
         else if (!strcmp(name, "map")) mapping();
         else if (!strcmp(name, "lock")) locks();
         else if (!strcmp(name, "joint")) joint();
+        else if (!strcmp(name, "lifetime")) lifetime();
         else fail(__LINE__, "unknown IPC case");
     }
     int status;

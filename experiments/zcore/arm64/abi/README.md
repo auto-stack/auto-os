@@ -74,7 +74,7 @@ plan156_record() {
 
 ## 还原固定输入
 
-按计划 §3 对照固定摘要和 Git 树。四批旧证据逐条离线复算，无须 KVM。历史清单只允许对已失效的 `tools.sha512` 做同摘要重定位，详见 [replay153.py](replay153.py)。缺少其他文件时保留报错，按原锁恢复，禁止修改旧清单。
+按计划 §3 对照固定摘要和 Git 树。四批旧证据逐条离线复算，无须 KVM。历史清单只允许对已失效的 `tools.sha512` 做同摘要重定位，原址及回退目标均核规范路径和每级父目录，仅允许旧包内已有的 `usr/bin/musl-gcc` 指向同目录 `aarch64-linux-musl-gcc`。详见 [replay153.py](replay153.py)。缺少其他文件时保留报错，按原锁恢复，禁止修改旧清单。
 
 ```bash
 sha256sum "$P153/batch02/manifest.json" "$P153/hello/native/hello-ac.elf"
@@ -149,7 +149,7 @@ plan156_record full11 python3 -B "$D/run.py" --suite full --manifest "$M" --out 
 
 十轮串行，共用同一份 C 清单。每轮启动新的 QEMU 进程，使用独立 QMP 和新盘副本或写层，不恢复快照。zCore 各轮共用同版固件、启动器和内嵌盘，使用 `-boot menu=on,splash-time=0`，要求 GICv2 可模拟。
 
-前五轮各自依次运行 `hello load nointerp wrongarch nolib tls badtls threads futex wait adopt uds rights map lock joint`。静态原件要求 stdout 精确为 `Hello, world!\n` 的 14 字节、stderr 空、双 EOF、退出 0。缺解释器和错架构应由内核拒绝，缺库应在成功 exec 后由加载器拒绝，坏 TLS 库须实际装载并观测到串值。后五轮同样必须到达指定判据并正常关机。
+前五轮各自依次运行 `hello load nointerp wrongarch nolib tls badtls threads futex wait adopt uds rights map lock joint lifetime`。lifetime 在两次独立打开并映射后关 fd、去名，检查正常和致命退出，父进程读写存活视图直到最后退出。静态原件要求 stdout 精确为 `Hello, world!\n` 的 14 字节、stderr 空、双 EOF、退出 0。缺解释器和错架构应由内核拒绝，缺库应在成功 exec 后由加载器拒绝，坏 TLS 库须实际装载并观测到串值。后五轮同样必须到达指定判据并正常关机。
 
 **专项时限按轮独立判定。** QMP 10 秒，来宾含正常关机分别为 Aunix 180 秒、zCore TCG 60 秒、zCore KVM 30 秒，回收 5 秒。整机运行及其包装命令使用这些阶段时限，各阶段不得借用余量。保留准备、握手、来宾、监督器结束、关机、清理、摘要与整条命令墙钟。普通离线单测和离线测试包装命令各自最多 10.000 秒，含准备、子进程、断言和清理。以外层计时为准。
 
@@ -161,14 +161,16 @@ plan156_record full11 python3 -B "$D/run.py" --suite full --manifest "$M" --out 
 M="$P/c11/manifest.json"
 R="$P/full11"
 plan156_record check-full11 python3 -B "$D/check.py" --manifest "$M" --run "$R"
-plan156_record controls11 python3 -B "$D/controls.py" --manifest "$M" --run "$R" --out "$P/controls11"
+plan156_record controls11 python3 -B "$D/controls.py" --manifest "$M" --run "$R" --foreign "$P/full01" --out "$P/controls11"
 plan156_record summary11 python3 -B "$D/summary.py" "$R" --out "$P/summary11.json"
 ```
 
 - `suite.json` 在首轮前固定清单摘要、批次 ID 和各轮独立随机挑战。逐轮核 `process.json` 的 PID、UID、cwd、实际 argv、QMP 对端、事务 ID、轮次、加速状态、盘副本和阶段耗时。核 `prelaunch → cont → running`，KVM 的 present/enabled 均为真，TCG 为真/假。
 - Aunix 使用独立 qcow2 写层及只读 vdb。制备载荷和实际启动前后校验完整基盘。离线核前后摘要、backing 路径、基盘内的加载器及 libc、OS103 见证、PID 1、实际映射、`System Power Off` 和 `reboot: Power down`。
-- zCore 保存 `serial.raw`，复算时重新拆分 PL011 并逐字节比对 `serial.log`、`kernel.log`。交叉核对 UEFI、SFS、IRQ 定时唤醒、监督器双流、原始 syscall 与进程事件、首进程退出和 shutdown。两端均保留 `qemu.log`。
+- zCore 保存 `serial.raw`，复算时核对静态、动态及助手 exec 的本轮 OS156 环境、角色和原始调用，重新拆分 PL011 并逐字节比对 `serial.log`、`kernel.log`。交叉核对 UEFI、SFS、IRQ 定时唤醒、监督器双流、原始 syscall 与进程事件、首进程退出和 shutdown。两端均保留 `qemu.log`。
 - [controls.py](controls.py) 先复核原件及未改的隔离副本，再执行输入与证据变异。检查 `inputs.json`、`accepted.json`、各变异记录和 `results.json` 的目标、摘要变化及拒绝原因。`summary.py` 仅生成索引。命令日志、索引和负载快照留在批次目录外。
+- `--foreign` 只为拼接反例提供另一批 cold2 的真实 nointerp 片段。先验来源批次、QMP 和串口摘要，替换目标 cold1 的整个子树并重封外层索引，要求因 exec 挑战不符而拒绝。可指定其他完整批次。省略该参数只做同批跨轮对照，不能代替跨批验证。旧 16 场景批次的完整复算应使用其记录的历史代码。
+- [栈检查](stack_check.py) 从原始线程区间核对保护回退、页表读回、释放和复用。[退出检查](ipc_events.py) 核对存活引用从各子进程回收后的 1 降至最后的 0。显式解除的 map、joint 仍单独核验。
 
 ## 开发诊断与重试
 
