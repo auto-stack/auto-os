@@ -203,7 +203,7 @@ widget Desktop {
                     // 窗口右缘（高亮右侧残留奶白条）；细条贴缘后高亮即占满
                     // 分隔线右侧（SD-05 布局合同补充）。
                     style: if .__wm_variant_id == "split_top_bar_dock" {
-                        "h-12 w-full flex items-center gap-2 pl-2 bg-card/95 border-b"
+                        "h-14 w-full flex items-center gap-2 pl-2 bg-card/95 border-b"
                     } else {
                         "h-14 w-full flex items-center gap-2 pl-2 bg-card/95 " + .__dock_border
                     }
@@ -224,51 +224,66 @@ widget Desktop {
                         onclick: .SummonLauncher
                         style: "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
                     }
-                    // UX-01：窗口切换与工作区分开。只在栏内显示当前编号，
-                    // 其余桌面放在菜单里，避免窗口变多时挤走状态区。
-                    button (icon: "iconfile:desktop-switch", variant: "ghost") {
-                        onclick: .SwitcherToggle
-                        style: "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
-                    }
+                    // 虚拟桌面紧凑图标（替代原 132px 宽「桌面 1 ▾」+「＋」文字条）：
+                    // 保持 44×44 原尺寸并带右下角当前桌面号角标；点击展开 Win11 / macOS
+                    // 风格的横向悬浮桌面卡片条（新建桌面 / 窗口切换 / 模板 / 复制 / 删除）。
                     row {
                         style: "items-center gap-0"
                         for active in .__wm_workspaces {
                             if active.current == "1" {
-                                popover (open: .workspace_open == "1", placement: "top-start", ondismiss: .WinMenuClose, class: "p-2 border rounded-xl bg-card") {
-                                    button (text: active.name + " ▾", variant: "ghost") {
-                                        onclick: .WorkspaceMenu
-                                        style: "w-24 h-11 rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/20 truncate"
-                                    }
+                                popover (open: .workspace_open == "1", placement: "top-start", ondismiss: .WinMenuClose, class: "p-3 border rounded-xl bg-card") {
                                     col {
-                                        style: "w-64 gap-2"
-                                        text "工作区总览" { style: "text-sm font-medium text-foreground" }
-                                        for ws in .__wm_workspaces {
-                                            button (text: ws.name, variant: "ghost") {
-                                                onclick: .SetWorkspace(ws.id)
-                                                style: if ws.current == "1" {
-                                                    "w-64 h-9 rounded-lg bg-primary text-primary-foreground text-sm"
-                                                } else {
-                                                    "w-64 h-9 rounded-lg bg-muted/60 text-foreground hover:bg-primary/10 text-sm"
-                                                }
+                                        style: "relative w-11 h-11"
+                                        button (icon: "iconfile:desktop-switch", variant: "ghost") {
+                                            onclick: .WorkspaceMenu
+                                            style: if .workspace_open == "1" {
+                                                "h-11 w-11 px-0 text-4xl rounded-xl bg-white/50 text-foreground hover:bg-white/50"
+                                            } else {
+                                                "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
                                             }
                                         }
-                                        button (text: "＋ 新建桌面", variant: "ghost") {
-                                            onclick: .WorkspaceAdd
-                                            style: "w-64 h-9 rounded-lg bg-muted text-foreground hover:bg-primary/20 text-sm"
+                                        text active.label {
+                                            style: "absolute bottom-0 right-0 h-4 min-w-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold flex items-center justify-center"
+                                        }
+                                    }
+                                    col {
+                                        style: "w-96 gap-2"
+                                        row {
+                                            style: "w-96 items-center justify-between"
+                                            text "虚拟桌面切换" { style: "text-sm font-medium text-foreground" }
+                                            text "Ctrl+Alt+←/→" { style: "text-xs text-muted-foreground" }
                                         }
                                         row {
-                                            style: "w-64 gap-1"
+                                            style: "w-96 gap-2 items-center"
+                                            for ws in .__wm_workspaces {
+                                                button (text: ws.name, variant: "ghost") {
+                                                    onclick: .SetWorkspace(ws.id)
+                                                    style: if ws.current == "1" {
+                                                        "w-28 h-12 rounded-xl bg-primary text-primary-foreground text-sm font-medium"
+                                                    } else {
+                                                        "w-28 h-12 rounded-xl bg-muted/60 text-foreground hover:bg-primary/15 text-sm"
+                                                    }
+                                                }
+                                            }
+                                            button (text: "＋ 新建桌面", variant: "ghost") {
+                                                onclick: .WorkspaceAdd
+                                                style: "w-28 h-12 rounded-xl bg-muted text-foreground hover:bg-primary/20 text-xs font-medium"
+                                            }
+                                        }
+                                        row {
+                                            style: "w-96 gap-1"
+                                            button (text: "窗口切换", variant: "ghost") {
+                                                onclick: .SwitcherToggle
+                                                style: "flex-1 h-8 rounded-lg bg-muted/60 text-foreground hover:bg-primary/20 text-xs"
+                                            }
                                             button (text: "工作模板", variant: "ghost") {
                                                 onclick: .WorkspaceTemplate("work")
-                                                style: "flex-1 h-8 rounded-lg bg-muted text-foreground hover:bg-primary/20 text-xs"
+                                                style: "flex-1 h-8 rounded-lg bg-muted/60 text-foreground hover:bg-primary/20 text-xs"
                                             }
                                             button (text: "休闲模板", variant: "ghost") {
                                                 onclick: .WorkspaceTemplate("leisure")
-                                                style: "flex-1 h-8 rounded-lg bg-muted text-foreground hover:bg-primary/20 text-xs"
+                                                style: "flex-1 h-8 rounded-lg bg-muted/60 text-foreground hover:bg-primary/20 text-xs"
                                             }
-                                        }
-                                        row {
-                                            style: "w-64 gap-1"
                                             button (text: "复制布局", variant: "ghost") {
                                                 onclick: .WorkspaceDuplicate(active.id)
                                                 style: "flex-1 h-8 rounded-lg bg-muted/60 text-foreground hover:bg-primary/15 text-xs"
@@ -279,7 +294,7 @@ widget Desktop {
                                             }
                                         }
                                         row {
-                                            style: "w-64 gap-1"
+                                            style: "w-96 gap-1"
                                             button (text: "确认迁移删除", variant: "ghost") {
                                                 onclick: .WorkspaceDeleteConfirm
                                                 style: "flex-1 h-7 rounded-lg bg-muted/40 text-foreground hover:bg-destructive/20 text-xs"
@@ -289,15 +304,10 @@ widget Desktop {
                                                 style: "flex-1 h-7 rounded-lg bg-muted/40 text-foreground hover:bg-primary/10 text-xs"
                                             }
                                         }
-                                        text "Ctrl+Alt+←/→ 切换，加 Shift 移窗" { style: "text-xs text-muted-foreground" }
-                                        text "Ctrl+Alt+N 新建  ·  Ctrl+Alt+D 显示桌面" { style: "text-xs text-muted-foreground" }
+                                        text "Ctrl+Alt+N 新建  ·  Ctrl+Alt+D 显示桌面  ·  Alt+Tab 窗口切换" { style: "text-xs text-muted-foreground" }
                                     }
                                 }
                             }
-                        }
-                        button (text: "＋", variant: "ghost") {
-                            onclick: .WorkspaceAdd
-                            style: "w-9 h-11 px-0 text-xl rounded-lg bg-muted text-foreground hover:bg-primary/10"
                         }
                     }
                     // Plan 503：dock 图标格 48px rounded-xl(stella 签名)。
@@ -561,121 +571,114 @@ widget Desktop {
                             "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
                         }
                     }
-                    // PLAN-118 (UX-02)：桌面整理笔钮（鼠标与键盘可达，切换统一网格编辑事务）。
-                    button (icon: "pencil", variant: "ghost") {
-                        onclick: .DesktopEditToggle
-                        style: "h-11 w-11 px-0 text-xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
-                    }
-                    // PLAN-119 (UX-03)：活动岛入口（任务栏系统区可达，收放共用岛）。
-                    button (icon: "sparkles", variant: "ghost") {
-                        onclick: .IslandToggle
-                        style: "h-11 w-11 px-0 text-xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
-                    }
-                    // PLAN-526 T35：Free 布局钮（square）退役——T33 同预设
-                    // 再按即回手动排布，独立 Free 钮冗余（用户八轮反馈 #2）。
-                    // Plan 479 T4：通知中心铃铛 + 未读 badge（v1.2；
-                    // 开关走 notes_toggle 总线动词，清除钮在面板内）。
-                    // PLAN-526 T7/T9：去默认 primary 底（显式透明）+ 统一
-                    // start 档外框。
-                    // PLAN-014 W-07：badge 圆形化——绝对定位 16px 圆压
-                    // notification 位图钮右上角（relative 容器 + absolute
-                    // 脱流子；>9 → "9+" 宿主派生 __wm_notes_badge）。
-                    row {
-                        style: "items-center gap-0"
-                        // PLAN-012 W7：铃铛两态——判据 = __wm_notes_visible
-                        // 投影（宿主 overlay 直读；外点/×/Esc 关闭路径同步翻转）。
-                        // 2026-09-15 用户裁定：bell lucide → notification 位图。
-                        col {
-                            style: "relative"
-                            button (icon: "iconfile:notification", variant: "ghost") {
-                                onclick: .NotificationToggle
-                                style: if .__wm_notes_visible == "1" {
-                                    "h-11 w-11 px-0 text-4xl rounded-xl bg-white/50 text-foreground hover:bg-white/50"
+                    // 右侧双排小图标托盘（方案 A · 2×5 紧凑网格）：
+                    // 充分利用 56px (h-14) 任务栏高度，将代理/VPN、网络、音量、语言、电量
+                    // 以及整理桌面/活动岛/小组件/通知/系统与电源统一收为 28×24 小图标；
+                    // 左侧两个 Tile 平铺按钮严格保持 44×44 原尺寸不变。
+                    col {
+                        style: "w-44 gap-1 px-2 py-0 rounded-xl bg-muted/40 border"
+                        // 上排：系统状态与插件（代理/VPN · 网络 · 音量 · 语言 · 电量/控制）
+                        row {
+                            style: "items-center gap-1"
+                            button (icon: "lucide:shield#6ee7b7", variant: "ghost") {
+                                onclick: .TrayToggle
+                                style: if .__wm_tray_open == "1" {
+                                    "w-7 h-6 px-0 text-sm rounded-md bg-primary text-primary-foreground"
                                 } else {
-                                    "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
+                                    "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
                                 }
                             }
-                            if .__wm_notes_badge != "" {
-                                text .__wm_notes_badge {
-                                    style: "absolute -top-1 -right-1 h-4 min-w-4 px-1 rounded-full bg-error text-primary-foreground text-[10px] font-semibold flex items-center justify-center"
-                                }
-                            }
-                        }
-                    }
-                    // PLAN-024 v1.8：Dashboard 钮（widgets-gallery 小组件字形；协议
-                    // v1.8 dashboard_toggle 无参动词；宿主臂二态翻转——面板
-                    // 可见再点即关）。两态判据 = __wm_dashboard 投影。
-                    button (icon: "iconfile:widgets-gallery", variant: "ghost") {
-                        onclick: .DashboardToggle
-                        style: if .__wm_dashboard == "1" {
-                            "h-11 w-11 px-0 text-4xl rounded-xl bg-white/50 text-foreground hover:bg-white/50"
-                        } else {
-                            "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
-                        }
-                    }
-                    // Plan 487 M4：设置齿轮（v1.4 open_settings 无参动词；
-                    // 宿主臂二态翻转——面板可见再点即关）。
-                    // PLAN-012 W7：齿轮两态——判据 = `__wm_settings_open`
-                    // 宿主派生标量（非隐藏 os-config 窗在场即 "1"，W1
-                    // close→hide 落地后隐藏即回落，语义自洽为"关"）。原
-                    // `__wm_running.contains(...)` 为 view 条件方法调用死点
-                    //（O2 实机探针定性：设置窗在场齿轮仍无高亮）。
-                    // 2026-09-15 用户裁定：settings lucide → config 位图
-                    // （齿轮，与 os-config 应用图标同源 assets/icons/config）。
-                    button (icon: "iconfile:config", variant: "ghost") {
-                        onclick: .OpenSettingsPanel
-                        style: if .__wm_settings_open == "1" {
-                            "h-11 w-11 px-0 text-4xl rounded-xl bg-white/50 text-foreground hover:bg-white/50"
-                        } else {
-                            "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
-                        }
-                    }
-                    // PLAN-526 T11：电源键（Q10b——Escape 退出退役后的图形
-                    // 退出入口；确认面板 popover 锚定本键，top 落位）。
-                    // PLAN-012 W7：电源钮两态（确认面板开着 = 高亮，本地态）。
-                    // 2026-09-15 用户裁定：power lucide → shutdown 位图。
-                    popover (open: .shutdown_ask == "1", placement: "top", ondismiss: .ShutdownCancel, class: "p-3 border rounded bg-card") {
-                        button (icon: "iconfile:shutdown", variant: "ghost") {
-                            onclick: .ShutdownRequest
-                            style: if .shutdown_ask == "1" {
-                                "h-11 w-11 px-0 text-4xl rounded-xl bg-white/50 text-foreground hover:bg-white/50"
-                            } else {
-                                "h-11 w-11 px-0 text-4xl rounded-xl bg-transparent text-foreground hover:bg-white/50"
-                            }
-                        }
-                        col {
-                            style: "w-52 gap-2"
-                            text "退出 Auto 桌面？" { style: "text-sm text-foreground" }
-                            row {
-                                style: "gap-2"
-                                button (text: "取消", variant: "ghost") {
-                                    onclick: .ShutdownCancel
-                                    style: "h-8 px-3 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
-                                }
-                                button (text: "退出", variant: "primary") {
-                                    onclick: .ShutdownConfirm
-                                    style: "h-8 px-3 text-sm rounded-md bg-primary text-primary-foreground hover:bg-primary/90"
-                                }
-                            }
-                        }
-                    }
-                    // PLAN-122 (UX-06)：系统托盘实装——输入源切换钮 + 控制中心/设备状态钮
-                    // （隐私采集红点可见；窄屏由宿主自动折叠文字为紧凑图标）。
-                    row {
-                        style: "items-center gap-1"
-                        button (text: .__wm_tray_input, variant: "ghost") {
-                            onclick: .TrayInputCycle
-                            style: "h-9 px-2 text-xs font-semibold rounded-lg bg-muted/60 text-foreground hover:bg-primary/20"
-                        }
-                        button (text: if .__wm_tray_status != "" { .__wm_tray_status } else { "控制" }, variant: "ghost") {
-                            onclick: .TrayToggle
-                            style: if .__wm_tray_open == "1" {
-                                "h-9 px-2 text-xs rounded-lg bg-primary text-primary-foreground"
-                            } else {
-                                if .__wm_tray_privacy == "1" {
-                                    "h-9 px-2 text-xs rounded-lg bg-error/25 text-error"
+                            button (icon: "lucide:wifi#7dd3fc", variant: "ghost") {
+                                onclick: .TrayToggle
+                                style: if .__wm_tray_privacy == "1" {
+                                    "w-7 h-6 px-0 text-sm rounded-md bg-error/25 text-error"
                                 } else {
-                                    "h-9 px-2 text-xs rounded-lg bg-muted/60 text-foreground hover:bg-primary/20"
+                                    "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                }
+                            }
+                            button (icon: "lucide:volume-2#e2e8f0", variant: "ghost") {
+                                onclick: .TrayToggle
+                                style: "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                            }
+                            button (text: .__wm_tray_input, variant: "ghost") {
+                                onclick: .TrayInputCycle
+                                style: "w-7 h-6 px-0 text-xs font-semibold rounded-md bg-muted/60 text-foreground hover:bg-primary/20"
+                            }
+                            if .__wm_tray_battery == "1" {
+                                button (icon: "lucide:battery#6ee7b7", variant: "ghost") {
+                                    onclick: .TrayToggle
+                                    style: "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                }
+                            } else {
+                                button (icon: "lucide:sliders#cbd5e1", variant: "ghost") {
+                                    onclick: .TrayToggle
+                                    style: "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                }
+                            }
+                        }
+                        // 下排：桌面工具与系统快捷（整理桌面 · 活动岛 · 小组件 · 通知 · 设置/电源）
+                        row {
+                            style: "items-center gap-1"
+                            button (icon: "lucide:pencil#cbd5e1", variant: "ghost") {
+                                onclick: .DesktopEditToggle
+                                style: "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                            }
+                            button (icon: "lucide:sparkles#fcd34d", variant: "ghost") {
+                                onclick: .IslandToggle
+                                style: "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                            }
+                            button (icon: "lucide:layout-dashboard#a5b4fc", variant: "ghost") {
+                                onclick: .DashboardToggle
+                                style: if .__wm_dashboard == "1" {
+                                    "w-7 h-6 px-0 text-sm rounded-md bg-white/50 text-foreground hover:bg-white/50"
+                                } else {
+                                    "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                }
+                            }
+                            col {
+                                style: "relative w-7 h-6"
+                                button (icon: "lucide:bell#fdba74", variant: "ghost") {
+                                    onclick: .NotificationToggle
+                                    style: if .__wm_notes_visible == "1" {
+                                        "w-7 h-6 px-0 text-sm rounded-md bg-white/50 text-foreground hover:bg-white/50"
+                                    } else {
+                                        "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                    }
+                                }
+                                if .__wm_notes_badge != "" {
+                                    text .__wm_notes_badge {
+                                        style: "absolute -top-1 -right-1 h-4 min-w-4 px-1 rounded-full bg-error text-primary-foreground text-[10px] font-semibold flex items-center justify-center"
+                                    }
+                                }
+                            }
+                            popover (open: .shutdown_ask == "1", placement: "top", ondismiss: .ShutdownCancel, class: "p-3 border rounded-xl bg-card") {
+                                button (icon: "lucide:power#fca5a5", variant: "ghost") {
+                                    onclick: .ShutdownRequest
+                                    style: if .shutdown_ask == "1" {
+                                        "w-7 h-6 px-0 text-sm rounded-md bg-white/50 text-foreground hover:bg-white/50"
+                                    } else {
+                                        "w-7 h-6 px-0 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                    }
+                                }
+                                col {
+                                    style: "w-52 gap-2"
+                                    text "系统与会话" { style: "text-sm font-medium text-foreground" }
+                                    button (text: "⚙ 系统设置", variant: "ghost") {
+                                        onclick: .OpenSettingsPanel
+                                        style: "w-52 h-8 px-3 text-sm rounded-md bg-muted/60 text-foreground hover:bg-primary/20 text-left"
+                                    }
+                                    text "退出 Auto 桌面？" { style: "text-xs text-muted-foreground" }
+                                    row {
+                                        style: "gap-2"
+                                        button (text: "取消", variant: "ghost") {
+                                            onclick: .ShutdownCancel
+                                            style: "h-8 px-3 text-sm rounded-md bg-transparent text-foreground hover:bg-white/50"
+                                        }
+                                        button (text: "退出", variant: "primary") {
+                                            onclick: .ShutdownConfirm
+                                            style: "h-8 px-3 text-sm rounded-md bg-primary text-primary-foreground hover:bg-primary/90"
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -812,10 +815,16 @@ widget Desktop {
             .WinMenuClose()
             .SendCmd("send_to\t" + wid + "\t" + id)
         }
-        .SwitcherToggle -> { .SendCmd("switcher_toggle") }
+        .SwitcherToggle -> { .WinMenuClose(); .SendCmd("switcher_toggle") }
         .WorkspaceMenu -> {
-            .workspace_open = "1"
-            .SendCmd("chrome_open")
+            if .workspace_open == "1" {
+                .WinMenuClose()
+            } else {
+                .workspace_open = "1"
+                .shutdown_ask = ""
+                .win_menu = ""
+                .SendCmd("chrome_open")
+            }
         }
         .WorkspaceAdd -> {
             .SendCmd("workspace_add")
@@ -845,7 +854,7 @@ widget Desktop {
         .NativeClose(wid) -> { .WinMenuClose(); .SendCmd("close_native\t" + wid) }
         // Plan 487 M4 v1.4：设置面板召唤（无参动词；宿主臂落
         // toggle_settings 执行体——二态翻转，面板可见再点即关）。
-        .OpenSettingsPanel -> { .SendCmd("open_settings") }
+        .OpenSettingsPanel -> { .WinMenuClose(); .SendCmd("open_settings") }
         .DesktopEditToggle -> { .SendCmd("desktop_edit_toggle") }
         .IslandToggle -> { .SendCmd("island_toggle") }
         .TrayToggle -> { .SendCmd("tray_toggle") }
