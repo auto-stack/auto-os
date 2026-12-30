@@ -1,5 +1,6 @@
 """Cold boots only. Never prepare, restore a snapshot or rebuild on a miss."""
 import argparse
+import secrets
 import time
 import traceback
 from pathlib import Path
@@ -43,8 +44,16 @@ def main():
             require(variant == ("c" if args.suite == "full" else "ab"),"wrong patch series")
         kernel.verify(m["zcore"],m["stage"]["files"],development=args.suite=="diagnose")
     out = fresh(args.out)
-    write(out/"suite.json",dict(manifest=digest,suite=args.suite,cases=cases,limits=ab.LIMITS))
-    from verify156 import one
+    from verify156 import one, validate_batch
+    meta = dict(manifest=digest,suite=args.suite,cases=cases,limits=ab.LIMITS)
+    batch = None
+    if args.suite == "full":
+        # Commit to an independent challenge for each slot before any boot.
+        batch = dict(id=secrets.token_hex(16),
+                     tokens={label:secrets.token_hex(16) for label,_,_ in cases})
+        validate_batch(batch)
+        meta["batch"] = batch
+    write(out/"suite.json",meta)
     import profile156
     seen,last = set(),0
     failed = False
@@ -52,9 +61,9 @@ def main():
         d = fresh(out/label)
         try:
             print(label,mode,case,"starting",flush=True)
-            boot(m,d,label,mode,case,digest,TOOLS)
+            boot(m,d,label,mode,case,digest,TOOLS,batch=batch)
             if args.suite in ("full","aunix"):
-                record = one(m,digest,d,label,mode,case)
+                record = one(m,digest,d,label,mode,case,batch=batch)
                 last = profile156.legacy.distinct(seen,last,record)
             print(label,"returned",time.monotonic()-start,flush=True)
         except Exception:

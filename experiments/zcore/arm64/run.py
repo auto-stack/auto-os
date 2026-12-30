@@ -108,14 +108,16 @@ def wait_guest(proc, d, r, mon):
         raise
 
 
-def boot(m, d, label, mode, case, manifest_sha, tools=TOOLS):
+def boot(m, d, label, mode, case, manifest_sha, tools=TOOLS, *, batch=None):
     start = time.monotonic()
-    token = secrets.token_hex(16)
+    token = secrets.token_hex(16) if batch is None else batch["tokens"][label]
     argv = command(m, mode, token, tools)
     r = dict(token=token, label=label, mode=mode, case=case, argv=argv, limits=LIMITS,
              manifest=manifest_sha, uid=os.getuid(), qmp=[], copies={}, start=time.monotonic_ns())
     if m.get("plan") == 156:
         r["no_monitor"] = True
+        if batch is not None:
+            r["batch_id"] = batch["id"]
     r["console"] = "serial.raw" if framed(m, mode) else "serial.log"
     proc = None
     try:
