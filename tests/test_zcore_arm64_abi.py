@@ -41,6 +41,38 @@ class Historical(Timed):
             native.inventory_input(ARM / "missing/tools.sha512", native.TOOLS_LOCK)
 
 
+    def test_original_link(self):
+        # Model both live and dangling aliases, never create a link on disk.
+        for exists in (True, False):
+            with patch.object(Path, "is_symlink", lambda p: p == native.OLD_TOOLS), \
+                 patch.object(Path, "exists", return_value=exists), \
+                 patch.object(native, "sha", return_value=native.TOOLS_LOCK):
+                with self.assertRaisesRegex(ValueError, "linked inventory input"):
+                    native.inventory_input(native.OLD_TOOLS, native.TOOLS_LOCK)
+
+    def test_missing_under_link(self):
+        with patch.object(Path, "is_symlink", lambda p: p == native.OLD_TOOLS.parent):
+            with self.assertRaisesRegex(ValueError, "linked inventory parent"):
+                native.inventory_input(native.OLD_TOOLS, native.TOOLS_LOCK)
+
+    def test_relocation_link(self):
+        with patch.object(Path, "exists", return_value=False), \
+             patch.object(Path, "is_symlink", lambda p: p == ARM/"tools.sha512"):
+            with self.assertRaisesRegex(ValueError, "non-regular inventory input"):
+                native.inventory_input(native.OLD_TOOLS, native.TOOLS_LOCK)
+
+    def test_noncanonical(self):
+        for p in (ARM/"abi"/".."/"tools.sha512", str(ARM)+"//tools.sha512", "tools.sha512"):
+            with self.assertRaisesRegex(ValueError, "noncanonical inventory path"):
+                native.inventory_input(p, native.TOOLS_LOCK)
+
+    def test_only_packaged_musl_target(self):
+        with patch.object(Path, "is_symlink", lambda p: p == native.MUSL_ALIAS), \
+             patch.object(native.os, "readlink", return_value="../bin/aarch64-linux-musl-gcc"):
+            with self.assertRaisesRegex(ValueError, "historical musl alias"):
+                native.inventory_input(native.MUSL_ALIAS, native.TOOLS_LOCK)
+
+
 class Capture(Timed):
     def test_uart_fragments(self):
         # Do not let coalescing 03 02 hide either an orphan or a nested frame.

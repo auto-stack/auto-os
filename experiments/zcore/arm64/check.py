@@ -87,15 +87,32 @@ OLD_TOOLS = Path("/home/zpm/autostack/.wt/os-153/auto-os/experiments/zcore/arm64
 TOOLS_LOCK = "19544a7dcf7d36f4d645a96e5fa21d82a198772d0cd0f1ca645565102f27f639"
 
 
+MUSL_ALIAS = TOOLS / "usr/bin/musl-gcc"
+
+
 def inventory_input(path, digest):
+    """Allow relocation only for the retired, pinned PLAN-153 index."""
     original = Path(path)
-    if str(path) == str(OLD_TOOLS):
-        require(digest == TOOLS_LOCK, "historical tool index")
-        if not original.exists() and not original.is_symlink():
-            path = HERE / "tools.sha512"
-            require(path.resolve(strict=True) == path, "linked tool index")
-            print(f"relocated {original} -> {path} sha256={digest}")
-    require(sha(path) == digest, f"input: {path}")
+    require(original.is_absolute() and ".." not in original.parts
+            and str(original) == str(path), "noncanonical inventory path")
+    require(not any(parent.is_symlink() for parent in original.parents), "linked inventory parent")
+    target = original
+    if original == MUSL_ALIAS:
+        # This package entry alone is a relative alias in the frozen inputs.
+        target = original.with_name("aarch64-linux-musl-gcc")
+        require(original.is_symlink() and os.readlink(original) == target.name,
+                "historical musl alias")
+    else:
+        require(not original.is_symlink(), "linked inventory input")
+        if original == OLD_TOOLS:
+            require(digest == TOOLS_LOCK, "historical tool index")
+            if not original.exists():
+                target = HERE / "tools.sha512"
+    require(not target.is_symlink() and target.resolve(strict=True) == target and target.is_file(),
+            "non-regular inventory input")
+    require(sha(target) == digest, f"input: {target}")
+    if original == OLD_TOOLS and target != original:
+        print(f"relocated {original} -> {target} sha256={digest}")
 
 
 def inputs(m):
