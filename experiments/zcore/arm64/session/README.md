@@ -1,6 +1,6 @@
 # Spark ARM64 zCore 可写块盘持久化与多应用桌面会话（PLAN-162）
 
-本目录交付 [PLAN-162](../../../../docs/plans/162-spark-zcore-arm64-writable-session.md)（轨道 1a-2 · 对标 K-03）的增量内核补丁（`0031`）、多窗口 Wayland 合成器（`compositor_multi.c`）、可持久化 Wayland 笔记面板（`notes_pad.c`）、多阶段会话编排器（`session162.c`）、显式构建脚本、无隐式编译运行器、离线复算器与 12 项隔离变异反例。
+本目录交付 [PLAN-162](../../../../docs/plans/archive/162-spark-zcore-arm64-writable-session.md)（轨道 1a-2 · 对标 K-03）的增量内核补丁（`0031`）、多窗口 Wayland 合成器（`compositor_multi.c`）、可持久化 Wayland 笔记面板（`notes_pad.c`）、多阶段会话编排器（`session162.c`）、显式构建脚本、无隐式编译运行器、离线复算器与 12 项隔离变异反例。
 
 ## 核心能力
 

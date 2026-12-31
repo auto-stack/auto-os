@@ -10,7 +10,7 @@
 | [K-02](#k-02) | zCore 独立内核，复用首期应用与对照 | K-01 已通过，[可复跑用例](../../experiments/starryos/README.md)已交付 | [PLAN-142](../plans/archive/142-zcore-x86-64-native-counter.md) 已通过并归档 · [报告](../reports/plan-142.md) · [复审](../reviews/plan-142.md) |
 | [K-03](#k-03) | AutoOS 桌面、应用与本地服务 | 对应内核通过应用验收，先在 StarryOS 上开展 | [PLAN-144](../plans/archive/144-starryos-desktop-session.md) · Weston 会话已归档，[K-03B](#k-03b) 普通用户会话已归档 |
 | [K-04](#k-04) | Aunix 系统启动、登录与恢复 | StarryOS 完成 K-03，发行仓锁定系统输入 | 候选 |
-| [K-05](#k-05) | Spark ARM64 来宾与后续设备 | K-02 提供行为基线，Aunix 提供同架构 Linux 对照 | 核心五阶段 A～E 全部已归档闭环（[PLAN-153](../plans/archive/153-spark-zcore-arm64-native.md) / [PLAN-158](../plans/archive/158-spark-zcore-arm64-linux-abi.md) / [PLAN-159](../plans/archive/159-spark-zcore-arm64-counter-window.md) / [PLAN-160](../plans/archive/160-spark-zcore-arm64-counter-rq.md)）；StarryOS ARM64 与实机选板另行立项 |
+| [K-05](#k-05) | Spark ARM64 来宾与后续设备 | K-02 提供行为基线，Aunix 提供同架构 Linux 对照 | 核心五阶段 A～E 与轨道 1a（[PLAN-161 真 WFI+GICv3](../plans/archive/161-spark-zcore-arm64-wfi-wakeup.md) / [PLAN-162 可写盘+多窗会话](../plans/archive/162-spark-zcore-arm64-writable-session.md)）全部已归档；后续推进 StarryOS ARM64 复验（`PLAN-163`）与实机选板 |
 
 K-01、K-02 已归档。K-03 先复用 K-01 的 x86_64 QEMU 和 D06 r05 载荷。StarryOS 上的 Weston 会话、自有合成器直驱输出和 zCore 会话分别记录。K-04 仍为候选。K-05 核心五阶段（A～E）已全部独立终审并归档（[PLAN-160 报告](../reports/plan-160.md) · [终审通过](../reviews/plan-160.md#review-01)）。
 
@@ -66,7 +66,7 @@ AutoOS 负责装配与验证。用同一份 x86_64 `hello-ac.elf` 在 Aunix 和 
 
 ## K-05 · 在 ARM64 上复验并选择设备
 
-[设计 06 §1.2](../design/06-low-power-devices-and-kernel-roadmap.md#spark-arm64)把 ARM64 的构建与验证放在 Spark。Windows 端保留 x86_64 回归。K-05 A～E 五阶段与 [PLAN-161 真实 WFI 唤醒与 GICv3 适配](../plans/archive/161-spark-zcore-arm64-wfi-wakeup.md)均已通过独立终审并归档，正式关闭 [WFI 债务](../plans/DEBTS.md#zcore-arm64-153)。
+[设计 06 §1.2](../design/06-low-power-devices-and-kernel-roadmap.md#spark-arm64)把 ARM64 的构建与验证放在 Spark。Windows 端保留 x86_64 回归。K-05 A～E 五阶段、[PLAN-161 真实 WFI 唤醒与 GICv3 适配](../plans/archive/161-spark-zcore-arm64-wfi-wakeup.md)（关闭 [WFI 债务](../plans/DEBTS.md#zcore-arm64-153)）以及 [PLAN-162 可写块盘持久化与多应用桌面会话](../plans/archive/162-spark-zcore-arm64-writable-session.md)（对标 K-03）均已通过独立终审并归档。
 
 | 阶段 | 依赖与工作 | 退出条件 | 状态 |
 |---|---|---|---|
@@ -80,5 +80,5 @@ A、B 已共同交付。C 先在 Aunix 取得直接装载和进程通信的预�
 
 **其他验证线与轨道 1 深化序列。** 核心五阶段（A～E）闭环后，轨道 1 按以下顺序推进：
 1. **zCore ARM64 WFI 空闲唤醒与 GICv3 适配**（[PLAN-161 r1](../plans/archive/161-spark-zcore-arm64-wfi-wakeup.md) [终审通过](../reviews/plan-161.md#review-01)，已归档 · [报告](../reports/plan-161.md)）：已撤除 `0007` 轮询权宜、恢复真实 `WFI`、交付 GICv3 自动探测驱动、复跑 28 冷启全量回归（KVM 空闲 CPU 占空比 **1.96%–4.90%**，18/18 RQ KVM 例 `1.008～4.854 s`）并正式关闭 [WFI 债务](../plans/DEBTS.md#zcore-arm64-153)。
-2. **zCore ARM64 可写块盘与多应用桌面会话**（[PLAN-162 r1](../plans/162-spark-zcore-arm64-writable-session.md) 已立项实施中）：从单窗只读 SFS 推进到可写持久化盘（`/data` + `VIRTIO_BLK_T_FLUSH`）与多应用并发桌面会话（对标 K-03）。
+2. **zCore ARM64 可写块盘与多应用桌面会话**（[PLAN-162 r1](../plans/archive/162-spark-zcore-arm64-writable-session.md) [终审通过](../reviews/plan-162.md#review-01)，已归档 · [报告](../reports/plan-162.md) · [受测边界](../plans/DEBTS.md#zcore-arm64-162)）：增量补丁 `0031` 补齐第二块可写 VirtIO-Blk SFS 数据盘（`/data`）与真实 `VIRTIO_BLK_T_FLUSH` 落盘刷写、只读根盘 `/` 防 panic 拒写及 `1024×600` 多窗口 Wayland 合成器，在 Aunix KVM、zCore TCG 与连续两轮 zCore KVM GICv3 双冷启（KVM `1.611～5.514 s` ≤ `10.000 s`、自动 RQHost `123～276 ms`、WFI 占空比 `2.94%–3.92%`、跨平台双窗像素逐字节一致、12/12 变异反例拦截）中完成 K-03 级多应用持久化会话闭环。
 3. **StarryOS ARM64 复验**（后续，候选 `PLAN-163`）：复用 K-05 冻结 ARM64 载荷，在 Spark ARM64 上重放 K-01 并视结果推进会话与 K-04。选板后按板型验证启动、显示、触摸、存储、网络、睡眠与唤醒；虚拟机结果不覆盖实机驱动和功耗。

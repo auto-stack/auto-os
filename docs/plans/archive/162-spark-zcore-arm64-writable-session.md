@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-162
-status: execution_done
+status: archived
 feature_name: spark-zcore-arm64-writable-session
 author: [Antigravity]
 plan_revision: 1
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/kernel-ports]
-current_step: 7
+current_step: 9
 total_steps: 9
 ---
 
@@ -21,7 +21,7 @@ total_steps: 9
 
 ## 0. 变更摘要
 
-承接已归档的 [PLAN-161（WFI 空闲唤醒与 GICv3 适配）](archive/161-spark-zcore-arm64-wfi-wakeup.md)与用户批准的「轨道 1（现有内核适配深化）」第二期目标。此前 Spark ARM64 zCore（[PLAN-159](archive/159-spark-zcore-arm64-counter-window.md)～[PLAN-161](archive/161-spark-zcore-arm64-wfi-wakeup.md)）仅支持**单只读根盘**（`RoPageCache` + `rootfs.sfs`）与**单窗口合成器**。本计划在保留只读系统盘与真 `WFI` + 内核态 KVM GICv3（`0001`–`0030` 零改动）的前提下，通过增量补丁 `0031+` 为 zCore ARM64 补齐**第二块可写持久化 VirtIO-Blk SFS 数据盘（`/data`）及真实 `VIRTIO_BLK_T_FLUSH` 落盘刷写**，并将来宾软件合成器升级为**多窗口 Wayland 合成器（`1024×600`，并发多窗、点击切焦与独立关窗）**，在 Aunix ARM64 KVM 对照、zCore TCG 与连续两轮 zCore KVM GICv3 **冷启动 1（多应用并发操作 + 持久化写盘）→ 关机 → 冷重启 2（新 QEMU 进程挂载同盘读回并渲染）** 中完成端到端验收，推进 zCore ARM64 至 K-03 级多应用持久化会话能力。
+承接已归档的 [PLAN-161（WFI 空闲唤醒与 GICv3 适配）](161-spark-zcore-arm64-wfi-wakeup.md)与用户批准的「轨道 1（现有内核适配深化）」第二期目标。此前 Spark ARM64 zCore（[PLAN-159](159-spark-zcore-arm64-counter-window.md)～[PLAN-161](161-spark-zcore-arm64-wfi-wakeup.md)）仅支持**单只读根盘**（`RoPageCache` + `rootfs.sfs`）与**单窗口合成器**。本计划在保留只读系统盘与真 `WFI` + 内核态 KVM GICv3（`0001`–`0030` 零改动）的前提下，通过增量补丁 `0031+` 为 zCore ARM64 补齐**第二块可写持久化 VirtIO-Blk SFS 数据盘（`/data`）及真实 `VIRTIO_BLK_T_FLUSH` 落盘刷写**，并将来宾软件合成器升级为**多窗口 Wayland 合成器（`1024×600`，并发多窗、点击切焦与独立关窗）**，在 Aunix ARM64 KVM 对照、zCore TCG 与连续两轮 zCore KVM GICv3 **冷启动 1（多应用并发操作 + 持久化写盘）→ 关机 → 冷重启 2（新 QEMU 进程挂载同盘读回并渲染）** 中完成端到端验收，推进 zCore ARM64 至 K-03 级多应用持久化会话能力。
 
 ## 1. 目标
 
@@ -127,14 +127,15 @@ zCore@8de51f4 + 0001..0030（历史零改动） + 0031-arm64-writable-data-sfs.p
 - [x] T-05 实现离线核验器 `check.py`、≥ 12 项隔离变异反例 `controls.py` 与离线单测 `tests/test_zcore_arm64_session.py`（每条 ≤ `10.000 s`）。
 - [x] T-06 干净重放全部补丁构建冻结制品，记录宿主机门控快照并执行正式全量验收批次、离线复算、反例与单测。
 - [x] T-07 编写 `experiments/zcore/arm64/session/README.md`、`patches/README.md` 与 `docs/reports/plan-162.md`，提交至 `plan-162-dev` 转 `execution_done`。
-- [ ] T-08 派发独立只读复审子代理审计冻结提交并在新目录独立复跑正式套件与反例。
-- [ ] T-09 终审 PASS 后合入 `main`、记录复审、更新设计 06 / 路线图 / `DEBTS.md`、归档清理 `.wt/os-162`、主检出复算并推送 `origin/main`。
+- [x] T-08 派发独立只读复审子代理审计冻结提交并在新目录独立复跑正式套件与反例。
+- [x] T-09 终审 PASS 后合入 `main`、记录复审、更新设计 06 / 路线图 / `DEBTS.md`、归档清理 `.wt/os-162`、主检出复算并推送 `origin/main`。
 
 ## 9. 复审记录
 
 | 日期 | stage | plan_id | plan_revision | outcome | next |
 |---|---|---|---:|---|---|
 | 2026-12-31 | new | PLAN-162 | 1 | pass | work（依据用户 2026-12-31「继续」推进轨道 1 既定序列，立即创建 `.wt/os-162` 启动 T-01 实施） |
+| 2026-12-31 | final_review | PLAN-162 | 1 | pass | merge & archive（独立复审 `review-01` @ `57efe99`：`review162-01` 9/9 冷启 `104.006 s`、KVM `1.611～5.514 s`、RQHost `158～276 ms`、WFI 占空比 `2.94%`、`check.py` `1.163 s`、`controls.py` 12/12 `1.932 s`，见 [plan-162.md](../../reviews/plan-162.md#review-01)） |
 
 ## 10. 待澄清事项与计时口径
 

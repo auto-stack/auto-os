@@ -1,6 +1,6 @@
 # AutoOS 低功耗设备与内核路线
 
-**目标设计 r14 · 2026-12-31**。x86_64 已依次验证 [StarryOS](../roadmaps/autoos-kernel-ports.md#k-01) 和 [zCore](../roadmaps/autoos-kernel-ports.md#k-02) 的应用用例。ARM64 已在 [Spark 上完成 zCore K-05 A～E 五阶段闭环以及 PLAN-161 真实 WFI 唤醒与 GICv3 适配（关闭 `#zcore-arm64-153`）](#spark-arm64)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
+**目标设计 r15 · 2026-12-31**。x86_64 已依次验证 [StarryOS](../roadmaps/autoos-kernel-ports.md#k-01) 和 [zCore](../roadmaps/autoos-kernel-ports.md#k-02) 的应用用例。ARM64 已在 [Spark 上完成 zCore K-05 A～E 五阶段闭环、PLAN-161 真实 WFI 唤醒与 GICv3 适配（关闭 `#zcore-arm64-153`）以及 PLAN-162 可写块盘持久化与多应用桌面会话（对标 K-03）](#spark-arm64)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
 
 AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的设备。首个市场切入点是厂商控制应用的专用触控平板、便携终端和控制屏。这些设备需要触控、多应用或进程隔离、本地存储、联网和可靠更新，适合用同一业务流程直接对比出厂 Android。手表和眼镜沿用 AutoUI 的应用与交互模型，按各自硬件和负载决定运行哪些系统服务。
 
@@ -52,6 +52,8 @@ AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的�
 [接收探针](../guides/spark-zcore-arm64-handoff.md#spark-receipt)确认了 GIC-400 的地址布局。[PLAN-153 实测](../reports/plan-153.md)在 Aunix KVM、独立 zCore TCG 及连续三次 zCore KVM 冷启动中直接执行同一份静态 Auto ELF，输出和退出状态一致。错盘、错误双流、非零退出和异常终止均被拒绝。zCore 使用单核、用户态 GICv2 和相同的 UEFI 启动制品，跳过固件菜单等待，内核经 PL011 输出。适配覆盖两处栈对齐、固定地址映射、终止语义和启动取证。
 
 **2026-12-31 WFI 空闲唤醒与 GICv3 闭环（关闭 `#zcore-arm64-153`）**：[PLAN-161 r1](../plans/archive/161-spark-zcore-arm64-wfi-wakeup.md)（[执行报告](../reports/plan-161.md) · [独立终审](../reviews/plan-161.md#review-01)）通过对照实证将用户态 GICv2（`kernel-irqchip=off`）的 `WFI` 卡死定位至 Linux KVM `!irqchip_in_kernel` 无内核态 VGIC（`CNTP`、`CNTV` 乃至独立 `QEMU_EFI.fd` 均复现），增量合入 `0029`–`0030` 补齐 ARM64 GICv3 驱动（`GICD`+`GICR`+`ICC_*_EL1`，启动期按 `GICD_PIDR2` 自动探测 GICv2/GICv3）、统一 `CNTV`（IRQ 27）并撤除 `0007` 轮询权宜恢复真实 `cortex_a::asm::wfi()`（反汇编确证 `d503207f wfi`）。Spark 原生内核态 KVM GICv3 下 20×50 ms 重复空闲唤醒 3 轮冷启全过（`1.831～1.944 s`），空闲 CPU 占空比从轮询基线 **83.1%** 降至 **1.96%–4.90%**，同份二进制在 GICv3/GICv2 TCG 及 PLAN-160 完整 23 冷启 Counter RQ 回归中全过（全部 18 次 KVM 例 `1.008～4.854 s` ≤ `10.000 s`，自动监听 `66～102 ms`），正式关闭 [验证债务](../plans/DEBTS.md#zcore-arm64-153)。低功耗深睡与实体板驱动仍另行验收。
+
+**2026-12-31 可写块盘持久化与多应用桌面会话闭环（对标 K-03）**：[PLAN-162 r1](../plans/archive/162-spark-zcore-arm64-writable-session.md)（[执行报告](../reports/plan-162.md) · [独立终审](../reviews/plan-162.md#review-01) · [受测边界](../plans/DEBTS.md#zcore-arm64-162)）在 `0001`–`0030` 零改动基础上增量合入 `0031-arm64-writable-data-sfs.patch`，保留只读根盘 `rootfs.sfs`（`ReadOnlyFs`/`ReadOnlyINode` 干净拒写 `errno=5`），自动挂载第二块可写 VirtIO-Blk SFS 数据盘至 `/data`（512 B 写穿透 + 真实 `VIRTIO_BLK_T_FLUSH = 4` + `sys_sync`/`fsync`/`fdatasync` 刷盘），并交付 `1024×600` 多窗口 Wayland 合成器（`compositor_multi.c`）与可持久化应用 `notes_pad.c`。在 Aunix KVM、zCore TCG 与连续两轮 zCore KVM GICv3 双冷启（正式 `formal08` 与独立复审 `review162-01` 各 9 次冷启）中验证双窗并发（自动 RQHost `autonix-counter` + `notes_pad`）、焦点切换、独立关窗回收及跨全新 QEMU 冷重启 `data.sfs` 原子落盘读回与逐像素一致；全部 KVM 冷启 `1.611～5.514 s`（≤ `10.000 s`）、自动 RQHost 监听 `123～276 ms`（≤ `5000 ms`）、WFI 空闲占空比 `2.94%–3.92%`（≤ `35%`），12/12 隔离变异反例全部拦截。
 
 ARM64 的 StarryOS 分支沿用同一份 Linux 对照方法，单独重放 K-01。zCore 的首期不依赖 StarryOS 会话或 K-04 系统集成。两条线的虚拟机结果都只覆盖实测的内核和应用组合。实板另验驱动、恢复和能耗。分期和当前状态见 [K-05](../roadmaps/autoos-kernel-ports.md#k-05)。
 

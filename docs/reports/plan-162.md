@@ -1,6 +1,6 @@
 # PLAN-162 执行报告：Spark ARM64 zCore 可写块盘持久化与多应用桌面会话
 
-- **对应计划**：[PLAN-162](../plans/162-spark-zcore-arm64-writable-session.md)（轨道 1a-2 · 对标 K-03）
+- **对应计划**：[PLAN-162](../plans/archive/162-spark-zcore-arm64-writable-session.md)（轨道 1a-2 · 对标 K-03） · [独立终审](../reviews/plan-162.md#review-01)
 - **实施分支**：`plan-162-dev`（隔离工作树 `/home/zpm/autostack/.wt/os-162/auto-os`，基线 `6f649d9`）
 - **私有产物根**：`P162=/home/zpm/autostack/plan-artifacts/plan-162/auto-os`（`0700`）
 - **执行日期**：2026-12-31
@@ -24,7 +24,7 @@
 
 ## 2. 冻结制品与静态反汇编核验（`P162/formal06-kernel`）
 
-- 显式构建命令：`python3 experiments/zcore/arm64/session/prepare.py --dest $P162/formal06-kernel`（耗时 **178.92 s**，内含全新 `zCore` 克隆、31 补丁干净重放、Release 编译、`compositor_multi`/`notes_pad`/`session162` 沙箱编译、`payload.ext4`、`rootfs.sfs` 与 `data-init.sfs` 制作）。
+- 显式构建命令：`python3 experiments/zcore/arm64/session/prepare.py --dest $P162/formal06-kernel`（内部耗时 **179.142 s** / 外部墙钟 `178.92 s`，内含全新 `zCore` 克隆、31 补丁干净重放、`MODE=debug` 内核构建、`compositor_multi`/`notes_pad`/`session162` 沙箱编译、`payload.ext4`、`rootfs.sfs` 与 `data-init.sfs` 制作）。
 - 31 补丁干净重放（`git apply --cached --whitespace=error`）：
   - 历史 `0001`–`0030` 零改动；
   - 全部 31 份（`0001`–`0031`）合并 diff SHA-256：`2b3f481ade3bed44aa4f7e173bee117c8c9a8b61f3331345b66927cf9dce8309`（`283,727 B`）。
@@ -69,7 +69,7 @@
 | 命令 | 结果 | 耗时 |
 |---|---|---:|
 | `experiments/zcore/arm64/session/check.py --manifest formal06-kernel/manifest.json --suite formal08` | **PASS**（9 次冷启、31 补丁、反汇编、持久化链、跨平台像素全过） | **1.359 s** |
-| `experiments/zcore/arm64/session/controls.py --manifest formal06-kernel/manifest.json --suite formal08` | **12/12 变异反例全部拦截**（删 `wfi`、`data.sfs` 未变、持久化链断裂、零 `flushes`、缺只读根盘拒写、缺切焦、关窗未清屏、重启像素不匹配、缺 `wfi_calls`、KVM 超 10 s、WFI 占空比超 35%、假 KVM） | **1.861 s** |
+| `experiments/zcore/arm64/session/controls.py --manifest formal06-kernel/manifest.json --suite formal08` | **12/12 变异反例全部拦截**（`disasm_no_wfi`、`data_sfs_unchanged`、`broken_data_chain`、`zero_blk_flushes`、`missing_ro_deny`、`missing_focus_switch`、`counter_close_not_cleared`、`reboot_pixel_mismatch`、`kvm_over_10s`、`rq_listen_over_5000ms`、`wfi_duty_over_35pct`、`forbidden_irqchip_off`） | **1.861 s** |
 | `python3 -m unittest -v tests/test_zcore_arm64_session.py` | **7/7 OK** | **0.239 s** |
 | `python3 -m unittest -v tests/test_zcore_arm64_wfi.py` | **9/9 OK** | **0.171 s** |
 | `python3 -m unittest -v tests/test_zcore_arm64_rq.py` | **7/7 OK** | **0.002 s** |
@@ -78,6 +78,6 @@
 
 ---
 
-## 4. 下一步
+## 4. 归档收尾
 
-全部 T-01～T-07 已实施并通过，提交至 `plan-162-dev` 进入 **T-08 独立只读终审**。终审 PASS 后合入 `main`、更新设计 06 / 路线图 / `DEBTS.md`（登记 `zcore-arm64-162` 范围边界）、归档 `PLAN-162`、清理 `.wt/os-162` 并推送 `origin/main`。
+[第一轮独立终审](../reviews/plan-162.md#review-01)（`review162-01`，9 次冷启 `104.006 s`、KVM `1.611～5.514 s`、WFI 占空比 `2.94%`、12/12 反例拦截）已出具 **`VERDICT: PASS`**。本计划已合入 `main`、登记 [DEBTS.md#zcore-arm64-162](../plans/DEBTS.md#zcore-arm64-162)、更新设计 06 与路线图、归档并清理 `.wt/os-162`。

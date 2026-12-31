@@ -9,6 +9,16 @@
 - [T-01 复算](../reports/plan-158.md)已按原摘要验证四批 40 轮，并拒绝错误摘要、字节替换和任意同名缺项。见[新入口](../../experiments/zcore/arm64/abi/replay153.py)。
 - 2026-12-31 关闭：F-04 返工后同时核原址、回退路径与路径组件，仅允许固定包内 `musl-gcc` 别名；经[独立终审](../reviews/plan-158.md#review-03)落地并移除 `.wt/os-156` 后，已于主检出 `~/autostack/spark-k05/auto-os` 复跑 14/14 ABI 单测（含 9 项路径拒绝对照，`0.125 s`）与四批 PLAN-153 历史原件 40/40（`native02` `8.797 s`、`review153-01` `7.344 s`、`review153-02` `7.233 s`、`delivery153` `7.294 s`），满足全部关闭条件。
 
+<a id="zcore-arm64-162"></a>
+
+## Spark 上的 zCore ARM64 可写块盘与多应用桌面会话兼容范围（open）
+
+[PLAN-162](archive/162-spark-zcore-arm64-writable-session.md) · [执行报告](../reports/plan-162.md) · [独立终审](../reviews/plan-162.md#review-01) · [复现命令](../../experiments/zcore/arm64/session/README.md) · [补丁说明](../../experiments/zcore/arm64/session/patches/README.md)
+
+- **可写块盘与文件系统边界**：补丁 `0031-arm64-writable-data-sfs.patch` 在单核 ARM64 zCore 上保留 VirtIO-Blk 0（`rootfs.sfs`）为 `ReadOnlyFs`/`ReadOnlyINode` 只读根盘（向 `/` 写入干净返回 `errno=5`），自动挂载第二块 VirtIO-Blk 1（`data.sfs`）经 512 B 扇区对齐写穿透 `RwVirtioBlkDev` 至 `/data`，并实现真实 `VIRTIO_BLK_T_FLUSH = 4` 与 `sys_sync`/`sys_fsync`/`sys_fdatasync` 刷盘（跨全新 QEMU 冷重启读回与 `ftruncate`/`rename`/`unlink` 全过）。当前为单核同步写穿透 SFS（无日志/崩溃事务恢复、无写回页缓存、无中断驱动块 I/O、无 ext4/F2FS），未来若接入多核 SMP 或高吞吐写回缓存需另行引入 IRQ-safe 块队列与崩溃一致性测试。
+- **多窗口合成与会话边界**：`compositor_multi.c`（`1024×600`）验证了多应用并发（左槽自动 RQHost `autonix-counter` + 右槽持久化 `notes_pad`）、焦点切换与独立关窗回收；仍属来宾软件 `fb0` 合成，未覆盖完整桌面 Shell/Launcher 图标、DRM/KMS 物理直显、硬件 GPU 加速、动态窗口拖拽缩放、高分屏或实机板级驱动。
+- **冻结 `auto-ui-tool` 100 ms `recv_wait` 与单核 TCG 时钟边界**：诊断 `diag-p161-tcg-ctrl4` 与 `diag-tcg-x925-*` 实证冻结 PLAN-160 `auto-ui-tool`（`rqhost.rs:454`）的硬编码 100 ms 墙钟超时在单核 QEMU TCG（指令速率慢约 20×）下会与默认真实墙钟 `CNTVCT_EL0` 冲突。`run.py` 仅对 TCG 模式启用官方指令耦合虚拟时钟 `-icount shift=auto,sleep=on`（3/3 稳定通过）；KVM 正式路径始终使用真实硬件时钟且 `check.py` 显式禁止 KVM 参数包含 `-icount`。若后续更新 `auto-ui-tool`，建议适度放宽或可配置 `serve_adopt_once` 探针读超时以惠及纯仿真环境。
+
 <a id="zcore-arm64-160"></a>
 
 ## Spark 上的 zCore ARM64 Counter RQ 窗与 K-05 闭环边界（open）
