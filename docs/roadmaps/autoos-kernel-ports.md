@@ -80,5 +80,5 @@ A、B 已共同交付。C 先在 Aunix 取得直接装载和进程通信的预�
 
 **其他验证线与轨道 1 深化序列。** 核心五阶段（A～E）闭环后，轨道 1 按以下顺序推进：
 1. **zCore ARM64 WFI 空闲唤醒与 GICv3 适配**（[PLAN-161 r1](../plans/archive/161-spark-zcore-arm64-wfi-wakeup.md) [终审通过](../reviews/plan-161.md#review-01)，已归档 · [报告](../reports/plan-161.md)）：已撤除 `0007` 轮询权宜、恢复真实 `WFI`、交付 GICv3 自动探测驱动、复跑 28 冷启全量回归（KVM 空闲 CPU 占空比 **1.96%–4.90%**，18/18 RQ KVM 例 `1.008～4.854 s`）并正式关闭 [WFI 债务](../plans/DEBTS.md#zcore-arm64-153)。
-2. **zCore ARM64 可写块盘与多应用桌面会话**（下一计划，候选 `PLAN-162`）：从单窗只读 SFS 推进到可写持久化盘与多应用桌面会话（对标 K-03）。
+2. **zCore ARM64 可写块盘与多应用桌面会话**（[PLAN-162 r1](../plans/162-spark-zcore-arm64-writable-session.md) 已立项实施中）：从单窗只读 SFS 推进到可写持久化盘（`/data` + `VIRTIO_BLK_T_FLUSH`）与多应用并发桌面会话（对标 K-03）。
 3. **StarryOS ARM64 复验**（后续，候选 `PLAN-163`）：复用 K-05 冻结 ARM64 载荷，在 Spark ARM64 上重放 K-01 并视结果推进会话与 K-04。选板后按板型验证启动、显示、触摸、存储、网络、睡眠与唤醒；虚拟机结果不覆盖实机驱动和功耗。
