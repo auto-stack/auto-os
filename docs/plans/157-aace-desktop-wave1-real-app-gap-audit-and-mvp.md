@@ -1,7 +1,7 @@
 ---
 roadmap_id: AACE-D1
 plan_id: PLAN-157
-status: drafting
+status: executing
 feature_name: aace-desktop-wave1-real-app-gap-audit-and-mvp
 author: [Antigravity]
 created_at: 2026-12-31
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/host-desktop, auto-ui/tools, auto-ui/runtime]
-current_step: 0
+current_step: 3
 total_steps: 7
 ---
 
@@ -162,11 +162,11 @@ total_steps: 7
 
 ## 8. 任务清单
 
-- [ ] **T-01（真实样本缺口审计工具与首轮台账）**：在 `auto-os` 专树新增 `scripts/aace_desktop_gap_audit.py`，挂载只读 `auto-lang@v0.6-M8.5` AACE SDK 扫描 L0–L2 真实源码（`002-counter`、`auto-calc`、`auto-clock`、`auto-os-config`、`shell.at`/`desktop.at`），生成 `gap-audit.json` 与 `gap-audit.md` 并完成坏 SDK 负例验证。
-- [ ] **T-02（`auto-os` 正交双轨 CLI 与 `ace-candidate.json` AACE 验签）**：改造 `host/desktop/src/{ace_host.rs, main.rs}`，实现 `--ace-impl=rust|auto`（`AUTO_OS_ACE_IMPL`）、可选 `aace` 段写入与强校验、env 透传及全套正反例单测（覆盖 NC-01～NC-03）。
-- [ ] **T-03（`auto-ui` 双轨派发、独立缓存命名空间与执行见证）**：在伴随 `auto-ui` 专树改造 `crates/auto-ui-tools/src/run_vm.rs`、`auto_ui_tool.rs` 及 trace 结构，支持 `AUTO_UI_IMPL=rust|auto`、独立 AACE 缓存根、fail-closed 拒绝码与 `race_invocations` 见证单测（覆盖 NC-04～NC-05）。
-- [ ] **T-04（L0 `002-counter` AAV 真窗端到端闭环）**：在 `auto-ui` 与 `auto-os` 专树打通 `AUTO_UI_IMPL=auto` + `AUTO_UI_ENGINE=ace` 经 AACE SDK 编译/执行 `002-counter` 并投影到 `ui-desktop --shared-windows`（`ui980`），在 Spark Linux ARM64 实机采集交互前后截图与 `race_invocations == 0` 见证。
-- [ ] **T-05（L0 `002-counter` AA2R 真窗端到端闭环）**：打通 `AUTO_UI_IMPL=auto` + `AUTO_UI_ENGINE=a2r` 在 Spark Linux ARM64 上经 AACE AA2R 产出并编译 `002-counter` 客体挂接至 `ui-desktop --shared-windows`，完成实机交互取证与与 AAV/RACE 行为对齐。
+- [x] **T-01（真实样本缺口审计工具与首轮台账）**：在 `auto-os` 专树（`plan-157-dev@50a9ac1`）新增 `scripts/aace_desktop_gap_audit.py`，挂载只读 `m8.aace-sdk/1`（`0.6.0-m8.1`, `d44380cd6153ec87...`）完成 `--self-test`（`0.108s` PASS）与 L0–L2 共 10 个真实样本零回落扫描（`42.501s`），产出 `plan-artifacts/plan-157/gap-audit.{json,md}`（`race_invocations=0`）。
+- [x] **T-02（`auto-os` 正交双轨 CLI 与 `ace-candidate.json` AACE 验签）**：在 `plan-157-dev@e14d9c9` 改造 `host/desktop/src/{ace_host.rs, main.rs}`，实现 `--ace-impl=rust|auto`（`AUTO_OS_ACE_IMPL`）、可选 `aace` 段写入与 `validate_sdk_manifest`+BLAKE3 双重强校验、`AUTO_UI_IMPL`/`AUTO_AACE_SDK_ROOT` 透传；`ace_host` 16/16 PASS（`0.05s`），4 个新增 `p157_*` 用例 `0.34s`–`0.39s`。
+- [x] **T-03（`auto-ui` 双轨派发、独立缓存命名空间与执行见证）**：在伴随专树 `os-157-dev@fce65358` 改造 `crates/auto-ui-tools/src/run_vm.rs`，支持 `AUTO_UI_IMPL=rust|auto`、独立缓存 `cache/aace/<target>/<sdk_digest[..16]>/<engine>`、fail-closed 拒绝码与 `ace_entry_trace`（`ace_impl`/`sdk_digest`/`cache_namespace`/`race_invocations=0`）；4 个新增 `plan157_*` 用例 4/4 PASS（`0.00s`–`0.01s`），`run_vm` 22/23 PASS（1 项既有无关基线失败 `ace_entry_without_ace_lane_is_named_refusal`）。
+- [ ] **T-04（L0 `002-counter` AAV 真窗端到端闭环）**：**阻塞于上游 `auto-lang@v0.6-M8.5` 冻结 SDK 能力缺口**（见 §9 阻塞详情：`aace.frontend/fstring-and-ui-syntax` + `aace.ui/package-module-resolution` + `aace.aav/widget-host-abi-missing`）。
+- [ ] **T-05（L0 `002-counter` AA2R 真窗端到端闭环）**：**阻塞于上游 `auto-lang@v0.6-M8.5` 冻结 SDK 能力缺口**（同 T-04，外加 `aace.aa2r/widget-global-intrinsics-unsupported`：`AA2R_HIR/1` 尚未下沉 `module.global.get/set` 与 `ui980` 宿主 ABI）。
 - [ ] **T-06（受影响回归全量复验与 Wave 2 交接整理）**：重跑 `ace_host`、`run_vm`、`ace_node_desktop`、`shell-pack` 及 RACE 默认真窗对照，整理 `SD-157-01/02` 规范草案与 Wave 2 按仓任务拆分输入。
 - [ ] **T-07（独立复审与合入归档）**：执行 `auto-plan:review` 独立复验全部 AC 与负面控制，审过后再执行 `auto-plan:merge` 合入 `auto-os/main` 与 `auto-ui/master`、写报告并归档 `PLAN-157`。
 
@@ -177,6 +177,28 @@ total_steps: 7
 | 日期 | 阶段 | 计划版本 | 结论 | 下一步 | 说明 |
 |---|---|---|---|---|---|
 | 2026-12-31 | `new` | `PLAN-157 r1` | `pass` | `work`（待用户确认启动） | 基于 `auto-os@0f39586`、`auto-ui@d69dae11`、`auto-lang@8fa5460e5f`（只读 `v0.6-M8.5`）及 Design 17 r1 完成 Wave 1 可执行计划立项；`.next-id` 已推进至 `158`。 |
+| 2026-12-31 | `work`（阶段 1：`T-01`–`T-03`） | `PLAN-157 r1` | `blocked`（`T-04`/`T-05` 阻塞于冻结 SDK 上游缺口；`T-01`–`T-03` 已全部绿灯提交） | 拆立上游 `auto-lang` 修补计划，或先对 `T-01`–`T-03` 分阶段复审合入 | 专树 `~/autostack/.wt/os-157/auto-os`（`plan-157-dev`：`50a9ac1`、`e14d9c9`）与 `~/autostack/.wt/os-157/auto-ui`（`os-157-dev`：`fce65358`）；只读依赖 `auto-lang@8fa5460e5f`、冻结 SDK `plan-artifacts/plan-1526/sdk-v1`（`d44380cd6153ec87...`）。`T-01` 实证实测冻结 SDK 存在 6 类根因阻塞（其中 `002-counter` 直接受阻于：① `aac` 生成解析器拒收反引号 f-string `` `Counter: ${.count}` ``；② `use themes.themes` 包模块解析未接入；③ `widget` HIR 的 `module.global.get/set` + `ui980` 宿主 ABI 尚未接入 `bin/aav` 与 `bin/aa2r`）。按 §10 原则保持 `executing` 并诚实上报阻塞，零绕过、零回落 RACE。 |
+
+### 本阶段实测记录（2026-12-31，debug/test profile）
+
+| Test module / actual scope | Result and executed/excluded counts | Preparation/build | Discovery | Tests | Cleanup | Total wall time |
+|---|---|---|---|---|---|---|
+| `scripts/aace_desktop_gap_audit.py --self-test` | 3/3 PASS（missing-sdk、1B-tamper、pure-fn） | 0.00s（复用冻结 SDK） | N/A | 0.108s | included | 0.108s |
+| `scripts/aace_desktop_gap_audit.py`（10 真实样本 L0–L2） | 10/10 audited，0 崩溃，`race_invocations=0` | 0.00s | N/A | 42.501s | included | 42.501s |
+| `os-desktop` (`--bin ui-desktop -- ace_host`) | 16/16 PASS（104 filtered out） | 84.16s 冷编 + 12.54s 增量 | included | 0.05s | included | 0.43s（套跑） |
+| `auto-ui-tools` (`--lib -- run_vm`) | 22/23 PASS（1 既有基线失败 `ace_entry_without_ace_lane_is_named_refusal`；4/4 新增 `plan157_*` PASS） | 109.88s 冷编 + ~20s 增量 | included | 0.16s | included | 0.59s（套跑） |
+
+| New case ID | What behavior and oracle it tests | Profile | Actual elapsed seconds | Result / <=10s gate |
+|---|---|---|---|---|
+| `aace_desktop_gap_audit.py --self-test` | 缺 SDK 拒收、1B 篡改 `bin/aav` 拒收、纯 Auto 正例 `check+aav(i32:42)+aa2r` | python3 / frozen SDK | 0.108s | PASS (<=10s) |
+| `ace_host::tests::p157_resolve_impl_precedence_and_refuses_invalid` | CLI > env > default `rust` 优先级及 NC-01 非法实现名拒收 | cargo test (debug) | 0.34s (test 0.00s) | PASS (<=10s) |
+| `ace_host::tests::p157_flag_value_supports_equals_and_optional_path` | `--ace-impl=auto`、`--aace-sdk-root=...` 与可选位置值解析 | cargo test (debug) | 0.39s (test 0.00s) | PASS (<=10s) |
+| `ace_host::tests::p157_auto_impl_requires_aace_section_while_rust_ignores_it` | NC-02 缺 `aace` 段在 `auto` 轨拒收、`rust` 默认零回归忽略 | cargo test (debug) | 0.34s (test 0.00s) | PASS (<=10s) |
+| `ace_host::tests::p157_stamp_with_aace_sdk_verifies_and_rejects_1b_tamper` | `stamp_candidate_with_aace` 写段、加载透传、NC-03 1B 篡改 `bin/aav` 拒收且 `rust` 仍绿 | cargo test (debug) | 0.38s (test 0.02s) | PASS (<=10s) |
+| `run_vm::...::plan157_resolve_desktop_ace_impl_and_cache_disjointness` | `AUTO_UI_IMPL` 解析与 NC-05 AACE/RACE 缓存严格不重叠 | cargo test (debug) | 0.00s | PASS (<=10s) |
+| `run_vm::...::plan157_auto_impl_fails_closed_without_sdk_and_records_zero_race_trace` | 缺 `AUTO_AACE_SDK_ROOT` 拒收且 trace 记录 `ace_impl="auto", race_invocations=0` | cargo test (debug) | 0.01s | PASS (<=10s) |
+| `run_vm::...::plan157_invalid_impl_env_fails_closed_with_zero_race_trace` | 非法 `AUTO_UI_IMPL` 拒收且 `race_invocations=0` | cargo test (debug) | 0.00s | PASS (<=10s) |
+| `run_vm::...::plan157_auto_impl_ac_lane_refuses_with_isolated_cache_and_zero_race` | NC-04 `auto`×`ac` 返回 `aace.desktop/unsupported`、隔离缓存且 `race_invocations=0` | cargo test (debug) | 0.01s | PASS (<=10s) |
 
 ---
 
