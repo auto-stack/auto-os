@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-156
-status: executing
+status: execution_done
 feature_name: spark-zcore-arm64-linux-abi
 author: [Codex]
 plan_revision: 1
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 8
+current_step: 9
 total_steps: 9
 ---
 
@@ -241,10 +241,11 @@ python3 -B "$D/controls.py" --manifest "$M" --run "$P/full01" --foreign "$P/revi
   - 2026-12-30 · [T-08 实测](../reports/plan-156.md)。rm01 的 rights、map、lock、joint 及 check-m01c 全部通过。
   - 2026-12-30 · 返工。obs01-lifetime 实测两个对象泄漏，0014 修复后相同退出路径的强引用归零。dev01-full 同时核了回收、锁与联合 EOF。
   - 2026-12-30 · `e194623` / `2935606` [正式复验](../reports/plan-156.md#repair01)。五轮完整引导均通过 lifetime、回收及联合场景，6 项退出引用变异被拒。
-- [ ] T-09 冻结并验收。依赖 T-08。完成 `D/controls.py`、检查器与离线单测。从干净副本重放完整补丁，按 §6.2 新目录串行跑全套。提交 `D/README.md`、补丁与首错索引、`docs/reports/plan-156.md` 及设计、路线和债务的实测更新。V-01～V-14、AC-01～AC-07 均满足后方可转 execution_done，交独立复审。
+- [x] T-09 冻结并验收。依赖 T-08。完成 `D/controls.py`、检查器与离线单测。从干净副本重放完整补丁，按 §6.2 新目录串行跑全套。提交 `D/README.md`、补丁与首错索引、`docs/reports/plan-156.md` 及设计、路线和债务的实测更新。V-01～V-14、AC-01～AC-07 均满足后方可转 execution_done，交独立复审。
   - 2026-12-30 · fff676c，[T-09 实测](../reports/plan-156.md#full01)。c01 干净重放通过，full01、check-full01、controls01 通过。
   - 2026-12-30 · 返工。F-03 补充原始调用、挑战、单调时间与服务收尾检查，dev02-stderr 核了静态轮挑战。
   - 2026-12-30 · `e194623` / `2935606` [正式复验](../reports/plan-156.md#repair01)。验证 13 项误收、原负控和静态挑战，完成 c02、full、check、controls02 及 summary。
+  - 2026-12-31 · `b887472` [F-05 有界返工](../reports/plan-156.md#repair02)。仅修复 `verify156.service()` 剥离行首完整 VT/OSC 3008 控制序列并增补永久单测（14/14），`P/review156-02/full/linux`、`P/repair01/full` 复算与 4+80 项反例全通过。
 
 T-04～T-08 每次先复现最小失败，只提交必要差异。每份补丁记录所依赖的前序、来源、可重放命令、撤回后现象及相邻正例。已有行为若已通过则只补证据。诊断入口示例为 `python3 -B "$D/run.py" --suite diagnose --mode tcg --case load --manifest "$M" --out "$P/diag01"`，按用例更换模式、编号与输出目录。分项不能替代 T-09。
 
@@ -257,6 +258,7 @@ T-04～T-08 每次先复现最小失败，只提交必要差异。每份补丁�
 | 2026-12-30 | review | PLAN-156 | 1 | needs_fix | executing，回 work 处理 [F-01～F-04](../reviews/plan-156.md)，不进入 merge |
 | 2026-12-30 | work | PLAN-156 | 1 | pass | 返工 execution_done，交独立复审，未合入、归档或推送 |
 | 2026-12-31 | review | PLAN-156 | 1 | needs_fix | executing，回 work 仅修复 T-09 的 [F-05](../reviews/plan-156.md#review-02)，不进入 merge |
+| 2026-12-31 | work | PLAN-156 | 1 | pass | 二轮返工 execution_done（F-05 修复提交 `b887472`），交独立第三轮终审 |
 
 表中 new 行只记录立项。用户指定 K-05 C 范围，源基线为 `auto-os@5bdeb87c9869704cfcd734ece903ac3ca20ef189` 的设计 06 §1.2、路线 K-05 与 PLAN-153 归档交付，取号提交 `1da30f0`。立项稿以包含本文件第 0～10 节、设计 06 r9 与路线 C 的同次 Git 提交为准。实际 work 入口记录该提交及与最新 main 的差异。技能来源 `~/.agents/skills/`，`auto-plan-new/SKILL.md`、其 `references/verification-contract.md`、`auto-plan-design/SKILL.md` 的 SHA-256 前缀分别为 `55c8253975c1`、`73ea4ef36cd8`、`4270e3824115`。立项检查已核对文档结构、任务与验收编号、相对链接和锚点、示例命令的 shell 语法及 §3 所列制品身份。未进行执行验收或独立复审。
 
@@ -298,7 +300,9 @@ T-04～T-08 每次先复现最小失败，只提交必要差异。每份补丁�
 
 | 剩余不变量 | 此前检查漏检原因 | 受影响路径/状态 | 断言与测试调整 | 当前状态 |
 |---|---|---|---|---|
-| Aunix `os153-native.service` 停服判定须对 systemd 并发停服时序稳定，不误拒合法终端复位/OSC 3008 前缀，也不放过 `Failed!` 或任意文本 | F-03 新增 `verify156.service()` 时仅剥离 SGR 颜色码 `\x1b\[[0-9;]*m`；此前四次 Aunix 冷启中 systemd 的 VT/OSC 3008 复位前缀恰好落在其他并行停服单元行，且单测未覆盖带真实控制前缀的 `Stopped` 行 | `experiments/zcore/arm64/abi/verify156.py::service` 与 Aunix 串口校验；`check.py::linux_serial` 已有同源行首 VT 处理 | 仅剥离行首完整 VT/OSC（CSI、OSC 104、OSC 3008、ESC 7/8）与行内 SGR 颜色码；在 `test_zcore_arm64_abi.py` 增加正反永久单测并复算 `review156-02/full/linux` | 进入有界返工 2 |
+| Aunix `os153-native.service` 停服判定须对 systemd 并发停服时序稳定，不误拒合法终端复位/OSC 3008 前缀，也不放过 `Failed!` 或任意文本 | F-03 新增 `verify156.service()` 时仅剥离 SGR 颜色码 `\x1b\[[0-9;]*m`；此前四次 Aunix 冷启中 systemd 的 VT/OSC 3008 复位前缀恰好落在其他并行停服单元行，且单测未覆盖带真实控制前缀的 `Stopped` 行 | `experiments/zcore/arm64/abi/verify156.py::service` 与 Aunix 串口校验；`check.py::linux_serial` 已有同源行首 VT 处理 | 仅剥离行首完整 VT/OSC（CSI、OSC 104、OSC 3008、ESC 7/8）与行内 SGR 颜色码；在 `test_zcore_arm64_abi.py` 增加正反永久单测并复算 `review156-02/full/linux` | 已修复（`b887472`） |
+
+2026-12-31 · stage: work · PLAN-156 r1（二轮返工）· outcome: pass · [F-05 修复记录](../reports/plan-156.md#repair02)。代码提交 `b887472a35e025dc42c19f654f6834409e83f6f7`，冻结制品 `P/repair01/c02/manifest.json` 与 0001～0014 补丁未变。证据根 `P/repair02`：`unit153` 51/51（0.079 秒）、`unit156` 14/14（0.110 秒，新增 `test_aunix_service_vt_prefix` 0.000400 秒）、`replay-f05-aunix`（0.072 秒，此前失败原件通过）、`check-repair01` 10/10（1.770 秒）、`controls-repair01` 4+80/84（4.357 秒）。交独立新上下文执行第三轮终审。
 
 ## 10. 待澄清事项
 

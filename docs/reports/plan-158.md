@@ -566,3 +566,23 @@ timeout 9.94s python3 -B "$D/controls.py" --manifest "$M" --run "$B/full" \
 下一步由独立复审者在本实施树最终提交上复核两份增量及既有补丁、退出对象和跨批拒绝证据，另用新目录等空闲后重跑。保留 [OS153-INVENTORY-PATH](../plans/DEBTS.md#os153-inventory-path)、[受测 ABI 范围](../plans/DEBTS.md#zcore-arm64-156)和 [WFI](../plans/DEBTS.md#zcore-arm64-153) 的待办。没有验证 SMP、任意 madvise、完整权限、通用文件写回、Counter 或 RQ 窗口。无规范增量。
 
 截至本次核对，远端跟踪引用 `origin/main@c852d9b` 已归档另一份 ACS-15 同号计划，且占用 `docs/reports/plan-156.md`。合入前须协调编号和报告路径，再核主线组合、子模块和落地主检出。保持本次 r1 及证据身份，未合入、归档或推送。
+
+<a id="repair02"></a>
+
+## r1 二轮有界返工 · F-05
+
+**2026-12-31 · work 通过，交独立第三轮终审。** 自[二审退回提交](../reviews/plan-156.md#review-02) `d2eba7eb7a10dbf50b20cdd3080051e9f9373db9` 出发，仅修复 T-09 的 F-05（代码提交 `b887472a35e025dc42c19f654f6834409e83f6f7`），内核补丁（0001～0014）、载荷与冻结清单 `P/repair01/c02/manifest.json` 完全未变。证据根 `P/repair02`。
+
+| 发现 | 违反不变量 | 适用路径 | 修复与永久单测 | 当前结果 |
+|---|---|---|---|---|
+| F-05 | Aunix 停服记录校验须接受 systemd 合法行首 VT/OSC 3008 复位控制，仍拒绝 `Failed!`、非控制文本或乱序 | `verify156.py::service` 与 Aunix 串口校验 | 仅剥离行首完整 VT/OSC（CSI、OSC 104、OSC 3008、ESC 7/8）与行内 SGR；`test_zcore_arm64_abi.py` 新增 `AbiOracle.test_aunix_service_vt_prefix`（`0.000400 s`） | 通过，复算 `P/review156-02/full/linux` 通过 |
+
+| `P/repair02/logs` 标识 | 覆盖范围 | 退出码 | 墙钟秒 | 结论 |
+|---|---|---:|---:|---|
+| `unit153` | `tests/test_zcore_arm64.py`（51/51） | 0 | 0.079279 | 通过（≤10s） |
+| `unit156` | `tests/test_zcore_arm64_abi.py`（14/14，含新增 F-05 单测 `0.000400s`） | 0 | 0.110260 | 通过（≤10s） |
+| `replay-f05-aunix` | 复算此前触发 F-05 的 `P/review156-02/full/linux`（17/17 场景、PID 838564） | 0 | 0.071611 | 通过（≤10s） |
+| `check-repair01` | 复算冻结批次 `P/repair01/full`（10/10） | 0 | 1.770308 | 通过（≤10s） |
+| `controls-repair01` | 复算 `P/repair01/full`（`--foreign P/full01`）4 输入 + 80 证据变异（含 `service` 负控） | 0 | 4.357273 | 通过（≤10s） |
+
+下一步由独立新上下文执行第三轮终审，并在全新目录完成连续十轮整机冷启动矩阵与跨批离线反例。
