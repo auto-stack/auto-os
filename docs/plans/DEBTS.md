@@ -2,12 +2,12 @@
 
 <a id="os153-inventory-path"></a>
 
-## OS153-INVENTORY-PATH · 归档后的 ARM64 证据复算（已落地主检出，待清理后复算关闭）
+## OS153-INVENTORY-PATH · 归档后的 ARM64 证据复算（closed，2026-12-31）
 
 - 2026-12-30，[PLAN-158（原立项编号 PLAN-156）](archive/158-spark-zcore-arm64-linux-abi.md)立项盘点。以 `~/autostack/plan-artifacts/plan-153/auto-os` 为根，检查 `inventory/manifest.json` 的 `inputs`。39 项中仅 `~/autostack/.wt/os-153/auto-os/experiments/zcore/arm64/tools.sha512` 随实施树清理而缺失。[旧检查器 inputs](../../experiments/zcore/arm64/check.py) 按原绝对路径逐项读取，会在此处中断。当前主检出同相对路径文件的 SHA-256 与原记录均为 `19544a7dcf7d36f4d645a96e5fa21d82a198772d0cd0f1ca645565102f27f639`。此处核对了清单与文件，未重跑历史批次。
 - K-05 维护者在 PLAN-156 T-01 提供可复现的只读复算入口，记录唯一旧路径、固定版本的仓内相对路径及摘要。拒绝替换内容、其他缺项或任意路径回退。原清单、归档证据和已清理工作树保持原状。能从现有主检出完整复算四批历史记录并验证上述拒绝路径，更新复跑说明后方可关闭。此项与 WFI 唤醒分开跟踪。
 - [T-01 复算](../reports/plan-158.md)已按原摘要验证四批 40 轮，并拒绝错误摘要、字节替换和任意同名缺项。见[新入口](../../experiments/zcore/arm64/abi/replay153.py)。
-- 首轮复审 F-04 指出旧索引存在时会跟随同摘要链接。T-01 返工后同时核原址、回退路径和路径组件。仅保留固定包内 musl-gcc 别名，9 项路径单测与四批历史原件已通过[独立终审](../reviews/plan-158.md#review-03)并落地主检出。待实施树清理后在主检出完成复算即可关闭。
+- 2026-12-31 关闭：F-04 返工后同时核原址、回退路径与路径组件，仅允许固定包内 `musl-gcc` 别名；经[独立终审](../reviews/plan-158.md#review-03)落地并移除 `.wt/os-156` 后，已于主检出 `~/autostack/spark-k05/auto-os` 复跑 14/14 ABI 单测（含 9 项路径拒绝对照，`0.125 s`）与四批 PLAN-153 历史原件 40/40（`native02` `8.797 s`、`review153-01` `7.344 s`、`review153-02` `7.233 s`、`delivery153` `7.294 s`），满足全部关闭条件。
 
 <a id="zcore-arm64-156"></a>
 
