@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-162
-status: executing
+status: execution_done
 feature_name: spark-zcore-arm64-writable-session
 author: [Antigravity]
 plan_revision: 1
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/kernel-ports]
-current_step: 0
+current_step: 7
 total_steps: 9
 ---
 
@@ -120,13 +120,13 @@ zCore@8de51f4 + 0001..0030（历史零改动） + 0031-arm64-writable-data-sfs.p
 
 ## 8. 执行步骤
 
-- [ ] T-01 创建隔离工作树 `.wt/os-162/auto-os`（`plan-162-dev`）与私有产物根 `P162`，准备干净 `zCore` 克隆并应用 30 份基线补丁。
-- [ ] T-02 实现并导出 `0031-arm64-writable-data-sfs.patch`（`VIRTIO_BLK_T_FLUSH`、读写刷计数、`RwBlkDevice`、`/data` 自动挂载与 `sys_sync` 同步），实测跨冷重启落盘与只读根盘保护。
-- [ ] T-03 实现多窗口合成器 `compositor_multi.c`、持久化图形应用 `notes_pad.c` 及多阶段会话驱动 `session162.c`，在 Aunix KVM 与 zCore KVM/TCG 验证双窗并发与跨重启读回。
-- [ ] T-04 实现 `experiments/zcore/arm64/session/{profile162.py, kernel.py, prepare.py, run.py}`，跑通显式构建与全量套件（Aunix + TCG + 2 轮 KVM 双冷启 + WFI/静态回归）。
-- [ ] T-05 实现离线核验器 `check.py`、≥ 12 项隔离变异反例 `controls.py` 与离线单测 `tests/test_zcore_arm64_session.py`（每条 ≤ `10.000 s`）。
-- [ ] T-06 干净重放全部补丁构建冻结制品，记录宿主机门控快照并执行正式全量验收批次、离线复算、反例与单测。
-- [ ] T-07 编写 `experiments/zcore/arm64/session/README.md`、`patches/README.md` 与 `docs/reports/plan-162.md`，提交至 `plan-162-dev` 转 `execution_done`。
+- [x] T-01 创建隔离工作树 `.wt/os-162/auto-os`（`plan-162-dev`）与私有产物根 `P162`，准备干净 `zCore` 克隆并应用 30 份基线补丁。
+- [x] T-02 实现并导出 `0031-arm64-writable-data-sfs.patch`（`VIRTIO_BLK_T_FLUSH`、读写刷计数、`RwBlkDevice`、`/data` 自动挂载与 `sys_sync` 同步），实测跨冷重启落盘与只读根盘保护。
+- [x] T-03 实现多窗口合成器 `compositor_multi.c`、持久化图形应用 `notes_pad.c` 及多阶段会话驱动 `session162.c`，在 Aunix KVM 与 zCore KVM/TCG 验证双窗并发与跨重启读回。
+- [x] T-04 实现 `experiments/zcore/arm64/session/{profile162.py, kernel.py, prepare.py, run.py}`，跑通显式构建与全量套件（Aunix + TCG + 2 轮 KVM 双冷启 + WFI/静态回归）。
+- [x] T-05 实现离线核验器 `check.py`、≥ 12 项隔离变异反例 `controls.py` 与离线单测 `tests/test_zcore_arm64_session.py`（每条 ≤ `10.000 s`）。
+- [x] T-06 干净重放全部补丁构建冻结制品，记录宿主机门控快照并执行正式全量验收批次、离线复算、反例与单测。
+- [x] T-07 编写 `experiments/zcore/arm64/session/README.md`、`patches/README.md` 与 `docs/reports/plan-162.md`，提交至 `plan-162-dev` 转 `execution_done`。
 - [ ] T-08 派发独立只读复审子代理审计冻结提交并在新目录独立复跑正式套件与反例。
 - [ ] T-09 终审 PASS 后合入 `main`、记录复审、更新设计 06 / 路线图 / `DEBTS.md`、归档清理 `.wt/os-162`、主检出复算并推送 `origin/main`。
 
