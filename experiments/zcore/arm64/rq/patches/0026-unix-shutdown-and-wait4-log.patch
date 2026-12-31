@@ -1,0 +1,73 @@
+diff --git a/linux-object/src/net/unix.rs b/linux-object/src/net/unix.rs
+index 689f88d..5577f30 100644
+--- a/linux-object/src/net/unix.rs
++++ b/linux-object/src/net/unix.rs
+@@ -95,6 +95,7 @@ impl Drop for State {
+                     info!("OS156_DISCARD object={}", file.id());
+                 }
+             }
++            discarded.readers.wake();
+             readers.wake();
+         }
+     }
+@@ -241,6 +242,30 @@ impl UnixStream {
+         Ok(self.link()?.peer)
+     }
+ 
++    pub fn shutdown(&self, how: usize) -> LxResult {
++        if how > 2 {
++            return Err(LxError::EINVAL);
++        }
++        let link = self.link()?;
++        let mut lanes = link.lanes.lock();
++        let mut rx_waiters = Waiters::default();
++        let mut tx_waiters = Waiters::default();
++        if how == 0 || how == 2 {
++            let rx = &mut lanes[link.side];
++            rx.eof = true;
++            rx_waiters = mem::take(&mut rx.readers);
++        }
++        if how == 1 || how == 2 {
++            let tx = &mut lanes[1 - link.side];
++            tx.eof = true;
++            tx_waiters = mem::take(&mut tx.readers);
++        }
++        drop(lanes);
++        rx_waiters.wake();
++        tx_waiters.wake();
++        Ok(())
++    }
++
+     pub fn send(&self, data: &[u8], files: Vec<Arc<File>>) -> SysResult {
+         let link = self.link()?;
+         let mut lanes = link.lanes.lock();
+diff --git a/linux-syscall/src/net.rs b/linux-syscall/src/net.rs
+index f08c9a4..f29ce55 100644
+--- a/linux-syscall/src/net.rs
++++ b/linux-syscall/src/net.rs
+@@ -373,8 +373,11 @@ impl Syscall<'_> {
+     /// shutdown a socket
+     pub fn sys_shutdown(&mut self, sockfd: usize, howto: usize) -> SysResult {
+         info!("sys_shutdown: sockfd:{}, howto:{}", sockfd, howto);
+-        // todo: how to use 'howto'
+         let file_like = self.linux_process().get_file_like(sockfd.into())?;
++        if let Some(sock) = file_like.downcast_ref::<UnixStream>() {
++            sock.shutdown(howto)?;
++            return Ok(0);
++        }
+         file_like.clone().as_socket()?.shutdown()
+     }
+ 
+diff --git a/linux-syscall/src/task.rs b/linux-syscall/src/task.rs
+index 3c899ce..326e00f 100644
+--- a/linux-syscall/src/task.rs
++++ b/linux-syscall/src/task.rs
+@@ -245,7 +245,7 @@ impl Syscall<'_> {
+         };
+         let flags = WaitFlags::from_bits_truncate(options);
+         let nohang = flags.contains(WaitFlags::NOHANG);
+-        warn!(
++        info!(
+             "wait4: target={:?}, wstatus={:?}, options={:?}",
+             target, wstatus, flags,
+         );

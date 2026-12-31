@@ -9,6 +9,16 @@
 - [T-01 复算](../reports/plan-158.md)已按原摘要验证四批 40 轮，并拒绝错误摘要、字节替换和任意同名缺项。见[新入口](../../experiments/zcore/arm64/abi/replay153.py)。
 - 2026-12-31 关闭：F-04 返工后同时核原址、回退路径与路径组件，仅允许固定包内 `musl-gcc` 别名；经[独立终审](../reviews/plan-158.md#review-03)落地并移除 `.wt/os-156` 后，已于主检出 `~/autostack/spark-k05/auto-os` 复跑 14/14 ABI 单测（含 9 项路径拒绝对照，`0.125 s`）与四批 PLAN-153 历史原件 40/40（`native02` `8.797 s`、`review153-01` `7.344 s`、`review153-02` `7.233 s`、`delivery153` `7.294 s`），满足全部关闭条件。
 
+<a id="zcore-arm64-160"></a>
+
+## Spark 上的 zCore ARM64 Counter RQ 窗与 K-05 闭环边界（open）
+
+[PLAN-160](160-spark-zcore-arm64-counter-rq.md) · [执行报告](../reports/plan-160.md) · [复现命令](../../experiments/zcore/arm64/rq/README.md) · [补丁说明](../../experiments/zcore/arm64/rq/patches/README.md)
+
+- **单窗与输入/合成边界**：K-05 E 在单核 ARM64 zCore（28 份实验补丁 `0001`–`0028`）上以软件合成单窗 Wayland + `virtio-gpu-device` + `virtio-tablet-device`（`event0`）+ `virtio-keyboard-device`（`event1`）验证了独立窗、自动 RQHost 窗（监听 66～95 ms）、`adopt` 后代子进程回收与显式 `SIGTERM` 断连（`HostLost`）。未覆盖多窗口合成、DRM/KMS 物理直显、硬件 GPU 加速、SMP、高分屏缩放或实机板级驱动。
+- **块设备与页缓存边界**：补丁 `0028` 通过 64 KiB 连续 DMA 多扇区 split-virtqueue `VirtIoBlk` 与 256 MiB 上限 `RoPageCache`（16 页预读）将全部 20 次 KVM 冷启单测收敛至 `1.524～4.803 s`。该块路径仍仅用于只读 SFS，不包含写回缓存、文件系统可写持久化或超出 rayboot 1 GiB 线性映射上限的内存演进。
+- **信号与退出边界**：补丁 `0026`/`0027` 实现 `UnixStream::shutdown` 与进程退出时经 `Weak<UnixStream>` 唤醒阻塞的 `accept_until`/`recv_until` 线程（保持跨进程共享 fd 语义不被提前破坏）。自动 RQHost 模式下 `ui-desktop` 以 `Stdio::null()` 派生守护进程，验证通过 `compositor` `SO_PEERCRED` PID 与 `adopt` 后代回收交叉核实。既有 [WFI 唤醒问题](#zcore-arm64-153)、StarryOS ARM64 复验与实机选板均作为独立后续路线跟踪。
+
 <a id="zcore-arm64-159"></a>
 
 ## Spark 上的 zCore ARM64 Counter 独立窗兼容范围（open）

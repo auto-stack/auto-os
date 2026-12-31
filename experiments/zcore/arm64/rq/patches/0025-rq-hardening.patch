@@ -1,0 +1,71 @@
+diff --git a/linux-object/src/loader/gnu.rs b/linux-object/src/loader/gnu.rs
+index 1397960..29f228f 100644
+--- a/linux-object/src/loader/gnu.rs
++++ b/linux-object/src/loader/gnu.rs
+@@ -194,8 +194,10 @@ impl LinuxElfLoader {
+             }
+             align = align.max(a);
+             end = align_up(va.checked_add(mem).ok_or(LxError::ENOEXEC)?, PAGE_SIZE)?;
+-            has_headers |= offset == 0 && va == 0 && p.flags().is_read()
+-                && size >= h.ph_offset() as usize + h.ph_count() as usize * 56;
++            let ph_end = (h.ph_offset() as usize)
++                .checked_add((h.ph_count() as usize).checked_mul(56).ok_or(LxError::ENOEXEC)?)
++                .ok_or(LxError::ENOEXEC)?;
++            has_headers |= offset == 0 && va == 0 && p.flags().is_read() && size >= ph_end;
+             has_entry |= p.flags().is_execute()
+                 && (va..va + size).contains(&(h.entry_point() as usize));
+             segs.push(LoadSeg {
+diff --git a/linux-syscall/src/file/eventfd.rs b/linux-syscall/src/file/eventfd.rs
+index c1d90f8..f20862f 100644
+--- a/linux-syscall/src/file/eventfd.rs
++++ b/linux-syscall/src/file/eventfd.rs
+@@ -124,6 +124,9 @@ impl Syscall<'_> {
+     ) -> LxResult<usize> {
+         let node = file.inode();
+         loop {
++            if self.thread.state() == zircon_object::task::ThreadState::Dying {
++                return Err(LxError::EINTR);
++            }
+             let result = if write {
+                 node.write_at(0, bytes)
+             } else {
+diff --git a/linux-syscall/src/net.rs b/linux-syscall/src/net.rs
+index e409ef6..f08c9a4 100644
+--- a/linux-syscall/src/net.rs
++++ b/linux-syscall/src/net.rs
+@@ -281,7 +281,8 @@ impl Syscall<'_> {
+             if flags & !0x40 != 0 {
+                 return Err(LxError::ENOSYS);
+             }
+-            let mut data = vec![0u8; len];
++            let cap = len.min(1024 * 1024);
++            let mut data = vec![0u8; cap];
+             let (n, _) = sock.recv(&mut data, flags & 0x40 != 0).await?;
+             buf.write_array(&data[..n])?;
+             if !addrlen.is_null() {
+diff --git a/linux-syscall/src/net/unix.rs b/linux-syscall/src/net/unix.rs
+index 8f862e0..0280c08 100644
+--- a/linux-syscall/src/net/unix.rs
++++ b/linux-syscall/src/net/unix.rs
+@@ -90,7 +90,7 @@ impl Syscall<'_> {
+         if hdr.msg_namelen != 0 {
+             return Err(LxError::EISCONN);
+         }
+-        if hdr.msg_iovlen == 0 || hdr.msg_iovlen > 1024 {
++        if hdr.msg_iovlen == 0 || hdr.msg_iovlen > 1024 || hdr.msg_controllen > 4096 {
+             return Err(LxError::EINVAL);
+         }
+         let input = UserInPtr::<IoVecIn>::from(hdr.msg_iov.as_addr()).read_iovecs(hdr.msg_iovlen)?;
+diff --git a/zCore/src/fs.rs b/zCore/src/fs.rs
+index 5af895b..c012980 100644
+--- a/zCore/src/fs.rs
++++ b/zCore/src/fs.rs
+@@ -42,7 +42,7 @@ cfg_if! {
+                         }
+                         impl Device for RoPageCache {
+                             fn read_at(&self, offset: usize, buf: &mut [u8]) -> rcore_fs::dev::Result<usize> {
+-                                const MAX_PAGES: usize = 40960;
++                                const MAX_PAGES: usize = 65536;
+                                 let mut done = 0;
+                                 while done < buf.len() {
+                                     let pos = offset + done;

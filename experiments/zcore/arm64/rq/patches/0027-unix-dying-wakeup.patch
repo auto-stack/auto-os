@@ -1,0 +1,198 @@
+diff --git a/linux-object/src/net/unix.rs b/linux-object/src/net/unix.rs
+index 5577f30..feb164b 100644
+--- a/linux-object/src/net/unix.rs
++++ b/linux-object/src/net/unix.rs
+@@ -219,7 +219,14 @@ impl UnixStream {
+     }
+ 
+     pub async fn accept(&self) -> LxResult<Arc<UnixStream>> {
++        self.accept_until(|| false).await
++    }
++
++    pub async fn accept_until<F: Fn() -> bool>(&self, cancel: F) -> LxResult<Arc<UnixStream>> {
+         poll_fn(|cx| {
++            if cancel() {
++                return Poll::Ready(Err(LxError::EINTR));
++            }
+             let mut state = self.state.lock();
+             let nonblock = state.nonblock;
+             let listen = state.listener.as_mut().ok_or(LxError::EINVAL)?;
+@@ -266,6 +273,28 @@ impl UnixStream {
+         Ok(())
+     }
+ 
++    pub fn wake_waiters(&self) {
++        let (l_waiters, link) = {
++            let mut state = self.state.lock();
++            let lw = state.listener.as_mut().map(|l| mem::take(&mut l.waiters));
++            (lw, state.link.clone())
++        };
++        if let Some(lw) = l_waiters {
++            lw.wake();
++        }
++        if let Some(link) = link {
++            let (rx_w, tx_w) = {
++                let mut lanes = link.lanes.lock();
++                (
++                    mem::take(&mut lanes[link.side].readers),
++                    mem::take(&mut lanes[1 - link.side].readers),
++                )
++            };
++            rx_w.wake();
++            tx_w.wake();
++        }
++    }
++
+     pub fn send(&self, data: &[u8], files: Vec<Arc<File>>) -> SysResult {
+         let link = self.link()?;
+         let mut lanes = link.lanes.lock();
+@@ -289,12 +318,24 @@ impl UnixStream {
+     }
+ 
+     pub async fn recv(&self, data: &mut [u8], dontwait: bool) -> LxResult<(usize, Vec<Arc<File>>)> {
++        self.recv_until(data, dontwait, || false).await
++    }
++
++    pub async fn recv_until<F: Fn() -> bool>(
++        &self,
++        data: &mut [u8],
++        dontwait: bool,
++        cancel: F,
++    ) -> LxResult<(usize, Vec<Arc<File>>)> {
+         let link = self.link()?;
+         let nonblock = dontwait || self.state.lock().nonblock;
+         if data.is_empty() {
+             return Ok((0, Vec::new()));
+         }
+         poll_fn(|cx| {
++            if cancel() {
++                return Poll::Ready(Err(LxError::EINTR));
++            }
+             let mut lanes = link.lanes.lock();
+             let rx = &mut lanes[link.side];
+             if let Some(chunk) = rx.chunks.front_mut() {
+diff --git a/linux-object/src/process.rs b/linux-object/src/process.rs
+index bf0acc3..b3a2936 100644
+--- a/linux-object/src/process.rs
++++ b/linux-object/src/process.rs
+@@ -213,6 +213,8 @@ struct LinuxProcessInner {
+     released: bool,
+     /// Signal actions
+     signal_actions: SignalActions,
++    /// Weak refs to UnixStream fds dropped during release(), woken once threads enter Dying.
++    dying_unix: Vec<Weak<crate::net::UnixStream>>,
+     /// Program break for sys_brk
+     program_break: usize,
+ }
+@@ -485,16 +487,24 @@ impl LinuxProcess {
+         self.inner.lock().subreaper
+     }
+ 
+-    /// Wake all futex waiters belonging to this process (used after marking
++    /// Wake all futex and Unix-stream waiters belonging to this process (used after marking
+     /// sibling threads Dying on exit_group/fatal kill so Process::terminate runs).
+     pub fn wake_all_futexes(&self) {
+-        let futexes: Vec<Arc<Futex>> = {
++        let (futexes, unix): (Vec<Arc<Futex>>, Vec<Weak<crate::net::UnixStream>>) = {
+             let mut inner = self.inner.lock();
+-            take(&mut inner.futexes).into_iter().map(|(_, f)| f).collect()
++            (
++                take(&mut inner.futexes).into_iter().map(|(_, f)| f).collect(),
++                take(&mut inner.dying_unix),
++            )
+         };
+         for futex in futexes {
+             futex.wake(usize::MAX);
+         }
++        for weak in unix {
++            if let Some(sock) = weak.upgrade() {
++                sock.wake_waiters();
++            }
++        }
+     }
+ 
+     /// Drop this process's file references and hand off all unreaped children
+@@ -510,7 +520,16 @@ impl LinuxProcess {
+             }
+             inner.released = true;
+             inner.cloexec.clear();
+-            (take(&mut inner.files), take(&mut inner.children))
++            let files = take(&mut inner.files);
++            inner.dying_unix.extend(
++                files.values().filter_map(|f| {
++                    f.clone()
++                        .downcast_arc::<crate::net::UnixStream>()
++                        .ok()
++                        .map(|s| Arc::downgrade(&s))
++                }),
++            );
++            (files, take(&mut inner.children))
+         };
+         if !children.is_empty() {
+             let mut ancestor = self.parent();
+diff --git a/linux-syscall/src/file/file.rs b/linux-syscall/src/file/file.rs
+index a5ed18f..b30ef3b 100644
+--- a/linux-syscall/src/file/file.rs
++++ b/linux-syscall/src/file/file.rs
+@@ -23,7 +23,15 @@ impl Syscall<'_> {
+         let proc = self.linux_process();
+         let file_like = proc.get_file_like(fd)?;
+         let mut buf = vec![0u8; len];
+-        let len = file_like.read(&mut buf).await?;
++        let len = if let Some(sock) = file_like.downcast_ref::<linux_object::net::UnixStream>() {
++            sock.recv_until(&mut buf, false, || {
++                self.thread.state() == zircon_object::task::ThreadState::Dying
++            })
++            .await?
++            .0
++        } else {
++            file_like.read(&mut buf).await?
++        };
+         base.write_array(&buf[..len])?;
+         Ok(len)
+     }
+diff --git a/linux-syscall/src/net.rs b/linux-syscall/src/net.rs
+index f29ce55..3f0a67f 100644
+--- a/linux-syscall/src/net.rs
++++ b/linux-syscall/src/net.rs
+@@ -283,7 +283,11 @@ impl Syscall<'_> {
+             }
+             let cap = len.min(1024 * 1024);
+             let mut data = vec![0u8; cap];
+-            let (n, _) = sock.recv(&mut data, flags & 0x40 != 0).await?;
++            let (n, _) = sock
++                .recv_until(&mut data, flags & 0x40 != 0, || {
++                    self.thread.state() == zircon_object::task::ThreadState::Dying
++                })
++                .await?;
+             buf.write_array(&data[..n])?;
+             if !addrlen.is_null() {
+                 addrlen.write(0)?;
+@@ -415,7 +419,9 @@ impl Syscall<'_> {
+         }
+         let file_like = self.linux_process().get_file_like(sockfd.into())?;
+         if let Some(sock) = file_like.downcast_ref::<UnixStream>() {
+-            let child = sock.accept().await?;
++            let child = sock
++                .accept_until(|| self.thread.state() == zircon_object::task::ThreadState::Dying)
++                .await?;
+             if flags & SOCK_NONBLOCK != 0 {
+                 child.set_flags(OpenFlags::NON_BLOCK)?;
+             }
+diff --git a/linux-syscall/src/net/unix.rs b/linux-syscall/src/net/unix.rs
+index 0280c08..3439a0c 100644
+--- a/linux-syscall/src/net/unix.rs
++++ b/linux-syscall/src/net/unix.rs
+@@ -153,7 +153,11 @@ impl Syscall<'_> {
+         let mut iov = hdr.msg_iov.read_iovecs(hdr.msg_iovlen)?;
+         let mut buf = vec![0u8; iov.total_len().min(UNIX_CAPACITY)];
+         let dontwait = flags & MSG_DONTWAIT != 0;
+-        let (size, files) = sock.recv(&mut buf, dontwait).await?;
++        let (size, files) = sock
++            .recv_until(&mut buf, dontwait, || {
++                self.thread.state() == zircon_object::task::ThreadState::Dying
++            })
++            .await?;
+         iov.write_from_buf(&buf[..size])?;
+         let capacity = hdr.msg_controllen;
+         hdr.msg_namelen = 0;
