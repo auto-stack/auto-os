@@ -10,7 +10,7 @@
 | [K-02](#k-02) | zCore 独立内核，复用首期应用与对照 | K-01 已通过，[可复跑用例](../../experiments/starryos/README.md)已交付 | [PLAN-142](../plans/archive/142-zcore-x86-64-native-counter.md) 已通过并归档 · [报告](../reports/plan-142.md) · [复审](../reviews/plan-142.md) |
 | [K-03](#k-03) | AutoOS 桌面、应用与本地服务 | 对应内核通过应用验收，先在 StarryOS 上开展 | [PLAN-144](../plans/archive/144-starryos-desktop-session.md) · Weston 会话已归档，[K-03B](#k-03b) 普通用户会话已归档 |
 | [K-04](#k-04) | Aunix 系统启动、登录与恢复 | StarryOS 完成 K-03，发行仓锁定系统输入 | 候选 |
-| [K-05](#k-05) | Spark ARM64 来宾与后续设备 | K-02 提供行为基线，Aunix 提供同架构 Linux 对照 | A、B（[PLAN-153](../plans/archive/153-spark-zcore-arm64-native.md)）、C（[PLAN-158](../plans/archive/158-spark-zcore-arm64-linux-abi.md)）与 D（[PLAN-159](../plans/archive/159-spark-zcore-arm64-counter-window.md)）均已归档；E 立即立项 |
+| [K-05](#k-05) | Spark ARM64 来宾与后续设备 | K-02 提供行为基线，Aunix 提供同架构 Linux 对照 | A、B（[PLAN-153](../plans/archive/153-spark-zcore-arm64-native.md)）、C（[PLAN-158](../plans/archive/158-spark-zcore-arm64-linux-abi.md)）与 D（[PLAN-159](../plans/archive/159-spark-zcore-arm64-counter-window.md)）均已归档；E（[PLAN-160 r1](../plans/160-spark-zcore-arm64-counter-rq.md)）实施中 |
 
 K-01、K-02 已归档。K-03 先复用 K-01 的 x86_64 QEMU 和 D06 r05 载荷。StarryOS 上的 Weston 会话、自有合成器直驱输出和 zCore 会话分别记录。K-04 仍为候选。K-05 已完成单核 ARM64 静态程序对照与动态装载、线程栈保护、进程通信及退出释放（[PLAN-158 交付报告](../reports/plan-158.md) · [三审通过](../reviews/plan-158.md#review-03)）。
 
@@ -74,7 +74,7 @@ AutoOS 负责装配与验证。用同一份 x86_64 `hello-ac.elf` 在 Aunix 和 
 | B · zCore 独立启动 | 复用 A 的原生程序，先用单核 TCG 定位，再以 KVM 验收 | 同一 ELF 在独立 zCore 上结果一致，连续三次 KVM 冷启动通过，[首期正反例](../plans/archive/153-spark-zcore-arm64-native.md#ac)全部满足 | TCG 通过，KVM 冷启 3/3，五项真实反例通过，已归档 |
 | [C · Linux 兼容接口](../design/06-low-power-devices-and-kernel-roadmap.md#spark-linux-abi) | 沿用 A、B 的同架构对照，锁定 GNU 加载器、库和动态探针 | 同一套制品在 Aunix KVM、zCore TCG 和连续三次 zCore KVM 冷启中通过动态装载、TLS、线程、futex、进程回收、Unix 对端身份、传 fd、共享映射、单实例锁的正反例及联合验证 | [PLAN-158 r1（原 PLAN-156）](../plans/archive/158-spark-zcore-arm64-linux-abi.md#ac) [终审通过](../reviews/plan-158.md#review-03)，已归档（[报告](../reports/plan-158.md) · [受测边界](../plans/DEBTS.md#zcore-arm64-156)） |
 | [D · Counter 独立窗](../design/06-low-power-devices-and-kernel-roadmap.md#spark-counter-window) | C 通过后，核实 ARM64 安装入口、显示设备、合成器和输入回路 | 同一应用在 Aunix 与 zCore 均有真实画面和输入，0 → 1 → 2 → 复位 0，关闭后由新进程重开为 0 | [PLAN-159 r1](../plans/archive/159-spark-zcore-arm64-counter-window.md#ac) [终审通过](../reviews/plan-159.md#review-01)，已归档（[报告](../reports/plan-159.md) · [受测边界](../plans/DEBTS.md#zcore-arm64-159)） |
-| E · Counter RQ 窗 | 复用 D 的制品和操作，增加 RQHost 自动启动、显式断连、末窗回收 | 复跑 [K-02 用例](../reports/plan-142.md)，两轮各 9 例、10 次冷启，自动监听 ≤ 5 秒，含准备与清理每例 ≤ 10.000 秒 | 候选 |
+| E · Counter RQ 窗 | 复用 D 的制品和操作，增加 RQHost 自动启动、显式断连、末窗回收 | 复跑 [K-02 用例](../reports/plan-142.md)，两轮各 9 例、10 次冷启，自动监听 ≤ 5 秒，含准备与清理每例 ≤ 10.000 秒 | [PLAN-160 r1](../plans/160-spark-zcore-arm64-counter-rq.md#ac) 已立项实施中 |
 
 A、B 已共同交付。C 先在 Aunix 取得直接装载和进程通信的预期，再在只含 A、B 补丁的 zCore 上复现差异。验收时保留静态回归和正常关机。C 的接口验证不计作出窗。D、E 根据前一阶段实测分别立项，E 的窗口时限保持不变。
 
