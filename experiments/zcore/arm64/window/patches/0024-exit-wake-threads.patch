@@ -1,0 +1,64 @@
+diff --git a/linux-object/src/process.rs b/linux-object/src/process.rs
+index 7e92100..2799fb1 100644
+--- a/linux-object/src/process.rs
++++ b/linux-object/src/process.rs
+@@ -485,6 +485,18 @@ impl LinuxProcess {
+         self.inner.lock().subreaper
+     }
+ 
++    /// Wake all futex waiters belonging to this process (used after marking
++    /// sibling threads Dying on exit_group/fatal kill so Process::terminate runs).
++    pub fn wake_all_futexes(&self) {
++        let futexes: Vec<Arc<Futex>> = {
++            let mut inner = self.inner.lock();
++            take(&mut inner.futexes).into_iter().map(|(_, f)| f).collect()
++        };
++        for futex in futexes {
++            futex.wake(usize::MAX);
++        }
++    }
++
+     /// Drop this process's file references and hand off all unreaped children
+     /// before publishing its own exit status. Other open file references survive.
+     pub fn release(&self, pid: u64) {
+diff --git a/linux-syscall/src/file/epoll.rs b/linux-syscall/src/file/epoll.rs
+index 06b4c67..8734e4a 100644
+--- a/linux-syscall/src/file/epoll.rs
++++ b/linux-syscall/src/file/epoll.rs
+@@ -333,6 +333,9 @@ impl Syscall<'_> {
+             timer::deadline_after(Duration::from_millis(timeout as u64))
+         };
+         loop {
++            if self.thread.state() == zircon_object::task::ThreadState::Dying {
++                return Err(LxError::EINTR);
++            }
+             let ready = set.collect(events, limit as usize)?;
+             let now = timer::timer_now();
+             if ready > 0 || now >= deadline {
+diff --git a/linux-syscall/src/signal.rs b/linux-syscall/src/signal.rs
+index 0118c5c..6adea1b 100644
+--- a/linux-syscall/src/signal.rs
++++ b/linux-syscall/src/signal.rs
+@@ -161,9 +161,8 @@ impl Syscall<'_> {
+                     }
+                     info!("kill: pid={} signal={}", pid, signum);
+                     target.linux().release(pid as u64);
+-                    #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+-                    let _ = target.vmar().clear();
+                     target.exit(-256 - signum as i64);
++                    target.linux().wake_all_futexes();
+                     return Ok(0);
+                 }
+             }
+diff --git a/linux-syscall/src/task.rs b/linux-syscall/src/task.rs
+index b643be4..3c899ce 100644
+--- a/linux-syscall/src/task.rs
++++ b/linux-syscall/src/task.rs
+@@ -466,6 +466,7 @@ impl Syscall<'_> {
+         info!("OS153_EXIT pid={} code={}", proc.id(), exit_code);
+         proc.linux().release(proc.id());
+         proc.exit(exit_code as i64);
++        proc.linux().wake_all_futexes();
+         Err(LxError::ENOSYS)
+     }
+ 

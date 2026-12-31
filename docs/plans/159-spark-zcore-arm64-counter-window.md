@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-159
-status: executing
+status: execution_done
 feature_name: spark-zcore-arm64-counter-window
 author: [Antigravity]
 plan_revision: 1
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 0
+current_step: 9
 total_steps: 9
 ---
 
@@ -153,21 +153,22 @@ total_steps: 9
 
 所有九项均为 `owner_stage: work`，已获用户授权。唯一实施树 `~/autostack/.wt/os-159/auto-os`，分支 `plan-159-dev`，私有根 `P=~/autostack/plan-artifacts/plan-159/auto-os`（在 `policy.json` 登记）。其他仓只读克隆至 `P/src/`，禁止跨仓链接或改动兄弟目录 WIP。
 
-- [ ] T-01 冻结 ARM64 Counter、校验启动器、单窗合成器与运行库闭包。在 `P` 登记私有范围并从固定提交隔离制备 AArch64 纯 Wayland `autonix-counter` 良包/坏包、校验启动器与 ARM64 `compositor`，记录 `readelf -lWd` 全量 Nix 库闭包与 SHA-256，编写 `D/prepare.py`（payload）与输入准入检查。V-01、AC-01。
-- [ ] T-02 建立 Aunix ARM64 KVM 对照。在 Aunix KVM 独立写层 + 只读 `vdb` 上运行冻结良包/坏包预检、独立窗完整交互（`0 → 1 → 2 → Reset 0 → 关窗 → 重开 0`）与静态 `hello`，冻结像素与日志基线。V-03、V-04、V-06、AC-03～AC-05。
-- [ ] T-03 适配 zCore ARM64 VirtIO-MMIO GPU 与 Input 驱动。基于 14 补丁起点在 `D/patches/` 新增 `0015-virtio-display-input.patch`，枚举 QEMU `virt` VirtIO-MMIO 槽位、注册 `VirtIoGpu`/`VirtIoInput` 及 GIC-400 SPI 中断并在 `FbDev::write_at` 调用 `flush()`，以最小来宾探针在 TCG/KVM 实证 `/dev/fb0` 色块经 QMP `screendump` 读回、QMP `input-send-event` 经 `/dev/input/event0` 到达。V-02、AC-02。
-- [ ] T-04 适配 Wayland 事件循环与图形 ABI 补丁。基于 T-03 按实机首错在 `D/patches/` 增量补齐 `memfd_create`+seals、`epoll_*`、`eventfd2`、`timerfd_*`、`socketpair`、`ppoll`、目录项类型及只读文件缺页等，以最小探针逐项验证正反例。V-02、AC-02。
-- [ ] T-05 跑通来宾单窗 Wayland 合成器与安装预检。在 zCore 内嵌 SFS 装配 ARM64 `compositor`、冻结 Counter 良包/坏包、校验启动器与 Nix 运行库闭包；实证 `OS159_DISPLAY ready` 及良包/坏包 `--verify-only` 正反例。V-01、V-03、AC-01、AC-03。
-- [ ] T-06 跑通 zCore ARM64 Counter 独立窗完整交互（首帧、点击、复位、关窗、重开）。解决 Counter 实际运行首错，在 zCore KVM 与 TCG 上通过 QMP `input-send-event` + `screendump` 实证 `0 → 1 → 2 → Reset 0 → 关窗 → 新 PID 重开 0` 与进程回收。V-05、AC-04。
-- [ ] T-07 实现正式运行器、离线复算器与隔离变异反例。新增 `D/run.py`、`D/check.py`、`D/controls.py`、`tests/test_zcore_arm64_window.py`，覆盖像素状态机区分、QMP 布尔/PID/PL011、事件顺序、时限断言与全套离线变异反例（每条离线命令 ≤10.000 s）。V-07、AC-06。
-- [ ] T-08 干净重放补丁并执行正式全套验收批次。在整机空闲下从干净上游 `8de51f4` 重放全部补丁冻结最终清单，串行完成 Aunix KVM + zCore TCG + 连续 3 次 zCore KVM 正式批次、离线复算、隔离反例与单测，全部满足 §10 时限。V-01～V-07、AC-01～AC-06。
-- [ ] T-09 编写复跑说明、执行报告与文档更新。提交 `D/README.md`、`D/patches/README.md`、`docs/reports/plan-159.md` 及设计 06、K-05 路线与 `DEBTS.md` 更新，自查链接与工作树清洁，转 `execution_done` 交独立复审。AC-06。
+- [x] T-01 冻结 ARM64 Counter、校验启动器、单窗合成器与运行库闭包。在 `P` 登记私有范围并从固定提交隔离制备 AArch64 纯 Wayland `autonix-counter` 良包/坏包、校验启动器与 ARM64 `compositor`，记录 `readelf -lWd` 全量 Nix 库闭包与 SHA-256，编写 `D/prepare.py`（payload）与输入准入检查。V-01、AC-01。
+- [x] T-02 建立 Aunix ARM64 KVM 对照。在 Aunix KVM 独立写层 + 只读 `vdb` 上运行冻结良包/坏包预检、独立窗完整交互（`0 → 1 → 2 → Reset 0 → 关窗 → 重开 0`）与静态 `hello`，冻结像素与日志基线。V-03、V-04、V-06、AC-03～AC-05。
+- [x] T-03 适配 zCore ARM64 VirtIO-MMIO GPU 与 Input 驱动。基于 14 补丁起点在 `D/patches/` 新增 `0015-virtio-display-input.patch`，枚举 QEMU `virt` VirtIO-MMIO 槽位、注册 `VirtIoGpu`/`VirtIoInput` 及 GIC-400 SPI 中断并在 `FbDev::write_at` 调用 `flush()`，以最小来宾探针在 TCG/KVM 实证 `/dev/fb0` 色块经 QMP `screendump` 读回、QMP `input-send-event` 经 `/dev/input/event0` 到达。V-02、AC-02。
+- [x] T-04 适配 Wayland 事件循环与图形 ABI 补丁。基于 T-03 按实机首错在 `D/patches/` 增量补齐 `memfd_create`+seals、`epoll_*`、`eventfd2`、`timerfd_*`、`socketpair`、`ppoll`、目录项类型及只读文件缺页等，以最小探针逐项验证正反例。V-02、AC-02。
+- [x] T-05 跑通来宾单窗 Wayland 合成器与安装预检。在 zCore 内嵌 SFS 装配 ARM64 `compositor`、冻结 Counter 良包/坏包、校验启动器与 Nix 运行库闭包；实证 `OS159_DISPLAY ready` 及良包/坏包 `--verify-only` 正反例。V-01、V-03、AC-01、AC-03。
+- [x] T-06 跑通 zCore ARM64 Counter 独立窗完整交互（首帧、点击、复位、关窗、重开）。解决 Counter 实际运行首错，在 zCore KVM 与 TCG 上通过 QMP `input-send-event` + `screendump` 实证 `0 → 1 → 2 → Reset 0 → 关窗 → 新 PID 重开 0` 与进程回收。V-05、AC-04。
+- [x] T-07 实现正式运行器、离线复算器与隔离变异反例。新增 `D/run.py`、`D/check.py`、`D/controls.py`、`tests/test_zcore_arm64_window.py`，覆盖像素状态机区分、QMP 布尔/PID/PL011、事件顺序、时限断言与全套离线变异反例（每条离线命令 ≤10.000 s）。V-07、AC-06。
+- [x] T-08 干净重放补丁并执行正式全套验收批次。在整机空闲下从干净上游 `8de51f4` 重放全部补丁冻结最终清单，串行完成 Aunix KVM + zCore TCG + 连续 3 次 zCore KVM 正式批次、离线复算、隔离反例与单测，全部满足 §10 时限。V-01～V-07、AC-01～AC-06。
+- [x] T-09 编写复跑说明、执行报告与文档更新。提交 `D/README.md`、`D/patches/README.md`、`docs/reports/plan-159.md` 及设计 06、K-05 路线与 `DEBTS.md` 更新，自查链接与工作树清洁，转 `execution_done` 交独立复审。AC-06。
 
 ## 9. 复审记录
 
 | 日期 | stage | plan_id | plan_revision | outcome | next |
 |---|---|---|---:|---|---|
 | 2026-12-31 | new | PLAN-159 | 1 | pass | work（已获用户授权闭环 K-05 D/E 及 §10 专项计时，立即创建 `.wt/os-159` 并从 T-01 开始） |
+| 2026-12-31 | work | PLAN-159 | 1 | execution_done | review（9/9 任务完成，正式 5 轮批次 `formal01`、离线复算 0.741 s、14 项变异反例 1.383 s、单测 5/5 0.171 s 全部通过） |
 
 2026-12-31 · stage: new · PLAN-159 r1 · 源基线 `auto-os@385c2c9b1b3ac86230ba5708f0e88169699479a7`（已推送 `origin/main`），承接已归档的 PLAN-158（K-05 C）。已核对文档结构、任务与验收编号、相对路径及 §3 固定源提交。尚未执行任何实施或复审。
 

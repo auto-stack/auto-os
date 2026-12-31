@@ -1,0 +1,293 @@
+diff --git a/drivers/src/irq/gic_400.rs b/drivers/src/irq/gic_400.rs
+index d633d20..e8a5f4d 100644
+--- a/drivers/src/irq/gic_400.rs
++++ b/drivers/src/irq/gic_400.rs
+@@ -21,7 +21,7 @@ static GICC_PMR: u32 = 0x0004;
+ pub struct IntController {
+     gicc: GicCpuIf,
+     gicd: GicDistIf,
+-    manager: Mutex<IrqManager<50>>,
++    manager: Mutex<IrqManager<96>>,
+ }
+ 
+ struct GicDistIf {
+@@ -43,7 +43,7 @@ impl IntController {
+                 ncpus: 0,
+                 nirqs: 0,
+             },
+-            manager: Mutex::new(IrqManager::new(0..50)),
++            manager: Mutex::new(IrqManager::new(0..96)),
+         }
+     }
+ 
+diff --git a/drivers/src/scheme/input.rs b/drivers/src/scheme/input.rs
+index 923a66e..cdcc580 100644
+--- a/drivers/src/scheme/input.rs
++++ b/drivers/src/scheme/input.rs
+@@ -76,7 +76,7 @@ impl InputCapability {
+         let mut cap = Self::empty();
+         let bitcount = bitmap.len() as u16 * 8;
+         for i in 0..bitcount as usize {
+-            if bitmap[i / 8] & (1 << (i % 64)) != 0 {
++            if bitmap[i / 8] & (1u8 << (i % 8)) != 0 {
+                 cap.set(i as u16);
+             }
+         }
+diff --git a/drivers/src/virtio/gpu.rs b/drivers/src/virtio/gpu.rs
+index 3f83a3c..209da54 100644
+--- a/drivers/src/virtio/gpu.rs
++++ b/drivers/src/virtio/gpu.rs
+@@ -10,10 +10,6 @@ pub struct VirtIoGpu<'a> {
+     inner: Mutex<InnerDriver<'a>>,
+ }
+ 
+-const CURSOR_HOT_X: u32 = 13;
+-const CURSOR_HOT_Y: u32 = 11;
+-static CURSOR_IMG: &[u8] = include_bytes!("../display/resource/cursor.bin"); // 64 x 64 x 4
+-
+ impl<'a> VirtIoGpu<'a> {
+     pub fn new(header: &'static mut VirtIOHeader) -> DeviceResult<Self> {
+         let mut gpu = InnerDriver::new(header)?;
+@@ -28,13 +24,6 @@ impl<'a> VirtIoGpu<'a> {
+             fb_base_vaddr,
+             fb_size,
+         };
+-        gpu.setup_cursor(
+-            CURSOR_IMG,
+-            width / 2,
+-            height / 2,
+-            CURSOR_HOT_X,
+-            CURSOR_HOT_Y,
+-        )?;
+         Ok(Self {
+             info,
+             inner: Mutex::new(gpu),
+diff --git a/drivers/src/virtio/mod.rs b/drivers/src/virtio/mod.rs
+index e4ab1f1..ae61164 100644
+--- a/drivers/src/virtio/mod.rs
++++ b/drivers/src/virtio/mod.rs
+@@ -9,7 +9,7 @@ pub use blk::VirtIoBlk;
+ pub use console::VirtIoConsole;
+ pub use gpu::VirtIoGpu;
+ pub use input::VirtIoInput;
+-pub use virtio_drivers::VirtIOHeader;
++pub use virtio_drivers::{DeviceType, VirtIOHeader};
+ 
+ use crate::DeviceError;
+ use core::convert::From;
+diff --git a/kernel-hal/src/bare/arch/aarch64/config.rs b/kernel-hal/src/bare/arch/aarch64/config.rs
+index e038c51..df24b18 100644
+--- a/kernel-hal/src/bare/arch/aarch64/config.rs
++++ b/kernel-hal/src/bare/arch/aarch64/config.rs
+@@ -20,12 +20,11 @@ pub struct KernelConfig {
+ pub const PHYS_MEMORY_BASE: usize = 0x4000_0000;
+ pub const UART_SIZE: usize = 0x1000;
+ pub const VIRTIO_BASE: usize = 0x0a00_0000;
+-pub const VIRTIO_SIZE: usize = 0x100;
++pub const VIRTIO_SIZE: usize = 0x4000;
+ pub const PA_1TB_BITS: usize = 40;
+ pub const PHYS_ADDR_MAX: usize = (1 << PA_1TB_BITS) - 1;
+ pub const PHYS_ADDR_MASK: usize = PHYS_ADDR_MAX & !(PAGE_SIZE - 1);
+-// rayboot does not pass a firmware memory map yet. Both supported targets have
+-// at least 512 MiB available from PHYS_MEMORY_BASE, which is also enough for
+-// current Fuchsia's substantially larger core-tests bootfs.
+-pub const PHYS_MEMORY_END: usize = PHYS_MEMORY_BASE + 512 * 1024 * 1024;
++// QEMU virt with -m 1G exposes 1 GiB from PHYS_MEMORY_BASE (0x4000_0000..0x8000_0000),
++// matching prebuilt rayboot's 1 GiB linear map; keep the top 256 MiB clear of UEFI tables.
++pub const PHYS_MEMORY_END: usize = PHYS_MEMORY_BASE + 768 * 1024 * 1024;
+ pub const USER_TABLE_FLAG: usize = 0xabcd_0000_0000_0000;
+diff --git a/kernel-hal/src/bare/arch/aarch64/drivers.rs b/kernel-hal/src/bare/arch/aarch64/drivers.rs
+index 40c7cef..a457eb7 100644
+--- a/kernel-hal/src/bare/arch/aarch64/drivers.rs
++++ b/kernel-hal/src/bare/arch/aarch64/drivers.rs
+@@ -5,10 +5,13 @@ use crate::imp::config::VIRTIO_BASE;
+ use crate::KCONFIG;
+ use alloc::boxed::Box;
+ use alloc::sync::Arc;
++use alloc::vec::Vec;
++use zcore_drivers::input::input_event_codes::ev::EV_ABS;
+ use zcore_drivers::irq::gic_400;
+-use zcore_drivers::scheme::IrqScheme;
++use zcore_drivers::prelude::CapabilityType;
++use zcore_drivers::scheme::{DisplayScheme, InputScheme, IrqScheme, Scheme};
+ use zcore_drivers::uart::{BufferedUart, Pl011Uart};
+-use zcore_drivers::virtio::{VirtIOHeader, VirtIoBlk};
++use zcore_drivers::virtio::{DeviceType, VirtIOHeader, VirtIoBlk, VirtIoGpu, VirtIoInput};
+ use zcore_drivers::Device;
+ 
+ pub fn init_early() {
+@@ -27,14 +30,63 @@ pub fn init_early() {
+ }
+ 
+ pub fn init() {
+-    // The QEMU virt machine exposes a bank of virtio-mmio transports, and the
+-    // firmware boot disk is not guaranteed to occupy the first one.  A block
+-    // device is optional (the Zircon ZBI is linked into the kernel), so do not
+-    // abort boot when this slot is empty.
+-    if let Ok(virtio_blk) =
+-        VirtIoBlk::new(unsafe { &mut *(phys_to_virt(VIRTIO_BASE) as *mut VirtIOHeader) })
+-    {
+-        drivers::add_device(Device::Block(Arc::new(virtio_blk)));
++    // QEMU virt exposes 32 virtio-mmio transports at 0x0a00_0000 + slot * 0x200
++    // with GIC-400 SPI interrupts 48 + slot (SPI 16..47). Scan all slots and
++    // register pointer/tablet inputs (EV_ABS) before keyboards so /dev/input/event0
++    // is deterministically the pointer device.
++    let mut pointers: Vec<(usize, Arc<VirtIoInput<'static>>)> = Vec::new();
++    let mut others: Vec<(usize, Arc<VirtIoInput<'static>>)> = Vec::new();
++    for slot in 0..32usize {
++        let header =
++            unsafe { &mut *(phys_to_virt(VIRTIO_BASE + slot * 0x200) as *mut VirtIOHeader) };
++        if !header.verify() {
++            continue;
++        }
++        let irq = 48 + slot;
++        match header.device_type() {
++            DeviceType::Block => {
++                if let Ok(virtio_blk) = VirtIoBlk::new(header) {
++                    info!("OS159_VIRTIO slot={} kind=blk irq={}", slot, irq);
++                    drivers::add_device(Device::Block(Arc::new(virtio_blk)));
++                }
++            }
++            DeviceType::GPU => {
++                if let Ok(gpu) = VirtIoGpu::new(header) {
++                    let di = gpu.info();
++                    info!(
++                        "OS159_VIRTIO slot={} kind=gpu w={} h={} fb_size={} irq={}",
++                        slot, di.width, di.height, di.fb_size, irq
++                    );
++                    drivers::add_device(Device::Display(Arc::new(gpu)));
++                }
++            }
++            DeviceType::Input => {
++                if let Ok(input) = VirtIoInput::new(header) {
++                    let is_abs = input.capability(CapabilityType::Event).contains(EV_ABS);
++                    let dev = Arc::new(input);
++                    info!(
++                        "OS159_VIRTIO slot={} kind=input abs={} irq={}",
++                        slot, is_abs as u8, irq
++                    );
++                    if is_abs {
++                        pointers.push((irq, dev));
++                    } else {
++                        others.push((irq, dev));
++                    }
++                }
++            }
++            _ => {}
++        }
++    }
++    let gic = drivers::all_irq().first();
++    for (irq, dev) in pointers.into_iter().chain(others.into_iter()) {
++        drivers::add_device(Device::Input(dev.clone()));
++        if let Some(ref gic) = gic {
++            let h = dev.clone();
++            gic.register_handler(irq, Box::new(move || h.handle_irq(irq)))
++                .ok();
++            gic.unmask(irq).ok();
++        }
+     }
+ }
+ 
+diff --git a/linux-object/src/fs/devfs/fbdev.rs b/linux-object/src/fs/devfs/fbdev.rs
+index 57b5f10..ca502d1 100644
+--- a/linux-object/src/fs/devfs/fbdev.rs
++++ b/linux-object/src/fs/devfs/fbdev.rs
+@@ -276,7 +276,7 @@ impl FbDev {
+ impl INode for FbDev {
+     #[allow(unsafe_code)]
+     fn read_at(&self, offset: usize, buf: &mut [u8]) -> Result<usize> {
+-        info!(
++        debug!(
+             "fbdev read_at: offset={:#x} buf_len={:#x}",
+             offset,
+             buf.len()
+@@ -294,7 +294,7 @@ impl INode for FbDev {
+ 
+     #[allow(unsafe_code)]
+     fn write_at(&self, offset: usize, buf: &[u8]) -> Result<usize> {
+-        info!(
++        debug!(
+             "fbdev write_at: offset={:#x} buf_len={:#x}",
+             offset,
+             buf.len()
+@@ -307,6 +307,9 @@ impl INode for FbDev {
+         let len = buf.len().min(info.fb_size - offset);
+         let mut fb = self.display.fb();
+         fb[offset..offset + len].copy_from_slice(&buf[..len]);
++        if len > 0 && self.display.need_flush() {
++            let _ = self.display.flush();
++        }
+         Ok(len)
+     }
+ 
+diff --git a/drivers/src/virtio/input.rs b/drivers/src/virtio/input.rs
+index 1556be1..5dabcfd 100644
+--- a/drivers/src/virtio/input.rs
++++ b/drivers/src/virtio/input.rs
+@@ -10,17 +10,36 @@ use crate::DeviceResult;
+ 
+ pub struct VirtIoInput<'a> {
+     inner: Mutex<InnerDriver<'a>>,
++    config_base: usize,
+     listener: EventListener<InputEvent>,
+ }
+ 
+ impl<'a> VirtIoInput<'a> {
+     pub fn new(header: &'static mut VirtIOHeader) -> DeviceResult<Self> {
++        let config_base = header.config_space() as usize;
+         let inner = Mutex::new(InnerDriver::new(header)?);
+         Ok(Self {
+             inner,
++            config_base,
+             listener: EventListener::new(),
+         })
+     }
++
++    fn query_config_select(&self, select: InputConfigSelect, subsel: u8, out: &mut [u8]) -> u8 {
++        // Use byte-granular MMIO loads/stores so ARM64 KVM decodes every access
++        // with a valid ESR_EL2.ISV syndrome instead of faulting on ldp/SIMD copies.
++        let _guard = self.inner.lock();
++        unsafe {
++            let base = self.config_base as *mut u8;
++            base.write_volatile(select as u8);
++            base.add(1).write_volatile(subsel);
++            let size = (base.add(2).read_volatile() as usize).min(out.len()).min(128);
++            for (i, dst) in out.iter_mut().take(size).enumerate() {
++                *dst = base.add(8 + i).read_volatile();
++            }
++            size as u8
++        }
++    }
+ }
+ 
+ impl_event_scheme!(VirtIoInput<'_>, InputEvent);
+@@ -47,18 +66,17 @@ impl<'a> Scheme for VirtIoInput<'a> {
+ 
+ impl<'a> InputScheme for VirtIoInput<'a> {
+     fn capability(&self, cap_type: CapabilityType) -> InputCapability {
+-        let mut inner = self.inner.lock();
+         let mut bitmap = [0u8; 128];
+         match cap_type {
+             CapabilityType::InputProp => {
+-                let size = inner.query_config_select(InputConfigSelect::PropBits, 0, &mut bitmap);
++                let size = self.query_config_select(InputConfigSelect::PropBits, 0, &mut bitmap);
+                 InputCapability::from_bitmap(&bitmap[..size as usize])
+             }
+             CapabilityType::Event => {
+                 let mut cap = InputCapability::empty();
+                 for i in 0..crate::input::input_event_codes::ev::EV_CNT {
+                     let size =
+-                        inner.query_config_select(InputConfigSelect::EvBits, i as u8, &mut bitmap);
++                        self.query_config_select(InputConfigSelect::EvBits, i as u8, &mut bitmap);
+                     if size > 0 {
+                         cap.set(i);
+                     }
+@@ -66,7 +84,7 @@ impl<'a> InputScheme for VirtIoInput<'a> {
+                 cap
+             }
+             _ => {
+-                let size = inner.query_config_select(
++                let size = self.query_config_select(
+                     InputConfigSelect::EvBits,
+                     cap_type as u8,
+                     &mut bitmap,

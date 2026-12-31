@@ -1,0 +1,70 @@
+diff --git a/zCore/src/fs.rs b/zCore/src/fs.rs
+index a2fd752..5af895b 100644
+--- a/zCore/src/fs.rs
++++ b/zCore/src/fs.rs
+@@ -36,8 +36,64 @@ cfg_if! {
+                         }
+                     }
+                     if let Some((idx, blk)) = virtio_sfs {
++                        struct RoPageCache {
++                            blk: Arc<dyn kernel_hal::drivers::scheme::BlockScheme>,
++                            slots: kernel_hal::sync::Mutex<alloc::vec::Vec<Option<alloc::vec::Vec<u8>>>>,
++                        }
++                        impl Device for RoPageCache {
++                            fn read_at(&self, offset: usize, buf: &mut [u8]) -> rcore_fs::dev::Result<usize> {
++                                const MAX_PAGES: usize = 40960;
++                                let mut done = 0;
++                                while done < buf.len() {
++                                    let pos = offset + done;
++                                    let page_idx = pos >> 12;
++                                    let in_page = pos & 0xfff;
++                                    let take = (4096 - in_page).min(buf.len() - done);
++                                    if page_idx < MAX_PAGES {
++                                        let mut slots = self.slots.lock();
++                                        if slots.len() <= page_idx {
++                                            slots.resize_with(page_idx + 1, || None);
++                                        }
++                                        if slots[page_idx].is_none() {
++                                            let mut page = alloc::vec![0u8; 4096];
++                                            let base_sec = page_idx * 8;
++                                            for s in 0..8 {
++                                                self.blk
++                                                    .read_block(base_sec + s, &mut page[s * 512..(s + 1) * 512])
++                                                    .map_err(|_| rcore_fs::dev::DevError)?;
++                                            }
++                                            slots[page_idx] = Some(page);
++                                        }
++                                        let page = slots[page_idx].as_ref().unwrap();
++                                        buf[done..done + take].copy_from_slice(&page[in_page..in_page + take]);
++                                    } else {
++                                        let mut sec = [0u8; 512];
++                                        let sec_idx = pos >> 9;
++                                        let in_sec = pos & 0x1ff;
++                                        let sec_take = (512 - in_sec).min(buf.len() - done);
++                                        self.blk
++                                            .read_block(sec_idx, &mut sec)
++                                            .map_err(|_| rcore_fs::dev::DevError)?;
++                                        buf[done..done + sec_take].copy_from_slice(&sec[in_sec..in_sec + sec_take]);
++                                        done += sec_take;
++                                        continue;
++                                    }
++                                    done += take;
++                                }
++                                Ok(done)
++                            }
++                            fn write_at(&self, _offset: usize, _buf: &[u8]) -> rcore_fs::dev::Result<usize> {
++                                Err(rcore_fs::dev::DevError)
++                            }
++                            fn sync(&self) -> rcore_fs::dev::Result<()> {
++                                Ok(())
++                            }
++                        }
+                         warn!("OS159_SFS source=virtio-blk index={} readonly=1", idx);
+-                        Arc::new(BlockCache::new(Block::new(blk), 0x1000))
++                        Arc::new(RoPageCache {
++                            blk,
++                            slots: kernel_hal::sync::Mutex::new(alloc::vec::Vec::new()),
++                        })
+                     } else if let Some(initrd) = init_ram_disk() {
+                         #[cfg(all(target_arch = "aarch64", feature = "link-user-img"))]
+                         info!("OS153_SFS embedded_bytes={} readonly=1", initrd.len());

@@ -9,6 +9,16 @@
 - [T-01 复算](../reports/plan-158.md)已按原摘要验证四批 40 轮，并拒绝错误摘要、字节替换和任意同名缺项。见[新入口](../../experiments/zcore/arm64/abi/replay153.py)。
 - 2026-12-31 关闭：F-04 返工后同时核原址、回退路径与路径组件，仅允许固定包内 `musl-gcc` 别名；经[独立终审](../reviews/plan-158.md#review-03)落地并移除 `.wt/os-156` 后，已于主检出 `~/autostack/spark-k05/auto-os` 复跑 14/14 ABI 单测（含 9 项路径拒绝对照，`0.125 s`）与四批 PLAN-153 历史原件 40/40（`native02` `8.797 s`、`review153-01` `7.344 s`、`review153-02` `7.233 s`、`delivery153` `7.294 s`），满足全部关闭条件。
 
+<a id="zcore-arm64-159"></a>
+
+## Spark 上的 zCore ARM64 Counter 独立窗兼容范围（open）
+
+[PLAN-159](159-spark-zcore-arm64-counter-window.md) · [执行报告](../reports/plan-159.md) · [复现命令](../../experiments/zcore/arm64/window/README.md) · [补丁说明](../../experiments/zcore/arm64/window/patches/README.md)
+
+- **图形与输出边界**：当前验证基于 QEMU `virt` 单核、`virtio-gpu-device`（800×600 `/dev/fb0` + 显式 `flush()`）、`virtio-tablet-device`（`/dev/input/event0` + GIC-400 SPI IRQ）以及来宾内单窗 `libwayland-server` 软件合成器。未覆盖多窗口合成、DRM/KMS 物理输出、硬件 GPU/Vulkan/GLES 加速、SMP、高分屏缩放或实机面板驱动。Counter 默认 480×680 窗口在 800×600 屏幕裁去底部空白区，所有按钮与显示文本完整可见可点。
+- **只读根盘与内存边界**：因预构 `aarch64_uefi.efi`（rayboot）仅建立 1 GiB 线性映射，zCore 固定 `-m 1G` 并使用 `0x4000_0000..0x7000_0000`（768 MiB），通过只读 VirtIO-Blk `rootfs.sfs` 与有界 $O(1)$ 4 KiB 页缓存（上限 160 MiB）承载运行库与二进制；若未来载荷超过单核 1 GiB 映射上限，需另行演进引导器或外挂块设备策略。
+- **事件循环与退出边界**：补丁 `0016`/`0020`/`0024` 覆盖 Wayland `wl_shm` 所需的 `memfd` 固定 VMO、`epoll`/`eventfd2`/`timerfd`/`socketpair` 与 `exit_group`/`kill(SIGTERM/SIGKILL)` 唤醒阻塞兄弟线程。`epoll_pwait` 仍采用 1 ms 定时轮询而非统一对象等待表，`STATX`/`CLOSE_RANGE` 通过标准 `ENOSYS` 回退，不包含完整信号投递或不可信多租户隔离。RQHost 窗口、自动拉起与 ≤10.000 s 收紧门禁留待 K-05 E 独立验证，既有 [WFI 唤醒问题](#zcore-arm64-153)继续单独跟踪。
+
 <a id="zcore-arm64-156"></a>
 
 ## Spark 上的 zCore ARM64 GNU 兼容范围（open）

@@ -1,0 +1,429 @@
+diff --git a/kernel-hal/src/bare/arch/aarch64/drivers.rs b/kernel-hal/src/bare/arch/aarch64/drivers.rs
+index a457eb7..5f8b972 100644
+--- a/kernel-hal/src/bare/arch/aarch64/drivers.rs
++++ b/kernel-hal/src/bare/arch/aarch64/drivers.rs
+@@ -46,14 +46,14 @@ pub fn init() {
+         match header.device_type() {
+             DeviceType::Block => {
+                 if let Ok(virtio_blk) = VirtIoBlk::new(header) {
+-                    info!("OS159_VIRTIO slot={} kind=blk irq={}", slot, irq);
++                    warn!("OS159_VIRTIO slot={} kind=blk irq={}", slot, irq);
+                     drivers::add_device(Device::Block(Arc::new(virtio_blk)));
+                 }
+             }
+             DeviceType::GPU => {
+                 if let Ok(gpu) = VirtIoGpu::new(header) {
+                     let di = gpu.info();
+-                    info!(
++                    warn!(
+                         "OS159_VIRTIO slot={} kind=gpu w={} h={} fb_size={} irq={}",
+                         slot, di.width, di.height, di.fb_size, irq
+                     );
+@@ -64,7 +64,7 @@ pub fn init() {
+                 if let Ok(input) = VirtIoInput::new(header) {
+                     let is_abs = input.capability(CapabilityType::Event).contains(EV_ABS);
+                     let dev = Arc::new(input);
+-                    info!(
++                    warn!(
+                         "OS159_VIRTIO slot={} kind=input abs={} irq={}",
+                         slot, is_abs as u8, irq
+                     );
+diff --git a/linux-object/src/loader/gnu.rs b/linux-object/src/loader/gnu.rs
+index 4cfdd6c..1397960 100644
+--- a/linux-object/src/loader/gnu.rs
++++ b/linux-object/src/loader/gnu.rs
+@@ -5,8 +5,9 @@ use crate::error::{LxError, LxResult};
+ use crate::fs::INodeExt;
+ use alloc::{collections::BTreeMap, string::String, sync::Arc, vec::Vec};
+ use core::ops::Range;
++use rcore_fs::vfs::INode;
+ use xmas_elf::{header::{Machine, Type}, program::Type as Ph, ElfFile};
+-use zircon_object::{util::elf_loader::VmarExt, vm::*};
++use zircon_object::{util::elf_loader::VmarExt, vm::*, ZxError};
+ 
+ /// A validated executable and interpreter, with absolute virtual address ranges.
+ pub struct GnuExec<'a> {
+@@ -92,6 +93,270 @@ fn layout(elf: &ElfFile<'_>, floor: usize) -> LxResult<Range<usize>> {
+     Ok(start..start.checked_add(end).ok_or(LxError::ENOEXEC)?)
+ }
+ 
++fn read_exact_inode(inode: &dyn INode, offset: usize, buf: &mut [u8]) -> LxResult<()> {
++    let mut done = 0;
++    while done < buf.len() {
++        let n = inode.read_at(offset + done, &mut buf[done..])?;
++        if n == 0 {
++            return Err(LxError::ENOEXEC);
++        }
++        done += n;
++    }
++    Ok(())
++}
++
++struct LoadSeg {
++    va: usize,
++    offset: usize,
++    file_size: usize,
++    mem_size: usize,
++    read: bool,
++    write: bool,
++    exec: bool,
++}
++
++/// Demand-paged GNU PIE executable backed by its read-only SFS inode.
++pub struct GnuInodeExec {
++    inode: Arc<dyn INode>,
++    segs: Vec<LoadSeg>,
++    entry_offset: usize,
++    interp: String,
++    linker: Vec<u8>,
++    app: Range<usize>,
++    ld: Range<usize>,
++    stack: Range<usize>,
++    initial: abi::Stack,
++}
++
++impl LinuxElfLoader {
++    /// Prepare a GNU PIE directly from an INode without reading the full binary into RAM.
++    pub fn prepare_gnu_inode(
++        &self,
++        vmar: &VmAddressRegion,
++        inode: Arc<dyn INode>,
++        path: &str,
++        args: &[String],
++        envs: &[String],
++        ids: [usize; 4],
++    ) -> LxResult<Option<GnuInodeExec>> {
++        let file_len = inode.metadata()?.size;
++        let hdr_len = file_len.min(64 * 1024);
++        let mut hdr = vec![0u8; hdr_len];
++        read_exact_inode(inode.as_ref(), 0, &mut hdr)?;
++        let main = elf64(&hdr)?;
++        let mut interp: Option<String> = None;
++        for p in main.program_iter() {
++            if p.get_type().map_err(|_| LxError::ENOEXEC)? != Ph::Interp {
++                continue;
++            }
++            let off = p.offset() as usize;
++            let sz = p.file_size() as usize;
++            let end = off.checked_add(sz).ok_or(LxError::ENOEXEC)?;
++            if sz == 0 || end > file_len || interp.is_some() {
++                return Err(LxError::ENOEXEC);
++            }
++            let mut raw = vec![0u8; sz];
++            if end <= hdr.len() {
++                raw.copy_from_slice(&hdr[off..end]);
++            } else {
++                read_exact_inode(inode.as_ref(), off, &mut raw)?;
++            }
++            let bytes = raw.strip_suffix(&[0]).ok_or(LxError::ENOEXEC)?;
++            if !bytes.starts_with(b"/") || bytes.contains(&0) {
++                return Err(LxError::ENOEXEC);
++            }
++            interp = Some(String::from(
++                core::str::from_utf8(bytes).map_err(|_| LxError::ENOEXEC)?,
++            ));
++        }
++        let Some(interp) = interp else { return Ok(None) };
++
++        let h = &main.header.pt2;
++        if h.type_().as_type() != Type::SharedObject {
++            return Err(LxError::ENOEXEC);
++        }
++        let mut align = PAGE_SIZE;
++        let mut end = 0;
++        let mut has_headers = false;
++        let mut has_entry = false;
++        let mut segs = Vec::new();
++        for p in main.program_iter().filter(|p| p.get_type() == Ok(Ph::Load)) {
++            let a = p.align() as usize;
++            let va = p.virtual_addr() as usize;
++            let offset = p.offset() as usize;
++            let size = p.file_size() as usize;
++            let mem = p.mem_size() as usize;
++            if !a.is_power_of_two() || va % a != offset % a || va % PAGE_SIZE != offset % PAGE_SIZE
++                || round_down_pages(va) < end || mem == 0 || size > mem
++                || offset > file_len || size > file_len - offset
++            {
++                return Err(LxError::ENOEXEC);
++            }
++            align = align.max(a);
++            end = align_up(va.checked_add(mem).ok_or(LxError::ENOEXEC)?, PAGE_SIZE)?;
++            has_headers |= offset == 0 && va == 0 && p.flags().is_read()
++                && size >= h.ph_offset() as usize + h.ph_count() as usize * 56;
++            has_entry |= p.flags().is_execute()
++                && (va..va + size).contains(&(h.entry_point() as usize));
++            segs.push(LoadSeg {
++                va,
++                offset,
++                file_size: size,
++                mem_size: mem,
++                read: p.flags().is_read(),
++                write: p.flags().is_write(),
++                exec: p.flags().is_execute(),
++            });
++        }
++        if !has_headers || !has_entry {
++            return Err(LxError::ENOEXEC);
++        }
++        let start = align_up(vmar.addr(), align)?;
++        let app = start..start.checked_add(end).ok_or(LxError::ENOEXEC)?;
++
++        let linker = self.root_inode.lookup(&interp)?.read_as_vec()?;
++        let ld_elf = elf64(&linker)?;
++        if interpreter(&ld_elf)?.is_some() {
++            return Err(LxError::ENOEXEC);
++        }
++        let ld = layout(&ld_elf, app.end)?;
++        let stack = ld.end..ld.end.checked_add(self.stack_pages * PAGE_SIZE).ok_or(LxError::ENOMEM)?;
++        if !vmar.contains(stack.end - 1) {
++            return Err(LxError::ENOMEM);
++        }
++        let [uid, euid, gid, egid] = ids;
++        let auxv = BTreeMap::from([
++            (abi::AT_BASE, ld.start),
++            (abi::AT_ENTRY, app.start + h.entry_point() as usize),
++            (abi::AT_PHDR, app.start + h.ph_offset() as usize),
++            (abi::AT_PHENT, h.ph_entry_size() as usize),
++            (abi::AT_PHNUM, h.ph_count() as usize),
++            (abi::AT_PAGESZ, PAGE_SIZE),
++            (11, uid), (12, euid), (13, gid), (14, egid),
++            (16, 3),
++            (17, 100),
++            (23, (uid != euid || gid != egid) as usize),
++            (26, 0),
++        ]);
++        let fixed = 3 * 8 + (auxv.len() + 3) * 16 + path.len() + 1 + 16 + 15;
++        let need = args.iter().chain(envs).try_fold(fixed, |n, s| n.checked_add(s.len() + 9));
++        if need.ok_or(LxError::E2BIG)? > abi::STACK_LIMIT.min(stack.len()) {
++            return Err(LxError::E2BIG);
++        }
++        let info = abi::ProcInitInfo { args: args.to_vec(), envs: envs.to_vec(), auxv };
++        let initial = info.push_for(stack.end, Some(path));
++        Ok(Some(GnuInodeExec {
++            inode,
++            segs,
++            entry_offset: h.entry_point() as usize,
++            interp,
++            linker,
++            app,
++            ld,
++            stack,
++            initial,
++        }))
++    }
++}
++
++impl GnuInodeExec {
++    /// Map read-only PT_LOAD segments on demand from inode and copy only writable segments.
++    pub fn install(self, vmar: &Arc<VmAddressRegion>, pid: u64) -> LxResult<(usize, usize)> {
++        let app_vmar = vmar.allocate_at(
++            self.app.start - vmar.addr(),
++            self.app.len(),
++            VmarFlags::CAN_MAP_RXW,
++            PAGE_SIZE,
++        )?;
++        for seg in self.segs {
++            let page_offset = seg.va % PAGE_SIZE;
++            let vmar_off = seg.va - page_offset;
++            let vmo_pages = pages(seg.mem_size + page_offset);
++            let vmo_len = vmo_pages * PAGE_SIZE;
++            let mut flags = MMUFlags::USER;
++            if seg.read {
++                flags.insert(MMUFlags::READ);
++            }
++            if seg.write {
++                flags.insert(MMUFlags::WRITE);
++            }
++            if seg.exec {
++                flags.insert(MMUFlags::EXECUTE);
++            }
++            if !seg.write {
++                let file_base = seg.offset - page_offset;
++                let seg_off = seg.offset;
++                let seg_end = seg.offset + seg.file_size;
++                let node = self.inode.clone();
++                let vmo = VmObject::new_readonly_paged(vmo_pages, move |page, buf| {
++                    let fstart = file_base + page;
++                    let lo = fstart.max(seg_off);
++                    let hi = (fstart + buf.len()).min(seg_end);
++                    let mut done = 0;
++                    let want = hi.saturating_sub(lo);
++                    while done < want {
++                        let dst_off = (lo - fstart) + done;
++                        let n = node
++                            .read_at(lo + done, &mut buf[dst_off..dst_off + (want - done)])
++                            .map_err(|_| ZxError::IO)?;
++                        if n == 0 || n > want - done {
++                            return Err(ZxError::IO);
++                        }
++                        done += n;
++                    }
++                    Ok(())
++                })?;
++                app_vmar.map_ext(
++                    Some(vmar_off),
++                    vmo,
++                    0,
++                    vmo_len,
++                    flags & MMUFlags::RXW,
++                    flags,
++                    false,
++                    false,
++                    false,
++                )?;
++            } else {
++                let vmo = VmObject::new_paged(vmo_pages);
++                let mut buf = vec![0u8; PAGE_SIZE];
++                let mut done = 0;
++                while done < seg.file_size {
++                    let chunk = (seg.file_size - done).min(PAGE_SIZE);
++                    read_exact_inode(self.inode.as_ref(), seg.offset + done, &mut buf[..chunk])?;
++                    vmo.write(page_offset + done, &buf[..chunk])?;
++                    done += chunk;
++                }
++                app_vmar.map_at(vmar_off, vmo, 0, vmo_len, flags)?;
++            }
++        }
++        let linker = elf64(&self.linker)?;
++        let ld_vmar = vmar.allocate_at(
++            self.ld.start - vmar.addr(),
++            self.ld.len(),
++            VmarFlags::CAN_MAP_RXW,
++            PAGE_SIZE,
++        )?;
++        ld_vmar.load_from_elf(&linker)?;
++        let stack = VmObject::new_paged(self.stack.len() / PAGE_SIZE);
++        stack.write(self.stack.len() - self.initial.len(), &self.initial)?;
++        vmar.map_at(
++            self.stack.start - vmar.addr(),
++            stack,
++            0,
++            self.stack.len(),
++            MMUFlags::READ | MMUFlags::WRITE | MMUFlags::USER,
++        )?;
++        let pc = self.ld.start + linker.header.pt2.entry_point() as usize;
++        let sp = self.stack.end - self.initial.len();
++        info!(
++            "OS156_LOAD pid={} pc={:#x} base={:#x} interpreter={:#x} sp={:#x} entry={:#x} ld={}",
++            pid, pc, self.app.start, self.ld.start, sp, self.app.start + self.entry_offset, self.interp
++        );
++        Ok((pc, sp))
++    }
++}
++
+ impl LinuxElfLoader {
+     /// Inspect PT_INTERP without following it recursively or parsing GNU sections.
+     /// The original static program path remains responsible for files without it.
+diff --git a/linux-syscall/src/lib.rs b/linux-syscall/src/lib.rs
+index e6fd40c..91c2df4 100644
+--- a/linux-syscall/src/lib.rs
++++ b/linux-syscall/src/lib.rs
+@@ -81,7 +81,7 @@ impl Syscall<'_> {
+         let actor = (self.zircon_process().id(), self.thread.id(), self.linux_process().parent().is_some());
+         #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+         if actor.2 {
+-            info!("OS156_CALL pid={} thread={} nr={} args={:x?}", actor.0, actor.1, num, args);
++            debug!("OS156_CALL pid={} thread={} nr={} args={:x?}", actor.0, actor.1, num, args);
+         }
+         let ret = match sys_type {
+             Sys::READ => self.sys_read_or_eventfd(a0.into(), a1.into(), a2).await,
+@@ -283,13 +283,13 @@ impl Syscall<'_> {
+         };
+         #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+         if actor.2 {
+-            info!("OS156_RET pid={} thread={} nr={} result={:?}", actor.0, actor.1, num, ret);
++            debug!("OS156_RET pid={} thread={} nr={} result={:?}", actor.0, actor.1, num, ret);
+         }
+         // OS156_RET already records each result with its actual actor. Keep
+         // the supervisor's untagged returns for the A/B wait4 cross-check.
+         #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+         if !actor.2 {
+-            info!("<= {:?}", ret);
++            debug!("<= {:?}", ret);
+         }
+         #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
+         info!("<= {:?}", ret);
+@@ -305,9 +305,11 @@ impl Syscall<'_> {
+         let [a0, a1, a2, a3, a4, _a5] = args;
+         debug!("aarch6464_syscall: {:?}, args: {:?}", sys_type, args);
+         match sys_type {
+-            // GNU libc disables restartable sequences on ENOSYS.
++            // GNU libc / Rust std fall back cleanly on ENOSYS.
+             Sys::RSEQ => Err(LxError::ENOSYS),
+             Sys::CLONE3 => Err(LxError::ENOSYS),
++            Sys::STATX => Err(LxError::ENOSYS),
++            Sys::CLOSE_RANGE => Err(LxError::ENOSYS),
+             Sys::CLONE if a0 == 0x4111 => self.vfork_with_stack(a1).await,
+             Sys::CLONE => self.sys_clone(a0, a1, a2.into(), a3, a4.into()),
+             _ => self.unknown_syscall(sys_type),
+diff --git a/linux-syscall/src/task.rs b/linux-syscall/src/task.rs
+index e2c1681..b643be4 100644
+--- a/linux-syscall/src/task.rs
++++ b/linux-syscall/src/task.rs
+@@ -339,6 +339,7 @@ impl Syscall<'_> {
+         // Read program file
+         let proc = self.linux_process();
+         let inode = proc.lookup_inode(path)?;
++        #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
+         let data = inode.read_as_vec()?;
+ 
+         let path = path.to_string();
+@@ -351,7 +352,7 @@ impl Syscall<'_> {
+         // Resolve the interpreter while the old image and CLOEXEC descriptors
+         // are still intact. Return to the caller on ENOENT or ENOEXEC.
+         #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+-        let prepared = loader.prepare_gnu(&vmar, &data, &path, &args, &envs, [
++        let prepared = loader.prepare_gnu_inode(&vmar, inode.clone(), &path, &args, &envs, [
+             proc.uid() as usize, proc.uid() as usize,
+             proc.gid() as usize, proc.gid() as usize,
+         ])
+@@ -359,6 +360,12 @@ impl Syscall<'_> {
+                 info!("OS156_REJECT pid={} path={} errno={:?}",
+                       self.zircon_process().id(), path, err);
+             })?;
++        #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++        let static_data = if prepared.is_none() {
++            Some(inode.read_as_vec()?)
++        } else {
++            None
++        };
+         vmar.clear()?;
+         proc.update_program_break(|_| 0);
+         proc.remove_cloexec_files();
+@@ -368,7 +375,7 @@ impl Syscall<'_> {
+             self.thread.set_tid_address(0.into());
+             match prepared {
+                 Some(image) => image.install(&vmar, self.zircon_process().id())?,
+-                None => loader.load(&vmar, &data, args, envs, path)?,
++                None => loader.load(&vmar, static_data.as_deref().unwrap(), args, envs, path)?,
+             }
+         };
+         #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
+diff --git a/loader/src/linux.rs b/loader/src/linux.rs
+index a850fae..03488f4 100644
+--- a/loader/src/linux.rs
++++ b/loader/src/linux.rs
+@@ -201,7 +201,7 @@ async fn handle_user_trap(thread: &CurrentThread, mut ctx: Box<UserContext>) ->
+             Ok(())
+         }
+         TrapReason::PageFault(vaddr, flags) => {
+-            warn!(
++            debug!(
+                 "page fault from user mode @ {:#x}({:?}), pid={}",
+                 vaddr, flags, pid
+             );
+diff --git a/zCore/src/fs.rs b/zCore/src/fs.rs
+index 6e7e317..a2fd752 100644
+--- a/zCore/src/fs.rs
++++ b/zCore/src/fs.rs
+@@ -36,8 +36,8 @@ cfg_if! {
+                         }
+                     }
+                     if let Some((idx, blk)) = virtio_sfs {
+-                        info!("OS159_SFS source=virtio-blk index={} readonly=1", idx);
+-                        Arc::new(BlockCache::new(Block::new(blk), 0x400))
++                        warn!("OS159_SFS source=virtio-blk index={} readonly=1", idx);
++                        Arc::new(BlockCache::new(Block::new(blk), 0x1000))
+                     } else if let Some(initrd) = init_ram_disk() {
+                         #[cfg(all(target_arch = "aarch64", feature = "link-user-img"))]
+                         info!("OS153_SFS embedded_bytes={} readonly=1", initrd.len());

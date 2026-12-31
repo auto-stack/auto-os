@@ -1,0 +1,43 @@
+diff --git a/linux-object/src/fs/rcore_fs_wrapper.rs b/linux-object/src/fs/rcore_fs_wrapper.rs
+index a665c0d..299a7f1 100644
+--- a/linux-object/src/fs/rcore_fs_wrapper.rs
++++ b/linux-object/src/fs/rcore_fs_wrapper.rs
+@@ -64,6 +64,12 @@ impl BlockDevice for Block {
+         self.0.read_block(block_id, buf).map_err(|_| DevError)
+     }
+ 
++    #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++    fn write_at(&self, _block_id: usize, _buf: &[u8]) -> Result<()> {
++        Err(DevError)
++    }
++
++    #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
+     fn write_at(&self, block_id: usize, buf: &[u8]) -> Result<()> {
+         self.0.write_block(block_id, buf).map_err(|_| DevError)
+     }
+diff --git a/zCore/src/fs.rs b/zCore/src/fs.rs
+index c88c83a..6e7e317 100644
+--- a/zCore/src/fs.rs
++++ b/zCore/src/fs.rs
+@@ -25,7 +25,20 @@ cfg_if! {
+                 }
+                 #[cfg(not(feature = "mock-disk"))] {
+                     use linux_object::fs::rcore_fs_wrapper::*;
+-                    if let Some(initrd) = init_ram_disk() {
++                    let mut virtio_sfs = None;
++                    for (idx, blk) in kernel_hal::drivers::all_block().as_vec().iter().enumerate() {
++                        let mut sec0 = [0u8; 512];
++                        if blk.read_block(0, &mut sec0).is_ok()
++                            && u32::from_le_bytes([sec0[0], sec0[1], sec0[2], sec0[3]]) == 0x2f8d_be2b
++                        {
++                            virtio_sfs = Some((idx, blk.clone()));
++                            break;
++                        }
++                    }
++                    if let Some((idx, blk)) = virtio_sfs {
++                        info!("OS159_SFS source=virtio-blk index={} readonly=1", idx);
++                        Arc::new(BlockCache::new(Block::new(blk), 0x400))
++                    } else if let Some(initrd) = init_ram_disk() {
+                         #[cfg(all(target_arch = "aarch64", feature = "link-user-img"))]
+                         info!("OS153_SFS embedded_bytes={} readonly=1", initrd.len());
+                         Arc::new(MemBuf::new(initrd))

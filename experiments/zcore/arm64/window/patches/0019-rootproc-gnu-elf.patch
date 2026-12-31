@@ -1,0 +1,73 @@
+diff --git a/loader/src/linux.rs b/loader/src/linux.rs
+index 2e730dc..a850fae 100644
+--- a/loader/src/linux.rs
++++ b/loader/src/linux.rs
+@@ -34,6 +34,16 @@ pub fn run(args: Vec<String>, envs: Vec<String>, rootfs: Arc<dyn FileSystem>) ->
+     let pg_token = kernel_hal::vm::current_vmtoken();
+     debug!("current pgt = {:#x}", pg_token);
+     //调用zircon-object/src/task/thread.start设置好要执行的thread
++    #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++    let (entry, sp) = if let Some(gnu) = loader
++        .prepare_gnu(&proc.vmar(), &data, &path, &args, &envs, [0, 0, 0, 0])
++        .unwrap()
++    {
++        gnu.install(&proc.vmar(), proc.id()).unwrap()
++    } else {
++        loader.load(&proc.vmar(), &data, args, envs, path).unwrap()
++    };
++    #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
+     let (entry, sp) = loader.load(&proc.vmar(), &data, args, envs, path).unwrap();
+ 
+     thread
+diff --git a/zircon-object/src/util/elf_loader.rs b/zircon-object/src/util/elf_loader.rs
+index 58c6219..95d69e4 100644
+--- a/zircon-object/src/util/elf_loader.rs
++++ b/zircon-object/src/util/elf_loader.rs
+@@ -37,7 +37,7 @@ impl VmarExt for VmAddressRegion {
+         {
+             let mut first_vmo = None;
+             for ph in elf.program_iter() {
+-                if ph.get_type().unwrap() != Type::Load {
++                if ph.get_type() != Ok(Type::Load) {
+                     continue;
+                 }
+                 let vmo = make_vmo(elf, ph)?;
+@@ -56,7 +56,7 @@ impl VmarExt for VmAddressRegion {
+     }
+     fn map_from_elf(&self, elf: &ElfFile, vmo: Arc<VmObject>) -> ZxResult {
+         for ph in elf.program_iter() {
+-            if ph.get_type().unwrap() != Type::Load {
++            if ph.get_type() != Ok(Type::Load) {
+                 continue;
+             }
+             let offset = ph.virtual_addr() as usize;
+@@ -87,7 +87,7 @@ impl HostPageElfExt for VmAddressRegion {
+         let mut page_flags = vec![MMUFlags::empty(); pages(size)];
+ 
+         for ph in elf.program_iter() {
+-            if ph.get_type().unwrap() != Type::Load {
++            if ph.get_type() != Ok(Type::Load) {
+                 continue;
+             }
+             let data = match ph.get_data(elf).unwrap() {
+@@ -188,7 +188,7 @@ pub trait ElfExt {
+ impl ElfExt for ElfFile<'_> {
+     fn load_segment_size(&self) -> usize {
+         self.program_iter()
+-            .filter(|ph| ph.get_type().unwrap() == Type::Load)
++            .filter(|ph| ph.get_type() == Ok(Type::Load))
+             .map(|ph| pages((ph.virtual_addr() + ph.mem_size()) as usize))
+             .max()
+             .unwrap_or(0)
+@@ -197,9 +197,9 @@ impl ElfExt for ElfFile<'_> {
+ 
+     fn get_symbol_address(&self, symbol: &str) -> Option<u64> {
+         for section in self.section_iter() {
+-            if let SectionData::SymbolTable64(entries) = section.get_data(self).unwrap() {
++            if let Ok(SectionData::SymbolTable64(entries)) = section.get_data(self) {
+                 for e in entries {
+-                    if e.get_name(self).unwrap() == symbol {
++                    if e.get_name(self).ok() == Some(symbol) {
+                         return Some(e.value());
+                     }
+                 }

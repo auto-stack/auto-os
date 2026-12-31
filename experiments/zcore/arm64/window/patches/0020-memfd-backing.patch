@@ -1,0 +1,88 @@
+diff --git a/linux-object/src/fs/file.rs b/linux-object/src/fs/file.rs
+index 9980858..c759bc0 100644
+--- a/linux-object/src/fs/file.rs
++++ b/linux-object/src/fs/file.rs
+@@ -101,6 +101,8 @@ pub(super) const SEAL_FUTURE_WRITE: usize = 16;
+ struct FileInner {
+     /// memfd seal bits shared across dup/fork/SCM_RIGHTS
+     seals: Option<Arc<Mutex<usize>>>,
++    /// memfd backing VMO kept alive while any open description references this memfd
++    memfd_vmo: Option<Arc<Mutex<Option<Arc<VmObject>>>>>,
+     /// content offset on read/write
+     offset: u64,
+     /// file open options
+@@ -232,6 +234,7 @@ impl File {
+             path,
+             inner: RwLock::new(FileInner {
+                 seals: None,
++                memfd_vmo: None,
+                 offset: 0,
+                 flags,
+                 inode,
+@@ -256,9 +259,17 @@ impl File {
+         meta.gid = gid as usize;
+         inner.inode.set_metadata(&meta)?;
+         inner.seals = Some(Arc::new(Mutex::new(if allow_sealing { 0 } else { SEAL_SEAL })));
++        inner.memfd_vmo = Some(Arc::new(Mutex::new(None)));
+         Ok(())
+     }
+ 
++    /// Pin a shared VMO on a memfd so mmap->write->munmap->read/mmap stays coherent until close.
++    pub(super) fn pin_memfd_vmo(&self, vmo: &Arc<VmObject>) {
++        if let Some(slot) = &self.inner.read().memfd_vmo {
++            *slot.lock() = Some(vmo.clone());
++        }
++    }
++
+     /// Return current seal bits (0 if not a memfd).
+     pub(super) fn seal_bits(&self) -> usize {
+         self.inner.read().seal_bits()
+@@ -277,7 +288,13 @@ impl File {
+         if !inner.flags.writable() || *seals & SEAL_SEAL != 0 {
+             return Err(LxError::EPERM);
+         }
+-        if bits & SEAL_WRITE != 0 && super::shared::has_writable_mapping(inner.inode.as_ref()) {
++        let pinned = inner
++            .memfd_vmo
++            .as_ref()
++            .is_some_and(|slot| slot.lock().is_some());
++        if bits & SEAL_WRITE != 0
++            && super::shared::has_writable_mapping(inner.inode.as_ref(), pinned)
++        {
+             return Err(LxError::EBUSY);
+         }
+         *seals |= bits;
+diff --git a/linux-object/src/fs/shared.rs b/linux-object/src/fs/shared.rs
+index 02dd663..05cb5aa 100644
+--- a/linux-object/src/fs/shared.rs
++++ b/linux-object/src/fs/shared.rs
+@@ -39,10 +39,11 @@ pub(super) fn lookup_vmo(node: &dyn INode) -> Option<Arc<VmObject>> {
+     find_entry(&mut table, node).and_then(|e| e.pages.upgrade())
+ }
+ 
+-pub(super) fn has_writable_mapping(node: &dyn INode) -> bool {
++pub(super) fn has_writable_mapping(node: &dyn INode, pinned: bool) -> bool {
++    let min_live = usize::from(pinned);
+     let mut table = SHARED.lock();
+     find_entry(&mut table, node)
+-        .is_some_and(|e| e.pages.strong_count() != 0 && e.writable.load(Ordering::Acquire))
++        .is_some_and(|e| e.pages.strong_count() > min_live && e.writable.load(Ordering::Acquire))
+ }
+ 
+ impl File {
+@@ -71,6 +72,7 @@ impl File {
+                 if write {
+                     entry.writable.store(true, Ordering::Release);
+                 }
++                self.pin_memfd_vmo(&vmo);
+                 return Ok(vmo);
+             }
+         }
+@@ -92,6 +94,7 @@ impl File {
+             #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+             id: zircon_object::object::KernelObject::id(&*vmo),
+         });
++        self.pin_memfd_vmo(&vmo);
+         Ok(vmo)
+     }
+ }
