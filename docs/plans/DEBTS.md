@@ -13,7 +13,7 @@
 
 ## Spark 上的 zCore ARM64 Counter 独立窗兼容范围（open）
 
-[PLAN-159](159-spark-zcore-arm64-counter-window.md) · [执行报告](../reports/plan-159.md) · [复现命令](../../experiments/zcore/arm64/window/README.md) · [补丁说明](../../experiments/zcore/arm64/window/patches/README.md)
+[PLAN-159](archive/159-spark-zcore-arm64-counter-window.md) · [执行报告](../reports/plan-159.md) · [独立终审](../reviews/plan-159.md#review-01) · [复现命令](../../experiments/zcore/arm64/window/README.md) · [补丁说明](../../experiments/zcore/arm64/window/patches/README.md)
 
 - **图形与输出边界**：当前验证基于 QEMU `virt` 单核、`virtio-gpu-device`（800×600 `/dev/fb0` + 显式 `flush()`）、`virtio-tablet-device`（`/dev/input/event0` + GIC-400 SPI IRQ）以及来宾内单窗 `libwayland-server` 软件合成器。未覆盖多窗口合成、DRM/KMS 物理输出、硬件 GPU/Vulkan/GLES 加速、SMP、高分屏缩放或实机面板驱动。Counter 默认 480×680 窗口在 800×600 屏幕裁去底部空白区，所有按钮与显示文本完整可见可点。
 - **只读根盘与内存边界**：因预构 `aarch64_uefi.efi`（rayboot）仅建立 1 GiB 线性映射，zCore 固定 `-m 1G` 并使用 `0x4000_0000..0x7000_0000`（768 MiB），通过只读 VirtIO-Blk `rootfs.sfs` 与有界 $O(1)$ 4 KiB 页缓存（上限 160 MiB）承载运行库与二进制；若未来载荷超过单核 1 GiB 映射上限，需另行演进引导器或外挂块设备策略。

@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-159
-status: execution_done
+status: archived
 feature_name: spark-zcore-arm64-counter-window
 author: [Antigravity]
 plan_revision: 1
@@ -21,7 +21,7 @@ total_steps: 9
 
 ## 0. 变更摘要
 
-承接 [K-05 D](../roadmaps/autoos-kernel-ports.md#k-05) 与[设计 06 r11](../design/06-low-power-devices-and-kernel-roadmap.md#spark-counter-window)。[PLAN-153](archive/153-spark-zcore-arm64-native.md) 已交付静态 Auto ELF，[PLAN-158（原 PLAN-156）](archive/158-spark-zcore-arm64-linux-abi.md) 已交付 GNU 动态装载、线程、进程回收与本地 IPC。本期（K-05 D）冻结同一套 AArch64 纯 Wayland `autonix-counter` 安装包与 `emit-aunix-a2r-app` / 安装校验入口，在 Aunix ARM64 KVM 与独立引导的 ARM64 zCore（TCG 参照 + KVM 正式验收）上验证真实显示输出、真实 QMP 输入交互（`0 → 1 → 2 → Reset 0 → 关窗 → 新进程重开 0`）、安装预检与单字节篡改拒绝，以及 A/B 静态原件回归。RQHost 窗口、自动拉起与断连留给下一计划 K-05 E。
+承接 [K-05 D](../../roadmaps/autoos-kernel-ports.md#k-05) 与[设计 06 r11](../../design/06-low-power-devices-and-kernel-roadmap.md#spark-counter-window)。[PLAN-153](153-spark-zcore-arm64-native.md) 已交付静态 Auto ELF，[PLAN-158（原 PLAN-156）](158-spark-zcore-arm64-linux-abi.md) 已交付 GNU 动态装载、线程、进程回收与本地 IPC。本期（K-05 D）冻结同一套 AArch64 纯 Wayland `autonix-counter` 安装包与 `emit-aunix-a2r-app` / 安装校验入口，在 Aunix ARM64 KVM 与独立引导的 ARM64 zCore（TCG 参照 + KVM 正式验收）上验证真实显示输出、真实 QMP 输入交互（`0 → 1 → 2 → Reset 0 → 关窗 → 新进程重开 0`）、安装预检与单字节篡改拒绝，以及 A/B 静态原件回归。RQHost 窗口、自动拉起与断连留给下一计划 K-05 E。
 
 ## 1. 目标
 
@@ -63,8 +63,8 @@ total_steps: 9
 ## 4. 需求分析与背景调查
 
 1. **前置交付与可复用资产**：
-   - [PLAN-158（K-05 C）](archive/158-spark-zcore-arm64-linux-abi.md) 已验证 ARM64 zCore 直接执行 GNU PIE、共享库 `DT_RUNPATH`、pthread/TLS/futex、进程回收与 subreaper、Unix 流套接字、`SO_PEERCRED`、`SCM_RIGHTS`、共享映射与 `flock`。
-   - [PLAN-142（K-02 x86_64）](archive/142-zcore-x86-64-native-counter.md) 已验证同一套架构思路：在 zCore 来宾内以 [compositor.c](../../experiments/zcore/display/compositor.c) 提供单窗 `libwayland-server`，经 `/dev/fb0` 输出、经 `/dev/input/event0` 接收 QMP 指针事件，客户端与启动器执行原始安装态 ELF；其 [0011～0014 补丁](../../experiments/zcore/patches/) 提供了 `memfd`、`epoll`、`eventfd`、`timerfd`、`socketpair`、目录项类型及大只读段按需缺页等参考实现（移植到 ARM64 时按首错逐项验证，不直接照搬 x86_64 寄存器/PS2/APIC 逻辑）。
+   - [PLAN-158（K-05 C）](158-spark-zcore-arm64-linux-abi.md) 已验证 ARM64 zCore 直接执行 GNU PIE、共享库 `DT_RUNPATH`、pthread/TLS/futex、进程回收与 subreaper、Unix 流套接字、`SO_PEERCRED`、`SCM_RIGHTS`、共享映射与 `flock`。
+   - [PLAN-142（K-02 x86_64）](142-zcore-x86-64-native-counter.md) 已验证同一套架构思路：在 zCore 来宾内以 [compositor.c](../../../experiments/zcore/display/compositor.c) 提供单窗 `libwayland-server`，经 `/dev/fb0` 输出、经 `/dev/input/event0` 接收 QMP 指针事件，客户端与启动器执行原始安装态 ELF；其 [0011～0014 补丁](../../../experiments/zcore/patches/) 提供了 `memfd`、`epoll`、`eventfd`、`timerfd`、`socketpair`、目录项类型及大只读段按需缺页等参考实现（移植到 ARM64 时按首错逐项验证，不直接照搬 x86_64 寄存器/PS2/APIC 逻辑）。
 2. **zCore ARM64 现况勘察（基于 `P156/src/adapted`）**：
    - `drivers/src/virtio/gpu.rs`（`VirtIoGpu`）与 `drivers/src/virtio/input.rs`（`VirtIoInput`）已在源码树中，分别实现 `DisplayScheme`（`need_flush() == true`、`flush()`）与 `InputScheme`（`handle_irq()`、`EventListener<InputEvent>`）。
    - `linux-object/src/fs/mod.rs:165-192` 已在 `drivers::all_display()` 非空时自动注册 `/dev/fb0`、`/dev/input/eventX`、`/dev/input/mouseX`。
@@ -74,7 +74,7 @@ total_steps: 9
    - 缺口 4：zCore SFS 容量与内存——目前 `PLAN-158` 1 GiB RAM 中内核可用约 500 MiB，SFS 8.7 MiB。引入 `autonix-counter`（纯 Wayland `iced_tiny_skia`）、启动器、Wayland/字体运行库后，需实测 SFS 体积与来宾内存占用；若 1 GiB 不足，按需在设计范围内调整单核 RAM（如 2 GiB，记录实测空闲页数与增量）。
 3. **纯 Wayland Counter 与安装校验入口**：
    - `auto-ui-runtime/Cargo.toml` 默认不启用 `linux-x11` 即为纯 Wayland + `iced_tiny_skia` 软件渲染（经 `wl_shm` 提交帧，零 GPU/Vulkan/X11 依赖）。
-   - 使用与 [Linux 安装态合同](../specs/release/linux-app-launch.md) 及 [counter-iteration.md](../../../auto-ui/docs/guides/counter-iteration.md) 一致的 `emit-aunix-a2r-app`（`--package-target spark-arm64-dev`，含 `verify` 与 `launch-dev --render-mode independent`）或轻量化纯 Wayland 启动器，以 `packages/counter/package-manifest.json` + `counter.release.json` + `bin/autonix-counter` 的真实安装态校验先于子进程创建（`spawns == 0` 拒绝单字节篡改）。在 T-01 实测确认目标工具与 Counter ELF 的实际 `PT_INTERP` 与 `NEEDED` 闭包并锁定。
+   - 使用与 [Linux 安装态合同](../../specs/release/linux-app-launch.md) 及 [counter-iteration.md](../../../../auto-ui/docs/guides/counter-iteration.md) 一致的 `emit-aunix-a2r-app`（`--package-target spark-arm64-dev`，含 `verify` 与 `launch-dev --render-mode independent`）或轻量化纯 Wayland 启动器，以 `packages/counter/package-manifest.json` + `counter.release.json` + `bin/autonix-counter` 的真实安装态校验先于子进程创建（`spawns == 0` 拒绝单字节篡改）。在 T-01 实测确认目标工具与 Counter ELF 的实际 `PT_INTERP` 与 `NEEDED` 闭包并锁定。
 4. **用户已批准授权（2026-12-31）**：
    - 范围：闭环 K-05 核心五阶段（完成 D 独立窗与 E RQ 窗并归档推送）；StarryOS ARM64 与选板实机留作独立分支线；WFI 债务 `zcore-arm64-153` 单独跟踪。
    - 时限：详见 §10 专项计时规则。
@@ -169,6 +169,8 @@ total_steps: 9
 |---|---|---|---:|---|---|
 | 2026-12-31 | new | PLAN-159 | 1 | pass | work（已获用户授权闭环 K-05 D/E 及 §10 专项计时，立即创建 `.wt/os-159` 并从 T-01 开始） |
 | 2026-12-31 | work | PLAN-159 | 1 | execution_done | review（9/9 任务完成，正式 5 轮批次 `formal01`、离线复算 0.741 s、14 项变异反例 1.383 s、单测 5/5 0.171 s 全部通过） |
+| 2026-12-31 | review | PLAN-159 | 1 | pass | merge（独立只读复审 `52db1e1` 零阻断通过，独立五轮 `review159-01`、离线复算 0.721 s、反例 14/14 1.401 s、7 帧视觉核验全通，见[终审报告](../../reviews/plan-159.md#review-01)） |
+| 2026-12-31 | merge | PLAN-159 | 1 | archived | 已合入 `main`、归档、清理 `.wt/os-159` 并完成主检出复算；保留 `OS-159-HOLD` 供 K-05 E 复用 |
 
 2026-12-31 · stage: new · PLAN-159 r1 · 源基线 `auto-os@385c2c9b1b3ac86230ba5708f0e88169699479a7`（已推送 `origin/main`），承接已归档的 PLAN-158（K-05 C）。已核对文档结构、任务与验收编号、相对路径及 §3 固定源提交。尚未执行任何实施或复审。
 

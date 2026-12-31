@@ -1,6 +1,6 @@
 # PLAN-159 执行报告：Spark ARM64 上的 zCore Counter 独立窗（K-05 D）
 
-2026-12-31 · 计划：[PLAN-159 r1](../plans/159-spark-zcore-arm64-counter-window.md) · 路线：[K-05 D](../roadmaps/autoos-kernel-ports.md#k-05) · 复跑入口：[experiments/zcore/arm64/window/README.md](../../experiments/zcore/arm64/window/README.md) · 补丁集：[patches/README.md](../../experiments/zcore/arm64/window/patches/README.md)
+2026-12-31 · 计划：[PLAN-159 r1](../plans/archive/159-spark-zcore-arm64-counter-window.md) · 终审：[review-01](../reviews/plan-159.md#review-01) · 路线：[K-05 D](../roadmaps/autoos-kernel-ports.md#k-05) · 复跑入口：[experiments/zcore/arm64/window/README.md](../../experiments/zcore/arm64/window/README.md) · 补丁集：[patches/README.md](../../experiments/zcore/arm64/window/patches/README.md)
 
 ## 1. 交付摘要
 
