@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-163
-status: executing
+status: execution_done
 feature_name: spark-starryos-arm64-replay
 author: [Antigravity]
 plan_revision: 1
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/kernel-ports]
-current_step: 0
+current_step: 7
 total_steps: 9
 ---
 
@@ -125,13 +125,13 @@ rcore-os/tgoskits (ARM64 StarryOS, aarch64-unknown-none-softfloat)
 
 ## 8. 执行步骤
 
-- [ ] T-01 创建隔离工作树 `.wt/os-163/auto-os`（`plan-163-dev`）与私有产物根 `P163`，拉取锁定 `tgoskits` 并安装隔离 `nightly-2026-11-13` 工具链。
-- [ ] T-02 在 Spark ARM64 上编译并实测引导 StarryOS ARM64 内核与 Alpine rootfs（实测 KVM 与 TCG、NVMe、VirtIO-GPU/Input 及 DRM/fb0 路径）。
-- [ ] T-03 装配只读冻结 ARM64 载荷（`hello-ac.elf`、`autonix-counter`、`ui-desktop`、`auto-ui-tool`、`notes_pad`、Nix glibc/Wayland 闭包），实测 K-01（原生 + 包预检 + IPC + 独立窗/RQ 窗/显式断连）。
-- [ ] T-04 实测 K-03 多应用并发桌面会话与跨全新 QEMU 冷重启 NVMe ext4 持久化闭环（Boot 1 → 关机 → Boot 2）。
-- [ ] T-05 实现 `experiments/starryos/arm64/{profile163.py, prepare.py, run.py, check.py, controls.py}` 与 `tests/test_starryos_arm64.py`（≥ 12 项反例，每条离线命令 ≤ `10.000 s`）。
-- [ ] T-06 显式构建冻结制品，记录宿主机门控快照并执行正式全量验收批次、离线复算、反例与单测。
-- [ ] T-07 编写 `experiments/starryos/arm64/README.md` 与 `docs/reports/plan-163.md`，提交至 `plan-163-dev` 转 `execution_done`。
+- [x] T-01 创建隔离工作树 `.wt/os-163/auto-os`（`plan-163-dev`）与私有产物根 `P163`，拉取锁定 `tgoskits` 并安装隔离 `nightly-2026-11-13` 工具链。
+- [x] T-02 在 Spark ARM64 上编译并实测引导 StarryOS ARM64 内核与 Alpine rootfs（实测 KVM 与 TCG、NVMe、VirtIO-GPU/Input 及 DRM/fb0 路径）。
+- [x] T-03 装配只读冻结 ARM64 载荷（`hello-ac.elf`、`autonix-counter`、`ui-desktop`、`auto-ui-tool`、`notes_pad`、Nix glibc/Wayland 闭包），实测 K-01（原生 + 包预检 + IPC + 独立窗/RQ 窗/显式断连）。
+- [x] T-04 实测 K-03 多应用并发桌面会话与跨全新 QEMU 冷重启 NVMe ext4 持久化闭环（Boot 1 → 关机 → Boot 2）。
+- [x] T-05 实现 `experiments/starryos/arm64/{profile163.py, prepare.py, run.py, check.py, controls.py}` 与 `tests/test_starryos_arm64.py`（≥ 12 项反例，每条离线命令 ≤ `10.000 s`）。
+- [x] T-06 显式构建冻结制品，记录宿主机门控快照并执行正式全量验收批次、离线复算、反例与单测。
+- [x] T-07 编写 `experiments/starryos/arm64/README.md` 与 `docs/reports/plan-163.md`，提交至 `plan-163-dev` 转 `execution_done`。
 - [ ] T-08 派发独立只读复审子代理审计冻结提交并在新目录独立复跑正式套件与反例。
 - [ ] T-09 终审 PASS 后合入 `main`、记录复审、更新设计 06 / 路线图 / `DEBTS.md`、归档清理 `.wt/os-163`、主检出复算并推送 `origin/main`。
 
