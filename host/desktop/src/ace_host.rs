@@ -330,7 +330,19 @@ impl VerifiedAaceCandidate {
             ));
         };
         let mut tools = Vec::with_capacity(5);
-        for key in ["aac", "ace_aac_bridge", "aav", "aa2r", "auto_parser_auto"] {
+        for (key, expected_rel) in [
+            ("aac", validated.manifest.tools.aac.rel_path.as_str()),
+            (
+                "ace_aac_bridge",
+                validated.manifest.tools.ace_aac_bridge.rel_path.as_str(),
+            ),
+            ("aav", validated.manifest.tools.aav.rel_path.as_str()),
+            ("aa2r", validated.manifest.tools.aa2r.rel_path.as_str()),
+            (
+                "auto_parser_auto",
+                validated.manifest.tools.auto_parser_auto.rel_path.as_str(),
+            ),
+        ] {
             let entry = tools_obj.get(key).and_then(|v| v.as_object()).ok_or_else(|| {
                 format!(
                     "aace.sdk/bad-candidate-section: 清单 `aace.tools.{key}` 缺失（{}）",
@@ -341,6 +353,12 @@ impl VerifiedAaceCandidate {
                 .get("rel_path")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| format!("aace.sdk/bad-candidate-section: `aace.tools.{key}.rel_path` 缺失"))?;
+            if rel_path != expected_rel {
+                return Err(format!(
+                    "aace.sdk/rel-path-mismatch: 清单 `aace.tools.{key}.rel_path` 为 `{rel_path}`，与已验证 SDK 预期 `{expected_rel}` 不符（{}）；拒绝启动，不回落 RACE",
+                    manifest.display()
+                ));
+            }
             let expected_b3 = entry
                 .get("blake3")
                 .and_then(|v| v.as_str())
@@ -753,6 +771,35 @@ pub fn resolve_impl_from_args(args: &[String]) -> Result<AceImpl, String> {
         }
     }
     resolve_impl(None)
+}
+
+/// PLAN-157 Phase 1 review Note #3: strictly parse optional `--aace-sdk-root <dir>`
+/// so a bare `--aace-sdk-root` or `--aace-sdk-root=` fails closed instead of silently
+/// omitting the `aace` section from the stamped candidate manifest.
+pub fn resolve_optional_path_flag(args: &[String], flag: &str) -> Result<Option<PathBuf>, String> {
+    let prefix = format!("{flag}=");
+    for (idx, arg) in args.iter().enumerate() {
+        if arg == flag {
+            let Some(val) = args
+                .get(idx + 1)
+                .filter(|v| !v.starts_with("--") && !v.trim().is_empty())
+            else {
+                return Err(format!(
+                    "aace.cli/invalid-flag-value: `{flag}` 缺少取值；拒绝静默忽略"
+                ));
+            };
+            return Ok(Some(PathBuf::from(val)));
+        }
+        if let Some(rest) = arg.strip_prefix(&prefix) {
+            if rest.trim().is_empty() {
+                return Err(format!(
+                    "aace.cli/invalid-flag-value: `{flag}=` 取值为空；拒绝静默忽略"
+                ));
+            }
+            return Ok(Some(PathBuf::from(rest)));
+        }
+    }
+    Ok(None)
 }
 
 /// 取可选位置值旗标（忽略紧随其后的下一个 `--...` 开关）。
@@ -2114,6 +2161,52 @@ mod tests {
         let host_rust = AceHost::load_with_impl_and_engine(Some("rust"), Some("ace")).unwrap();
         assert_eq!(host_rust.ace_impl, AceImpl::Rust);
         assert!(host_rust.aace_sdk.is_none());
+
+        // Phase 1 review Note #2: tampered rel_path in candidate manifest fails closed.
+        let mut raw_manifest: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.join(CANDIDATE_MANIFEST)).unwrap(),
+        )
+        .unwrap();
+        // Restore bin/aav bytes so SDK manifest validation passes, then tamper candidate rel_path.
+        *raw.last_mut().unwrap() ^= 0x01;
+        std::fs::write(&aav_path, &raw).unwrap();
+        raw_manifest["aace"]["tools"]["aav"]["rel_path"] =
+            serde_json::json!("../outside/evil-aav");
+        std::fs::write(
+            dir.join(CANDIDATE_MANIFEST),
+            serde_json::to_vec_pretty(&raw_manifest).unwrap(),
+        )
+        .unwrap();
+        let rel_err = AceHost::load_with_impl_and_engine(Some("auto"), Some("ace")).unwrap_err();
+        assert!(
+            rel_err.contains("aace.sdk/rel-path-mismatch"),
+            "expected rel_path mismatch reject: {rel_err}"
+        );
+
+        // Phase 1 review Note #3: bare `--aace-sdk-root` fails closed instead of returning None.
+        assert!(resolve_optional_path_flag(&["bin".into()], "--aace-sdk-root")
+            .unwrap()
+            .is_none());
+        assert!(resolve_optional_path_flag(
+            &["bin".into(), "--aace-sdk-root".into()],
+            "--aace-sdk-root"
+        )
+        .unwrap_err()
+        .contains("aace.cli/invalid-flag-value"));
+        assert!(resolve_optional_path_flag(
+            &["bin".into(), "--aace-sdk-root=".into()],
+            "--aace-sdk-root"
+        )
+        .unwrap_err()
+        .contains("aace.cli/invalid-flag-value"));
+        assert_eq!(
+            resolve_optional_path_flag(
+                &["bin".into(), "--aace-sdk-root=/tmp/sdk".into()],
+                "--aace-sdk-root"
+            )
+            .unwrap(),
+            Some(PathBuf::from("/tmp/sdk"))
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }

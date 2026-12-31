@@ -107,7 +107,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .any(|a| a == "--ace-stamp-candidate" || a.starts_with("--ace-stamp-candidate="))
     {
         let dir = ace_host::optional_flag_value(&args, "--ace-stamp-candidate").map(PathBuf::from);
-        let aace_sdk = ace_host::flag_value(&args, "--aace-sdk-root").map(PathBuf::from);
+        let aace_sdk = ace_host::resolve_optional_path_flag(&args, "--aace-sdk-root")
+            .map_err(std::io::Error::other)?;
         ace_host::stamp_candidate_with_aace(dir.as_deref(), aace_sdk.as_deref())
             .map_err(std::io::Error::other)?;
         return Ok(());
