@@ -11,6 +11,7 @@
 
 | 编号 | 文档 | 主题 | 状态 |
 |---|---|---|---|
+| 17 | [AACE 桌面与 AutoUI 真实应用齐平架构（RACE 退役前置）](17-aace-desktop-parity.md) | 正交双轨 `--ace-impl=rust\|auto` × `--ace-engine=ace\|a2r\|ac` 契约、AAV+AA2R 优先与 AAC 紧随策略、L0–L3 真实桌面源码阶梯及 RACE 物理退役门禁，及 [四波次交付路线](../roadmaps/autoos-aace-desktop-parity.md) | r1 定案（双轨推进中）· Wave 1 已立 [PLAN-157](../plans/157-aace-desktop-wave1-real-app-gap-audit-and-mvp.md) |
 | 16 | [AutoTools 跨平台日常换算与开发者工具箱产品设计](16-auto-tools-product-design.md) | 承接自 AutoCalc D-01/D-04 剥离的在线/离线汇率（Frankfurter/ECB 代理 + 离线降级）、8 类 48 单位、12 合 1 开发者工具（Base64/URL/JSON/UnixTS/Color/Text + SHA-256/CRC32/UUID/JWT/Cron/Diff）与日期/房贷速算，及 [演进路线](../roadmaps/auto-tools.md) | v1.0.0 (M1–M4) 已在独立本地仓 `auto-tools` `339b0b4` 交付（56/56 Oracle + 6/6 全绿），已登记 `apps.manifest`（`17858/17859`），待远端建仓后推送并切子模块 pin |
 | 15 | [AutoCalc 跨平台日常计算器产品与架构设计](15-auto-calc-product-design.md) | 聚焦 Standard/Scientific/Programmer 三模式商用旗舰跨平台计算器（任意精度 BigDecimal、64-bit 程序员 + IEEE-754 F32/F64 + Bit Grid、出版级排版、零网络）、`auto-tools` 与 `auto-math` 边界定案（D-01～D-04）及 [演进路线](../roadmaps/auto-calc.md) | v2.1 (M1–M6) 已在 `auto-calc` `98f1233` 交付并推进 OS pin（37/37 PASS） |
 | 14 | [AutoLens 与 AutoUI 全局文字选择](14-autolens.md) | Screenshot Cap、Lens Cap、独立应用与[选区检查](../reports/autolens-selection-audit.md) | r1 · [ACS-20～22](../roadmaps/autoos-capability-system.md#acs-lens) 首项已立 [UI-293](../../../auto-ui/docs/plans/293-default-display-text-selection.md) |

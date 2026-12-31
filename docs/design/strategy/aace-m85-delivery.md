@@ -21,3 +21,8 @@ M4～M8 的 AACE 研发与签收只在 Spark Linux ARM64 完成。OS 仓提供�
 - [OS-103](../../plans/archive/103-m35-aunix-arm64-kvm-feasibility.md) 证明来宾可行性。[OS-112](../../reports/plan-112.md) 的 ARM64 来宾矩阵为 10 项 A2R 通过、10 项 AV 排除，另有六款应用的 RQ 测试。复用启动、采样和恢复方法，AACE 的 AAC、AAV、AA2R 各按真实消费路径重新确认适用性。镜像没有 rustc 不能单独证明 AAV 不适用。
 - 分列 Spark 本机、KVM ARM64 与 VMware x64 的实际输入、窗口协议、加载路径和执行观察。拒绝旧缓存、错架构库、隐式回落或借用开发目录。ARM64 验证不新增正式 ISO 或来宾原生编译器自举承诺。
 - 任一必验项失败，保留上次可用产品，先修复再重放该站与受影响的前站。不得混用版本。E 前不物理删除生产所需 RACE，不提前修改现有应用指针。
+
+## 2026-12-31 进展更新（M8.5 双轨签收 → 桌面真实应用齐平）
+
+- `v0.6-M8.5`（`auto-lang@8fa5460e5f`）四站双轨签收与 `PLAN-1524` 沙箱退役预演已完成；按 2026-12-29 裁定，产品默认暂保留 RACE 双轨并存，直至真实 AutoOS 桌面壳面与真实 AutoUI 首发应用全量在 AACE 上实证齐平。
+- 后续桌面与真实应用齐平及最终 RACE 物理退役按 [Design 17 · AACE 桌面与 AutoUI 真实应用齐平架构](../17-aace-desktop-parity.md) 与 [AACE 桌面齐平四波次路线图](../../roadmaps/autoos-aace-desktop-parity.md) 推进，Wave 1 已立项 [PLAN-157](../../plans/157-aace-desktop-wave1-real-app-gap-audit-and-mvp.md)。
