@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-160
-status: executing
+status: execution_done
 feature_name: spark-zcore-arm64-counter-rq
 author: [Antigravity]
 plan_revision: 1
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 0
+current_step: 7
 total_steps: 9
 ---
 
@@ -95,13 +95,13 @@ total_steps: 9
 
 ## 6. 执行步骤
 
-- [ ] T-01 冻结 ARM64 `auto-ui-tool`、`ui-desktop` 与 `PLAN-160` 载荷（`prepare.py payload`），逐字节复用 `P159` Counter 良包/坏包与 `hello-ac.elf`，校验零 X11 与 Nix 闭包一致。
-- [ ] T-02 在 Aunix ARM64 KVM 跑通 `verify`/`bad`、`independent`、`rq`（自动拉起 ≤ 5 s + 末窗回收）与 `explicit`（`SIGTERM` + `HostLost`），冻结像素与协议基线。
-- [ ] T-03 合入边界加固补丁 `0025` 并打包 zCore ARM64 `rootfs.sfs` + `esp.img`，在 zCore KVM 验证 `native`、`ipc`、`verify-*`、`bad-*` 与 `independent`（均 ≤ 10.000 s）。
-- [ ] T-04 在 zCore ARM64 KVM（及 TCG 对照）跑通 `rq`（自动 RQHost 监听 ≤ 5 s + 2 轮交互 + 末窗回收）与 `explicit`（VirtIO-Keyboard `F8` → `SIGTERM` 143 → `HostLost`），解决真实首错并满足每例 ≤ 10.000 s。
-- [ ] T-05 实现 `run_case.py`、`run_round.py`、`check.py`、`controls.py`（≥16 项隔离变异反例）与 `tests/test_zcore_arm64_rq.py`（全部离线命令 ≤ 10.000 s）。
-- [ ] T-06 干净重放全部补丁，在整机空闲门禁下执行正式验收：Aunix KVM + zCore TCG 对照 + zCore KVM 连续两轮（2 × 9 例 / 20 次冷启，全部 ≤ 10.000 s）+ 离线复算 + 反例 + 单测。
-- [ ] T-07 编写复跑说明、补丁说明、`docs/reports/plan-160.md`，更新设计 06、K-05 路线与 `DEBTS.md`，提交至 `plan-160-dev` 转 `execution_done`。
+- [x] T-01 冻结 ARM64 `auto-ui-tool`、`ui-desktop` 与 `PLAN-160` 载荷（`prepare.py payload`），逐字节复用 `P159` Counter 良包/坏包与 `hello-ac.elf`，校验零 X11 与 Nix 闭包一致。
+- [x] T-02 在 Aunix ARM64 KVM 跑通 `verify`/`bad`、`independent`、`rq`（自动拉起 ≤ 5 s + 末窗回收）与 `explicit`（`SIGTERM` + `HostLost`），冻结像素与协议基线。
+- [x] T-03 合入边界加固补丁 `0025` 并打包 zCore ARM64 `rootfs.sfs` + `esp.img`，在 zCore KVM 验证 `native`、`ipc`、`verify-*`、`bad-*` 与 `independent`（均 ≤ 10.000 s）。
+- [x] T-04 在 zCore ARM64 KVM（及 TCG 对照）跑通 `rq`（自动 RQHost 监听 ≤ 5 s + 2 轮交互 + 末窗回收）与 `explicit`（VirtIO-Keyboard `F8` → `SIGTERM` 143 → `HostLost`），解决真实首错（`0026`–`0028`）并满足每例 ≤ 10.000 s。
+- [x] T-05 实现 `run.py`、`check.py`、`controls.py`（16 项隔离变异反例）与 `tests/test_zcore_arm64_rq.py`（全部离线命令 ≤ 10.000 s）。
+- [x] T-06 干净重放全部 28 份补丁，记录门控快照并执行正式验收 `formal02/suite`：Aunix KVM + zCore TCG 对照 + zCore KVM 连续两轮（2 × 9 例 / 20 次冷启，全员 1.524～4.803 s ≤ 10.000 s）+ 离线复算（0.946 s）+ 16/16 反例（2.723 s）+ 单测（0.001 s）。
+- [x] T-07 编写复跑说明、补丁说明、`docs/reports/plan-160.md`，更新设计 06、K-05 路线与 `DEBTS.md`，提交至 `plan-160-dev` 转 `execution_done`。
 - [ ] T-08 派发独立只读复审子代理审计冻结提交并在新目录独立复测完整两轮矩阵与反例。
 - [ ] T-09 复审通过后合入 `main`、归档 `PLAN-160`、标记 K-05 A～E 正式闭环、清理 `.wt/os-160`、主检出复算并推送 `origin/main`。
 

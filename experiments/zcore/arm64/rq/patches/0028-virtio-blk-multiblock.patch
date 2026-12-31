@@ -1,0 +1,265 @@
+diff --git a/drivers/src/virtio/blk.rs b/drivers/src/virtio/blk.rs
+index e815a62..0cdd530 100644
+--- a/drivers/src/virtio/blk.rs
++++ b/drivers/src/virtio/blk.rs
+@@ -1,17 +1,194 @@
+-use crate::sync::Mutex;
+-use virtio_drivers::{VirtIOBlk as InnerDriver, VirtIOHeader};
++use core::hint::spin_loop;
++use core::sync::atomic::{fence, Ordering};
++use virtio_drivers::VirtIOHeader;
+ 
+ use crate::scheme::{BlockScheme, Scheme};
+-use crate::DeviceResult;
++use crate::{DeviceError, DeviceResult};
++
++const PAGE_SIZE: usize = 4096;
++const QUEUE_SIZE: u16 = 16;
++const DMA_CHUNK: usize = 64 * 1024; // 16 contiguous pages = 128 sectors per VirtIO-blk op
++const DESC_F_NEXT: u16 = 1;
++const DESC_F_WRITE: u16 = 2;
++
++extern "C" {
++    fn virtio_dma_alloc(pages: usize) -> usize;
++    fn virtio_phys_to_virt(paddr: usize) -> usize;
++}
++
++#[repr(C)]
++struct VirtqDesc {
++    addr: u64,
++    len: u32,
++    flags: u16,
++    next: u16,
++}
++
++#[repr(C)]
++struct VirtqAvail {
++    flags: u16,
++    idx: u16,
++    ring: [u16; QUEUE_SIZE as usize],
++    used_event: u16,
++}
++
++#[repr(C)]
++struct VirtqUsedElem {
++    id: u32,
++    len: u32,
++}
++
++#[repr(C)]
++struct VirtqUsed {
++    flags: u16,
++    idx: u16,
++    ring: [VirtqUsedElem; QUEUE_SIZE as usize],
++    avail_event: u16,
++}
++
++#[repr(C)]
++struct BlkReq {
++    type_: u32,
++    reserved: u32,
++    sector: u64,
++}
++
++struct InnerBlk<'a> {
++    header: &'static mut VirtIOHeader,
++    desc: &'a mut [VirtqDesc; QUEUE_SIZE as usize],
++    avail: &'a mut VirtqAvail,
++    used: &'a mut VirtqUsed,
++    req_paddr: u64,
++    req_vaddr: usize,
++    data_paddr: u64,
++    data_vaddr: usize,
++    avail_idx: u16,
++    last_used_idx: u16,
++}
++
++impl<'a> InnerBlk<'a> {
++    fn new(header: &'static mut VirtIOHeader) -> DeviceResult<Self> {
++        header.begin_init(|_| 0);
++        if header.queue_used(0) || header.max_queue_size() < QUEUE_SIZE as u32 {
++            return Err(DeviceError::InvalidParam);
++        }
++        // Legacy split queue layout: page 0 = desc + avail, page 1 = used.
++        let q_paddr = unsafe { virtio_dma_alloc(2) };
++        let req_paddr = unsafe { virtio_dma_alloc(1) };
++        let data_paddr = unsafe { virtio_dma_alloc(DMA_CHUNK / PAGE_SIZE) };
++        if q_paddr == 0 || req_paddr == 0 || data_paddr == 0 {
++            return Err(DeviceError::NoResources);
++        }
++        let q_vaddr = unsafe { virtio_phys_to_virt(q_paddr) };
++        unsafe {
++            core::ptr::write_bytes(q_vaddr as *mut u8, 0, 2 * PAGE_SIZE);
++        }
++        header.queue_set(0, QUEUE_SIZE as u32, PAGE_SIZE as u32, (q_paddr >> 12) as u32);
++        header.finish_init();
++
++        let desc = unsafe { &mut *(q_vaddr as *mut [VirtqDesc; QUEUE_SIZE as usize]) };
++        let avail = unsafe {
++            &mut *((q_vaddr + core::mem::size_of::<[VirtqDesc; QUEUE_SIZE as usize]>())
++                as *mut VirtqAvail)
++        };
++        let used = unsafe { &mut *((q_vaddr + PAGE_SIZE) as *mut VirtqUsed) };
++
++        Ok(Self {
++            header,
++            desc,
++            avail,
++            used,
++            req_paddr: req_paddr as u64,
++            req_vaddr: unsafe { virtio_phys_to_virt(req_paddr) },
++            data_paddr: data_paddr as u64,
++            data_vaddr: unsafe { virtio_phys_to_virt(data_paddr) },
++            avail_idx: 0,
++            last_used_idx: 0,
++        })
++    }
++
++    fn io(&mut self, block_id: usize, buf_ptr: *mut u8, buf_len: usize, is_write: bool) -> DeviceResult {
++        if buf_len == 0 || buf_len % 512 != 0 {
++            return Err(DeviceError::InvalidParam);
++        }
++        let mut done = 0;
++        while done < buf_len {
++            let chunk = (buf_len - done).min(DMA_CHUNK);
++            let sector = (block_id + done / 512) as u64;
++            let req = unsafe { &mut *(self.req_vaddr as *mut BlkReq) };
++            req.type_ = if is_write { 1 } else { 0 };
++            req.reserved = 0;
++            req.sector = sector;
++            let status_ptr = (self.req_vaddr + 64) as *mut u8;
++            unsafe {
++                core::ptr::write_volatile(status_ptr, 0xff);
++                if is_write {
++                    core::ptr::copy_nonoverlapping(
++                        (buf_ptr as *const u8).add(done),
++                        self.data_vaddr as *mut u8,
++                        chunk,
++                    );
++                }
++            }
++            self.desc[0] = VirtqDesc {
++                addr: self.req_paddr,
++                len: core::mem::size_of::<BlkReq>() as u32,
++                flags: DESC_F_NEXT,
++                next: 1,
++            };
++            self.desc[1] = VirtqDesc {
++                addr: self.data_paddr,
++                len: chunk as u32,
++                flags: DESC_F_NEXT | if is_write { 0 } else { DESC_F_WRITE },
++                next: 2,
++            };
++            self.desc[2] = VirtqDesc {
++                addr: self.req_paddr + 64,
++                len: 1,
++                flags: DESC_F_WRITE,
++                next: 0,
++            };
++            let slot = (self.avail_idx & (QUEUE_SIZE - 1)) as usize;
++            unsafe {
++                core::ptr::write_volatile(&mut self.avail.ring[slot], 0);
++                fence(Ordering::SeqCst);
++                self.avail_idx = self.avail_idx.wrapping_add(1);
++                core::ptr::write_volatile(&mut self.avail.idx, self.avail_idx);
++                fence(Ordering::SeqCst);
++            }
++            self.header.notify(0);
++            while unsafe { core::ptr::read_volatile(&self.used.idx) } == self.last_used_idx {
++                spin_loop();
++            }
++            fence(Ordering::SeqCst);
++            self.last_used_idx = self.last_used_idx.wrapping_add(1);
++            let status = unsafe { core::ptr::read_volatile(status_ptr) };
++            if status != 0 {
++                return Err(DeviceError::IoError);
++            }
++            if !is_write {
++                unsafe {
++                    core::ptr::copy_nonoverlapping(
++                        self.data_vaddr as *const u8,
++                        buf_ptr.add(done),
++                        chunk,
++                    );
++                }
++            }
++            done += chunk;
++        }
++        Ok(())
++    }
++}
+ 
+ pub struct VirtIoBlk<'a> {
+-    inner: Mutex<InnerDriver<'a>>,
++    inner: crate::sync::Mutex<InnerBlk<'a>>,
+ }
+ 
+ impl<'a> VirtIoBlk<'a> {
+     pub fn new(header: &'static mut VirtIOHeader) -> DeviceResult<Self> {
+         Ok(Self {
+-            inner: Mutex::new(InnerDriver::new(header)?),
++            inner: crate::sync::Mutex::new(InnerBlk::new(header)?),
+         })
+     }
+ }
+@@ -22,19 +199,17 @@ impl<'a> Scheme for VirtIoBlk<'a> {
+     }
+ 
+     fn handle_irq(&self, _irq_num: usize) {
+-        self.inner.lock().ack_interrupt();
++        self.inner.lock().header.ack_interrupt();
+     }
+ }
+ 
+ impl<'a> BlockScheme for VirtIoBlk<'a> {
+     fn read_block(&self, block_id: usize, buf: &mut [u8]) -> DeviceResult {
+-        self.inner.lock().read_block(block_id, buf)?;
+-        Ok(())
++        self.inner.lock().io(block_id, buf.as_mut_ptr(), buf.len(), false)
+     }
+ 
+     fn write_block(&self, block_id: usize, buf: &[u8]) -> DeviceResult {
+-        self.inner.lock().write_block(block_id, buf)?;
+-        Ok(())
++        self.inner.lock().io(block_id, buf.as_ptr() as *mut u8, buf.len(), true)
+     }
+ 
+     fn flush(&self) -> DeviceResult {
+diff --git a/zCore/src/fs.rs b/zCore/src/fs.rs
+index c012980..ad63624 100644
+--- a/zCore/src/fs.rs
++++ b/zCore/src/fs.rs
+@@ -55,14 +55,28 @@ cfg_if! {
+                                             slots.resize_with(page_idx + 1, || None);
+                                         }
+                                         if slots[page_idx].is_none() {
+-                                            let mut page = alloc::vec![0u8; 4096];
+-                                            let base_sec = page_idx * 8;
+-                                            for s in 0..8 {
++                                            const RA_PAGES: usize = 16;
++                                            let group_start = page_idx & !(RA_PAGES - 1);
++                                            let group_end = (group_start + RA_PAGES).min(MAX_PAGES);
++                                            let group_len = group_end - group_start;
++                                            let mut chunk = alloc::vec![0u8; group_len * 4096];
++                                            if self.blk.read_block(group_start * 8, &mut chunk).is_ok() {
++                                                if slots.len() < group_end {
++                                                    slots.resize_with(group_end, || None);
++                                                }
++                                                for i in 0..group_len {
++                                                    if slots[group_start + i].is_none() {
++                                                        slots[group_start + i] =
++                                                            Some(chunk[i * 4096..(i + 1) * 4096].to_vec());
++                                                    }
++                                                }
++                                            } else {
++                                                let mut page = alloc::vec![0u8; 4096];
+                                                 self.blk
+-                                                    .read_block(base_sec + s, &mut page[s * 512..(s + 1) * 512])
++                                                    .read_block(page_idx * 8, &mut page)
+                                                     .map_err(|_| rcore_fs::dev::DevError)?;
++                                                slots[page_idx] = Some(page);
+                                             }
+-                                            slots[page_idx] = Some(page);
+                                         }
+                                         let page = slots[page_idx].as_ref().unwrap();
+                                         buf[done..done + take].copy_from_slice(&page[in_page..in_page + take]);

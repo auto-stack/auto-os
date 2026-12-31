@@ -1340,7 +1340,7 @@ mod tests {
         bytes[5] = 1; // ELFDATA2LSB
         bytes[6] = 1; // EV_CURRENT
         bytes[16..18].copy_from_slice(&3u16.to_le_bytes()); // ET_DYN (PIE)
-        bytes[18..20].copy_from_slice(&0x003eu16.to_le_bytes()); // EM_X86_64
+        bytes[18..20].copy_from_slice(&crate::linux_pkg::REQUIRED_ELF_MACHINE.to_le_bytes());
         bytes[64..].copy_from_slice(extra);
         bytes
     }

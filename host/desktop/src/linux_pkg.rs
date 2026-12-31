@@ -14,8 +14,18 @@ use std::process::{Command, Stdio};
 pub const PACKAGE_SCHEMA: &str = "auto.app/1";
 pub const RELEASE_SCHEMA: &str = "auto.release/1";
 pub const REQUIRED_ENGINE: &str = "a2r";
+#[cfg(target_arch = "aarch64")]
+pub const REQUIRED_ARCH: &str = "aarch64";
+#[cfg(not(target_arch = "aarch64"))]
 pub const REQUIRED_ARCH: &str = "x86_64";
+#[cfg(target_arch = "aarch64")]
+pub const REQUIRED_ABI: &str = "aarch64-unknown-linux-gnu";
+#[cfg(not(target_arch = "aarch64"))]
 pub const REQUIRED_ABI: &str = "x86_64-unknown-linux-gnu.2.42";
+#[cfg(target_arch = "aarch64")]
+pub const REQUIRED_ELF_MACHINE: u16 = 0x00b7;
+#[cfg(not(target_arch = "aarch64"))]
+pub const REQUIRED_ELF_MACHINE: u16 = 0x003e;
 pub const SUPPORTED_RENDER_MODES: [&str; 2] = ["independent", "rq"];
 pub const MANIFEST_FILE: &str = "package-manifest.json";
 pub const ENV_PACKAGES_ROOT: &str = "AUTO_OS_PACKAGES_ROOT";
@@ -297,7 +307,7 @@ fn validate_safe_entry_path(
     Ok(target)
 }
 
-fn verify_elf_x86_64(path: &Path) -> Result<(), String> {
+fn verify_elf_for_host(path: &Path) -> Result<(), String> {
     let mut file = fs::File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
     let mut header = [0u8; 20];
     file.read_exact(&mut header).map_err(|e| {
@@ -316,12 +326,13 @@ fn verify_elf_x86_64(path: &Path) -> Result<(), String> {
         && header[5] == 1
         && header[6] == 1
         && matches!(kind, 2 | 3)
-        && machine == 0x003e
+        && machine == REQUIRED_ELF_MACHINE
         && meta.len() >= 64;
     if !ok {
         return Err(format!(
-            "linux_pkg.elf: {} is not a valid little-endian ELF64 x86-64 executable (magic={:02x?}, class={}, data={}, ver={}, kind={}, machine=0x{:04x}, len={})",
+            "linux_pkg.elf: {} is not a valid little-endian ELF64 {} executable (magic={:02x?}, class={}, data={}, ver={}, kind={}, machine=0x{:04x}, len={})",
             path.display(),
+            REQUIRED_ARCH,
             &header[0..4],
             header[4],
             header[5],
@@ -664,7 +675,7 @@ pub fn verify_package_for_launch(
 
     let entry_path =
         validate_safe_entry_path(pkg_dir, &manifest.entry, &manifest.app_id, current_exe)?;
-    verify_elf_x86_64(&entry_path)?;
+    verify_elf_for_host(&entry_path)?;
     let actual_elf_sha = sha256_file(&entry_path)?;
     if actual_elf_sha != manifest.elf_sha256 || actual_elf_sha != release.elf_sha256 {
         return Err(format!(
