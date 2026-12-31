@@ -1,6 +1,6 @@
-# PLAN-156 r1 · Spark ARM64 GNU 与进程通信独立复审
+# PLAN-158 r1（原实施编号 PLAN-156）· Spark ARM64 GNU 与进程通信独立复审
 
-2026-12-30 · `review_scope: final` · [计划及验收标准](../plans/156-spark-zcore-arm64-linux-abi.md#ac) · [实施记录](../reports/plan-156.md#full01) · [复跑说明](../../experiments/zcore/arm64/abi/README.md)
+2026-12-30（2026-12-31 三审通过并合入协调编号 PLAN-158）· `review_scope: final` · [归档计划及验收标准](../plans/archive/158-spark-zcore-arm64-linux-abi.md#ac) · [实施记录](../reports/plan-158.md#full01) · [复跑说明](../../experiments/zcore/arm64/abi/README.md)
 
 **终审结论为 `needs_fix`，退回 work，保留 4/9 项。** 十轮真实冷启动及既有正反例复跑完成。线程栈保护请求被空成功截断，进程退出时地址空间仍有强引用环。两批各有 13 项矛盾证据被误收，历史工具索引也存在链接准入缺口。重开 T-01、T-04、T-05、T-08、T-09，暂停合入、归档及推送。
 

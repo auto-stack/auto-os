@@ -1,8 +1,8 @@
-# PLAN-156 r1 · Spark ARM64 GNU 与进程通信执行记录
+# PLAN-158 r1（原实施编号 PLAN-156）· Spark ARM64 GNU 与进程通信执行记录
 
-[计划](../plans/156-spark-zcore-arm64-linux-abi.md) · [K-05 C](../roadmaps/autoos-kernel-ports.md#k-05)
+[归档计划](../plans/archive/158-spark-zcore-arm64-linux-abi.md) · [独立终审](../reviews/plan-158.md#review-03) · [K-05 C](../roadmaps/autoos-kernel-ports.md#k-05)
 
-**2026-12-30 · [返工后的实施验收](#repair01)通过，待重新独立复审。** 原始执行与[首次复审](../reviews/plan-156.md)保留作对照。以下 T-01～T-09 记录截至第一次交接。
+**2026-12-31 · 第三轮独立终审通过并归档交付。** 因 `origin/main@c852d9b` 已将 ACS-15 归档为 `PLAN-156` 并占用 `docs/reports/plan-156.md`，本计划合入时协调归档编号为 `PLAN-158`（`docs/plans/.next-id` 推进至 `159`），保留 ACS-15 原件不动；代码标记 `OS156_*`、分支历史与证据根 `~/autostack/plan-artifacts/plan-156/auto-os` 保持原样。原始执行与[历次复审](../reviews/plan-158.md)保留作对照。以下 T-01～T-09 记录截至第一次交接。
 
 在 Spark 的 `~/autostack/.wt/os-156/auto-os`、`plan-156-dev` 基于 `71997c5c9e83deaa71b4066aa193f3cb210374a8` 执行。本报告以 P 指 `~/autostack/plan-artifacts/plan-156/auto-os`，A 指相邻 PLAN-153 的只读来源。P/logs 下同名 .cmd 和 .time 分别记录参数和含启动、收尾的墙钟纳秒。未拆分计时的阶段不单列。整机时限按用户批准的 §10。
 
@@ -262,7 +262,7 @@ Aunix 的监督器结束后还有约 91 秒正常关机，包含 os103-password.
 
 ## r1 首轮返工 · F-01～F-04
 
-**2026-12-30 · work 通过，待重新独立复审。** 从 [复审退回记录](../reviews/plan-156.md) 对应的 `668a47c1cd46ff407975e3f11d0efb292b6a8d0d` 出发，仍在 Spark 的原实施树、原分支工作。路径准入提交 `76772bb`，统一制备和正式验收的代码提交 `e1946239630b6b78b485cd0890a122b35a4db537`。以下 B 指 `P/repair01`。原 c01、full01、review156-01 与 PLAN-153 原件均保留。上方报告中的“待独立复审”和批次数字是首次实施时的记录。
+**2026-12-30 · work 通过，待重新独立复审。** 从 [复审退回记录](../reviews/plan-158.md) 对应的 `668a47c1cd46ff407975e3f11d0efb292b6a8d0d` 出发，仍在 Spark 的原实施树、原分支工作。路径准入提交 `76772bb`，统一制备和正式验收的代码提交 `e1946239630b6b78b485cd0890a122b35a4db537`。以下 B 指 `P/repair01`。原 c01、full01、review156-01 与 PLAN-153 原件均保留。上方报告中的“待独立复审”和批次数字是首次实施时的记录。
 
 ### 修复依据与撤回对照
 
@@ -571,7 +571,7 @@ timeout 9.94s python3 -B "$D/controls.py" --manifest "$M" --run "$B/full" \
 
 ## r1 二轮有界返工 · F-05
 
-**2026-12-31 · work 通过，交独立第三轮终审。** 自[二审退回提交](../reviews/plan-156.md#review-02) `d2eba7eb7a10dbf50b20cdd3080051e9f9373db9` 出发，仅修复 T-09 的 F-05（代码提交 `b887472a35e025dc42c19f654f6834409e83f6f7`），内核补丁（0001～0014）、载荷与冻结清单 `P/repair01/c02/manifest.json` 完全未变。证据根 `P/repair02`。
+**2026-12-31 · work 通过，交独立第三轮终审。** 自[二审退回提交](../reviews/plan-158.md#review-02) `d2eba7eb7a10dbf50b20cdd3080051e9f9373db9` 出发，仅修复 T-09 的 F-05（代码提交 `b887472a35e025dc42c19f654f6834409e83f6f7`），内核补丁（0001～0014）、载荷与冻结清单 `P/repair01/c02/manifest.json` 完全未变。证据根 `P/repair02`。
 
 | 发现 | 违反不变量 | 适用路径 | 修复与永久单测 | 当前结果 |
 |---|---|---|---|---|
@@ -586,3 +586,12 @@ timeout 9.94s python3 -B "$D/controls.py" --manifest "$M" --run "$B/full" \
 | `controls-repair01` | 复算 `P/repair01/full`（`--foreign P/full01`）4 输入 + 80 证据变异（含 `service` 负控） | 0 | 4.357273 | 通过（≤10s） |
 
 下一步由独立新上下文执行第三轮终审，并在全新目录完成连续十轮整机冷启动矩阵与跨批离线反例。
+
+<a id="delivery"></a>
+
+## 合入、编号协调与归档复验
+
+- **独立三审通过**：独立只读子代理（`b99191bf-ca04-441d-99a6-1e06885cae2b`）于 `P/review156-03` 完成第三轮独立终审（[三审报告](../reviews/plan-158.md#review-03)），签发 `pass`。批次 `3cfc12855280094ca9c2c8148222ffac` 全十轮冷启动 `196.597 s`（Aunix `112.226 s`、TCG `28.794 s`、KVM 三连 `13.214/12.138/11.441 s`、五轮静态负控 `3.385～3.541 s`），14 份补丁干净重放 `1.205 s`，单测 `51/51 + 14/14`，复算 `2.073 s`，跨批反例 4+80 项（`--foreign P/repair01/full`）`4.060 s`，原始审计 `0.648 s`，整机空闲等待 `6671.856 s` 另记。
+- **编号与路径协调**：因 `origin/main@c852d9b` 已将 ACS-15 归档为 `docs/plans/archive/156-acs15-install-and-lookup-brick-closeout.md` 与 `docs/reports/plan-156.md` 并将 `.next-id` 置为 `158`（且 `e140f88` 已占 `PLAN-157`），本计划在变基合入 `origin/main@e140f88` 时协调为唯一归档编号 **PLAN-158**（`docs/plans/archive/158-spark-zcore-arm64-linux-abi.md`、`docs/reports/plan-158.md`、`docs/reviews/plan-158.md`，`.next-id` 推进至 `159`）。ACS-15 原件零改动；代码标记 `OS156_*`、分支历史与私有证据根 `P=~/autostack/plan-artifacts/plan-156/auto-os` 保持原样。
+- **变基等价性与落地**：变基前 26 个提交（`5bdeb87..33ac2b5`）归档至 `P/landing156/pre-rebase.bundle`（SHA-256 `1a5ad0b2811f411fb4f3dd89df0605cc1d933695e3b4af2bdfae2f8a902f0720`，`git bundle verify` 通过）。重放至 `0f39586` 后交付提交为 `a55d368f555da7c38edde91b341ae67291e6a261`（关键映射：`539d1c3 -> 0d2b0ef`、`cafc041 -> c0f3a35`、`33ac2b5 -> a55d368`），`experiments/` 与 `tests/` 相对 `33ac2b5` 逐字节一致。变基后复跑 `unit153`（51/51，`0.082 s`）、`unit156`（14/14，`0.097 s`）、`check.py` 对 `review156-03/full`（`2.142 s`）与 `repair01/full`（`1.876 s`）均通过。
+- **主检出子模块体检**：在 `~/autostack/spark-k05/auto-os` 快进合入 `a55d368` 并同步 `origin/main` 推进的 `apps/auto-acs-studio` 与 `apps/auto-os-config` 子模块后，`bash scripts/check-app-submodules.sh` 通过（`31/31 healthy`，`0.464 s`）。`scripts/verify-app-links.py --metadata-only` 报 `apps/auto-os-config` 与 `apps.pins.json` 不一致，核实为 `origin/main@e140f88` 既有主线漂移，本计划未改动 `apps.pins.json` 或任何 app 子模块。无 SD 增量。

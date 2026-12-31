@@ -1,6 +1,6 @@
 # Spark ARM64 上复跑 K-05 C
 
-[PLAN-156 r1](../../../../docs/plans/156-spark-zcore-arm64-linux-abi.md) · [执行报告](../../../../docs/reports/plan-156.md) · [补丁顺序与撤回对照](patches/README.md) · [A、B 原件](../README.md)
+[PLAN-158 r1（原实施编号 PLAN-156）](../../../../docs/plans/archive/158-spark-zcore-arm64-linux-abi.md) · [执行报告](../../../../docs/reports/plan-158.md) · [独立终审](../../../../docs/reviews/plan-158.md#review-03) · [补丁顺序与撤回对照](patches/README.md) · [A、B 原件](../README.md)
 
 这里验证同一套 AArch64 GNU PIE、私有 DSO 和 Nix 运行库在 Aunix Linux 与独立 zCore 上的装载、线程、回收和本地 IPC 行为。静态回归复用 PLAN-153 的 Auto ELF 和四个错误程序。正式判据见计划 §6、§7、§10。下文的 `11` 是示例批号，实际证据位置和结论以报告为准。
 

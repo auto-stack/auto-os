@@ -29,7 +29,7 @@ Spark 为 Ubuntu 24.04.3、Linux `6.11.0-1014-nvidia`、AArch64、4 KiB 页，`/
 
 K-05 A、B 已通过[独立终审](../reviews/plan-153.md#第三轮终审)，合入 main 并归档。Spark 主检出为 `~/autostack/spark-k05/auto-os`。[执行报告](../reports/plan-153.md)区分了上游原版、适配版、失败批次及正式十轮。私有目录 `~/autostack/plan-artifacts/plan-153/auto-os` 中的 `batch02/manifest.json`、`native02` 和 `evidence02` 分别保存联合输入、原始进程与来宾记录、输出及摘要索引。合入复验原件位于同级 `delivery153/native`。复跑前先查[旧清单路径问题](../plans/DEBTS.md#os153-inventory-path)。[原复跑说明](../../experiments/zcore/arm64/README.md#在-spark-恢复本次执行)中的离线输入检查依赖已移除的实施树路径，须先解决定位问题，保留旧清单。确认整机空闲且当前会话能访问 KVM 后再选新目录重跑。
 
-适配版使用用户态 GICv2、UEFI 零等待、PL011 分帧和测试调度器轮询。在空闲路径恢复 WFI 时应复查 IRQ 30 的投递。寄存器采样可能使阻塞消失，不能据此签收。正式验收已覆盖同一 ELF、两种加速器、三次 zCore KVM 连续冷启及五项真实反例。[K-05 C 的设计](../design/06-low-power-devices-and-kernel-roadmap.md#spark-linux-abi)及 [PLAN-156 r1](../plans/156-spark-zcore-arm64-linux-abi.md)已登记，尚未执行。Counter 两种窗口留给 D、E。
+适配版使用用户态 GICv2、UEFI 零等待、PL011 分帧和测试调度器轮询。在空闲路径恢复 WFI 时应复查 IRQ 30 的投递。寄存器采样可能使阻塞消失，不能据此签收。正式验收已覆盖同一 ELF、两种加速器、三次 zCore KVM 连续冷启及五项真实反例。[K-05 C 的设计](../design/06-low-power-devices-and-kernel-roadmap.md#spark-linux-abi)及 [PLAN-158 r1（原实施编号 PLAN-156）](../plans/archive/158-spark-zcore-arm64-linux-abi.md)已通过[第三轮独立终审](../reviews/plan-158.md#review-03)并归档（[执行报告](../reports/plan-158.md)）。Counter 两种窗口留给 D、E。
 
 ## 接收时从哪里读起
 
