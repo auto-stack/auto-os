@@ -53,12 +53,16 @@
 - 验收时，**同源应用在 `--ace-impl=rust` 与 `--ace-impl=auto` 下的布局、交互状态变化、通知/设置副作用与资源释放必须等价**。
 
 ### D-04 · 跨轨缓存、身份与工作区隔离
-- AACE 产物、中间缓存与已发布 ABC/Rust/C 工件必须携带 `{impl: "auto", sdk_digest, frontend_digest, engine, target}` 身份键，写入独立目录（严禁复用或覆盖 RACE 缓存）。
-- `ace-candidate.json` 扩展可选 `aace` 段（含 SDK 根与核心工具 blake3/sha256）：`--ace-impl=rust` 忽略该段（零额外 IO/探测）；`--ace-impl=auto` 强制校验该段并通过 `M5PS/1`/`M4CE/1` 或 SDK 身份门禁。
+- AACE 产物、中间缓存与已发布 ABC/Rust/C 工件必须携带 `{impl: "auto", sdk_digest, frontend_digest, engine, target}` 身份键，写入独立目录（`cache/aace/<target>/<sdk_digest[..16]>/<engine>`），严禁复用或覆盖 RACE 缓存（`cache/race/<target>/race-default/<engine>`）。
+- `ace-candidate.json` 扩展可选 `aace` 段（由 `ui-desktop --ace-stamp-candidate --aace-sdk-root <dir>` 写入，含 `schema`, `sdk_root`, `sdk_version`, `sdk_digest`, `frontend_digest`, `target_triple`, `tools.{aac,ace_aac_bridge,aav,aa2r,auto_parser_auto}.{rel_path,blake3,sha256}`）：`--ace-impl=rust` 忽略该段（零额外 IO/探测）；`--ace-impl=auto` 强制经 `auto_host_runtime::aace_cli::validate_sdk_manifest` 与逐工具 BLAKE3 校验，并在派发子进程时注入 `AUTO_UI_IMPL=auto`、`AUTO_AACE_SDK_ROOT` 与 `AUTO_AACE_SDK_DIGEST`。
+- **执行见证字段（SD-157-01）**：`AUTO_UI_ACE_ENTRY_TRACE` 每条 JSONL 记录包含 `ace_impl`（`"rust"|"auto"|"invalid"`）、`sdk_digest`、`cache_namespace` 与 `race_invocations`（`auto` 轨恒为 `0`）。
+- **四类 Fail-Closed 拒绝码（SD-157-01）**：`aace.cli/invalid-impl`、`aace.sdk/missing-candidate-section`（及 `aace.sdk/missing-root` / `validation-failed` / `digest-mismatch`）、`aace.cache/overlap`、`aace.desktop/unsupported`。
 
 ---
 
-## 4. 真实样本分层与覆盖范围
+## 4. 真实样本分层与覆盖范围（含 SD-157-02 审计 Schema）
+
+- **真实样本缺口审计 Schema（SD-157-02，`scripts/aace_desktop_gap_audit.py`）**：`schema_version = "aace.desktop-gap-audit/1"`，顶层包含 `generated_at_utc`、`elapsed_sec`、`race_invocations`（恒 `0`）、`sdk`（完整 `m8.aace-sdk/1` 校验指纹）、`summary_by_owner` 与 `samples[]`（每项含 `id`, `tier`, `path`, `package`, `inventory`, `source_sha256`, `stages.{check,aav,aa2r}`, `owner_repo`, `blocker_code`, `summary`）。
 
 为彻底走出「抽取微模型」局限，全链路采用四级真实源码样本阶梯：
 

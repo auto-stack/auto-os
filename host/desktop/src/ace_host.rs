@@ -734,6 +734,27 @@ pub fn flag_value(args: &[String], flag: &str) -> Option<String> {
     None
 }
 
+/// PLAN-157 (NC-01)：严格读取 `--ace-impl` 旗标——若用户显式传入 `--ace-impl`
+/// 但未给出值（或紧跟下一个 `--` 旗标），必须 fail-closed 拒收，不得静默退回默认 `rust`。
+pub fn resolve_impl_from_args(args: &[String]) -> Result<AceImpl, String> {
+    let prefix = "--ace-impl=";
+    for (idx, arg) in args.iter().enumerate() {
+        if arg == "--ace-impl" {
+            let Some(val) = args.get(idx + 1).filter(|v| !v.starts_with("--")) else {
+                return Err(
+                    "aace.cli/invalid-impl: `--ace-impl` 缺少取值（仅支持 rust|auto）；拒绝启动，不回退 RACE"
+                        .to_string(),
+                );
+            };
+            return resolve_impl(Some(val));
+        }
+        if let Some(rest) = arg.strip_prefix(prefix) {
+            return resolve_impl(Some(rest));
+        }
+    }
+    resolve_impl(None)
+}
+
 /// 取可选位置值旗标（忽略紧随其后的下一个 `--...` 开关）。
 pub fn optional_flag_value(args: &[String], flag: &str) -> Option<String> {
     let prefix = format!("{flag}=");
@@ -1879,6 +1900,23 @@ mod tests {
         );
         assert_eq!(flag_value(&args, "--ace-impl").as_deref(), Some("auto"));
         assert_eq!(flag_value(&args, "--ace-engine").as_deref(), Some("a2r"));
+        assert_eq!(resolve_impl_from_args(&args).unwrap(), AceImpl::Auto);
+
+        // Bare `--ace-impl` without value or followed by another flag must fail closed.
+        let bare: Vec<String> = vec!["ui-desktop", "--ace-impl"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        assert!(resolve_impl_from_args(&bare)
+            .unwrap_err()
+            .contains("aace.cli/invalid-impl"));
+        let next_flag: Vec<String> = vec!["ui-desktop", "--ace-impl", "--shared-windows"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        assert!(resolve_impl_from_args(&next_flag)
+            .unwrap_err()
+            .contains("aace.cli/invalid-impl"));
     }
 
     #[test]

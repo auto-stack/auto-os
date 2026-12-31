@@ -389,10 +389,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &args,
         std::env::var_os("AUTO_DESKTOP_SHARED_WINDOWS").as_deref(),
     )?;
-    let ace_impl_arg = ace_host::flag_value(&args, "--ace-impl");
     let ace_engine_arg = ace_host::flag_value(&args, "--ace-engine");
-    // PLAN-157 (NC-01)：非法 --ace-impl / AUTO_OS_ACE_IMPL 必须在建窗前 fail-closed 退出。
-    let _ = ace_host::resolve_impl(ace_impl_arg.as_deref()).map_err(std::io::Error::other)?;
+    // PLAN-157 (NC-01)：非法或缺失取值的 --ace-impl / AUTO_OS_ACE_IMPL 必须在建窗前 fail-closed 退出。
+    let resolved_impl = ace_host::resolve_impl_from_args(&args).map_err(std::io::Error::other)?;
+    let ace_impl_str = resolved_impl.as_str();
     let bundle = if args.iter().any(|s| s == "--rq-bundle") {
         let dir = ace_host::flag_value(&args, "--rq-bundle")
             .ok_or_else(|| std::io::Error::other("--rq-bundle requires a directory"))?;
@@ -402,13 +402,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let launcher = if native_windows {
         ace_host::launcher_with_impl_and_engine(
-            ace_impl_arg.as_deref(),
+            Some(ace_impl_str),
             ace_engine_arg.as_deref(),
             bundle,
         )
     } else {
         let launcher = ace_host::shared_launcher_with_impl_and_engine(
-            ace_impl_arg.as_deref(),
+            Some(ace_impl_str),
             ace_engine_arg.as_deref(),
             bundle,
         )
