@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-161
-status: executing
+status: execution_done
 feature_name: spark-zcore-arm64-wfi-wakeup
 author: [Antigravity]
 plan_revision: 1
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/kernel-ports]
-current_step: 0
+current_step: 7
 total_steps: 9
 ---
 
@@ -105,13 +105,13 @@ zCore@8de51f4 + 28 份基线补丁（0001～0028，撤除 0007 的 spin_loop 权
 
 ## 8. 执行步骤
 
-- [ ] T-01 创建隔离工作树 `.wt/os-161/auto-os`（`plan-161-dev`）与私有产物根 `P161`，在 `P161/src` 准备干净 `zCore` 克隆并复现撤除 `spin_loop()` 后的原 `WFI` 停滞（留存改前证据及 `spin_loop` 宿主 CPU 占空比基线）。
-- [ ] T-02 通过对照实验定位 `WFI` 停滞的精确根因（`CNTP` IRQ 30 vs `CNTV` IRQ 27、`DAIF`+`ISB`、spurious EOI、userspace GICv2 vs in-kernel GICv3），形成最小增量补丁 `0029+`（含 `drivers/src/irq/gic_v3.rs` 自动探测 GICv2/GICv3）。
-- [ ] T-03 实现来宾 `wfi_probe.c`（20×50 ms 重复空闲定时唤醒）及 `experiments/zcore/arm64/wfi/{profile161.py, prepare.py, kernel.py, run.py}`，在 TCG 与 KVM（GICv2 & GICv3）实测真 `WFI` 唤醒与低 CPU 占空比。
-- [ ] T-04 在真 `WFI` 冻结内核上验证 PLAN-153 静态原生回归与 PLAN-160 完整 23 冷启 RQ 窗套件回归（全部 KVM 例 ≤ `10.000 s`、自动监听 ≤ `5000 ms`）。
-- [ ] T-05 实现离线核验器 `check.py`、≥ 10 项隔离变异反例 `controls.py` 与离线单测 `tests/test_zcore_arm64_wfi.py`（每条 ≤ `10.000 s`）。
-- [ ] T-06 干净重放全部补丁，在记录宿主机门控快照后运行正式验收批次（WFI 矩阵 + PLAN-160 全量回归 + 离线复算 + 反例 + 单测）。
-- [ ] T-07 编写 `experiments/zcore/arm64/wfi/README.md`、`patches/README.md`、`docs/reports/plan-161.md`，更新设计 06、路线图与 `DEBTS.md#zcore-arm64-153`（预备关闭说明），提交至 `plan-161-dev` 转 `execution_done`。
+- [x] T-01 创建隔离工作树 `.wt/os-161/auto-os`（`plan-161-dev`）与私有产物根 `P161`，在 `P161/src` 准备干净 `zCore` 克隆并复现撤除 `spin_loop()` 后的原 `WFI` 停滞（留存改前证据及 `spin_loop` 宿主 CPU 占空比基线）。
+- [x] T-02 通过对照实验定位 `WFI` 停滞的精确根因（`CNTP` IRQ 30 vs `CNTV` IRQ 27、`DAIF`+`ISB`、spurious EOI、userspace GICv2 vs in-kernel GICv3），形成最小增量补丁 `0029+`（含 `drivers/src/irq/gic_v3.rs` 自动探测 GICv2/GICv3）。
+- [x] T-03 实现来宾 `wfi_probe.c`（20×50 ms 重复空闲定时唤醒）及 `experiments/zcore/arm64/wfi/{profile161.py, prepare.py, kernel.py, run.py}`，在 TCG 与 KVM（GICv2 & GICv3）实测真 `WFI` 唤醒与低 CPU 占空比。
+- [x] T-04 在真 `WFI` 冻结内核上验证 PLAN-153 静态原生回归与 PLAN-160 完整 23 冷启 RQ 窗套件回归（全部 KVM 例 ≤ `10.000 s`、自动监听 ≤ `5000 ms`）。
+- [x] T-05 实现离线核验器 `check.py`、≥ 10 项隔离变异反例 `controls.py` 与离线单测 `tests/test_zcore_arm64_wfi.py`（每条 ≤ `10.000 s`）。
+- [x] T-06 干净重放全部补丁，在记录宿主机门控快照后运行正式验收批次（WFI 矩阵 + PLAN-160 全量回归 + 离线复算 + 反例 + 单测）。
+- [x] T-07 编写 `experiments/zcore/arm64/wfi/README.md`、`patches/README.md`、`docs/reports/plan-161.md`，更新设计 06、路线图与 `DEBTS.md#zcore-arm64-153`（预备关闭说明），提交至 `plan-161-dev` 转 `execution_done`。
 - [ ] T-08 派发独立只读复审子代理审计冻结提交并在新目录独立复测 WFI 矩阵、RQ 回归与反例。
 - [ ] T-09 终审 PASS 后合入 `main`、正式关闭 `DEBTS.md#zcore-arm64-153`、归档 `PLAN-161`、清理 `.wt/os-161`、主检出复算并推送 `origin/main`。
 
