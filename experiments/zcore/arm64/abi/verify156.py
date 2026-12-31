@@ -61,7 +61,12 @@ def timing(r, mode, strict):
 def service(log):
     """Match systemd's own unit records, without rewriting the guest stream."""
     unit = "os153-native.service"
-    records = [(m.start(), re.sub(r"\x1b\[[0-9;]*m", "", m[0]).strip())
+    # Parallel shutdown can emit systemd's terminal reset and OSC 3008 context
+    # end immediately before the first Stopped line. Consume only complete
+    # leading VT/OSC controls and intra-line SGR color codes.
+    leading = re.compile(
+        r"^(?:\x1b(?:\[[0-?]*[ -/]*[@-~]|\]104\x1b\\|\]3008;[0-9A-Za-z=;._-]+\x1b\\|[78]))+")
+    records = [(m.start(), re.sub(r"\x1b\[[0-9;]*m", "", leading.sub("", m[0])).strip())
                for m in re.finditer(r"^.*os153-native\.service.*$", log, re.M)]
     require(len(records) == 2 and records[0][1] == f"Starting {unit}..." and
             re.fullmatch(r"\[ *OK *\] Stopped os153-native\.service\.", records[1][1]) and

@@ -119,8 +119,9 @@ class AbiOracle(Timed):
     @classmethod
     def setUpClass(cls):
         sys.path.append(str(ARM/"abi"))
-        import events
+        import events, verify156
         cls.events = events
+        cls.verify156 = verify156
 
     def test_interleaved_calls(self):
         raw = ("[log] OS156_CALL pid=7 thread=9 nr=98 args=[1000, 80, 0, 0, 0, 0]\n"
@@ -132,3 +133,23 @@ class AbiOracle(Timed):
                     raw.rsplit("[log]",1)[0]):
             with self.assertRaises(ValueError):
                 self.events.trace(bad)
+
+    def test_aunix_service_vt_prefix(self):
+        start = "         Starting \x1b[0;1;39mos153-native.service\x1b[0m...\n"
+        body = "OS156_START nonce=0\nOS156_END nonce=0\n"
+        stop = "[\x1b[0;32m  OK  \x1b[0m] Stopped \x1b[0;1;39mos153-native.service\x1b[0m.\n"
+        reset = ("\x1b[!p\x1b]104\x1b\\\x1b[0m\x1b[?7h\x1b[1G\x1b[0J\x1b7"
+                 "\x1b[32766;32766H\x1b[6n\x1b8\x1b]3008;end=0c5dfd1fabbf4b81b0933244745596ff\x1b\\")
+        tail = "[  OK  ] Reached target System Power Off.\n"
+        self.verify156.service(start + body + stop + tail)
+        self.verify156.service(start + body + reset + stop + tail)
+        for bad in (
+            start + body + reset + stop.replace("Stopped", "Failed!") + tail,
+            start + body + "ERROR " + stop + tail,
+            start + body + stop.replace("Stopped", "Stopped\x1b[0J") + tail,
+            body + reset + stop + tail,
+            start + body + reset + stop + stop + tail,
+            start + "OS156_START nonce=0\n" + reset + stop + "OS156_END nonce=0\n" + tail,
+        ):
+            with self.assertRaisesRegex(ValueError, "Aunix service"):
+                self.verify156.service(bad)
