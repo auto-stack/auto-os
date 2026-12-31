@@ -1,6 +1,6 @@
 # AutoOS 低功耗设备与内核路线
 
-**目标设计 r10 · 2026-12-30**。x86_64 已依次验证 [StarryOS](../roadmaps/autoos-kernel-ports.md#k-01) 和 [zCore](../roadmaps/autoos-kernel-ports.md#k-02) 的应用用例。ARM64 已在 [Spark 上验证 zCore 独立启动与静态原生程序](#spark-arm64)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
+**目标设计 r11 · 2026-12-31**。x86_64 已依次验证 [StarryOS](../roadmaps/autoos-kernel-ports.md#k-01) 和 [zCore](../roadmaps/autoos-kernel-ports.md#k-02) 的应用用例。ARM64 已在 [Spark 上验证 zCore 静态原生程序与 GNU/IPC ABI](#spark-arm64)，[K-05 D Counter 独立窗](#spark-counter-window) 已立项。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
 
 AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的设备。首个市场切入点是厂商控制应用的专用触控平板、便携终端和控制屏。这些设备需要触控、多应用或进程隔离、本地存储、联网和可靠更新，适合用同一业务流程直接对比出厂 Android。手表和眼镜沿用 AutoUI 的应用与交互模型，按各自硬件和负载决定运行哪些系统服务。
 
@@ -75,6 +75,12 @@ ARM64 的 StarryOS 分支沿用同一份 Linux 对照方法，单独重放 K-01�
 zCore 的起点是 [A、B 七份补丁](../../experiments/zcore/arm64/patches/README.md)。按 Aunix 对照与 ARM64 首错逐项加补丁，保留改动前的复现和修复后的反例。[K-02](../reports/plan-142.md) 的 x86_64 寄存器、图形驱动和调度优化不随通用逻辑移植。单核、用户态 GICv2 与测试调度器的空闲轮询限制继续有效。
 
 **2026-12-31 终审交付。** 在 A、B 七补丁上增加[七份 ARM64 补丁](../../experiments/zcore/arm64/abi/patches/README.md)，从干净源码重放。GNU PIE 使用 glibc 2.42-100，主程序依赖私库和 libc，libc 再依赖固定解释器。[返工十轮](../reports/plan-158.md#repair01)与[第三轮独立终审十轮](../reviews/plan-158.md#review-03)中，Aunix KVM、zCore TCG 和连续三次 zCore KVM 都完成了 17 个场景。另五轮单独检验外盘与静态错误程序。栈保护与释放按原始调用和页表结果核实。新增退出场景中，正常和致命退出均保留对端读写能力，最后一方被回收后共享对象的强引用归零。联合验证使用同一组进程先按名建图，再按收到的 fd 建图，确认关 fd 后仍能双向更新，清理后第二实例重建连接并接管。当前共享仅覆盖同时存在的固定大小文件视图，未证明写回、跨进程 futex 或完整权限模型。见[复跑说明](../../experiments/zcore/arm64/abi/README.md)、[执行报告](../reports/plan-158.md)和[债务](../plans/DEBTS.md#zcore-arm64-156)。
+
+<a id="spark-counter-window"></a>
+
+#### K-05 D · ARM64 Counter 独立窗（已立项）
+
+[PLAN-159 r1](../plans/159-spark-zcore-arm64-counter-window.md) 承接 K-05 C，冻结同一份 AArch64 纯 Wayland `autonix-counter` 安装包与安装校验入口，在 Aunix KVM 与独立 ARM64 zCore（TCG 参照 + KVM 连续冷启）上通过 VirtIO-MMIO GPU（`/dev/fb0` 含刷新）、VirtIO-MMIO 输入（`/dev/input/event0` + GIC-400 SPI IRQ）与来宾内单窗 Wayland 合成器验证真实独立窗交互（`0 → 1 → 2 → Reset 0 → 关窗 → 新 PID 重开 0`）、预检正反例及静态 `hello-ac.elf` 回归。RQHost 窗口、自动拉起及 ≤10.000 s 收紧门禁留给下一阶段 K-05 E。
 
 ## 2. 低功耗 Linux 设备发行
 
