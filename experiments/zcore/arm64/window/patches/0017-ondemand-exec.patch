@@ -1,0 +1,427 @@
+diff --git a/kernel-hal/src/utils/page_table.rs b/kernel-hal/src/utils/page_table.rs
+index 3a50664..988e1a5 100644
+--- a/kernel-hal/src/utils/page_table.rs
++++ b/kernel-hal/src/utils/page_table.rs
+@@ -246,6 +246,9 @@ impl<L: PageTableLevel, PTE: GenericPTE> GenericPageTable for PageTableImpl<L, P
+         flags: Option<MMUFlags>,
+     ) -> PagingResult<PageSize> {
+         let (entry, size) = self.get_entry_mut(vaddr)?;
++        if entry.is_unused() {
++            return Err(PagingError::NotMapped);
++        }
+         if let Some(paddr) = paddr {
+             entry.set_addr(paddr);
+         }
+diff --git a/linux-object/src/fs/file.rs b/linux-object/src/fs/file.rs
+index 96a9d00..9980858 100644
+--- a/linux-object/src/fs/file.rs
++++ b/linux-object/src/fs/file.rs
+@@ -11,8 +11,7 @@ use zircon_object::vm::{pages, VmObject};
+ 
+ use super::FileLike;
+ use crate::error::{LxError, LxResult};
+-
+-use zircon_object::vm::PAGE_SIZE_LOG2;
++use zircon_object::vm::PAGE_SIZE;
+ 
+ bitflags::bitflags! {
+     /// File open flags
+@@ -463,11 +462,20 @@ impl FileLike for File {
+         let inner = self.inner.read();
+         match inner.inode.metadata()?.type_ {
+             FileType::File => {
+-                let vmo = VmObject::new_contiguous(pages(len), PAGE_SIZE_LOG2)?;
+-                let (guard, buf) = vmo.as_mut_buf()?;
+-                inner.inode.read_at(offset, buf)?;
+-                drop(guard);
+-                vmo.unset_contiguous();
++                let vmo = VmObject::new_paged(pages(len));
++                let meta = inner.inode.metadata()?;
++                let end = meta.size.min(offset.saturating_add(len));
++                let mut page = vec![0u8; PAGE_SIZE];
++                let mut pos = offset;
++                while pos < end {
++                    let n = (end - pos).min(PAGE_SIZE);
++                    let got = inner.inode.read_at(pos, &mut page[..n])?;
++                    if got == 0 {
++                        break;
++                    }
++                    vmo.write(pos - offset, &page[..got])?;
++                    pos += got;
++                }
+                 Ok(vmo)
+             }
+             FileType::CharDevice => {
+diff --git a/linux-syscall/src/lib.rs b/linux-syscall/src/lib.rs
+index a395ec0..e6fd40c 100644
+--- a/linux-syscall/src/lib.rs
++++ b/linux-syscall/src/lib.rs
+@@ -308,6 +308,7 @@ impl Syscall<'_> {
+             // GNU libc disables restartable sequences on ENOSYS.
+             Sys::RSEQ => Err(LxError::ENOSYS),
+             Sys::CLONE3 => Err(LxError::ENOSYS),
++            Sys::CLONE if a0 == 0x4111 => self.vfork_with_stack(a1).await,
+             Sys::CLONE => self.sys_clone(a0, a1, a2.into(), a3, a4.into()),
+             _ => self.unknown_syscall(sys_type),
+         }
+diff --git a/linux-syscall/src/task.rs b/linux-syscall/src/task.rs
+index f2406d7..e2c1681 100644
+--- a/linux-syscall/src/task.rs
++++ b/linux-syscall/src/task.rs
+@@ -92,24 +92,29 @@ impl Syscall<'_> {
+     /// (either normally, by calling [`Self::sys_exit`], or abnormally, after delivery of a fatal signal),
+     /// or it makes a call to [`Self::sys_execve`].
+     pub async fn sys_vfork(&self) -> SysResult {
+-        info!("vfork:");
+-        // A real vfork shares the parent's address space until execve or exit. The VMAR
+-        // implementation cannot replace a shared address space on execve, so use a copy
+-        // here while retaining vfork's parent-suspension semantics.
++        self.vfork_with_stack(0).await
++    }
++
++    /// Handle vfork / glibc posix_spawn clone(CLONE_VFORK | CLONE_VM | SIGCHLD, newsp).
++    pub(super) async fn vfork_with_stack(&self, newsp: usize) -> SysResult {
++        info!("vfork: newsp={:#x}", newsp);
+         let new_proc = Process::fork_from(self.zircon_process())?;
+         let new_thread = Thread::create_linux(&new_proc)?;
+         let mut new_ctx = self.thread.context_cloned()?;
++        if newsp != 0 {
++            new_ctx.set_field(UserContextField::StackPointer, newsp);
++        }
+         new_ctx.set_field(UserContextField::ReturnValue, 0);
+         new_thread.with_context(|ctx| *ctx = new_ctx)?;
++        new_proc.signal_set(Signal::PROCESS_VFORK_PENDING);
+         new_thread.start(self.thread_fn)?;
+ 
+         let new_proc: Arc<dyn KernelObject> = new_proc;
+-        info!(
+-            "vfork: {} -> {}. Waiting for execve SIGNALED",
+-            self.zircon_process().id(),
+-            new_proc.id()
+-        );
+-        new_proc.wait_signal(Signal::SIGNALED).await; // wait for execve
++        let observed = new_proc
++            .wait_signal(Signal::PROCESS_VFORK_EXECUTED | Signal::PROCESS_TERMINATED)
++            .await;
++        info!("vfork: child={} resumed parent on {:?}", new_proc.id(), observed);
++        new_proc.signal_clear(Signal::PROCESS_VFORK_PENDING | Signal::PROCESS_VFORK_EXECUTED);
+         Ok(new_proc.id() as usize)
+     }
+ 
+@@ -369,14 +374,15 @@ impl Syscall<'_> {
+         #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
+         let (entry, sp) = loader.load(&vmar, &data, args, envs, path)?;
+ 
+-        // TODO: use right signal
+-        // self.zircon_process().signal_set(Signal::SIGNALED);
+-        // Workaround, the child process could NOT exit correctly
+         self.thread.with_context(|ctx| {
+             #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+             ctx.set_field(UserContextField::ThreadPointer, 0);
+             ctx.setup_uspace(entry, sp, &[0, 0, 0]);
+         })?;
++        if self.zircon_process().signal().contains(Signal::PROCESS_VFORK_PENDING) {
++            self.zircon_process()
++                .signal_change(Signal::PROCESS_VFORK_PENDING, Signal::PROCESS_VFORK_EXECUTED);
++        }
+         #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+         info!("OS153_LOAD pid={} path={} entry={:#x} sp={:#x}",
+               self.zircon_process().id(), proc.execute_path(), entry, sp);
+diff --git a/linux-syscall/src/vm.rs b/linux-syscall/src/vm.rs
+index 26ee9fa..948daf2 100644
+--- a/linux-syscall/src/vm.rs
++++ b/linux-syscall/src/vm.rs
+@@ -1,7 +1,37 @@
+ use super::*;
+ use bitflags::bitflags;
+-use linux_object::fs::{File, OpenFlags};
++use linux_object::fs::{vfs::FileType, File, OpenFlags};
+ use zircon_object::vm::{pages, MMUFlags, VmObject, PAGE_SIZE};
++use zircon_object::ZxError;
++
++fn readonly_file_vmo(
++    file: &File,
++    offset: usize,
++    len: usize,
++) -> Result<Option<Arc<VmObject>>, LxError> {
++    let meta = file.metadata()?;
++    if meta.type_ != FileType::File || file.memfd_seals(None).is_ok() {
++        return Ok(None);
++    }
++    offset.checked_add(len).ok_or(LxError::EINVAL)?;
++    let inode = file.inode();
++    let vmo = VmObject::new_readonly_paged(pages(len), move |page, buf| {
++        let start = offset + page;
++        let size = buf.len().min(meta.size.saturating_sub(start));
++        let mut done = 0;
++        while done < size {
++            let count = inode
++                .read_at(start + done, &mut buf[done..size])
++                .map_err(|_| ZxError::IO)?;
++            if count == 0 || count > size - done {
++                return Err(ZxError::IO);
++            }
++            done += count;
++        }
++        Ok(())
++    })?;
++    Ok(Some(vmo))
++}
+ 
+ // Linux accepts a byte count. The VMAR API requires a whole-page range.
+ fn page_len(len: usize) -> SysResult {
+@@ -167,22 +197,52 @@ impl Syscall<'_> {
+         };
+         if flags.contains(MmapFlags::ANONYMOUS) {
+             if flags.contains(MmapFlags::SHARED) {
+-                return Err(LxError::EINVAL);
++                let vmo = VmObject::new_paged(pages(len));
++                vmo.mark_shared_on_fork();
++                let addr = vmar.map(vmar_offset, vmo.clone(), 0, vmo.len(), prot.to_flags())?;
++                return Ok(addr);
+             }
+             #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+-            let vmo = if flags.contains(MmapFlags::PRIVATE | MmapFlags::STACK) {
+-                VmObject::new_private_stack(pages(len)).map_err(|_| LxError::ENOMEM)?
+-            } else {
+-                VmObject::new_paged(pages(len))
+-            };
+-            #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
++            if flags.contains(MmapFlags::PRIVATE | MmapFlags::STACK) {
++                let vmo = VmObject::new_private_stack(pages(len)).map_err(|_| LxError::ENOMEM)?;
++                let addr = vmar.map(vmar_offset, vmo.clone(), 0, vmo.len(), prot.to_flags())?;
++                return Ok(addr);
++            }
+             let vmo = VmObject::new_paged(pages(len));
++            #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++            if flags.contains(MmapFlags::PRIVATE) {
++                return Ok(vmar.map_ext(
++                    vmar_offset, vmo, 0, len, MMUFlags::RXW,
++                    prot.to_flags(), false, false, false,
++                )?);
++            }
+             let addr = vmar.map(vmar_offset, vmo.clone(), 0, vmo.len(), prot.to_flags())?;
+             Ok(addr)
+         } else {
++            if flags.contains(MmapFlags::PRIVATE)
++                && !flags.contains(MmapFlags::SHARED)
++                && prot.contains(MmapProt::READ)
++                && !prot.contains(MmapProt::WRITE)
++                && len >= 256 * 1024
++            {
++                let file_like = self.linux_process().get_file_like(fd)?;
++                if file_like.flags().readable() && !file_like.flags().writable() {
++                    if let Ok(file) = file_like.downcast_arc::<File>() {
++                        if let Some(vmo) = readonly_file_vmo(&file, offset as usize, len)? {
++                            let access = prot.to_flags();
++                            let addr = vmar.map_ext(
++                                vmar_offset, vmo, 0, len, access & MMUFlags::RXW,
++                                access, false, false, false,
++                            )?;
++                            return Ok(addr);
++                        }
++                    }
++                }
++            }
+             let (vmo, start) = if flags.contains(MmapFlags::SHARED) {
+                 let file = self.linux_process().get_file(fd)?;
+                 let vmo = file.shared_vmo(offset as usize, len, prot.contains(MmapProt::WRITE))?;
++                vmo.mark_shared_on_fork();
+                 (vmo, offset as usize)
+             } else {
+                 let file = self.linux_process().get_file_like(fd)?;
+diff --git a/zircon-object/src/object/signal.rs b/zircon-object/src/object/signal.rs
+index efc9e22..7cb43fc 100644
+--- a/zircon-object/src/object/signal.rs
++++ b/zircon-object/src/object/signal.rs
+@@ -37,6 +37,8 @@ bitflags! {
+         const JOB_NO_PROCESSES              = 1 << 5;
+ 
+         const PROCESS_TERMINATED            = Self::SIGNALED.bits;
++        const PROCESS_VFORK_PENDING         = 1 << 7;
++        const PROCESS_VFORK_EXECUTED        = 1 << 8;
+ 
+         const THREAD_TERMINATED             = Self::SIGNALED.bits;
+         const THREAD_RUNNING                = 1 << 4;
+diff --git a/zircon-object/src/vm/vmar.rs b/zircon-object/src/vm/vmar.rs
+index afeaff2..65d7dd2 100644
+--- a/zircon-object/src/vm/vmar.rs
++++ b/zircon-object/src/vm/vmar.rs
+@@ -748,7 +748,9 @@ impl VmarInner {
+         }
+         for map in src_inner.mappings.iter() {
+             let mapping = map.clone_map(page_table.clone())?;
+-            mapping.map()?;
++            if mapping.permissions.contains(MMUFlags::WRITE) || !mapping.vmo.is_shared_on_fork() {
++                mapping.map()?;
++            }
+             self.mappings.push(mapping);
+         }
+         Ok(())
+@@ -1136,8 +1138,11 @@ impl VmMapping {
+ 
+     /// Clone VMO and map it to a new page table. (For Linux)
+     fn clone_map(&self, page_table: Arc<Mutex<dyn GenericPageTable>>) -> ZxResult<Arc<Self>> {
+-        //这里调用 hal protect 后, protect() 好像会破坏页表
+-        let new_vmo = self.vmo.create_child(false, 0, self.vmo.len())?;
++        let new_vmo = if self.vmo.is_shared_on_fork() {
++            self.vmo.clone()
++        } else {
++            self.vmo.create_child(false, 0, self.vmo.len())?
++        };
+         let mapping = Arc::new(VmMapping {
+             inner: Mutex::new(self.inner.lock().clone()),
+             permissions: self.permissions,
+diff --git a/zircon-object/src/vm/vmo/mod.rs b/zircon-object/src/vm/vmo/mod.rs
+index 92ec1f4..7806e54 100644
+--- a/zircon-object/src/vm/vmo/mod.rs
++++ b/zircon-object/src/vm/vmo/mod.rs
+@@ -132,6 +132,7 @@ define_count_helper!(VmObject);
+ struct VmObjectInner {
+     #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+     private_stack: bool,
++    shared_on_fork: bool,
+     parent: Weak<VmObject>,
+     children: Vec<Weak<VmObject>>,
+     mapping_count: usize,
+@@ -144,6 +145,37 @@ impl VmObject {
+         Self::new_paged_with_resizable(false, pages)
+     }
+ 
++    /// Demand-load immutable pages from a file backing.
++    pub fn new_readonly_paged(
++        pages: usize,
++        read_page: impl Fn(usize, &mut [u8]) -> ZxResult + Send + Sync + 'static,
++    ) -> ZxResult<Arc<Self>> {
++        let content_size = pages.checked_mul(PAGE_SIZE).ok_or(ZxError::OUT_OF_RANGE)?;
++        let vmo = Arc::new(VmObject {
++            base: KObjectBase::with_signal(Signal::VMO_ZERO_CHILDREN),
++            resizable: false,
++            unbounded: false,
++            _counter: CountHelper::new(),
++            trait_: VMObjectPaged::new_readonly(pages, read_page),
++            inner: Mutex::new(VmObjectInner {
++                shared_on_fork: true,
++                content_size,
++                ..VmObjectInner::default()
++            }),
++        });
++        Ok(vmo)
++    }
++
++    /// Mark this VMO as shared across fork (e.g. MAP_SHARED or immutable file).
++    pub fn mark_shared_on_fork(&self) {
++        self.inner.lock().shared_on_fork = true;
++    }
++
++    /// Whether fork should share this VMO rather than creating a COW child.
++    pub fn is_shared_on_fork(&self) -> bool {
++        self.inner.lock().shared_on_fork
++    }
++
+     /// A private Linux stack can start entirely PROT_NONE. Materialize
+     /// private frames before mapping so a later mprotect cannot grant
+     /// write access to the shared zero frame.
+diff --git a/zircon-object/src/vm/vmo/paged.rs b/zircon-object/src/vm/vmo/paged.rs
+index 66e12dd..ba79115 100644
+--- a/zircon-object/src/vm/vmo/paged.rs
++++ b/zircon-object/src/vm/vmo/paged.rs
+@@ -70,6 +70,7 @@ pub struct VMObjectPaged {
+ unsafe impl Sync for VMObjectPaged {}
+ 
+ type WeakRef = Weak<VMObjectPaged>;
++type PageReader = alloc::boxed::Box<dyn Fn(usize, &mut [u8]) -> ZxResult + Send + Sync>;
+ 
+ /// The mutable part of `VMObjectPaged`.
+ struct VMObjectPagedInner {
+@@ -84,6 +85,8 @@ struct VMObjectPagedInner {
+     parent_limit: usize,
+     /// The size in bytes.
+     size: usize,
++    /// Demand-page callback for immutable file backings.
++    read_page: Option<PageReader>,
+     /// Physical frames of this VMO.
+     frames: BTreeMap<usize, PageState>,
+     /// All mappings to this VMO.
+@@ -165,6 +168,7 @@ impl VMObjectPaged {
+             VMObjectPagedInner {
+                 owner: new_owner_id(),
+                 type_: VMOType::Origin,
++                read_page: None,
+                 parent: None,
+                 parent_offset: 0usize,
+                 parent_limit: 0usize,
+@@ -180,6 +184,15 @@ impl VMObjectPaged {
+         )
+     }
+ 
++    pub(super) fn new_readonly(
++        pages: usize,
++        read_page: impl Fn(usize, &mut [u8]) -> ZxResult + Send + Sync + 'static,
++    ) -> Arc<Self> {
++        let vmo = Self::new(pages);
++        vmo.get_inner_mut().1.read_page = Some(alloc::boxed::Box::new(read_page));
++        vmo
++    }
++
+     /// Create a new VMO backing on contiguous pages.
+     pub fn new_contiguous(pages: usize, align_log2: usize) -> ZxResult<Arc<Self>> {
+         let vmo = Self::new(pages);
+@@ -310,7 +323,7 @@ impl VMObjectTrait for VMObjectPaged {
+ 
+     fn decommit(&self, offset: usize, len: usize) -> ZxResult {
+         let (_guard, mut inner) = self.get_inner_mut();
+-        if inner.parent.is_some() {
++        if inner.parent.is_some() || inner.read_page.is_some() {
+             return Err(ZxError::NOT_SUPPORTED);
+         }
+         let start_page = offset / PAGE_SIZE;
+@@ -518,6 +531,23 @@ impl VMObjectPagedInner {
+     }
+ 
+     fn commit_page(&mut self, page_idx: usize, flags: MMUFlags) -> ZxResult<PhysAddr> {
++        if let Some(read_page) = &self.read_page {
++            if flags.contains(MMUFlags::WRITE) {
++                return Err(ZxError::ACCESS_DENIED);
++            }
++            if page_idx >= self.size / PAGE_SIZE {
++                return Err(ZxError::OUT_OF_RANGE);
++            }
++            if let Some(state) = self.frames.get(&page_idx) {
++                return Ok(state.frame.paddr());
++            }
++            let frame = PhysFrame::new_zero().ok_or(ZxError::NO_MEMORY)?;
++            let buf = unsafe { core::slice::from_raw_parts_mut(frame.as_mut_ptr(), PAGE_SIZE) };
++            read_page(page_idx * PAGE_SIZE, buf)?;
++            let paddr = frame.paddr();
++            self.frames.insert(page_idx, PageState::new(frame));
++            return Ok(paddr);
++        }
+         let ret = match self.commit_page_internal(page_idx, flags, &Weak::new())? {
+             CommitResult::Ref(paddr) => Ok(paddr),
+             _ => unreachable!(),
+@@ -766,7 +796,7 @@ impl VMObjectPagedInner {
+     ) -> ZxResult<Arc<VMObjectPaged>> {
+         // clone contiguous vmo is no longer permitted
+         // https://fuchsia.googlesource.com/fuchsia/+/e6b4c6751bbdc9ed2795e81b8211ea294f139a45
+-        if self.is_contiguous() {
++        if self.is_contiguous() || self.read_page.is_some() {
+             return Err(ZxError::INVALID_ARGS);
+         }
+         if self.cache_policy != CachePolicy::Cached || self.pin_count != 0 {
+@@ -777,6 +807,7 @@ impl VMObjectPagedInner {
+             VMObjectPagedInner {
+                 owner: new_owner_id(),
+                 type_: VMOType::Snapshot,
++                read_page: None,
+                 parent: None, // set later
+                 parent_offset: offset,
+                 parent_limit: (offset + len).min(self.size),
+@@ -794,6 +825,7 @@ impl VMObjectPagedInner {
+         let hidden = VMObjectPaged::wrap(
+             VMObjectPagedInner {
+                 owner: self.owner,
++                read_page: None,
+                 type_: VMOType::Hidden {
+                     left: self.self_ref.clone(),
+                     right: Arc::downgrade(&child),

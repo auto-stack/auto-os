@@ -1,0 +1,1927 @@
+diff --git a/linux-object/src/fs/file.rs b/linux-object/src/fs/file.rs
+index 301ec10..96a9d00 100644
+--- a/linux-object/src/fs/file.rs
++++ b/linux-object/src/fs/file.rs
+@@ -33,6 +33,8 @@ bitflags::bitflags! {
+         const APPEND = 1 << 10;
+         /// non block open
+         const NON_BLOCK = 1 << 11;
++        /// Require a directory.
++        const DIRECTORY = 1 << 16;
+         /// close on exec
+         const CLOEXEC = 1 << 19;
+     }
+@@ -89,9 +91,17 @@ pub enum SeekFrom {
+     Current(i64),
+ }
+ 
++pub(super) const SEAL_SEAL: usize = 1;
++pub(super) const SEAL_SHRINK: usize = 2;
++pub(super) const SEAL_GROW: usize = 4;
++pub(super) const SEAL_WRITE: usize = 8;
++pub(super) const SEAL_FUTURE_WRITE: usize = 16;
++
+ /// file inner mut data struct
+ #[derive(Clone)]
+ struct FileInner {
++    /// memfd seal bits shared across dup/fork/SCM_RIGHTS
++    seals: Option<Arc<Mutex<usize>>>,
+     /// content offset on read/write
+     offset: u64,
+     /// file open options
+@@ -136,6 +146,10 @@ impl Drop for File {
+ }
+ 
+ impl FileInner {
++    fn seal_bits(&self) -> usize {
++        self.seals.as_ref().map_or(0, |seals| *seals.lock())
++    }
++
+     /// read from file
+     async fn read(&mut self, buf: &mut [u8]) -> LxResult<usize> {
+         let len = self.read_at(self.offset, buf).await?;
+@@ -148,6 +162,15 @@ impl FileInner {
+         if !self.flags.readable() {
+             return Err(LxError::EBADF);
+         }
++        if let Some(vmo) = super::shared::lookup_vmo(self.inode.as_ref()) {
++            let start = offset as usize;
++            let size = self.inode.metadata()?.size;
++            let n = buf.len().min(size.saturating_sub(start));
++            if n != 0 {
++                vmo.read(start, &mut buf[..n])?;
++            }
++            return Ok(n);
++        }
+         if !self.flags.non_block() {
+             // block
+             loop {
+@@ -181,7 +204,23 @@ impl FileInner {
+         if !self.flags.writable() {
+             return Err(LxError::EBADF);
+         }
++        let seals = self.seal_bits();
++        if seals & (SEAL_WRITE | SEAL_FUTURE_WRITE) != 0 {
++            return Err(LxError::EPERM);
++        }
++        let end = (offset as usize).checked_add(buf.len()).ok_or(LxError::EINVAL)?;
++        if seals & SEAL_GROW != 0 && end > self.inode.metadata()?.size {
++            return Err(LxError::EPERM);
++        }
+         let len = self.inode.write_at(offset as usize, buf)?;
++        if let Some(vmo) = super::shared::lookup_vmo(self.inode.as_ref()) {
++            let start = offset as usize;
++            let written_end = start.checked_add(len).ok_or(LxError::EINVAL)?;
++            if written_end > vmo.len() {
++                vmo.set_len(written_end)?;
++            }
++            vmo.write(start, &buf[..len])?;
++        }
+         Ok(len)
+     }
+ }
+@@ -193,6 +232,7 @@ impl File {
+             base: KObjectBase::new(),
+             path,
+             inner: RwLock::new(FileInner {
++                seals: None,
+                 offset: 0,
+                 flags,
+                 inode,
+@@ -200,6 +240,51 @@ impl File {
+         })
+     }
+ 
++    /// Create an unnamed memory file in a private RAM filesystem.
++    pub fn memfd(name: &str, flags: OpenFlags) -> LxResult<Arc<Self>> {
++        let root = rcore_fs_mountfs::MountFS::new(rcore_fs_ramfs::RamFS::new())
++            .mountpoint_root_inode();
++        let inode = root.create("data", FileType::File, 0o777)?;
++        root.unlink("data")?;
++        Ok(Self::new(inode, flags, format!("/memfd:{} (deleted)", name)))
++    }
++
++    /// Populate an unnamed file's metadata and set the initial seal.
++    pub fn init_memfd(&self, uid: u32, gid: u32, allow_sealing: bool) -> LxResult {
++        let mut inner = self.inner.write();
++        let mut meta = inner.inode.metadata()?;
++        meta.uid = uid as usize;
++        meta.gid = gid as usize;
++        inner.inode.set_metadata(&meta)?;
++        inner.seals = Some(Arc::new(Mutex::new(if allow_sealing { 0 } else { SEAL_SEAL })));
++        Ok(())
++    }
++
++    /// Return current seal bits (0 if not a memfd).
++    pub(super) fn seal_bits(&self) -> usize {
++        self.inner.read().seal_bits()
++    }
++
++    /// Return active seals, or add seals to this anonymous file.
++    pub fn memfd_seals(&self, add: Option<usize>) -> LxResult<usize> {
++        let inner = self.inner.write();
++        let mut seals = inner.seals.as_ref().ok_or(LxError::EINVAL)?.lock();
++        let Some(bits) = add else {
++            return Ok(*seals);
++        };
++        if bits & !(SEAL_SEAL | SEAL_SHRINK | SEAL_GROW | SEAL_WRITE | SEAL_FUTURE_WRITE) != 0 {
++            return Err(LxError::EINVAL);
++        }
++        if !inner.flags.writable() || *seals & SEAL_SEAL != 0 {
++            return Err(LxError::EPERM);
++        }
++        if bits & SEAL_WRITE != 0 && super::shared::has_writable_mapping(inner.inode.as_ref()) {
++            return Err(LxError::EBUSY);
++        }
++        *seals |= bits;
++        Ok(0)
++    }
++
+     /// Nonblocking whole-file locks on regular files, owned by this open.
+     pub fn flock(&self, operation: usize) -> LxResult<()> {
+         const SH: usize = 1;
+@@ -265,7 +350,19 @@ impl File {
+         if !inner.flags.writable() {
+             return Err(LxError::EBADF);
+         }
++        let seals = inner.seal_bits();
++        let size = inner.inode.metadata()?.size as u64;
++        if (len < size && seals & SEAL_SHRINK != 0) || (len > size && seals & SEAL_GROW != 0) {
++            return Err(LxError::EPERM);
++        }
++        let mapping = super::shared::lookup_vmo(inner.inode.as_ref());
++        if mapping.is_some() && len < size {
++            return Err(LxError::EBUSY);
++        }
+         inner.inode.resize(len as usize)?;
++        if let Some(vmo) = mapping {
++            vmo.set_len(len as usize)?;
++        }
+         Ok(())
+     }
+ 
+diff --git a/linux-object/src/fs/shared.rs b/linux-object/src/fs/shared.rs
+index e8b481a..02dd663 100644
+--- a/linux-object/src/fs/shared.rs
++++ b/linux-object/src/fs/shared.rs
+@@ -1,45 +1,80 @@
+-//! Shared views of fixed-size regular files in the single-core RamFS guest.
+-//! The mapping, not the registry, keeps the VMO alive. RamFS allocates a
+-//! fresh monotonically increasing inode number on each create.
++//! Shared views of regular files and memfds in the single-core RamFS guest.
++//! The mapping, not the registry, keeps the VMO alive.
++use super::file::{SEAL_FUTURE_WRITE, SEAL_WRITE};
+ use super::{File, FileLike, FileSystem, FileType, LxError, LxResult, VmObject};
+ use alloc::{sync::{Arc, Weak}, vec::Vec};
++use core::sync::atomic::{AtomicBool, Ordering};
+ use kernel_hal::sync::Mutex;
++use rcore_fs::vfs::INode;
+ use zircon_object::vm::{pages, PAGE_SIZE};
+ 
+ struct Backing {
+     fs: Weak<dyn FileSystem>,
+     inode: usize,
+     pages: Weak<VmObject>,
++    writable: Arc<AtomicBool>,
+     #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+     id: u64,
+ }
+ 
+ static SHARED: Mutex<Vec<Backing>> = Mutex::new(Vec::new());
+ 
++fn find_entry<'a>(table: &'a mut Vec<Backing>, node: &dyn INode) -> Option<&'a Backing> {
++    table.retain(|e| e.pages.strong_count() != 0);
++    if table.is_empty() {
++        return None;
++    }
++    let meta = node.metadata().ok()?;
++    if meta.type_ != FileType::File {
++        return None;
++    }
++    let fs = Arc::downgrade(&node.fs());
++    table
++        .iter()
++        .find(|e| e.inode == meta.inode && Weak::ptr_eq(&e.fs, &fs))
++}
++
++pub(super) fn lookup_vmo(node: &dyn INode) -> Option<Arc<VmObject>> {
++    let mut table = SHARED.lock();
++    find_entry(&mut table, node).and_then(|e| e.pages.upgrade())
++}
++
++pub(super) fn has_writable_mapping(node: &dyn INode) -> bool {
++    let mut table = SHARED.lock();
++    find_entry(&mut table, node)
++        .is_some_and(|e| e.pages.strong_count() != 0 && e.writable.load(Ordering::Acquire))
++}
++
+ impl File {
+-    /// Sample the file on the first shared map. The offset is relative to
+-    /// this whole-file VMO even when the first view is a single later page.
+-    /// Coherence with ordinary I/O and writeback are outside this profile.
++    /// Return a page-aligned shared backing for this regular file or memfd.
+     pub fn shared_vmo(&self, offset: usize, len: usize, write: bool) -> LxResult<Arc<VmObject>> {
+         if !self.flags().readable() || (write && !self.flags().writable()) {
+             return Err(LxError::EACCES);
+         }
++        if write && self.seal_bits() & (SEAL_WRITE | SEAL_FUTURE_WRITE) != 0 {
++            return Err(LxError::EPERM);
++        }
+         let node = self.inode();
+         let meta = node.metadata()?;
+-        let rounded = meta.size.checked_add(PAGE_SIZE-1).ok_or(LxError::EINVAL)? & !(PAGE_SIZE-1);
++        let rounded = meta.size.checked_add(PAGE_SIZE - 1).ok_or(LxError::EINVAL)? & !(PAGE_SIZE - 1);
+         if meta.type_ != FileType::File || offset.checked_add(len).ok_or(LxError::EINVAL)? > rounded {
+             return Err(LxError::EINVAL);
+         }
+         let fs = Arc::downgrade(&node.fs());
+         let mut table = SHARED.lock();
+         table.retain(|e| e.pages.strong_count() != 0);
+-        if let Some(vmo) = table.iter()
++        if let Some(entry) = table
++            .iter()
+             .find(|e| e.inode == meta.inode && Weak::ptr_eq(&e.fs, &fs))
+-            .and_then(|e| e.pages.upgrade())
+         {
+-            return Ok(vmo);
++            if let Some(vmo) = entry.pages.upgrade() {
++                if write {
++                    entry.writable.store(true, Ordering::Release);
++                }
++                return Ok(vmo);
++            }
+         }
+-        let vmo = VmObject::new_paged(pages(meta.size));
++        let vmo = VmObject::new_paged_with_resizable(true, pages(meta.size));
+         let mut buf = vec![0u8; PAGE_SIZE];
+         for start in (0..meta.size).step_by(PAGE_SIZE) {
+             let n = (meta.size - start).min(PAGE_SIZE);
+@@ -50,7 +85,10 @@ impl File {
+         }
+         table.try_reserve(1).map_err(|_| LxError::ENOMEM)?;
+         table.push(Backing {
+-            fs, inode: meta.inode, pages: Arc::downgrade(&vmo),
++            fs,
++            inode: meta.inode,
++            pages: Arc::downgrade(&vmo),
++            writable: Arc::new(AtomicBool::new(write)),
+             #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+             id: zircon_object::object::KernelObject::id(&*vmo),
+         });
+diff --git a/linux-object/src/net/unix.rs b/linux-object/src/net/unix.rs
+index 39fcced..689f88d 100644
+--- a/linux-object/src/net/unix.rs
++++ b/linux-object/src/net/unix.rs
+@@ -46,7 +46,7 @@ impl Waiters {
+ struct Chunk {
+     bytes: Vec<u8>,
+     pos: usize,
+-    file: Option<Arc<File>>,
++    files: Vec<Arc<File>>,
+ }
+ 
+ #[derive(Default)]
+@@ -91,7 +91,7 @@ impl Drop for State {
+             let readers = mem::take(&mut tx.readers);
+             drop(lanes);
+             for chunk in discarded.chunks {
+-                if let Some(file) = chunk.file {
++                for file in chunk.files {
+                     info!("OS156_DISCARD object={}", file.id());
+                 }
+             }
+@@ -114,6 +114,15 @@ impl UnixStream {
+         })
+     }
+ 
++    pub fn pair(nonblock: bool, creds: Credentials) -> (Arc<Self>, Arc<Self>) {
++        let lanes = Arc::new(Mutex::new([Lane::default(), Lane::default()]));
++        let a = Self::new(nonblock);
++        let b = Self::new(nonblock);
++        a.state.lock().link = Some(Link { lanes: lanes.clone(), side: 0, peer: creds });
++        b.state.lock().link = Some(Link { lanes, side: 1, peer: creds });
++        (a, b)
++    }
++
+     pub fn bind(&self, proc: &LinuxProcess, path: &str) -> LxResult {
+         let mut state = self.state.lock();
+         if state.bound || state.link.is_some() {
+@@ -232,7 +241,7 @@ impl UnixStream {
+         Ok(self.link()?.peer)
+     }
+ 
+-    pub fn send(&self, data: &[u8], file: Option<Arc<File>>) -> SysResult {
++    pub fn send(&self, data: &[u8], files: Vec<Arc<File>>) -> SysResult {
+         let link = self.link()?;
+         let mut lanes = link.lanes.lock();
+         let tx = &mut lanes[1 - link.side];
+@@ -246,7 +255,7 @@ impl UnixStream {
+         if n == 0 || tx.chunks.len() >= 1024 {
+             return Err(LxError::EAGAIN);
+         }
+-        tx.chunks.push_back(Chunk { bytes: data[..n].to_vec(), pos: 0, file });
++        tx.chunks.push_back(Chunk { bytes: data[..n].to_vec(), pos: 0, files });
+         tx.size += n;
+         let readers = mem::take(&mut tx.readers);
+         drop(lanes);
+@@ -254,28 +263,27 @@ impl UnixStream {
+         Ok(n)
+     }
+ 
+-    pub async fn recv(&self, data: &mut [u8]) -> LxResult<(usize, Option<Arc<File>>)> {
++    pub async fn recv(&self, data: &mut [u8], dontwait: bool) -> LxResult<(usize, Vec<Arc<File>>)> {
+         let link = self.link()?;
+-        let nonblock = self.state.lock().nonblock;
++        let nonblock = dontwait || self.state.lock().nonblock;
+         if data.is_empty() {
+-            return Ok((0, None));
++            return Ok((0, Vec::new()));
+         }
+         poll_fn(|cx| {
+             let mut lanes = link.lanes.lock();
+             let rx = &mut lanes[link.side];
+             if let Some(chunk) = rx.chunks.front_mut() {
+-                // The first consumed byte carries the sole reference.
+                 let n = data.len().min(chunk.bytes.len() - chunk.pos);
+-                data[..n].copy_from_slice(&chunk.bytes[chunk.pos..chunk.pos+n]);
+-                let file = chunk.file.take();
++                data[..n].copy_from_slice(&chunk.bytes[chunk.pos..chunk.pos + n]);
++                let files = mem::take(&mut chunk.files);
+                 chunk.pos += n;
+                 if chunk.pos == chunk.bytes.len() {
+                     rx.chunks.pop_front();
+                 }
+                 rx.size -= n;
+-                Poll::Ready(Ok((n, file)))
++                Poll::Ready(Ok((n, files)))
+             } else if rx.eof {
+-                Poll::Ready(Ok((0, None)))
++                Poll::Ready(Ok((0, Vec::new())))
+             } else if nonblock {
+                 Poll::Ready(Err(LxError::EAGAIN))
+             } else {
+@@ -300,7 +308,7 @@ impl FileLike for UnixStream {
+     }
+ 
+     async fn read(&self, buf: &mut [u8]) -> SysResult {
+-        Ok(self.recv(buf).await?.0)
++        Ok(self.recv(buf, false).await?.0)
+     }
+ 
+     async fn read_at(&self, _: u64, _: &mut [u8]) -> SysResult {
+@@ -308,14 +316,66 @@ impl FileLike for UnixStream {
+     }
+ 
+     fn write(&self, buf: &[u8]) -> SysResult {
+-        self.send(buf, None)
++        self.send(buf, Vec::new())
+     }
+ 
+-    fn poll(&self, _: PollEvents) -> LxResult<PollStatus> {
+-        Err(LxError::ENOSYS)
++    fn poll(&self, _events: PollEvents) -> LxResult<PollStatus> {
++        let state = self.state.lock();
++        if let Some(listen) = &state.listener {
++            return Ok(PollStatus {
++                read: !listen.pending.is_empty(),
++                write: false,
++                error: false,
++            });
++        }
++        if let Some(link) = &state.link {
++            let lanes = link.lanes.lock();
++            let rx = &lanes[link.side];
++            let tx = &lanes[1 - link.side];
++            return Ok(PollStatus {
++                read: !rx.chunks.is_empty() || rx.eof,
++                write: !tx.eof && tx.size < UNIX_CAPACITY && tx.chunks.len() < 1024,
++                error: tx.eof,
++            });
++        }
++        Ok(PollStatus::default())
+     }
+ 
+-    async fn async_poll(&self, _: PollEvents) -> LxResult<PollStatus> {
+-        Err(LxError::ENOSYS)
++    async fn async_poll(&self, events: PollEvents) -> LxResult<PollStatus> {
++        poll_fn(|cx| {
++            let mut state = self.state.lock();
++            if let Some(listen) = state.listener.as_mut() {
++                if !listen.pending.is_empty() {
++                    return Poll::Ready(Ok(PollStatus { read: true, write: false, error: false }));
++                }
++                if events.contains(PollEvents::IN) {
++                    listen.waiters.subscribe(cx);
++                    return Poll::Pending;
++                }
++                return Poll::Ready(Ok(PollStatus::default()));
++            }
++            if let Some(link) = state.link.clone() {
++                drop(state);
++                let mut lanes = link.lanes.lock();
++                let rx_ready = !lanes[link.side].chunks.is_empty() || lanes[link.side].eof;
++                let tx_eof = lanes[1 - link.side].eof;
++                let tx_ready = !tx_eof
++                    && lanes[1 - link.side].size < UNIX_CAPACITY
++                    && lanes[1 - link.side].chunks.len() < 1024;
++                let status = PollStatus { read: rx_ready, write: tx_ready, error: tx_eof };
++                if (events.contains(PollEvents::IN) && status.read)
++                    || (events.contains(PollEvents::OUT) && status.write)
++                    || status.error
++                {
++                    return Poll::Ready(Ok(status));
++                }
++                if events.contains(PollEvents::IN) {
++                    lanes[link.side].readers.subscribe(cx);
++                    return Poll::Pending;
++                }
++                return Poll::Ready(Ok(status));
++            }
++            Poll::Ready(Ok(PollStatus::default()))
++        }).await
+     }
+ }
+diff --git a/linux-object/src/process.rs b/linux-object/src/process.rs
+index 5a9bd33..7e92100 100644
+--- a/linux-object/src/process.rs
++++ b/linux-object/src/process.rs
+@@ -213,6 +213,8 @@ struct LinuxProcessInner {
+     released: bool,
+     /// Signal actions
+     signal_actions: SignalActions,
++    /// Program break for sys_brk
++    program_break: usize,
+ }
+ 
+ #[derive(Clone)]
+@@ -261,6 +263,14 @@ impl LinuxProcess {
+         self.inner.lock().gid
+     }
+ 
++    /// Update and return the process program break.
++    pub fn update_program_break(&self, f: impl FnOnce(usize) -> usize) -> usize {
++        let mut inner = self.inner.lock();
++        let next = f(inner.program_break);
++        inner.program_break = next;
++        next
++    }
++
+     /// No saved privilege or set-ID executables in this profile.
+     pub fn set_identity(&self, user: bool, value: u32) -> LxResult<usize> {
+         let mut inner = self.inner.lock();
+diff --git a/linux-syscall/src/file/dir.rs b/linux-syscall/src/file/dir.rs
+index 8f4aad5..1d4067b 100644
+--- a/linux-syscall/src/file/dir.rs
++++ b/linux-syscall/src/file/dir.rs
+@@ -54,6 +54,22 @@ impl Syscall<'_> {
+         self.sys_mkdirat(FileDesc::CWD, path, mode)
+     }
+ 
++    /// Change permission bits for an open file or a path relative to dirfd.
++    pub fn sys_set_mode(&self, fd: FileDesc, path: Option<UserInPtr<u8>>, mode: usize) -> SysResult {
++        let proc = self.linux_process();
++        let inode = match path {
++            Some(path) => proc.lookup_inode_at(fd, path.as_c_str()?, true)?,
++            None => proc.get_file(fd)?.inode(),
++        };
++        let mut meta = inode.metadata()?;
++        if proc.uid() != 0 && proc.uid() as usize != meta.uid as usize {
++            return Err(LxError::EPERM);
++        }
++        meta.mode = (mode & 0o7777) as _;
++        inode.set_metadata(&meta)?;
++        Ok(0)
++    }
++
+     /// create directory relative to directory file descriptor
+     pub fn sys_mkdirat(&self, dirfd: FileDesc, path: UserInPtr<u8>, mode: usize) -> SysResult {
+         let path = path.as_c_str()?;
+@@ -119,8 +135,12 @@ impl Syscall<'_> {
+                 Err(LxError::ENOENT) => break,
+                 r => r,
+             }?;
+-            // TODO: get ino from dirent
+-            let ok = writer.try_write(0, DirentType::from(info.type_).bits(), &name);
++            // The d_type describes the child. Font enumeration relies on it.
++            let (ino, kind) = match file.inode().find(&name).and_then(|node| node.metadata()) {
++                Ok(meta) => (meta.inode as u64, DirentType::from(meta.type_).bits()),
++                Err(_) => (0, 0),
++            };
++            let ok = writer.try_write(ino, kind, &name);
+             if !ok {
+                 break;
+             }
+diff --git a/linux-syscall/src/file/epoll.rs b/linux-syscall/src/file/epoll.rs
+new file mode 100644
+index 0000000..06b4c67
+--- /dev/null
++++ b/linux-syscall/src/file/epoll.rs
+@@ -0,0 +1,351 @@
++//! Epoll readiness sets. Registrations are weak so watches do not keep the
++//! watched pipe, socket or event counter open after its final close.
++use super::eventfd::EventFd;
++use super::*;
++use alloc::{sync::Weak, vec::Vec};
++use core::{any::Any, mem::size_of, time::Duration};
++use kernel_hal::{sync::Mutex, thread, timer};
++use linux_object::{
++    error::LxResult,
++    signal::{Signal as LinuxSignal, Sigset},
++    thread::ThreadExt,
++};
++use rcore_fs::vfs::{self, INode, PollStatus};
++
++const ADD: i32 = 1;
++const DEL: i32 = 2;
++const MOD: i32 = 3;
++const IN: u32 = 0x001;
++const OUT: u32 = 0x004;
++const ERR: u32 = 0x008;
++const RDNORM: u32 = 0x040;
++const WRNORM: u32 = 0x100;
++const EXCLUSIVE: u32 = 1 << 28;
++const ONESHOT: u32 = 1 << 30;
++const EDGE: u32 = 1 << 31;
++
++#[repr(C)]
++#[cfg_attr(target_arch = "x86_64", repr(packed))]
++#[derive(Clone, Copy)]
++struct Event {
++    events: u32,
++    data: u64,
++}
++
++#[cfg(target_arch = "x86_64")]
++static_assertions::const_assert_eq!(size_of::<Event>(), 12);
++
++enum Source {
++    Node(Weak<dyn INode>),
++    Other(Weak<dyn FileLike>),
++}
++
++impl Source {
++    fn new(file: Arc<dyn FileLike>, ep: &Arc<dyn INode>) -> LxResult<Self> {
++        if let Ok(file) = file.clone().downcast_arc::<File>() {
++            let node = file.inode();
++            if Arc::ptr_eq(ep, &node) {
++                return Err(LxError::EINVAL);
++            }
++            // Avoid recursive poll under a lock until nested sets have cycle checks.
++            if node.downcast_ref::<Epoll>().is_some() {
++                return Err(LxError::ENOSYS);
++            }
++            if node
++                .metadata()
++                .is_ok_and(|m| matches!(m.type_, FileType::Dir | FileType::File))
++            {
++                return Err(LxError::EPERM);
++            }
++            Ok(Self::Node(Arc::downgrade(&node)))
++        } else {
++            Ok(Self::Other(Arc::downgrade(&file)))
++        }
++    }
++
++    fn alive(&self) -> bool {
++        match self {
++            Self::Node(p) => p.strong_count() != 0,
++            Self::Other(p) => p.strong_count() != 0,
++        }
++    }
++
++    fn same(&self, other: &Self) -> bool {
++        match (self, other) {
++            (Self::Node(a), Self::Node(b)) => a.ptr_eq(b),
++            (Self::Other(a), Self::Other(b)) => a.ptr_eq(b),
++            _ => false,
++        }
++    }
++
++    fn status(&self, mask: u32) -> LxResult<(PollStatus, u64, u64)> {
++        let status = match self {
++            Self::Node(weak) => {
++                let Some(node) = weak.upgrade() else {
++                    return Ok((PollStatus::default(), 0, 0));
++                };
++                if let Some(counter) = node.downcast_ref::<EventFd>() {
++                    return Ok(counter.readiness());
++                }
++                if let Some(timer) = node.downcast_ref::<super::timerfd::TimerFd>() {
++                    return Ok(timer.readiness());
++                }
++                node.poll()?
++            }
++            Self::Other(weak) => {
++                let Some(file) = weak.upgrade() else {
++                    return Ok((PollStatus::default(), 0, 0));
++                };
++                let mut interests = PollEvents::empty();
++                if mask & (IN | RDNORM) != 0 {
++                    interests |= PollEvents::IN;
++                }
++                if mask & (OUT | WRNORM) != 0 {
++                    interests |= PollEvents::OUT;
++                }
++                file.poll(interests)?
++            }
++        };
++        Ok((status, 0, 0))
++    }
++}
++
++struct Watch {
++    fd: FileDesc,
++    source: Source,
++    interest: Event,
++    armed: bool,
++    previous: u32,
++    writes: u64,
++    reads: u64,
++}
++
++impl Watch {
++    fn peek(&mut self) -> LxResult<Option<Event>> {
++        if !self.armed {
++            return Ok(None);
++        }
++        let mask = self.interest.events;
++        let (status, writes, reads) = self.source.status(mask)?;
++        let mut ready = 0;
++        if status.read {
++            ready |= mask & (IN | RDNORM);
++        }
++        if status.write {
++            ready |= mask & (OUT | WRNORM);
++        }
++        if status.error {
++            ready |= ERR;
++        }
++        if writes != self.writes {
++            self.previous &= !(IN | RDNORM);
++        }
++        if reads != self.reads {
++            self.previous &= !(OUT | WRNORM);
++        }
++        self.writes = writes;
++        self.reads = reads;
++        self.previous &= ready;
++        let events = if mask & EDGE != 0 {
++            ready & !self.previous
++        } else {
++            ready
++        };
++        Ok((events != 0).then_some(Event {
++            events,
++            data: self.interest.data,
++        }))
++    }
++}
++
++struct Epoll {
++    watches: Mutex<Vec<Watch>>,
++}
++
++impl Epoll {
++    fn collect(&self, addr: usize, limit: usize) -> SysResult {
++        let mut list = self.watches.lock();
++        list.retain(|w| w.source.alive());
++        let mut count = 0;
++        let mut next = 0;
++        for (index, watch) in list.iter_mut().enumerate() {
++            let Some(event) = watch.peek()? else {
++                continue;
++            };
++            let ptr = addr
++                .checked_add(count * size_of::<Event>())
++                .ok_or(LxError::EFAULT)?;
++            UserOutPtr::<Event>::from(ptr).write(event)?;
++            watch.previous |= event.events;
++            watch.armed = watch.interest.events & ONESHOT == 0;
++            count += 1;
++            next = index + 1;
++            if count == limit {
++                break;
++            }
++        }
++        // Level-triggered descriptors must not starve later entries.
++        list.rotate_left(next);
++        Ok(count)
++    }
++}
++
++impl INode for Epoll {
++    fn as_any_ref(&self) -> &dyn Any {
++        self
++    }
++    fn read_at(&self, _: usize, _: &mut [u8]) -> vfs::Result<usize> {
++        Err(FsError::InvalidParam)
++    }
++    fn write_at(&self, _: usize, _: &[u8]) -> vfs::Result<usize> {
++        Err(FsError::InvalidParam)
++    }
++    fn poll(&self) -> vfs::Result<PollStatus> {
++        let mut list = self.watches.lock();
++        let mut result = PollStatus::default();
++        for w in list.iter_mut() {
++            match w.peek() {
++                Ok(Some(_)) => {
++                    result.read = true;
++                    break;
++                }
++                Ok(None) => {}
++                Err(_) => result.error = true,
++            }
++        }
++        Ok(result)
++    }
++}
++
++impl Syscall<'_> {
++    #[cfg(target_arch = "x86_64")]
++    pub(crate) fn sys_epoll_create(&self, size: usize) -> SysResult {
++        if size as i32 <= 0 {
++            return Err(LxError::EINVAL);
++        }
++        self.sys_epoll_create1(0)
++    }
++
++    pub(crate) fn sys_epoll_create1(&self, flags: usize) -> SysResult {
++        let flags = flags as u32 as usize;
++        if flags & !OpenFlags::CLOEXEC.bits() != 0 {
++            return Err(LxError::EINVAL);
++        }
++        let node = Arc::new(Epoll {
++            watches: Mutex::new(Vec::new()),
++        });
++        let file = File::new(
++            node,
++            OpenFlags::RDWR | OpenFlags::from_bits_truncate(flags),
++            "anon_inode:[eventpoll]".into(),
++        );
++        Ok(self.linux_process().add_file(file)?.into())
++    }
++
++    fn epoll_node(&self, fd: usize) -> LxResult<Arc<dyn INode>> {
++        self.linux_process()
++            .get_file_like(fd.into())?
++            .downcast_arc::<File>()
++            .map(|file| file.inode())
++            .map_err(|_| LxError::EINVAL)
++    }
++
++    pub(crate) fn sys_epoll_ctl(
++        &self,
++        epfd: usize,
++        op: usize,
++        fd: usize,
++        addr: usize,
++    ) -> SysResult {
++        let ep = self.epoll_node(epfd)?;
++        let set = ep.downcast_ref::<Epoll>().ok_or(LxError::EINVAL)?;
++        let fd = FileDesc::from(fd);
++        let source = Source::new(self.linux_process().get_file_like(fd)?, &ep)?;
++        let op = op as i32;
++        if !matches!(op, ADD | MOD | DEL) {
++            return Err(LxError::EINVAL);
++        }
++        let mut list = set.watches.lock();
++        list.retain(|w| w.source.alive());
++        let index = list
++            .iter()
++            .position(|w| w.fd == fd && w.source.same(&source));
++        if op == DEL {
++            list.remove(index.ok_or(LxError::ENOENT)?);
++            return Ok(0);
++        }
++        let interest = UserInPtr::<Event>::from(addr).read()?;
++        if interest.events & EXCLUSIVE != 0 {
++            return Err(LxError::ENOSYS);
++        }
++        let watch = Watch {
++            fd,
++            source,
++            interest,
++            armed: true,
++            previous: 0,
++            writes: 0,
++            reads: 0,
++        };
++        match (op, index) {
++            (ADD, Some(_)) => return Err(LxError::EEXIST),
++            (ADD, None) => {
++                list.try_reserve(1).map_err(|_| LxError::ENOMEM)?;
++                list.push(watch);
++            }
++            (MOD, Some(i)) => list[i] = watch,
++            _ => return Err(LxError::ENOENT),
++        }
++        Ok(0)
++    }
++
++    pub(crate) async fn sys_epoll_pwait(
++        &self,
++        epfd: usize,
++        events: usize,
++        limit: usize,
++        timeout: usize,
++        mask_addr: usize,
++        sigsize: usize,
++    ) -> SysResult {
++        let limit = limit as i32;
++        if limit <= 0 || limit as usize > i32::MAX as usize / size_of::<Event>() {
++            return Err(LxError::EINVAL);
++        }
++        UserOutPtr::<Event>::from(events).check()?;
++        let ep = self.epoll_node(epfd)?;
++        let set = ep.downcast_ref::<Epoll>().ok_or(LxError::EINVAL)?;
++        let mask = if mask_addr != 0 {
++            if sigsize != size_of::<Sigset>() {
++                return Err(LxError::EINVAL);
++            }
++            let mut m = UserInPtr::<Sigset>::from(mask_addr).read()?;
++            m.remove(LinuxSignal::SIGKILL);
++            m.remove(LinuxSignal::SIGSTOP);
++            Some(m)
++        } else {
++            None
++        };
++        let timeout = timeout as i32;
++        let deadline = if timeout < 0 {
++            Duration::MAX
++        } else {
++            timer::deadline_after(Duration::from_millis(timeout as u64))
++        };
++        loop {
++            let ready = set.collect(events, limit as usize)?;
++            let now = timer::timer_now();
++            if ready > 0 || now >= deadline {
++                return Ok(ready);
++            }
++            // Use the supplied mask only for this wait, including every retry.
++            let (pending, current, _) = self.thread.lock_linux().get_signal_info();
++            if pending.mask_with(&mask.unwrap_or(current)).is_not_empty() {
++                return Err(LxError::EINTR);
++            }
++            // A FileLike has no common readiness subscription API. Bound
++            // rechecks without spinning or holding any guard while asleep.
++            thread::sleep_until(deadline.min(now + Duration::from_millis(1))).await;
++        }
++    }
++}
+diff --git a/linux-syscall/src/file/eventfd.rs b/linux-syscall/src/file/eventfd.rs
+new file mode 100644
+index 0000000..c1d90f8
+--- /dev/null
++++ b/linux-syscall/src/file/eventfd.rs
+@@ -0,0 +1,179 @@
++//! Linux anonymous descriptors. The inode owns the counter across dup and fork.
++use super::*;
++use core::any::Any;
++use core::time::Duration;
++use kernel_hal::{sync::Mutex, thread, timer};
++use linux_object::{error::LxResult, thread::ThreadExt};
++use rcore_fs::vfs::{self, INode, PollStatus};
++
++const SEMAPHORE: usize = 1;
++const MAX_COUNTER: u64 = u64::MAX - 1;
++const EVENTFD: &str = "anon_inode:[eventfd]";
++
++struct Counter {
++    value: u64,
++    writes: u64,
++    reads: u64,
++}
++
++pub(super) struct EventFd {
++    semaphore: bool,
++    counter: Mutex<Counter>,
++}
++
++impl EventFd {
++    // Successive writes can make the descriptor readable again between two
++    // edge-triggered waits even when neither scan observes an empty counter.
++    pub(super) fn readiness(&self) -> (PollStatus, u64, u64) {
++        let c = self.counter.lock();
++        (
++            PollStatus {
++                read: c.value != 0,
++                write: c.value < MAX_COUNTER,
++                error: false,
++            },
++            c.writes,
++            c.reads,
++        )
++    }
++}
++
++impl INode for EventFd {
++    fn as_any_ref(&self) -> &dyn Any {
++        self
++    }
++
++    fn read_at(&self, _: usize, buf: &mut [u8]) -> vfs::Result<usize> {
++        if buf.len() < 8 {
++            return Err(FsError::InvalidParam);
++        }
++        let mut c = self.counter.lock();
++        if c.value == 0 {
++            return Err(FsError::Again);
++        }
++        let n = if self.semaphore { 1 } else { c.value };
++        buf[..8].copy_from_slice(&n.to_ne_bytes());
++        c.value -= n;
++        c.reads = c.reads.wrapping_add(1);
++        Ok(8)
++    }
++
++    fn write_at(&self, _: usize, buf: &[u8]) -> vfs::Result<usize> {
++        let n = u64::from_ne_bytes(<[u8; 8]>::try_from(buf).map_err(|_| FsError::InvalidParam)?);
++        if n == u64::MAX {
++            return Err(FsError::InvalidParam);
++        }
++        let mut c = self.counter.lock();
++        if n > MAX_COUNTER - c.value {
++            return Err(FsError::Again);
++        }
++        c.value += n;
++        c.writes = c.writes.wrapping_add(1);
++        Ok(8)
++    }
++
++    fn poll(&self) -> vfs::Result<PollStatus> {
++        Ok(self.readiness().0)
++    }
++}
++
++impl Syscall<'_> {
++    pub(crate) fn sys_eventfd2(&self, init: usize, flags: usize) -> SysResult {
++        let flags = flags as u32 as usize;
++        let allowed = OpenFlags::NON_BLOCK | OpenFlags::CLOEXEC;
++        if flags & !(allowed.bits() | SEMAPHORE) != 0 {
++            return Err(LxError::EINVAL);
++        }
++        let node = Arc::new(EventFd {
++            semaphore: flags & SEMAPHORE != 0,
++            counter: Mutex::new(Counter {
++                value: init as u32 as u64,
++                writes: 0,
++                reads: 0,
++            }),
++        });
++        let flags = (OpenFlags::from_bits_truncate(flags) & allowed) | OpenFlags::RDWR;
++        let file = File::new(node, flags, EVENTFD.into());
++        Ok(self.linux_process().add_file(file)?.into())
++    }
++
++    fn counter_file(&self, fd: FileDesc) -> Option<Arc<File>> {
++        let file = self.linux_process().get_file(fd).ok()?;
++        // A timerfd also returns one u64 and may block while another thread
++        // must acquire FileInner to arm the timer. Never keep its guard asleep.
++        let counter = file.path() == EVENTFD && file.inode().downcast_ref::<EventFd>().is_some();
++        let timer = file.path() == "anon_inode:[timerfd]"
++            && file
++                .inode()
++                .downcast_ref::<super::timerfd::TimerFd>()
++                .is_some();
++        if counter || timer {
++            Some(file)
++        } else {
++            None
++        }
++    }
++
++    // Blocking on a zero or saturated counter must never hold FileInner's
++    // write guard. A different thread may need the same fd to make progress.
++    async fn counter_io(
++        &self,
++        file: Arc<File>,
++        bytes: &mut [u8; 8],
++        write: bool,
++    ) -> LxResult<usize> {
++        let node = file.inode();
++        loop {
++            let result = if write {
++                node.write_at(0, bytes)
++            } else {
++                node.read_at(0, bytes)
++            };
++            match result {
++                Err(FsError::Again) if !file.flags().non_block() => {
++                    let (pending, mask, _) = self.thread.lock_linux().get_signal_info();
++                    if pending.mask_with(&mask).is_not_empty() {
++                        return Err(LxError::EINTR);
++                    }
++                    thread::sleep_until(timer::deadline_after(Duration::from_millis(1))).await;
++                }
++                other => return other.map_err(Into::into),
++            }
++        }
++    }
++
++    pub(crate) async fn sys_read_or_eventfd(
++        &self,
++        fd: FileDesc,
++        mut buf: UserOutPtr<u8>,
++        len: usize,
++    ) -> SysResult {
++        let Some(file) = self.counter_file(fd) else {
++            return self.sys_read(fd, buf, len).await;
++        };
++        if len < 8 {
++            return Err(LxError::EINVAL);
++        }
++        buf.check()?;
++        let mut bytes = [0; 8];
++        self.counter_io(file, &mut bytes, false).await?;
++        buf.write_array(&bytes)?;
++        Ok(8)
++    }
++
++    pub(crate) async fn sys_write_or_eventfd(
++        &self,
++        fd: FileDesc,
++        buf: UserInPtr<u8>,
++        len: usize,
++    ) -> SysResult {
++        let Some(file) = self.counter_file(fd) else {
++            return self.sys_write(fd, buf, len);
++        };
++        if len != 8 {
++            return Err(LxError::EINVAL);
++        }
++        let mut bytes = UserInPtr::<[u8; 8]>::from(buf.as_addr()).read()?;
++        self.counter_io(file, &mut bytes, true).await
++    }
++}
+diff --git a/linux-syscall/src/file/fd.rs b/linux-syscall/src/file/fd.rs
+index 73596b1..321b78b 100644
+--- a/linux-syscall/src/file/fd.rs
++++ b/linux-syscall/src/file/fd.rs
+@@ -62,6 +62,9 @@ impl Syscall<'_> {
+         } else {
+             proc.lookup_inode_at(dir_fd, path, true)?
+         };
++        if flags.contains(OpenFlags::DIRECTORY) && inode.metadata()?.type_ != FileType::Dir {
++            return Err(LxError::ENOTDIR);
++        }
+         let file = File::new(inode, flags - OpenFlags::CLOEXEC, path.into());
+         let fd = proc.add_file_cloexec(file, flags.close_on_exec())?;
+         Ok(fd.into())
+diff --git a/linux-syscall/src/file/file.rs b/linux-syscall/src/file/file.rs
+index 7d96400..a5ed18f 100644
+--- a/linux-syscall/src/file/file.rs
++++ b/linux-syscall/src/file/file.rs
+@@ -297,12 +297,36 @@ impl Syscall<'_> {
+         file_like.ioctl(request, arg1, arg2, arg3)
+     }
+ 
++    /// Allocate file space for mode 0 on in-memory files.
++    pub fn sys_fallocate(&self, fd: FileDesc, mode: usize, offset: usize, len: usize) -> SysResult {
++        if mode != 0 {
++            return Err(LxError::ENOSYS);
++        }
++        let end = offset
++            .checked_add(len)
++            .filter(|_| len != 0 && offset.saturating_add(len) <= isize::MAX as usize)
++            .ok_or(LxError::EINVAL)?;
++        let file = self.linux_process().get_file(fd)?;
++        if !file.flags().writable() {
++            return Err(LxError::EBADF);
++        }
++        if file.metadata()?.size < end {
++            file.set_len(end as u64)?;
++        }
++        Ok(0)
++    }
++
+     /// Manipulate a file descriptor.
+     /// - cmd – cmd flag
+     /// - arg – additional parameters based on cmd
+     pub fn sys_fcntl(&self, fd: FileDesc, cmd: usize, arg: usize) -> SysResult {
+         info!("fcntl: fd={:?}, cmd={}, arg={}", fd, cmd, arg);
+         let proc = self.linux_process();
++        match cmd {
++            1033 => return proc.get_file(fd)?.memfd_seals(Some(arg)), // F_ADD_SEALS
++            1034 => return proc.get_file(fd)?.memfd_seals(None),      // F_GET_SEALS
++            _ => {}
++        }
+         if let Ok(cmd) = FcntlCmd::try_from(cmd) {
+             match cmd {
+                 FcntlCmd::GETFD => Ok(proc.cloexec(fd)? as usize),
+diff --git a/linux-syscall/src/file/mod.rs b/linux-syscall/src/file/mod.rs
+index 1f3380b..403751a 100644
+--- a/linux-syscall/src/file/mod.rs
++++ b/linux-syscall/src/file/mod.rs
+@@ -6,10 +6,13 @@ use linux_object::fs::vfs::{FileType, FsError};
+ use linux_object::fs::*;
+ 
+ mod dir;
++mod epoll;
++mod eventfd;
+ mod fd;
+ #[allow(clippy::module_inception)]
+ mod file;
+ mod poll;
+ mod stat;
++mod timerfd;
+ 
+ use self::dir::AtFlags;
+diff --git a/linux-syscall/src/file/timerfd.rs b/linux-syscall/src/file/timerfd.rs
+new file mode 100644
+index 0000000..fb76c7c
+--- /dev/null
++++ b/linux-syscall/src/file/timerfd.rs
+@@ -0,0 +1,221 @@
++//! Linux timerfd. Expirations are calculated against the original phase,
++//! including elapsed periods for which no thread was polling the descriptor.
++use super::*;
++use alloc::boxed::Box;
++use core::{any::Any, future::Future, pin::Pin, time::Duration};
++use kernel_hal::{sync::Mutex, thread, timer};
++use linux_object::{error::LxResult, time::TimeSpec};
++use rcore_fs::vfs::{self, INode, PollStatus};
++
++const NS: u128 = 1_000_000_000;
++
++#[derive(Clone, Copy)]
++#[repr(C)]
++struct Spec {
++    interval: TimeSpec,
++    value: TimeSpec,
++}
++
++fn to_ns(ts: TimeSpec) -> LxResult<u128> {
++    if ts.sec > isize::MAX as usize || ts.nsec >= NS as usize {
++        return Err(LxError::EINVAL);
++    }
++    Ok((ts.sec as u128) * NS + ts.nsec as u128)
++}
++
++fn split(ns: u128) -> TimeSpec {
++    TimeSpec {
++        sec: (ns / NS) as usize,
++        nsec: (ns % NS) as usize,
++    }
++}
++
++#[derive(Default)]
++struct State {
++    interval: u128,
++    next: Option<u128>,
++    pending: u64,
++    epoch: u64,
++}
++
++impl State {
++    fn advance(&mut self, now: u128) {
++        let Some(at) = self.next else { return };
++        if at > now {
++            return;
++        }
++        let count = if self.interval == 0 {
++            self.next = None;
++            1
++        } else {
++            let missed = 1 + (now - at) / self.interval;
++            self.next = Some(at + missed * self.interval);
++            missed
++        };
++        if self.pending == 0 {
++            self.epoch = self.epoch.wrapping_add(1);
++        }
++        self.pending = self
++            .pending
++            .saturating_add(count.min(u64::MAX as u128) as u64);
++    }
++
++    fn snapshot(&mut self, now: u128) -> Spec {
++        self.advance(now);
++        Spec {
++            interval: split(self.interval),
++            value: split(self.next.map_or(0, |at| at.saturating_sub(now))),
++        }
++    }
++}
++
++pub(super) struct TimerFd {
++    realtime: bool,
++    state: Mutex<State>,
++}
++
++impl TimerFd {
++    fn now(&self) -> u128 {
++        (if self.realtime {
++            timer::timer_now_realtime()
++        } else {
++            timer::timer_now()
++        })
++        .as_nanos()
++    }
++
++    pub(super) fn readiness(&self) -> (PollStatus, u64, u64) {
++        let mut state = self.state.lock();
++        state.advance(self.now());
++        (
++            PollStatus {
++                read: state.pending != 0,
++                write: false,
++                error: false,
++            },
++            state.epoch,
++            0,
++        )
++    }
++}
++
++impl INode for TimerFd {
++    fn as_any_ref(&self) -> &dyn Any {
++        self
++    }
++
++    fn read_at(&self, _: usize, buf: &mut [u8]) -> vfs::Result<usize> {
++        if buf.len() < 8 {
++            return Err(FsError::InvalidParam);
++        }
++        let mut state = self.state.lock();
++        state.advance(self.now());
++        if state.pending == 0 {
++            return Err(FsError::Again);
++        }
++        buf[..8].copy_from_slice(&state.pending.to_ne_bytes());
++        state.pending = 0;
++        Ok(8)
++    }
++
++    fn write_at(&self, _: usize, _: &[u8]) -> vfs::Result<usize> {
++        Err(FsError::InvalidParam)
++    }
++
++    fn poll(&self) -> vfs::Result<PollStatus> {
++        Ok(self.readiness().0)
++    }
++
++    fn async_poll<'a>(
++        &'a self,
++    ) -> Pin<Box<dyn Future<Output = vfs::Result<PollStatus>> + Send + Sync + 'a>> {
++        Box::pin(async move {
++            loop {
++                // PollFuture drops the child future after every scan. Register
++                // a HAL wakeup, bounding sleep in case settime replaces a timer.
++                let ns = {
++                    let mut state = self.state.lock();
++                    let now = self.now();
++                    state.advance(now);
++                    if state.pending != 0 {
++                        return Ok(PollStatus {
++                            read: true,
++                            write: false,
++                            error: false,
++                        });
++                    }
++                    let bound = 5_000_000;
++                    state
++                        .next
++                        .map_or(bound, |at| at.saturating_sub(now).min(bound))
++                };
++                thread::sleep_until(timer::deadline_after(Duration::from_nanos(ns as u64))).await;
++            }
++        })
++    }
++}
++
++impl Syscall<'_> {
++    pub(crate) fn sys_timerfd_create(&self, clock: usize, flags: usize) -> SysResult {
++        let flags = flags as u32 as usize;
++        let allowed = OpenFlags::NON_BLOCK | OpenFlags::CLOEXEC;
++        let realtime = match clock as i32 {
++            0 => true,
++            1 | 7 => false, // CLOCK_MONOTONIC / CLOCK_BOOTTIME (no system suspend)
++            _ => return Err(LxError::EINVAL),
++        };
++        if flags & !allowed.bits() != 0 {
++            return Err(LxError::EINVAL);
++        }
++        let timer = Arc::new(TimerFd {
++            realtime,
++            state: Mutex::new(State::default()),
++        });
++        let flags = OpenFlags::from_bits_truncate(flags) | OpenFlags::RDWR;
++        let file = File::new(timer, flags, "anon_inode:[timerfd]".into());
++        Ok(self.linux_process().add_file(file)?.into())
++    }
++
++    pub(crate) fn sys_timerfd_settime(
++        &self,
++        fd: FileDesc,
++        flags: usize,
++        value: usize,
++        old: usize,
++    ) -> SysResult {
++        // TFD_TIMER_CANCEL_ON_SET needs discontinuous clock-change notifications.
++        // This target has no clock setter, so do not advertise that capability.
++        let flags = flags as u32;
++        if flags & !1 != 0 {
++            return Err(LxError::EINVAL);
++        }
++        let node = self.linux_process().get_file(fd)?.inode();
++        let timer = node.downcast_ref::<TimerFd>().ok_or(LxError::EINVAL)?;
++        let input = UserInPtr::<Spec>::from(value).read()?;
++        let interval = to_ns(input.interval)?;
++        let value = to_ns(input.value)?;
++        let previous = {
++            let mut state = timer.state.lock();
++            let now = timer.now();
++            let previous = state.snapshot(now);
++            state.interval = interval;
++            state.pending = 0;
++            state.next = match value {
++                0 => None,
++                n if flags & 1 != 0 => Some(n),
++                n => Some(now + n),
++            };
++            previous
++        };
++        UserOutPtr::<Spec>::from(old).write_if_not_null(previous)?;
++        Ok(0)
++    }
++
++    pub(crate) fn sys_timerfd_gettime(&self, fd: FileDesc, out: usize) -> SysResult {
++        let node = self.linux_process().get_file(fd)?.inode();
++        let timer = node.downcast_ref::<TimerFd>().ok_or(LxError::EINVAL)?;
++        let remaining = timer.state.lock().snapshot(timer.now());
++        UserOutPtr::<Spec>::from(out).write(remaining)?;
++        Ok(0)
++    }
++}
+diff --git a/linux-syscall/src/lib.rs b/linux-syscall/src/lib.rs
+index 8a47947..a395ec0 100644
+--- a/linux-syscall/src/lib.rs
++++ b/linux-syscall/src/lib.rs
+@@ -84,8 +84,8 @@ impl Syscall<'_> {
+             info!("OS156_CALL pid={} thread={} nr={} args={:x?}", actor.0, actor.1, num, args);
+         }
+         let ret = match sys_type {
+-            Sys::READ => self.sys_read(a0.into(), a1.into(), a2).await,
+-            Sys::WRITE => self.sys_write(a0.into(), a1.into(), a2),
++            Sys::READ => self.sys_read_or_eventfd(a0.into(), a1.into(), a2).await,
++            Sys::WRITE => self.sys_write_or_eventfd(a0.into(), a1.into(), a2).await,
+             Sys::OPENAT => self.sys_openat(a0.into(), a1.into(), a2, a3),
+             Sys::CLOSE => self.sys_close(a0.into()),
+             Sys::FSTAT => self.sys_fstat(a0.into(), a1.into()),
+@@ -112,8 +112,9 @@ impl Syscall<'_> {
+             Sys::UNLINKAT => self.sys_unlinkat(a0.into(), a1.into(), a2),
+             Sys::SYMLINKAT => self.unimplemented("symlinkat", Err(LxError::EACCES)),
+             Sys::READLINKAT => self.sys_readlinkat(a0.into(), a1.into(), a2.into(), a3),
+-            Sys::FCHMOD => self.unimplemented("fchmod", Ok(0)),
+-            Sys::FCHMODAT => self.unimplemented("fchmodat", Ok(0)),
++            Sys::FCHMOD => self.sys_set_mode(a0.into(), None, a1),
++            Sys::FCHMODAT => self.sys_set_mode(a0.into(), Some(a1.into()), a2),
++            Sys::FALLOCATE => self.sys_fallocate(a0.into(), a1, a2, a3),
+             Sys::FCHOWN => self.unimplemented("fchown", Ok(0)),
+             Sys::FCHOWNAT => self.unimplemented("fchownat", Ok(0)),
+             Sys::FACCESSAT => self.sys_faccessat(a0.into(), a1.into(), a2, a3),
+@@ -132,12 +133,15 @@ impl Syscall<'_> {
+                     .await
+             }
+             Sys::PPOLL => self.sys_ppoll(a0.into(), a1, a2.into()).await, // ignore sigmask
+-            //            Sys::EPOLL_CREATE1 => self.sys_epoll_create1(a0),
+-            //            Sys::EPOLL_CTL => self.sys_epoll_ctl(a0, a1, a2, a3.into()),
+-            //            Sys::EPOLL_PWAIT => self.sys_epoll_pwait(a0, a1.into(), a2, a3, a4),
+-            //            Sys::EVENTFD2 => self.unimplemented("eventfd2", Err(LxError::EACCES)),
+-
+-            //            Sys::SOCKETPAIR => self.unimplemented("socketpair", Err(LxError::EACCES)),
++            Sys::EPOLL_CREATE1 => self.sys_epoll_create1(a0),
++            Sys::EPOLL_CTL => self.sys_epoll_ctl(a0, a1, a2, a3),
++            Sys::EPOLL_PWAIT => self.sys_epoll_pwait(a0, a1, a2, a3, a4, a5).await,
++            Sys::EVENTFD2 => self.sys_eventfd2(a0, a1),
++            Sys::TIMERFD_CREATE => self.sys_timerfd_create(a0, a1),
++            Sys::TIMERFD_SETTIME => self.sys_timerfd_settime(a0.into(), a1, a2, a3),
++            Sys::TIMERFD_GETTIME => self.sys_timerfd_gettime(a0.into(), a1),
++            Sys::MEMFD_CREATE => self.sys_memfd_create(a0.into(), a1),
++            Sys::SOCKETPAIR => self.sys_socketpair(a0, a1, a2, a3.into()),
+             // file system
+             Sys::STATFS => self.sys_statfs(a0.into(), a1.into()),
+             Sys::FSTATFS => self.sys_fstatfs(a0.into(), a1.into()),
+@@ -146,7 +150,7 @@ impl Syscall<'_> {
+             Sys::UMOUNT2 => self.unimplemented("umount2", Err(LxError::EACCES)),
+ 
+             // memory
+-            Sys::BRK => self.unimplemented("brk", Err(LxError::ENOMEM)),
++            Sys::BRK => self.sys_brk(a0),
+             Sys::MMAP => self.sys_mmap(a0, a1, a2, a3, a4.into(), a5 as _).await,
+             Sys::MPROTECT => self.sys_mprotect(a0, a1, a2),
+             Sys::MUNMAP => self.sys_munmap(a0, a1),
+@@ -167,7 +171,10 @@ impl Syscall<'_> {
+             Sys::KILL => self.sys_kill(a0 as isize, a1),
+ 
+             // schedule
+-            Sys::SCHED_YIELD => self.unimplemented("yield", Ok(0)),
++            Sys::SCHED_YIELD => {
++                kernel_hal::thread::yield_now().await;
++                Ok(0)
++            }
+             Sys::SCHED_GETAFFINITY => self.unimplemented("sched_getaffinity", Ok(0)),
+             Sys::SCHED_SETAFFINITY => self.unimplemented("sched_setaffinity", Ok(0)),
+ 
+@@ -175,7 +182,7 @@ impl Syscall<'_> {
+             Sys::SOCKET => self.sys_socket(a0, a1, a2),
+             Sys::CONNECT => self.sys_connect(a0, a1.into(), a2).await,
+             Sys::ACCEPT => self.sys_accept(a0, a1.into(), a2.into()).await,
+-            //            Sys::ACCEPT4 => self.sys_accept(a0, a1.into(), a2.into()), // use accept for accept4
++            Sys::ACCEPT4 => self.sys_accept4(a0, a1.into(), a2.into(), a3).await,
+             Sys::SENDTO => self.sys_sendto(a0, a1.into(), a2, a3, a4.into(), a5),
+             Sys::RECVFROM => {
+                 self.sys_recvfrom(a0, a1.into(), a2, a3, a4.into(), a5.into())
+diff --git a/linux-syscall/src/net.rs b/linux-syscall/src/net.rs
+index abc0784..ff5fa2f 100644
+--- a/linux-syscall/src/net.rs
++++ b/linux-syscall/src/net.rs
+@@ -239,13 +239,22 @@ impl Syscall<'_> {
+             "sys_sendto: sockfd:{:?}, buffer:{:?}, length:{:?}, flags:{:?} , optlen:{:?}, addrlen:{:?}",
+             sockfd, buf, len, flags, dest_addr, addrlen
+         );
++        let file_like = self.linux_process().get_file_like(sockfd.into())?;
++        if let Some(sock) = file_like.downcast_ref::<UnixStream>() {
++            if !dest_addr.is_null() {
++                return Err(LxError::EISCONN);
++            }
++            if flags & !(0x40 | 0x4000) != 0 {
++                return Err(LxError::ENOSYS);
++            }
++            return sock.send(buf.as_slice(len)?, alloc::vec::Vec::new());
++        }
+         let endpoint = if dest_addr.is_null() {
+             None
+         } else {
+             let endpoint = sockaddr_to_endpoint(dest_addr.read()?, addrlen)?;
+             Some(endpoint)
+         };
+-        let file_like = self.linux_process().get_file_like(sockfd.into())?;
+         file_like
+             .clone()
+             .as_socket()?
+@@ -261,13 +270,25 @@ impl Syscall<'_> {
+         len: usize,
+         flags: usize,
+         src_addr: UserOutPtr<SockAddr>,
+-        addrlen: UserInOutPtr<u32>,
++        mut addrlen: UserInOutPtr<u32>,
+     ) -> SysResult {
+         info!(
+             "sys_recvfrom: sockfd:{}, buffer:{:?}, length:{}, flags:{} , src_addr:{:?}, addrlen:{:?}",
+             sockfd, buf, len, flags, src_addr, addrlen
+         );
+         let file_like = self.linux_process().get_file_like(sockfd.into())?;
++        if let Some(sock) = file_like.downcast_ref::<UnixStream>() {
++            if flags & !0x40 != 0 {
++                return Err(LxError::ENOSYS);
++            }
++            let mut data = vec![0u8; len];
++            let (n, _) = sock.recv(&mut data, flags & 0x40 != 0).await?;
++            buf.write_array(&data[..n])?;
++            if !addrlen.is_null() {
++                addrlen.write(0)?;
++            }
++            return Ok(n);
++        }
+         debug!("FileLike {} flags: {:?}", sockfd, file_like.flags());
+         let mut data = vec![0u8; len];
+         let (result, endpoint) = file_like.clone().as_socket()?.read(&mut data).await;
+@@ -368,19 +389,45 @@ impl Syscall<'_> {
+         addr: UserOutPtr<SockAddr>,
+         addrlen: UserInOutPtr<u32>,
+     ) -> SysResult {
++        self.sys_accept4(sockfd, addr, addrlen, 0).await
++    }
++
++    /// accept4() with SOCK_NONBLOCK and SOCK_CLOEXEC support.
++    pub async fn sys_accept4(
++        &mut self,
++        sockfd: usize,
++        addr: UserOutPtr<SockAddr>,
++        mut addrlen: UserInOutPtr<u32>,
++        flags: usize,
++    ) -> SysResult {
++        const SOCK_NONBLOCK: usize = 0x800;
++        const SOCK_CLOEXEC: usize = 0x80000;
+         info!(
+-            "sys_accept: sockfd:{}, addr:{:?}, addrlen={:?}",
+-            sockfd, addr, addrlen
++            "sys_accept4: sockfd:{}, addr:{:?}, addrlen={:?}, flags={:#x}",
++            sockfd, addr, addrlen, flags
+         );
+-        // smoltcp tcp sockets do not support backlog
+-        // open multiple sockets for each connection
++        if flags & !(SOCK_NONBLOCK | SOCK_CLOEXEC) != 0 {
++            return Err(LxError::EINVAL);
++        }
+         let file_like = self.linux_process().get_file_like(sockfd.into())?;
+         if let Some(sock) = file_like.downcast_ref::<UnixStream>() {
+-            if !addr.is_null() {
+-                return Err(LxError::ENOSYS);
+-            }
+             let child = sock.accept().await?;
+-            return Ok(self.linux_process().add_file_cloexec(child, false)?.into());
++            if flags & SOCK_NONBLOCK != 0 {
++                child.set_flags(OpenFlags::NON_BLOCK)?;
++            }
++            if !addr.is_null() && !addrlen.is_null() {
++                let cap = addrlen.read()? as usize;
++                let family = 1u16.to_ne_bytes();
++                let write_len = cap.min(2);
++                if write_len > 0 {
++                    UserOutPtr::<u8>::from(addr.as_addr()).write_array(&family[..write_len])?;
++                }
++                addrlen.write(2)?;
++            }
++            return Ok(self
++                .linux_process()
++                .add_file_cloexec(child, flags & SOCK_CLOEXEC != 0)?
++                .into());
+         }
+         let (new_socket, remote_endpoint) = file_like.clone().as_socket()?.accept().await?;
+         debug!(
+diff --git a/linux-syscall/src/net/unix.rs b/linux-syscall/src/net/unix.rs
+index ac17aab..8f862e0 100644
+--- a/linux-syscall/src/net/unix.rs
++++ b/linux-syscall/src/net/unix.rs
+@@ -1,17 +1,22 @@
+-//! Linux AArch64 pathname streams and one ordinary file per SCM_RIGHTS.
++//! Linux AArch64 pathname streams, socketpair, and multi-fd SCM_RIGHTS.
+ //! Copy control data bytewise, so the ancillary pointer need not be aligned.
+ use super::*;
+-use alloc::string::String;
++use alloc::{string::String, vec::Vec};
+ use core::convert::TryInto;
+ use linux_object::{error::LxResult, fs::vfs::FileType};
+ 
++const MSG_DONTWAIT: usize = 0x40;
+ const MSG_NOSIGNAL: usize = 0x4000;
+ const MSG_CMSG_CLOEXEC: usize = 0x4000_0000;
+ const MSG_CTRUNC: usize = 8;
+-const CMSG_LEN: usize = 20; // LP64 cmsghdr plus one int
+-const CMSG_SPACE: usize = 24;
++const CMSG_HDR: usize = 16; // LP64 cmsghdr
++const MAX_SCM_FDS: usize = 28;
+ const _: () = assert!(size_of::<MsgHdr>() == 56);
+ 
++fn cmsg_align(len: usize) -> usize {
++    (len + 7) & !7
++}
++
+ pub(super) fn path(addr: &UserInPtr<SockAddr>, len: usize) -> LxResult<String> {
+     if !(3..=110).contains(&len) {
+         return Err(LxError::EINVAL);
+@@ -33,12 +38,52 @@ impl Syscall<'_> {
+         [self.zircon_process().id() as u32, process.uid(), process.gid()]
+     }
+ 
+-    /// Transfer a reference to an open description alongside stream data.
++    /// Create a pair of connected AF_UNIX stream sockets.
++    pub fn sys_socketpair(
++        &self,
++        domain: usize,
++        kind: usize,
++        protocol: usize,
++        mut sv: UserOutPtr<[i32; 2]>,
++    ) -> SysResult {
++        const AF_UNIX: usize = 1;
++        const SOCK_STREAM: usize = 1;
++        const SOCK_NONBLOCK: usize = 0x800;
++        const SOCK_CLOEXEC: usize = 0x80000;
++        if domain != AF_UNIX {
++            return Err(LxError::EAFNOSUPPORT);
++        }
++        let base = kind & !(SOCK_NONBLOCK | SOCK_CLOEXEC);
++        if base != SOCK_STREAM || protocol != 0 {
++            return Err(LxError::ENOSYS);
++        }
++        sv.check()?;
++        let nonblock = kind & SOCK_NONBLOCK != 0;
++        let cloexec = kind & SOCK_CLOEXEC != 0;
++        let (a, b) = UnixStream::pair(nonblock, self.credentials());
++        let proc = self.linux_process();
++        let fd0 = proc.add_file_cloexec(a, cloexec)?;
++        let fd1 = match proc.add_file_cloexec(b, cloexec) {
++            Ok(fd) => fd,
++            Err(e) => {
++                let _ = proc.close_file(fd0);
++                return Err(e);
++            }
++        };
++        if let Err(e) = sv.write([fd0.into(), fd1.into()]) {
++            let _ = proc.close_file(fd0);
++            let _ = proc.close_file(fd1);
++            return Err(e.into());
++        }
++        Ok(0)
++    }
++
++    /// Transfer references to open file descriptions alongside stream data.
+     pub async fn sys_sendmsg(&self, fd: usize, msg: UserInPtr<MsgHdr>, flags: usize) -> SysResult {
+         let proc = self.linux_process();
+         let socket = proc.get_file_like(fd.into())?;
+         let sock = socket.downcast_ref::<UnixStream>().ok_or(LxError::ENOSYS)?;
+-        if flags & !MSG_NOSIGNAL != 0 {
++        if flags & !(MSG_NOSIGNAL | MSG_DONTWAIT) != 0 {
+             return Err(LxError::ENOSYS);
+         }
+         let hdr = msg.read()?;
+@@ -54,27 +99,40 @@ impl Syscall<'_> {
+         }
+         let bytes = input.read_to_vec()?;
+         if hdr.msg_controllen == 0 {
+-            return sock.send(&bytes, None);
++            return sock.send(&bytes, Vec::new());
+         }
+-        if !(CMSG_LEN..=CMSG_SPACE).contains(&hdr.msg_controllen) {
++        if hdr.msg_controllen < CMSG_HDR + 4 || hdr.msg_control == 0 {
+             return Err(LxError::EINVAL);
+         }
+-        let data = UserInPtr::<u8>::from(hdr.msg_control).read_array(CMSG_LEN)?;
+-        if data[..8] != CMSG_LEN.to_ne_bytes()
++        let data = UserInPtr::<u8>::from(hdr.msg_control).read_array(hdr.msg_controllen)?;
++        let cmsg_len = usize::from_ne_bytes(data[..8].try_into().map_err(|_| LxError::EINVAL)?);
++        if cmsg_len < CMSG_HDR + 4
++            || cmsg_len > hdr.msg_controllen
++            || (cmsg_len - CMSG_HDR) % 4 != 0
+             || data[8..12] != 1i32.to_ne_bytes()
+             || data[12..16] != 1i32.to_ne_bytes()
+         {
+             return Err(LxError::EINVAL);
+         }
+-        let source = i32::from_ne_bytes(data[16..20].try_into().map_err(|_| LxError::EINVAL)?);
+-        let file = proc.get_file(source.into())?;
+-        if file.metadata()?.type_ != FileType::File {
+-            return Err(LxError::ENOSYS);
++        let count = (cmsg_len - CMSG_HDR) / 4;
++        if count > MAX_SCM_FDS {
++            return Err(LxError::EINVAL);
++        }
++        let mut files = Vec::with_capacity(count);
++        for i in 0..count {
++            let off = CMSG_HDR + i * 4;
++            let source = i32::from_ne_bytes(data[off..off + 4].try_into().map_err(|_| LxError::EINVAL)?);
++            let file = proc.get_file(source.into())?;
++            if file.metadata()?.type_ != FileType::File {
++                return Err(LxError::ENOSYS);
++            }
++            files.push(file);
+         }
+-        let object = file.id();
+-        let n = sock.send(&bytes, Some(file))?;
++        let first_id = files[0].id();
++        let first_src = i32::from_ne_bytes(data[CMSG_HDR..CMSG_HDR + 4].try_into().unwrap());
++        let n = sock.send(&bytes, files)?;
+         info!("OS156_SCM pid={} op=send socket={} fd={} object={} byte={} cloexec=0",
+-              self.zircon_process().id(), fd, source, object, bytes[0]);
++              self.zircon_process().id(), fd, first_src, first_id, bytes[0]);
+         Ok(n)
+     }
+ 
+@@ -86,7 +144,7 @@ impl Syscall<'_> {
+         mut hdr: MsgHdr,
+         flags: usize,
+     ) -> SysResult {
+-        if flags & !MSG_CMSG_CLOEXEC != 0 {
++        if flags & !(MSG_CMSG_CLOEXEC | MSG_DONTWAIT) != 0 {
+             return Err(LxError::ENOSYS);
+         }
+         if hdr.msg_iovlen == 0 || hdr.msg_iovlen > 1024 || !hdr.msg_name.is_null() {
+@@ -94,54 +152,79 @@ impl Syscall<'_> {
+         }
+         let mut iov = hdr.msg_iov.read_iovecs(hdr.msg_iovlen)?;
+         let mut buf = vec![0u8; iov.total_len().min(UNIX_CAPACITY)];
+-        let (size, file) = sock.recv(&mut buf).await?;
++        let dontwait = flags & MSG_DONTWAIT != 0;
++        let (size, files) = sock.recv(&mut buf, dontwait).await?;
+         iov.write_from_buf(&buf[..size])?;
+         let capacity = hdr.msg_controllen;
+         hdr.msg_namelen = 0;
+         hdr.msg_flags = 0;
+         hdr.msg_controllen = 0;
+-        let Some(file) = file else {
++        if files.is_empty() {
+             msg.write(hdr)?;
+             return Ok(size);
+-        };
++        }
+ 
+-        let object = file.id();
+         let cloexec = flags & MSG_CMSG_CLOEXEC != 0;
+         let proc = self.linux_process();
+-        let installed = if hdr.msg_control == 0 || capacity < CMSG_LEN {
+-            None
++        let max_fds = if hdr.msg_control == 0 || capacity < CMSG_HDR + 4 {
++            0
+         } else {
++            (capacity - CMSG_HDR) / 4
++        };
++        let mut installed = Vec::new();
++        let mut truncated = false;
++        let first_object = files[0].id();
++        for file in files {
++            if installed.len() >= max_fds {
++                truncated = true;
++                continue;
++            }
+             match proc.add_file_cloexec(file, cloexec) {
+-                Ok(new) => Some(new),
+-                Err(LxError::EMFILE) => None,
+-                Err(e) => return Err(e),
++                Ok(new) => installed.push(new),
++                Err(LxError::EMFILE) => truncated = true,
++                Err(e) => {
++                    for fd_old in installed {
++                        let _ = proc.close_file(fd_old);
++                    }
++                    return Err(e);
++                }
+             }
+-        };
+-        let Some(new) = installed else {
++        }
++        if installed.is_empty() {
+             hdr.msg_flags = MSG_CTRUNC;
+             msg.write(hdr)?;
+             info!("OS156_SCM pid={} op=truncate socket={} fd=-1 object={} byte={} cloexec=0",
+-                  self.zircon_process().id(), fd, object, buf[0]);
++                  self.zircon_process().id(), fd, first_object, buf[0]);
+             return Ok(size);
+-        };
++        }
+ 
++        let cmsg_len = CMSG_HDR + installed.len() * 4;
++        let cmsg_space = cmsg_align(cmsg_len).min(capacity);
+         let publish = (|| -> LxResult {
+-            let mut control = [0u8; CMSG_SPACE];
+-            control[..8].copy_from_slice(&CMSG_LEN.to_ne_bytes());
++            let mut control = vec![0u8; cmsg_space];
++            control[..8].copy_from_slice(&cmsg_len.to_ne_bytes());
+             control[8..12].copy_from_slice(&1i32.to_ne_bytes());
+             control[12..16].copy_from_slice(&1i32.to_ne_bytes());
+-            control[16..20].copy_from_slice(&i32::from(new).to_ne_bytes());
+-            hdr.msg_controllen = CMSG_SPACE.min(capacity);
+-            UserOutPtr::<u8>::from(hdr.msg_control).write_array(&control[..hdr.msg_controllen])?;
++            for (i, new_fd) in installed.iter().enumerate() {
++                let off = CMSG_HDR + i * 4;
++                control[off..off + 4].copy_from_slice(&i32::from(*new_fd).to_ne_bytes());
++            }
++            hdr.msg_controllen = cmsg_space;
++            if truncated {
++                hdr.msg_flags |= MSG_CTRUNC;
++            }
++            UserOutPtr::<u8>::from(hdr.msg_control).write_array(&control)?;
+             msg.write(hdr)?;
+             Ok(())
+         })();
+         if let Err(error) = publish {
+-            let _ = proc.close_file(new);
++            for new_fd in installed {
++                let _ = proc.close_file(new_fd);
++            }
+             return Err(error);
+         }
+         info!("OS156_SCM pid={} op=recv socket={} fd={} object={} byte={} cloexec={}",
+-              self.zircon_process().id(), fd, i32::from(new), object, buf[0], cloexec as u8);
++              self.zircon_process().id(), fd, i32::from(installed[0]), first_object, buf[0], cloexec as u8);
+         Ok(size)
+     }
+ }
+diff --git a/linux-syscall/src/signal.rs b/linux-syscall/src/signal.rs
+index 32027cf..0118c5c 100644
+--- a/linux-syscall/src/signal.rs
++++ b/linux-syscall/src/signal.rs
+@@ -124,6 +124,50 @@ impl Syscall<'_> {
+     /// Send a signal to a process specified by pid
+     /// TODO: support all the arguments
+     pub fn sys_kill(&self, pid: isize, signum: usize) -> SysResult {
++        if signum > 64 {
++            return Err(LxError::EINVAL);
++        }
++        if pid > 0 {
++            let target = self
++                .zircon_process()
++                .job()
++                .get_child(pid as u64)
++                .map_err(|_| LxError::ESRCH)?
++                .downcast_arc::<Process>()
++                .map_err(|_| LxError::ESRCH)?;
++            let caller = self.linux_process().uid();
++            if caller != 0 && caller != target.linux().uid() {
++                return Err(LxError::EPERM);
++            }
++            if signum == 0 {
++                return Ok(0);
++            }
++            if signum == Signal::SIGTERM as usize || signum == Signal::SIGKILL as usize {
++                let act = target.linux().signal_action(Signal::SIGTERM);
++                if signum == Signal::SIGTERM as usize && act.handler == 1 {
++                    return Ok(0);
++                }
++                if signum == Signal::SIGKILL as usize || act.handler == 0 {
++                    if signum == Signal::SIGTERM as usize
++                        && !target.thread_ids().iter().any(|tid| {
++                            target
++                                .get_child(*tid)
++                                .ok()
++                                .and_then(|obj| obj.downcast_arc::<Thread>().ok())
++                                .is_some_and(|t| !t.lock_linux().signal_mask.contains(Signal::SIGTERM))
++                        })
++                    {
++                        return Err(LxError::EAGAIN);
++                    }
++                    info!("kill: pid={} signal={}", pid, signum);
++                    target.linux().release(pid as u64);
++                    #[cfg(all(target_arch = "aarch64", target_os = "none"))]
++                    let _ = target.vmar().clear();
++                    target.exit(-256 - signum as i64);
++                    return Ok(0);
++                }
++            }
++        }
+         let signal = Signal::try_from(signum as u8).map_err(|_| LxError::EINVAL)?;
+         info!(
+             "kill: thread {} kill process {} with signal {:?}",
+diff --git a/linux-syscall/src/task.rs b/linux-syscall/src/task.rs
+index ee06eea..f2406d7 100644
+--- a/linux-syscall/src/task.rs
++++ b/linux-syscall/src/task.rs
+@@ -355,6 +355,7 @@ impl Syscall<'_> {
+                       self.zircon_process().id(), path, err);
+             })?;
+         vmar.clear()?;
++        proc.update_program_break(|_| 0);
+         proc.remove_cloexec_files();
+         proc.set_execute_path(&path);
+         #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+diff --git a/linux-syscall/src/vm.rs b/linux-syscall/src/vm.rs
+index de2ef93..26ee9fa 100644
+--- a/linux-syscall/src/vm.rs
++++ b/linux-syscall/src/vm.rs
+@@ -1,5 +1,6 @@
+ use super::*;
+ use bitflags::bitflags;
++use linux_object::fs::{File, OpenFlags};
+ use zircon_object::vm::{pages, MMUFlags, VmObject, PAGE_SIZE};
+ 
+ // Linux accepts a byte count. The VMAR API requires a whole-page range.
+@@ -18,6 +19,58 @@ fn page_len(len: usize) -> SysResult {
+ /// - [`mprotect`](Self::sys_mprotect)
+ /// - [`munmap`](Self::sys_munmap)
+ impl Syscall<'_> {
++    /// Linux brk returns the previous break on failure, never negative errno.
++    pub fn sys_brk(&self, requested: usize) -> SysResult {
++        const START: usize = 0x4000_0000;
++        const LIMIT: usize = START + 256 * 1024 * 1024;
++        let vmar = self.zircon_process().vmar();
++        let result = self.linux_process().update_program_break(|saved| {
++            let current = saved.max(START);
++            if !(START..=LIMIT).contains(&requested) {
++                return current;
++            }
++            let old = (current + PAGE_SIZE - 1) & !(PAGE_SIZE - 1);
++            let new = (requested + PAGE_SIZE - 1) & !(PAGE_SIZE - 1);
++            if new > old {
++                let Some(offset) = old.checked_sub(vmar.addr()) else {
++                    return current;
++                };
++                let flags = MMUFlags::USER | MMUFlags::READ | MMUFlags::WRITE;
++                let vmo = VmObject::new_paged(pages(new - old));
++                if vmar.map_at(offset, vmo, 0, new - old, flags).is_err() {
++                    return current;
++                }
++            } else if new < old && vmar.unmap(new, old - new).is_err() {
++                return current;
++            }
++            requested
++        });
++        info!("brk: request={:#x} result={:#x}", requested, result);
++        Ok(result)
++    }
++
++    /// Create an anonymous RAM file with close-on-exec and optional sealing.
++    pub fn sys_memfd_create(&self, name: UserInPtr<u8>, flags: usize) -> SysResult {
++        const MFD_CLOEXEC: usize = 1;
++        const MFD_ALLOW_SEALING: usize = 2;
++        if flags & !(MFD_CLOEXEC | MFD_ALLOW_SEALING) != 0 {
++            return Err(LxError::EINVAL);
++        }
++        if name.is_null() {
++            return Err(LxError::EFAULT);
++        }
++        let name = name.as_c_str()?;
++        if name.len() > 249 {
++            return Err(LxError::EINVAL);
++        }
++        let mut open = OpenFlags::RDWR;
++        open.set(OpenFlags::CLOEXEC, flags & MFD_CLOEXEC != 0);
++        let file = File::memfd(name, open)?;
++        let proc = self.linux_process();
++        file.init_memfd(proc.uid(), proc.gid(), flags & MFD_ALLOW_SEALING != 0)?;
++        Ok(proc.add_file_cloexec(file, flags & MFD_CLOEXEC != 0)?.into())
++    }
++
+     /// Map files or devices into memory
+     /// (see [linux man mmap(2)](https://www.man7.org/linux/man-pages/man2/mmap.2.html)).
+     ///

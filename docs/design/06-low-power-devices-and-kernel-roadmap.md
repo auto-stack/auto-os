@@ -78,9 +78,9 @@ zCore 的起点是 [A、B 七份补丁](../../experiments/zcore/arm64/patches/RE
 
 <a id="spark-counter-window"></a>
 
-#### K-05 D · ARM64 Counter 独立窗（已立项）
+#### K-05 D · ARM64 Counter 独立窗（实施完成待复审）
 
-[PLAN-159 r1](../plans/159-spark-zcore-arm64-counter-window.md) 承接 K-05 C，冻结同一份 AArch64 纯 Wayland `autonix-counter` 安装包与安装校验入口，在 Aunix KVM 与独立 ARM64 zCore（TCG 参照 + KVM 连续冷启）上通过 VirtIO-MMIO GPU（`/dev/fb0` 含刷新）、VirtIO-MMIO 输入（`/dev/input/event0` + GIC-400 SPI IRQ）与来宾内单窗 Wayland 合成器验证真实独立窗交互（`0 → 1 → 2 → Reset 0 → 关窗 → 新 PID 重开 0`）、预检正反例及静态 `hello-ac.elf` 回归。RQHost 窗口、自动拉起及 ≤10.000 s 收紧门禁留给下一阶段 K-05 E。
+[PLAN-159 r1](../plans/159-spark-zcore-arm64-counter-window.md)（[执行报告](../reports/plan-159.md)）承接 K-05 C，冻结同一份 AArch64 纯 Wayland `autonix-counter` 安装包与安装校验入口，在 14 份基线补丁之上增量合入 10 份 ARM64 图形、输入、事件循环与按需分页补丁（`0015`～`0024`），经 VirtIO-MMIO GPU（`/dev/fb0` 含刷新）、VirtIO-MMIO 输入（`/dev/input/event0` + GIC-400 SPI IRQ）、只读 VirtIO-Blk SFS 页缓存与来宾内单窗 Wayland 合成器，在 Aunix ARM64 KVM（guest 12.643 s）、独立 zCore ARM64 TCG（38.032 s）及连续三次 zCore KVM 冷启动（9.691～11.151 s）中全部通过真实独立窗交互（`0 → 1 → 2 → Reset 0 → 关窗 → 新 PID 重开 0`，跨平台像素一致）、预检正反例及静态 `hello-ac.elf` 回归。RQHost 窗口、自动拉起及 ≤10.000 s 收紧门禁留给下一阶段 K-05 E。
 
 ## 2. 低功耗 Linux 设备发行
 
