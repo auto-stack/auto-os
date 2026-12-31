@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-160
-status: execution_done
+status: archived
 feature_name: spark-zcore-arm64-counter-rq
 author: [Antigravity]
 plan_revision: 1
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 7
+current_step: 9
 total_steps: 9
 ---
 
@@ -21,7 +21,7 @@ total_steps: 9
 
 ## 0. 变更摘要
 
-承接 [K-05 E](../roadmaps/autoos-kernel-ports.md#k-05) 与[设计 06 r12](../design/06-low-power-devices-and-kernel-roadmap.md#spark-counter-window)，作为 K-05 核心五阶段（A～E）的收官闭环计划。复用已归档的 [PLAN-159](archive/159-spark-zcore-arm64-counter-window.md) 冻结纯 Wayland AArch64 `autonix-counter` 良包/坏包、发行记录、静态 `hello-ac.elf` 原件、ARM64 单窗 Wayland 合成器 `compositor` 及 24 份 zCore ARM64 基线补丁（`0001～0024`），新增同源冻结纯 Wayland `auto-ui-tool`（`rqhost` 守护进程）、`ui-desktop`（`--launch-installed` 与 `AUTO_OS_RQHOST_LAUNCHER` 自动拉起入口）、`adopt` 后代托管器与 `ipc`/`rights` 本地通信探针。对照 [K-02（PLAN-142）](archive/142-zcore-x86-64-native-counter.md) 在 Aunix ARM64 KVM 与独立 ARM64 zCore（TCG 对照 + KVM 连续两轮各 9 例 / 10 次冷启，共 20 次冷启）验收独立窗、自动 RQHost 窗（监听 ≤ 5.000 s、末窗关闭回收）、显式 RQHost `SIGTERM` 断连（`HostLost` 退出）、安装预检正反例、本地 IPC/传 fd 及静态回归，并将 zCore KVM 每例端到端耗时严格收紧至 **≤ 10.000 s**（含准备、QMP、来宾、离线校验与清理）。
+承接 [K-05 E](../../roadmaps/autoos-kernel-ports.md#k-05) 与[设计 06 r13](../../design/06-low-power-devices-and-kernel-roadmap.md#spark-counter-rq)，作为 K-05 核心五阶段（A～E）的收官闭环计划。复用已归档的 [PLAN-159](159-spark-zcore-arm64-counter-window.md) 冻结纯 Wayland AArch64 `autonix-counter` 良包/坏包、发行记录、静态 `hello-ac.elf` 原件、ARM64 单窗 Wayland 合成器 `compositor` 及 24 份 zCore ARM64 基线补丁（`0001～0024`），新增同源冻结纯 Wayland `auto-ui-tool`（`rqhost` 守护进程）、`ui-desktop`（`--launch-installed` 与 `AUTO_OS_RQHOST_LAUNCHER` 自动拉起入口）、`adopt` 后代托管器与 `ipc`/`rights` 本地通信探针。对照 [K-02（PLAN-142）](142-zcore-x86-64-native-counter.md) 在 Aunix ARM64 KVM 与独立 ARM64 zCore（TCG 对照 + KVM 连续两轮各 9 例 / 10 次冷启，共 20 次冷启）验收独立窗、自动 RQHost 窗（监听 ≤ 5.000 s、末窗关闭回收）、显式 RQHost `SIGTERM` 断连（`HostLost` 退出）、安装预检正反例、本地 IPC/传 fd 及静态回归，并将 zCore KVM 每例端到端耗时严格收紧至 **≤ 10.000 s**（含准备、QMP、来宾、离线校验与清理）。
 
 ## 1. 目标
 
@@ -72,7 +72,7 @@ total_steps: 9
 - **`rq` 模式（自动 RQHost）**：来宾设置 `AUTO_OS_RQHOST_LAUNCHER=/run/os153/bin/auto-ui-tool` 与 `XDG_RUNTIME_DIR=/tmp/os160-runtime`（UID/GID 1000、`0700`），通过 `adopt` 启动 `ui-desktop --launch-installed counter --render-mode rq ...`。核对日志 `[auto-os-launch] rqhost session host absent; spawned ... pid=<H> listening after <ms>ms`（要求 `<ms> <= 5000`）、`[rqhost] adopt counter`、`[rqhost] window opened for 'counter'`、`[rqhost] first frame 'counter'`、Counter 两轮完整交互（`0 → 1 → 2 → Reset 0 → 关窗（空白桌面）→ 新 PID 重开 0 → 关窗`）以及两轮末窗关闭后 `adopt` 真实回收 `rqhost`（`waitpid` 返回 `rc=0` 且无残留进程）。
 - **`explicit` 模式（显式 RQHost + SIGTERM 断连）**：监督器先直接启动 `auto-ui-tool rqhost` 并等待 `autodesk-rqhost.sock` 就绪，再启动 `ui-desktop --launch-installed counter --render-mode rq ...`（不触发自动拉起）。首帧截屏确认 `Counter: 0` 后，宿主经 QMP `input-send-event` 发送 `F8` 键（经 VirtIO-Keyboard `/dev/input/event1` 送达监督器）；监督器向显式宿主发 `SIGTERM`，核对宿主退出码 `143`（`status=15`）、客户端报告 `[autodesk-client] exit=HostLost` 并退出、窗口消失（`frame_closed` 空白）及全程有序回收。
 - **`independent` 模式**：确认零 `[rqhost]` / `autodesk-rqhost` 日志，两轮完整交互与跨平台像素一致。
-- **单核冷启 ≤ 10.000 s 预算**：单次冷启仅执行目标用例（如 `rq` 仅跑自动 RQHost 2 轮），配合 `0021` 按需分页、`0023` $O(1)$ SFS 页缓存与 `LOG=warn`，并对 `run_case.py` 单例总墙钟（含媒体副本准备、QMP、来宾执行、离线断言与临时镜像清理）严格施加 `<= 10.000 s` 硬判据。
+- **单核冷启 ≤ 10.000 s 预算**：单次冷启仅执行目标用例（如 `rq` 仅跑自动 RQHost 2 轮），配合 `0021` 按需分页、`0023` $O(1)$ SFS 页缓存、`0028` 64 KiB 多扇区 DMA `VirtIoBlk` 与 `LOG=warn`，并对 `run.py --mode kvm-case` 单例总墙钟（含媒体副本准备、QMP、来宾执行、离线断言与临时镜像清理）严格施加 `<= 10.000 s` 硬判据。
 
 ### 4.3 内核增量与边界加固
 
@@ -102,14 +102,15 @@ total_steps: 9
 - [x] T-05 实现 `run.py`、`check.py`、`controls.py`（16 项隔离变异反例）与 `tests/test_zcore_arm64_rq.py`（全部离线命令 ≤ 10.000 s）。
 - [x] T-06 干净重放全部 28 份补丁，记录门控快照并执行正式验收 `formal02/suite`：Aunix KVM + zCore TCG 对照 + zCore KVM 连续两轮（2 × 9 例 / 20 次冷启，全员 1.524～4.803 s ≤ 10.000 s）+ 离线复算（0.946 s）+ 16/16 反例（2.723 s）+ 单测（0.001 s）。
 - [x] T-07 编写复跑说明、补丁说明、`docs/reports/plan-160.md`，更新设计 06、K-05 路线与 `DEBTS.md`，提交至 `plan-160-dev` 转 `execution_done`。
-- [ ] T-08 派发独立只读复审子代理审计冻结提交并在新目录独立复测完整两轮矩阵与反例。
-- [ ] T-09 复审通过后合入 `main`、归档 `PLAN-160`、标记 K-05 A～E 正式闭环、清理 `.wt/os-160`、主检出复算并推送 `origin/main`。
+- [x] T-08 派发独立只读复审子代理审计冻结提交 `807338f` 并在新目录 `P160/review160-01/suite` 独立复测完整 23 冷启矩阵与 16/16 反例，终审结论 **PASS**（[reviews/plan-160.md](../../reviews/plan-160.md#review-01)）。
+- [x] T-09 复审通过后合入 `main`、归档 `PLAN-160`、标记 K-05 A～E 正式闭环、清理 `.wt/os-160`、主检出复算并推送 `origin/main`。
 
 ## 7. 复审记录
 
 | 日期 | stage | plan_id | plan_revision | outcome | next |
 |---|---|---|---:|---|---|
 | 2026-12-31 | new | PLAN-160 | 1 | pass | work（沿用用户 2026-12-31 已批准的 K-05 A～E 闭环授权与 ≤10.000 s / 自动监听 ≤5 s 时限，立即创建 `.wt/os-160` 启动实施） |
+| 2026-12-31 | final | PLAN-160 | 1 | pass | merge & archive（独立只读终审子代理复测 `review160-01/suite` 23/23 冷启通过，KVM 18 例 `1.045～4.493 s`，自动监听 `68～84 ms`，`check.py` `0.975 s`，`controls.py` 16/16 `2.768 s`，0 阻断项，K-05 A～E 正式闭环） |
 
 ## 10. 专项计时口径（用户 2026-12-31 已批准）
 

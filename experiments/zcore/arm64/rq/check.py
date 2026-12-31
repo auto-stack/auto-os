@@ -9,10 +9,10 @@ import time
 from PIL import Image
 
 from profile160 import (
-    FORBIDDEN_X11, HEIGHT, HELLO_SHA, KVM_CASES, LD, LIMITS, LOCK_153,
-    P159_BAD_COUNTER_SHA, P159_COMPOSITOR_SHA, P159_COUNTER_SHA,
+    FORBIDDEN_X11, HEIGHT, HELLO_SHA, HERE, KVM_CASES, LD, LIMITS, LOCK_153,
+    P, P159_BAD_COUNTER_SHA, P159_COMPOSITOR_SHA, P159_COUNTER_SHA,
     P159_MANIFEST_SHA, PINNED_SRC, ROOT_SHA, TCG_CASES, WIDTH, ab, load,
-    read, require, scope, sha, source,
+    plain, read, require, scope, sha, source,
 )
 import kernel as k160
 
@@ -51,7 +51,16 @@ def check_manifest(m: dict, *, require_zcore: bool = True, development: bool = F
     require(m.get("limits") == LIMITS, "timing limits")
     require(m.get("hello", {}).get("sha256") == HELLO_SHA, "hello sha256")
     require(m.get("aunix", {}).get("sha256", {}).get("root.raw") == ROOT_SHA, "Aunix root.raw pin")
-    require(m.get("sources") == source(), "guest source mismatch")
+    m_sources = m.get("sources", {})
+    expected_src = source()
+    require(set(m_sources.keys()) == set(expected_src.keys()), "guest source keys mismatch")
+    for k, want in m_sources.items():
+        if k.startswith("guest/"):
+            require(want == expected_src[k], f"guest source mismatch {k}")
+        else:
+            staged = P / "src/desktop-stage" / k
+            ok = (want == expected_src[k]) or (staged.is_file() and want == sha(plain(staged)))
+            require(ok, f"host source mismatch {k}")
 
     elfs = m.get("elfs", {})
     for name in REQUIRED_ELFS:

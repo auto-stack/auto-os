@@ -1,6 +1,7 @@
 # PLAN-160 执行报告：Spark ARM64 上的 zCore Counter RQ 窗与 K-05 闭环（K-05 E）
 
-- **实施计划**：[PLAN-160 r1](../plans/160-spark-zcore-arm64-counter-rq.md)
+- **实施计划**：[PLAN-160 r1（已归档）](../plans/archive/160-spark-zcore-arm64-counter-rq.md)
+- **独立终审**：[PLAN-160 Review 01（PASS）](../reviews/plan-160.md#review-01)
 - **前置归档**：[PLAN-153（K-05 A/B）](../plans/archive/153-spark-zcore-arm64-native.md)、[PLAN-158（K-05 C）](../plans/archive/158-spark-zcore-arm64-linux-abi.md)、[PLAN-159（K-05 D）](../plans/archive/159-spark-zcore-arm64-counter-window.md)
 - **复现入口**：[experiments/zcore/arm64/rq/README.md](../../experiments/zcore/arm64/rq/README.md) · [补丁说明](../../experiments/zcore/arm64/rq/patches/README.md) · [受测边界](../plans/DEBTS.md#zcore-arm64-160)
 - **私有产物根**：`P160=/home/zpm/autostack/plan-artifacts/plan-160/auto-os`（`0700`，已登记于 `policy.json`）
@@ -77,4 +78,4 @@
 - **AC-03**：通过（zCore KVM 连续两轮 2×9 例 / 20 次冷启 + TCG `rq`/`explicit` 全部通过，跨平台像素一致，4 次 KVM 自动监听 `66～95 ms`）。
 - **AC-04**：通过（全部 18 次 KVM 用例端到端 `1.524～4.803 s` ≤ `10.000 s`，Aunix / TCG / QMP / 清理均在各自限额内）。
 - **AC-05**：通过（`check.py` `0.946 s`、`controls.py` 16/16 `2.723 s`、`unittest` 7/7 `0.001 s`）。
-- **AC-06**：待 T-08 独立只读复审与 T-09 合入归档清理后闭环。
+- **AC-06**：通过（[独立只读终审 PASS](../reviews/plan-160.md#review-01)，独立复测 `review160-01/suite` 23 次冷启动全过、KVM 18 例 `1.045～4.493 s`、auto-RQHost `68～84 ms`、`check.py` `0.975 s`、`controls.py` 16/16 `2.768 s`；已合入归档、清理 `.wt/os-160` 并于主检出复算通过，K-05 A～E 正式闭环）。

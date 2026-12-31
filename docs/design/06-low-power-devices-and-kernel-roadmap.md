@@ -1,6 +1,6 @@
 # AutoOS 低功耗设备与内核路线
 
-**目标设计 r13 · 2026-12-31**。x86_64 已依次验证 [StarryOS](../roadmaps/autoos-kernel-ports.md#k-01) 和 [zCore](../roadmaps/autoos-kernel-ports.md#k-02) 的应用用例。ARM64 已在 [Spark 上完成 zCore 静态原生程序、GNU/IPC ABI、Counter 独立窗与 Counter RQ 窗实施验收（K-05 A～E）](#spark-arm64)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
+**目标设计 r13 · 2026-12-31**。x86_64 已依次验证 [StarryOS](../roadmaps/autoos-kernel-ports.md#k-01) 和 [zCore](../roadmaps/autoos-kernel-ports.md#k-02) 的应用用例。ARM64 已在 [Spark 上完成 zCore 静态原生程序、GNU/IPC ABI、Counter 独立窗与 Counter RQ 窗全部五阶段独立终审并归档闭环（K-05 A～E）](#spark-arm64)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
 
 AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的设备。首个市场切入点是厂商控制应用的专用触控平板、便携终端和控制屏。这些设备需要触控、多应用或进程隔离、本地存储、联网和可靠更新，适合用同一业务流程直接对比出厂 Android。手表和眼镜沿用 AutoUI 的应用与交互模型，按各自硬件和负载决定运行哪些系统服务。
 
@@ -84,9 +84,9 @@ zCore 的起点是 [A、B 七份补丁](../../experiments/zcore/arm64/patches/RE
 
 <a id="spark-counter-rq"></a>
 
-#### K-05 E · ARM64 Counter RQ 窗（实施验收通过，待独立终审）
+#### K-05 E · ARM64 Counter RQ 窗（独立终审通过，已归档，K-05 A～E 闭环）
 
-[PLAN-160 r1](../plans/160-spark-zcore-arm64-counter-rq.md)（[执行报告](../reports/plan-160.md) · [受测边界](../plans/DEBTS.md#zcore-arm64-160)）逐字节复用 PLAN-159 的纯 Wayland AArch64 `autonix-counter`、`counter-bad`、`compositor` 与 `hello-ac.elf`，补齐 `host/desktop/src/{linux_pkg.rs, ace_host.rs}` 的 AArch64 ELF/ABI 包校验，新增冻结纯 Wayland `auto-ui-tool`（`rqhost`）与 `ui-desktop`，并在 24 份基线补丁之上增量合入 4 份 ARM64 补丁（`0025`–`0028`：边界加固、`UnixStream::shutdown`、进程退出时 `Weak<UnixStream>` 唤醒阻塞线程以及 64 KiB 多扇区 DMA `VirtIoBlk` + 16 页预读）。正式验收 `formal02/suite` 在 Aunix KVM（16.769 s）、zCore TCG（`rq` 29.010 s / `explicit` 16.747 s）及连续两轮 zCore KVM × 9 例 / 20 次冷启动中全部通过，每例端到端 **1.524～4.803 s**（≤ 10.000 s），4 次 KVM 自动 RQHost 监听 **66～95 ms**（≤ 5000 ms），跨平台像素逐像素一致，16/16 隔离变异反例全部拦截。
+[PLAN-160 r1](../plans/archive/160-spark-zcore-arm64-counter-rq.md)（[执行报告](../reports/plan-160.md) · [独立终审](../reviews/plan-160.md#review-01) · [受测边界](../plans/DEBTS.md#zcore-arm64-160)）逐字节复用 PLAN-159 的纯 Wayland AArch64 `autonix-counter`、`counter-bad`、`compositor` 与 `hello-ac.elf`，补齐 `host/desktop/src/{linux_pkg.rs, ace_host.rs}` 的 AArch64 ELF/ABI 包校验，新增冻结纯 Wayland `auto-ui-tool`（`rqhost`）与 `ui-desktop`，并在 24 份基线补丁之上增量合入 4 份 ARM64 补丁（`0025`–`0028`：边界加固、`UnixStream::shutdown`、进程退出时 `Weak<UnixStream>` 唤醒阻塞线程以及 64 KiB 多扇区 DMA `VirtIoBlk` + 16 页预读）。正式验收 `formal02/suite` 与独立终审 `review160-01/suite` 在 Aunix KVM（16.769 s / 18.480 s）、zCore TCG（`rq` 29.010 s / 32.010 s、`explicit` 16.747 s / 18.631 s）及连续两轮 zCore KVM × 9 例 / 20 次冷启动中全部通过，每例端到端 **1.524～4.803 s**（复审 **1.045～4.493 s**，均 ≤ 10.000 s），4 次 KVM 自动 RQHost 监听 **66～95 ms**（复审 **68～84 ms**，均 ≤ 5000 ms），跨平台像素逐像素一致，16/16 隔离变异反例全部拦截。至此 K-05 核心五阶段（A～E）全部闭环归档。
 
 ## 2. 低功耗 Linux 设备发行
 

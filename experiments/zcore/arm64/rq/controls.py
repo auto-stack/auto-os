@@ -21,7 +21,7 @@ MEDIA_IGNORE = shutil.ignore_patterns(
 
 
 def run_controls(manifest_path: Path, suite_dir: Path) -> list[dict]:
-    # Verify unmodified formal suite (including full manifest & 25-patch replay) passes once.
+    # Verify unmodified formal suite (including full manifest & 28-patch replay) passes once.
     chk160.check_suite(manifest_path, suite_dir)
     cases = []
 
