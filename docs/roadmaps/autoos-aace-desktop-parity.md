@@ -10,7 +10,7 @@
 
 | 波次编号 | 交付主题 | 主办仓 / 参与仓 | 正式计划 | 前置依赖 | 并行资格 | 当前状态 |
 |---|---|---|---|---|---|---|
-| **AACE-D1（Wave 1）** | 真实桌面样本缺口审计 + 正交双轨 CLI 契约 + L0（`002-counter`）AAV/AA2R 最小闭环 | `auto-os` 主办<br>`auto-ui` 联合<br>`auto-lang` 只读 SDK | [PLAN-157](../plans/157-aace-desktop-wave1-real-app-gap-audit-and-mvp.md) | `auto-lang@v0.6-M8.5`、`UI-296`、`UI-298` | 启动即可执行（与 `auto-lang` M9/`PLAN-1546` 写域独立） | `drafting`（已立项） |
+| **AACE-D1（Wave 1）** | 真实桌面样本缺口审计 + 正交双轨 CLI 契约 + L0（`002-counter`）AAV/AA2R 最小闭环 | `auto-os` 主办<br>`auto-ui` 联合<br>`auto-lang` 只读 SDK | [PLAN-157](../plans/157-aace-desktop-wave1-real-app-gap-audit-and-mvp.md)（阶段 1 复审 [plan-157-phase1.md](../reviews/plan-157-phase1.md)） | `auto-lang@v0.6-M8.5`、`UI-296`、`UI-298` | 阶段 1（`T-01`–`T-03`）已落地；阶段 2（`T-04`/`T-05`）待 `AACE-L1`/`AACE-U1` 解阻 | `executing`（阶段 1 已合入主线） |
 | **AACE-D2（Wave 2）** | 语言/UI 缺口清零 + AACE（AA2R）编译全量 `shell-pack` + L1/L2（`auto-calc`、`auto-clock`、`auto-os-config`）AAV & AA2R 真窗双轨对齐 | `auto-ui` + `auto-os`<br>`auto-lang` 承接审计出的语言/stdlib 缺口 | 候选（待 `PLAN-157` 审计台账冻结后按仓拆号） | `PLAN-157` | `auto-lang` 缺口修复与 `auto-ui` 编译器适配按接口冻结后可并行 | `candidate` |
 | **AACE-D3（Wave 3）** | L3 复杂首发应用（`auto-notes`、`auto-todo`、`auto-explorer`、`auto-edit`）+ `auto-ui` 示例集全覆盖 + **AAC 桌面车道**接入对齐 | `auto-os` + `auto-ui` + `auto-lang` | 候选（待 AACE-D2 与 `auto-lang` `AA2C` 路线推进后立项） | AACE-D2、`auto-lang/PLAN-1546` | AAC 桌面接线与 L3 应用迁移可按应用域并行 | `candidate` |
 | **AACE-D4（Wave 4）** | 跨平台同版复验（Spark ARM64 + Windows x64 + Aunix x64）+ 切默认（`rust → auto`）+ RACE 与 5 份手写语法物理退役 | 全栈联合（`auto-lang` / `auto-man` / `auto-ui` / `auto-os`） | 候选（归 v0.6 终局里程碑，复用 `PLAN-1524` 剧本） | AACE-D3、M9+ 稳定 | 串行签收（不可跳过跨端验证） | `candidate` |
@@ -42,3 +42,14 @@
 ## 3. 与并发路线的协同边界
 - **不阻塞 `auto-lang` M9 与 `AA2C` 专项**：`PLAN-1533..1540`（M9 泛型/借用/MIR）与 `PLAN-1546`（`AA2C-06`）照常推进；Wave 1 只消费冻结只读 AACE SDK，绝不修改 `/home/zpm/autostack/auto-lang` 在途工作区。
 - **不改写现有桌面体验验收计划**：[PLAN-124（UX-08）](../plans/124-desktop-ux-08-joint-acceptance.md) 的 Windows 补验仍基于当前 RACE 默认基线执行，与 AACE 桌面齐平路线相互独立、互不阻断。
+
+---
+
+## 4. `PLAN-157 T-01` 实测 6 类根因与上游补齐拆分（Wave 1.5 交接台账）
+
+基于冻结离线 SDK（`m8.aace-sdk/1` `0.6.0-m8.1`, `sdk_digest=d44380cd6153ec87...`, `race_invocations=0`）对 L0–L2 共 10 个真实源码的零回落审计（`scripts/aace_desktop_gap_audit.py`），全部阻塞收敛为 6 类根因，拆分为两项上游候补计划（按各仓各自取号，避免与在途 `auto-lang` 计划号冲突）：
+
+| 候补项 | 负责仓 | 承接根因与覆盖样本 | 退出条件（解阻对象） | 状态 |
+|---|---|---|---|---|
+| **AACE-L1（语言与工具链补齐）** | `auto-lang` | **根因 A**：`aac` 生成解析器支持反引号 f-string `` `...${...}...` ``（`002-counter`、`auto-calc`、`shell/desktop.at`）<br>**根因 B**：`view` 层 `for x in ...` 循环变量作用域绑定（`shell.at`、`switcher.at`、`notification_center.at`）<br>**根因 C**：无标注空列表 `var x = []` 类型推导（`dashboard.at`）<br>**根因 D**：多单元前端 `bind.duplicate` 与后端 `std.json`（`json.type_of`）注册（`auto-os-config`）<br>**根因 F**：`widget` HIR 的 `module.global.get/set` 与 `ui980` 宿主 ABI 在 `bin/aav` / `bin/aa2r`（`AA2R_HIR/1`）下沉 | 重制 `m8.aace-sdk/1`（或 `m9.aace-sdk/1`）后，`aace_desktop_gap_audit.py` 中 L0 `002-counter` 与 L2 五壳面通过 `check`，且 `widget` `ui980` AAV/AA2R 最小接口就绪（解阻 `PLAN-157` 阶段 2 `T-04`/`T-05` 与 Wave 2） | `candidate`（待在 `auto-lang` 取号立项） |
+| **AACE-U1（UI 主题包解析与宿主收口）** | `auto-ui`（联合 `auto-os`） | **根因 E**：`use themes.themes` 等官方主题/UI 包模块自动解析并注入 AACE 项目清单（`auto-clock`、`002-counter`）<br>**根因 F（UI 侧）**：对接 `AACE-L1` 下沉的 `ui980` 宿主桥接，在 `auto-ui-runtime` 解除 Linux 上 `BridgeEngine::A2r` 限制并接入 `run_vm.rs` `AUTO_UI_IMPL=auto` 执行臂<br>**阶段 1 复审非阻塞项收口**：`run_vm.rs:613` 空父目录过滤、`ace_host.rs` `rel_path` 交叉校验、`--aace-sdk-root` 裸旗标拒收 | `002-counter` 与 `auto-clock` 在 `AUTO_UI_IMPL=auto` 下零缺失模块解析，与 `AACE-L1` 联调闭环 `PLAN-157` 阶段 2（`T-04` AAV & `T-05` AA2R 真窗实测） | `candidate`（待在 `auto-ui` 取号立项） |
