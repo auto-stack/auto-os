@@ -1,0 +1,76 @@
+diff --git a/kernel-hal/src/bare/arch/aarch64/cpu.rs b/kernel-hal/src/bare/arch/aarch64/cpu.rs
+index 449b45a..6c63729 100644
+--- a/kernel-hal/src/bare/arch/aarch64/cpu.rs
++++ b/kernel-hal/src/bare/arch/aarch64/cpu.rs
+@@ -15,6 +15,15 @@ hal_fn_impl! {
+         }
+ 
+         fn reset() -> ! {
++            use crate::arch::drivers::{is_gicv3, TIMER_IRQS, UART_IRQS};
++            use core::sync::atomic::Ordering::Relaxed;
++            warn!(
++                "OS161_IRQ_SUMMARY gic={} timer_irqs={} uart_irqs={} wfi_calls={}",
++                if is_gicv3() { "gicv3" } else { "gicv2" },
++                TIMER_IRQS.load(Relaxed),
++                UART_IRQS.load(Relaxed),
++                executor::wfi_count(),
++            );
+             info!("shutdown...");
+             let psci_system_off = 0x8400_0008_usize;
+             unsafe {
+diff --git a/vendor/preemptive-scheduler/src/arch/aarch64/mod.rs b/vendor/preemptive-scheduler/src/arch/aarch64/mod.rs
+index 43ad8d0..af779d6 100644
+--- a/vendor/preemptive-scheduler/src/arch/aarch64/mod.rs
++++ b/vendor/preemptive-scheduler/src/arch/aarch64/mod.rs
+@@ -26,17 +26,15 @@ pub(crate) fn pg_base_register() -> usize {
+     TTBR0_EL1.get() as usize
+ }
+ 
++pub(crate) static WFI_CALLS: core::sync::atomic::AtomicUsize =
++    core::sync::atomic::AtomicUsize::new(0);
++
+ pub(crate) fn wait_for_interrupt() {
+     let enable = intr_get();
+     if !enable {
+         intr_on();
+     }
+-    // The userspace GICv2 path can leave an idle KVM vCPU stuck at WFI.
+-    // Keep IRQs enabled while the test executor polls for runnable work.
+-    // Sleepers remain pending until the timer IRQ wakes the actual task.
+-    #[cfg(feature = "baremetal-test")]
+-    core::hint::spin_loop();
+-    #[cfg(not(feature = "baremetal-test"))]
++    WFI_CALLS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+     cortex_a::asm::wfi();
+     if !enable {
+         intr_off();
+@@ -45,7 +43,7 @@ pub(crate) fn wait_for_interrupt() {
+ 
+ pub(crate) fn intr_on() {
+     unsafe {
+-        core::arch::asm!("msr daifclr, #2");
++        core::arch::asm!("msr daifclr, #2", "isb");
+     }
+ }
+ 
+diff --git a/vendor/preemptive-scheduler/src/lib.rs b/vendor/preemptive-scheduler/src/lib.rs
+index 0de37c4..be51000 100644
+--- a/vendor/preemptive-scheduler/src/lib.rs
++++ b/vendor/preemptive-scheduler/src/lib.rs
+@@ -32,6 +32,16 @@ mod waker_page;
+ 
+ pub use runtime::{handle_timeout, run_until_idle, sched_yield, spawn};
+ 
++#[cfg(target_arch = "aarch64")]
++pub fn wfi_count() -> usize {
++    arch::WFI_CALLS.load(core::sync::atomic::Ordering::Relaxed)
++}
++
++#[cfg(not(target_arch = "aarch64"))]
++pub fn wfi_count() -> usize {
++    0
++}
++
+ #[macro_export]
+ macro_rules! run_with_intr_saved_on {
+     ($($statements:stmt)*) => {
