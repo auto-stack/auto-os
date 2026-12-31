@@ -20,7 +20,7 @@
 | `starryos.bin`（含 ARM64 `ARMd` 魔数） | `10,645,504` | `61e4114a5dcbb9d816b170ee2b174ef3db88e467bd5dae36a74a63354092d8e9` |
 | `rootfs-init.img`（512 MiB Alpine 3.23.8 + AutoOS ext4，`e2fsck -fn` 洁净） | `536,870,912` | `38ef1242b24ee066ee5fa27d53d05ce04b67092daf8368bf11d6c4f650cf2450` |
 | `session163`（静态 AArch64 监管器） | `781,552` | `d171c272b31455317536d611dd5cff72c7a9f4d64937ec3e14e841475fd1292f` |
-| 复用 `hello-ac.elf`（PLAN-153） | `2,464` | `85df...`（与 `HELLO_SHA` 逐字节一致） |
+| 复用 `hello-ac.elf`（PLAN-153） | `2,464` | `83e2380fad6676a93eb2f49f0b9994f162931d9602787710e498b8c10367e36d`（与 `HELLO_SHA` 逐字节一致） |
 | 复用 `autonix-counter` / `counter-bad` / `ui-desktop` / `auto-ui-tool` / `adopt` / `wfi_probe` / `compositor_multi` / `notes_pad` | 冻结 | 全部逐字节核对匹配 `P162/formal06-kernel/manifest.json` |
 
 ## 2. 宿主机门控与正式 10 次冷启动验收（`formal06`）
@@ -69,4 +69,4 @@
 - **AC-03**：逐字节复用冻结纯 Wayland AArch64 `autonix-counter`、`ui-desktop`、`auto-ui-tool`，实证独立窗 2 轮、自动 RQHost（KVM `106–131 ms`、TCG `704 ms`、`adopt bad_desc=0`）与显式 `SIGTERM` `HostLost` 无回退。**通过。**
 - **AC-04**：连续两轮 KVM（`kvm_r1`、`kvm_r2`）+ 1 轮 TCG 完成双窗并发与跨全新 QEMU 冷重启 NVMe ext4 持久化闭环，磁盘摘要链闭合且重启像素与现场 Aunix ARM64 KVM 基线逐位一致。**通过。**
 - **AC-05**：`check.py`（`0.66 s`）、18 项 `controls.py`（`2.38 s`）与 `test_starryos_arm64.py`（`0.05 s`）全部通过且远低于 `10.000 s`。**通过。**
-- **AC-06**：待独立只读终审 PASS 后合入归档、更新设计 06 / 路线图 / `DEBTS.md`、清理 `.wt/os-163` 并推送 `origin/main`。
+- **AC-06**：已通过独立只读终审 [PLAN-163 复审](../reviews/plan-163.md#review-01)（`review163-01` 10/10 冷启 `81.545 s`、`check.py` `0.685 s`、18/18 反例 `2.382 s`、`VERDICT: PASS`），合入归档、更新设计 06 / 路线图 / `DEBTS.md`、清理 `.wt/os-163` 并推送 `origin/main`。**通过。**

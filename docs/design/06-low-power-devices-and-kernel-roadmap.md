@@ -1,6 +1,6 @@
 # AutoOS 低功耗设备与内核路线
 
-**目标设计 r15 · 2026-12-31**。x86_64 已依次验证 [StarryOS](../roadmaps/autoos-kernel-ports.md#k-01) 和 [zCore](../roadmaps/autoos-kernel-ports.md#k-02) 的应用用例。ARM64 已在 [Spark 上完成 zCore K-05 A～E 五阶段闭环、PLAN-161 真实 WFI 唤醒与 GICv3 适配（关闭 `#zcore-arm64-153`）以及 PLAN-162 可写块盘持久化与多应用桌面会话（对标 K-03）](#spark-arm64)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
+**目标设计 r16 · 2026-12-31**。x86_64 已依次验证 [StarryOS](../roadmaps/autoos-kernel-ports.md#k-01) 和 [zCore](../roadmaps/autoos-kernel-ports.md#k-02) 的应用用例。ARM64 已在 [Spark 上完成 zCore K-05 A～E 五阶段闭环、PLAN-161 真实 WFI 唤醒与 GICv3 适配（关闭 `#zcore-arm64-153`）、PLAN-162 zCore 可写块盘与多应用桌面会话，以及 PLAN-163 StarryOS ARM64 K-01 → K-03 零补丁全链路复验（轨道 1 全部闭环）](#spark-arm64)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
 
 AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的设备。首个市场切入点是厂商控制应用的专用触控平板、便携终端和控制屏。这些设备需要触控、多应用或进程隔离、本地存储、联网和可靠更新，适合用同一业务流程直接对比出厂 Android。手表和眼镜沿用 AutoUI 的应用与交互模型，按各自硬件和负载决定运行哪些系统服务。
 
@@ -55,7 +55,7 @@ AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的�
 
 **2026-12-31 可写块盘持久化与多应用桌面会话闭环（对标 K-03）**：[PLAN-162 r1](../plans/archive/162-spark-zcore-arm64-writable-session.md)（[执行报告](../reports/plan-162.md) · [独立终审](../reviews/plan-162.md#review-01) · [受测边界](../plans/DEBTS.md#zcore-arm64-162)）在 `0001`–`0030` 零改动基础上增量合入 `0031-arm64-writable-data-sfs.patch`，保留只读根盘 `rootfs.sfs`（`ReadOnlyFs`/`ReadOnlyINode` 干净拒写 `errno=5`），自动挂载第二块可写 VirtIO-Blk SFS 数据盘至 `/data`（512 B 写穿透 + 真实 `VIRTIO_BLK_T_FLUSH = 4` + `sys_sync`/`fsync`/`fdatasync` 刷盘），并交付 `1024×600` 多窗口 Wayland 合成器（`compositor_multi.c`）与可持久化应用 `notes_pad.c`。在 Aunix KVM、zCore TCG 与连续两轮 zCore KVM GICv3 双冷启（正式 `formal08` 与独立复审 `review162-01` 各 9 次冷启）中验证双窗并发（自动 RQHost `autonix-counter` + `notes_pad`）、焦点切换、独立关窗回收及跨全新 QEMU 冷重启 `data.sfs` 原子落盘读回与逐像素一致；全部 KVM 冷启 `1.611～5.514 s`（≤ `10.000 s`）、自动 RQHost 监听 `123～276 ms`（≤ `5000 ms`）、WFI 空闲占空比 `2.94%–3.92%`（≤ `35%`），12/12 隔离变异反例全部拦截。
 
-ARM64 的 StarryOS 分支沿用同一份 Linux 对照方法，单独重放 K-01。zCore 的首期不依赖 StarryOS 会话或 K-04 系统集成。两条线的虚拟机结果都只覆盖实测的内核和应用组合。实板另验驱动、恢复和能耗。分期和当前状态见 [K-05](../roadmaps/autoos-kernel-ports.md#k-05)。
+**2026-12-31 StarryOS ARM64 K-01 → K-03 零补丁复验闭环（轨道 1 收官）**：[PLAN-163 r1](../plans/archive/163-spark-starryos-arm64-replay.md)（[执行报告](../reports/plan-163.md) · [独立终审](../reviews/plan-163.md#review-01) · [受测边界](../plans/DEBTS.md#starryos-arm64-163)）基于上游锁定提交 `rcore-os/tgoskits@79fe5091`（与 x86_64 PLAN-125 同源，**0 份上游内核补丁**），在 Spark ARM64 KVM（`-machine virt,gic-version=3,its=off -accel kvm -cpu host -smp 2`）与 TCG 下直接引导 `aarch64-unknown-none-softfloat` 内核及 Alpine 3.23.8 + 冻结 Nix/AutoOS NVMe ext4 根盘，逐字节复用冻结 AArch64 `hello-ac.elf`、`autonix-counter`、`counter-bad`、`ui-desktop`、`auto-ui-tool`、`adopt`、`ipc_probe`、`wfi_probe`、`compositor_multi`、`notes_pad`。正式批次 `formal06`（`87.197 s`）与独立复审 `review163-01`（`81.545 s`）各 10 次冷启全过：K-01 原生 14 B、4 项包预检、UID 1000 `ipc`/`rights` 及 `wfi_probe`（20×50 ms，单步 `50.1–53.5 ms`）全过；K-02 独立窗 2 轮（`0→1→2→Reset 0→关窗→重开 0`）与显式 `F8 → SIGTERM → HostLost` 清屏全过；K-03 连续两轮 KVM + 1 轮 TCG 完成双窗并发（自动 RQHost KVM `100–131 ms`、TCG `704–757 ms`，`adopt bad_desc=0`）及跨全新 QEMU 冷重启 NVMe ext4 落盘读回与现场 Aunix KVM 像素逐位一致，18/18 隔离变异反例全部拦截。至此轨道 1（zCore 与 StarryOS ARM64 适配深化）全部闭环归档；后续转向实机选板与自有合成器/发行集成。分期和当前状态见 [K-05](../roadmaps/autoos-kernel-ports.md#k-05)。
 
 <a id="spark-linux-abi"></a>
 

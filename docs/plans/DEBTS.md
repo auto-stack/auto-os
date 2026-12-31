@@ -9,6 +9,16 @@
 - [T-01 复算](../reports/plan-158.md)已按原摘要验证四批 40 轮，并拒绝错误摘要、字节替换和任意同名缺项。见[新入口](../../experiments/zcore/arm64/abi/replay153.py)。
 - 2026-12-31 关闭：F-04 返工后同时核原址、回退路径与路径组件，仅允许固定包内 `musl-gcc` 别名；经[独立终审](../reviews/plan-158.md#review-03)落地并移除 `.wt/os-156` 后，已于主检出 `~/autostack/spark-k05/auto-os` 复跑 14/14 ABI 单测（含 9 项路径拒绝对照，`0.125 s`）与四批 PLAN-153 历史原件 40/40（`native02` `8.797 s`、`review153-01` `7.344 s`、`review153-02` `7.233 s`、`delivery153` `7.294 s`），满足全部关闭条件。
 
+<a id="starryos-arm64-163"></a>
+
+## Spark 上的 StarryOS ARM64 K-01 → K-03 兼容范围（open）
+
+[PLAN-163](archive/163-spark-starryos-arm64-replay.md) · [执行报告](../reports/plan-163.md) · [独立终审](../reviews/plan-163.md#review-01) · [复现命令](../../experiments/starryos/arm64/README.md)
+
+- **Spark KVM GICv3 ITS 与 NVMe 中断路径边界**：在 Spark Linux KVM + QEMU 8.2.2 上，默认启用 GICv3 ITS（`its=on`）时，StarryOS ARM64（`rcore-os/tgoskits@79fe5091`，0 补丁）驱动 NVMe MSI-X 会触发宿主机 `KVM_SET_DEVICE_ATTR failed: Group 4 attr 0x1: Bad address` 并导致块设备初始化失败。配置 `-machine virt,gic-version=3,its=off` 后，NVMe 走 GICv3 SPI INTx 路径在原生 ARM64 KVM 下稳定高速运行（零补丁，裸启至正常关机 `0.215 s`，全部 KVM 冷启 `1.300～7.457 s`）。未来若在 ARM64 StarryOS 启用 MSI-X / ITS 高队列并发或实机 PCIe 设备，需另行验证上游 `arm-gic-driver` ITS 初始化路径。
+- **图形合成与异步刷屏边界**：当前验证复用 `1024×600` 来宾软件合成器 `compositor_multi`（经 StarryOS `/dev/fb0` + `virtio-gpu-pci` 与 `/dev/input/event{0,1}`），在 Aunix KVM、StarryOS TCG 与连续两轮 StarryOS KVM 上实现双窗像素逐位一致；未覆盖上游 Weston DRM/KMS 路径、硬件 GPU 加速、桌面 Shell/Launcher 图标、多显示器、网络栈或实机板级驱动。TCG 模式沿用 `-icount shift=auto,sleep=on` 避免冻结 `auto-ui-tool` 100 ms 墙钟超时，KVM 路径严格禁用 `-icount`。
+- **只读根盘与权限隔离边界**：StarryOS 将 512 MiB NVMe ext4 挂载为可写根盘 `/`；`session163` 启动后立即降权至 UID/GID 1000 并验证向 `/` 写入被拒（`EACCES`）、向 `/data/session` 持久化写入跨全新 QEMU 冷重启读回一致（含 `ftruncate`/`fsync`/`unlink`/`sync`）。未覆盖双分区独立只读根盘、完整多用户登录（PAM/systemd）或不可信多租户隔离。
+
 <a id="zcore-arm64-162"></a>
 
 ## Spark 上的 zCore ARM64 可写块盘与多应用桌面会话兼容范围（open）

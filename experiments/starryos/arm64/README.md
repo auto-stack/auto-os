@@ -6,7 +6,7 @@ End-to-end K-01 → K-03 replay of upstream **StarryOS** (`rcore-os/tgoskits@79f
 
 - **Upstream StarryOS**: `rcore-os/tgoskits` pinned at `79fe50912188a2067acfe85d2a0b1c706cb39c96` (`patch_count = 0`), built with isolated `RUSTUP_HOME=$P163/rustup` (`nightly-2026-11-13`, `aarch64-unknown-none-softfloat`) and `BareKernelLinkMode::Pie` flags (`ax-runtime/rtc,ax-runtime/display,ax-driver/serial,ax-driver/nvme,ax-driver/virtio-gpu,ax-driver/virtio-input`).
 - **Frozen ARM64 AutoOS ELFs** (copied byte-identically from `P162/formal06-kernel/sfs-root`):
-  - `hello-ac.elf` (PLAN-153 static AArch64 Auto ELF, `85df...`)
+  - `hello-ac.elf` (PLAN-153 static AArch64 Auto ELF, `83e2380f...`)
   - `autonix-counter`, `counter-bad` (1-byte tampered), `ui-desktop`, `auto-ui-tool`, `adopt`, `ipc_probe` (PLAN-160)
   - `wfi_probe` (PLAN-161)
   - `compositor_multi`, `notes_pad` (PLAN-162)

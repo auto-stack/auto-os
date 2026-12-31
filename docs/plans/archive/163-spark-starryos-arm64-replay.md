@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-163
-status: execution_done
+status: archived
 feature_name: spark-starryos-arm64-replay
 author: [Antigravity]
 plan_revision: 1
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/kernel-ports]
-current_step: 7
+current_step: 9
 total_steps: 9
 ---
 
@@ -132,14 +132,15 @@ rcore-os/tgoskits (ARM64 StarryOS, aarch64-unknown-none-softfloat)
 - [x] T-05 实现 `experiments/starryos/arm64/{profile163.py, prepare.py, run.py, check.py, controls.py}` 与 `tests/test_starryos_arm64.py`（≥ 12 项反例，每条离线命令 ≤ `10.000 s`）。
 - [x] T-06 显式构建冻结制品，记录宿主机门控快照并执行正式全量验收批次、离线复算、反例与单测。
 - [x] T-07 编写 `experiments/starryos/arm64/README.md` 与 `docs/reports/plan-163.md`，提交至 `plan-163-dev` 转 `execution_done`。
-- [ ] T-08 派发独立只读复审子代理审计冻结提交并在新目录独立复跑正式套件与反例。
-- [ ] T-09 终审 PASS 后合入 `main`、记录复审、更新设计 06 / 路线图 / `DEBTS.md`、归档清理 `.wt/os-163`、主检出复算并推送 `origin/main`。
+- [x] T-08 派发独立只读复审子代理审计冻结提交并在新目录独立复跑正式套件与反例。
+- [x] T-09 终审 PASS 后合入 `main`、记录复审、更新设计 06 / 路线图 / `DEBTS.md`、归档清理 `.wt/os-163`、主检出复算并推送 `origin/main`。
 
 ## 9. 复审记录
 
 | 日期 | stage | plan_id | plan_revision | outcome | next |
 |---|---|---|---:|---|---|
 | 2026-12-31 | new | PLAN-163 | 1 | pass | work（依据用户 2026-12-31「继续」推进轨道 1 最后一项，立即创建 `.wt/os-163` 启动 T-01 实施） |
+| 2026-12-31 | final-review | PLAN-163 | 1 | pass | merge（独立复审 `review163-01` 10/10 冷启 `81.545s`、`check.py` `0.685s`、18/18 反例 `2.382s`，`VERDICT: PASS`，见 [plan-163.md](../../reviews/plan-163.md#review-01)） |
 
 ## 10. 待澄清事项与计时口径
 
