@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-156
-status: execution_done
+status: reviewed
 feature_name: spark-zcore-arm64-linux-abi
 author: [Codex]
 plan_revision: 1
@@ -23,7 +23,7 @@ total_steps: 9
 
 承接 [K-05 C](../roadmaps/autoos-kernel-ports.md#k-05) 与[设计 06 r9](../design/06-low-power-devices-and-kernel-roadmap.md#spark-linux-abi)。[PLAN-153](archive/153-spark-zcore-arm64-native.md) 已验证静态 Auto ELF。下一步用同一份动态程序检验两种内核能否装入相同的 GNU 运行库，并保持线程、进程和跨进程资源的正确行为。
 
-**r1 返工实施通过，待重新独立复审。** [首轮复审](../reviews/plan-156.md)的 F-01～F-04 已修复。[新证据](../reports/plan-156.md#repair01)覆盖全部十轮、静态原件、共享映射退出清理及跨批拒绝。未合入、归档或推送。
+**r1 第三轮独立终审通过（`reviewed`），待合入、编号协调、归档与清理。** [首轮](../reviews/plan-156.md) F-01～F-04 与[二轮](../reviews/plan-156.md#review-02) F-05 均已修复关闭，[第三轮独立终审](../reviews/plan-156.md#review-03)在全新目录完成连续十轮冷启动、跨批反例与原始取证审计并签发 `pass`。
 
 ## 1. 目标
 
@@ -259,6 +259,7 @@ T-04～T-08 每次先复现最小失败，只提交必要差异。每份补丁�
 | 2026-12-30 | work | PLAN-156 | 1 | pass | 返工 execution_done，交独立复审，未合入、归档或推送 |
 | 2026-12-31 | review | PLAN-156 | 1 | needs_fix | executing，回 work 仅修复 T-09 的 [F-05](../reviews/plan-156.md#review-02)，不进入 merge |
 | 2026-12-31 | work | PLAN-156 | 1 | pass | 二轮返工 execution_done（F-05 修复提交 `b887472`），交独立第三轮终审 |
+| 2026-12-31 | review | PLAN-156 | 1 | pass | reviewed（第 3 次终审通过，[三审报告](../reviews/plan-156.md#review-03)），进入 merge 协调同号 ACS-15 编号并落地归档 |
 
 表中 new 行只记录立项。用户指定 K-05 C 范围，源基线为 `auto-os@5bdeb87c9869704cfcd734ece903ac3ca20ef189` 的设计 06 §1.2、路线 K-05 与 PLAN-153 归档交付，取号提交 `1da30f0`。立项稿以包含本文件第 0～10 节、设计 06 r9 与路线 C 的同次 Git 提交为准。实际 work 入口记录该提交及与最新 main 的差异。技能来源 `~/.agents/skills/`，`auto-plan-new/SKILL.md`、其 `references/verification-contract.md`、`auto-plan-design/SKILL.md` 的 SHA-256 前缀分别为 `55c8253975c1`、`73ea4ef36cd8`、`4270e3824115`。立项检查已核对文档结构、任务与验收编号、相对链接和锚点、示例命令的 shell 语法及 §3 所列制品身份。未进行执行验收或独立复审。
 
@@ -303,6 +304,8 @@ T-04～T-08 每次先复现最小失败，只提交必要差异。每份补丁�
 | Aunix `os153-native.service` 停服判定须对 systemd 并发停服时序稳定，不误拒合法终端复位/OSC 3008 前缀，也不放过 `Failed!` 或任意文本 | F-03 新增 `verify156.service()` 时仅剥离 SGR 颜色码 `\x1b\[[0-9;]*m`；此前四次 Aunix 冷启中 systemd 的 VT/OSC 3008 复位前缀恰好落在其他并行停服单元行，且单测未覆盖带真实控制前缀的 `Stopped` 行 | `experiments/zcore/arm64/abi/verify156.py::service` 与 Aunix 串口校验；`check.py::linux_serial` 已有同源行首 VT 处理 | 仅剥离行首完整 VT/OSC（CSI、OSC 104、OSC 3008、ESC 7/8）与行内 SGR 颜色码；在 `test_zcore_arm64_abi.py` 增加正反永久单测并复算 `review156-02/full/linux` | 已修复（`b887472`） |
 
 2026-12-31 · stage: work · PLAN-156 r1（二轮返工）· outcome: pass · [F-05 修复记录](../reports/plan-156.md#repair02)。代码提交 `b887472a35e025dc42c19f654f6834409e83f6f7`，冻结制品 `P/repair01/c02/manifest.json` 与 0001～0014 补丁未变。证据根 `P/repair02`：`unit153` 51/51（0.079 秒）、`unit156` 14/14（0.110 秒，新增 `test_aunix_service_vt_prefix` 0.000400 秒）、`replay-f05-aunix`（0.072 秒，此前失败原件通过）、`check-repair01` 10/10（1.770 秒）、`controls-repair01` 4+80/84（4.357 秒）。交独立新上下文执行第三轮终审。
+
+2026-12-31 · stage: review · PLAN-156 r1 · review_scope: final（第 3 次终审）· outcome: pass · [独立三审报告](../reviews/plan-156.md#review-03)（仅文档提交 `cafc0415ee65308fba91017bd2a6efd475f8e1ee`）。独立终审者 `Independent Final Reviewer`（子代理 `b99191bf-ca04-441d-99a6-1e06885cae2b`），`reviewed_commit: 539d1c3c2172887fca629f770dcde98146df16a4`，语义基线 `d5664aa1070d17e42d3932a543c6ec54b0be77f31c1c6cda9676275dda44f30d`，证据根 `P/review156-03`（整机空闲等待 6671.856 秒另记）。14 份补丁重放一致（1.205 秒），单测 51/51、14/14（0.090、0.081 秒），全新连续十轮（批次 `3cfc12855280094ca9c2c8148222ffac`，196.597 秒，Aunix 112.226、TCG 28.794、KVM 三连 13.214/12.138/11.441 及五轮静态反例全限内通过），复算 2.073 秒，跨批反例 4+80 项（`--foreign P/repair01/full`）4.060 秒，原始审计 `raw-audit-2` 0.648 秒并复验 `R2/full/linux` 通过。F-01～F-05 全关闭，AC-01～AC-07 全通过，无 SD 增量。转 `reviewed` 进入 merge。
 
 ## 10. 待澄清事项
 
