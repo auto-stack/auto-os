@@ -10,9 +10,9 @@
 | [K-02](#k-02) | zCore 独立内核，复用首期应用与对照 | K-01 已通过，[可复跑用例](../../experiments/starryos/README.md)已交付 | [PLAN-142](../plans/archive/142-zcore-x86-64-native-counter.md) 已通过并归档 · [报告](../reports/plan-142.md) · [复审](../reviews/plan-142.md) |
 | [K-03](#k-03) | AutoOS 桌面、应用与本地服务 | 对应内核通过应用验收，先在 StarryOS 上开展 | [PLAN-144](../plans/archive/144-starryos-desktop-session.md) · Weston 会话已归档，[K-03B](#k-03b) 普通用户会话已归档 |
 | [K-04](#k-04) | Aunix 系统启动、登录与恢复 | StarryOS 完成 K-03，发行仓锁定系统输入 | 候选 |
-| [K-05](#k-05) | Spark ARM64 来宾与后续设备 | K-02 提供行为基线，Aunix 提供同架构 Linux 对照 | A、B（[PLAN-153](../plans/archive/153-spark-zcore-arm64-native.md)）、C（[PLAN-158](../plans/archive/158-spark-zcore-arm64-linux-abi.md)）与 D（[PLAN-159](../plans/archive/159-spark-zcore-arm64-counter-window.md)）均已归档；E（[PLAN-160 r1](../plans/160-spark-zcore-arm64-counter-rq.md)）实施中 |
+| [K-05](#k-05) | Spark ARM64 来宾与后续设备 | K-02 提供行为基线，Aunix 提供同架构 Linux 对照 | 核心五阶段 A～E 全部已归档闭环（[PLAN-153](../plans/archive/153-spark-zcore-arm64-native.md) / [PLAN-158](../plans/archive/158-spark-zcore-arm64-linux-abi.md) / [PLAN-159](../plans/archive/159-spark-zcore-arm64-counter-window.md) / [PLAN-160](../plans/archive/160-spark-zcore-arm64-counter-rq.md)）；StarryOS ARM64 与实机选板另行立项 |
 
-K-01、K-02 已归档。K-03 先复用 K-01 的 x86_64 QEMU 和 D06 r05 载荷。StarryOS 上的 Weston 会话、自有合成器直驱输出和 zCore 会话分别记录。K-04 仍为候选。K-05 已完成单核 ARM64 静态程序对照与动态装载、线程栈保护、进程通信及退出释放（[PLAN-158 交付报告](../reports/plan-158.md) · [三审通过](../reviews/plan-158.md#review-03)）。
+K-01、K-02 已归档。K-03 先复用 K-01 的 x86_64 QEMU 和 D06 r05 载荷。StarryOS 上的 Weston 会话、自有合成器直驱输出和 zCore 会话分别记录。K-04 仍为候选。K-05 核心五阶段（A～E）已全部独立终审并归档（[PLAN-160 报告](../reports/plan-160.md) · [终审通过](../reviews/plan-160.md#review-01)）。
 
 <a id="k-01"></a>
 
