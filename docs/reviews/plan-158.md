@@ -298,3 +298,43 @@ timeout 9.94s python3 -B "$D/check.py" --suite baseline --case hello --manifest 
 - 本轮核对 [设计 06](../design/06-low-power-devices-and-kernel-roadmap.md#spark-linux-abi)、[K-05 C](../roadmaps/autoos-kernel-ports.md#k-05)、两份实验说明、执行报告与台账。实施期“待独立复审”记录截至 569b660，当前状态以本复审和计划 §9 为准。返工后更新这些实测记录。未改变 [Linux 安装态启动合同](../specs/release/linux-app-launch.md)。无 SD 增量，`supersedes_spec_components`、`new_spec_components`、`touched_goals` 均为 `[]`。不写旧 JSON 台账。
 - 主检出只获取远端引用。检查时 `origin/main@c852d9b326350c4e5cb8ba6f8affaf5034c5441d` 已将 ACS-15 的另一份 PLAN-156 归档到 `docs/plans/archive/156-acs15-install-and-lookup-brick-closeout.md`，并写入同名 `docs/reports/plan-156.md`。双方下一编号均为 157。此冲突与本次技术判定独立。保留两方原件，进入合入前先协调唯一编号、报告和交叉引用，保留本批次索引、旧编号及提交映射，不覆盖已归档计划。
 - 下一步回 work 修复 F-01～F-04，复跑对应拒绝输入和合法对照。涉及内核与探针变更需重新冻结制品，等空闲后按 §6.2、§10 从头取得完整连续批次，再交独立复审。主线等价性、子模块健康、组合回归、归档链接、实施树清理后复算和远端交付均留给通过后的 merge。本次未合入、归档或推送。
+
+---
+
+<a id="review-02"></a>
+
+## 第二轮独立终审（r1 首轮返工）
+
+2026-12-31 · `review_scope: final` · 独立复审者：`Antigravity (Gemini Neon High)`（与 Codex 实施及首轮复审完全分离的新会话上下文）
+
+**终审结论为 `needs_fix`，退回 work（仅重开 T-09，保留 T-01～T-08，进度 8/9）。** 首轮发现 F-01～F-04 的代码与离线证据均已关闭；但在独立冷启动新十轮矩阵的第 1 轮（Aunix KVM）中，F-03 新增的 `verify156.service()` 出现修复回归（**F-05**）：systemd 在停服输出 `[  OK  ] Stopped os153-native.service.` 同一行前打印了标准终端复位与 OSC 3008 序列，导致检查器误拒了 17/17 全部通过且正常断电的合法 Aunix 轮次。内核补丁（0001～0014）、载荷与冻结清单 `c02` 无需变更。
+
+### 审查基线与已验证项
+
+- 审查树 `~/autostack/.wt/os-156/auto-os`，分支 `plan-156-dev`，基线 `71997c5c9e83deaa71b4066aa193f3cb210374a8`，`reviewed_commit: 30b1612c8b1bafae249a20f4051b66cd8661c2ed`（代码提交 `76772bb`、`e194623`、`2935606`）。工作树干净，计划 r1 语义摘要仍为 `d5664aa1070d17e42d3932a543c6ec54b0be77f31c1c6cda9676275dda44f30d`。
+- 证据目录 `R2=$P/review156-02`，清单沿用 `P/repair01/c02/manifest.json`（SHA-256 `5fa2c95c1407d942fcc1056417b00df7ba04f316d14e0fc7e416eb8519f3b968`）。每条命令前经 `P/repair01/gate` 确认整机无竞争构建/测试任务（等待 0 秒），无隐式编译或 release 路径，未变更 ACL。
+
+| `R2/logs` 标识 | 覆盖目标 | 退出码 | 墙钟秒 | 结论 |
+|---|---|---:|---:|---|
+| `patches14` | 上游 `8de51f4` 临时副本逐份 `--whitespace=error` 重放 0001～0014；第 7 步 `e307324f…460a56`、第 14 步 `f0d6fa33…fd8f34e0` 与 `c02/kernel.patch` 逐字节一致 | 0 | 1.022661 | 通过 |
+| `unit153` | `tests/test_zcore_arm64.py`（51/51） | 0 | 0.084349 | 通过 |
+| `unit156` | `tests/test_zcore_arm64_abi.py`（13/13，含 F-04 9 项路径测试） | 0 | 0.101485 | 通过 |
+| `f04-links` | `P/review156-01/links.py` 模拟原址链接、父组件与合法重定位 | 0 | 0.074493 | F-04 关闭 |
+| `f01-old-stack` | `P/repair01/old-stack.py` 对 `P/full01/cold1` 拒绝空成功 | 0 | 0.042126 | F-01 负控成立 |
+| `f02-old-leak-b` | 对修复前 `P/repair01/obs01-lifetime` 复算，命中 `ValueError: post-wait references` | 1 | 0.214049 | F-02 负控成立 |
+| `work-check` | 对 `P/repair01/full` 完整十轮离线复算（10/10） | 0 | 1.910171 | 通过 |
+| `work-controls` | 对 `P/repair01/full`（`--foreign P/full01`）执行 4 输入 + 80 证据变异（索引 `6795142e…6da895d`） | 0 | 4.401159 | 通过 |
+| `prior-native02` | PLAN-153 `native02` 首次冷读基盘触发 9.94 秒保护截止点（保留首错） | 124 | 9.944331 | 保护超时保留 |
+| `prior-native02-b` | 同限重跑 `native02`（10/10） | 0 | 8.242416 | 通过 |
+| `prior-review153-01-native` | PLAN-153 `review153-01/native`（10/10） | 0 | 6.655129 | 通过 |
+| `prior-review153-02-native` | PLAN-153 `review153-02/native`（10/10） | 0 | 6.660573 | 通过 |
+| `prior-delivery153-native` | PLAN-153 `delivery153/native`（10/10） | 0 | 6.687142 | 通过 |
+| `full` | 独立新十轮矩阵（`R2/full`，`suite.json` SHA-256 `64e4457a…98a580`），第 1 轮 Aunix（QEMU PID `838564`，`elapsed=119.983s`）于 `verify156.service()` 中断 | 1 | 120.647655 | **触发 F-05** |
+
+### F-05 · `verify156.service()` 误拒带 systemd 终端复位/OSC 3008 前缀的合法 Aunix 停服记录
+
+- **类别与归属**：修复回归（引入于 `e194623` F-03），影响 §6.2、V-14、T-09、AC-07。
+- **复现输入与证据**：`R2/full/linux/serial.log`（`R2/full/linux/process.json` SHA-256 `3e003272…ba8e8c`，QEMU PID `838564`，`setup=13.198s`、`handshake=0.420s`、`guest=99.848s`、`cleanup=0.000042s`、`digest_time=6.517s`、`returncode=0`）。离线核验确认该轮 `legacy.linux()` 与全部 17/17 Aunix 场景均通过。
+- **期望与实际**：期望接受合法的 `Starting os153-native.service...` 与 `[  OK  ] Stopped os153-native.service.` 序列；实际 `verify156.py:61–68` 仅用 `re.sub(r"\x1b\[[0-9;]*m", "", m[0])` 剥离 SGR 颜色码，未剥离 systemd 在关闭 TTY 单元时随机落在首个 `Stopped` 行首的终端复位与 OSC 3008 前缀（`\x1b[!p\x1b]104\x1b\\\x1b[0m\x1b[?7h\x1b[1G\x1b[0J\x1b7\x1b[32766;32766H\x1b[6n\x1b8\x1b]3008;end=0c5dfd1fabbf4b81b0933244745596ff\x1b\\`），导致 `re.fullmatch` 抛出 `ValueError: Aunix service`。对照历史四次 Aunix 串口（`aunix01`、`full01`、`review156-01`、`repair01`），完全相同的 VT/OSC 3008 前缀此前恰好落在并行停服的邻近单元行上，因此首轮返工未触发。
+- **修复与关闭判据**：参照 `experiments/zcore/arm64/check.py:232–236`（`linux_serial`）的严格口径，在 `verify156.service()` 中仅剥离行首完整的 VT/OSC 终端控制序列（CSI、OSC 104、OSC 3008、ESC 7/8）及行内 SGR 颜色码，不放宽任何文本前缀或状态匹配。在 `tests/test_zcore_arm64_abi.py` 增加永久单测（覆盖真实 VT+OSC 3008 前缀接受、以及 `Failed!`、非控制字符前缀、缺/重/乱序行拒绝）。确认修复后 `R2/full/linux` 通过复算、`controls.py` 的 `service` 负控仍以 `Aunix service` 拒绝，再由独立第三轮终审在全新目录完成连续十轮整机冷启动与全部反例。
+- **保留与未变项**：不修改 `0001～0014` 内核补丁、来宾源码、冻结清单 `c02` 或历史证据；无 SD 增量；合入前仍须协调与 `origin/main@c852d9b`（ACS-15 同号 PLAN-156）的唯一编号与报告路径。
