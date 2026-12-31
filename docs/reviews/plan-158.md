@@ -338,3 +338,74 @@ timeout 9.94s python3 -B "$D/check.py" --suite baseline --case hello --manifest 
 - **期望与实际**：期望接受合法的 `Starting os153-native.service...` 与 `[  OK  ] Stopped os153-native.service.` 序列；实际 `verify156.py:61–68` 仅用 `re.sub(r"\x1b\[[0-9;]*m", "", m[0])` 剥离 SGR 颜色码，未剥离 systemd 在关闭 TTY 单元时随机落在首个 `Stopped` 行首的终端复位与 OSC 3008 前缀（`\x1b[!p\x1b]104\x1b\\\x1b[0m\x1b[?7h\x1b[1G\x1b[0J\x1b7\x1b[32766;32766H\x1b[6n\x1b8\x1b]3008;end=0c5dfd1fabbf4b81b0933244745596ff\x1b\\`），导致 `re.fullmatch` 抛出 `ValueError: Aunix service`。对照历史四次 Aunix 串口（`aunix01`、`full01`、`review156-01`、`repair01`），完全相同的 VT/OSC 3008 前缀此前恰好落在并行停服的邻近单元行上，因此首轮返工未触发。
 - **修复与关闭判据**：参照 `experiments/zcore/arm64/check.py:232–236`（`linux_serial`）的严格口径，在 `verify156.service()` 中仅剥离行首完整的 VT/OSC 终端控制序列（CSI、OSC 104、OSC 3008、ESC 7/8）及行内 SGR 颜色码，不放宽任何文本前缀或状态匹配。在 `tests/test_zcore_arm64_abi.py` 增加永久单测（覆盖真实 VT+OSC 3008 前缀接受、以及 `Failed!`、非控制字符前缀、缺/重/乱序行拒绝）。确认修复后 `R2/full/linux` 通过复算、`controls.py` 的 `service` 负控仍以 `Aunix service` 拒绝，再由独立第三轮终审在全新目录完成连续十轮整机冷启动与全部反例。
 - **保留与未变项**：不修改 `0001～0014` 内核补丁、来宾源码、冻结清单 `c02` 或历史证据；无 SD 增量；合入前仍须协调与 `origin/main@c852d9b`（ACS-15 同号 PLAN-156）的唯一编号与报告路径。
+
+---
+
+<a id="review-03"></a>
+
+## 第三轮独立终审（最终通过）
+
+2026-12-31 · `review_scope: final` · 独立终审者：`Independent Final Reviewer`（独立只读子代理会话 `b99191bf-ca04-441d-99a6-1e06885cae2b`，未参与实施与 F-05 修复）
+
+**终审结论为 `pass`，计划状态转 `reviewed`，可进入 merge 阶段。** F-01～F-05 全部关闭，AC-01～AC-07 全部满足，无 SD 增量。全新独立连续十轮整机冷启动矩阵（Aunix KVM、zCore TCG、连续三次 zCore KVM、五次独立静态 KVM 反例）、14 份补丁干净重放、65 项单测、4+80 项跨批离线反例及独立原始日志审计均一次通过并满足 §10 分阶段与离线 ≤10.000 秒时限。
+
+### 审查基线与等待记录
+
+- 审查树 `~/autostack/.wt/os-156/auto-os`，分支 `plan-156-dev`，基线 `71997c5c9e83deaa71b4066aa193f3cb210374a8`，`reviewed_commit: 539d1c3c2172887fca629f770dcde98146df16a4`（含 F-05 修复提交 `b887472a35e025dc42c19f654f6834409e83f6f7`）。执行前后工作树均干净，只读审查未改仓内文件。
+- 计划 r1 语义摘要（§6.1 + §7）核对为 `d5664aa1070d17e42d3932a543c6ec54b0be77f31c1c6cda9676275dda44f30d`。沿用冻结清单 `P/repair01/c02/manifest.json`（SHA-256 `5fa2c95c1407d942fcc1056417b00df7ba04f316d14e0fc7e416eb8519f3b968`），证据根 `R3=$P/review156-03`（`umask 077` 新目录）。
+- 核对 `b887472`：`verify156.py::service()` 仅在行首剥离完整的 ECMA-48 CSI、ST 终止的 OSC 104、受限 OSC 3008 与 ESC 7/8，再剥离行内 SGR 颜色码，保持 `len(records)==2`、`Starting os153-native.service...`、`re.fullmatch(r"\[ *OK *\] Stopped os153-native\.service\.", ...)` 与严格因果顺序；新增单测 `AbiOracle.test_aunix_service_vt_prefix`（`0.000288 s`）覆盖 2 正例与 6 反例。检查运行、复算、反例与单测无隐式编译，`kernel.py::MAKE` 固定 `MODE=debug`。
+- 整机空闲等待通过 `P/repair01/gate` 单独记录，不计入测试耗时：合计 **`6671.855601 s`**（`full` 等待 `40.167317 s`、`check` 等待 `5607.993493 s`、`raw-audit` 等待 `1023.694792 s`，其余命令等待 `0 s`）。
+
+### 独立执行命令与摘要（`R3/logs`）
+
+- `R3/full` 批次 ID：`3cfc12855280094ca9c2c8148222ffac`
+- `R3/full/suite.json` SHA-256：`a1dab236408432e5bf71cff34fec232c4677cf504f20d5f479fc389a98afe5fb`
+- `R3/summary.json` SHA-256：`345e19472b032e51ea8ff7eccd8ca9c7baa335eb43a0904bbcd89e6f4a344d67`
+- `R3/controls/accepted.json` SHA-256：`6a4185e903788c8de1f9f9fbb88529d168e55c7f696268fdf41e8b79743d01a4`
+- `R3/controls/results.json` SHA-256：`fcac6589b8835b0e92c5ace02079fc3e28ab5b739c421e9e721708a71025f49a`
+
+| `R3/logs` 标识 | 退出码 | 墙钟秒 | 实测覆盖与说明 |
+|---|---:|---:|---|
+| `patches14` | 0 | 1.204525 | 上游 `8de51f4` 临时副本逐份 `--whitespace=error` 重放 14/14 补丁；第 7 步 `e307324f…460a56`，第 14 步 `f0d6fa33…fd8f34e0` 与 `c02/kernel.patch` 一致 |
+| `unit153` | 0 | 0.089548 | `test_zcore_arm64.py` 51/51（测试体 0.028 s） |
+| `unit156` | 0 | 0.081492 | `test_zcore_arm64_abi.py` 14/14（测试体 0.031 s；`test_aunix_service_vt_prefix` 0.000288 s） |
+| `full` | 0 | 196.596610 | 全新连续十轮整机冷启动矩阵（10/10，无跳过、无中断） |
+| `check` | 0 | 2.072901 | 对 `R3/full` 离线复算 10/10（≤10 s） |
+| `controls` | 0 | 4.059651 | 原件与未改副本接受；4/4 输入反例（最长 0.057643 s）+ 80/80 证据反例（最长 0.082167 s；`--foreign P/repair01/full` 跨批拼接拒绝；`service` 0.001659 s 按 `Aunix service` 拒绝） |
+| `summary` | 0 | 0.073441 | 生成 `R3/summary.json` |
+| `raw-audit` | 1 | 0.217916 | 初版审计脚本对整份 `kernel.log` 计数 `OS156_REFS`（含 `map`/`joint` 4 条 `live=0`），保留审计痕迹 |
+| `raw-audit-2` | 0 | 0.647981 | 独立原始审计全十轮 QMP、PL011 重拆、17/17 场景、F-01/F-02 核验，并确认二审原件 `R2/full/linux`（PID 838564）在 `539d1c3` 下通过 |
+
+### 独立正式十轮实测（`R3/full`）
+
+全部 10 轮 QEMU PID 互异且与 QMP 对端一致，单调时间区间互不重叠，均正常退出（`returncode=0`、无超时）。QMP `query-kvm.present` 均真，`enabled` 仅 `reference` 为假、其余 9 轮为真。全部 9 轮 zCore 的 `serial.raw` 逐字节重拆与 `(serial.log, kernel.log)` 一致；前 5 轮完整引导各通过 17/17 场景且静态 `hello` 精确输出 14 字节 `48656c6c6f2c20776f726c64210a`、stderr 空。关机列已含于来宾列。
+
+| 目录 | 模式 | QEMU PID | 准备 | QMP | 来宾 | 其中关机 | 清理 | 摘要复核 | 整轮 | §10 判定 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|:---:|
+| `linux` | `aunix` | 864156 | 6.163362 | 0.573003 | 99.319359 | 91.280133 | 0.000011 | 6.170257 | 112.226087 | 限内 |
+| `reference` | `tcg` | 870499 | 0.073274 | 0.052354 | 28.657045 | 0.031369 | 0.000011 | 0.011277 | 28.794020 | 限内 |
+| `cold1` | `kvm` | 871751 | 0.091020 | 0.051217 | 13.060694 | 0.015351 | 0.000010 | 0.011372 | 13.214375 | 限内 |
+| `cold2` | `kvm` | 872354 | 0.088085 | 0.051865 | 11.986550 | 0.015299 | 0.000010 | 0.011061 | 12.137625 | 限内 |
+| `cold3` | `kvm` | 873486 | 0.067764 | 0.046490 | 11.315241 | 0.015580 | 0.000012 | 0.011358 | 11.440932 | 限内 |
+| `wrong-disk` | `kvm` | 873922 | 0.074305 | 0.047063 | 3.390489 | 0.007237 | 0.000011 | 0.003195 | 3.515117 | 限内 |
+| `extra` | `kvm` | 874103 | 0.074979 | 0.046534 | 3.259950 | 0.015358 | 0.000010 | 0.003120 | 3.384669 | 限内 |
+| `stderr` | `kvm` | 874176 | 0.070415 | 0.047121 | 3.363582 | 0.031736 | 0.000011 | 0.003230 | 3.484427 | 限内 |
+| `exit7` | `kvm` | 874305 | 0.073833 | 0.046726 | 3.322212 | 0.015514 | 0.000008 | 0.001914 | 3.444746 | 限内 |
+| `fault` | `kvm` | 874546 | 0.073304 | 0.046985 | 3.417356 | 0.015447 | 0.000011 | 0.003207 | 3.540923 | 限内 |
+
+### zCore F-01 / F-02 内核实证（`R3/full`）
+
+全部 4 轮完整 zCore 启动均未出现 `madvise unimplemented` 或 `mprotect: unimplemented`；`lifetime` 之前的 4 条 `OS156_REFS`（`map`/`joint`）均为 `live=0`。
+
+| 轮次 | `0x66` 返回 `EINVAL` | `OS156_GUARD` | `OS156_DECOMMIT` | `lifetime` 正常 / 致命 / 父 PID | 两个 `(inode, vmo)` | `lifetime` `OS156_REFS` |
+|---|---:|---:|---:|---|---|---|
+| `reference` | 4 | 7 | 8 | 1844 / 1871 / 1815 | `(66, 1895)`、`(67, 1920)` | `1,1,1,0,0` |
+| `cold1` | 4 | 7 | 8 | 1844 / 1872 / 1815 | `(66, 1902)`、`(67, 1920)` | `1,1,1,0,0` |
+| `cold2` | 4 | 7 | 8 | 1844 / 1872 / 1815 | `(66, 1902)`、`(67, 1920)` | `1,1,1,0,0` |
+| `cold3` | 4 | 7 | 8 | 1844 / 1872 / 1815 | `(66, 1902)`、`(67, 1920)` | `1,1,1,0,0` |
+
+### 结论与待合入收口门禁
+
+- **发现关闭**：F-01（`0013` + `stack_check`）、F-02（`0014` + `lifetime`）、F-03（80 项证据变异含跨批拼接）、F-04（路径与唯一别名准入 + R2 40/40 历史复算）、F-05（`b887472` + `test_aunix_service_vt_prefix` + `R2/full/linux` 与 `R3/full/linux` 双通）全部关闭。
+- **验收映射**：AC-01～AC-07 全部通过。无 SD 增量（`supersedes_spec_components: []`、`new_spec_components: []`、`touched_goals: []`），不写旧 `specs.json`。
+- **合入阶段收口门禁**：合入前须协调与 `origin/main@c852d9b`（ACS-15 同号归档 PLAN-156）的唯一编号与报告路径，校验主线变基代码等价性、子模块健康、归档与交叉链接，并在受控清理实施树后于主检出复算证据。既有技术债（`OS153-INVENTORY-PATH`、`zcore-arm64-153`、`zcore-arm64-156`）按台账口径跟踪。
