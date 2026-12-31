@@ -20,7 +20,9 @@
 //!   --rq-bundle <dir>         预装 ui980 和发布版 Rust 后端，缺失或过期时拒绝启动
 //!   --native-windows          原生窗（Linux 默认）
 //!   --shared-windows          共用桌面输出（Windows 默认，Linux 显式开启）
+//!   --ace-impl <rust|auto>     显式选择 ACE 实现轨（覆盖 AUTO_OS_ACE_IMPL；缺省 rust）
 //!   --ace-engine <ace|a2r|ac>  显式选择 ACE 引擎车道（覆盖 AUTO_OS_ACE_ENGINE；缺省 ace）
+//!   --aace-sdk-root <dir>      配合 --ace-stamp-candidate 登记并验签 m8.aace-sdk/1 目录
 //!   --ace-probe-activate <id>  收编后再次请求启动该 App（稳定 ID 单实例聚焦取证）
 //!   --ace-probe-close <id>     收编后关闭该 App（关闭回收取证）
 //!   --ace-probe-reopen         关闭回收后再请求重开被关 App（关闭重开代际取证）
@@ -53,10 +55,52 @@ const CANDIDATE_ARTIFACTS: [&str; 3] = [TOOL_BIN_NAME, HOST_BIN_NAME, CLI_BIN_NA
 /// ACE 引擎车道名（auto-ui `ace_desktop_selected` 的值域）。
 const ACE_ENGINES: [&str; 3] = ["ace", "a2r", "ac"];
 const DEFAULT_ENGINE: &str = "ace";
+/// PLAN-157 (SD-157-01)：正交实现选择（与语言仓 `--ace-impl=rust|auto` 同口径）。
+const ACE_IMPLS: [&str; 2] = ["rust", "auto"];
 /// 允许清单覆盖的二进制名（防清单被用来指认任意路径）。
 const TOOL_ENV: &str = "AUTO_UI_TOOL_BIN";
 /// 宿主侧显式 ACE 引擎车道覆盖（CLI `--ace-engine` 优先于本 env）。
 const ENGINE_ENV: &str = "AUTO_OS_ACE_ENGINE";
+/// 宿主侧显式 ACE 实现覆盖（CLI `--ace-impl` 优先于本 env；缺省 `rust`）。
+const IMPL_ENV: &str = "AUTO_OS_ACE_IMPL";
+/// 离线 `m8.aace-sdk/1` 根目录环境变量。
+pub const AACE_SDK_ROOT_ENV: &str = "AUTO_AACE_SDK_ROOT";
+
+/// PLAN-157 (D-01)：正交实现轨选择。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AceImpl {
+    Rust,
+    Auto,
+}
+
+impl AceImpl {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Rust => "rust",
+            Self::Auto => "auto",
+        }
+    }
+}
+
+/// 解析并校验 ACE 实现轨（CLI `--ace-impl` > `AUTO_OS_ACE_IMPL` > 缺省 `rust`）。
+/// 未知/空值一律 fail-closed 具名拒，绝不静默回落。
+pub fn resolve_impl(cli_override: Option<&str>) -> Result<AceImpl, String> {
+    let raw = match cli_override {
+        Some(v) => v.to_string(),
+        None => match std::env::var(IMPL_ENV) {
+            Ok(v) => v,
+            Err(_) => return Ok(AceImpl::Rust),
+        },
+    };
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "rust" => Ok(AceImpl::Rust),
+        "auto" => Ok(AceImpl::Auto),
+        _ => Err(format!(
+            "aace.cli/invalid-impl: 实现 `{raw}` 不受支持（仅支持 {}）；拒绝启动，不回退 RACE",
+            ACE_IMPLS.join("|")
+        )),
+    }
+}
 
 /// 解析并校验 ACE 引擎车道（CLI `--ace-engine` > `AUTO_OS_ACE_ENGINE` > 缺省 `ace`）。
 /// 非 ACE 名称（含 `vm`/`legacy`/空串）一律具名拒，绝不回退旧 VM。
@@ -134,6 +178,15 @@ fn candidate_digests(path: &Path) -> std::io::Result<(String, String)> {
 
 /// 写候选身份清单：登记启动器使用的 BLAKE3 和审计使用的 SHA-256。
 pub fn stamp_candidate(dir: Option<&Path>) -> Result<PathBuf, String> {
+    stamp_candidate_with_aace(dir, None)
+}
+
+/// PLAN-157 (T-02 / SD-157-01)：写候选身份清单，并可选登记已验签的 `m8.aace-sdk/1` 段。
+/// 未提供 `aace_sdk_root` 时输出与历史格式逐字段兼容（无 `aace` 段）。
+pub fn stamp_candidate_with_aace(
+    dir: Option<&Path>,
+    aace_sdk_root: Option<&Path>,
+) -> Result<PathBuf, String> {
     let dir = match dir {
         Some(dir) => dir.to_path_buf(),
         None => exe_dir()?,
@@ -156,12 +209,59 @@ pub fn stamp_candidate(dir: Option<&Path>) -> Result<PathBuf, String> {
         artifacts.insert(name.to_string(), blake3_digest.into());
         sha256.insert(name.to_string(), sha256_digest.into());
     }
-    let manifest = serde_json::json!({
-        "format": CANDIDATE_FORMAT,
-        "plan": "PLAN-064/B-HOST-I",
-        "artifacts": artifacts,
-        "sha256": sha256,
-    });
+    let mut manifest_obj = serde_json::Map::new();
+    manifest_obj.insert("format".into(), CANDIDATE_FORMAT.into());
+    manifest_obj.insert("plan".into(), "PLAN-064/B-HOST-I".into());
+    manifest_obj.insert("artifacts".into(), artifacts.into());
+    manifest_obj.insert("sha256".into(), sha256.into());
+
+    if let Some(sdk_root) = aace_sdk_root {
+        let validated = auto_host_runtime::aace_cli::validate_sdk_manifest(sdk_root)
+            .map_err(|e| format!("ace-stamp-candidate AACE SDK 校验失败: {e}"))?;
+        let canonical_root = std::fs::canonicalize(&validated.sdk_root)
+            .map_err(|e| format!("ace-stamp-candidate canonicalize sdk_root: {e}"))?;
+        let mut tools_map = serde_json::Map::new();
+        for (key, rel_path, full_path) in [
+            ("aac", &validated.manifest.tools.aac.rel_path, &validated.aac_path),
+            (
+                "ace_aac_bridge",
+                &validated.manifest.tools.ace_aac_bridge.rel_path,
+                &validated.bridge_path,
+            ),
+            ("aav", &validated.manifest.tools.aav.rel_path, &validated.aav_path),
+            ("aa2r", &validated.manifest.tools.aa2r.rel_path, &validated.aa2r_path),
+            (
+                "auto_parser_auto",
+                &validated.manifest.tools.auto_parser_auto.rel_path,
+                &validated.auto_parser_auto_path,
+            ),
+        ] {
+            let (b3, s256) = candidate_digests(full_path)
+                .map_err(|e| format!("AACE SDK 工具 {key} ({}): {e}", full_path.display()))?;
+            tools_map.insert(
+                key.to_string(),
+                serde_json::json!({
+                    "rel_path": rel_path,
+                    "blake3": b3,
+                    "sha256": s256,
+                }),
+            );
+        }
+        manifest_obj.insert(
+            "aace".into(),
+            serde_json::json!({
+                "schema": validated.manifest.schema,
+                "sdk_root": canonical_root.to_string_lossy(),
+                "sdk_version": validated.manifest.sdk_version,
+                "sdk_digest": validated.manifest.sdk_digest,
+                "frontend_digest": validated.manifest.frontend_digest,
+                "target_triple": validated.manifest.target_triple,
+                "tools": tools_map,
+            }),
+        );
+    }
+
+    let manifest = serde_json::Value::Object(manifest_obj);
     let path = dir.join(CANDIDATE_MANIFEST);
     std::fs::write(
         &path,
@@ -172,32 +272,136 @@ pub fn stamp_candidate(dir: Option<&Path>) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-/// 已核验的 ACE 候选（工具路径 + 身份清单对其的指纹 + 选定 ACE 引擎车道）。
+/// PLAN-157：已通过 `m8.aace-sdk/1` 与 BLAKE3 双重校验的 AACE SDK 候选绑定。
+#[derive(Clone, Debug)]
+pub struct VerifiedAaceCandidate {
+    pub sdk_root: PathBuf,
+    pub sdk_digest: String,
+    pub tools: Vec<(String, PathBuf, String)>,
+}
+
+impl VerifiedAaceCandidate {
+    fn verify_from_manifest(value: &serde_json::Value, manifest: &Path) -> Result<Self, String> {
+        let Some(aace) = value.get("aace").and_then(|v| v.as_object()) else {
+            return Err(format!(
+                "aace.sdk/missing-candidate-section: `--ace-impl=auto` 要求候选清单含 `aace` 段（{}）；请用 `ui-desktop --ace-stamp-candidate --aace-sdk-root <sdk>` 重签，拒绝回落 RACE",
+                manifest.display()
+            ));
+        };
+        let sdk_root_str = aace
+            .get("sdk_root")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| {
+                format!(
+                    "aace.sdk/bad-candidate-section: 清单 `aace.sdk_root` 缺失（{}）",
+                    manifest.display()
+                )
+            })?;
+        let expected_digest = aace
+            .get("sdk_digest")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| {
+                format!(
+                    "aace.sdk/bad-candidate-section: 清单 `aace.sdk_digest` 缺失（{}）",
+                    manifest.display()
+                )
+            })?;
+        let sdk_root = PathBuf::from(sdk_root_str);
+        let validated = auto_host_runtime::aace_cli::validate_sdk_manifest(&sdk_root).map_err(
+            |e| {
+                format!(
+                    "aace.sdk/validation-failed: AACE SDK `{}` 验签失败（{e}）；拒绝启动，不回落 RACE",
+                    sdk_root.display()
+                )
+            },
+        )?;
+        if validated.manifest.sdk_digest != expected_digest {
+            return Err(format!(
+                "aace.sdk/digest-mismatch: 清单记录 sdk_digest `{:.16}` 与 SDK 实得 `{:.16}` 不符；拒绝启动，不回落 RACE",
+                expected_digest, validated.manifest.sdk_digest
+            ));
+        }
+        let Some(tools_obj) = aace.get("tools").and_then(|v| v.as_object()) else {
+            return Err(format!(
+                "aace.sdk/bad-candidate-section: 清单 `aace.tools` 缺失（{}）",
+                manifest.display()
+            ));
+        };
+        let mut tools = Vec::with_capacity(5);
+        for key in ["aac", "ace_aac_bridge", "aav", "aa2r", "auto_parser_auto"] {
+            let entry = tools_obj.get(key).and_then(|v| v.as_object()).ok_or_else(|| {
+                format!(
+                    "aace.sdk/bad-candidate-section: 清单 `aace.tools.{key}` 缺失（{}）",
+                    manifest.display()
+                )
+            })?;
+            let rel_path = entry
+                .get("rel_path")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| format!("aace.sdk/bad-candidate-section: `aace.tools.{key}.rel_path` 缺失"))?;
+            let expected_b3 = entry
+                .get("blake3")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| format!("aace.sdk/bad-candidate-section: `aace.tools.{key}.blake3` 缺失"))?;
+            let full = sdk_root.join(rel_path);
+            verify_binary(&full, expected_b3, manifest)?;
+            tools.push((key.to_string(), full, expected_b3.to_string()));
+        }
+        Ok(Self {
+            sdk_root,
+            sdk_digest: validated.manifest.sdk_digest,
+            tools,
+        })
+    }
+
+    fn verify_tools_intact(&self, manifest: &Path) -> Result<(), String> {
+        for (_key, path, expected_b3) in &self.tools {
+            verify_binary(path, expected_b3, manifest)?;
+        }
+        Ok(())
+    }
+}
+
+/// 已核验的 ACE 候选（工具路径 + 身份清单对其的指纹 + 实现轨 + 选定 ACE 引擎车道）。
 #[derive(Clone, Debug)]
 pub struct AceHost {
     pub tool: PathBuf,
     pub tool_digest: String,
     pub manifest: PathBuf,
+    pub ace_impl: AceImpl,
     pub engine: String,
+    pub aace_sdk: Option<VerifiedAaceCandidate>,
 }
 
 impl AceHost {
-    /// 装载候选（缺省引擎车道或 `AUTO_OS_ACE_ENGINE`）。
+    /// 装载候选（缺省实现轨 `rust` + 缺省引擎车道或 `AUTO_OS_ACE_ENGINE`）。
     #[allow(dead_code)]
     pub fn load() -> Result<Self, String> {
-        Self::load_with_engine(None)
+        Self::load_with_impl_and_engine(None, None)
     }
 
     /// 装载候选：校验引擎车道、定位工具二进制、读身份清单、取工具指纹。
     /// 每次 App 启动前仍比对实际工具，拒绝候选装载后被替换的文件。
     pub fn load_with_engine(cli_engine: Option<&str>) -> Result<Self, String> {
-        Self::load_candidate(cli_engine, None)
+        Self::load_with_impl_and_engine(None, cli_engine)
+    }
+
+    /// PLAN-157：按正交 `--ace-impl` × `--ace-engine` 装载并校验候选。
+    pub fn load_with_impl_and_engine(
+        cli_impl: Option<&str>,
+        cli_engine: Option<&str>,
+    ) -> Result<Self, String> {
+        Self::load_candidate(cli_impl, cli_engine, None)
     }
 
     fn load_candidate(
+        cli_impl: Option<&str>,
         cli_engine: Option<&str>,
         shared_desktop: Option<&Path>,
     ) -> Result<Self, String> {
+        let ace_impl = resolve_impl(cli_impl)?;
         let engine = resolve_engine(cli_engine)?;
         let tool = tool_path()?;
         let manifest = match std::env::var_os("AUTO_OS_ACE_CANDIDATE_MANIFEST") {
@@ -228,11 +432,18 @@ impl AceHost {
                 )
             })?
             .to_string();
+        // PLAN-157 (D-04)：`rust` 轨完全忽略 `aace` 段（零额外 IO/探测）；`auto` 轨强制验签。
+        let aace_sdk = match ace_impl {
+            AceImpl::Rust => None,
+            AceImpl::Auto => Some(VerifiedAaceCandidate::verify_from_manifest(&value, &manifest)?),
+        };
         let mut host = Self {
             tool,
             tool_digest,
             manifest,
+            ace_impl,
             engine,
+            aace_sdk,
         };
         if let Some(desktop) = shared_desktop {
             // 编译 Shell 由 AutoUI 单独孵化。沿用这次读取的同一份清单，
@@ -266,10 +477,21 @@ impl AceHost {
             ));
         }
         verify_binary(&self.tool, &self.tool_digest, &self.manifest)?;
+        if let Some(aace) = &self.aace_sdk {
+            aace.verify_tools_intact(&self.manifest)?;
+        }
         let mut cmd = std::process::Command::new(&self.tool);
         cmd.arg("--internal-vm-exec-ace").arg(entry);
         for engine in &launch.engine {
             cmd.env("AUTO_UI_ENGINE", engine);
+        }
+        cmd.env("AUTO_UI_IMPL", self.ace_impl.as_str());
+        if let Some(aace) = &self.aace_sdk {
+            cmd.env(AACE_SDK_ROOT_ENV, &aace.sdk_root);
+            cmd.env("AUTO_AACE_SDK_DIGEST", &aace.sdk_digest);
+        } else {
+            cmd.env_remove(AACE_SDK_ROOT_ENV);
+            cmd.env_remove("AUTO_AACE_SDK_DIGEST");
         }
         cmd.env("AUTO_UI_IN_DESKTOP", "1")
             .stdin(std::process::Stdio::null())
@@ -436,20 +658,40 @@ pub fn apply_acs_route(cmd: &mut std::process::Command, route: &crate::acs::Vali
 /// 装入会话的启动器（显式引擎车道覆盖，None = 读 `AUTO_OS_ACE_ENGINE` 或缺省 `ace`）。
 /// 候选/引擎不可用时装入的启动器对每次启动都返回具名拒绝——桌面照常启动，
 /// `launch:"ace"` 的 App 逐个被拒，其余 App 不受影响。
+#[allow(dead_code)]
 pub fn launcher_with_engine(
     cli_engine: Option<&str>,
     bundle: Option<PathBuf>,
 ) -> auto_ui_runtime::ui::session::AceLauncher {
-    launcher(AceHost::load_with_engine(cli_engine), bundle)
+    launcher_with_impl_and_engine(None, cli_engine, bundle)
+}
+
+/// PLAN-157：正交 `--ace-impl` × `--ace-engine` 桌面启动器。
+pub fn launcher_with_impl_and_engine(
+    cli_impl: Option<&str>,
+    cli_engine: Option<&str>,
+    bundle: Option<PathBuf>,
+) -> auto_ui_runtime::ui::session::AceLauncher {
+    launcher(AceHost::load_with_impl_and_engine(cli_impl, cli_engine), bundle)
 }
 
 /// Shell 与 ACE 启动器绑定到同一份已核验的候选，避免二次解析清单。
+#[allow(dead_code)]
 pub fn shared_launcher_with_engine(
     cli_engine: Option<&str>,
     bundle: Option<PathBuf>,
 ) -> Result<auto_ui_runtime::ui::session::AceLauncher, String> {
+    shared_launcher_with_impl_and_engine(None, cli_engine, bundle)
+}
+
+/// PLAN-157：共享桌面模式下的正交 `--ace-impl` × `--ace-engine` 启动器。
+pub fn shared_launcher_with_impl_and_engine(
+    cli_impl: Option<&str>,
+    cli_engine: Option<&str>,
+    bundle: Option<PathBuf>,
+) -> Result<auto_ui_runtime::ui::session::AceLauncher, String> {
     let exe = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
-    let host = AceHost::load_candidate(cli_engine, Some(&exe))?;
+    let host = AceHost::load_candidate(cli_impl, cli_engine, Some(&exe))?;
     std::env::set_var(TOOL_ENV, &host.tool);
     Ok(launcher(Ok(host), bundle))
 }
@@ -478,12 +720,35 @@ fn launcher(
     )
 }
 
-/// 取旗标的值（`--flag <value>`；缺席 = None）。
+/// 取旗标的值（支持 `--flag <value>` 与 `--flag=<value>`；缺席 = None）。
 pub fn flag_value(args: &[String], flag: &str) -> Option<String> {
-    args.iter()
-        .position(|a| a == flag)
-        .and_then(|i| args.get(i + 1))
-        .cloned()
+    let prefix = format!("{flag}=");
+    for (idx, arg) in args.iter().enumerate() {
+        if arg == flag {
+            return args.get(idx + 1).cloned();
+        }
+        if let Some(rest) = arg.strip_prefix(&prefix) {
+            return Some(rest.to_string());
+        }
+    }
+    None
+}
+
+/// 取可选位置值旗标（忽略紧随其后的下一个 `--...` 开关）。
+pub fn optional_flag_value(args: &[String], flag: &str) -> Option<String> {
+    let prefix = format!("{flag}=");
+    for (idx, arg) in args.iter().enumerate() {
+        if arg == flag {
+            return args
+                .get(idx + 1)
+                .filter(|next| !next.starts_with("--"))
+                .cloned();
+        }
+        if let Some(rest) = arg.strip_prefix(&prefix) {
+            return (!rest.is_empty()).then(|| rest.to_string());
+        }
+    }
+    None
 }
 
 /// 会话返回后收探针证据：落盘到 `--ace-evidence <path>`；判据不成立 → Err
@@ -928,7 +1193,7 @@ mod tests {
         std::fs::write(&desktop, b"host-v1").unwrap();
         let manifest = stamp_candidate(Some(&dir)).unwrap();
         let _guard = EnvGuard::install(&tool, &manifest);
-        let load = || AceHost::load_candidate(None, Some(&desktop));
+        let load = || AceHost::load_candidate(None, None, Some(&desktop));
         assert_eq!(load().unwrap().tool, tool);
         std::fs::write(&desktop, b"host-v2").unwrap();
         let err = load().unwrap_err();
@@ -1570,6 +1835,248 @@ mod tests {
         })
         .expect_err("explicit missing AUTO_SCAPE_BIN must fail loudly");
         assert!(err.contains("AUTO_SCAPE_BIN"), "unexpected err: {err}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn p157_resolve_impl_precedence_and_refuses_invalid() {
+        {
+            let _guard = EnvGuard::acquire(&[(IMPL_ENV, None)]);
+            assert_eq!(resolve_impl(None).unwrap(), AceImpl::Rust);
+            assert_eq!(resolve_impl(Some("auto")).unwrap(), AceImpl::Auto);
+            assert_eq!(resolve_impl(Some(" RUST ")).unwrap(), AceImpl::Rust);
+        }
+        let _env_auto = EnvGuard::acquire(&[(IMPL_ENV, Some(std::ffi::OsStr::new("auto")))]);
+        assert_eq!(resolve_impl(None).unwrap(), AceImpl::Auto);
+        assert_eq!(resolve_impl(Some("rust")).unwrap(), AceImpl::Rust);
+
+        for bad in ["", "foo", "legacy", "vm", "aav"] {
+            let err = resolve_impl(Some(bad)).unwrap_err();
+            assert!(
+                err.contains("aace.cli/invalid-impl"),
+                "expected invalid-impl for `{bad}`, got: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn p157_flag_value_supports_equals_and_optional_path() {
+        let args: Vec<String> = vec![
+            "ui-desktop",
+            "--ace-stamp-candidate",
+            "--aace-sdk-root=/tmp/sdk",
+            "--ace-impl=auto",
+            "--ace-engine",
+            "a2r",
+        ]
+        .into_iter()
+        .map(String::from)
+        .collect();
+        assert_eq!(optional_flag_value(&args, "--ace-stamp-candidate"), None);
+        assert_eq!(
+            flag_value(&args, "--aace-sdk-root").as_deref(),
+            Some("/tmp/sdk")
+        );
+        assert_eq!(flag_value(&args, "--ace-impl").as_deref(), Some("auto"));
+        assert_eq!(flag_value(&args, "--ace-engine").as_deref(), Some("a2r"));
+    }
+
+    #[test]
+    fn p157_auto_impl_requires_aace_section_while_rust_ignores_it() {
+        let dir = scratch("p157-no-aace-section");
+        std::fs::write(dir.join(TOOL_BIN_NAME), b"tool-v1").unwrap();
+        std::fs::write(dir.join(HOST_BIN_NAME), b"host-v1").unwrap();
+        stamp_candidate(Some(&dir)).unwrap();
+        let _guard = EnvGuard::acquire(&[
+            (TOOL_ENV, Some(dir.join(TOOL_BIN_NAME).as_os_str())),
+            (
+                "AUTO_OS_ACE_CANDIDATE_MANIFEST",
+                Some(dir.join(CANDIDATE_MANIFEST).as_os_str()),
+            ),
+            (IMPL_ENV, None),
+        ]);
+
+        // Default rust track succeeds without `aace` section.
+        let host_rust = AceHost::load_with_impl_and_engine(None, Some("ace")).unwrap();
+        assert_eq!(host_rust.ace_impl, AceImpl::Rust);
+        assert!(host_rust.aace_sdk.is_none());
+        let cmd = host_rust
+            .command(&Launch {
+                app: "counter".into(),
+                entry: Some(PathBuf::from("app.at")),
+                engine: vec!["ace".into()],
+            })
+            .unwrap();
+        assert!(cmd
+            .get_envs()
+            .any(|(k, v)| k == "AUTO_UI_IMPL" && v == Some(std::ffi::OsStr::new("rust"))));
+
+        // Explicit auto track fails closed with NC-02.
+        let err = AceHost::load_with_impl_and_engine(Some("auto"), Some("ace")).unwrap_err();
+        assert!(
+            err.contains("aace.sdk/missing-candidate-section"),
+            "unexpected err: {err}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+    #[test]
+    fn p157_stamp_with_aace_sdk_verifies_and_rejects_1b_tamper() {
+        use auto_host_runtime::aace_cli::{
+            aggregate_entries_sha256, compute_sdk_digest, sha256_file_hex, AaceSdkCachePolicy,
+            AaceSdkFileEntry, AaceSdkManifest, AaceSdkTools, AACE_DEFAULT_PRODUCT_IMPL,
+            AACE_FRONTEND_MODE_GENERATED, AACE_SDK_MANIFEST_FILENAME, AACE_SDK_MANIFEST_SCHEMA,
+            AACE_TARGET_TRIPLE_SPARK_ARM64,
+        };
+
+        let dir = scratch("p157-aace-sdk");
+        std::fs::write(dir.join(TOOL_BIN_NAME), b"tool-v1").unwrap();
+        std::fs::write(dir.join(HOST_BIN_NAME), b"host-v1").unwrap();
+
+        // Build a minimal valid static AArch64 m8.aace-sdk/1 fixture in tempdir.
+        let sdk = dir.join("sdk-v1");
+        std::fs::create_dir_all(sdk.join("bin")).unwrap();
+        std::fs::create_dir_all(sdk.join("frontend/aac")).unwrap();
+        std::fs::create_dir_all(sdk.join("stdlib/std")).unwrap();
+        std::fs::create_dir_all(sdk.join("lib/runtime-dev")).unwrap();
+        std::fs::create_dir_all(sdk.join("grammars")).unwrap();
+
+        let make_arm64_static_elf = |tag: &[u8]| -> Vec<u8> {
+            let mut b = vec![0u8; 120 + tag.len()];
+            b[0..4].copy_from_slice(&[0x7f, b'E', b'L', b'F']);
+            b[4] = 2; // ELFCLASS64
+            b[5] = 1; // ELFDATA2LSB
+            b[6] = 1; // EV_CURRENT
+            b[16..18].copy_from_slice(&2u16.to_le_bytes()); // ET_EXEC (static)
+            b[18..20].copy_from_slice(&183u16.to_le_bytes()); // EM_AARCH64
+            b[32..40].copy_from_slice(&64u64.to_le_bytes()); // e_phoff
+            b[54..56].copy_from_slice(&56u16.to_le_bytes()); // e_phentsize
+            b[56..58].copy_from_slice(&1u16.to_le_bytes()); // e_phnum
+            b[64..68].copy_from_slice(&1u32.to_le_bytes()); // PT_LOAD
+            b[120..].copy_from_slice(tag);
+            b
+        };
+        let make_ar_arm64 = || -> Vec<u8> {
+            // Minimal GNU `!<arch>\n` with 1 member containing an AArch64 ELF header.
+            let elf = make_arm64_static_elf(b"rt");
+            let mut ar = b"!<arch>\n".to_vec();
+            let hdr = format!("{:<16}{:<12}{:<6}{:<6}{:<8}{:<10}`\n", "obj.o/", 0, 0, 0, 100644, elf.len());
+            ar.extend_from_slice(hdr.as_bytes());
+            ar.extend_from_slice(&elf);
+            if elf.len() % 2 == 1 {
+                ar.push(b'\n');
+            }
+            ar
+        };
+
+        let write_entry = |rel: &str, bytes: &[u8], exec: bool, elf_mach: Option<&str>, static_elf: Option<bool>| -> AaceSdkFileEntry {
+            let full = sdk.join(rel);
+            std::fs::write(&full, bytes).unwrap();
+            let (sha256, size_bytes) = sha256_file_hex(&full).unwrap();
+            AaceSdkFileEntry {
+                rel_path: rel.to_string(),
+                sha256,
+                size_bytes,
+                executable: exec,
+                elf_machine: elf_mach.map(str::to_string),
+                static_elf,
+            }
+        };
+
+        let tools = AaceSdkTools {
+            aac: write_entry("bin/aac1053-compile.exe", &make_arm64_static_elf(b"aac"), true, Some("EM_AARCH64"), Some(true)),
+            ace_aac_bridge: write_entry("bin/ace-aac-bridge.exe", &make_arm64_static_elf(b"bridge"), true, Some("EM_AARCH64"), Some(true)),
+            aav: write_entry("bin/aav", &make_arm64_static_elf(b"aav"), true, Some("EM_AARCH64"), Some(true)),
+            aa2r: write_entry("bin/aa2r", &make_arm64_static_elf(b"aa2r"), true, Some("EM_AARCH64"), Some(true)),
+            auto_parser_auto: write_entry("bin/auto-parser-auto.elf", &make_arm64_static_elf(b"parser"), true, Some("EM_AARCH64"), Some(true)),
+        };
+        let frontend_files = vec![write_entry("frontend/aac/aace_frontend_rt.at", b"// rt\n", false, None, None)];
+        let stdlib_files = vec![write_entry("stdlib/std/text.at", b"// text\n", false, None, None)];
+        let runtime_archives = vec![write_entry("lib/runtime-dev/libace_collections_runtime.a", &make_ar_arm64(), false, None, None)];
+        let grammar_files = vec![write_entry("grammars/auto-source.at", b"// grammar\n", false, None, None)];
+
+        let frontend_digest = aggregate_entries_sha256(&frontend_files);
+        let stdlib_digest = aggregate_entries_sha256(&stdlib_files);
+        let mut manifest = AaceSdkManifest {
+            schema: AACE_SDK_MANIFEST_SCHEMA.to_string(),
+            sdk_version: "0.6.0-m8.1-test".to_string(),
+            sdk_digest: String::new(),
+            target_triple: AACE_TARGET_TRIPLE_SPARK_ARM64.to_string(),
+            frontend_mode: AACE_FRONTEND_MODE_GENERATED.to_string(),
+            frontend_profile: "aac".to_string(),
+            frontend_digest,
+            stdlib_digest,
+            handwritten_syntax_files: 0,
+            race_crates_count: 0,
+            default_product_impl: AACE_DEFAULT_PRODUCT_IMPL.to_string(),
+            tools,
+            frontend_files,
+            stdlib_files,
+            runtime_archives,
+            grammar_files,
+            cache_isolation: AaceSdkCachePolicy {
+                ace_impl: "auto".to_string(),
+                aace_cache_namespace_prefix: format!("cache/aace/{AACE_TARGET_TRIPLE_SPARK_ARM64}"),
+                race_cache_namespace: format!("cache/race/{AACE_TARGET_TRIPLE_SPARK_ARM64}"),
+                shared_with_race: false,
+            },
+        };
+        manifest.sdk_digest = compute_sdk_digest(&manifest);
+        std::fs::write(
+            sdk.join(AACE_SDK_MANIFEST_FILENAME),
+            serde_json::to_vec_pretty(&manifest).unwrap(),
+        )
+        .unwrap();
+
+        stamp_candidate_with_aace(Some(&dir), Some(&sdk)).unwrap();
+        let _guard = EnvGuard::acquire(&[
+            (TOOL_ENV, Some(dir.join(TOOL_BIN_NAME).as_os_str())),
+            (
+                "AUTO_OS_ACE_CANDIDATE_MANIFEST",
+                Some(dir.join(CANDIDATE_MANIFEST).as_os_str()),
+            ),
+            (IMPL_ENV, None),
+        ]);
+
+        // Positive: auto impl loads & attaches verified SDK env vars.
+        let host = AceHost::load_with_impl_and_engine(Some("auto"), Some("ace")).unwrap();
+        assert_eq!(host.ace_impl, AceImpl::Auto);
+        let aace = host.aace_sdk.as_ref().expect("verified aace sdk");
+        assert_eq!(aace.sdk_digest, manifest.sdk_digest);
+        let launch = Launch {
+            app: "counter".into(),
+            entry: Some(PathBuf::from("002-counter/src/front/app.at")),
+            engine: vec!["ace".into()],
+        };
+        let cmd = host.command(&launch).unwrap();
+        assert!(cmd
+            .get_envs()
+            .any(|(k, v)| k == "AUTO_UI_IMPL" && v == Some(std::ffi::OsStr::new("auto"))));
+        assert!(cmd
+            .get_envs()
+            .any(|(k, v)| k == AACE_SDK_ROOT_ENV && v.is_some()));
+
+        // Negative control NC-03: 1-byte tamper in `bin/aav` fails both post-load command and reload.
+        let aav_path = sdk.join("bin/aav");
+        let mut raw = std::fs::read(&aav_path).unwrap();
+        *raw.last_mut().unwrap() ^= 0x01;
+        std::fs::write(&aav_path, &raw).unwrap();
+
+        let cmd_err = host.command(&launch).unwrap_err();
+        assert!(cmd_err.contains("身份失配"), "expected tamper reject: {cmd_err}");
+        let reload_err = AceHost::load_with_impl_and_engine(Some("auto"), Some("ace")).unwrap_err();
+        assert!(
+            reload_err.contains("aace.sdk/validation-failed")
+                && reload_err.contains("digest-mismatch"),
+            "expected reload tamper reject: {reload_err}"
+        );
+
+        // Zero regression: default rust track still succeeds with zero SDK probing!
+        let host_rust = AceHost::load_with_impl_and_engine(Some("rust"), Some("ace")).unwrap();
+        assert_eq!(host_rust.ace_impl, AceImpl::Rust);
+        assert!(host_rust.aace_sdk.is_none());
+
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

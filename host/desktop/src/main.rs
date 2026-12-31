@@ -101,10 +101,15 @@ fn native_windows(
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
 
-    // PLAN-064 B-HOST-I：构建后写候选身份清单（不进桌面）。
-    if args.iter().any(|a| a == "--ace-stamp-candidate") {
-        let dir = ace_host::flag_value(&args, "--ace-stamp-candidate").map(PathBuf::from);
-        ace_host::stamp_candidate(dir.as_deref()).map_err(std::io::Error::other)?;
+    // PLAN-064 B-HOST-I + PLAN-157：构建后写候选身份清单（不进桌面），支持可选 --aace-sdk-root。
+    if args
+        .iter()
+        .any(|a| a == "--ace-stamp-candidate" || a.starts_with("--ace-stamp-candidate="))
+    {
+        let dir = ace_host::optional_flag_value(&args, "--ace-stamp-candidate").map(PathBuf::from);
+        let aace_sdk = ace_host::flag_value(&args, "--aace-sdk-root").map(PathBuf::from);
+        ace_host::stamp_candidate_with_aace(dir.as_deref(), aace_sdk.as_deref())
+            .map_err(std::io::Error::other)?;
         return Ok(());
     }
 
@@ -384,7 +389,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &args,
         std::env::var_os("AUTO_DESKTOP_SHARED_WINDOWS").as_deref(),
     )?;
+    let ace_impl_arg = ace_host::flag_value(&args, "--ace-impl");
     let ace_engine_arg = ace_host::flag_value(&args, "--ace-engine");
+    // PLAN-157 (NC-01)：非法 --ace-impl / AUTO_OS_ACE_IMPL 必须在建窗前 fail-closed 退出。
+    let _ = ace_host::resolve_impl(ace_impl_arg.as_deref()).map_err(std::io::Error::other)?;
     let bundle = if args.iter().any(|s| s == "--rq-bundle") {
         let dir = ace_host::flag_value(&args, "--rq-bundle")
             .ok_or_else(|| std::io::Error::other("--rq-bundle requires a directory"))?;
@@ -393,13 +401,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         None
     };
     let launcher = if native_windows {
-        ace_host::launcher_with_engine(ace_engine_arg.as_deref(), bundle)
+        ace_host::launcher_with_impl_and_engine(
+            ace_impl_arg.as_deref(),
+            ace_engine_arg.as_deref(),
+            bundle,
+        )
     } else {
-        let launcher = ace_host::shared_launcher_with_engine(ace_engine_arg.as_deref(), bundle)
-            .map_err(|reason| {
-                let prefix = auto_ui_runtime::ui::session::ACE_DISPATCH_ERROR_PREFIX;
-                std::io::Error::other(format!("{prefix} shared desktop: {reason}"))
-            })?;
+        let launcher = ace_host::shared_launcher_with_impl_and_engine(
+            ace_impl_arg.as_deref(),
+            ace_engine_arg.as_deref(),
+            bundle,
+        )
+        .map_err(|reason| {
+            let prefix = auto_ui_runtime::ui::session::ACE_DISPATCH_ERROR_PREFIX;
+            std::io::Error::other(format!("{prefix} shared desktop: {reason}"))
+        })?;
         // 拒绝缺失或权限错误的 UDS 目录，避免 Broker 重试时留下空桌面。
         #[cfg(target_os = "linux")]
         auto_ui_runtime::ui::desktop_protocol::linux_ipc::runtime_root()
