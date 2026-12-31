@@ -1,0 +1,440 @@
+diff --git a/drivers/src/virtio/blk.rs b/drivers/src/virtio/blk.rs
+index 0cdd530..932e7c1 100644
+--- a/drivers/src/virtio/blk.rs
++++ b/drivers/src/virtio/blk.rs
+@@ -1,5 +1,5 @@
+ use core::hint::spin_loop;
+-use core::sync::atomic::{fence, Ordering};
++use core::sync::atomic::{fence, AtomicUsize, Ordering};
+ use virtio_drivers::VirtIOHeader;
+ 
+ use crate::scheme::{BlockScheme, Scheme};
+@@ -10,6 +10,20 @@ const QUEUE_SIZE: u16 = 16;
+ const DMA_CHUNK: usize = 64 * 1024; // 16 contiguous pages = 128 sectors per VirtIO-blk op
+ const DESC_F_NEXT: u16 = 1;
+ const DESC_F_WRITE: u16 = 2;
++const VIRTIO_BLK_F_FLUSH: u64 = 1 << 9;
++const VIRTIO_BLK_T_IN: u32 = 0;
++const VIRTIO_BLK_T_OUT: u32 = 1;
++const VIRTIO_BLK_T_FLUSH: u32 = 4;
++
++static BLK_WRITES: AtomicUsize = AtomicUsize::new(0);
++static BLK_FLUSHES: AtomicUsize = AtomicUsize::new(0);
++
++pub fn blk_io_stats() -> (usize, usize) {
++    (
++        BLK_WRITES.load(Ordering::Relaxed),
++        BLK_FLUSHES.load(Ordering::Relaxed),
++    )
++}
+ 
+ extern "C" {
+     fn virtio_dma_alloc(pages: usize) -> usize;
+@@ -68,7 +82,7 @@ struct InnerBlk<'a> {
+ 
+ impl<'a> InnerBlk<'a> {
+     fn new(header: &'static mut VirtIOHeader) -> DeviceResult<Self> {
+-        header.begin_init(|_| 0);
++        header.begin_init(|features| features & VIRTIO_BLK_F_FLUSH);
+         if header.queue_used(0) || header.max_queue_size() < QUEUE_SIZE as u32 {
+             return Err(DeviceError::InvalidParam);
+         }
+@@ -116,7 +130,7 @@ impl<'a> InnerBlk<'a> {
+             let chunk = (buf_len - done).min(DMA_CHUNK);
+             let sector = (block_id + done / 512) as u64;
+             let req = unsafe { &mut *(self.req_vaddr as *mut BlkReq) };
+-            req.type_ = if is_write { 1 } else { 0 };
++            req.type_ = if is_write { VIRTIO_BLK_T_OUT } else { VIRTIO_BLK_T_IN };
+             req.reserved = 0;
+             req.sector = sector;
+             let status_ptr = (self.req_vaddr + 64) as *mut u8;
+@@ -166,7 +180,9 @@ impl<'a> InnerBlk<'a> {
+             if status != 0 {
+                 return Err(DeviceError::IoError);
+             }
+-            if !is_write {
++            if is_write {
++                BLK_WRITES.fetch_add(1, Ordering::Relaxed);
++            } else {
+                 unsafe {
+                     core::ptr::copy_nonoverlapping(
+                         self.data_vaddr as *const u8,
+@@ -179,6 +195,49 @@ impl<'a> InnerBlk<'a> {
+         }
+         Ok(())
+     }
++
++    fn flush(&mut self) -> DeviceResult {
++        let req = unsafe { &mut *(self.req_vaddr as *mut BlkReq) };
++        req.type_ = VIRTIO_BLK_T_FLUSH;
++        req.reserved = 0;
++        req.sector = 0;
++        let status_ptr = (self.req_vaddr + 64) as *mut u8;
++        unsafe {
++            core::ptr::write_volatile(status_ptr, 0xff);
++        }
++        self.desc[0] = VirtqDesc {
++            addr: self.req_paddr,
++            len: core::mem::size_of::<BlkReq>() as u32,
++            flags: DESC_F_NEXT,
++            next: 1,
++        };
++        self.desc[1] = VirtqDesc {
++            addr: self.req_paddr + 64,
++            len: 1,
++            flags: DESC_F_WRITE,
++            next: 0,
++        };
++        let slot = (self.avail_idx & (QUEUE_SIZE - 1)) as usize;
++        unsafe {
++            core::ptr::write_volatile(&mut self.avail.ring[slot], 0);
++            fence(Ordering::SeqCst);
++            self.avail_idx = self.avail_idx.wrapping_add(1);
++            core::ptr::write_volatile(&mut self.avail.idx, self.avail_idx);
++            fence(Ordering::SeqCst);
++        }
++        self.header.notify(0);
++        while unsafe { core::ptr::read_volatile(&self.used.idx) } == self.last_used_idx {
++            spin_loop();
++        }
++        fence(Ordering::SeqCst);
++        self.last_used_idx = self.last_used_idx.wrapping_add(1);
++        let status = unsafe { core::ptr::read_volatile(status_ptr) };
++        if status != 0 {
++            return Err(DeviceError::IoError);
++        }
++        BLK_FLUSHES.fetch_add(1, Ordering::Relaxed);
++        Ok(())
++    }
+ }
+ 
+ pub struct VirtIoBlk<'a> {
+@@ -213,6 +272,6 @@ impl<'a> BlockScheme for VirtIoBlk<'a> {
+     }
+ 
+     fn flush(&self) -> DeviceResult {
+-        Ok(())
++        self.inner.lock().flush()
+     }
+ }
+diff --git a/drivers/src/virtio/mod.rs b/drivers/src/virtio/mod.rs
+index ae61164..0014294 100644
+--- a/drivers/src/virtio/mod.rs
++++ b/drivers/src/virtio/mod.rs
+@@ -5,7 +5,7 @@ mod console;
+ mod gpu;
+ mod input;
+ 
+-pub use blk::VirtIoBlk;
++pub use blk::{blk_io_stats, VirtIoBlk};
+ pub use console::VirtIoConsole;
+ pub use gpu::VirtIoGpu;
+ pub use input::VirtIoInput;
+diff --git a/kernel-hal/src/bare/arch/aarch64/cpu.rs b/kernel-hal/src/bare/arch/aarch64/cpu.rs
+index 6c63729..1563449 100644
+--- a/kernel-hal/src/bare/arch/aarch64/cpu.rs
++++ b/kernel-hal/src/bare/arch/aarch64/cpu.rs
+@@ -24,6 +24,12 @@ hal_fn_impl! {
+                 UART_IRQS.load(Relaxed),
+                 executor::wfi_count(),
+             );
++            let (blk_writes, blk_flushes) = zcore_drivers::virtio::blk_io_stats();
++            warn!(
++                "OS162_BLK_IO writes={} flushes={}",
++                blk_writes,
++                blk_flushes,
++            );
+             info!("shutdown...");
+             let psci_system_off = 0x8400_0008_usize;
+             unsafe {
+diff --git a/linux-object/src/fs/mod.rs b/linux-object/src/fs/mod.rs
+index 28bf500..82be685 100644
+--- a/linux-object/src/fs/mod.rs
++++ b/linux-object/src/fs/mod.rs
+@@ -214,9 +214,123 @@ pub fn create_root_fs(rootfs: Arc<dyn FileSystem>) -> Arc<dyn INode> {
+     });
+     tmp.mount(ramfs).expect("failed to mount RamFS");
+ 
++    // Mount second VirtIO-Blk SFS image (if attached) as writable /data.
++    if let Ok(data_mp) = root.find(true, "data") {
++        if let Some(data_fs) = open_writable_data_sfs() {
++            data_mp
++                .mount(data_fs)
++                .expect("failed to mount writable /data SFS");
++        }
++    }
++
+     root
+ }
+ 
++struct RwVirtioBlkDev {
++    blk: Arc<dyn kernel_hal::drivers::scheme::BlockScheme>,
++}
++
++impl rcore_fs::dev::Device for RwVirtioBlkDev {
++    fn read_at(&self, offset: usize, buf: &mut [u8]) -> rcore_fs::dev::Result<usize> {
++        let mut done = 0;
++        let mut sec_buf = [0u8; 512];
++        while done < buf.len() {
++            let pos = offset + done;
++            let sec = pos >> 9;
++            let in_sec = pos & 0x1ff;
++            let rem = buf.len() - done;
++            if in_sec == 0 && rem >= 512 {
++                let aligned = rem & !0x1ff;
++                self.blk
++                    .read_block(sec, &mut buf[done..done + aligned])
++                    .map_err(|_| rcore_fs::dev::DevError)?;
++                done += aligned;
++            } else {
++                let take = (512 - in_sec).min(rem);
++                self.blk
++                    .read_block(sec, &mut sec_buf)
++                    .map_err(|_| rcore_fs::dev::DevError)?;
++                buf[done..done + take].copy_from_slice(&sec_buf[in_sec..in_sec + take]);
++                done += take;
++            }
++        }
++        Ok(done)
++    }
++
++    fn write_at(&self, offset: usize, buf: &[u8]) -> rcore_fs::dev::Result<usize> {
++        let mut done = 0;
++        let mut sec_buf = [0u8; 512];
++        while done < buf.len() {
++            let pos = offset + done;
++            let sec = pos >> 9;
++            let in_sec = pos & 0x1ff;
++            let rem = buf.len() - done;
++            if in_sec == 0 && rem >= 512 {
++                let aligned = rem & !0x1ff;
++                self.blk
++                    .write_block(sec, &buf[done..done + aligned])
++                    .map_err(|_| rcore_fs::dev::DevError)?;
++                done += aligned;
++            } else {
++                let take = (512 - in_sec).min(rem);
++                self.blk
++                    .read_block(sec, &mut sec_buf)
++                    .map_err(|_| rcore_fs::dev::DevError)?;
++                sec_buf[in_sec..in_sec + take].copy_from_slice(&buf[done..done + take]);
++                self.blk
++                    .write_block(sec, &sec_buf)
++                    .map_err(|_| rcore_fs::dev::DevError)?;
++                done += take;
++            }
++        }
++        Ok(done)
++    }
++
++    fn sync(&self) -> rcore_fs::dev::Result<()> {
++        self.blk.flush().map_err(|_| rcore_fs::dev::DevError)
++    }
++}
++
++static DATA_FS: kernel_hal::sync::Mutex<Option<Arc<dyn FileSystem>>> =
++    kernel_hal::sync::Mutex::new(None);
++
++fn open_writable_data_sfs() -> Option<Arc<dyn FileSystem>> {
++    let mut guard = DATA_FS.lock();
++    if let Some(ref fs) = *guard {
++        return Some(fs.clone());
++    }
++    let mut sfs_seen = 0usize;
++    for (idx, blk) in drivers::all_block().as_vec().iter().enumerate() {
++        let mut sec0 = [0u8; 512];
++        if blk.read_block(0, &mut sec0).is_ok()
++            && u32::from_le_bytes([sec0[0], sec0[1], sec0[2], sec0[3]]) == 0x2f8d_be2b
++        {
++            sfs_seen += 1;
++            if sfs_seen == 2 {
++                let dev = Arc::new(RwVirtioBlkDev { blk: blk.clone() });
++                let fs: Arc<dyn FileSystem> =
++                    rcore_fs_sfs::SimpleFileSystem::open(dev).expect("failed to open /data SFS");
++                warn!(
++                    "OS162_DATA_SFS source=virtio-blk index={} writable=1 mount=/data",
++                    idx
++                );
++                *guard = Some(fs.clone());
++                return Some(fs);
++            }
++        }
++    }
++    None
++}
++
++/// Flush the writable `/data` SimpleFileSystem (metadata, freemap, inodes, and VirtIO-Blk flush).
++pub fn sync_data_fs() -> Result<()> {
++    let fs = DATA_FS.lock().clone();
++    if let Some(fs) = fs {
++        fs.sync()?;
++    }
++    Ok(())
++}
++
+ /// extension for INode
+ pub trait INodeExt {
+     /// similar to read, but return a u8 vector
+diff --git a/linux-syscall/src/file/file.rs b/linux-syscall/src/file/file.rs
+index b30ef3b..96bd339 100644
+--- a/linux-syscall/src/file/file.rs
++++ b/linux-syscall/src/file/file.rs
+@@ -267,6 +267,7 @@ impl Syscall<'_> {
+         info!("sync:");
+         let proc = self.linux_process();
+         proc.root_inode().fs().sync()?;
++        linux_object::fs::sync_data_fs()?;
+         Ok(0)
+     }
+ 
+@@ -276,6 +277,7 @@ impl Syscall<'_> {
+         info!("fsync: fd={:?}", fd);
+         let proc = self.linux_process();
+         proc.get_file(fd)?.sync_all()?;
++        linux_object::fs::sync_data_fs()?;
+         Ok(0)
+     }
+ 
+@@ -284,6 +286,7 @@ impl Syscall<'_> {
+         info!("fdatasync: fd={:?}", fd);
+         let proc = self.linux_process();
+         proc.get_file(fd)?.sync_data()?;
++        linux_object::fs::sync_data_fs()?;
+         Ok(0)
+     }
+ 
+diff --git a/zCore/src/fs.rs b/zCore/src/fs.rs
+index ad63624..d6aeaa8 100644
+--- a/zCore/src/fs.rs
++++ b/zCore/src/fs.rs
+@@ -18,6 +18,7 @@ cfg_if! {
+         pub fn rootfs() -> Arc<dyn FileSystem> {
+             use rcore_fs::dev::Device;
+ 
++            let mut is_ro_virtio = false;
+             let device: Arc<dyn Device> = {
+                 #[cfg(feature = "mock-disk")]{
+                     let block = linux_object::fs::mock_block();
+@@ -104,6 +105,7 @@ cfg_if! {
+                             }
+                         }
+                         warn!("OS159_SFS source=virtio-blk index={} readonly=1", idx);
++                        is_ro_virtio = true;
+                         Arc::new(RoPageCache {
+                             blk,
+                             slots: kernel_hal::sync::Mutex::new(alloc::vec::Vec::new()),
+@@ -119,7 +121,113 @@ cfg_if! {
+                 }
+             };
+             info!("Opening the rootfs...");
+-            rcore_fs_sfs::SimpleFileSystem::open(device).expect("failed to open device SimpleFS")
++            let sfs = rcore_fs_sfs::SimpleFileSystem::open(device).expect("failed to open device SimpleFS");
++            if is_ro_virtio {
++                ReadOnlyFs::new(sfs)
++            } else {
++                sfs
++            }
++        }
++
++        #[cfg(not(feature = "libos"))]
++        struct ReadOnlyFs(Arc<dyn FileSystem>);
++
++        #[cfg(not(feature = "libos"))]
++        struct ReadOnlyINode {
++            inner: Arc<dyn rcore_fs::vfs::INode>,
++            fs: Arc<ReadOnlyFs>,
++        }
++
++        #[cfg(not(feature = "libos"))]
++        impl ReadOnlyFs {
++            fn new(inner: Arc<dyn FileSystem>) -> Arc<Self> {
++                Arc::new(Self(inner))
++            }
++        }
++
++        #[cfg(not(feature = "libos"))]
++        impl FileSystem for ReadOnlyFs {
++            fn sync(&self) -> rcore_fs::vfs::Result<()> {
++                Ok(())
++            }
++            fn root_inode(&self) -> Arc<dyn rcore_fs::vfs::INode> {
++                Arc::new(ReadOnlyINode {
++                    inner: self.0.root_inode(),
++                    fs: Arc::new(ReadOnlyFs(self.0.clone())),
++                })
++            }
++            fn info(&self) -> rcore_fs::vfs::FsInfo {
++                self.0.info()
++            }
++        }
++
++        #[cfg(not(feature = "libos"))]
++        impl rcore_fs::vfs::INode for ReadOnlyINode {
++            fn read_at(&self, offset: usize, buf: &mut [u8]) -> rcore_fs::vfs::Result<usize> {
++                self.inner.read_at(offset, buf)
++            }
++            fn write_at(&self, _offset: usize, _buf: &[u8]) -> rcore_fs::vfs::Result<usize> {
++                Err(rcore_fs::vfs::FsError::DeviceError)
++            }
++            fn poll(&self) -> rcore_fs::vfs::Result<rcore_fs::vfs::PollStatus> {
++                self.inner.poll()
++            }
++            fn metadata(&self) -> rcore_fs::vfs::Result<rcore_fs::vfs::Metadata> {
++                self.inner.metadata()
++            }
++            fn set_metadata(&self, _metadata: &rcore_fs::vfs::Metadata) -> rcore_fs::vfs::Result<()> {
++                Err(rcore_fs::vfs::FsError::DeviceError)
++            }
++            fn sync_all(&self) -> rcore_fs::vfs::Result<()> {
++                Ok(())
++            }
++            fn sync_data(&self) -> rcore_fs::vfs::Result<()> {
++                Ok(())
++            }
++            fn resize(&self, _len: usize) -> rcore_fs::vfs::Result<()> {
++                Err(rcore_fs::vfs::FsError::DeviceError)
++            }
++            fn create2(
++                &self,
++                _name: &str,
++                _type_: rcore_fs::vfs::FileType,
++                _mode: u32,
++                _data: usize,
++            ) -> rcore_fs::vfs::Result<Arc<dyn rcore_fs::vfs::INode>> {
++                Err(rcore_fs::vfs::FsError::DeviceError)
++            }
++            fn link(&self, _name: &str, _other: &Arc<dyn rcore_fs::vfs::INode>) -> rcore_fs::vfs::Result<()> {
++                Err(rcore_fs::vfs::FsError::DeviceError)
++            }
++            fn unlink(&self, _name: &str) -> rcore_fs::vfs::Result<()> {
++                Err(rcore_fs::vfs::FsError::DeviceError)
++            }
++            fn move_(
++                &self,
++                _old_name: &str,
++                _target: &Arc<dyn rcore_fs::vfs::INode>,
++                _new_name: &str,
++            ) -> rcore_fs::vfs::Result<()> {
++                Err(rcore_fs::vfs::FsError::DeviceError)
++            }
++            fn find(&self, name: &str) -> rcore_fs::vfs::Result<Arc<dyn rcore_fs::vfs::INode>> {
++                Ok(Arc::new(ReadOnlyINode {
++                    inner: self.inner.find(name)?,
++                    fs: self.fs.clone(),
++                }))
++            }
++            fn get_entry(&self, id: usize) -> rcore_fs::vfs::Result<alloc::string::String> {
++                self.inner.get_entry(id)
++            }
++            fn io_control(&self, cmd: u32, data: usize) -> rcore_fs::vfs::Result<usize> {
++                self.inner.io_control(cmd, data)
++            }
++            fn fs(&self) -> Arc<dyn FileSystem> {
++                self.fs.clone()
++            }
++            fn as_any_ref(&self) -> &dyn core::any::Any {
++                self
++            }
+         }
+     } else if #[cfg(feature = "zircon")] {
+ 
