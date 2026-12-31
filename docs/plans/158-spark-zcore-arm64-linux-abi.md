@@ -1,19 +1,19 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-156
-status: execution_done
+status: executing
 feature_name: spark-zcore-arm64-linux-abi
 author: [Codex]
 plan_revision: 1
 lead_repo: auto-os
 depends_on: [PLAN-153]
 created_at: 2026-12-30
-updated_at: 2026-12-30
+updated_at: 2026-12-31
 supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/release]
-current_step: 9
+current_step: 8
 total_steps: 9
 ---
 
@@ -241,7 +241,7 @@ python3 -B "$D/controls.py" --manifest "$M" --run "$P/full01" --foreign "$P/revi
   - 2026-12-30 · [T-08 实测](../reports/plan-156.md)。rm01 的 rights、map、lock、joint 及 check-m01c 全部通过。
   - 2026-12-30 · 返工。obs01-lifetime 实测两个对象泄漏，0014 修复后相同退出路径的强引用归零。dev01-full 同时核了回收、锁与联合 EOF。
   - 2026-12-30 · `e194623` / `2935606` [正式复验](../reports/plan-156.md#repair01)。五轮完整引导均通过 lifetime、回收及联合场景，6 项退出引用变异被拒。
-- [x] T-09 冻结并验收。依赖 T-08。完成 `D/controls.py`、检查器与离线单测。从干净副本重放完整补丁，按 §6.2 新目录串行跑全套。提交 `D/README.md`、补丁与首错索引、`docs/reports/plan-156.md` 及设计、路线和债务的实测更新。V-01～V-14、AC-01～AC-07 均满足后方可转 execution_done，交独立复审。
+- [ ] T-09 冻结并验收。依赖 T-08。完成 `D/controls.py`、检查器与离线单测。从干净副本重放完整补丁，按 §6.2 新目录串行跑全套。提交 `D/README.md`、补丁与首错索引、`docs/reports/plan-156.md` 及设计、路线和债务的实测更新。V-01～V-14、AC-01～AC-07 均满足后方可转 execution_done，交独立复审。
   - 2026-12-30 · fff676c，[T-09 实测](../reports/plan-156.md#full01)。c01 干净重放通过，full01、check-full01、controls01 通过。
   - 2026-12-30 · 返工。F-03 补充原始调用、挑战、单调时间与服务收尾检查，dev02-stderr 核了静态轮挑战。
   - 2026-12-30 · `e194623` / `2935606` [正式复验](../reports/plan-156.md#repair01)。验证 13 项误收、原负控和静态挑战，完成 c02、full、check、controls02 及 summary。
@@ -256,6 +256,7 @@ T-04～T-08 每次先复现最小失败，只提交必要差异。每份补丁�
 | 2026-12-30 | work | PLAN-156 | 1 | pass | execution_done，停在独立复审前，未合入、归档或推送 |
 | 2026-12-30 | review | PLAN-156 | 1 | needs_fix | executing，回 work 处理 [F-01～F-04](../reviews/plan-156.md)，不进入 merge |
 | 2026-12-30 | work | PLAN-156 | 1 | pass | 返工 execution_done，交独立复审，未合入、归档或推送 |
+| 2026-12-31 | review | PLAN-156 | 1 | needs_fix | executing，回 work 仅修复 T-09 的 [F-05](../reviews/plan-156.md#review-02)，不进入 merge |
 
 表中 new 行只记录立项。用户指定 K-05 C 范围，源基线为 `auto-os@5bdeb87c9869704cfcd734ece903ac3ca20ef189` 的设计 06 §1.2、路线 K-05 与 PLAN-153 归档交付，取号提交 `1da30f0`。立项稿以包含本文件第 0～10 节、设计 06 r9 与路线 C 的同次 Git 提交为准。实际 work 入口记录该提交及与最新 main 的差异。技能来源 `~/.agents/skills/`，`auto-plan-new/SKILL.md`、其 `references/verification-contract.md`、`auto-plan-design/SKILL.md` 的 SHA-256 前缀分别为 `55c8253975c1`、`73ea4ef36cd8`、`4270e3824115`。立项检查已核对文档结构、任务与验收编号、相对链接和锚点、示例命令的 shell 语法及 §3 所列制品身份。未进行执行验收或独立复审。
 
@@ -290,6 +291,14 @@ T-04～T-08 每次先复现最小失败，只提交必要差异。每份补丁�
 | T-09 离线 | 51/51、13/13 单测 0.076554、0.093047。原件复算 1.197073。首个离线反例命令定位 joint 子进程失败（3.197808），仅修反例定位，重跑 4 个输入及 80 个证据反例全部按预期拒绝 4.112353，证据索引 0.041729，交叉统计 0.090316。等待、单项计时及失败保留在报告和 `P/repair01/logs` |
 
 下一步在稳定提交上独立复审，另取新目录重跑。主线等价性、同号 ACS-15 计划与报告路径冲突、组合健康、落地主检出复算及后续交付留给合入阶段。此次停在独立复审前。
+
+2026-12-31 · stage: review · PLAN-156 r1 · review_scope: final（第 2 次终审）· outcome: needs_fix · [二审报告](../reviews/plan-156.md#review-02)（仅文档提交 `5596950c68bac5a1765d5af0c5594fda5f74f441`）。独立复审者 `Antigravity (Gemini Neon High)`，基线 `71997c5`，`reviewed_commit: 30b1612c8b1bafae249a20f4051b66cd8661c2ed`，清单 `P/repair01/c02/manifest.json`，证据根 `P/review156-02`。14 份补丁重放一致（1.023 秒），单测 51/51、13/13（0.084、0.101 秒），F-04/F-01/F-02 复现对照、`work-check`（1.910 秒）、`work-controls`（4.401 秒，4+80 项）及四批历史原件 40/40（首次 `native02` 冷读触及 9.94 秒保护截止保留，同限重试 8.242/6.655/6.661/6.687 秒）均通过。新十轮第 1 轮 Aunix（PID 838564，17/17 场景通过、正常关机 119.983 秒）触发修复回归 **F-05**：`verify156.service()` 未剥离 systemd 停服行首 VT/OSC 3008 控制序列而误拒合法日志。仅重开 T-09（8/9），保留 T-01～T-08 与冻结制品 `c02`。
+
+**连续两次终审未通过诊断（按 `verification-contract.md`）**
+
+| 剩余不变量 | 此前检查漏检原因 | 受影响路径/状态 | 断言与测试调整 | 当前状态 |
+|---|---|---|---|---|
+| Aunix `os153-native.service` 停服判定须对 systemd 并发停服时序稳定，不误拒合法终端复位/OSC 3008 前缀，也不放过 `Failed!` 或任意文本 | F-03 新增 `verify156.service()` 时仅剥离 SGR 颜色码 `\x1b\[[0-9;]*m`；此前四次 Aunix 冷启中 systemd 的 VT/OSC 3008 复位前缀恰好落在其他并行停服单元行，且单测未覆盖带真实控制前缀的 `Stopped` 行 | `experiments/zcore/arm64/abi/verify156.py::service` 与 Aunix 串口校验；`check.py::linux_serial` 已有同源行首 VT 处理 | 仅剥离行首完整 VT/OSC（CSI、OSC 104、OSC 3008、ESC 7/8）与行内 SGR 颜色码；在 `test_zcore_arm64_abi.py` 增加正反永久单测并复算 `review156-02/full/linux` | 进入有界返工 2 |
 
 ## 10. 待澄清事项
 
