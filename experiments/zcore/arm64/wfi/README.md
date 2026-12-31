@@ -1,6 +1,6 @@
 # Spark ARM64 zCore WFI 空闲唤醒修复与 GICv3 适配（PLAN-161）
 
-本目录交付 [PLAN-161](../../../../docs/plans/161-spark-zcore-arm64-wfi-wakeup.md) 的增量内核补丁（`0029`–`0030`）、来宾重复空闲定时唤醒探针 `wfi_probe.c`、显式构建脚本、无隐式编译运行器、离线复算器与 12 项隔离变异反例。
+本目录交付 [PLAN-161](../../../../docs/plans/archive/161-spark-zcore-arm64-wfi-wakeup.md) 的增量内核补丁（`0029`–`0030`）、来宾重复空闲定时唤醒探针 `wfi_probe.c`、显式构建脚本、无隐式编译运行器、离线复算器与 12 项隔离变异反例。
 
 ## 根因定位结论
 

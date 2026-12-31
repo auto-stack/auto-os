@@ -66,7 +66,7 @@ AutoOS 负责装配与验证。用同一份 x86_64 `hello-ac.elf` 在 Aunix 和 
 
 ## K-05 · 在 ARM64 上复验并选择设备
 
-[设计 06 §1.2](../design/06-low-power-devices-and-kernel-roadmap.md#spark-arm64)把 ARM64 的构建与验证放在 Spark。Windows 端保留 x86_64 回归。[接收记录](../guides/spark-zcore-arm64-handoff.md#spark-receipt)中的 KVM 和用户态 GICv2 组合已在[正式批次](../reports/plan-153.md#41-同一清单的十轮验收)完成独立引导。Aunix 和 zCore 执行同一份静态 Auto ELF，stdout 均为 14 字节、stderr 为空、退出 0。zCore 的测试内核在空闲时开中断轮询，[WFI 唤醒](../plans/DEBTS.md#zcore-arm64-153)仍待定位。
+[设计 06 §1.2](../design/06-low-power-devices-and-kernel-roadmap.md#spark-arm64)把 ARM64 的构建与验证放在 Spark。Windows 端保留 x86_64 回归。K-05 A～E 五阶段与 [PLAN-161 真实 WFI 唤醒与 GICv3 适配](../plans/archive/161-spark-zcore-arm64-wfi-wakeup.md)均已通过独立终审并归档，正式关闭 [WFI 债务](../plans/DEBTS.md#zcore-arm64-153)。
 
 | 阶段 | 依赖与工作 | 退出条件 | 状态 |
 |---|---|---|---|
@@ -79,6 +79,6 @@ AutoOS 负责装配与验证。用同一份 x86_64 `hello-ac.elf` 在 Aunix 和 
 A、B 已共同交付。C 先在 Aunix 取得直接装载和进程通信的预期，再在只含 A、B 补丁的 zCore 上复现差异。验收时保留静态回归和正常关机。C 的接口验证不计作出窗。D、E 根据前一阶段实测分别立项，E 的窗口时限保持不变。
 
 **其他验证线与轨道 1 深化序列。** 核心五阶段（A～E）闭环后，轨道 1 按以下顺序推进：
-1. **zCore ARM64 WFI 空闲唤醒与 GICv3 适配**（[PLAN-161 r1](../plans/161-spark-zcore-arm64-wfi-wakeup.md) 已立项实施中）：定位并修复 `0007` 轮询权宜、恢复真实 `WFI` 与重复定时唤醒、适配内核态 KVM GICv3 并关闭 [WFI 债务](../plans/DEBTS.md#zcore-arm64-153)。
-2. **zCore ARM64 可写块盘与多应用桌面会话**（候选，接 PLAN-161）：从单窗只读 SFS 推进到可写持久化盘与多应用桌面会话（对标 K-03）。
-3. **StarryOS ARM64 复验**（候选）：复用 K-05 冻结 ARM64 载荷，在 Spark ARM64 上重放 K-01 并视结果推进会话与 K-04。选板后按板型验证启动、显示、触摸、存储、网络、睡眠与唤醒；虚拟机结果不覆盖实机驱动和功耗。
+1. **zCore ARM64 WFI 空闲唤醒与 GICv3 适配**（[PLAN-161 r1](../plans/archive/161-spark-zcore-arm64-wfi-wakeup.md) [终审通过](../reviews/plan-161.md#review-01)，已归档 · [报告](../reports/plan-161.md)）：已撤除 `0007` 轮询权宜、恢复真实 `WFI`、交付 GICv3 自动探测驱动、复跑 28 冷启全量回归（KVM 空闲 CPU 占空比 **1.96%–4.90%**，18/18 RQ KVM 例 `1.008～4.854 s`）并正式关闭 [WFI 债务](../plans/DEBTS.md#zcore-arm64-153)。
+2. **zCore ARM64 可写块盘与多应用桌面会话**（下一计划，候选 `PLAN-162`）：从单窗只读 SFS 推进到可写持久化盘与多应用桌面会话（对标 K-03）。
+3. **StarryOS ARM64 复验**（后续，候选 `PLAN-163`）：复用 K-05 冻结 ARM64 载荷，在 Spark ARM64 上重放 K-01 并视结果推进会话与 K-04。选板后按板型验证启动、显示、触摸、存储、网络、睡眠与唤醒；虚拟机结果不覆盖实机驱动和功耗。

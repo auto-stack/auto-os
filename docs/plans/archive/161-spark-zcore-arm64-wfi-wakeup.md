@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-161
-status: execution_done
+status: archived
 feature_name: spark-zcore-arm64-wfi-wakeup
 author: [Antigravity]
 plan_revision: 1
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/kernel-ports]
-current_step: 7
+current_step: 9
 total_steps: 9
 ---
 
@@ -21,7 +21,7 @@ total_steps: 9
 
 ## 0. 变更摘要
 
-承接用户 2026-12-31 批准的「轨道 1（现有内核适配深化）」首期任务与 [DEBTS.md#zcore-arm64-153](DEBTS.md#zcore-arm64-153) 关闭条件。当前 Spark ARM64 zCore（[PLAN-153](archive/153-spark-zcore-arm64-native.md)～[PLAN-160](archive/160-spark-zcore-arm64-counter-rq.md)）在 `0007-arm64-idle-poll.patch` 中用 `core::hint::spin_loop()` 暂代 `cortex_a::asm::wfi()`，规避了 QEMU ARM64 KVM 用户态 GICv2（`gic-version=2,kernel-irqchip=off`）下空闲 `WFI` 卡死问题，但导致来宾空闲时持续满载自旋，无法进入后续多应用桌面与低功耗实板路线。本计划以实测取证定位 `WFI` 停住的根因，撤除 `spin_loop()` 轮询权宜实现、恢复真实 `WFI` 执行，同步评估并实现 ARM64 GICv3 驱动（打通 Spark 硬件加速的内核态 KVM GICv3 `gic-version=3,kernel-irqchip=on`），在重复空闲定时唤醒、TCG/KVM 静态对照与 PLAN-160 完整 RQ 窗回归中全部通过，经独立只读终审后正式关闭 `#zcore-arm64-153`。
+承接用户 2026-12-31 批准的「轨道 1（现有内核适配深化）」首期任务与 [DEBTS.md#zcore-arm64-153](../DEBTS.md#zcore-arm64-153) 关闭条件。当前 Spark ARM64 zCore（[PLAN-153](153-spark-zcore-arm64-native.md)～[PLAN-160](160-spark-zcore-arm64-counter-rq.md)）在 `0007-arm64-idle-poll.patch` 中用 `core::hint::spin_loop()` 暂代 `cortex_a::asm::wfi()`，规避了 QEMU ARM64 KVM 用户态 GICv2（`gic-version=2,kernel-irqchip=off`）下空闲 `WFI` 卡死问题，但导致来宾空闲时持续满载自旋，无法进入后续多应用桌面与低功耗实板路线。本计划以实测取证定位 `WFI` 停住的根因，撤除 `spin_loop()` 轮询权宜实现、恢复真实 `WFI` 执行，同步评估并实现 ARM64 GICv3 驱动（打通 Spark 硬件加速的内核态 KVM GICv3 `gic-version=3,kernel-irqchip=on`），在重复空闲定时唤醒、TCG/KVM 静态对照与 PLAN-160 完整 RQ 窗回归中全部通过，经独立只读终审后正式关闭 `#zcore-arm64-153`。
 
 ## 1. 目标
 
@@ -54,7 +54,7 @@ zCore@8de51f4 + 28 份基线补丁（0001～0028，撤除 0007 的 spin_loop 权
 
 ## 4. 需求分析与背景调查
 
-- **上游与路线依据**：[autoos-kernel-ports.md#k-05](../roadmaps/autoos-kernel-ports.md#k-05)、[设计 06 §1.2](../design/06-low-power-devices-and-kernel-roadmap.md#spark-arm64) 与 [DEBTS.md#zcore-arm64-153](DEBTS.md#zcore-arm64-153)。
+- **上游与路线依据**：[autoos-kernel-ports.md#k-05](../../roadmaps/autoos-kernel-ports.md#k-05)、[设计 06 §1.2](../../design/06-low-power-devices-and-kernel-roadmap.md#spark-arm64) 与 [DEBTS.md#zcore-arm64-153](../DEBTS.md#zcore-arm64-153)。
 - **代码基线核查**（`auto-os@1ea0ba8` / `P160/src/adapted`）：
   1. `vendor/preemptive-scheduler/src/arch/aarch64/mod.rs:29-44`：补丁 `0007` 将 `baremetal-test` 下的 `cortex_a::asm::wfi()` 替换为 `core::hint::spin_loop()`，且 `intr_on()`（`msr daifclr, #2`）后未插入 `isb`。
   2. `kernel-hal/src/bare/arch/aarch64/timer.rs:18-25`：`timer_now()` 读虚拟计数器 `CNTVCT_EL0`，而定时触发器使用 EL1 物理定时器 `CNTP_TVAL_EL0` / `CNTP_CTL_EL0`（IRQ 30），而非 EL1 虚拟定时器 `CNTV_TVAL_EL0` / `CNTV_CTL_EL0`（IRQ 27）。
@@ -112,14 +112,16 @@ zCore@8de51f4 + 28 份基线补丁（0001～0028，撤除 0007 的 spin_loop 权
 - [x] T-05 实现离线核验器 `check.py`、≥ 10 项隔离变异反例 `controls.py` 与离线单测 `tests/test_zcore_arm64_wfi.py`（每条 ≤ `10.000 s`）。
 - [x] T-06 干净重放全部补丁，在记录宿主机门控快照后运行正式验收批次（WFI 矩阵 + PLAN-160 全量回归 + 离线复算 + 反例 + 单测）。
 - [x] T-07 编写 `experiments/zcore/arm64/wfi/README.md`、`patches/README.md`、`docs/reports/plan-161.md`，更新设计 06、路线图与 `DEBTS.md#zcore-arm64-153`（预备关闭说明），提交至 `plan-161-dev` 转 `execution_done`。
-- [ ] T-08 派发独立只读复审子代理审计冻结提交并在新目录独立复测 WFI 矩阵、RQ 回归与反例。
-- [ ] T-09 终审 PASS 后合入 `main`、正式关闭 `DEBTS.md#zcore-arm64-153`、归档 `PLAN-161`、清理 `.wt/os-161`、主检出复算并推送 `origin/main`。
+- [x] T-08 派发独立只读复审子代理审计冻结提交并在新目录独立复测 WFI 矩阵、RQ 回归与反例。
+- [x] T-09 终审 PASS 后合入 `main`、正式关闭 `DEBTS.md#zcore-arm64-153`、归档 `PLAN-161`、清理 `.wt/os-161`、主检出复算并推送 `origin/main`。
 
 ## 9. 复审记录
 
 | 日期 | stage | plan_id | plan_revision | outcome | next |
 |---|---|---|---:|---|---|
 | 2026-12-31 | new | PLAN-161 | 1 | pass | work（依据用户 2026-12-31「按照路线先推进轨道 1 的立项和实施」授权，立即创建 `.wt/os-161` 启动 T-01 根因复现与修复） |
+| 2026-12-31 | review | PLAN-161 | 1 | pass | merge（[第一轮独立终审](../../reviews/plan-161.md#review-01)审计 `1c5ca59` 并在 `review161-01` 独立复跑 28 冷启全过：KVM GICv3 WFI 占空比 `1.96%–4.90%`、RQ 18 例 `1.047–4.854 s`、`check.py` `1.621 s`、`controls.py` 12/12 `2.519 s`） |
+| 2026-12-31 | merge | PLAN-161 | 1 | pass | done（已合入 `main`、关闭 [DEBTS.md#zcore-arm64-153](../DEBTS.md#zcore-arm64-153)、归档清理 `.wt/os-161`、主检出复算通过并推送 `origin/main`） |
 
 ## 10. 待澄清事项与计时口径
 

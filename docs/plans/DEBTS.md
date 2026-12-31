@@ -42,12 +42,12 @@
 
 <a id="zcore-arm64-153"></a>
 
-## Spark 上的 zCore ARM64 空闲唤醒（open）
+## Spark 上的 zCore ARM64 空闲唤醒（closed，2026-12-31）
 
-[PLAN-153](archive/153-spark-zcore-arm64-native.md) · [执行报告](../reports/plan-153.md) · [复现与补验](../../experiments/zcore/arm64/README.md#在-spark-恢复本次执行)
+[PLAN-153](archive/153-spark-zcore-arm64-native.md) · [PLAN-161](archive/161-spark-zcore-arm64-wfi-wakeup.md) · [执行报告](../reports/plan-161.md) · [独立终审](../reviews/plan-161.md#review-01) · [复现命令](../../experiments/zcore/arm64/wfi/README.md)
 
-- **WFI 与用户态 GICv2（open）**　K-05 内核适配负责人跟踪。用 `m06/manifest.json` 运行 `--suite diagnose --only cold1`，在首次 20 ms 睡眠时观察 IRQ 30 和调度器。原件 kvm-diag06 超时 PC 0xffff000040260c58，irq01 中断拉高后未继续，irq02 采样寄存器会改变行为。故障归属待定。0007 仅让 ARM64 baremetal-test 空闲时开中断轮询，保留任务的实际阻塞和定时器唤醒，但耗用 CPU。关闭需恢复 WFI，不依赖寄存器采样或外部刺激，在同样 GICv2 路线复跑 TCG 和 KVM 矩阵，并额外核对重复空闲与定时唤醒。低功耗和实体板另验。
-- **KVM 验证缺口（本期已补齐）**　首次 linux01、up01/cold1、native01 在 QMP 前因设备访问被拒。恢复时当前会话已有权限。native02 的 Aunix KVM、适配版独立 zCore TCG、三次连续 KVM 冷启和真实反例均通过，保留历史失败。复跑前检查当前账号权限。
+- **WFI 与用户态 GICv2（closed，2026-12-31）**　历史 [PLAN-153](archive/153-spark-zcore-arm64-native.md) 在 `gic-version=2,kernel-irqchip=off` 下复现 `WFI` 卡死，曾以 `0007-test-idle.patch` 的 `spin_loop()` 暂代。2026-12-31 [PLAN-161](archive/161-spark-zcore-arm64-wfi-wakeup.md) 实证定位根因：在 Spark Linux 6.11 KVM + QEMU 8.2.2 上，无论 `CNTP`（IRQ 30，`diag-wfi01`）还是 `CNTV`（IRQ 27）+ `ISB` + 修正 GICv2 spurious EOI（`diag-wfi02`），甚至独立 Tianocore `QEMU_EFI.fd`（`-boot menu=off,strict=on`，零 zCore 代码），在用户态 GICv2（`!irqchip_in_kernel`）下都会因缺少内核态 VGIC 而在 `kvm_vcpu_halt()` 永久停滞。增量补丁 `0029`–`0030` 新增 ARM64 GICv3 驱动（`GICD`+`GICR`+`ICC_*_EL1`，启动期经 `GICD_PIDR2` 自动探测 GICv2/GICv3）、统一 `CNTV`（IRQ 27）并彻底撤除 `0007` 的 `spin_loop()` 权宜分支恢复真实 `cortex_a::asm::wfi()`（反汇编确证 `d503207f wfi`）。经正式验收 `formal03` 与独立终审 `review161-01`（各 28 次冷启，零外部刺激）验证：Spark 内核态 KVM GICv3（`gic-version=3,kernel-irqchip=on`）3 轮 20×50 ms 空闲定时唤醒全过（`1.831～1.944 s`），宿主机空闲 CPU 占空比从轮询基线 **83.1%** 降至 **1.96%–4.90%**；同份二进制在 GICv3 TCG（`15.39%`/`17.14%`）与自动回退 GICv2 TCG（`25.83%`/`24.79%`）同样全过，并完整通过 PLAN-160 23 冷启 Counter RQ 窗回归（18/18 KVM 例 `1.008～4.854 s` ≤ `10.000 s`，自动监听 `66～102 ms` ≤ `5000 ms`）与 12/12 变异反例。低功耗深睡与实体板驱动继续按后续板级路线单独验证。
+- **KVM 验证缺口（已补齐）**　首次 linux01、up01/cold1、native01 在 QMP 前因设备访问被拒。恢复时当前会话已有权限。native02 的 Aunix KVM、适配版独立 zCore TCG、三次连续 KVM 冷启和真实反例均通过，保留历史失败。复跑前检查当前账号权限。
 - **固定上游 ARM64 故障（实验范围已适配）**　K-05 维护者按[补丁顺序](../../experiments/zcore/arm64/patches/README.md)可复现内核栈、用户 SP、固定映射、故障伪零和 KVM 日志异常。锁定版本的原版仍有这些问题。适配版已核对两种加速器的正例及错盘、退出 7、非法指令等全部反例。后续换基线时逐项撤回并重验，完整信号分派、通用二进制串口与可写根盘不在本期合同内。
 
 <a id="starryos-usability-147"></a>

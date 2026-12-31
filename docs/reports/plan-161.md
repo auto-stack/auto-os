@@ -1,6 +1,6 @@
 # PLAN-161 执行报告：Spark ARM64 zCore WFI 空闲唤醒修复与 GICv3 适配
 
-- **对应计划**：[PLAN-161](../plans/161-spark-zcore-arm64-wfi-wakeup.md)（轨道 1a-1 · 关闭 [DEBTS.md#zcore-arm64-153](../plans/DEBTS.md#zcore-arm64-153)）
+- **对应计划**：[PLAN-161](../plans/archive/161-spark-zcore-arm64-wfi-wakeup.md)（轨道 1a-1 · 关闭 [DEBTS.md#zcore-arm64-153](../plans/DEBTS.md#zcore-arm64-153)） · [独立终审](../reviews/plan-161.md#review-01)
 - **实施分支**：`plan-161-dev`（隔离工作树 `/home/zpm/autostack/.wt/os-161/auto-os`，基线 `5e91335`）
 - **私有产物根**：`P161=/home/zpm/autostack/plan-artifacts/plan-161/auto-os`（`0700`）
 - **执行日期**：2026-12-31
