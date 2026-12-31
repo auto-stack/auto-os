@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-159
-status: drafting
+status: executing
 feature_name: spark-zcore-arm64-counter-window
 author: [Antigravity]
 plan_revision: 1
@@ -170,6 +170,8 @@ total_steps: 9
 | 2026-12-31 | new | PLAN-159 | 1 | pass | work（已获用户授权闭环 K-05 D/E 及 §10 专项计时，立即创建 `.wt/os-159` 并从 T-01 开始） |
 
 2026-12-31 · stage: new · PLAN-159 r1 · 源基线 `auto-os@385c2c9b1b3ac86230ba5708f0e88169699479a7`（已推送 `origin/main`），承接已归档的 PLAN-158（K-05 C）。已核对文档结构、任务与验收编号、相对路径及 §3 固定源提交。尚未执行任何实施或复审。
+
+2026-12-31 · stage: work · PLAN-159 r1 · 基线 `a605df027d38826f190a7aadbe16a9ae80891171`，语义摘要 `b22f69a1507578dd7185cf647f85320c2e215eaefe9598a88c83550d785ca979`。于 `~/autostack/.wt/os-159/auto-os`（分支 `plan-159-dev`）启动实施，私有根 `P=~/autostack/plan-artifacts/plan-159/auto-os` 已登记。当前会话具备 `/dev/kvm` 读写权限，未变更 ACL。
 
 ## 10. 待澄清事项
 
