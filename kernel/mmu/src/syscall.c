@@ -3,6 +3,8 @@
 #include "domain.h"
 #include "gicv3.h"
 #include "virtio_blk.h"
+#include "virtio_gpu.h"
+#include "virtio_input.h"
 #include "uart.h"
 #include "autokernel/ak_hook.h"
 
@@ -201,6 +203,52 @@ void ak_dispatch_syscall(ak_domain_t *dom, ak_trap_frame_t *f, int *need_resched
     case AK_SYS_DISK_WITNESS:
         f->x[0] = (uint64_t)handle_disk_witness(dom, f->x[0], f->x[1], f->x[2]);
         break;
+
+    case AK_SYS_FB_PRESENT: {
+        uint64_t cidx = f->x[0];
+        if (cidx >= AK_MMU_CSPACE_SLOTS) {
+            f->x[0] = (uint64_t)(int64_t)AK_EINVAL;
+            break;
+        }
+        ak_cap_t cap = dom->cspace[cidx];
+        if (!ak_cap_is_valid(cap) || cap.kind != (uint8_t)AK_OBJ_VMO ||
+            !ak_cap_has_rights(cap, AK_RIGHT_WRITE | AK_RIGHT_CONTROL)) {
+            f->x[0] = (uint64_t)(int64_t)AK_EPERM;
+            break;
+        }
+        ak_status_t rc = virtio_gpu_present_scene((uint32_t)f->x[1], (uint32_t)f->x[2]);
+        if (rc == AK_OK) {
+            uart_puts("[GPU-FRAME] seq=");
+            uart_put_u64(g_gpu_flushes);
+            uart_puts(" ready\n");
+        }
+        f->x[0] = (uint64_t)(int64_t)rc;
+        break;
+    }
+
+    case AK_SYS_INPUT_POLL: {
+        uint64_t cidx = f->x[0];
+        if (cidx >= AK_MMU_CSPACE_SLOTS) {
+            f->x[0] = (uint64_t)(int64_t)AK_EINVAL;
+            break;
+        }
+        ak_cap_t cap = dom->cspace[cidx];
+        if (!ak_cap_is_valid(cap) || cap.kind != (uint8_t)AK_OBJ_IRQ ||
+            !ak_cap_has_rights(cap, AK_RIGHT_READ)) {
+            f->x[0] = (uint64_t)(int64_t)AK_EPERM;
+            break;
+        }
+        ak_input_event_t ev;
+        if (virtio_input_poll(&ev)) {
+            f->x[0] = (uint64_t)AK_OK;
+            f->x[1] = (uint64_t)ev.type;
+            f->x[2] = (uint64_t)ev.code;
+            f->x[3] = (uint64_t)ev.value;
+        } else {
+            f->x[0] = (uint64_t)(int64_t)AK_EAGAIN;
+        }
+        break;
+    }
 
     default:
         f->x[0] = (uint64_t)(int64_t)AK_EINVAL;

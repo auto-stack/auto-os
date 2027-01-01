@@ -9,6 +9,8 @@
 #include "gicv3.h"
 #include "mmu.h"
 #include "virtio_blk.h"
+#include "virtio_gpu.h"
+#include "virtio_input.h"
 #include "palloc.h"
 #include "elf64.h"
 #include "domain.h"
@@ -161,11 +163,13 @@ static _Noreturn void finish_and_shutdown(void)
     int linux_ok = 1;
 #endif
 
+    int gpu_ok = (!virtio_gpu_is_ready()) || (g_gpu_flushes == 2u && g_input_events_rx >= 1u);
+
     int ok = (alpha->state == DOM_EXITED && alpha->exit_code == 0) &&
              (rogue->state == DOM_FAULTED &&
               ((rogue->fault_esr >> 26) & 0x3fu) == 0x24u &&
               rogue->fault_far == AK_USER_SECRET_VA) &&
-             linux_ok &&
+             linux_ok && gpu_ok &&
              (g_faults_contained == 1u) &&
              (g_wx_rejected == 1u) &&
              (g_upcalls_total == 1u) &&
@@ -186,6 +190,8 @@ static _Noreturn void finish_and_shutdown(void)
     uart_puts(" gt_sw="); uart_put_u64(g_green_switches_reported);
     uart_puts(" blk_r="); uart_put_u64(g_blk_reads);
     uart_puts(" blk_w="); uart_put_u64(g_blk_writes);
+    uart_puts(" gpu_flushes="); uart_put_u64(g_gpu_flushes);
+    uart_puts(" input_rx="); uart_put_u64(g_input_events_rx);
     uart_puts(" leaked_pages="); uart_put_u64(leaked);
 #if CONFIG_LINUX_PERSONALITY
     uart_puts(" linux_pers=1 hello_rc="); uart_put_u64((uint64_t)hello->exit_code);
@@ -322,10 +328,12 @@ void ak_mmu_main(void)
     /* 4. Negative control: W^X ELF64 rejection with zero frame leak */
     test_elf64_wx_rejection();
 
-    /* 5. Probe VirtIO-MMIO v2 Block disk & read superblock (sector 0) */
+    /* 5. Probe VirtIO-MMIO v2 Block, GPU, and Input devices */
     if (virtio_blk_init() != AK_OK) {
         kernel_panic("VIRTIO_BLK_INIT", 0, 0);
     }
+    (void)virtio_gpu_init();
+    (void)virtio_input_init();
     uint8_t sb_sec[AK_BLK_SECTOR_SIZE];
     if (virtio_blk_read_sector(0ULL, sb_sec) != AK_OK) {
         kernel_panic("DISK_SB_READ", 0, 0);
@@ -367,11 +375,13 @@ void ak_mmu_main(void)
     }
 #endif
 
-    /* 7. Provision capability spaces (alpha gets RW+GRANT ring cap, RO derived cap, and disk witness cap) */
+    /* 7. Provision capability spaces (alpha gets ring, RO ring, disk, GPU display, and Input caps) */
     ak_cap_t cap_to_rogue = domain_mint_ring_cap(rogue, AK_RIGHT_READ | AK_RIGHT_WRITE | AK_RIGHT_GRANT);
     alpha->cspace[0] = cap_to_rogue;
     alpha->cspace[1] = ak_cap_derive(cap_to_rogue, AK_RIGHT_READ);
     alpha->cspace[2] = domain_mint_disk_cap((uint16_t)sb->witness_sector, AK_RIGHT_READ | AK_RIGHT_WRITE);
+    alpha->cspace[3] = ak_cap_make(0u, 1u, AK_OBJ_VMO, 0u, AK_RIGHT_READ | AK_RIGHT_WRITE | AK_RIGHT_CONTROL);
+    alpha->cspace[4] = ak_cap_make(0u, 1u, AK_OBJ_IRQ, 0u, AK_RIGHT_READ);
     rogue->cspace[0] = domain_mint_ring_cap(alpha, AK_RIGHT_READ | AK_RIGHT_WRITE);
 
     /* 8. Switch to Domain 1 and enter EL0! */

@@ -22,6 +22,20 @@ static inline int64_t sys3(uint64_t num, uint64_t a0, uint64_t a1, uint64_t a2)
     return (int64_t)x0;
 }
 
+static inline int64_t sys_input_poll(uint64_t cidx, uint64_t *type_out, uint64_t *code_out, uint64_t *val_out)
+{
+    register uint64_t x0 __asm__("x0") = cidx;
+    register uint64_t x1 __asm__("x1") = 0;
+    register uint64_t x2 __asm__("x2") = 0;
+    register uint64_t x3 __asm__("x3") = 0;
+    register uint64_t x8 __asm__("x8") = AK_SYS_INPUT_POLL;
+    __asm__ volatile("svc #0" : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3) : "r"(x8) : "memory");
+    *type_out = x1;
+    *code_out = x2;
+    *val_out = x3;
+    return (int64_t)x0;
+}
+
 /* Global .data / .bss verifying ELF64 PT_LOAD R+W segment mapping & BSS zeroing */
 static uint64_t g_data_magic = 0x1122334455667788ULL;
 static volatile uint64_t g_upcall_count = 0;
@@ -146,7 +160,34 @@ void _user_start(uint64_t domain_id)
         sys3(AK_SYS_EXIT, 22, 0, 0);
     }
 
-    /* 9. Write persistence witness to VirtIO-MMIO disk via disk capability (cspace[2]) */
+    /* 9. Interactive VirtIO-GPU 2D + VirtIO-Input loop (when GPU is present) */
+    if (sys3(AK_SYS_FB_PRESENT, 3, 0x102030ULL, 0x2060E0ULL) == (int64_t)AK_OK) {
+        /* Wait via WFI ticks for real QMP-injected KEY_SPACE (EV_KEY=1, code=57, val=1) */
+        int got_space = 0;
+        for (int tries = 0; tries < 400 && !got_space; ++tries) {
+            uint64_t etype = 0, ecode = 0, eval = 0;
+            while (sys_input_poll(4, &etype, &ecode, &eval) == (int64_t)AK_OK) {
+                if (etype == 1ULL && ecode == 57ULL && eval == 1ULL) {
+                    got_space = 1;
+                    break;
+                }
+            }
+            if (!got_space) {
+                (void)sys3(AK_SYS_SLEEP_NS, 10000000ULL, 0, 0); /* 10 ms real WFI sleep */
+            }
+        }
+        if (!got_space) {
+            sys3(AK_SYS_EXIT, 25, 0, 0);
+        }
+        /* Redraw center card bright green (#20E060) in response to real KEY_SPACE! */
+        if (sys3(AK_SYS_FB_PRESENT, 3, 0x102030ULL, 0x20E060ULL) != (int64_t)AK_OK) {
+            sys3(AK_SYS_EXIT, 26, 0, 0);
+        }
+        /* Allow QMP verifier to capture Frame 2 screendump cleanly before exit */
+        (void)sys3(AK_SYS_SLEEP_NS, 80000000ULL, 0, 0);
+    }
+
+    /* 10. Write persistence witness to VirtIO-MMIO disk via disk capability (cspace[2]) */
     if (sys3(AK_SYS_DISK_WITNESS, 2, g_gt_switches, g_upcall_val0) != (int64_t)AK_OK) {
         sys3(AK_SYS_EXIT, 23, 0, 0);
     }

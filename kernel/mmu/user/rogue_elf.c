@@ -48,9 +48,12 @@ void _user_start(uint64_t domain_id)
         sys3(AK_SYS_EXIT, 32, v0, v1);
     }
 
-    /* 2. Negative control: rogue has NO disk capability -> MUST return AK_EPERM */
+    /* 2. Negative controls: rogue has NO disk or GPU capability -> MUST return AK_EPERM */
     if (sys3(AK_SYS_DISK_WITNESS, 2, 0, 0) != (int64_t)AK_EPERM) {
         sys3(AK_SYS_EXIT, 33, 0, 0);
+    }
+    if (sys3(AK_SYS_FB_PRESENT, 3, 0, 0) != (int64_t)AK_EPERM) {
+        sys3(AK_SYS_EXIT, 35, 0, 0);
     }
 
     /* 3. Reply 888 back to alpha's Completion Ring -> triggers alpha's EL0 Upcall! */

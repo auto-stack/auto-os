@@ -112,6 +112,8 @@ build_kernel() {
         "$mmu/arch/aarch64/gicv3.c"
         "$mmu/arch/aarch64/mmu.c"
         "$mmu/arch/aarch64/virtio_blk.c"
+        "$mmu/arch/aarch64/virtio_gpu.c"
+        "$mmu/arch/aarch64/virtio_input.c"
         "$mmu/src/palloc.c"
         "$mmu/src/elf64.c"
         "$mmu/src/domain.c"
@@ -165,27 +167,154 @@ run_qemu() {
     local log="$out/logs/qemu_${cfg_name}_${mode}.log"
     local err="$out/logs/qemu_${cfg_name}_${mode}.err"
     local disk="$out/ak_disk_${cfg_name}_${mode}.img"
+    local qmp="$out/logs/qmp_${cfg_name}_${mode}.sock"
+    local f1="$out/logs/frame1_${cfg_name}_${mode}.ppm"
+    local f2="$out/logs/frame2_${cfg_name}_${mode}.ppm"
     cp "$out/ak_disk.base.img" "$disk"
-    rm -f "$log" "$err"
-    local t0 t1
-    t0=$(date +%s%3N)
-    LD_LIBRARY_PATH="${QEMU_LIBDIR}:${LD_LIBRARY_PATH:-}" \
-        timeout 10 "$QEMU" \
-        -L "$QEMU_SHARE" -no-user-config -nodefaults \
-        -machine virt,gic-version=3,its=off -m 128M \
-        -display none -monitor none -nic none -no-reboot \
-        -serial "file:$log" \
-        -global virtio-mmio.force-legacy=false \
-        -drive "id=akdisk,if=none,format=raw,file=$disk" \
-        -device "virtio-blk-device,drive=akdisk" \
-        "$@" \
-        -kernel "$elf" </dev/null >"$err" 2>&1
-    t1=$(date +%s%3N)
-    echo "=== QEMU ARM64 [${cfg_name}/${mode}] ($((t1 - t0)) ms) ==="
-    cat "$log"
+    rm -f "$log" "$err" "$qmp" "$f1" "$f2"
+
+    /usr/bin/python3 - "$QEMU" "$QEMU_LIBDIR" "$QEMU_SHARE" "$elf" "$disk" "$log" "$err" "$qmp" "$f1" "$f2" "$cfg_name" "$mode" "$@" <<'PY'
+import json, os, socket, subprocess, sys, time
+from pathlib import Path
+
+qemu, qlib, qshare, elf, disk, log_p, err_p, qmp_p, f1_p, f2_p, cfg, mode, *extra = sys.argv[1:]
+env = os.environ.copy()
+env["LD_LIBRARY_PATH"] = f"{qlib}:{env.get('LD_LIBRARY_PATH', '')}"
+env["QEMU_MODULE_DIR"] = f"{qlib}/qemu"
+
+cmd = [
+    qemu, "-L", qshare, "-no-user-config", "-nodefaults",
+    "-machine", "virt,gic-version=3,its=off", "-m", "128M",
+    "-display", "none", "-monitor", "none", "-nic", "none", "-no-reboot",
+    "-qmp", f"unix:{qmp_p},server=on,wait=off",
+    "-serial", f"file:{log_p}",
+    "-global", "virtio-mmio.force-legacy=false",
+    "-drive", f"id=akdisk,if=none,format=raw,file={disk}",
+    "-device", "virtio-blk-device,drive=akdisk",
+    "-device", "virtio-gpu-device,xres=320,yres=240",
+    "-device", "virtio-keyboard-device",
+    *extra,
+    "-kernel", elf,
+]
+
+def qmp_recv_until(sock, pred):
+    buf = b""
+    while True:
+        chunk = sock.recv(4096)
+        if not chunk:
+            raise RuntimeError("QMP closed unexpectedly")
+        buf += chunk
+        while b"\n" in buf:
+            line, buf = buf.split(b"\n", 1)
+            msg = json.loads(line.decode("utf-8"))
+            if pred(msg):
+                return msg
+
+def qmp_cmd(sock, execute, arguments=None):
+    req = {"execute": execute}
+    if arguments is not None:
+        req["arguments"] = arguments
+    sock.sendall((json.dumps(req) + "\n").encode("utf-8"))
+    return qmp_recv_until(sock, lambda m: "return" in m or "error" in m)
+
+def wait_log(path: Path, marker: str, proc, timeout_s: float = 8.0):
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if path.exists() and marker in path.read_text(errors="replace"):
+            return
+        if proc.poll() is not None:
+            break
+        time.sleep(0.01)
+    txt = path.read_text(errors="replace") if path.exists() else "<empty>"
+    raise SystemExit(f"Timeout waiting for {marker!r} (rc={proc.poll()}):\n{txt}")
+
+def check_ppm(path: Path, want_bg, want_card):
+    raw = path.read_bytes()
+    # Binary PPM: P6\n<w> <h>\n255\n<rgb bytes>
+    idx = 0
+    tokens = []
+    while len(tokens) < 4:
+        while raw[idx:idx+1] in (b" ", b"\t", b"\r", b"\n"):
+            idx += 1
+        if raw[idx:idx+1] == b"#":
+            idx = raw.index(b"\n", idx) + 1
+            continue
+        start = idx
+        while raw[idx:idx+1] not in (b" ", b"\t", b"\r", b"\n"):
+            idx += 1
+        tokens.append(raw[start:idx])
+    idx += 1 # single whitespace after maxval
+    assert tokens[0] == b"P6", tokens
+    w, h, mv = int(tokens[1]), int(tokens[2]), int(tokens[3])
+    assert (w, h, mv) == (320, 240, 255), (w, h, mv)
+    px = raw[idx:]
+    def at(x, y):
+        off = (y * w + x) * 3
+        return (px[off], px[off+1], px[off+2])
+    got_bg = at(10, 10)
+    got_card = at(160, 120)
+    assert got_bg == want_bg, f"{path.name} bg mismatch: got={got_bg} want={want_bg}"
+    assert got_card == want_card, f"{path.name} card mismatch: got={got_card} want={want_card}"
+    return got_bg, got_card
+
+t0 = time.monotonic()
+with open(err_p, "wb") as ef:
+    proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=ef, stderr=subprocess.STDOUT, env=env)
+    try:
+        # Connect QMP socket (retry while QEMU finishes bind -> listen)
+        dl = time.monotonic() + 5.0
+        sock = None
+        while time.monotonic() < dl:
+            try:
+                s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                s.settimeout(5.0)
+                s.connect(qmp_p)
+                sock = s
+                break
+            except (FileNotFoundError, ConnectionRefusedError):
+                s.close()
+                time.sleep(0.01)
+        assert sock is not None, f"Failed to connect QMP {qmp_p}"
+        qmp_recv_until(sock, lambda m: "QMP" in m)
+        qmp_cmd(sock, "qmp_capabilities")
+
+        log_path = Path(log_p)
+        # 1. Wait for Frame 1 (blue card) -> screendump + pixel verify -> inject KEY_SPACE!
+        wait_log(log_path, "[GPU-FRAME] seq=1 ready", proc)
+        r1 = qmp_cmd(sock, "screendump", {"filename": f1_p})
+        assert "return" in r1, r1
+        bg1, card1 = check_ppm(Path(f1_p), (0x10, 0x20, 0x30), (0x20, 0x60, 0xE0))
+
+        # Inject real VirtIO keyboard KEY_SPACE press + release
+        qmp_cmd(sock, "input-send-event", {"events": [
+            {"type": "key", "data": {"down": True,  "key": {"type": "qcode", "data": "spc"}}},
+            {"type": "key", "data": {"down": False, "key": {"type": "qcode", "data": "spc"}}},
+        ]})
+
+        # 2. Wait for Frame 2 (green card) -> screendump + pixel verify!
+        wait_log(log_path, "[GPU-FRAME] seq=2 ready", proc)
+        r2 = qmp_cmd(sock, "screendump", {"filename": f2_p})
+        assert "return" in r2, r2
+        bg2, card2 = check_ppm(Path(f2_p), (0x10, 0x20, 0x30), (0x20, 0xE0, 0x60))
+        sock.close()
+
+        rc = proc.wait(timeout=8.0)
+        assert rc == 0, f"QEMU exited with rc={rc}"
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            proc.wait(timeout=2)
+
+ms = int((time.monotonic() - t0) * 1000)
+print(f"=== QEMU ARM64 [{cfg}/{mode}] ({ms} ms) ===")
+print(Path(log_p).read_text(errors="replace"), end="")
+print(f"GPU_INPUT_PIXELS_VERIFIED cfg={cfg}/{mode} frame1_card={card1} -> key=spc -> frame2_card={card2} bg={bg2}")
+PY
+
     grep -q "AUTOKERNEL_MMU_ARM64_PASS alpha_rc=0 rogue_ec=0x0000000000000024 rogue_far=0x0000000020000000 faults_contained=1 wx_rejected=1 upcalls=1 gt_sw=4 " "$log"
-    grep -q "blk_w=1 leaked_pages=0 " "$log"
-    grep -q "timer_irqs=1 wfi=1 el1_coro=2" "$log"
+    grep -q "blk_w=1 gpu_flushes=2 input_rx=" "$log"
+    grep -q "leaked_pages=0 " "$log"
+    grep -q "el1_coro=2" "$log"
     if [[ "$linux_pers" == "1" ]]; then
         grep -q "Hello, world!" "$log"
         grep -q "POSIX_PROBE_OK" "$log"

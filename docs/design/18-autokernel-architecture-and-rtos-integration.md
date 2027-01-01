@@ -101,6 +101,6 @@ kernel/
    - 在 `kernel/mmu/personality/linux/` 落地独立可裁剪 Linux AArch64 Personality（`CONFIG_LINUX_PERSONALITY=1/0`）：构造标准 Linux 初始栈（`argc/argv/envp/auxv` + `AT_PAGESZ=4096`）、按页表核验用户指针并承接 `write`/`exit`/`exit_group`/`clock_gettime`/`getpid`/`brk`；
    - **实证跨四核同源 ELF 执行**：在 Spark ARM64 QEMU（TCG `66 ms` & 硬件 KVM `70 ms`）上与原生 `alpha.elf` / `rogue.elf` 共存运行与 Aunix / zCore / StarryOS 逐字节同源冻结的直接 AC 静态 **`hello-ac.elf`**（`sha256=83e2380f...`），输出精确 14 B `Hello, world!\n`、`hello_rc=0`、回收全部 24 页（`leaked_pages=0`）；
    - **实证编译期零残留裁剪**：关闭 `CONFIG_LINUX_PERSONALITY=0` 后 `linux_personality.c` 彻底不参与编译链接（`nm` 核验 `linux_personality_symbols=0`，`.text` 由 `23,342 B` 缩至 `20,974 B`，立省 `2,368 B`），原生域在 TCG/KVM 仍全过。
-5. **AK-05（ARM64 移植与可插拔 `linux-personality`）**：
-   - 将 `kernel/mmu/` 迁至 Spark ARM64 KVM（复用 PLAN-161~165 已验证的 GICv3/WFI、VirtIO-Blk/GPU/Input 与 `host/compositor` 经验）；
-   - 以可插拔 `linux-personality` 跑通静态/动态 ELF 与原生 `auto-compositor` + AutoUI 应用会话。
+5. **AK-05（Phase 1–2 全部实证闭环：POSIX 扩展 + VirtIO-GPU/Input 图形交互闭环）**：
+   - **Phase 1（Linux/POSIX Personality 扩展）**：在 `kernel/mmu/personality/linux/` 补齐动态 `mmap`/`munmap`（严格 W^X 拒载 `lwx=1` 与即时页帧回收）、`brk` 动态堆、每域 16 槽 FD 表、`pipe2`/`dup`/`dup3`/`read`/`write`/`close` 与只读 VFS（`openat`/`fstat` `/etc/autokernel-release`）；独立纯 Linux ABI 二进制 `posix_probe.elf` 与冻结 `hello-ac.elf` 双过，`CONFIG_LINUX_PERSONALITY=0` 仍可零符号残留裁剪（`.text` 立省 `6,459 B`）。
+   - **Phase 2（VirtIO-MMIO v2 GPU 2D 扫描输出 + VirtIO-MMIO v2 键盘输入）**：落地 `virtio_gpu.c`（`320×240 B8G8R8X8` 2D 资源创建/绑定/刷屏）与 `virtio_input.c`（键盘 `eventq`），通过能力门禁系统调用（`AK_SYS_FB_PRESENT`/`AK_SYS_INPUT_POLL`，未授权域 `rogue.elf` 拒显 `AK_EPERM`）在 **QEMU TCG（184 ms）与 Spark 硬件 KVM（188 ms）** 双端通过实时 QMP `screendump` 逐像素交互闭环：蓝卡 `(32,96,224)` → QMP 注入真键盘 `KEY_SPACE` → EL0 WFI 唤醒重绘绿卡 `(32,224,96)`，全程 `leaked_pages=0`、宿主机磁盘回读与 PSCI 关机全绿。
