@@ -12,9 +12,11 @@
 #include "virtio_blk.h"
 #include "virtio_gpu.h"
 #include "virtio_input.h"
+#include "virtio_net.h"
 #include "palloc.h"
 #include "elf64.h"
 #include "akfs.h"
+#include "net_stack.h"
 #include "domain.h"
 #include "syscall.h"
 #include "linux_personality.h"
@@ -167,24 +169,29 @@ static _Noreturn void finish_and_shutdown(void)
     ak_domain_t *pie   = &g_domains[5];
     ak_domain_t *dyn   = &g_domains[6];
     ak_domain_t *proc  = &g_domains[7];
+    ak_domain_t *netp  = &g_domains[8];
     int linux_ok = (hello->state == DOM_EXITED && hello->exit_code == 0 &&
                     posix->state == DOM_EXITED && posix->exit_code == 0 &&
                     pie->state == DOM_EXITED && pie->exit_code == 0 &&
                     dyn->state == DOM_EXITED && dyn->exit_code == 0 &&
                     proc->state == DOM_EXITED && proc->exit_code == 0 &&
-                    g_linux_stdout_bytes == 103u &&
+                    netp->state == DOM_EXITED && netp->exit_code == 0 &&
+                    g_linux_stdout_bytes == 121u &&
                     str_contains(g_linux_stdout_buf, "Hello, world!\n") &&
                     str_contains(g_linux_stdout_buf, "POSIX_PROBE_OK\n") &&
                     str_contains(g_linux_stdout_buf, "PIE_THREAD_FUTEX_OK\n") &&
                     str_contains(g_linux_stdout_buf, "DYN_INTERP_AUXV_OK\n") &&
                     str_contains(g_linux_stdout_buf, "EXECVE_CHILD_OK\n") &&
                     str_contains(g_linux_stdout_buf, "PROC_FS_COW_SIG_OK\n") &&
+                    str_contains(g_linux_stdout_buf, "VIRTIO_NET_UDP_OK\n") &&
                     g_linux_mmap_pages == 3u && g_linux_munmap_pages == 3u &&
                     g_linux_wx_denied == 1u && g_linux_pipes_created == 1u &&
                     g_linux_pie_relocs >= 4u && g_linux_interp_loads == 1u &&
                     g_linux_clones == 1u && g_linux_forks == 1u &&
                     g_linux_execs == 1u && g_linux_signals >= 1u &&
                     g_cow_faults_resolved >= 1u && g_akfs_writes >= 1u &&
+                    g_net_tx_frames >= 1u && g_net_rx_frames >= 1u &&
+                    g_net_loopback_pkts >= 1u &&
                     g_smp_tlb_shootdowns >= 1u && dyn->last_cpu == 1u);
 #else
     int linux_ok = 1;
@@ -236,6 +243,10 @@ static _Noreturn void finish_and_shutdown(void)
     uart_puts(" pie_rc="); uart_put_u64((uint64_t)pie->exit_code);
     uart_puts(" dyn_rc="); uart_put_u64((uint64_t)dyn->exit_code);
     uart_puts(" proc_rc="); uart_put_u64((uint64_t)proc->exit_code);
+    uart_puts(" net_rc="); uart_put_u64((uint64_t)netp->exit_code);
+    uart_puts(" net_tx="); uart_put_u64(g_net_tx_frames);
+    uart_puts(" net_rx="); uart_put_u64(g_net_rx_frames);
+    uart_puts(" net_lo="); uart_put_u64(g_net_loopback_pkts);
     uart_puts(" interp="); uart_put_u64(g_linux_interp_loads);
     uart_puts(" relocs="); uart_put_u64(g_linux_pie_relocs);
     uart_puts(" clones="); uart_put_u64(g_linux_clones);
@@ -452,6 +463,8 @@ void ak_mmu_main(void)
     }
     (void)virtio_gpu_init();
     (void)virtio_input_init();
+    (void)virtio_net_init();
+    net_stack_init();
     uint8_t sb_sec[AK_BLK_SECTOR_SIZE];
     if (virtio_blk_read_sector(0ULL, sb_sec) != AK_OK) {
         kernel_panic("DISK_SB_READ", 0, 0);
@@ -526,6 +539,15 @@ void ak_mmu_main(void)
         kernel_panic("SPAWN_PROC_FS_FAIL", proc_len, 0);
     }
     proc->cpu_affinity = 0u; /* Cloned CoW fork child runs on CPU 1 in parallel! */
+    size_t netp_len = 0u;
+    if (akfs_read_whole_file("/bin/net_probe", g_elf_buf, sizeof(g_elf_buf), &netp_len) != 0) {
+        kernel_panic("READ_NET_PROBE_ELF", 0, 0);
+    }
+    ak_domain_t *netp = linux_personality_spawn_elf(8u, "net-probe", g_elf_buf, netp_len);
+    if (!netp) {
+        kernel_panic("SPAWN_NET_PROBE_FAIL", netp_len, 0);
+    }
+    netp->cpu_affinity = 1u; /* Exercise real VirtIO-Net Ethernet TX/RX on CPU 1! */
 #endif
 
     /* 7. Provision capability spaces (alpha gets ring, RO ring, disk, GPU display, and Input caps) */
@@ -538,7 +560,7 @@ void ak_mmu_main(void)
     rogue->cspace[0] = domain_mint_ring_cap(alpha, AK_RIGHT_READ | AK_RIGHT_WRITE);
 
     /* 8. Release Secondary Core CPU 1 into parallel EL0 scheduler and enter EL0 on CPU 0! */
-    uart_puts("[MMU-BOOT] AK-08 active (2-core SMP EL0 + AKFS + CoW fork/execve/wait4/sig + PT_INTERP + VirtIO) -> EL0!\n");
+    uart_puts("[MMU-BOOT] AK-09 active (2-core SMP EL0 + AKFS + CoW fork/exec/sig + VirtIO-Blk/GPU/Input/Net) -> EL0!\n");
     smp_release_secondary_scheduler();
     ak_trap_frame_t *first_tf = schedule_next_or_wait(0u);
     ak_enter_frame(first_tf);

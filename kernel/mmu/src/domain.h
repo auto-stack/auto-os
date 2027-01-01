@@ -15,7 +15,7 @@
 #define AK_MMU_MAX_ASPACES   16u
 #define AK_MMU_CSPACE_SLOTS  8u
 #define AK_MMU_RING_CAP      16u
-#define AK_MMU_KSTACK_SIZE   4096u
+#define AK_MMU_KSTACK_SIZE   8192u
 #define AK_CPU_ANY           0xffffffffu
 
 /* Exact 288-byte trap frame matching arch/aarch64/boot.S SAVE_TRAP_FRAME. */

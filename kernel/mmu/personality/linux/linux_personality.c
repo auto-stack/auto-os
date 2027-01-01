@@ -8,6 +8,7 @@
 
 #include "elf64.h"
 #include "akfs.h"
+#include "net_stack.h"
 #include "palloc.h"
 #include "gicv3.h"
 #include "uart.h"
@@ -25,6 +26,7 @@
 #define LINUX_SYS_LSEEK           62ULL
 #define LINUX_SYS_READ            63ULL
 #define LINUX_SYS_WRITE           64ULL
+#define LINUX_SYS_PPOLL           73ULL
 #define LINUX_SYS_NEWFSTATAT      79ULL
 #define LINUX_SYS_FSTAT           80ULL
 #define LINUX_SYS_EXIT            93ULL
@@ -32,6 +34,7 @@
 #define LINUX_SYS_SET_TID_ADDRESS 96ULL
 #define LINUX_SYS_FUTEX           98ULL
 #define LINUX_SYS_CLOCK_GETTIME   113ULL
+#define LINUX_SYS_SCHED_YIELD     124ULL
 #define LINUX_SYS_KILL            129ULL
 #define LINUX_SYS_RT_SIGACTION    134ULL
 #define LINUX_SYS_RT_SIGPROCMASK  135ULL
@@ -39,6 +42,11 @@
 #define LINUX_SYS_GETPID          172ULL
 #define LINUX_SYS_GETPPID         173ULL
 #define LINUX_SYS_GETTID          178ULL
+#define LINUX_SYS_SOCKET          198ULL
+#define LINUX_SYS_BIND            200ULL
+#define LINUX_SYS_GETSOCKNAME     204ULL
+#define LINUX_SYS_SENDTO          206ULL
+#define LINUX_SYS_RECVFROM        207ULL
 #define LINUX_SYS_BRK             214ULL
 #define LINUX_SYS_MUNMAP          215ULL
 #define LINUX_SYS_CLONE           220ULL
@@ -107,7 +115,8 @@ typedef enum {
     FD_PIPE_W    = 3,
     FD_VFS_RO    = 4,
     FD_AKFS_FILE = 5,
-    FD_AKFS_DIR  = 6
+    FD_AKFS_DIR  = 6,
+    FD_SOCKET    = 7
 } linux_fd_kind_t;
 
 typedef struct {
@@ -262,6 +271,8 @@ static void close_fd_slot(linux_proc_t *lp, uint32_t fd)
             if (slot->kind == FD_PIPE_W && p->writers > 0u) p->writers -= 1u;
             if (p->readers == 0u && p->writers == 0u) p->used = 0u;
         }
+    } else if (slot->kind == FD_SOCKET) {
+        net_udp_close((int)slot->obj_idx);
     }
     slot->kind = FD_NONE;
     slot->obj_idx = 0u;
@@ -1330,6 +1341,148 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
         ak_spin_unlock(&g_sched_lock);
         smp_wake_peer(cpu ^ 1u);
         *need_resched = 1;
+        break;
+    }
+
+    case LINUX_SYS_SCHED_YIELD:
+        ak_spin_lock(&g_sched_lock);
+        if (dom->state == DOM_RUNNING) dom->state = DOM_READY;
+        ak_spin_unlock(&g_sched_lock);
+        f->x[0] = 0ULL;
+        *need_resched = 1;
+        break;
+
+    case LINUX_SYS_PPOLL: {
+        uint64_t fds_va = f->x[0], nfds = f->x[1];
+        if (nfds > 16ULL) nfds = 16ULL;
+        uint64_t ready = 0ULL;
+        for (uint64_t i = 0; i < nfds; ++i) {
+            struct { int32_t fd; int16_t events; int16_t revents; } pfd;
+            if (copy_from_user(dom, &pfd, fds_va + i * 8ULL, 8u) != 0) {
+                f->x[0] = (uint64_t)LINUX_EFAULT;
+                ready = ~0ULL;
+                break;
+            }
+            pfd.revents = 0;
+            if (pfd.fd >= 0 && (uint32_t)pfd.fd < LINUX_MAX_FDS) {
+                linux_fd_t *s = &lp->fds[pfd.fd];
+                if (s->kind == FD_SOCKET && (pfd.events & 1)) {
+                    if (net_udp_readable((int)s->obj_idx)) pfd.revents |= 1;
+                } else if (s->kind == FD_PIPE_R && (pfd.events & 1)) {
+                    if (g_pipes[s->obj_idx].tail != g_pipes[s->obj_idx].head) pfd.revents |= 1;
+                }
+            }
+            if (pfd.revents != 0) ready += 1ULL;
+            (void)copy_to_user(dom, fds_va + i * 8ULL, &pfd, 8u);
+        }
+        if (ready != ~0ULL) f->x[0] = ready;
+        break;
+    }
+
+    case LINUX_SYS_SOCKET: {
+        uint64_t domain = f->x[0], type = f->x[1] & 0xffULL;
+        if (domain != 2ULL || type != 2ULL) { /* AF_INET + SOCK_DGRAM */
+            f->x[0] = (uint64_t)LINUX_EINVAL;
+            break;
+        }
+        int sidx = net_udp_open();
+        if (sidx < 0) { f->x[0] = (uint64_t)LINUX_EMFILE; break; }
+        int fd = alloc_fd(lp, 3u);
+        if (fd < 0) { net_udp_close(sidx); f->x[0] = (uint64_t)LINUX_EMFILE; break; }
+        lp->fds[fd].kind = FD_SOCKET;
+        lp->fds[fd].obj_idx = (uint32_t)sidx;
+        lp->fds[fd].offset = 0u;
+        f->x[0] = (uint64_t)fd;
+        break;
+    }
+
+    case LINUX_SYS_BIND: {
+        uint64_t fd = f->x[0], addr_va = f->x[1], addrlen = f->x[2];
+        if (fd >= LINUX_MAX_FDS || lp->fds[fd].kind != FD_SOCKET || addrlen < 8ULL) {
+            f->x[0] = (uint64_t)LINUX_EBADF;
+            break;
+        }
+        uint8_t sa[16];
+        if (copy_from_user(dom, sa, addr_va, 8u) != 0) { f->x[0] = (uint64_t)LINUX_EFAULT; break; }
+        uint16_t port = (uint16_t)(((uint16_t)sa[2] << 8) | sa[3]);
+        uint32_t ip   = ((uint32_t)sa[4] << 24) | ((uint32_t)sa[5] << 16) | ((uint32_t)sa[6] << 8) | sa[7];
+        f->x[0] = (net_udp_bind((int)lp->fds[fd].obj_idx, ip, port) == AK_OK) ? 0ULL : (uint64_t)LINUX_EINVAL;
+        break;
+    }
+
+    case LINUX_SYS_GETSOCKNAME: {
+        uint64_t fd = f->x[0], addr_va = f->x[1], len_va = f->x[2];
+        if (fd >= LINUX_MAX_FDS || lp->fds[fd].kind != FD_SOCKET) { f->x[0] = (uint64_t)LINUX_EBADF; break; }
+        uint32_t ip = 0u; uint16_t port = 0u;
+        if (net_udp_getsockname((int)lp->fds[fd].obj_idx, &ip, &port) != AK_OK) {
+            f->x[0] = (uint64_t)LINUX_EINVAL;
+            break;
+        }
+        uint8_t sa[16];
+        for (size_t i = 0; i < 16u; ++i) sa[i] = 0u;
+        sa[0] = 2u; sa[1] = 0u; /* AF_INET LE */
+        sa[2] = (uint8_t)(port >> 8); sa[3] = (uint8_t)(port & 0xffu);
+        sa[4] = (uint8_t)(ip >> 24); sa[5] = (uint8_t)((ip >> 16) & 0xffu);
+        sa[6] = (uint8_t)((ip >> 8) & 0xffu); sa[7] = (uint8_t)(ip & 0xffu);
+        uint32_t out_len = 16u;
+        if (copy_to_user(dom, addr_va, sa, 16u) != 0 ||
+            (len_va != 0ULL && copy_to_user(dom, len_va, &out_len, 4u) != 0)) {
+            f->x[0] = (uint64_t)LINUX_EFAULT;
+        } else {
+            f->x[0] = 0ULL;
+        }
+        break;
+    }
+
+    case LINUX_SYS_SENDTO: {
+        uint64_t fd = f->x[0], buf_va = f->x[1], len = f->x[2], addr_va = f->x[4], addrlen = f->x[5];
+        if (fd >= LINUX_MAX_FDS || lp->fds[fd].kind != FD_SOCKET || addrlen < 8ULL) {
+            f->x[0] = (uint64_t)LINUX_EBADF;
+            break;
+        }
+        if (len > AK_NET_DGRAM_MAX) len = AK_NET_DGRAM_MAX;
+        uint8_t sa[16], tmp[AK_NET_DGRAM_MAX];
+        if (copy_from_user(dom, sa, addr_va, 8u) != 0 ||
+            (len > 0u && copy_from_user(dom, tmp, buf_va, (size_t)len) != 0)) {
+            f->x[0] = (uint64_t)LINUX_EFAULT;
+            break;
+        }
+        uint16_t dport = (uint16_t)(((uint16_t)sa[2] << 8) | sa[3]);
+        uint32_t dip   = ((uint32_t)sa[4] << 24) | ((uint32_t)sa[5] << 16) | ((uint32_t)sa[6] << 8) | sa[7];
+        ak_status_t rc = net_udp_sendto((int)lp->fds[fd].obj_idx, dip, dport, tmp, (size_t)len);
+        f->x[0] = (rc == AK_OK) ? len : (uint64_t)LINUX_EAGAIN;
+        break;
+    }
+
+    case LINUX_SYS_RECVFROM: {
+        uint64_t fd = f->x[0], buf_va = f->x[1], len = f->x[2], addr_va = f->x[4], len_va = f->x[5];
+        if (fd >= LINUX_MAX_FDS || lp->fds[fd].kind != FD_SOCKET) {
+            f->x[0] = (uint64_t)LINUX_EBADF;
+            break;
+        }
+        if (len > AK_NET_DGRAM_MAX) len = AK_NET_DGRAM_MAX;
+        uint8_t tmp[AK_NET_DGRAM_MAX];
+        size_t got = 0u;
+        uint32_t sip = 0u; uint16_t sport = 0u;
+        ak_status_t rc = net_udp_recvfrom((int)lp->fds[fd].obj_idx, tmp, (size_t)len, &got, &sip, &sport);
+        if (rc == AK_EAGAIN) { f->x[0] = (uint64_t)LINUX_EAGAIN; break; }
+        if (rc != AK_OK) { f->x[0] = (uint64_t)LINUX_EINVAL; break; }
+        if (got > 0u && copy_to_user(dom, buf_va, tmp, got) != 0) {
+            f->x[0] = (uint64_t)LINUX_EFAULT;
+            break;
+        }
+        if (addr_va != 0ULL) {
+            uint8_t sa[16];
+            for (size_t i = 0; i < 16u; ++i) sa[i] = 0u;
+            sa[0] = 2u; sa[1] = 0u;
+            sa[2] = (uint8_t)(sport >> 8); sa[3] = (uint8_t)(sport & 0xffu);
+            sa[4] = (uint8_t)(sip >> 24); sa[5] = (uint8_t)((sip >> 16) & 0xffu);
+            sa[6] = (uint8_t)((sip >> 8) & 0xffu); sa[7] = (uint8_t)(sip & 0xffu);
+            (void)copy_to_user(dom, addr_va, sa, 16u);
+            uint32_t slen = 16u;
+            if (len_va != 0ULL) (void)copy_to_user(dom, len_va, &slen, 4u);
+        }
+        f->x[0] = (uint64_t)got;
         break;
     }
 

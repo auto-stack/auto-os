@@ -59,6 +59,7 @@ base_cflags=(
 "$CC" "${base_cflags[@]}" -fPIE -c "$mmu/user/dyn_app.c" -o "$out/user/dyn_app.o"
 "$CC" "${base_cflags[@]}" -c "$mmu/user/exec_target.c" -o "$out/user/exec_target.o"
 "$CC" "${base_cflags[@]}" -c "$mmu/user/proc_fs_probe.c" -o "$out/user/proc_fs_probe.o"
+"$CC" "${base_cflags[@]}" -c "$mmu/user/net_probe.c" -o "$out/user/net_probe.o"
 
 "$CC" -nostdlib -static -no-pie -s -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-T,"$mmu/user/user.ld" \
     "$out/user/alpha_elf.o" "$out/user/gt_switch.o" -o "$out/user/alpha.elf"
@@ -76,6 +77,8 @@ base_cflags=(
     "$out/user/exec_target.o" -o "$out/user/exec_target.elf"
 "$CC" -nostdlib -static -no-pie -s -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-T,"$mmu/user/user.ld" \
     "$out/user/proc_fs_probe.o" -o "$out/user/proc_fs_probe.elf"
+"$CC" -nostdlib -static -no-pie -s -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-T,"$mmu/user/user.ld" \
+    "$out/user/net_probe.o" -o "$out/user/net_probe.elf"
 
 # Audit ET_DYN PIE + PT_INTERP ELF headers & relocations
 "$READELF" -Wh "$out/user/pie_thread_probe.elf" >"$out/user/pie_readelf_h.txt"
@@ -90,7 +93,7 @@ pie_reloc_cnt=$(grep -c 'R_AARCH64_RELATIVE' "$out/user/pie_readelf_r.txt")
 echo "PIE_DYN_AUDIT_OK pie_relocs=${pie_reloc_cnt} interp=/lib/ld-ak.so ld_size=$(wc -c < "$out/user/ld-ak.elf")B dyn_size=$(wc -c < "$out/user/dyn_app.elf")B"
 
 # 2. Pack raw 256 KiB VirtIO-MMIO disk image (`ak_disk.base.img`) with boot ELFs + persistent AKFS partition
-/usr/bin/python3 - "$out/user/alpha.elf" "$out/user/rogue.elf" "$HELLO_ELF" "$out/user/posix_probe.elf" "$out/user/pie_thread_probe.elf" "$out/user/ld-ak.elf" "$out/user/dyn_app.elf" "$out/user/exec_target.elf" "$out/user/proc_fs_probe.elf" "$out/ak_disk.base.img" <<'PY'
+/usr/bin/python3 - "$out/user/alpha.elf" "$out/user/rogue.elf" "$HELLO_ELF" "$out/user/posix_probe.elf" "$out/user/pie_thread_probe.elf" "$out/user/ld-ak.elf" "$out/user/dyn_app.elf" "$out/user/exec_target.elf" "$out/user/proc_fs_probe.elf" "$out/user/net_probe.elf" "$out/ak_disk.base.img" <<'PY'
 import struct, sys
 from pathlib import Path
 
@@ -103,7 +106,8 @@ ldak   = Path(sys.argv[6]).read_bytes()
 dyn    = Path(sys.argv[7]).read_bytes()
 exect  = Path(sys.argv[8]).read_bytes()
 procfs = Path(sys.argv[9]).read_bytes()
-out_img = Path(sys.argv[10])
+netp   = Path(sys.argv[10]).read_bytes()
+out_img = Path(sys.argv[11])
 
 SECTOR = 512
 TOTAL_SECTORS = 512
@@ -165,6 +169,7 @@ add_dir("/tmp")
 add_file("/etc/autokernel-release", b"AutoKernel-MMU 0.8 (aarch64; akfs; cow-fork; execve; signals)\n", 0o100444)
 add_file("/bin/exec_target", exect, 0o100755)
 add_file("/bin/proc_fs_probe", procfs, 0o100755)
+add_file("/bin/net_probe", netp, 0o100755)
 add_file("/lib/ld-ak.so", ldak, 0o100755)
 
 fs_sb = struct.pack("<6I", 0x53464B41, 1, FS_TOTAL_SECTORS, MAX_INODES, DATA_START, fs_next)
@@ -197,9 +202,11 @@ build_kernel() {
         "$mmu/arch/aarch64/virtio_blk.c"
         "$mmu/arch/aarch64/virtio_gpu.c"
         "$mmu/arch/aarch64/virtio_input.c"
+        "$mmu/arch/aarch64/virtio_net.c"
         "$mmu/src/palloc.c"
         "$mmu/src/elf64.c"
         "$mmu/src/akfs.c"
+        "$mmu/src/net_stack.c"
         "$mmu/src/domain.c"
         "$mmu/src/syscall.c"
         "$mmu/src/main.c"
@@ -258,7 +265,7 @@ run_qemu() {
     rm -f "$log" "$err" "$qmp" "$f1" "$f2"
 
     /usr/bin/python3 - "$QEMU" "$QEMU_LIBDIR" "$QEMU_SHARE" "$elf" "$disk" "$log" "$err" "$qmp" "$f1" "$f2" "$cfg_name" "$mode" "$@" <<'PY'
-import json, os, socket, subprocess, sys, time
+import json, os, socket, struct, subprocess, sys, threading, time
 from pathlib import Path
 
 qemu, qlib, qshare, elf, disk, log_p, err_p, qmp_p, f1_p, f2_p, cfg, mode, *extra = sys.argv[1:]
@@ -266,10 +273,68 @@ env = os.environ.copy()
 env["LD_LIBRARY_PATH"] = f"{qlib}:{env.get('LD_LIBRARY_PATH', '')}"
 env["QEMU_MODULE_DIR"] = f"{qlib}/qemu"
 
+# Live Layer-2 Ethernet/IPv4/UDP host peer connected to QEMU virtio-net-device via -netdev dgram!
+peer_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+peer_sock.bind(("127.0.0.1", 0))
+peer_sock.settimeout(0.05)
+peer_port = peer_sock.getsockname()[1]
+
+tmp_s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+tmp_s.bind(("127.0.0.1", 0))
+qemu_net_port = tmp_s.getsockname()[1]
+tmp_s.close()
+
+net_stats = {"rx_ping": 0, "tx_pong": 0}
+stop_peer = threading.Event()
+
+def ip_cksum(hdr: bytes) -> int:
+    s = 0
+    for i in range(0, len(hdr), 2):
+        w = (hdr[i] << 8) | (hdr[i + 1] if i + 1 < len(hdr) else 0)
+        s += w
+    while s >> 16:
+        s = (s & 0xffff) + (s >> 16)
+    return (~s) & 0xffff
+
+def peer_loop():
+    peer_mac = b"\x52\x54\x00\x99\x88\x77"
+    while not stop_peer.is_set():
+        try:
+            frame, addr = peer_sock.recvfrom(2048)
+        except socket.timeout:
+            continue
+        except OSError:
+            break
+        if len(frame) < 42:
+            continue
+        dst_mac, src_mac, etype = frame[0:6], frame[6:12], struct.unpack("!H", frame[12:14])[0]
+        if etype != 0x0800:
+            continue
+        ip = frame[14:]
+        ihl = (ip[0] & 0x0f) * 4
+        if ip[9] != 17 or len(ip) < ihl + 8:
+            continue
+        src_ip, dst_ip = struct.unpack("!II", ip[12:20])
+        sport, dport, ulen, _ = struct.unpack("!HHHH", ip[ihl:ihl+8])
+        payload = ip[ihl+8 : ihl+ulen]
+        if (src_ip, dst_ip, dport, payload) == (0x0A00020F, 0x0A000202, 7777, b"AK_NET_PING"):
+            net_stats["rx_ping"] += 1
+            pong = b"AK_NET_PONG"
+            udp_hdr = struct.pack("!HHHH", 7777, sport, 8 + len(pong), 0)
+            ip_len = 20 + len(udp_hdr) + len(pong)
+            ip_raw = bytearray(struct.pack("!BBHHHBBHII", 0x45, 0, ip_len, 1, 0, 64, 17, 0, 0x0A000202, 0x0A00020F))
+            struct.pack_into("!H", ip_raw, 10, ip_cksum(bytes(ip_raw)))
+            reply = src_mac + peer_mac + struct.pack("!H", 0x0800) + bytes(ip_raw) + udp_hdr + pong
+            peer_sock.sendto(reply, ("127.0.0.1", qemu_net_port))
+            net_stats["tx_pong"] += 1
+
+peer_thread = threading.Thread(target=peer_loop, daemon=True)
+peer_thread.start()
+
 cmd = [
     qemu, "-L", qshare, "-no-user-config", "-nodefaults",
     "-machine", "virt,gic-version=3,its=off", "-smp", "2", "-m", "128M",
-    "-display", "none", "-monitor", "none", "-nic", "none", "-no-reboot",
+    "-display", "none", "-monitor", "none", "-no-reboot",
     "-qmp", f"unix:{qmp_p},server=on,wait=off",
     "-serial", f"file:{log_p}",
     "-global", "virtio-mmio.force-legacy=false",
@@ -277,6 +342,8 @@ cmd = [
     "-device", "virtio-blk-device,drive=akdisk",
     "-device", "virtio-gpu-device,xres=320,yres=240",
     "-device", "virtio-keyboard-device",
+    "-netdev", f"dgram,id=aknet,local.type=inet,local.host=127.0.0.1,local.port={qemu_net_port},remote.type=inet,remote.host=127.0.0.1,remote.port={peer_port}",
+    "-device", "virtio-net-device,netdev=aknet,mac=52:54:00:12:34:56",
     *extra,
     "-kernel", elf,
 ]
@@ -385,6 +452,8 @@ with open(err_p, "wb") as ef:
         rc = proc.wait(timeout=8.0)
         assert rc == 0, f"QEMU exited with rc={rc}"
     finally:
+        stop_peer.set()
+        peer_sock.close()
         if proc.poll() is None:
             proc.terminate()
             proc.wait(timeout=2)
@@ -393,6 +462,9 @@ ms = int((time.monotonic() - t0) * 1000)
 print(f"=== QEMU ARM64 [{cfg}/{mode}] ({ms} ms) ===")
 print(Path(log_p).read_text(errors="replace"), end="")
 print(f"GPU_INPUT_PIXELS_VERIFIED cfg={cfg}/{mode} frame1_card={card1} -> key=spc -> frame2_card={card2} bg={bg2}")
+if cfg == "full":
+    assert net_stats["rx_ping"] >= 1 and net_stats["tx_pong"] >= 1, net_stats
+    print(f"VIRTIO_NET_PEER_VERIFIED cfg={cfg}/{mode} rx_ping={net_stats['rx_ping']} tx_pong={net_stats['tx_pong']}")
 PY
 
     grep -q "AUTOKERNEL_MMU_ARM64_PASS alpha_rc=0 rogue_ec=0x0000000000000024 rogue_far=0x0000000020000000 faults_contained=1 wx_rejected=1 upcalls=1 gt_sw=4 " "$log"
@@ -406,7 +478,8 @@ PY
         grep -q "DYN_INTERP_AUXV_OK" "$log"
         grep -q "EXECVE_CHILD_OK" "$log"
         grep -q "PROC_FS_COW_SIG_OK" "$log"
-        grep -qE "tlb_sd=[1-9][0-9]* leaked_pages=0 linux_pers=1 hello_rc=0 posix_rc=0 pie_rc=0 dyn_rc=0 proc_rc=0 interp=1 relocs=([4-9]|[1-9][0-9]+) clones=1 forks=1 execs=1 cow=[1-9][0-9]* sigs=[1-9][0-9]* akfs_w=[1-9][0-9]* futex_w=[0-9]+ linux_bytes=103 mmap=3 munmap=3 lwx=1 pipes=1 " "$log"
+        grep -q "VIRTIO_NET_UDP_OK" "$log"
+        grep -qE "tlb_sd=[1-9][0-9]* leaked_pages=0 linux_pers=1 hello_rc=0 posix_rc=0 pie_rc=0 dyn_rc=0 proc_rc=0 net_rc=0 net_tx=[1-9][0-9]* net_rx=[1-9][0-9]* net_lo=[1-9][0-9]* interp=1 relocs=([4-9]|[1-9][0-9]+) clones=1 forks=1 execs=1 cow=[1-9][0-9]* sigs=[1-9][0-9]* akfs_w=[1-9][0-9]* futex_w=[0-9]+ linux_bytes=121 mmap=3 munmap=3 lwx=1 pipes=1 " "$log"
     else
         grep -q "linux_pers=0 " "$log"
     fi
