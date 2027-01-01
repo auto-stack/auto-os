@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-164
-status: executing
+status: execution_done
 feature_name: spark-native-drm-wayland-compositor
 author: [Antigravity]
 plan_revision: 1
@@ -13,8 +13,8 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/compositor, auto-os/kernel-ports]
-current_step: 0
-total_steps: 9
+current_step: 6
+total_steps: 8
 ---
 
 # [PLAN-164] Spark ARM64 原生 DRM/KMS Wayland＋RQHost 合成器会话（轨道 2 Phase 1）
@@ -98,12 +98,12 @@ Auto RQ 客户端（autonix-counter → IPC → auto-ui-tool rqhost）     ─�
 
 ## 6. 执行步骤
 
-- [ ] T-01 创建隔离工作树 `.wt/os-164/auto-os`（`plan-164-dev`）与私有产物根 `P164`，在 Aunix ARM64 KVM 与 StarryOS ARM64 KVM 实测 `/dev/dri/card0` DRM/KMS Atomic 属性与能力。
-- [ ] T-02 实现 `host/compositor`（`auto-compositor`：纯 Rust Wayland 服务端、多窗/全屏/崩溃隔离 WM、DRM/KMS Atomic Modeset + Direct Scanout/Composite Planner、evdev + epoll 主循环）并通过离线 Rust 单测。
-- [ ] T-03 实现轻量化测试客户端（`fullscreen_probe`、`crash_probe`、`session164`）并在 Aunix ARM64 KVM 与 StarryOS ARM64 KVM 端到端验证 DRM/KMS 全屏直出、强制合成对照、双路 RQ 共存、崩溃隔离与跨冷重启持久化。
-- [ ] T-04 实现 `experiments/compositor/arm64/{profile164.py, prepare.py, run.py, check.py, controls.py}` 与 `tests/test_compositor_arm64.py`（≥ 14 项反例，每条离线命令 ≤ `10.000 s`）。
-- [ ] T-05 显式冻结构建 `auto-compositor` 与 Aunix/StarryOS 测试镜像，执行正式全量验收套件、离线复算、≥ 14 项变异反例与单测。
-- [ ] T-06 编写 `experiments/compositor/arm64/README.md` 与 `docs/reports/plan-164.md`，提交至 `plan-164-dev` 转 `execution_done`。
+- [x] T-01 创建隔离工作树 `.wt/os-164/auto-os`（`plan-164-dev`）与私有产物根 `P164`，在 Aunix ARM64 KVM 与 StarryOS ARM64 KVM 实测 `/dev/dri/card0` DRM/KMS Atomic 属性与能力。
+- [x] T-02 实现 `host/compositor`（`auto-compositor`：纯 Rust Wayland 服务端、多窗/全屏/崩溃隔离 WM、DRM/KMS Atomic Modeset + Direct Scanout/Composite Planner、evdev + epoll 主循环）并通过离线 Rust 单测。
+- [x] T-03 实现轻量化测试客户端（`fullscreen_probe`、`crash_probe`、`session164`）并在 Aunix ARM64 KVM 与 StarryOS ARM64 KVM 端到端验证 DRM/KMS 全屏直出、强制合成对照、双路 RQ 共存、崩溃隔离与跨冷重启持久化。
+- [x] T-04 实现 `experiments/compositor/arm64/{profile164.py, prepare.py, run.py, check.py, controls.py}` 与 `tests/test_compositor_arm64.py`（≥ 14 项反例，每条离线命令 ≤ `10.000 s`）。
+- [x] T-05 显式冻结构建 `auto-compositor` 与 Aunix/StarryOS 测试镜像，执行正式全量验收套件、离线复算、≥ 14 项变异反例与单测。
+- [x] T-06 编写 `experiments/compositor/arm64/README.md` 与 `docs/reports/plan-164.md`，提交至 `plan-164-dev` 转 `execution_done`。
 - [ ] T-07 派发独立只读复审子代理审计冻结提交并在新目录独立复跑全量套件、反例及历史非回归。
 - [ ] T-08 终审 PASS 后合入 `main`、记录复审、更新设计 04 / 设计 06 / 路线图 / `DEBTS.md`、归档清理 `.wt/os-164`、主检出复算并推送 `origin/main`。
 

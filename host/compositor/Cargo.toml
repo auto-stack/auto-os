@@ -1,0 +1,24 @@
+[workspace]
+
+[package]
+name = "auto-compositor"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "AutoOS native Wayland + Linux DRM/KMS Atomic compositor (Track 2 Phase 1, zero COSMIC/Weston dependency)"
+
+[[bin]]
+name = "auto-compositor"
+path = "src/main.rs"
+
+[dependencies]
+# Pure-Rust Wayland server wire protocol (no libwayland-server.so C library dependency).
+wayland-server = { version = "0.31.14", default-features = false }
+wayland-protocols = { version = "0.32.13", default-features = false, features = ["server", "staging", "unstable"] }
+libc = "0.2.192"
+
+[profile.release]
+opt-level = 2
+lto = false
+panic = "abort"
+strip = "symbols"
