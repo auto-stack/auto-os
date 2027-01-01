@@ -97,9 +97,10 @@ kernel/
    - **Phase 1–2 已闭环**：Spark ARM64 QEMU（**TCG 62 ms** 与 **硬件 KVM GICv3 63 ms** 双过）冷启自研 **20.4 KiB** `-nostdlib` 框架核，零修改复用 `kernel/core/src/{ak_ring.c, ak_async.c}`；
    - 实证动态 4 KiB 物理页帧分配与零泄漏回收（`palloc.c`，`rogue` 故障回收 8 页 + `alpha` 退出回收 11 页 → `leaked_pages=0`）、VirtIO-MMIO v2 DMA 块设备驱动（`virtio_blk.c`）、从磁盘真实装载两份独立静态 W^X ELF64 用户二进制（`alpha.elf`、`rogue.elf`）并拒绝伪造 RWX ELF（`wx_rejected=1`）、能力门禁写盘与宿主机扇区 127 持久回读验签；
    - 实证四层并发贯通：隔离保护域（硬件 EL0 Data Abort `EC=0x24, FAR=0x20000000` 击杀与 `AK_EREVOKED` 吊销）+ 核态 GICv3 `CNTV` WFI 载体 + 纯 EL0 用户态有栈绿线程切换（`gt_switch.S`, `gt_sw=4`）与内核完成环 **Upcall 投递（`upcalls=1`）** + 共享 `kernel/core/` 无栈协程执行器（`el1_coro=2`）及 Kernel-Auto 有界 fuel Hook。
-4. **AK-04（四层并发与 Kernel-Auto 可编程内核闭环）**：
-   - 在 `kernel/mmu/` 落地核态 Carrier + 用户态绿线程 Upcall 调度器与 `AkSqe/AkCqe` 异步系统调用环；
-   - 对接 `auto-lang` 产出的受限 Kernel-Auto 策略模块，在 MCU 与 MMU 两端运行同一份休眠/ACS 策略代码。
+4. **AK-04（可插拔 `linux-personality` 首版已实证闭环）**：
+   - 在 `kernel/mmu/personality/linux/` 落地独立可裁剪 Linux AArch64 Personality（`CONFIG_LINUX_PERSONALITY=1/0`）：构造标准 Linux 初始栈（`argc/argv/envp/auxv` + `AT_PAGESZ=4096`）、按页表核验用户指针并承接 `write`/`exit`/`exit_group`/`clock_gettime`/`getpid`/`brk`；
+   - **实证跨四核同源 ELF 执行**：在 Spark ARM64 QEMU（TCG `66 ms` & 硬件 KVM `70 ms`）上与原生 `alpha.elf` / `rogue.elf` 共存运行与 Aunix / zCore / StarryOS 逐字节同源冻结的直接 AC 静态 **`hello-ac.elf`**（`sha256=83e2380f...`），输出精确 14 B `Hello, world!\n`、`hello_rc=0`、回收全部 24 页（`leaked_pages=0`）；
+   - **实证编译期零残留裁剪**：关闭 `CONFIG_LINUX_PERSONALITY=0` 后 `linux_personality.c` 彻底不参与编译链接（`nm` 核验 `linux_personality_symbols=0`，`.text` 由 `23,342 B` 缩至 `20,974 B`，立省 `2,368 B`），原生域在 TCG/KVM 仍全过。
 5. **AK-05（ARM64 移植与可插拔 `linux-personality`）**：
    - 将 `kernel/mmu/` 迁至 Spark ARM64 KVM（复用 PLAN-161~165 已验证的 GICv3/WFI、VirtIO-Blk/GPU/Input 与 `host/compositor` 经验）；
    - 以可插拔 `linux-personality` 跑通静态/动态 ELF 与原生 `auto-compositor` + AutoUI 应用会话。

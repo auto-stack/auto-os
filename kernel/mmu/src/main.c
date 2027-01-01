@@ -13,6 +13,7 @@
 #include "elf64.h"
 #include "domain.h"
 #include "syscall.h"
+#include "linux_personality.h"
 #include "autokernel/ak_async.h"
 
 extern const uint8_t __kernel_end[];
@@ -29,6 +30,8 @@ typedef struct {
     uint32_t rogue_sector;
     uint32_t rogue_bytes;
     uint32_t witness_sector;
+    uint32_t hello_sector;
+    uint32_t hello_bytes;
 } __attribute__((packed)) ak_disk_super_t;
 
 static uint8_t g_elf_buf[65536] __attribute__((aligned(4096)));
@@ -125,16 +128,38 @@ static ak_status_t read_elf_from_disk(uint32_t start_sector, uint32_t byte_len)
     return AK_OK;
 }
 
+#if CONFIG_LINUX_PERSONALITY
+static int str_eq(const char *a, const char *b)
+{
+    while (*a && *b) {
+        if (*a++ != *b++) {
+            return 0;
+        }
+    }
+    return *a == *b;
+}
+#endif
+
 static _Noreturn void finish_and_shutdown(void)
 {
     ak_domain_t *alpha = &g_domains[1];
     ak_domain_t *rogue = &g_domains[2];
     uint64_t leaked = palloc_used_pages();
 
+#if CONFIG_LINUX_PERSONALITY
+    ak_domain_t *hello = &g_domains[3];
+    int linux_ok = (hello->state == DOM_EXITED && hello->exit_code == 0 &&
+                    g_linux_stdout_bytes == 14u &&
+                    str_eq(g_linux_stdout_buf, "Hello, world!\n"));
+#else
+    int linux_ok = 1;
+#endif
+
     int ok = (alpha->state == DOM_EXITED && alpha->exit_code == 0) &&
              (rogue->state == DOM_FAULTED &&
               ((rogue->fault_esr >> 26) & 0x3fu) == 0x24u &&
               rogue->fault_far == AK_USER_SECRET_VA) &&
+             linux_ok &&
              (g_faults_contained == 1u) &&
              (g_wx_rejected == 1u) &&
              (g_upcalls_total == 1u) &&
@@ -156,6 +181,13 @@ static _Noreturn void finish_and_shutdown(void)
     uart_puts(" blk_r="); uart_put_u64(g_blk_reads);
     uart_puts(" blk_w="); uart_put_u64(g_blk_writes);
     uart_puts(" leaked_pages="); uart_put_u64(leaked);
+#if CONFIG_LINUX_PERSONALITY
+    uart_puts(" linux_pers=1 hello_rc="); uart_put_u64((uint64_t)hello->exit_code);
+    uart_puts(" hello_bytes="); uart_put_u64(g_linux_stdout_bytes);
+    uart_puts(" linux_sys="); uart_put_u64(g_linux_syscalls);
+#else
+    uart_puts(" linux_pers=0");
+#endif
     uart_puts(" syscalls="); uart_put_u64(g_syscalls_handled);
     uart_puts(" switches="); uart_put_u64(g_ctx_switches);
     uart_puts(" timer_irqs="); uart_put_u64(g_timer_irqs);
@@ -204,7 +236,14 @@ ak_trap_frame_t *ak_on_el0_sync(ak_trap_frame_t *frame, uint64_t esr, uint64_t f
     uint64_t ec = (esr >> 26) & 0x3fu;
     if (ec == 0x15u) {
         int need_resched = 0;
-        ak_dispatch_syscall(dom, frame, &need_resched);
+#if CONFIG_LINUX_PERSONALITY
+        if (dom->personality == AK_PERS_LINUX) {
+            linux_personality_dispatch_syscall(dom, frame, &need_resched);
+        } else
+#endif
+        {
+            ak_dispatch_syscall(dom, frame, &need_resched);
+        }
         if (!need_resched && dom->state == DOM_READY) {
             domain_try_deliver_upcall(dom);
             return dom->frame;
@@ -299,6 +338,16 @@ void ak_mmu_main(void)
     if (!alpha || !rogue) {
         kernel_panic("SPAWN_ELF_FAIL", (uint64_t)(uintptr_t)alpha, (uint64_t)(uintptr_t)rogue);
     }
+
+#if CONFIG_LINUX_PERSONALITY
+    if (sb->hello_bytes == 0u || read_elf_from_disk(sb->hello_sector, sb->hello_bytes) != AK_OK) {
+        kernel_panic("READ_HELLO_ELF", sb->hello_sector, sb->hello_bytes);
+    }
+    ak_domain_t *hello = linux_personality_spawn_elf(3u, "hello-ac", g_elf_buf, sb->hello_bytes);
+    if (!hello) {
+        kernel_panic("SPAWN_HELLO_FAIL", sb->hello_bytes, 0);
+    }
+#endif
 
     /* 7. Provision capability spaces (alpha gets RW+GRANT ring cap, RO derived cap, and disk witness cap) */
     ak_cap_t cap_to_rogue = domain_mint_ring_cap(rogue, AK_RIGHT_READ | AK_RIGHT_WRITE | AK_RIGHT_GRANT);

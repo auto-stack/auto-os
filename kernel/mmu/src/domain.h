@@ -35,11 +35,17 @@ typedef enum {
     DOM_FAULTED  = 4
 } ak_dom_state_t;
 
+enum {
+    AK_PERS_NATIVE = 0,
+    AK_PERS_LINUX  = 1
+};
+
 typedef struct {
     uint32_t       id;
     uint16_t       asid;
     uint16_t       ring_gen;
     ak_dom_state_t state;
+    uint8_t        personality;
     int64_t        exit_code;
     uint64_t       fault_esr;
     uint64_t       fault_far;
