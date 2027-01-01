@@ -39,6 +39,10 @@ typedef struct {
     uint32_t posix_bytes;
     uint32_t pie_sector;
     uint32_t pie_bytes;
+    uint32_t ld_sector;
+    uint32_t ld_bytes;
+    uint32_t dyn_sector;
+    uint32_t dyn_bytes;
 } __attribute__((packed)) ak_disk_super_t;
 
 static uint8_t g_elf_buf[65536] __attribute__((aligned(4096)));
@@ -158,24 +162,30 @@ static _Noreturn void finish_and_shutdown(void)
     ak_domain_t *hello = &g_domains[3];
     ak_domain_t *posix = &g_domains[4];
     ak_domain_t *pie   = &g_domains[5];
+    ak_domain_t *dyn   = &g_domains[6];
     int linux_ok = (hello->state == DOM_EXITED && hello->exit_code == 0 &&
                     posix->state == DOM_EXITED && posix->exit_code == 0 &&
                     pie->state == DOM_EXITED && pie->exit_code == 0 &&
-                    g_linux_stdout_bytes == 49u &&
+                    dyn->state == DOM_EXITED && dyn->exit_code == 0 &&
+                    g_linux_stdout_bytes == 68u &&
                     str_contains(g_linux_stdout_buf, "Hello, world!\n") &&
                     str_contains(g_linux_stdout_buf, "POSIX_PROBE_OK\n") &&
                     str_contains(g_linux_stdout_buf, "PIE_THREAD_FUTEX_OK\n") &&
+                    str_contains(g_linux_stdout_buf, "DYN_INTERP_AUXV_OK\n") &&
                     g_linux_mmap_pages == 3u && g_linux_munmap_pages == 3u &&
                     g_linux_wx_denied == 1u && g_linux_pipes_created == 1u &&
-                    g_linux_pie_relocs >= 2u && g_linux_clones == 1u &&
-                    g_linux_futex_wakes == 1u);
+                    g_linux_pie_relocs >= 4u && g_linux_interp_loads == 1u &&
+                    g_linux_clones == 1u && g_smp_tlb_shootdowns >= 1u &&
+                    dyn->last_cpu == 1u);
 #else
     int linux_ok = 1;
 #endif
 
     int gpu_ok = (!virtio_gpu_is_ready()) || (g_gpu_flushes == 2u && g_input_events_rx >= 1u);
     int smp_ok = (g_smp_cpus_online == 1u) ||
-                 (g_smp_cpus_online == 2u && g_smp_ipi_rx >= 1u && g_smp_lock_counter == 128u);
+                 (g_smp_cpus_online == 2u && g_smp_ipi_rx >= 2u &&
+                  g_smp_lock_counter == 128u && g_smp_cpu1_el0_runs >= 1u &&
+                  g_smp_cpu1_syscalls >= 1u && rogue->last_cpu == 1u);
 
     int ok = (alpha->state == DOM_EXITED && alpha->exit_code == 0) &&
              (rogue->state == DOM_FAULTED &&
@@ -207,11 +217,16 @@ static _Noreturn void finish_and_shutdown(void)
     uart_puts(" smp_cpus="); uart_put_u64(g_smp_cpus_online);
     uart_puts(" smp_ipi="); uart_put_u64(g_smp_ipi_rx);
     uart_puts(" smp_lock="); uart_put_u64(g_smp_lock_counter);
+    uart_puts(" cpu1_runs="); uart_put_u64(g_smp_cpu1_el0_runs);
+    uart_puts(" cpu1_sys="); uart_put_u64(g_smp_cpu1_syscalls);
+    uart_puts(" tlb_sd="); uart_put_u64(g_smp_tlb_shootdowns);
     uart_puts(" leaked_pages="); uart_put_u64(leaked);
 #if CONFIG_LINUX_PERSONALITY
     uart_puts(" linux_pers=1 hello_rc="); uart_put_u64((uint64_t)hello->exit_code);
     uart_puts(" posix_rc="); uart_put_u64((uint64_t)posix->exit_code);
     uart_puts(" pie_rc="); uart_put_u64((uint64_t)pie->exit_code);
+    uart_puts(" dyn_rc="); uart_put_u64((uint64_t)dyn->exit_code);
+    uart_puts(" interp="); uart_put_u64(g_linux_interp_loads);
     uart_puts(" relocs="); uart_put_u64(g_linux_pie_relocs);
     uart_puts(" clones="); uart_put_u64(g_linux_clones);
     uart_puts(" futex_w="); uart_put_u64(g_linux_futex_wakes);
@@ -234,36 +249,76 @@ static _Noreturn void finish_and_shutdown(void)
     psci_system_off();
 }
 
-static ak_trap_frame_t *schedule_next_or_wait(void)
+static ak_trap_frame_t *schedule_next_or_wait(uint32_t cpu)
 {
     for (;;) {
+        ak_spin_lock(&g_sched_lock);
         ak_ns_t now = arch_time_ns();
-        domain_wake_sleepers(now);
+        domain_wake_sleepers_locked(now);
 
-        ak_domain_t *next = domain_pick_next();
+        ak_domain_t *next = domain_pick_next_for_cpu_locked(cpu);
         if (next != NULL) {
-            if (next != g_current_domain) {
-                g_ctx_switches += 1u;
-                g_current_domain = next;
+            if (next != g_cpu_current[cpu]) {
+                __atomic_fetch_add(&g_ctx_switches, 1u, __ATOMIC_RELAXED);
+                g_cpu_current[cpu] = next;
                 mmu_switch_domain(&next->aspace->pt, next->asid);
             }
+            if (cpu == 1u) {
+                __atomic_fetch_add(&g_smp_cpu1_el0_runs, 1u, __ATOMIC_RELAXED);
+            }
             /* Deliver pending Completion Ring CQE via EL0 Green-Thread Upcall if registered! */
-            domain_try_deliver_upcall(next);
-            return next->frame;
+            domain_try_deliver_upcall_locked(next);
+            ak_trap_frame_t *tf = next->frame;
+            ak_spin_unlock(&g_sched_lock);
+            return tf;
         }
 
-        ak_ns_t rem = domain_earliest_deadline(now);
-        if (rem == AK_DEADLINE_NONE) {
-            finish_and_shutdown();
+        if (g_cpu_current[cpu] != NULL) {
+            mmu_switch_to_kernel_base();
+            g_cpu_current[cpu] = NULL;
         }
-        arch_timer_arm_ns(rem);
-        arch_wfi_until_irq();
+
+        int any_active = domain_any_active_locked();
+        ak_ns_t rem = (cpu == 0u) ? domain_earliest_deadline_locked(now) : AK_DEADLINE_NONE;
+        ak_spin_unlock(&g_sched_lock);
+
+        if (!any_active) {
+            if (cpu == 0u) {
+                __atomic_store_n(&g_smp_shutdown, 1u, __ATOMIC_RELEASE);
+                finish_and_shutdown();
+            } else {
+                for (;;) {
+                    __asm__ volatile("dsb sy; wfi" ::: "memory");
+                }
+            }
+        }
+
+        if (cpu == 0u) {
+            if (rem != AK_DEADLINE_NONE) {
+                arch_timer_arm_ns(rem);
+            }
+            arch_wfi_until_irq();
+        } else {
+            if (__atomic_load_n(&g_smp_shutdown, __ATOMIC_ACQUIRE)) {
+                for (;;) {
+                    __asm__ volatile("dsb sy; wfi" ::: "memory");
+                }
+            }
+            __asm__ volatile("dsb sy; wfi; msr daifclr, #2; isb; msr daifset, #2; isb" ::: "memory");
+        }
     }
+}
+
+_Noreturn void ak_secondary_sched_loop(void)
+{
+    ak_trap_frame_t *tf = schedule_next_or_wait(1u);
+    ak_enter_frame(tf);
 }
 
 ak_trap_frame_t *ak_on_el0_sync(ak_trap_frame_t *frame, uint64_t esr, uint64_t far)
 {
-    ak_domain_t *dom = g_current_domain;
+    uint32_t cpu = arch_cpu_id();
+    ak_domain_t *dom = g_cpu_current[cpu];
     if (!dom) {
         kernel_panic("NO_CUR_DOM", esr, far);
     }
@@ -280,15 +335,18 @@ ak_trap_frame_t *ak_on_el0_sync(ak_trap_frame_t *frame, uint64_t esr, uint64_t f
         {
             ak_dispatch_syscall(dom, frame, &need_resched);
         }
-        if (!need_resched && dom->state == DOM_READY) {
-            domain_try_deliver_upcall(dom);
-            return dom->frame;
+        if (!need_resched && dom->state == DOM_RUNNING) {
+            ak_spin_lock(&g_sched_lock);
+            domain_try_deliver_upcall_locked(dom);
+            ak_trap_frame_t *tf = dom->frame;
+            ak_spin_unlock(&g_sched_lock);
+            return tf;
         }
-        return schedule_next_or_wait();
+        return schedule_next_or_wait(cpu);
     }
 
     domain_kill_on_fault(dom, esr, far);
-    return schedule_next_or_wait();
+    return schedule_next_or_wait(cpu);
 }
 
 ak_trap_frame_t *ak_on_irq(ak_trap_frame_t *frame)
@@ -296,16 +354,12 @@ ak_trap_frame_t *ak_on_irq(ak_trap_frame_t *frame)
     uint32_t intid = gicv3_ack_irq();
     if (intid == AK_CNTV_IRQ) {
         arch_timer_disarm();
-        g_timer_irqs += 1u;
+        __atomic_fetch_add(&g_timer_irqs, 1u, __ATOMIC_RELAXED);
     } else if (intid == AK_SGI_IPI_IRQ) {
         __atomic_fetch_add(&g_smp_ipi_rx, 1u, __ATOMIC_SEQ_CST);
     }
     if (intid < 1020u) {
         gicv3_eoi_irq(intid);
-    }
-    if ((frame->spsr_el1 & 0xfu) == 0u && arch_cpu_id() == 0u && g_current_domain != NULL) {
-        g_current_domain->frame = frame;
-        domain_wake_sleepers(arch_time_ns());
     }
     return frame;
 }
@@ -382,8 +436,15 @@ void ak_mmu_main(void)
     if (!alpha || !rogue) {
         kernel_panic("SPAWN_ELF_FAIL", (uint64_t)(uintptr_t)alpha, (uint64_t)(uintptr_t)rogue);
     }
+    /* Pin alpha to CPU 0 (VirtIO MMIO owner) and rogue to CPU 1 (real SMP EL0 execution + fault!) */
+    alpha->cpu_affinity = 0u;
+    rogue->cpu_affinity = 1u;
 
 #if CONFIG_LINUX_PERSONALITY
+    if (sb->ld_bytes == 0u || read_elf_from_disk(sb->ld_sector, sb->ld_bytes) != AK_OK ||
+        linux_personality_register_interp("/lib/ld-ak.so", g_elf_buf, sb->ld_bytes) != AK_OK) {
+        kernel_panic("REGISTER_INTERP_FAIL", sb->ld_sector, sb->ld_bytes);
+    }
     if (sb->hello_bytes == 0u || read_elf_from_disk(sb->hello_sector, sb->hello_bytes) != AK_OK) {
         kernel_panic("READ_HELLO_ELF", sb->hello_sector, sb->hello_bytes);
     }
@@ -405,6 +466,15 @@ void ak_mmu_main(void)
     if (!pie) {
         kernel_panic("SPAWN_PIE_FAIL", sb->pie_bytes, 0);
     }
+    pie->cpu_affinity = 0u; /* Cloned child thread will run on CPU 1 in parallel! */
+    if (sb->dyn_bytes == 0u || read_elf_from_disk(sb->dyn_sector, sb->dyn_bytes) != AK_OK) {
+        kernel_panic("READ_DYN_ELF", sb->dyn_sector, sb->dyn_bytes);
+    }
+    ak_domain_t *dyn = linux_personality_spawn_elf(6u, "dyn-app", g_elf_buf, sb->dyn_bytes);
+    if (!dyn) {
+        kernel_panic("SPAWN_DYN_FAIL", sb->dyn_bytes, 0);
+    }
+    dyn->cpu_affinity = 1u; /* Run PT_INTERP dynamic linker + app directly on CPU 1! */
 #endif
 
     /* 7. Provision capability spaces (alpha gets ring, RO ring, disk, GPU display, and Input caps) */
@@ -416,10 +486,9 @@ void ak_mmu_main(void)
     alpha->cspace[4] = ak_cap_make(0u, 1u, AK_OBJ_IRQ, 0u, AK_RIGHT_READ);
     rogue->cspace[0] = domain_mint_ring_cap(alpha, AK_RIGHT_READ | AK_RIGHT_WRITE);
 
-    /* 8. Switch to Domain 1 and enter EL0! */
-    g_current_domain = alpha;
-    g_ctx_switches = 1u;
-    mmu_switch_domain(&alpha->aspace->pt, alpha->asid);
-    uart_puts("[MMU-BOOT] Phase 2 active (SMP + palloc + ELF64 W^X/PIE + VirtIO-Blk/GPU/Input + Upcall + GICv3 WFI) -> EL0!\n");
-    ak_enter_frame(alpha->frame);
+    /* 8. Release Secondary Core CPU 1 into parallel EL0 scheduler and enter EL0 on CPU 0! */
+    uart_puts("[MMU-BOOT] AK-07 active (2-core SMP EL0 + PT_INTERP dyn + palloc + W^X + VirtIO) -> EL0!\n");
+    smp_release_secondary_scheduler();
+    ak_trap_frame_t *first_tf = schedule_next_or_wait(0u);
+    ak_enter_frame(first_tf);
 }

@@ -23,10 +23,6 @@ static int64_t handle_ipc_send(ak_domain_t *caller, uint64_t cidx, uint64_t val0
     if (cap.slot == 0u || cap.slot >= AK_MMU_MAX_DOMAINS) {
         return (int64_t)AK_EINVAL;
     }
-    ak_domain_t *target = &g_domains[cap.slot];
-    if (target->state == DOM_UNUSED || target->ring_gen != cap.gen) {
-        return (int64_t)AK_EREVOKED;
-    }
 
     if (g_ipc_hook.enabled) {
         ak_hook_ctx_t ctx = {
@@ -34,7 +30,7 @@ static int64_t handle_ipc_send(ak_domain_t *caller, uint64_t cidx, uint64_t val0
             .fuel_budget = g_ipc_hook.default_fuel,
             .arg0 = (uint64_t)caller->id,
             .arg1 = val0,
-            .arg2 = (uint64_t)target->id,
+            .arg2 = (uint64_t)cap.slot,
         };
         ak_status_t hrc = ak_hook_invoke(&g_ipc_hook, &ctx);
         if (hrc != AK_OK) {
@@ -48,6 +44,13 @@ static int64_t handle_ipc_send(ak_domain_t *caller, uint64_t cidx, uint64_t val0
         }
     }
 
+    ak_spin_lock(&g_sched_lock);
+    ak_domain_t *target = &g_domains[cap.slot];
+    if (target->state == DOM_UNUSED || target->ring_gen != cap.gen) {
+        ak_spin_unlock(&g_sched_lock);
+        return (int64_t)AK_EREVOKED;
+    }
+
     ak_cqe_t cqe = {
         .user_tag = (uint32_t)caller->id,
         .status = (int32_t)AK_OK,
@@ -57,7 +60,13 @@ static int64_t handle_ipc_send(ak_domain_t *caller, uint64_t cidx, uint64_t val0
         .value0 = val0,
         .value1 = val1,
     };
-    return (int64_t)ak_cring_push(&target->cring, &cqe);
+    ak_status_t rc = ak_cring_push(&target->cring, &cqe);
+    uint32_t peer = arch_cpu_id() ^ 1u;
+    ak_spin_unlock(&g_sched_lock);
+    if (rc == AK_OK) {
+        smp_wake_peer(peer);
+    }
+    return (int64_t)rc;
 }
 
 static int64_t handle_disk_witness(ak_domain_t *caller, uint64_t cidx, uint64_t gt_sw, uint64_t upcall_val)
@@ -101,7 +110,11 @@ static int64_t handle_disk_witness(ak_domain_t *caller, uint64_t cidx, uint64_t 
 void ak_dispatch_syscall(ak_domain_t *dom, ak_trap_frame_t *f, int *need_resched)
 {
     uint64_t num = f->x[8];
-    g_syscalls_handled += 1u;
+    uint32_t cpu = arch_cpu_id();
+    __atomic_fetch_add(&g_syscalls_handled, 1u, __ATOMIC_RELAXED);
+    if (cpu == 1u) {
+        __atomic_fetch_add(&g_smp_cpu1_syscalls, 1u, __ATOMIC_RELAXED);
+    }
 
     switch (num) {
     case AK_SYS_LOG:
@@ -141,8 +154,10 @@ void ak_dispatch_syscall(ak_domain_t *dom, ak_trap_frame_t *f, int *need_resched
                 break;
             }
         }
+        ak_spin_lock(&g_sched_lock);
         dom->wake_deadline_ns = arch_time_ns() + delta_ns;
         dom->state = DOM_SLEEPING;
+        ak_spin_unlock(&g_sched_lock);
         f->x[0] = (uint64_t)AK_OK;
         *need_resched = 1;
         break;
@@ -154,7 +169,9 @@ void ak_dispatch_syscall(ak_domain_t *dom, ak_trap_frame_t *f, int *need_resched
 
     case AK_SYS_RING_POLL: {
         ak_cqe_t cqe;
+        ak_spin_lock(&g_sched_lock);
         ak_status_t rc = ak_cring_pop(&dom->cring, &cqe);
+        ak_spin_unlock(&g_sched_lock);
         f->x[0] = (uint64_t)(int64_t)rc;
         if (rc == AK_OK) {
             f->x[1] = (uint64_t)cqe.source_id;
@@ -165,19 +182,26 @@ void ak_dispatch_syscall(ak_domain_t *dom, ak_trap_frame_t *f, int *need_resched
     }
 
     case AK_SYS_YIELD:
+        ak_spin_lock(&g_sched_lock);
+        if (dom->state == DOM_RUNNING) {
+            dom->state = DOM_READY;
+        }
+        ak_spin_unlock(&g_sched_lock);
         f->x[0] = (uint64_t)AK_OK;
         *need_resched = 1;
         break;
 
     case AK_SYS_EXIT:
+        ak_spin_lock(&g_sched_lock);
         dom->exit_code = (int64_t)f->x[0];
         dom->state = DOM_EXITED;
-        uart_puts("[MMU-SCHED] Domain ");
-        uart_puts(dom->name ? dom->name : "?");
-        uart_puts(" exited cleanly rc=");
-        uart_put_u64(f->x[0]);
+        uart_puts("[MMU-SCHED] cpu="); uart_put_u64(cpu);
+        uart_puts(" Domain "); uart_puts(dom->name ? dom->name : "?");
+        uart_puts(" exited cleanly rc="); uart_put_u64(f->x[0]);
         uart_puts("\n");
-        domain_reclaim(dom);
+        domain_reclaim_locked(dom, cpu);
+        ak_spin_unlock(&g_sched_lock);
+        smp_wake_peer(cpu ^ 1u);
         *need_resched = 1;
         break;
 

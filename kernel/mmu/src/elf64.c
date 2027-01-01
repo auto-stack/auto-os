@@ -103,10 +103,11 @@ static ak_status_t apply_pie_relocations(ak_pagetable_t *pt,
     return AK_OK;
 }
 
-ak_status_t elf64_load_into_domain(ak_pagetable_t *pt,
-                                   const uint8_t *elf_bytes,
-                                   size_t elf_len,
-                                   ak_elf_loaded_t *out)
+ak_status_t elf64_load_with_bias(ak_pagetable_t *pt,
+                                 const uint8_t *elf_bytes,
+                                 size_t elf_len,
+                                 uint64_t pie_bias,
+                                 ak_elf_loaded_t *out)
 {
     if (!pt || !elf_bytes || !out || elf_len < sizeof(elf64_ehdr_t)) {
         return AK_EINVAL;
@@ -125,14 +126,18 @@ ak_status_t elf64_load_into_domain(ak_pagetable_t *pt,
         return AK_EINVAL;
     }
 
-    uint64_t load_bias = (eh->e_type == ET_DYN) ? AK_ELF_PIE_BIAS : 0ULL;
+    uint64_t load_bias = (eh->e_type == ET_DYN) ? pie_bias : 0ULL;
     out->entry_va = load_bias + eh->e_entry;
     out->load_bias = load_bias;
+    out->phdr_va = 0ULL;
+    out->phent = eh->e_phentsize;
+    out->phnum = eh->e_phnum;
     out->segments_loaded = 0u;
     out->pages_mapped = 0u;
     out->relocs_applied = 0u;
     out->is_pie = (eh->e_type == ET_DYN) ? 1u : 0u;
     out->has_interp = 0u;
+    out->interp_path[0] = '\0';
 
     const elf64_phdr_t *phdrs = (const elf64_phdr_t *)(elf_bytes + eh->e_phoff);
     const elf64_phdr_t *dyn_ph = NULL;
@@ -144,7 +149,17 @@ ak_status_t elf64_load_into_domain(ak_pagetable_t *pt,
             continue;
         }
         if (ph->p_type == PT_INTERP) {
+            if (ph->p_offset + ph->p_filesz > elf_len || ph->p_filesz == 0ULL) {
+                return AK_EINVAL;
+            }
             out->has_interp = 1u;
+            size_t n = (ph->p_filesz < sizeof(out->interp_path) - 1u)
+                           ? (size_t)ph->p_filesz
+                           : (sizeof(out->interp_path) - 1u);
+            for (size_t k = 0; k < n; ++k) {
+                out->interp_path[k] = (char)elf_bytes[ph->p_offset + k];
+            }
+            out->interp_path[n] = '\0';
             continue;
         }
         if (ph->p_type != PT_LOAD || ph->p_memsz == 0ULL) {
@@ -156,6 +171,10 @@ ak_status_t elf64_load_into_domain(ak_pagetable_t *pt,
         /* Strict W^X enforcement at ELF load time! */
         if ((ph->p_flags & PF_W) && (ph->p_flags & PF_X)) {
             return AK_EPERM;
+        }
+        if (out->phdr_va == 0ULL && ph->p_offset <= eh->e_phoff &&
+            eh->e_phoff < ph->p_offset + ph->p_filesz) {
+            out->phdr_va = load_bias + ph->p_vaddr + (eh->e_phoff - ph->p_offset);
         }
 
         uint32_t perm = AK_MAP_READ;
@@ -211,4 +230,12 @@ ak_status_t elf64_load_into_domain(ak_pagetable_t *pt,
         }
     }
     return AK_OK;
+}
+
+ak_status_t elf64_load_into_domain(ak_pagetable_t *pt,
+                                   const uint8_t *elf_bytes,
+                                   size_t elf_len,
+                                   ak_elf_loaded_t *out)
+{
+    return elf64_load_with_bias(pt, elf_bytes, elf_len, AK_ELF_PIE_BIAS, out);
 }

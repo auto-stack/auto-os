@@ -27,9 +27,14 @@ extern volatile uint64_t g_linux_munmap_pages;
 extern volatile uint64_t g_linux_wx_denied;
 extern volatile uint64_t g_linux_pipes_created;
 extern volatile uint64_t g_linux_pie_relocs;
+extern volatile uint64_t g_linux_interp_loads;
 extern volatile uint64_t g_linux_clones;
 extern volatile uint64_t g_linux_futex_wakes;
 extern char g_linux_stdout_buf[256];
+
+ak_status_t  linux_personality_register_interp(const char *path,
+                                               const uint8_t *elf_bytes,
+                                               size_t elf_len);
 
 ak_domain_t *linux_personality_spawn_elf(uint32_t id,
                                          const char *name,

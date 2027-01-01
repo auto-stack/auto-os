@@ -1,4 +1,4 @@
-/* AutoKernel MMU: Protection Domain, Refcounted Shared Address Space (CLONE_VM), Upcall & Futex. */
+/* AutoKernel MMU: SMP-Safe Protection Domain, Refcounted Address Space, Upcall & Futex. */
 #ifndef AUTOKERNEL_MMU_DOMAIN_H
 #define AUTOKERNEL_MMU_DOMAIN_H
 
@@ -9,12 +9,14 @@
 #include "autokernel/ak_ring.h"
 #include "autokernel/ak_hook.h"
 #include "mmu.h"
+#include "smp.h"
 
-#define AK_MMU_MAX_DOMAINS   8u
-#define AK_MMU_MAX_ASPACES   8u
+#define AK_MMU_MAX_DOMAINS   12u
+#define AK_MMU_MAX_ASPACES   12u
 #define AK_MMU_CSPACE_SLOTS  8u
 #define AK_MMU_RING_CAP      16u
 #define AK_MMU_KSTACK_SIZE   4096u
+#define AK_CPU_ANY           0xffffffffu
 
 /* Exact 288-byte trap frame matching arch/aarch64/boot.S SAVE_TRAP_FRAME. */
 typedef struct {
@@ -31,10 +33,11 @@ _Static_assert(sizeof(ak_trap_frame_t) == 288, "ak_trap_frame_t must match boot.
 typedef enum {
     DOM_UNUSED     = 0,
     DOM_READY      = 1,
-    DOM_SLEEPING   = 2,
-    DOM_FUTEX_WAIT = 3,
-    DOM_EXITED     = 4,
-    DOM_FAULTED    = 5
+    DOM_RUNNING    = 2,
+    DOM_SLEEPING   = 3,
+    DOM_FUTEX_WAIT = 4,
+    DOM_EXITED     = 5,
+    DOM_FAULTED    = 6
 } ak_dom_state_t;
 
 enum {
@@ -53,6 +56,8 @@ typedef struct {
 typedef struct {
     uint32_t       id;
     uint32_t       tgid;        /* Thread group ID (owner process id for CLONE_THREAD) */
+    uint32_t       cpu_affinity;/* AK_CPU_ANY or pinned CPU index (0 / 1) */
+    uint32_t       last_cpu;    /* Last CPU that executed this domain */
     uint16_t       asid;
     uint16_t       ring_gen;
     ak_dom_state_t state;
@@ -88,7 +93,8 @@ typedef struct {
 } ak_domain_t;
 
 extern ak_domain_t    g_domains[AK_MMU_MAX_DOMAINS];
-extern ak_domain_t   *g_current_domain;
+extern ak_domain_t   *g_cpu_current[AK_MAX_CPUS];
+extern ak_spinlock_t  g_sched_lock;
 extern ak_hook_slot_t g_ipc_hook;
 extern ak_hook_slot_t g_idle_hook;
 extern volatile uint64_t g_ctx_switches;
@@ -101,7 +107,7 @@ void         domain_init_all(void);
 ak_aspace_t *aspace_alloc(uint16_t asid);
 void         aspace_retain(ak_aspace_t *as);
 void         aspace_release(ak_aspace_t *as);
-uint32_t     domain_alloc_free_id(void);
+uint32_t     domain_alloc_free_id_locked(void);
 
 ak_domain_t *domain_spawn_elf(uint32_t id,
                               const char *name,
@@ -111,12 +117,13 @@ ak_domain_t *domain_spawn_elf(uint32_t id,
                               uint64_t secret_magic);
 ak_cap_t     domain_mint_ring_cap(ak_domain_t *target, uint16_t rights);
 ak_cap_t     domain_mint_disk_cap(uint16_t sector, uint16_t rights);
-void         domain_reclaim(ak_domain_t *dom);
+void         domain_reclaim_locked(ak_domain_t *dom, uint32_t cpu);
 void         domain_kill_on_fault(ak_domain_t *dom, uint64_t esr, uint64_t far);
-void         domain_try_deliver_upcall(ak_domain_t *dom);
-ak_domain_t *domain_pick_next(void);
-void         domain_wake_sleepers(ak_ns_t now_ns);
-ak_ns_t      domain_earliest_deadline(ak_ns_t now_ns);
+void         domain_try_deliver_upcall_locked(ak_domain_t *dom);
+ak_domain_t *domain_pick_next_for_cpu_locked(uint32_t cpu);
+int          domain_any_active_locked(void);
+void         domain_wake_sleepers_locked(ak_ns_t now_ns);
+ak_ns_t      domain_earliest_deadline_locked(ak_ns_t now_ns);
 
 extern _Noreturn void ak_enter_frame(ak_trap_frame_t *frame);
 

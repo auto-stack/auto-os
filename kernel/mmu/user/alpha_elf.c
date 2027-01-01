@@ -134,17 +134,25 @@ void _user_start(uint64_t domain_id)
     }
     sys3(AK_SYS_LOG, 1, g_gt_switches, *secret);
 
-    /* 5. Yield so rogue.elf runs, replies 888 (delivered to us via Upcall!), and faults */
-    sys3(AK_SYS_YIELD, 0, 0, 0);
-
-    /* 6. By the time we resume here, the Framekernel MUST have delivered rogue's reply via Upcall! */
+    /* 5-6. Wait for rogue.elf (running on CPU 1 in SMP!) to reply 888 via EL0 Upcall */
+    for (int tries = 0; tries < 200000 && g_upcall_count == 0; ++tries) {
+        sys3(AK_SYS_YIELD, 0, 0, 0);
+    }
     if (g_upcall_count != 1 || g_upcall_src != 2 || g_upcall_val0 != 888 || g_upcall_val1 != 770) {
         sys3(AK_SYS_EXIT, 18, g_upcall_count, g_upcall_val0);
     }
 
-    /* 7. Confirm rogue's capability was revoked upon its fault & reclamation */
-    if (sys3(AK_SYS_IPC_SEND, 0, 55, 0) != (int64_t)AK_EREVOKED) {
-        sys3(AK_SYS_EXIT, 19, 0, 0);
+    /* 7. Confirm rogue's capability is revoked upon its hardware EL0 fault on CPU 1 */
+    int64_t rev_rc = (int64_t)AK_OK;
+    for (int tries = 0; tries < 200000; ++tries) {
+        rev_rc = sys3(AK_SYS_IPC_SEND, 0, 55, 0);
+        if (rev_rc == (int64_t)AK_EREVOKED) {
+            break;
+        }
+        sys3(AK_SYS_YIELD, 0, 0, 0);
+    }
+    if (rev_rc != (int64_t)AK_EREVOKED) {
+        sys3(AK_SYS_EXIT, 19, (uint64_t)rev_rc, 0);
     }
 
     /* 8. Kernel-Auto WFI sleep gate: 1 ms denied, 15 ms allowed (real CNTV + WFI) */

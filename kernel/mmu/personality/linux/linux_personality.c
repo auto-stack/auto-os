@@ -59,13 +59,18 @@
 #define MAP_ANONYMOUS 0x20ULL
 
 #define AT_NULL   0ULL
+#define AT_PHDR   3ULL
+#define AT_PHENT  4ULL
+#define AT_PHNUM  5ULL
 #define AT_PAGESZ 6ULL
+#define AT_BASE   7ULL
+#define AT_ENTRY  9ULL
 
 #define LINUX_MAX_FDS     16u
 #define LINUX_MAX_PIPES   4u
 #define LINUX_PIPE_BUF    256u
-#define LINUX_BRK_BASE    0x00800000ULL
-#define LINUX_BRK_LIMIT   0x00C00000ULL
+#define LINUX_BRK_BASE    0x00A00000ULL
+#define LINUX_BRK_LIMIT   0x00E00000ULL
 #define LINUX_MMAP_BASE   0x14000000ULL
 #define LINUX_MMAP_LIMIT  0x1C000000ULL
 
@@ -106,7 +111,7 @@ typedef struct {
     uint32_t    size;
 } linux_vfs_entry_t;
 
-static const char VFS_RELEASE_TEXT[] = "AutoKernel-MMU 0.6 (aarch64; linux-personality; smp)\n";
+static const char VFS_RELEASE_TEXT[] = "AutoKernel-MMU 0.7 (aarch64; linux-personality; smp; pt-interp)\n";
 
 static const linux_vfs_entry_t g_vfs_files[] = {
     { "/etc/autokernel-release", VFS_RELEASE_TEXT, sizeof(VFS_RELEASE_TEXT) - 1u },
@@ -114,6 +119,9 @@ static const linux_vfs_entry_t g_vfs_files[] = {
 
 static linux_proc_t g_lprocs[AK_MMU_MAX_DOMAINS];
 static linux_pipe_t g_pipes[LINUX_MAX_PIPES];
+static char         g_interp_path[48];
+static uint8_t      g_interp_elf[16384] __attribute__((aligned(4096)));
+static size_t       g_interp_len = 0u;
 
 volatile uint64_t g_linux_syscalls = 0ULL;
 volatile uint64_t g_linux_stdout_bytes = 0ULL;
@@ -122,6 +130,7 @@ volatile uint64_t g_linux_munmap_pages = 0ULL;
 volatile uint64_t g_linux_wx_denied = 0ULL;
 volatile uint64_t g_linux_pipes_created = 0ULL;
 volatile uint64_t g_linux_pie_relocs = 0ULL;
+volatile uint64_t g_linux_interp_loads = 0ULL;
 volatile uint64_t g_linux_clones = 0ULL;
 volatile uint64_t g_linux_futex_wakes = 0ULL;
 char g_linux_stdout_buf[256];
@@ -237,6 +246,26 @@ static void linux_proc_cleanup(uint32_t tgid)
     }
 }
 
+ak_status_t linux_personality_register_interp(const char *path,
+                                              const uint8_t *elf_bytes,
+                                              size_t elf_len)
+{
+    if (!path || !elf_bytes || elf_len == 0u || elf_len > sizeof(g_interp_elf)) {
+        return AK_EINVAL;
+    }
+    size_t i = 0u;
+    while (path[i] && i < sizeof(g_interp_path) - 1u) {
+        g_interp_path[i] = path[i];
+        ++i;
+    }
+    g_interp_path[i] = '\0';
+    for (size_t k = 0; k < elf_len; ++k) {
+        g_interp_elf[k] = elf_bytes[k];
+    }
+    g_interp_len = elf_len;
+    return AK_OK;
+}
+
 ak_domain_t *linux_personality_spawn_elf(uint32_t id,
                                          const char *name,
                                          const uint8_t *elf_bytes,
@@ -249,6 +278,7 @@ ak_domain_t *linux_personality_spawn_elf(uint32_t id,
     for (size_t i = 0; i < sizeof(*d); ++i) ((uint8_t *)d)[i] = 0u;
     d->id = id;
     d->tgid = id;
+    d->cpu_affinity = AK_CPU_ANY;
     d->asid = (uint16_t)id;
     d->ring_gen = 1u;
     d->state = DOM_READY;
@@ -269,6 +299,29 @@ ak_domain_t *linux_personality_spawn_elf(uint32_t id,
     d->elf_pages = loaded.pages_mapped;
     if (loaded.is_pie) {
         g_linux_pie_relocs += loaded.relocs_applied;
+    }
+
+    uint64_t initial_entry = loaded.entry_va;
+    uint64_t at_base = 0ULL;
+    if (loaded.has_interp) {
+        if (g_interp_len == 0u || !cstr_eq(loaded.interp_path, g_interp_path)) {
+            aspace_release(d->aspace);
+            d->aspace = NULL;
+            return NULL;
+        }
+        ak_elf_loaded_t interp;
+        if (elf64_load_with_bias(&d->aspace->pt, g_interp_elf, g_interp_len,
+                                 AK_ELF_INTERP_BIAS, &interp) != AK_OK) {
+            aspace_release(d->aspace);
+            d->aspace = NULL;
+            return NULL;
+        }
+        d->elf_segments += interp.segments_loaded;
+        d->elf_pages += interp.pages_mapped;
+        g_linux_pie_relocs += interp.relocs_applied;
+        g_linux_interp_loads += 1ULL;
+        initial_entry = interp.entry_va;
+        at_base = interp.load_bias;
     }
 
     uint64_t stk_pa = palloc_alloc_page();
@@ -294,33 +347,39 @@ ak_domain_t *linux_personality_spawn_elf(uint32_t id,
     stk_bytes[str_off + nlen] = 0u;
     uint64_t argv0_va = AK_USER_STACK_VA + str_off;
 
-    uint64_t sp_off = str_off - 64ULL;
+    /* Standard Linux AArch64 initial stack: argc, argv, NULL, envp=NULL, full ELF auxv[] */
+    uint64_t sp_off = str_off - 160ULL; /* 16-byte aligned, 20 uint64_t slots */
     uint64_t *sp_words = (uint64_t *)(uintptr_t)(stk_pa + sp_off);
-    sp_words[0] = 1ULL;
-    sp_words[1] = argv0_va;
-    sp_words[2] = 0ULL;
-    sp_words[3] = 0ULL;
-    sp_words[4] = AT_PAGESZ;
-    sp_words[5] = AK_PAGE_SIZE;
-    sp_words[6] = AT_NULL;
-    sp_words[7] = 0ULL;
+    uint32_t w = 0u;
+    sp_words[w++] = 1ULL;          /* argc */
+    sp_words[w++] = argv0_va;      /* argv[0] */
+    sp_words[w++] = 0ULL;          /* argv[1] = NULL */
+    sp_words[w++] = 0ULL;          /* envp[0] = NULL */
+    sp_words[w++] = AT_PHDR;   sp_words[w++] = loaded.phdr_va;
+    sp_words[w++] = AT_PHENT;  sp_words[w++] = (uint64_t)loaded.phent;
+    sp_words[w++] = AT_PHNUM;  sp_words[w++] = (uint64_t)loaded.phnum;
+    sp_words[w++] = AT_PAGESZ; sp_words[w++] = AK_PAGE_SIZE;
+    sp_words[w++] = AT_BASE;   sp_words[w++] = at_base;
+    sp_words[w++] = AT_ENTRY;  sp_words[w++] = loaded.entry_va;
+    sp_words[w++] = AT_NULL;   sp_words[w++] = 0ULL;
 
     linux_proc_init(id);
     mmu_flush_icache_all();
 
     d->frame = (ak_trap_frame_t *)(void *)(d->kstack + AK_MMU_KSTACK_SIZE - sizeof(ak_trap_frame_t));
     for (size_t i = 0; i < sizeof(*d->frame); ++i) ((uint8_t *)d->frame)[i] = 0u;
-    d->frame->elr_el1  = loaded.entry_va;
+    d->frame->elr_el1  = initial_entry;
     d->frame->sp_el0   = AK_USER_STACK_VA + sp_off;
     d->frame->spsr_el1 = 0x0ULL;
 
     uart_puts("[LINUX-PERS] Spawned ELF64 ");
     uart_puts(name);
-    uart_puts(loaded.is_pie ? " (ET_DYN PIE)" : " (ET_EXEC)");
+    uart_puts(loaded.has_interp ? " (ET_DYN+PT_INTERP)" : (loaded.is_pie ? " (ET_DYN PIE)" : " (ET_EXEC)"));
     uart_puts(" id="); uart_put_u64(id);
-    uart_puts(" entry="); uart_put_hex64(loaded.entry_va);
+    uart_puts(" entry="); uart_put_hex64(initial_entry);
+    uart_puts(" at_base="); uart_put_hex64(at_base);
     uart_puts(" relocs="); uart_put_u64(loaded.relocs_applied);
-    uart_puts(" pages="); uart_put_u64(loaded.pages_mapped);
+    uart_puts(" pages="); uart_put_u64(d->elf_pages);
     uart_puts(" palloc_used="); uart_put_u64(palloc_used_pages());
     uart_puts("\n");
     return d;
@@ -331,8 +390,12 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
                                         int *need_resched)
 {
     uint64_t nr = f->x[8];
+    uint32_t cpu = arch_cpu_id();
     linux_proc_t *lp = &g_lprocs[dom->tgid];
-    g_linux_syscalls += 1ULL;
+    __atomic_fetch_add(&g_linux_syscalls, 1ULL, __ATOMIC_RELAXED);
+    if (cpu == 1u) {
+        __atomic_fetch_add(&g_smp_cpu1_syscalls, 1ULL, __ATOMIC_RELAXED);
+    }
 
     switch (nr) {
     case LINUX_SYS_OPENAT: {
@@ -459,8 +522,10 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
             uint64_t done = 0ULL;
             int faulted = 0;
             while (done < count) {
-                size_t chunk = (count - done > sizeof(tmp)) ? sizeof(tmp) : (size_t)(count - done);
+                size_t chunk = (count - done > sizeof(tmp) - 1u) ? (sizeof(tmp) - 1u) : (size_t)(count - done);
                 if (copy_from_user(dom, tmp, buf_va + done, chunk) != 0) { faulted = 1; break; }
+                tmp[chunk] = '\0';
+                ak_spin_lock(&g_sched_lock);
                 for (size_t i = 0; i < chunk; ++i) {
                     char c = (char)tmp[i];
                     if (fd == 1ULL && g_linux_stdout_bytes < sizeof(g_linux_stdout_buf) - 1u) {
@@ -468,9 +533,9 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
                         g_linux_stdout_buf[g_linux_stdout_bytes + 1u] = '\0';
                     }
                     if (fd == 1ULL) g_linux_stdout_bytes += 1ULL;
-                    if (c == '\n') uart_putc('\r');
-                    uart_putc(c);
                 }
+                ak_spin_unlock(&g_sched_lock);
+                uart_puts((const char *)tmp);
                 done += chunk;
             }
             f->x[0] = faulted ? (uint64_t)LINUX_EFAULT : done;
@@ -571,10 +636,19 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
         uint64_t addr = f->x[0], len = f->x[1];
         if ((addr & (AK_PAGE_SIZE - 1ULL)) != 0ULL || len == 0ULL) { f->x[0] = (uint64_t)LINUX_EINVAL; break; }
         uint64_t pages = (len + AK_PAGE_SIZE - 1ULL) / AK_PAGE_SIZE;
+        uint64_t unmapped = 0ULL;
+        ak_spin_lock(&g_sched_lock);
         for (uint64_t i = 0; i < pages; ++i) {
             if (mmu_unmap_user_page(&dom->aspace->pt, addr + i * AK_PAGE_SIZE) == AK_OK) {
-                g_linux_munmap_pages += 1ULL;
+                unmapped += 1ULL;
             }
+        }
+        g_linux_munmap_pages += unmapped;
+        ak_spin_unlock(&g_sched_lock);
+        if (unmapped > 0ULL) {
+            /* Broadcast Inner-Shareable TLB Shootdown across all SMP cores */
+            __asm__ volatile("dsb ish; tlbi vmalle1is; dsb ish; isb" ::: "memory");
+            __atomic_fetch_add(&g_smp_tlb_shootdowns, 1ULL, __ATOMIC_RELAXED);
         }
         f->x[0] = 0ULL;
         break;
@@ -587,13 +661,20 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
             f->x[0] = (uint64_t)LINUX_EINVAL;
             break;
         }
-        uint32_t cid = domain_alloc_free_id();
-        if (cid == 0u) { f->x[0] = (uint64_t)LINUX_ENOMEM; break; }
+        ak_spin_lock(&g_sched_lock);
+        uint32_t cid = domain_alloc_free_id_locked();
+        if (cid == 0u) {
+            ak_spin_unlock(&g_sched_lock);
+            f->x[0] = (uint64_t)LINUX_ENOMEM;
+            break;
+        }
 
         ak_domain_t *child = &g_domains[cid];
         for (size_t i = 0; i < sizeof(*child); ++i) ((uint8_t *)child)[i] = 0u;
         child->id = cid;
         child->tgid = dom->tgid;
+        /* Place cloned child on peer core (CPU 1) to run truly in parallel with parent! */
+        child->cpu_affinity = (g_smp_cpus_online > 1u) ? (cpu ^ 1u) : AK_CPU_ANY;
         child->asid = dom->asid;
         child->ring_gen = 1u;
         child->state = DOM_READY;
@@ -612,6 +693,10 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
         }
 
         g_linux_clones += 1ULL;
+        ak_spin_unlock(&g_sched_lock);
+
+        /* Send real GICv3 SGI 0 IPI to wake CPU 1 to execute cloned child thread! */
+        smp_wake_peer(cpu ^ 1u);
         f->x[0] = (uint64_t)cid; /* Parent receives child TID */
         break;
     }
@@ -626,7 +711,8 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
             break;
         }
         if (op == FUTEX_WAIT) {
-            uint32_t cur = *(volatile uint32_t *)(uintptr_t)pa;
+            ak_spin_lock(&g_sched_lock);
+            uint32_t cur = __atomic_load_n((volatile uint32_t *)(uintptr_t)pa, __ATOMIC_ACQUIRE);
             if (cur != val) {
                 f->x[0] = (uint64_t)LINUX_EAGAIN;
             } else {
@@ -635,8 +721,10 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
                 f->x[0] = 0ULL;
                 *need_resched = 1;
             }
+            ak_spin_unlock(&g_sched_lock);
         } else if (op == FUTEX_WAKE) {
             uint32_t woken = 0u;
+            ak_spin_lock(&g_sched_lock);
             for (uint32_t i = 1u; i < AK_MMU_MAX_DOMAINS && woken < val; ++i) {
                 ak_domain_t *d = &g_domains[i];
                 if (d->state == DOM_FUTEX_WAIT && d->aspace == dom->aspace && d->futex_uaddr == uaddr) {
@@ -646,6 +734,10 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
                 }
             }
             g_linux_futex_wakes += woken;
+            ak_spin_unlock(&g_sched_lock);
+            if (woken > 0u) {
+                smp_wake_peer(cpu ^ 1u);
+            }
             f->x[0] = (uint64_t)woken;
         } else {
             f->x[0] = (uint64_t)LINUX_ENOSYS;
@@ -655,10 +747,11 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
 
     case LINUX_SYS_EXIT:
     case LINUX_SYS_EXIT_GROUP: {
+        ak_spin_lock(&g_sched_lock);
         dom->exit_code = (int64_t)f->x[0];
         dom->state = DOM_EXITED;
-        uart_puts("[LINUX-PERS] Domain ");
-        uart_puts(dom->name ? dom->name : "?");
+        uart_puts("[LINUX-PERS] cpu="); uart_put_u64(cpu);
+        uart_puts(" Domain "); uart_puts(dom->name ? dom->name : "?");
         uart_puts(nr == LINUX_SYS_EXIT_GROUP ? " exit_group rc=" : " thread_exit rc=");
         uart_put_u64(f->x[0]);
         uart_puts("\n");
@@ -666,7 +759,9 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
         if (is_last) {
             linux_proc_cleanup(dom->tgid);
         }
-        domain_reclaim(dom);
+        domain_reclaim_locked(dom, cpu);
+        ak_spin_unlock(&g_sched_lock);
+        smp_wake_peer(cpu ^ 1u);
         *need_resched = 1;
         break;
     }

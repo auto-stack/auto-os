@@ -1,11 +1,12 @@
-/* AutoKernel MMU: Refcounted Address Space, ELF64 Domain Lifecycle, Upcall & Reclamation. */
+/* AutoKernel MMU: SMP-Safe Refcounted Address Space, ELF64 Domain Lifecycle & Upcall. */
 #include "domain.h"
 #include "elf64.h"
 #include "palloc.h"
 #include "uart.h"
 
 ak_domain_t    g_domains[AK_MMU_MAX_DOMAINS];
-ak_domain_t   *g_current_domain = NULL;
+ak_domain_t   *g_cpu_current[AK_MAX_CPUS];
+ak_spinlock_t  g_sched_lock = { 0u };
 ak_hook_slot_t g_ipc_hook;
 ak_hook_slot_t g_idle_hook;
 volatile uint64_t g_ctx_switches = 0ULL;
@@ -15,6 +16,7 @@ volatile uint64_t g_upcalls_total = 0ULL;
 volatile uint64_t g_green_switches_reported = 0ULL;
 
 static ak_aspace_t g_aspaces[AK_MMU_MAX_ASPACES];
+static uint32_t    g_rr_cursor[AK_MAX_CPUS];
 
 static void mem_zero(void *dst, size_t n)
 {
@@ -26,9 +28,11 @@ void domain_init_all(void)
 {
     mem_zero(g_domains, sizeof(g_domains));
     mem_zero(g_aspaces, sizeof(g_aspaces));
+    mem_zero(g_cpu_current, sizeof(g_cpu_current));
+    mem_zero(g_rr_cursor, sizeof(g_rr_cursor));
     mem_zero(&g_ipc_hook, sizeof(g_ipc_hook));
     mem_zero(&g_idle_hook, sizeof(g_idle_hook));
-    g_current_domain = NULL;
+    g_sched_lock.locked = 0u;
 }
 
 ak_aspace_t *aspace_alloc(uint16_t asid)
@@ -67,7 +71,7 @@ void aspace_release(ak_aspace_t *as)
     }
 }
 
-uint32_t domain_alloc_free_id(void)
+uint32_t domain_alloc_free_id_locked(void)
 {
     for (uint32_t i = 1u; i < AK_MMU_MAX_DOMAINS; ++i) {
         if (g_domains[i].state == DOM_UNUSED) {
@@ -91,6 +95,7 @@ ak_domain_t *domain_spawn_elf(uint32_t id,
     mem_zero(d, sizeof(*d));
     d->id = id;
     d->tgid = id;
+    d->cpu_affinity = AK_CPU_ANY;
     d->asid = (uint16_t)id;
     d->ring_gen = 1u;
     d->state = DOM_READY;
@@ -177,14 +182,14 @@ ak_cap_t domain_mint_disk_cap(uint16_t sector, uint16_t rights)
     return ak_cap_make(sector, 1u, AK_OBJ_VMO, 0u, rights);
 }
 
-void domain_reclaim(ak_domain_t *dom)
+void domain_reclaim_locked(ak_domain_t *dom, uint32_t cpu)
 {
     if (!dom || dom->reclaimed) {
         return;
     }
-    if (g_current_domain == dom) {
+    if (cpu < AK_MAX_CPUS && g_cpu_current[cpu] == dom) {
         mmu_switch_to_kernel_base();
-        g_current_domain = NULL;
+        g_cpu_current[cpu] = NULL;
     }
     uint64_t before = palloc_used_pages();
     aspace_release(dom->aspace);
@@ -195,8 +200,8 @@ void domain_reclaim(ak_domain_t *dom)
     dom->ring_gen = (uint16_t)(dom->ring_gen + 1u);
     if (dom->ring_gen == 0u) dom->ring_gen = 1u;
 
-    uart_puts("[MMU-RECLAIM] Domain ");
-    uart_puts(dom->name ? dom->name : "?");
+    uart_puts("[MMU-RECLAIM] cpu="); uart_put_u64(cpu);
+    uart_puts(" Domain "); uart_puts(dom->name ? dom->name : "?");
     uart_puts(" freed_pages="); uart_put_u64(before - after);
     uart_puts(" palloc_used="); uart_put_u64(after);
     uart_puts("\n");
@@ -205,26 +210,31 @@ void domain_reclaim(ak_domain_t *dom)
 void domain_kill_on_fault(ak_domain_t *dom, uint64_t esr, uint64_t far)
 {
     if (!dom) return;
+    uint32_t cpu = arch_cpu_id();
+    ak_spin_lock(&g_sched_lock);
     dom->state = DOM_FAULTED;
     dom->fault_esr = esr;
     dom->fault_far = far;
     dom->exit_code = (int64_t)AK_EFAULT;
-    g_faults_contained += 1u;
+    __atomic_fetch_add(&g_faults_contained, 1u, __ATOMIC_RELAXED);
 
-    uart_puts("[MMU-TRAP] Domain ");
-    uart_puts(dom->name ? dom->name : "?");
+    uart_puts("[MMU-TRAP] cpu="); uart_put_u64(cpu);
+    uart_puts(" Domain "); uart_puts(dom->name ? dom->name : "?");
     uart_puts(" (id="); uart_put_u64(dom->id);
     uart_puts(") KILLED on hardware EL0 fault: ESR="); uart_put_hex64(esr);
     uart_puts(" EC="); uart_put_hex64((esr >> 26) & 0x3fu);
     uart_puts(" FAR="); uart_put_hex64(far);
     uart_puts(" -> reclaiming frames & revoking cap!\n");
 
-    domain_reclaim(dom);
+    domain_reclaim_locked(dom, cpu);
+    ak_spin_unlock(&g_sched_lock);
+    smp_wake_peer(cpu ^ 1u);
 }
 
-void domain_try_deliver_upcall(ak_domain_t *dom)
+void domain_try_deliver_upcall_locked(ak_domain_t *dom)
 {
-    if (!dom || dom->state != DOM_READY || dom->in_upcall || dom->upcall_entry_va == 0ULL) {
+    if (!dom || (dom->state != DOM_READY && dom->state != DOM_RUNNING) ||
+        dom->in_upcall || dom->upcall_entry_va == 0ULL) {
         return;
     }
     if (ak_cring_is_empty(&dom->cring)) return;
@@ -234,7 +244,7 @@ void domain_try_deliver_upcall(ak_domain_t *dom)
     dom->saved_frame = *dom->frame;
     dom->in_upcall = 1u;
     dom->upcalls_delivered += 1u;
-    g_upcalls_total += 1u;
+    __atomic_fetch_add(&g_upcalls_total, 1u, __ATOMIC_RELAXED);
 
     mem_zero(dom->frame, sizeof(*dom->frame));
     dom->frame->elr_el1  = dom->upcall_entry_va;
@@ -246,7 +256,7 @@ void domain_try_deliver_upcall(ak_domain_t *dom)
     dom->frame->x[3]     = (uint64_t)(int64_t)cqe.status;
 }
 
-void domain_wake_sleepers(ak_ns_t now_ns)
+void domain_wake_sleepers_locked(ak_ns_t now_ns)
 {
     for (uint32_t i = 1u; i < AK_MMU_MAX_DOMAINS; ++i) {
         ak_domain_t *d = &g_domains[i];
@@ -258,7 +268,7 @@ void domain_wake_sleepers(ak_ns_t now_ns)
     }
 }
 
-ak_ns_t domain_earliest_deadline(ak_ns_t now_ns)
+ak_ns_t domain_earliest_deadline_locked(ak_ns_t now_ns)
 {
     ak_ns_t earliest = AK_DEADLINE_NONE;
     for (uint32_t i = 1u; i < AK_MMU_MAX_DOMAINS; ++i) {
@@ -271,15 +281,34 @@ ak_ns_t domain_earliest_deadline(ak_ns_t now_ns)
     return earliest;
 }
 
-ak_domain_t *domain_pick_next(void)
+int domain_any_active_locked(void)
 {
-    uint32_t start = g_current_domain ? g_current_domain->id : 0u;
+    for (uint32_t i = 1u; i < AK_MMU_MAX_DOMAINS; ++i) {
+        ak_dom_state_t st = g_domains[i].state;
+        if (st == DOM_READY || st == DOM_RUNNING ||
+            st == DOM_SLEEPING || st == DOM_FUTEX_WAIT) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+ak_domain_t *domain_pick_next_for_cpu_locked(uint32_t cpu)
+{
+    uint32_t start = g_rr_cursor[cpu];
     for (uint32_t step = 1u; step <= AK_MMU_MAX_DOMAINS; ++step) {
         uint32_t idx = (start + step) % AK_MMU_MAX_DOMAINS;
         if (idx == 0u) continue;
-        if (g_domains[idx].state == DOM_READY) {
-            return &g_domains[idx];
+        ak_domain_t *d = &g_domains[idx];
+        if (d->state != DOM_READY) continue;
+        /* Respect CPU affinity when SMP has >= 2 cores; fall back to CPU 0 on single-core */
+        if (g_smp_cpus_online > 1u && d->cpu_affinity != AK_CPU_ANY && d->cpu_affinity != cpu) {
+            continue;
         }
+        d->state = DOM_RUNNING;
+        d->last_cpu = cpu;
+        g_rr_cursor[cpu] = idx;
+        return d;
     }
     return NULL;
 }

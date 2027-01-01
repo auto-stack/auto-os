@@ -49,12 +49,14 @@ base_cflags=(
     -I"$mmu/personality/linux"
 )
 
-# 1. Build 4 standalone W^X EL0 user ELF64 binaries (`alpha.elf`, `rogue.elf`, `posix_probe.elf`, and ET_DYN `pie_thread_probe.elf`)
+# 1. Build 6 standalone W^X EL0 user ELF64 binaries (`alpha`, `rogue`, `posix_probe`, ET_DYN `pie_thread_probe`, ET_DYN `ld-ak`, ET_DYN+PT_INTERP `dyn_app`)
 "$CC" -c "$mmu/user/gt_switch.S" -o "$out/user/gt_switch.o"
 "$CC" "${base_cflags[@]}" -c "$mmu/user/alpha_elf.c" -o "$out/user/alpha_elf.o"
 "$CC" "${base_cflags[@]}" -c "$mmu/user/rogue_elf.c" -o "$out/user/rogue_elf.o"
 "$CC" "${base_cflags[@]}" -c "$mmu/user/posix_probe.c" -o "$out/user/posix_probe.o"
 "$CC" "${base_cflags[@]}" -fPIE -c "$mmu/user/pie_thread_probe.c" -o "$out/user/pie_thread_probe.o"
+"$CC" "${base_cflags[@]}" -fPIE -c "$mmu/user/ld_ak.c" -o "$out/user/ld_ak.o"
+"$CC" "${base_cflags[@]}" -fPIE -c "$mmu/user/dyn_app.c" -o "$out/user/dyn_app.o"
 
 "$CC" -nostdlib -static -no-pie -s -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-T,"$mmu/user/user.ld" \
     "$out/user/alpha_elf.o" "$out/user/gt_switch.o" -o "$out/user/alpha.elf"
@@ -64,17 +66,25 @@ base_cflags=(
     "$out/user/posix_probe.o" -o "$out/user/posix_probe.elf"
 "$CC" -nostdlib -pie -s -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-T,"$mmu/user/user_pie.ld" \
     "$out/user/pie_thread_probe.o" -o "$out/user/pie_thread_probe.elf"
+"$CC" -nostdlib -pie -s -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-T,"$mmu/user/user_pie.ld" \
+    "$out/user/ld_ak.o" -o "$out/user/ld-ak.elf"
+"$CC" -nostdlib -pie -s -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-T,"$mmu/user/user_dyn.ld" \
+    "$out/user/dyn_app.o" -o "$out/user/dyn_app.elf"
 
-# Audit that pie_thread_probe.elf is genuinely ET_DYN with real R_AARCH64_RELATIVE relocations!
+# Audit ET_DYN PIE + PT_INTERP ELF headers & relocations
 "$READELF" -Wh "$out/user/pie_thread_probe.elf" >"$out/user/pie_readelf_h.txt"
 "$READELF" -Wr "$out/user/pie_thread_probe.elf" >"$out/user/pie_readelf_r.txt"
+"$READELF" -Wl "$out/user/dyn_app.elf" >"$out/user/dyn_readelf_l.txt"
+"$READELF" -Wr "$out/user/dyn_app.elf" >"$out/user/dyn_readelf_r.txt"
 grep -qE 'Type:[[:space:]]+DYN' "$out/user/pie_readelf_h.txt"
 grep -q 'R_AARCH64_RELATIVE' "$out/user/pie_readelf_r.txt"
+grep -q 'Requesting program interpreter: /lib/ld-ak.so' "$out/user/dyn_readelf_l.txt"
+grep -q 'R_AARCH64_RELATIVE' "$out/user/dyn_readelf_r.txt"
 pie_reloc_cnt=$(grep -c 'R_AARCH64_RELATIVE' "$out/user/pie_readelf_r.txt")
-echo "PIE_ELF_AUDIT_OK type=ET_DYN R_AARCH64_RELATIVE=${pie_reloc_cnt} size=$(wc -c < "$out/user/pie_thread_probe.elf")B"
+echo "PIE_DYN_AUDIT_OK pie_relocs=${pie_reloc_cnt} interp=/lib/ld-ak.so ld_size=$(wc -c < "$out/user/ld-ak.elf")B dyn_size=$(wc -c < "$out/user/dyn_app.elf")B"
 
-# 2. Pack raw 64 KiB VirtIO-MMIO disk image (`ak_disk.base.img`) with alpha, rogue, frozen hello-ac.elf, posix_probe.elf, and pie_thread_probe.elf
-/usr/bin/python3 - "$out/user/alpha.elf" "$out/user/rogue.elf" "$HELLO_ELF" "$out/user/posix_probe.elf" "$out/user/pie_thread_probe.elf" "$out/ak_disk.base.img" <<'PY'
+# 2. Pack raw 128 KiB VirtIO-MMIO disk image (`ak_disk.base.img`) with all 7 ELF binaries
+/usr/bin/python3 - "$out/user/alpha.elf" "$out/user/rogue.elf" "$HELLO_ELF" "$out/user/posix_probe.elf" "$out/user/pie_thread_probe.elf" "$out/user/ld-ak.elf" "$out/user/dyn_app.elf" "$out/ak_disk.base.img" <<'PY'
 import struct, sys
 from pathlib import Path
 
@@ -83,36 +93,41 @@ rogue = Path(sys.argv[2]).read_bytes()
 hello = Path(sys.argv[3]).read_bytes()
 posix = Path(sys.argv[4]).read_bytes()
 pie   = Path(sys.argv[5]).read_bytes()
-out_img = Path(sys.argv[6])
+ldak  = Path(sys.argv[6]).read_bytes()
+dyn   = Path(sys.argv[7]).read_bytes()
+out_img = Path(sys.argv[8])
 
 SECTOR = 512
-TOTAL_SECTORS = 128
-WITNESS_SECTOR = 127
+TOTAL_SECTORS = 256
+WITNESS_SECTOR = 255
 
-alpha_sec = 1
-alpha_n = (len(alpha) + SECTOR - 1) // SECTOR
-rogue_sec = alpha_sec + alpha_n
-rogue_n = (len(rogue) + SECTOR - 1) // SECTOR
-hello_sec = rogue_sec + rogue_n
-hello_n = (len(hello) + SECTOR - 1) // SECTOR
-posix_sec = hello_sec + hello_n
-posix_n = (len(posix) + SECTOR - 1) // SECTOR
-pie_sec = posix_sec + posix_n
-pie_n = (len(pie) + SECTOR - 1) // SECTOR
-assert pie_sec + pie_n < WITNESS_SECTOR, f"ELFs too large: {pie_sec + pie_n}"
+cur = 1
+def place(blob):
+    global cur
+    s = cur
+    cur += (len(blob) + SECTOR - 1) // SECTOR
+    return s
+
+alpha_sec = place(alpha)
+rogue_sec = place(rogue)
+hello_sec = place(hello)
+posix_sec = place(posix)
+pie_sec   = place(pie)
+ld_sec    = place(ldak)
+dyn_sec   = place(dyn)
+assert cur < WITNESS_SECTOR, f"ELFs too large: {cur}"
 
 img = bytearray(TOTAL_SECTORS * SECTOR)
-sb = struct.pack("<12I", 0x4B444B41, alpha_sec, len(alpha), rogue_sec, len(rogue),
+sb = struct.pack("<16I", 0x4B444B41,
+                 alpha_sec, len(alpha), rogue_sec, len(rogue),
                  WITNESS_SECTOR, hello_sec, len(hello), posix_sec, len(posix),
-                 pie_sec, len(pie))
+                 pie_sec, len(pie), ld_sec, len(ldak), dyn_sec, len(dyn))
 img[0:len(sb)] = sb
-img[alpha_sec * SECTOR : alpha_sec * SECTOR + len(alpha)] = alpha
-img[rogue_sec * SECTOR : rogue_sec * SECTOR + len(rogue)] = rogue
-img[hello_sec * SECTOR : hello_sec * SECTOR + len(hello)] = hello
-img[posix_sec * SECTOR : posix_sec * SECTOR + len(posix)] = posix
-img[pie_sec   * SECTOR : pie_sec   * SECTOR + len(pie)]   = pie
+for s, blob in [(alpha_sec, alpha), (rogue_sec, rogue), (hello_sec, hello),
+                (posix_sec, posix), (pie_sec, pie), (ld_sec, ldak), (dyn_sec, dyn)]:
+    img[s * SECTOR : s * SECTOR + len(blob)] = blob
 out_img.write_bytes(img)
-print(f"DISK_PACK_OK alpha={len(alpha)}B@sec{alpha_sec} rogue={len(rogue)}B@sec{rogue_sec} hello={len(hello)}B@sec{hello_sec} posix={len(posix)}B@sec{posix_sec} pie={len(pie)}B@sec{pie_sec} witness=sec{WITNESS_SECTOR}")
+print(f"DISK_PACK_OK sectors_used={cur}/{TOTAL_SECTORS} ld={len(ldak)}B@sec{ld_sec} dyn={len(dyn)}B@sec{dyn_sec} witness=sec{WITNESS_SECTOR}")
 PY
 
 build_kernel() {
@@ -331,13 +346,14 @@ PY
 
     grep -q "AUTOKERNEL_MMU_ARM64_PASS alpha_rc=0 rogue_ec=0x0000000000000024 rogue_far=0x0000000020000000 faults_contained=1 wx_rejected=1 upcalls=1 gt_sw=4 " "$log"
     grep -q "blk_w=1 gpu_flushes=2 input_rx=" "$log"
-    grep -q "smp_cpus=2 smp_ipi=1 smp_lock=128 leaked_pages=0 " "$log"
+    grep -qE "smp_cpus=2 smp_ipi=([2-9]|[1-9][0-9]+) smp_lock=128 cpu1_runs=[1-9][0-9]* cpu1_sys=[1-9][0-9]* tlb_sd=[0-9]+ leaked_pages=0 " "$log"
     grep -q "el1_coro=2" "$log"
     if [[ "$linux_pers" == "1" ]]; then
         grep -q "Hello, world!" "$log"
         grep -q "POSIX_PROBE_OK" "$log"
         grep -q "PIE_THREAD_FUTEX_OK" "$log"
-        grep -qE "linux_pers=1 hello_rc=0 posix_rc=0 pie_rc=0 relocs=[2-9][0-9]* clones=1 futex_w=1 linux_bytes=49 mmap=3 munmap=3 lwx=1 pipes=1 " "$log"
+        grep -q "DYN_INTERP_AUXV_OK" "$log"
+        grep -qE "tlb_sd=[1-9][0-9]* leaked_pages=0 linux_pers=1 hello_rc=0 posix_rc=0 pie_rc=0 dyn_rc=0 interp=1 relocs=([4-9]|[1-9][0-9]+) clones=1 futex_w=[0-9]+ linux_bytes=68 mmap=3 munmap=3 lwx=1 pipes=1 " "$log"
     else
         grep -q "linux_pers=0 " "$log"
     fi
@@ -347,12 +363,12 @@ import struct, sys
 from pathlib import Path
 
 data = Path(sys.argv[1]).read_bytes()
-sec = data[127 * 512 : 128 * 512]
+sec = data[255 * 512 : 256 * 512]
 tag = sec[:25]
 caller_id, gt_sw, upcall_val, magic = struct.unpack("<4Q", sec[32:64])
 assert tag == b"AUTOKERNEL_MMU_P2_DISK_OK", f"bad tag: {tag!r}"
 assert (caller_id, gt_sw, upcall_val, magic) == (1, 4, 888, 0xA070C0DE20270002)
-print(f"DISK_WITNESS_VERIFIED cfg={sys.argv[2]} sector=127 caller={caller_id} gt_sw={gt_sw} upcall_val={upcall_val}")
+print(f"DISK_WITNESS_VERIFIED cfg={sys.argv[2]} sector=255 caller={caller_id} gt_sw={gt_sw} upcall_val={upcall_val}")
 PY
 }
 

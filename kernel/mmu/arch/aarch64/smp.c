@@ -11,9 +11,14 @@ extern void ak_secondary_entry(void);
 volatile uint32_t g_smp_cpus_online = 1u;
 volatile uint32_t g_smp_ipi_rx = 0u;
 volatile uint32_t g_smp_lock_counter = 0u;
+volatile uint32_t g_smp_shutdown = 0u;
+volatile uint64_t g_smp_cpu1_el0_runs = 0ULL;
+volatile uint64_t g_smp_cpu1_syscalls = 0ULL;
+volatile uint64_t g_smp_tlb_shootdowns = 0ULL;
 
 static volatile uint32_t g_cpu1_ready = 0u;
 static volatile uint32_t g_cpu1_done = 0u;
+static volatile uint32_t g_smp_sched_go = 0u;
 static ak_spinlock_t     g_smp_test_lock = { 0u };
 
 uint32_t arch_cpu_id(void)
@@ -69,9 +74,25 @@ void ak_secondary_main(uint64_t cpu_id)
     }
 
     __atomic_store_n(&g_cpu1_done, 1u, __ATOMIC_RELEASE);
-    for (;;) {
-        __asm__ volatile("wfi");
+
+    /* Wait until CPU 0 finishes spawning domains, then join the parallel EL0 scheduler! */
+    while (__atomic_load_n(&g_smp_sched_go, __ATOMIC_ACQUIRE) == 0u) {
+        __asm__ volatile("dsb sy; wfi; msr daifclr, #2; isb; msr daifset, #2; isb" ::: "memory");
     }
+    ak_secondary_sched_loop();
+}
+
+void smp_wake_peer(uint32_t target_cpu)
+{
+    if (g_smp_cpus_online > 1u && target_cpu < AK_MAX_CPUS) {
+        gicv3_send_sgi(target_cpu, AK_SGI_IPI_IRQ);
+    }
+}
+
+void smp_release_secondary_scheduler(void)
+{
+    __atomic_store_n(&g_smp_sched_go, 1u, __ATOMIC_RELEASE);
+    smp_wake_peer(1u);
 }
 
 ak_status_t smp_bringup_and_verify(void)
@@ -82,14 +103,12 @@ ak_status_t smp_bringup_and_verify(void)
         return AK_EAGAIN;
     }
 
-    for (uint32_t spin = 0; spin < 5000000u; ++spin) {
-        if (__atomic_load_n(&g_cpu1_ready, __ATOMIC_ACQUIRE) != 0u) {
-            break;
+    ak_ns_t deadline = arch_time_ns() + 2000000000ULL;
+    while (!__atomic_load_n(&g_cpu1_ready, __ATOMIC_ACQUIRE)) {
+        if (arch_time_ns() >= deadline) {
+            return AK_ETIMEDOUT;
         }
         __asm__ volatile("yield");
-    }
-    if (!__atomic_load_n(&g_cpu1_ready, __ATOMIC_ACQUIRE)) {
-        return AK_ETIMEDOUT;
     }
 
     /* Send real GICv3 SGI 0 IPI from CPU 0 -> CPU 1! */
@@ -102,14 +121,14 @@ ak_status_t smp_bringup_and_verify(void)
         ak_spin_unlock(&g_smp_test_lock);
     }
 
-    for (uint32_t spin = 0; spin < 5000000u; ++spin) {
-        if (__atomic_load_n(&g_cpu1_done, __ATOMIC_ACQUIRE) != 0u) {
-            break;
+    deadline = arch_time_ns() + 2000000000ULL;
+    while (!__atomic_load_n(&g_cpu1_done, __ATOMIC_ACQUIRE)) {
+        if (arch_time_ns() >= deadline) {
+            return AK_ETIMEDOUT;
         }
         __asm__ volatile("yield");
     }
-    if (!__atomic_load_n(&g_cpu1_done, __ATOMIC_ACQUIRE) ||
-        g_smp_ipi_rx < 1u || g_smp_lock_counter != 128u) {
+    if (g_smp_ipi_rx < 1u || g_smp_lock_counter != 128u) {
         return AK_EFAULT;
     }
 

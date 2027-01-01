@@ -51,10 +51,11 @@ void gicv3_init(void)
     GICR_WAKER &= ~(1u << 1);
     while ((GICR_WAKER & (1u << 2)) != 0u) {}
 
-    /* Configure PPI 27 (CNTV) as Group 1 NS, priority 0x80, enabled */
-    GICR_IGROUPR0 |= (1u << AK_CNTV_IRQ);
+    /* Configure PPI 27 (CNTV) and SGI 0 (IPI from CPU 1) as Group 1 NS, priority 0x80, enabled */
+    GICR_IGROUPR0 |= (1u << AK_CNTV_IRQ) | (1u << AK_SGI_IPI_IRQ);
     GICR_IPRIORITYR(AK_CNTV_IRQ) = 0x80u;
-    GICR_ISENABLER0 = (1u << AK_CNTV_IRQ);
+    GICR_IPRIORITYR(AK_SGI_IPI_IRQ) = 0x80u;
+    GICR_ISENABLER0 = (1u << AK_CNTV_IRQ) | (1u << AK_SGI_IPI_IRQ);
     __asm__ volatile("dsb sy; isb" ::: "memory");
 
     /* Enable GICv3 CPU system register interface */

@@ -42,9 +42,17 @@ void _user_start(uint64_t domain_id)
         sys3(AK_SYS_EXIT, 31, 0, 0);
     }
 
-    /* 1. Pop rewritten IPC message (770) from our Completion Ring */
+    /* 1. Pop rewritten IPC message (770) from our Completion Ring (may run concurrently with alpha on CPU 0!) */
     uint64_t src = 0, v0 = 0, v1 = 0;
-    if (sys_poll(&src, &v0, &v1) != (int64_t)AK_OK || src != 1 || v0 != 770 || v1 != 0xBEEF) {
+    int64_t prc = (int64_t)AK_EAGAIN;
+    for (int tries = 0; tries < 200000; ++tries) {
+        prc = sys_poll(&src, &v0, &v1);
+        if (prc == (int64_t)AK_OK) {
+            break;
+        }
+        sys3(AK_SYS_YIELD, 0, 0, 0);
+    }
+    if (prc != (int64_t)AK_OK || src != 1 || v0 != 770 || v1 != 0xBEEF) {
         sys3(AK_SYS_EXIT, 32, v0, v1);
     }
 

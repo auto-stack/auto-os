@@ -86,7 +86,7 @@ kernel/
 
 ---
 
-## 4. 分期演进路线（AK-01 → AK-06）
+## 4. 分期演进路线（AK-01 → AK-10，对齐 MMU OS 内核里程碑 M1）
 
 1. **AK-01（已完成，本分支实证）**：建立 `kernel/{core, rtos, mmu}` 统一代码家族；落地 freestanding C11 `kernel/core/` 原语、Rust `#![no_std]` `autokernel-core-abi` 逐字节镜像、现有 ESP32 RTOS 完整迁入与 `rtos_core_adapter` 融合测试；保留 Host/S3/P4/C6/C3 符号闭合、10k 压测与 RV32 QEMU 实跑 100% 通过。
 2. **AK-02（仿真与内核侧已闭环，待 Tab5 实物收口）**：
@@ -108,3 +108,12 @@ kernel/
    - **真多核 ARM64 SMP（`smp.c` + `gicv3.c` + `boot.S`）**：在 QEMU `-smp 2`（TCG `187~202 ms` 与 Spark 硬件 KVM `181~231 ms`，全量与裁剪 4 组全过）通过 PSCI `CPU_ON_64 (0xC4000003)` 实启副核 CPU 1，独立开启 39 位 MMU 与 GICv3 每核 Redistributor（`stride=0x20000`），实证 `WFI` 休眠 + `ICC_SGI1R_EL1` SGI 0 核间中断唤醒（`smp_cpus=2, smp_ipi=1`）及双核并发 `ak_spinlock_t` 自旋锁竞争（`64 + 64 == 128` 零丢失）；
    - **真 `ET_DYN` PIE ELF64 装载（`elf64.c`）**：支持 `ET_DYN` 位置无关可执行文件（`AK_ELF_PIE_BIAS=0x0060_0000`）、解析 `PT_DYNAMIC`/`DT_RELA` 并原地应用 `R_AARCH64_RELATIVE` 重定位（`readelf -Wh/-Wr` 双审计通过），同时解析 `PT_INTERP` 并严格维持 W^X；
    - **多线程 Linux Personality（`domain.c` + `linux_personality.c` + `pie_thread_probe.elf`）**：地址空间升级为引用计数 `ak_aspace_t`，新增 `clone(CLONE_VM|CLONE_THREAD|CLONE_SETTLS)`、每线程独立硬件 `TPIDR_EL0` TLS、`futex(FUTEX_WAIT/FUTEX_WAKE)` 与 `gettid`；实证 `pie_thread_probe.elf` 跨线程 TLS 隔离（`0x1111AAAA` vs `0x2222BBBB`）、`futex` 阻塞唤醒、子线程 `SYS_exit` 保持共享页表存活（`freed_pages=0`）、主线程 `SYS_exit_group` 归零释放（`leaked_pages=0`），关闭 `CONFIG_LINUX_PERSONALITY=0` 仍保持 `linux_personality_symbols=0`（立省 `8,084 B .text`）。
+7. **AK-07（已实证闭环：真多核并行 EL0 调度 + 核间 IPI/TLB Shootdown + `PT_INTERP` 两阶段动态链接装载）**：
+   - **真多核并行 EL0 调度**：将全局 `g_current_domain` 升级为每核 `g_cpu_current[AK_MAX_CPUS]`，引入 `DOM_RUNNING`、`g_sched_lock` 及 SMP 安全的 `palloc`/`uart`；CPU 1 不再仅做启动自检，而是直接进入并行 EL0 调度循环，在 TCG 与 Spark 硬件 KVM 上与 CPU 0 真正并发执行 `rogue.elf`（含 CPU 1 硬件 EL0 Data Abort 隔离与回收）、`dyn-app` 及 `pie-probe` 克隆子线程（`cpu1_runs>=1~5, cpu1_sys>=5~31, smp_ipi>=6~13`），并在 `munmap` 实证全核 Inner-Shareable TLB Shootdown（`tlbi vmalle1is`, `tlb_sd=1`）；
+   - **`PT_INTERP` 两阶段动态链接器装载 + 完整 Linux `auxv`**：`elf64.c` 支持自定义偏置装载与 `PT_INTERP` 路径/`AT_PHDR` 解析；内核按需同步将 `/lib/ld-ak.so`（`ld-ak.elf`）映射至 `0x0080_0000` 并向初始栈压入完整 `AT_PHDR`/`AT_PHENT`/`AT_PHNUM`/`AT_PAGESZ`/`AT_BASE`/`AT_ENTRY`；独立动态链接器在纯 EL0 校验 `auxv` 及内存 `PHDR` 后移交控制权至 `dyn_app.elf`（`DYN_INTERP_AUXV_OK`, `interp=1, relocs=4`, `leaked_pages=0`）；关闭 `CONFIG_LINUX_PERSONALITY=0` 立省 `9,483 B .text`（`38,297 B → 28,814 B`）。
+8. **AK-08（规划中，M1 必修 1/3：持久文件系统 + 真实进程生命周期 `fork`/`execve`/`wait4` + 信号）**：
+   - 在 VirtIO-Blk 上落地轻量可读/可写持久文件系统（如只读/可写 `ext2`/`tarfs+tmpfs` 挂载），补齐 `execve`、`fork`/`vfork`（含写时复制 CoW 页表）、`wait4`、`chdir`/`getcwd`/`getdents64` 与基础信号投递（`rt_sigaction`/`kill`），使自研内核具备完整交互式 Shell（如静态/动态 `busybox`/`toybox`）运行能力。
+9. **AK-09（规划中，M1 必修 2/3：VirtIO-Net 网络驱动 + TCP/IP 套接字闭环）**：
+   - 落地 VirtIO-MMIO v2 Net 驱动（`virtio_net.c`）与极简协议栈/套接字系统调用（`socket`/`bind`/`listen`/`accept`/`connect`/`sendto`/`recvfrom`/`epoll`），在 QEMU user-net/loopback 下实证真实以太网帧收发与跨进程/宿主机 TCP/UDP 通信。
+10. **AK-10（规划中，M1 必修 3/3：首个原生 AutoOS 交互桌面 + 动态 Linux 应用混跑验收 — 达成 MMU 内核里程碑 M1）**：
+    - 跑通真实第三方 Linux ARM64 动态/静态工具链程序（如 `busybox sh` / 动态 `musl` 程序）与原生能力隔离 AutoUI 渲染客户端（经 VirtIO-GPU 2D/双缓冲 + VirtIO-Input 键鼠）同核并行，并固化真机/KVM 压测与零泄漏验收门禁。

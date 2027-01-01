@@ -1,5 +1,6 @@
-/* AutoKernel MMU: Bitmap 4 KiB Physical Frame Allocator (freestanding C11). */
+/* AutoKernel MMU: SMP-Safe Bitmap 4 KiB Physical Frame Allocator (freestanding C11). */
 #include "palloc.h"
+#include "smp.h"
 
 #define MAX_FRAMES 16384u /* 64 MiB max tracked pool */
 
@@ -7,6 +8,7 @@ static uint64_t g_pool_base = 0ULL;
 static uint64_t g_total_frames = 0ULL;
 static uint64_t g_used_frames = 0ULL;
 static uint64_t g_bitmap[MAX_FRAMES / 64u];
+static ak_spinlock_t g_palloc_lock = { 0u };
 
 static void zero_4k(uint64_t pa)
 {
@@ -38,25 +40,30 @@ void palloc_init(uint64_t pool_start_pa, uint64_t pool_end_pa)
 
 uint64_t palloc_alloc_page(void)
 {
+    ak_spin_lock(&g_palloc_lock);
     uint64_t words = (g_total_frames + 63u) / 64u;
-    for (uint64_t w = 0; w < words; ++w) {
+    uint64_t pa = 0ULL;
+    for (uint64_t w = 0; w < words && !pa; ++w) {
         if (g_bitmap[w] != ~0ULL) {
             for (uint64_t bit = 0; bit < 64u; ++bit) {
                 uint64_t idx = w * 64u + bit;
                 if (idx >= g_total_frames) {
-                    return 0ULL;
+                    break;
                 }
                 if ((g_bitmap[w] & (1ULL << bit)) == 0ULL) {
                     g_bitmap[w] |= (1ULL << bit);
                     g_used_frames += 1ULL;
-                    uint64_t pa = g_pool_base + idx * AK_PALLOC_PAGE_SIZE;
-                    zero_4k(pa);
-                    return pa;
+                    pa = g_pool_base + idx * AK_PALLOC_PAGE_SIZE;
+                    break;
                 }
             }
         }
     }
-    return 0ULL;
+    ak_spin_unlock(&g_palloc_lock);
+    if (pa) {
+        zero_4k(pa);
+    }
+    return pa;
 }
 
 void palloc_free_page(uint64_t pa)
@@ -70,10 +77,12 @@ void palloc_free_page(uint64_t pa)
     }
     uint64_t w = idx / 64u;
     uint64_t bit = idx % 64u;
+    ak_spin_lock(&g_palloc_lock);
     if ((g_bitmap[w] & (1ULL << bit)) != 0ULL) {
         g_bitmap[w] &= ~(1ULL << bit);
         g_used_frames -= 1ULL;
     }
+    ak_spin_unlock(&g_palloc_lock);
 }
 
 uint64_t palloc_total_pages(void)
@@ -83,7 +92,10 @@ uint64_t palloc_total_pages(void)
 
 uint64_t palloc_used_pages(void)
 {
-    return g_used_frames;
+    ak_spin_lock(&g_palloc_lock);
+    uint64_t u = g_used_frames;
+    ak_spin_unlock(&g_palloc_lock);
+    return u;
 }
 
 /* Required by GCC freestanding C11 for large struct copy/zero lowering. */
