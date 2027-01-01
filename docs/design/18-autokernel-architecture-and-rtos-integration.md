@@ -1,7 +1,7 @@
 # AutoKernel 架构设计与现有 ESP32 RTOS 融合审计
 
-> **状态**：架构定案与首期重构落地（`autokernel-reorg` 分支） · 2027-01-01  
-> **关联设计**：[06-low-power-devices-and-kernel-roadmap.md](06-low-power-devices-and-kernel-roadmap.md#4-自研内核与兼容范围) · [11-autoos-capability-system.md](11-autoos-capability-system.md) · [MCU RTOS 演进路线](../roadmaps/autoos-mcu-rtos-lvgl.md)
+> **状态**：**M1 正式达成（`AK-01` → `AK-10`，`main @ 34eecf9`） · M2 已规划（`AK-11` → `AK-15`）** · 2027-01-02  
+> **关联设计**：[06-low-power-devices-and-kernel-roadmap.md](06-low-power-devices-and-kernel-roadmap.md#4-自研内核与兼容范围) · [11-autoos-capability-system.md](11-autoos-capability-system.md) · [AutoKernel 里程碑与 M2 演进路线](../roadmaps/autokernel-mmu.md) · [MCU RTOS 演进路线](../roadmaps/autoos-mcu-rtos-lvgl.md)
 
 ---
 
@@ -36,9 +36,11 @@ kernel/
 │           #   boards/m5stack-tab5/ (ESP32-P4 + C6 固件与 FreeRTOS 对照基线)
 │           #   shell/ (嵌入式 Tab5 OS 8 应用与 a2lvgl 控件库，彻底剥离内核目录)
 │
-└── mmu/    # 【MMU 模块化框架核】Framekernel，面向 SoC/PC (RV64 → ARM64 → x86_64)
+└── mmu/    # 【MMU 模块化框架核】Framekernel，面向 SoC/PC (ARM64 M1 已达成 → M2 深化 → M3 RV64/x86_64)
             #   crates/autokernel-core-abi (零依赖 #![no_std] Rust 逐字节镜像 core/)
-            #   后续分期：arch / mm(Domain+VMO) / sched(Carrier+Upcall) / cap / hooks / linux-personality
+            #   arch/aarch64/ (39-bit CoW 页表、GICv3 SMP、VirtIO-Blk/GPU/Input/Net)
+            #   src/ (palloc、ELF64 EXEC/PIE/PT_INTERP、AKFS、net_stack、domain 并发调度)
+            #   personality/linux/ (CONFIG_LINUX_PERSONALITY=1/0 零残留可裁剪 POSIX/Linux ABI)
 ```
 
 ---
@@ -86,7 +88,7 @@ kernel/
 
 ---
 
-## 4. 分期演进路线（AK-01 → AK-10，对齐 MMU OS 内核里程碑 M1）
+## 4. 分期演进路线（M1 已达成：AK-01 → AK-10；M2 已规划：AK-11 → AK-15）
 
 1. **AK-01（已完成，本分支实证）**：建立 `kernel/{core, rtos, mmu}` 统一代码家族；落地 freestanding C11 `kernel/core/` 原语、Rust `#![no_std]` `autokernel-core-abi` 逐字节镜像、现有 ESP32 RTOS 完整迁入与 `rtos_core_adapter` 融合测试；保留 Host/S3/P4/C6/C3 符号闭合、10k 压测与 RV32 QEMU 实跑 100% 通过。
 2. **AK-02（仿真与内核侧已闭环，待 Tab5 实物收口）**：
@@ -120,3 +122,15 @@ kernel/
 10. **AK-10（已实证闭环 — MMU OS 内核里程碑 M1 正式达成！）**：
     - 升级 `virtio_blk` 多扇区 DMA 读与 `linux_personality` 完整 glibc 静态运行时契约（16 KiB 用户栈、`AT_RANDOM` 栈金丝雀、`uname`/`fcntl`/`ioctl`/`writev`/`sendfile`/`readlinkat`/`mprotect`/`prlimit64`/`getrandom`/`set_robust_list`/`rseq`/`CLONE_CHILD_SETTID`/`WNOHANG` 及 `/proc/self/exe` 映射）；
     - 在 **QEMU TCG（237 ms）与 Spark 硬件 ARM64 KVM（~220 ms）** 双核 `-smp 2` 上，与原生能力隔离 AutoUI M1 多组件桌面（`320×240` 状态栏+徽标+双遥测卡+交互动作卡 QMP 逐像素验签）、故障隔离域 `rogue`、冻结 `hello-ac.elf`、动态 `PT_INTERP` 链接器、多线程 `pie-probe` 及 VirtIO-Net 套接字探针**同核并发跑通未经修改的 `1.91 MiB` 上游 ARM64 `/bin/busybox sh`**（执行 `uname -srm` 输出 `AutoKernel 1.0.0-m1 aarch64`、重定向写盘 `/tmp/bb.txt`、跨核 CoW `fork` + `execve("/proc/self/exe")` 运行 `cat` 与 `ls`，`forks=3, execs=2, cow=45, bb_rc=0`），宿主离线回读校验 `/tmp/persist.txt` 与 `/tmp/bb.txt` 双双持久化，全部物理页零泄漏（`leaked_pages=0`），且 `CONFIG_LINUX_PERSONALITY=0` 仍保持零符号裁剪（`.text` `64,199 B → 43,054 B`，立省 **21,145 B**）。
+
+---
+
+## 5. 下一里程碑（M2：AK-11 → AK-15 规划摘要）
+
+M1 已验证“轻量化同源核心 + 多核隔离 + 持久存储/图形/输入/网络 + 真实上游静态 BusyBox”的完整闭环；M2 将聚焦生产级动态生态、TCP 与本地 IPC、多核抢占与按需缺页、共享内存多窗口合成与可验证动态策略虚拟机（详细分期、模块设计与硬验收门禁见 [AutoKernel 里程碑与演进路线](../roadmaps/autokernel-mmu.md#3-m2-详细实施计划ak-11--ak-15)）：
+
+1. **AK-11（上游 `musl` 动态链接生态 + `AKFS v2` + 文件 `mmap`）**：补齐 `mkdirat`/文件映射 `mmap`/`MAP_FIXED`/真页表 `mprotect`，跑通真实上游 `/lib/ld-musl-aarch64.so.1` + 自建 `.so` 动态多线程程序；
+2. **AK-12（完整 TCP 协议栈 + `AF_UNIX` + `epoll`）**：RFC 793 TCP 状态机与宿主机真实 HTTP/TCP 长连接收发、`AF_UNIX` 本地流套接字与 `epoll_create1`/`epoll_ctl`/`epoll_pwait`；
+3. **AK-13（4 核抢占式 SMP + 硬件按需缺页）**：扩展至 `-smp 4`、每核独立 10 ms CNTV 周期时间片真抢占（打破 EL0 忙循环）+ 工作窃取调度 + VMA 按需零页分配（Demand Zero Paging）；
+4. **AK-14（VirtIO-Tablet 鼠标 + 共享内存 VMO 零拷贝双窗原生合成）**：新增 `virtio-tablet-device` 驱动与能力门禁共享 VMO 系统调用，实现独立 EL0 合成域与双 EL0 AutoUI 客户端 `640×480` 零拷贝合成、键鼠切换焦点与故障自愈；
+5. **AK-15（可验证 Kernel-Auto 策略字节码 VM + 统一 `arch_hal.h` — M2 验收收口）**：落地寄存器策略 VM 与静态验证器（禁止死循环/越界/超燃料，支持 EL0 动态加载至 IPC/网络包过滤/休眠门禁），并抽离 `kernel/mmu/arch/arch_hal.h` 为 M3 多架构移植（RV64/x86_64）与物理板卡适配收口。

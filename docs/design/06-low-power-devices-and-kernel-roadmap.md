@@ -1,6 +1,6 @@
 # AutoOS 低功耗设备与内核路线
 
-**目标设计 r18 · 2027-01-01**。x86_64 已依次验证 [StarryOS](../roadmaps/autoos-kernel-ports.md#k-01) 和 [zCore](../roadmaps/autoos-kernel-ports.md#k-02) 的应用用例。ARM64 已在 [Spark 上完成轨道 1 全部闭环（K-05 A～E、PLAN-161 真实 WFI+GICv3、PLAN-162 zCore 可写块盘多窗会话、PLAN-163 StarryOS ARM64 零补丁复验）](#spark-arm64)，并完成[轨道 2 Phase 1–2（PLAN-164 / PLAN-165 原生纯 Rust DRM/KMS Wayland＋RQHost 合成器 `host/compositor`）](#31-原生-wayland-合成器与-rqhost)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
+**目标设计 r19 · 2027-01-02**。x86_64 已依次验证 [StarryOS](../roadmaps/autoos-kernel-ports.md#k-01) 和 [zCore](../roadmaps/autoos-kernel-ports.md#k-02) 的应用用例。ARM64 已在 [Spark 上完成轨道 1 全部闭环（K-05 A～E、PLAN-161 真实 WFI+GICv3、PLAN-162 zCore 可写块盘多窗会话、PLAN-163 StarryOS ARM64 零补丁复验）](#spark-arm64)，并完成[轨道 2 Phase 1–2（PLAN-164 / PLAN-165 原生纯 Rust DRM/KMS Wayland＋RQHost 合成器 `host/compositor`）](#31-原生-wayland-合成器与-rqhost)。自研内核采用「一套代码家族、双核分立、共享 `kernel/core/` 原语」架构（[设计 18](18-autokernel-architecture-and-rtos-integration.md)）：MCU RTOS（[PLAN-126](../plans/126-esp32-rtos-phase1.md) / `AK-01..02`）已在 S3/P4/C6 与 RV32 QEMU 闭环（仅待 Tab5 上板实测）；**MMU 框架核已完成首个可用里程碑 M1（`AK-03..AK-10`，`main @ 34eecf9`）**，M2（`AK-11..AK-15`）已规划就绪（见[AutoKernel 里程碑路线](../roadmaps/autokernel-mmu.md)）。
 
 AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的设备。首个市场切入点是厂商控制应用的专用触控平板、便携终端和控制屏。这些设备需要触控、多应用或进程隔离、本地存储、联网和可靠更新，适合用同一业务流程直接对比出厂 Android。手表和眼镜沿用 AutoUI 的应用与交互模型，按各自硬件和负载决定运行哪些系统服务。
 
@@ -169,12 +169,12 @@ RQ 应用     → 绘制命令 → 宿主重放成缓冲区 ──┼→ 统一�
 
 [PLAN-126 · ESP32 RTOS 第一阶段实施计划](../plans/126-esp32-rtos-phase1.md)覆盖 MCU 基线、独立启动、FreeRTOS 对照、Auto/a2c 与 C／汇编分工，以及 Windows 原生、QEMU 和同板实机的验收。
 
-| 阶段 | 首个可验证结果 |
+| 阶段 | 状态与首个可验证结果 |
 |---|---|
-| MCU 基线与工具链 | 同一带屏 ESP32 用 ESP-IDF FreeRTOS＋LVGL 跑通触摸、启动器和设置持久化。冻结板级基线与构建身份，核验 Auto 生成物在裸机工具链中的链接闭包、关键 ABI 和运行时依赖。Windows 原生环境重放触摸、IPC 和超时行为。 |
-| 自研单核 RTOS | 在 ESP32 用同一批应用验证定时器、抢占、有界消息与空闲睡眠。用忙循环任务被 ISR 唤醒的高优先级任务抢占来区分真实抢占和主动让出，检查恢复状态。QEMU 复跑架构路径，真机报告内存、唤醒延迟与功耗。 |
-| MMU 进程原型 | 在 QEMU `riscv64 virt` 用 `spawn` 独立加载两个用户态 ELF。验证系统调用、地址空间、IPC、资源回收和故障隔离，用 VirtIO 接一项真实 I/O。对照 MCU 与 MMU 使用的模块及测试，实证哪些能共用。[QEMU RISC-V virt](https://www.qemu.org/docs/master/system/riscv/virt.html) |
-| 固定板与 PC 虚拟机 | 选一块 ARM64 SoC 走过启动、显示、输入、存储、联网与挂起恢复的目标应用闭环，再向 x86-64 QEMU 迁移进程型内核。驱动、固件、DMA、IOMMU 与电源能力按板核验。PC 真机扩围依据选定设备和用户任务的数据。 |
+| MCU 基线与工具链 | ✅ **内核/仿真闭环（待 Tab5 真机）**：`kernel/rtos/` 收编 AutoOS v2 RTOS，与 `kernel/core/` 共享原语、协程执行器及 CRC-16 跨核 RPC，Host/S3/P4/C6 零 libc 闭包、10k 压测与 RV32 QEMU 全绿。 |
+| 自研 MMU 内核 **M1**（`AK-03` → `AK-10`） | ✅ **已达成（`34eecf9`）**：ARM64 模块化框架核（62.7 KiB 全量 / 42.0 KiB 零残留裁剪 `.text`），双核真并行 SMP EL0 + 硬件 CoW `fork`/`execve`/`wait4`/信号 + 持久 `AKFS` + VirtIO-Blk/GPU/Input/Net 四驱动 + **未修改上游 `1.91 MiB` `/bin/busybox sh`** 与原生 AutoUI 桌面同核并发，TCG & Spark 硬件 KVM 24/24 冷启零页泄漏。详见[设计 18](18-autokernel-architecture-and-rtos-integration.md)与[AutoKernel 路线](../roadmaps/autokernel-mmu.md)。 |
+| 自研 MMU 内核 **M2**（`AK-11` → `AK-15`） | 🧭 **已规划**：真实上游 `ld-musl-aarch64.so.1` 动态多库与多线程 + 完整 TCP/`AF_UNIX`/`epoll` + 4 核抢占式 SMP 与按需缺页 + VirtIO-Tablet 键鼠双窗共享 VMO 零拷贝合成 + 可验证 Kernel-Auto 策略字节码引擎 + 统一 `arch_hal.h`。 |
+| 多架构与物理板 **M3**（`AK-16`+） | ⬜ **待 M2 完成后开启**：基于 `arch_hal.h` 移植 RV64 与 x86_64，并在固定 ARM64 SoC 物理板（含 DRM/KMS 与 ESP32 协处理器）及 PC 虚拟机实测。 |
 
 ESP32 和 MMU 原型可在各自移植面独立推进。共享接口的决策用两个目标的真实运行证据确认。OpenHarmony 式独立实现仍是演进选项。如果共享某模块会破坏实时上限、隔离语义，或需要长期维护两套逻辑混在同一模块中，就将该机制按形态拆开，继续共享上层接口及适用测试。
 
