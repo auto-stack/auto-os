@@ -93,9 +93,10 @@ kernel/
    - 将 `rtos_ui_bridge_v2.c` 迁至 `ak_executor_t` + `ak_cring_t`，消除手写 `task_blocked[]` 轮询；
    - 将 Tab5 P4↔C6 SDIO2 无线指令升级为 `ak_msg_hdr_t` + `ak_sring_t/ak_cring_t` 标准跨核 RPC；
    - 在 M5Stack Tab5 实物完成冷启、360 MHz 对齐与功耗对比（闭合 PLAN-126 真机段），并为 P4/C6 补齐可选 PMP 任务栈保护。
-3. **AK-03（`kernel/mmu/` RV64 最小 Framekernel 原型）**：
-   - 在 QEMU `riscv64 virt` 上基于 `autokernel-core-abi` 实现 Sv39 页表 Domain、物理帧分配器、VMO、CSpace 能力表与最小 `spawn`；
-   - 验证两个隔离用户态进程通过 `AkCqe` 完成环通信、故障隔离与 VirtIO 真实 I/O。
+3. **AK-03（Phase 1 已实证落地，`kernel/mmu/` ARM64 最小 Framekernel 原型）**：
+   - 已在 Spark ARM64 QEMU（**TCG 61 ms** 与 **硬件 KVM GICv3 56 ms** 双过）冷启自研 22.9 KiB `-nostdlib` ARM64 EL1/EL0 框架核，直接复用与 ESP32 RTOS 完全相同的 `kernel/core/src/{ak_ring.c, ak_async.c}`；
+   - 实证 ARMv8-A 39 位 4 KiB 硬件页表（`TTBR0+ASID`、`W^X+PXN`、内核/MMIO EL1-Only）、两隔离 EL0 域跨地址空间 `ak_cap_t + ak_cring_t` 完成环 IPC、Kernel-Auto 有界 fuel `AK_HOOK_IPC_FILTER` / `AK_HOOK_IDLE_ENTER` 策略门禁、硬件 EL0 Data Abort（`EC=0x24, FAR=0x20000000`）隔离击杀与能力代际吊销（`AK_EREVOKED`），以及真实 GICv3 + `CNTV` IRQ 27 + `wfi` 休眠唤醒与 PSCI 关机；
+   - **AK-03 Phase 2（下一步）**：接入真实独立 ELF 装载器与 VirtIO-Blk/Console 驱动，并按需补齐 `riscv64 virt` 对照后端。
 4. **AK-04（四层并发与 Kernel-Auto 可编程内核闭环）**：
    - 在 `kernel/mmu/` 落地核态 Carrier + 用户态绿线程 Upcall 调度器与 `AkSqe/AkCqe` 异步系统调用环；
    - 对接 `auto-lang` 产出的受限 Kernel-Auto 策略模块，在 MCU 与 MMU 两端运行同一份休眠/ACS 策略代码。
