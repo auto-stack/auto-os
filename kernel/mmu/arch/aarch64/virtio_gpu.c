@@ -1,5 +1,6 @@
 /* AutoKernel MMU ARM64: VirtIO-MMIO v2 Modern 2D GPU Driver (zero-heap, synchronous controlq). */
 #include "virtio_gpu.h"
+#include "gicv3.h"
 #include "uart.h"
 
 #define VIRTIO_MMIO_BASE   0x0A000000ULL
@@ -178,7 +179,8 @@ static ak_status_t gpu_send_cmd(const void *req, uint32_t req_len, uint32_t resp
     __asm__ volatile("dsb sy" ::: "memory");
     greg_w(V_QUEUE_NOTIFY, 0u);
 
-    for (uint32_t spin = 0; spin < 5000000u; ++spin) {
+    ak_ns_t deadline = arch_time_ns() + 2000000000ULL;
+    while (arch_time_ns() < deadline) {
         __asm__ volatile("dsb sy" ::: "memory");
         if (*(volatile uint16_t *)&g_gpu_used.idx != g_gpu_last_used) {
             g_gpu_last_used = *(volatile uint16_t *)&g_gpu_used.idx;
@@ -188,6 +190,7 @@ static ak_status_t gpu_send_cmd(const void *req, uint32_t req_len, uint32_t resp
             if (out_resp_type) *out_resp_type = rh->type;
             return (rh->type >= VIRTIO_GPU_RESP_OK_NODATA && rh->type <= 0x11ffu) ? AK_OK : AK_EFAULT;
         }
+        __asm__ volatile("yield");
     }
     return AK_ETIMEDOUT;
 }

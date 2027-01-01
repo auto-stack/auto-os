@@ -14,6 +14,7 @@
 #include "virtio_input.h"
 #include "palloc.h"
 #include "elf64.h"
+#include "akfs.h"
 #include "domain.h"
 #include "syscall.h"
 #include "linux_personality.h"
@@ -43,6 +44,8 @@ typedef struct {
     uint32_t ld_bytes;
     uint32_t dyn_sector;
     uint32_t dyn_bytes;
+    uint32_t fs_sector;
+    uint32_t fs_sectors;
 } __attribute__((packed)) ak_disk_super_t;
 
 static uint8_t g_elf_buf[65536] __attribute__((aligned(4096)));
@@ -163,20 +166,26 @@ static _Noreturn void finish_and_shutdown(void)
     ak_domain_t *posix = &g_domains[4];
     ak_domain_t *pie   = &g_domains[5];
     ak_domain_t *dyn   = &g_domains[6];
+    ak_domain_t *proc  = &g_domains[7];
     int linux_ok = (hello->state == DOM_EXITED && hello->exit_code == 0 &&
                     posix->state == DOM_EXITED && posix->exit_code == 0 &&
                     pie->state == DOM_EXITED && pie->exit_code == 0 &&
                     dyn->state == DOM_EXITED && dyn->exit_code == 0 &&
-                    g_linux_stdout_bytes == 68u &&
+                    proc->state == DOM_EXITED && proc->exit_code == 0 &&
+                    g_linux_stdout_bytes == 103u &&
                     str_contains(g_linux_stdout_buf, "Hello, world!\n") &&
                     str_contains(g_linux_stdout_buf, "POSIX_PROBE_OK\n") &&
                     str_contains(g_linux_stdout_buf, "PIE_THREAD_FUTEX_OK\n") &&
                     str_contains(g_linux_stdout_buf, "DYN_INTERP_AUXV_OK\n") &&
+                    str_contains(g_linux_stdout_buf, "EXECVE_CHILD_OK\n") &&
+                    str_contains(g_linux_stdout_buf, "PROC_FS_COW_SIG_OK\n") &&
                     g_linux_mmap_pages == 3u && g_linux_munmap_pages == 3u &&
                     g_linux_wx_denied == 1u && g_linux_pipes_created == 1u &&
                     g_linux_pie_relocs >= 4u && g_linux_interp_loads == 1u &&
-                    g_linux_clones == 1u && g_smp_tlb_shootdowns >= 1u &&
-                    dyn->last_cpu == 1u);
+                    g_linux_clones == 1u && g_linux_forks == 1u &&
+                    g_linux_execs == 1u && g_linux_signals >= 1u &&
+                    g_cow_faults_resolved >= 1u && g_akfs_writes >= 1u &&
+                    g_smp_tlb_shootdowns >= 1u && dyn->last_cpu == 1u);
 #else
     int linux_ok = 1;
 #endif
@@ -196,7 +205,7 @@ static _Noreturn void finish_and_shutdown(void)
              (g_wx_rejected == 1u) &&
              (g_upcalls_total == 1u) &&
              (g_green_switches_reported == 4u) &&
-             (g_blk_reads > 0u && g_blk_writes == 1u) &&
+             (g_blk_reads > 0u && g_blk_writes >= 1u) &&
              (leaked == 0u) &&
              (g_timer_irqs >= 1u) &&
              (g_wfi_entries >= 1u) &&
@@ -226,9 +235,15 @@ static _Noreturn void finish_and_shutdown(void)
     uart_puts(" posix_rc="); uart_put_u64((uint64_t)posix->exit_code);
     uart_puts(" pie_rc="); uart_put_u64((uint64_t)pie->exit_code);
     uart_puts(" dyn_rc="); uart_put_u64((uint64_t)dyn->exit_code);
+    uart_puts(" proc_rc="); uart_put_u64((uint64_t)proc->exit_code);
     uart_puts(" interp="); uart_put_u64(g_linux_interp_loads);
     uart_puts(" relocs="); uart_put_u64(g_linux_pie_relocs);
     uart_puts(" clones="); uart_put_u64(g_linux_clones);
+    uart_puts(" forks="); uart_put_u64(g_linux_forks);
+    uart_puts(" execs="); uart_put_u64(g_linux_execs);
+    uart_puts(" cow="); uart_put_u64(g_cow_faults_resolved);
+    uart_puts(" sigs="); uart_put_u64(g_linux_signals);
+    uart_puts(" akfs_w="); uart_put_u64(g_akfs_writes);
     uart_puts(" futex_w="); uart_put_u64(g_linux_futex_wakes);
     uart_puts(" linux_bytes="); uart_put_u64(g_linux_stdout_bytes);
     uart_puts(" mmap="); uart_put_u64(g_linux_mmap_pages);
@@ -266,8 +281,15 @@ static ak_trap_frame_t *schedule_next_or_wait(uint32_t cpu)
             if (cpu == 1u) {
                 __atomic_fetch_add(&g_smp_cpu1_el0_runs, 1u, __ATOMIC_RELAXED);
             }
-            /* Deliver pending Completion Ring CQE via EL0 Green-Thread Upcall if registered! */
+            /* Deliver pending Completion Ring CQE via EL0 Upcall or pending POSIX signal! */
             domain_try_deliver_upcall_locked(next);
+#if CONFIG_LINUX_PERSONALITY
+            linux_personality_try_deliver_signal_locked(next, cpu);
+            if (next->state != DOM_RUNNING) {
+                ak_spin_unlock(&g_sched_lock);
+                continue;
+            }
+#endif
             ak_trap_frame_t *tf = next->frame;
             ak_spin_unlock(&g_sched_lock);
             return tf;
@@ -338,11 +360,28 @@ ak_trap_frame_t *ak_on_el0_sync(ak_trap_frame_t *frame, uint64_t esr, uint64_t f
         if (!need_resched && dom->state == DOM_RUNNING) {
             ak_spin_lock(&g_sched_lock);
             domain_try_deliver_upcall_locked(dom);
+#if CONFIG_LINUX_PERSONALITY
+            linux_personality_try_deliver_signal_locked(dom, cpu);
+            if (dom->state != DOM_RUNNING) {
+                ak_spin_unlock(&g_sched_lock);
+                return schedule_next_or_wait(cpu);
+            }
+#endif
             ak_trap_frame_t *tf = dom->frame;
             ak_spin_unlock(&g_sched_lock);
             return tf;
         }
         return schedule_next_or_wait(cpu);
+    }
+
+    /* Hardware ARM64 EL0 Data Abort on write (WnR=1): attempt transparent Copy-on-Write resolution! */
+    if (ec == 0x24u && (esr & (1ULL << 6)) != 0ULL) {
+        ak_spin_lock(&g_sched_lock);
+        ak_status_t cow_rc = (dom->aspace != NULL) ? mmu_handle_cow_fault(&dom->aspace->pt, far) : AK_EFAULT;
+        ak_spin_unlock(&g_sched_lock);
+        if (cow_rc == AK_OK) {
+            return dom->frame;
+        }
     }
 
     domain_kill_on_fault(dom, esr, far);
@@ -421,6 +460,9 @@ void ak_mmu_main(void)
     if (sb->magic != AK_DISK_MAGIC) {
         kernel_panic("DISK_BAD_MAGIC", sb->magic, 0);
     }
+    if (sb->fs_sector != 0u && akfs_mount(sb->fs_sector) != AK_OK) {
+        kernel_panic("AKFS_MOUNT_FAIL", sb->fs_sector, sb->fs_sectors);
+    }
 
     /* 6. Dynamically load standalone ELF64 binaries off VirtIO-MMIO disk! */
     if (read_elf_from_disk(sb->alpha_sector, sb->alpha_bytes) != AK_OK) {
@@ -475,6 +517,15 @@ void ak_mmu_main(void)
         kernel_panic("SPAWN_DYN_FAIL", sb->dyn_bytes, 0);
     }
     dyn->cpu_affinity = 1u; /* Run PT_INTERP dynamic linker + app directly on CPU 1! */
+    size_t proc_len = 0u;
+    if (akfs_read_whole_file("/bin/proc_fs_probe", g_elf_buf, sizeof(g_elf_buf), &proc_len) != 0) {
+        kernel_panic("READ_PROC_FS_ELF", 0, 0);
+    }
+    ak_domain_t *proc = linux_personality_spawn_elf(7u, "proc-fs-probe", g_elf_buf, proc_len);
+    if (!proc) {
+        kernel_panic("SPAWN_PROC_FS_FAIL", proc_len, 0);
+    }
+    proc->cpu_affinity = 0u; /* Cloned CoW fork child runs on CPU 1 in parallel! */
 #endif
 
     /* 7. Provision capability spaces (alpha gets ring, RO ring, disk, GPU display, and Input caps) */
@@ -487,7 +538,7 @@ void ak_mmu_main(void)
     rogue->cspace[0] = domain_mint_ring_cap(alpha, AK_RIGHT_READ | AK_RIGHT_WRITE);
 
     /* 8. Release Secondary Core CPU 1 into parallel EL0 scheduler and enter EL0 on CPU 0! */
-    uart_puts("[MMU-BOOT] AK-07 active (2-core SMP EL0 + PT_INTERP dyn + palloc + W^X + VirtIO) -> EL0!\n");
+    uart_puts("[MMU-BOOT] AK-08 active (2-core SMP EL0 + AKFS + CoW fork/execve/wait4/sig + PT_INTERP + VirtIO) -> EL0!\n");
     smp_release_secondary_scheduler();
     ak_trap_frame_t *first_tf = schedule_next_or_wait(0u);
     ak_enter_frame(first_tf);

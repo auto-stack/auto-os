@@ -7,41 +7,67 @@
 #if CONFIG_LINUX_PERSONALITY
 
 #include "elf64.h"
+#include "akfs.h"
 #include "palloc.h"
 #include "gicv3.h"
 #include "uart.h"
 
 /* Linux AArch64 syscall numbers (asm-generic/unistd.h) */
+#define LINUX_SYS_GETCWD          17ULL
 #define LINUX_SYS_DUP             23ULL
 #define LINUX_SYS_DUP3            24ULL
+#define LINUX_SYS_UNLINKAT        35ULL
+#define LINUX_SYS_CHDIR           49ULL
 #define LINUX_SYS_OPENAT          56ULL
 #define LINUX_SYS_CLOSE           57ULL
 #define LINUX_SYS_PIPE2           59ULL
+#define LINUX_SYS_GETDENTS64      61ULL
+#define LINUX_SYS_LSEEK           62ULL
 #define LINUX_SYS_READ            63ULL
 #define LINUX_SYS_WRITE           64ULL
+#define LINUX_SYS_NEWFSTATAT      79ULL
 #define LINUX_SYS_FSTAT           80ULL
 #define LINUX_SYS_EXIT            93ULL
 #define LINUX_SYS_EXIT_GROUP      94ULL
 #define LINUX_SYS_SET_TID_ADDRESS 96ULL
 #define LINUX_SYS_FUTEX           98ULL
 #define LINUX_SYS_CLOCK_GETTIME   113ULL
+#define LINUX_SYS_KILL            129ULL
+#define LINUX_SYS_RT_SIGACTION    134ULL
+#define LINUX_SYS_RT_SIGPROCMASK  135ULL
+#define LINUX_SYS_RT_SIGRETURN    139ULL
 #define LINUX_SYS_GETPID          172ULL
+#define LINUX_SYS_GETPPID         173ULL
 #define LINUX_SYS_GETTID          178ULL
 #define LINUX_SYS_BRK             214ULL
 #define LINUX_SYS_MUNMAP          215ULL
 #define LINUX_SYS_CLONE           220ULL
+#define LINUX_SYS_EXECVE          221ULL
 #define LINUX_SYS_MMAP            222ULL
+#define LINUX_SYS_WAIT4           260ULL
 
 /* Linux errno (negated) */
 #define LINUX_EPERM   (-1LL)
 #define LINUX_ENOENT  (-2LL)
+#define LINUX_ESRCH   (-3LL)
 #define LINUX_EBADF   (-9LL)
+#define LINUX_ECHILD  (-10LL)
 #define LINUX_EAGAIN  (-11LL)
 #define LINUX_ENOMEM  (-12LL)
 #define LINUX_EFAULT  (-14LL)
+#define LINUX_ENOTDIR (-20LL)
+#define LINUX_EISDIR  (-21LL)
 #define LINUX_EINVAL  (-22LL)
 #define LINUX_EMFILE  (-24LL)
 #define LINUX_ENOSYS  (-38LL)
+
+#define LINUX_O_ACCMODE  0x3ULL
+#define LINUX_O_WRONLY   0x1ULL
+#define LINUX_O_RDWR     0x2ULL
+#define LINUX_O_CREAT    0100ULL
+#define LINUX_O_TRUNC    01000ULL
+#define LINUX_O_APPEND   02000ULL
+#define LINUX_PTE_COW    (1ULL << 55)
 
 /* Linux clone & futex constants */
 #define CLONE_VM      0x00000100ULL
@@ -75,17 +101,20 @@
 #define LINUX_MMAP_LIMIT  0x1C000000ULL
 
 typedef enum {
-    FD_NONE    = 0,
-    FD_CONSOLE = 1,
-    FD_PIPE_R  = 2,
-    FD_PIPE_W  = 3,
-    FD_VFS_RO  = 4
+    FD_NONE      = 0,
+    FD_CONSOLE   = 1,
+    FD_PIPE_R    = 2,
+    FD_PIPE_W    = 3,
+    FD_VFS_RO    = 4,
+    FD_AKFS_FILE = 5,
+    FD_AKFS_DIR  = 6
 } linux_fd_kind_t;
 
 typedef struct {
     linux_fd_kind_t kind;
     uint32_t        obj_idx;
     uint32_t        offset;
+    uint32_t        flags;
 } linux_fd_t;
 
 typedef struct {
@@ -102,6 +131,7 @@ typedef struct {
     uint64_t   brk_cur;
     uint64_t   brk_mapped_end;
     uint64_t   mmap_next;
+    char       cwd[AKFS_PATH_MAX];
     linux_fd_t fds[LINUX_MAX_FDS];
 } linux_proc_t;
 
@@ -111,7 +141,7 @@ typedef struct {
     uint32_t    size;
 } linux_vfs_entry_t;
 
-static const char VFS_RELEASE_TEXT[] = "AutoKernel-MMU 0.7 (aarch64; linux-personality; smp; pt-interp)\n";
+static const char VFS_RELEASE_TEXT[] = "AutoKernel-MMU 0.8 (aarch64; akfs; cow-fork; execve; signals)\n";
 
 static const linux_vfs_entry_t g_vfs_files[] = {
     { "/etc/autokernel-release", VFS_RELEASE_TEXT, sizeof(VFS_RELEASE_TEXT) - 1u },
@@ -122,6 +152,8 @@ static linux_pipe_t g_pipes[LINUX_MAX_PIPES];
 static char         g_interp_path[48];
 static uint8_t      g_interp_elf[16384] __attribute__((aligned(4096)));
 static size_t       g_interp_len = 0u;
+static uint8_t      g_exec_elf_buf[65536] __attribute__((aligned(4096)));
+static ak_spinlock_t g_exec_buf_lock = { 0u };
 
 volatile uint64_t g_linux_syscalls = 0ULL;
 volatile uint64_t g_linux_stdout_bytes = 0ULL;
@@ -132,26 +164,36 @@ volatile uint64_t g_linux_pipes_created = 0ULL;
 volatile uint64_t g_linux_pie_relocs = 0ULL;
 volatile uint64_t g_linux_interp_loads = 0ULL;
 volatile uint64_t g_linux_clones = 0ULL;
+volatile uint64_t g_linux_forks = 0ULL;
+volatile uint64_t g_linux_execs = 0ULL;
+volatile uint64_t g_linux_signals = 0ULL;
 volatile uint64_t g_linux_futex_wakes = 0ULL;
-char g_linux_stdout_buf[256];
+char g_linux_stdout_buf[512];
 
-static uint64_t linux_user_va_to_pa(const ak_pagetable_t *pt, uint64_t va, int require_write)
+static uint64_t linux_user_va_to_pa(ak_pagetable_t *pt, uint64_t va, int require_write)
 {
     if (!pt || !pt->l1_pa) return 0ULL;
     uint64_t l1_idx = (va >> 30) & 0x1ffULL;
     uint64_t l2_idx = (va >> 21) & 0x1ffULL;
     uint64_t l3_idx = (va >> 12) & 0x1ffULL;
     if (l1_idx != 0ULL || (l2_idx >= 64ULL && l2_idx < 96ULL)) return 0ULL;
-    const uint64_t *l1 = (const uint64_t *)(uintptr_t)pt->l1_pa;
+    uint64_t *l1 = (uint64_t *)(uintptr_t)pt->l1_pa;
     if ((l1[0] & 0x3ULL) != 0x3ULL) return 0ULL;
-    const uint64_t *l2 = (const uint64_t *)(uintptr_t)(l1[0] & 0x0000FFFFFFFFF000ULL);
+    uint64_t *l2 = (uint64_t *)(uintptr_t)(l1[0] & 0x0000FFFFFFFFF000ULL);
     if ((l2[l2_idx] & 0x3ULL) != 0x3ULL) return 0ULL;
-    const uint64_t *l3 = (const uint64_t *)(uintptr_t)(l2[l2_idx] & 0x0000FFFFFFFFF000ULL);
+    uint64_t *l3 = (uint64_t *)(uintptr_t)(l2[l2_idx] & 0x0000FFFFFFFFF000ULL);
     uint64_t pte = l3[l3_idx];
-    uint64_t ap = (pte >> 6) & 0x3ULL;
     if ((pte & 0x3ULL) != 0x3ULL) return 0ULL;
+    uint64_t ap = (pte >> 6) & 0x3ULL;
     if (require_write) {
-        if (ap != 1ULL) return 0ULL;
+        if (ap != 1ULL) {
+            /* Transparently resolve CoW when kernel writes to a CoW user buffer (e.g., wait4/read)! */
+            if ((pte & LINUX_PTE_COW) != 0ULL && mmu_handle_cow_fault(pt, va) == AK_OK) {
+                pte = l3[l3_idx];
+                ap = (pte >> 6) & 0x3ULL;
+            }
+            if (ap != 1ULL) return 0ULL;
+        }
     } else {
         if (ap != 1ULL && ap != 3ULL) return 0ULL;
     }
@@ -233,9 +275,72 @@ static void linux_proc_init(uint32_t tgid)
     lp->brk_cur = LINUX_BRK_BASE;
     lp->brk_mapped_end = LINUX_BRK_BASE;
     lp->mmap_next = LINUX_MMAP_BASE;
+    lp->cwd[0] = '/';
+    lp->cwd[1] = '\0';
     lp->fds[0].kind = FD_CONSOLE;
     lp->fds[1].kind = FD_CONSOLE;
     lp->fds[2].kind = FD_CONSOLE;
+}
+
+static void linux_notify_parent_exit_locked(ak_domain_t *child)
+{
+    if (!child || child->parent_id == 0u || child->parent_id >= AK_MMU_MAX_DOMAINS) return;
+    ak_domain_t *parent = &g_domains[child->parent_id];
+    if (parent->state == DOM_WAIT_CHILD &&
+        (parent->wait_target_pid == -1 || parent->wait_target_pid == (int32_t)child->id)) {
+        int32_t wstatus = child->exit_sig
+                              ? (int32_t)(child->exit_sig & 0x7fu)
+                              : (int32_t)((child->exit_code & 0xffLL) << 8);
+        if (parent->wait_status_uaddr != 0ULL && parent->aspace != NULL) {
+            (void)copy_to_user(parent, parent->wait_status_uaddr, &wstatus, sizeof(wstatus));
+        }
+        child->reaped = 1u;
+        parent->frame->x[0] = (uint64_t)child->id;
+        parent->wait_target_pid = 0;
+        parent->wait_status_uaddr = 0ULL;
+        parent->state = DOM_READY;
+    }
+}
+
+static void linux_proc_cleanup(uint32_t tgid);
+
+void linux_personality_try_deliver_signal_locked(ak_domain_t *dom, uint32_t cpu)
+{
+    if (!dom || dom->personality != AK_PERS_LINUX ||
+        (dom->state != DOM_READY && dom->state != DOM_RUNNING) ||
+        dom->in_signal || dom->sig_pending == 0ULL) {
+        return;
+    }
+    for (uint32_t sig = 1u; sig < 32u; ++sig) {
+        if ((dom->sig_pending & (1ULL << sig)) == 0ULL) continue;
+        dom->sig_pending &= ~(1ULL << sig);
+        uint64_t handler = dom->sig_handlers[sig];
+        if (handler == 1ULL) {
+            /* SIG_IGN */
+            continue;
+        }
+        if (handler >= 0x1000ULL) {
+            dom->sig_saved_frame = *dom->frame;
+            dom->in_signal = 1u;
+            dom->frame->x[0] = (uint64_t)sig;
+            dom->frame->elr_el1 = handler;
+            dom->frame->x[30] = dom->sig_restorers[sig];
+            dom->frame->sp_el0 = (dom->frame->sp_el0 - 16ULL) & ~15ULL;
+            __atomic_fetch_add(&g_linux_signals, 1ULL, __ATOMIC_RELAXED);
+            return;
+        }
+        /* Default disposition for SIGKILL (9) / SIGTERM (15): terminate process */
+        if (sig == 9u || sig == 15u) {
+            dom->exit_sig = (uint8_t)sig;
+            dom->exit_code = 128 + (int64_t)sig;
+            dom->state = DOM_EXITED;
+            int is_last = (dom->aspace && dom->aspace->refcount <= 1u);
+            if (is_last) linux_proc_cleanup(dom->tgid);
+            domain_reclaim_locked(dom, cpu);
+            linux_notify_parent_exit_locked(dom);
+            return;
+        }
+    }
 }
 
 static void linux_proc_cleanup(uint32_t tgid)
@@ -398,15 +503,90 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
     }
 
     switch (nr) {
-    case LINUX_SYS_OPENAT: {
-        char path[64];
-        if (copy_cstr_from_user(dom, path, sizeof(path), f->x[1]) != 0) {
+    case LINUX_SYS_GETCWD: {
+        uint64_t buf_va = f->x[0], sz = f->x[1];
+        size_t len = 0u;
+        while (lp->cwd[len]) ++len;
+        if (sz < len + 1u) { f->x[0] = (uint64_t)LINUX_EINVAL; break; }
+        f->x[0] = (copy_to_user(dom, buf_va, lp->cwd, len + 1u) == 0)
+                      ? (uint64_t)(len + 1u)
+                      : (uint64_t)LINUX_EFAULT;
+        break;
+    }
+
+    case LINUX_SYS_CHDIR: {
+        char raw[64], norm[AKFS_PATH_MAX];
+        if (copy_cstr_from_user(dom, raw, sizeof(raw), f->x[0]) != 0) {
             f->x[0] = (uint64_t)LINUX_EFAULT;
             break;
         }
+        if (akfs_normalize_path(lp->cwd, raw, norm, sizeof(norm)) != 0) {
+            f->x[0] = (uint64_t)LINUX_ENOENT;
+            break;
+        }
+        int ino = akfs_lookup(norm);
+        akfs_inode_t st;
+        if (ino < 0 || akfs_stat(ino, &st) != AK_OK) {
+            f->x[0] = (uint64_t)LINUX_ENOENT;
+            break;
+        }
+        if (st.type != AKFS_TYPE_DIR) {
+            f->x[0] = (uint64_t)LINUX_ENOTDIR;
+            break;
+        }
+        for (size_t i = 0; i < AKFS_PATH_MAX; ++i) {
+            lp->cwd[i] = norm[i];
+            if (norm[i] == '\0') break;
+        }
+        f->x[0] = 0ULL;
+        break;
+    }
+
+    case LINUX_SYS_UNLINKAT: {
+        char raw[64], norm[AKFS_PATH_MAX];
+        if (copy_cstr_from_user(dom, raw, sizeof(raw), f->x[1]) != 0) {
+            f->x[0] = (uint64_t)LINUX_EFAULT;
+            break;
+        }
+        if (akfs_normalize_path(lp->cwd, raw, norm, sizeof(norm)) != 0) {
+            f->x[0] = (uint64_t)LINUX_ENOENT;
+            break;
+        }
+        f->x[0] = (akfs_unlink(norm) == AK_OK) ? 0ULL : (uint64_t)LINUX_ENOENT;
+        break;
+    }
+
+    case LINUX_SYS_OPENAT: {
+        char raw[64], norm[AKFS_PATH_MAX];
+        uint64_t flags = f->x[2], mode = f->x[3];
+        if (copy_cstr_from_user(dom, raw, sizeof(raw), f->x[1]) != 0) {
+            f->x[0] = (uint64_t)LINUX_EFAULT;
+            break;
+        }
+        if (akfs_is_mounted() && akfs_normalize_path(lp->cwd, raw, norm, sizeof(norm)) == 0) {
+            int ino = akfs_lookup(norm);
+            if (ino < 0 && (flags & LINUX_O_CREAT)) {
+                ino = akfs_create_or_trunc(norm, (uint16_t)(mode ? mode : 0644u), 1);
+            } else if (ino >= 0 && (flags & LINUX_O_TRUNC)) {
+                ino = akfs_create_or_trunc(norm, (uint16_t)mode, 1);
+            }
+            if (ino >= 0) {
+                akfs_inode_t st;
+                if (akfs_stat(ino, &st) == AK_OK) {
+                    int fd = alloc_fd(lp, 3u);
+                    if (fd < 0) { f->x[0] = (uint64_t)LINUX_EMFILE; break; }
+                    lp->fds[fd].kind = (st.type == AKFS_TYPE_DIR) ? FD_AKFS_DIR : FD_AKFS_FILE;
+                    lp->fds[fd].obj_idx = (uint32_t)ino;
+                    lp->fds[fd].offset = (flags & LINUX_O_APPEND) ? st.size : 0u;
+                    lp->fds[fd].flags = (uint32_t)flags;
+                    f->x[0] = (uint64_t)fd;
+                    break;
+                }
+            }
+        }
         int found = -1;
         for (size_t i = 0; i < sizeof(g_vfs_files) / sizeof(g_vfs_files[0]); ++i) {
-            if (cstr_eq(path, g_vfs_files[i].path)) { found = (int)i; break; }
+            if (cstr_eq(raw, g_vfs_files[i].path)) { found = (int)i; break; }
         }
         if (found < 0) { f->x[0] = (uint64_t)LINUX_ENOENT; break; }
         int fd = alloc_fd(lp, 3u);
@@ -415,6 +595,69 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
         lp->fds[fd].obj_idx = (uint32_t)found;
         lp->fds[fd].offset = 0u;
         f->x[0] = (uint64_t)fd;
+        break;
+    }
+
+    case LINUX_SYS_GETDENTS64: {
+        uint64_t fd = f->x[0], dirp = f->x[1], count = f->x[2];
+        if (fd >= LINUX_MAX_FDS || lp->fds[fd].kind != FD_AKFS_DIR) {
+            f->x[0] = (uint64_t)LINUX_EBADF;
+            break;
+        }
+        akfs_inode_t dmeta;
+        if (akfs_stat((int)lp->fds[fd].obj_idx, &dmeta) != AK_OK) {
+            f->x[0] = (uint64_t)LINUX_EBADF;
+            break;
+        }
+        uint64_t written = 0ULL;
+        uint32_t cursor = lp->fds[fd].offset;
+        char cname[AKFS_PATH_MAX];
+        uint32_t cino = 0u;
+        uint8_t ctype = 0u;
+        while (akfs_next_child(dmeta.path, &cursor, cname, sizeof(cname), &cino, &ctype)) {
+            size_t nlen = 0u;
+            while (cname[nlen]) ++nlen;
+            uint16_t reclen = (uint16_t)((19u + nlen + 1u + 7u) & ~7u);
+            if (written + reclen > count) {
+                cursor -= 1u;
+                break;
+            }
+            uint8_t rec[80];
+            for (size_t k = 0; k < reclen; ++k) rec[k] = 0u;
+            *(uint64_t *)(void *)(rec + 0) = (uint64_t)cino;
+            *(int64_t  *)(void *)(rec + 8) = (int64_t)cursor;
+            *(uint16_t *)(void *)(rec + 16) = reclen;
+            rec[18] = (ctype == AKFS_TYPE_DIR) ? 4u : 8u; /* DT_DIR / DT_REG */
+            for (size_t k = 0; k <= nlen; ++k) rec[19u + k] = (uint8_t)cname[k];
+            if (copy_to_user(dom, dirp + written, rec, reclen) != 0) {
+                f->x[0] = (uint64_t)LINUX_EFAULT;
+                written = ~0ULL;
+                break;
+            }
+            written += reclen;
+        }
+        if (written != ~0ULL) {
+            lp->fds[fd].offset = cursor;
+            f->x[0] = written;
+        }
+        break;
+    }
+
+    case LINUX_SYS_LSEEK: {
+        uint64_t fd = f->x[0];
+        int64_t off = (int64_t)f->x[1];
+        uint64_t whence = f->x[2];
+        if (fd >= LINUX_MAX_FDS || lp->fds[fd].kind != FD_AKFS_FILE) {
+            f->x[0] = (uint64_t)LINUX_EBADF;
+            break;
+        }
+        akfs_inode_t st;
+        if (akfs_stat((int)lp->fds[fd].obj_idx, &st) != AK_OK) { f->x[0] = (uint64_t)LINUX_EBADF; break; }
+        int64_t base = (whence == 0ULL) ? 0 : ((whence == 1ULL) ? (int64_t)lp->fds[fd].offset : (int64_t)st.size);
+        int64_t npos = base + off;
+        if (npos < 0) { f->x[0] = (uint64_t)LINUX_EINVAL; break; }
+        lp->fds[fd].offset = (uint32_t)npos;
+        f->x[0] = (uint64_t)npos;
         break;
     }
 
@@ -484,7 +727,22 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
         uint64_t fd = f->x[0], buf_va = f->x[1], count = f->x[2];
         if (fd >= LINUX_MAX_FDS || lp->fds[fd].kind == FD_NONE) { f->x[0] = (uint64_t)LINUX_EBADF; break; }
         linux_fd_t *slot = &lp->fds[fd];
-        if (slot->kind == FD_VFS_RO) {
+        if (slot->kind == FD_AKFS_FILE) {
+            uint8_t tmp[256];
+            uint64_t done = 0ULL;
+            int err = 0;
+            while (done < count) {
+                size_t chunk = (count - done > sizeof(tmp)) ? sizeof(tmp) : (size_t)(count - done);
+                int64_t got = akfs_read((int)slot->obj_idx, slot->offset, tmp, chunk);
+                if (got < 0) { err = 1; break; }
+                if (got == 0) break;
+                if (copy_to_user(dom, buf_va + done, tmp, (size_t)got) != 0) { err = 2; break; }
+                slot->offset += (uint32_t)got;
+                done += (uint64_t)got;
+                if ((size_t)got < chunk) break;
+            }
+            f->x[0] = (err == 2) ? (uint64_t)LINUX_EFAULT : (err ? (uint64_t)LINUX_EINVAL : done);
+        } else if (slot->kind == FD_VFS_RO) {
             const linux_vfs_entry_t *vf = &g_vfs_files[slot->obj_idx];
             uint32_t avail = (slot->offset < vf->size) ? (vf->size - slot->offset) : 0u;
             uint32_t n = (count < (uint64_t)avail) ? (uint32_t)count : avail;
@@ -539,6 +797,20 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
                 done += chunk;
             }
             f->x[0] = faulted ? (uint64_t)LINUX_EFAULT : done;
+        } else if (slot->kind == FD_AKFS_FILE) {
+            uint8_t tmp[256];
+            uint64_t done = 0ULL;
+            int err = 0;
+            while (done < count) {
+                size_t chunk = (count - done > sizeof(tmp)) ? sizeof(tmp) : (size_t)(count - done);
+                if (copy_from_user(dom, tmp, buf_va + done, chunk) != 0) { err = 2; break; }
+                int64_t put = akfs_write((int)slot->obj_idx, slot->offset, tmp, chunk);
+                if (put < 0) { err = 1; break; }
+                slot->offset += (uint32_t)put;
+                done += (uint64_t)put;
+                if ((size_t)put < chunk) break;
+            }
+            f->x[0] = (err == 2) ? (uint64_t)LINUX_EFAULT : (err ? (uint64_t)LINUX_EINVAL : done);
         } else if (slot->kind == FD_PIPE_W) {
             linux_pipe_t *p = &g_pipes[slot->obj_idx];
             uint32_t space = LINUX_PIPE_BUF - (p->tail - p->head);
@@ -554,6 +826,29 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
         break;
     }
 
+    case LINUX_SYS_NEWFSTATAT: {
+        char raw[64], norm[AKFS_PATH_MAX];
+        if (copy_cstr_from_user(dom, raw, sizeof(raw), f->x[1]) != 0) {
+            f->x[0] = (uint64_t)LINUX_EFAULT;
+            break;
+        }
+        uint8_t st[128];
+        for (size_t i = 0; i < sizeof(st); ++i) st[i] = 0u;
+        if (akfs_is_mounted() && akfs_normalize_path(lp->cwd, raw, norm, sizeof(norm)) == 0) {
+            int ino = akfs_lookup(norm);
+            akfs_inode_t meta;
+            if (ino >= 0 && akfs_stat(ino, &meta) == AK_OK) {
+                *(uint64_t *)(void *)(st + 8)  = (uint64_t)(ino + 1);
+                *(uint32_t *)(void *)(st + 16) = (uint32_t)meta.mode;
+                *(uint64_t *)(void *)(st + 48) = (uint64_t)meta.size;
+                f->x[0] = (copy_to_user(dom, f->x[2], st, sizeof(st)) == 0) ? 0ULL : (uint64_t)LINUX_EFAULT;
+                break;
+            }
+        }
+        f->x[0] = (uint64_t)LINUX_ENOENT;
+        break;
+    }
+
     case LINUX_SYS_FSTAT: {
         uint64_t fd = f->x[0], st_va = f->x[1];
         if (fd >= LINUX_MAX_FDS || lp->fds[fd].kind == FD_NONE) { f->x[0] = (uint64_t)LINUX_EBADF; break; }
@@ -561,9 +856,19 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
         for (size_t i = 0; i < sizeof(st); ++i) st[i] = 0u;
         uint32_t mode = 0100444u;
         uint64_t sz = 0ULL;
-        if (lp->fds[fd].kind == FD_VFS_RO) sz = g_vfs_files[lp->fds[fd].obj_idx].size;
-        else if (lp->fds[fd].kind == FD_PIPE_R || lp->fds[fd].kind == FD_PIPE_W) mode = 0010600u;
-        else mode = 0020600u;
+        if (lp->fds[fd].kind == FD_AKFS_FILE || lp->fds[fd].kind == FD_AKFS_DIR) {
+            akfs_inode_t meta;
+            if (akfs_stat((int)lp->fds[fd].obj_idx, &meta) == AK_OK) {
+                mode = (uint32_t)meta.mode;
+                sz = (uint64_t)meta.size;
+            }
+        } else if (lp->fds[fd].kind == FD_VFS_RO) {
+            sz = g_vfs_files[lp->fds[fd].obj_idx].size;
+        } else if (lp->fds[fd].kind == FD_PIPE_R || lp->fds[fd].kind == FD_PIPE_W) {
+            mode = 0010600u;
+        } else {
+            mode = 0020600u;
+        }
         *(uint32_t *)(void *)(st + 16) = mode;
         *(uint64_t *)(void *)(st + 48) = sz;
         f->x[0] = (copy_to_user(dom, st_va, st, sizeof(st)) == 0) ? 0ULL : (uint64_t)LINUX_EFAULT;
@@ -655,9 +960,12 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
     }
 
     case LINUX_SYS_CLONE: {
-        /* AArch64 clone(flags=x0, child_stack=x1, ptid=x2, tls=x3, ctid=x4) */
+        /* AArch64 clone(flags=x0, child_stack=x1, ptid=x2, tls=x3, ctid=x4):
+         *  - CLONE_VM | CLONE_THREAD: shared-address-space multi-threading
+         *  - otherwise (e.g., SIGCHLD): real Copy-on-Write hardware fork()! */
         uint64_t flags = f->x[0], child_sp = f->x[1], newtls = f->x[3];
-        if ((flags & (CLONE_VM | CLONE_THREAD)) != (CLONE_VM | CLONE_THREAD) || child_sp == 0ULL) {
+        int is_thread = ((flags & (CLONE_VM | CLONE_THREAD)) == (CLONE_VM | CLONE_THREAD));
+        if (is_thread && child_sp == 0ULL) {
             f->x[0] = (uint64_t)LINUX_EINVAL;
             break;
         }
@@ -669,37 +977,295 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
             break;
         }
 
+        ak_aspace_t *child_as = NULL;
+        if (is_thread) {
+            child_as = dom->aspace;
+            aspace_retain(child_as);
+        } else {
+            child_as = aspace_clone_cow(dom->aspace, (uint16_t)cid);
+            if (!child_as) {
+                ak_spin_unlock(&g_sched_lock);
+                f->x[0] = (uint64_t)LINUX_ENOMEM;
+                break;
+            }
+        }
+
         ak_domain_t *child = &g_domains[cid];
         for (size_t i = 0; i < sizeof(*child); ++i) ((uint8_t *)child)[i] = 0u;
         child->id = cid;
-        child->tgid = dom->tgid;
-        /* Place cloned child on peer core (CPU 1) to run truly in parallel with parent! */
+        child->tgid = is_thread ? dom->tgid : cid;
+        child->parent_id = is_thread ? dom->parent_id : dom->tgid;
         child->cpu_affinity = (g_smp_cpus_online > 1u) ? (cpu ^ 1u) : AK_CPU_ANY;
-        child->asid = dom->asid;
+        child->asid = is_thread ? dom->asid : (uint16_t)cid;
         child->ring_gen = 1u;
         child->state = DOM_READY;
         child->personality = AK_PERS_LINUX;
         child->wake_deadline_ns = AK_DEADLINE_NONE;
-        child->name = "linux-thread";
-        child->aspace = dom->aspace;
-        aspace_retain(child->aspace);
+        child->name = is_thread ? "linux-thread" : "linux-fork";
+        child->aspace = child_as;
+
+        if (!is_thread) {
+            g_lprocs[cid] = g_lprocs[dom->tgid];
+            for (uint32_t i = 0; i < LINUX_MAX_FDS; ++i) {
+                if (g_lprocs[cid].fds[i].kind == FD_PIPE_R) g_pipes[g_lprocs[cid].fds[i].obj_idx].readers += 1u;
+                if (g_lprocs[cid].fds[i].kind == FD_PIPE_W) g_pipes[g_lprocs[cid].fds[i].obj_idx].writers += 1u;
+            }
+            for (uint32_t s = 0; s < 32u; ++s) {
+                child->sig_handlers[s] = dom->sig_handlers[s];
+                child->sig_restorers[s] = dom->sig_restorers[s];
+            }
+        }
 
         child->frame = (ak_trap_frame_t *)(void *)(child->kstack + AK_MMU_KSTACK_SIZE - sizeof(ak_trap_frame_t));
         *child->frame = *f;
-        child->frame->sp_el0 = child_sp;
-        child->frame->x[0] = 0ULL; /* Child returns 0 from clone */
+        if (child_sp != 0ULL) {
+            child->frame->sp_el0 = child_sp;
+        }
+        child->frame->x[0] = 0ULL; /* Child returns 0 from clone/fork */
         if (flags & CLONE_SETTLS) {
             child->frame->tpidr_el0 = newtls;
         }
 
-        g_linux_clones += 1ULL;
+        if (is_thread) {
+            g_linux_clones += 1ULL;
+        } else {
+            g_linux_forks += 1ULL;
+        }
         ak_spin_unlock(&g_sched_lock);
 
-        /* Send real GICv3 SGI 0 IPI to wake CPU 1 to execute cloned child thread! */
         smp_wake_peer(cpu ^ 1u);
-        f->x[0] = (uint64_t)cid; /* Parent receives child TID */
+        f->x[0] = (uint64_t)cid;
         break;
     }
+
+    case LINUX_SYS_EXECVE: {
+        char raw[64], norm[AKFS_PATH_MAX];
+        if (copy_cstr_from_user(dom, raw, sizeof(raw), f->x[0]) != 0 ||
+            akfs_normalize_path(lp->cwd, raw, norm, sizeof(norm)) != 0) {
+            f->x[0] = (uint64_t)LINUX_EFAULT;
+            break;
+        }
+        /* Copy argv[] from caller address space before replacing page tables */
+        char argv_buf[8][64];
+        uint32_t argc = 0u;
+        if (f->x[1] != 0ULL) {
+            for (uint32_t i = 0; i < 8u; ++i) {
+                uint64_t ptr = 0ULL;
+                if (copy_from_user(dom, &ptr, f->x[1] + (uint64_t)i * 8ULL, 8u) != 0 || ptr == 0ULL) {
+                    break;
+                }
+                if (copy_cstr_from_user(dom, argv_buf[argc], sizeof(argv_buf[0]), ptr) != 0) {
+                    break;
+                }
+                argc += 1u;
+            }
+        }
+        if (argc == 0u) {
+            for (size_t k = 0; k < AKFS_PATH_MAX; ++k) {
+                argv_buf[0][k] = norm[k];
+                if (!norm[k]) break;
+            }
+            argc = 1u;
+        }
+
+        ak_spin_lock(&g_exec_buf_lock);
+        size_t elf_len = 0u;
+        if (akfs_read_whole_file(norm, g_exec_elf_buf, sizeof(g_exec_elf_buf), &elf_len) != 0) {
+            ak_spin_unlock(&g_exec_buf_lock);
+            f->x[0] = (uint64_t)LINUX_ENOENT;
+            break;
+        }
+
+        ak_aspace_t *new_as = aspace_alloc(dom->asid);
+        if (!new_as) {
+            ak_spin_unlock(&g_exec_buf_lock);
+            f->x[0] = (uint64_t)LINUX_ENOMEM;
+            break;
+        }
+        ak_elf_loaded_t loaded;
+        if (elf64_load_into_domain(&new_as->pt, g_exec_elf_buf, elf_len, &loaded) != AK_OK) {
+            aspace_release(new_as);
+            ak_spin_unlock(&g_exec_buf_lock);
+            f->x[0] = (uint64_t)LINUX_EINVAL;
+            break;
+        }
+        ak_spin_unlock(&g_exec_buf_lock);
+
+        uint64_t initial_entry = loaded.entry_va;
+        uint64_t at_base = 0ULL;
+        if (loaded.has_interp) {
+            ak_elf_loaded_t interp;
+            if (g_interp_len == 0u || !cstr_eq(loaded.interp_path, g_interp_path) ||
+                elf64_load_with_bias(&new_as->pt, g_interp_elf, g_interp_len,
+                                     AK_ELF_INTERP_BIAS, &interp) != AK_OK) {
+                aspace_release(new_as);
+                f->x[0] = (uint64_t)LINUX_ENOENT;
+                break;
+            }
+            initial_entry = interp.entry_va;
+            at_base = interp.load_bias;
+        }
+
+        uint64_t stk_pa = palloc_alloc_page();
+        if (!stk_pa || mmu_map_user_page(&new_as->pt, AK_USER_STACK_VA, stk_pa, AK_MAP_READ | AK_MAP_WRITE) != AK_OK) {
+            if (stk_pa) palloc_free_page(stk_pa);
+            aspace_release(new_as);
+            f->x[0] = (uint64_t)LINUX_ENOMEM;
+            break;
+        }
+
+        uint8_t *stk_bytes = (uint8_t *)(uintptr_t)stk_pa;
+        uint64_t str_cursor = AK_PAGE_SIZE - 16ULL;
+        uint64_t argv_vas[8];
+        for (uint32_t i = 0; i < argc; ++i) {
+            size_t alen = 0u;
+            while (argv_buf[i][alen]) ++alen;
+            str_cursor -= (uint64_t)(alen + 1u);
+            for (size_t k = 0; k <= alen; ++k) stk_bytes[str_cursor + k] = (uint8_t)argv_buf[i][k];
+            argv_vas[i] = AK_USER_STACK_VA + str_cursor;
+        }
+        uint64_t sp_off = (str_cursor - (uint64_t)(argc + 20u) * 8ULL) & ~15ULL;
+        uint64_t *sp_words = (uint64_t *)(uintptr_t)(stk_pa + sp_off);
+        uint32_t w = 0u;
+        sp_words[w++] = (uint64_t)argc;
+        for (uint32_t i = 0; i < argc; ++i) sp_words[w++] = argv_vas[i];
+        sp_words[w++] = 0ULL; /* argv NULL */
+        sp_words[w++] = 0ULL; /* envp NULL */
+        sp_words[w++] = AT_PHDR;   sp_words[w++] = loaded.phdr_va;
+        sp_words[w++] = AT_PHENT;  sp_words[w++] = (uint64_t)loaded.phent;
+        sp_words[w++] = AT_PHNUM;  sp_words[w++] = (uint64_t)loaded.phnum;
+        sp_words[w++] = AT_PAGESZ; sp_words[w++] = AK_PAGE_SIZE;
+        sp_words[w++] = AT_BASE;   sp_words[w++] = at_base;
+        sp_words[w++] = AT_ENTRY;  sp_words[w++] = loaded.entry_va;
+        sp_words[w++] = AT_NULL;   sp_words[w++] = 0ULL;
+
+        ak_spin_lock(&g_sched_lock);
+        ak_aspace_t *old_as = dom->aspace;
+        dom->aspace = new_as;
+        mmu_switch_domain(&new_as->pt, dom->asid);
+        mmu_flush_icache_all();
+        aspace_release(old_as);
+
+        lp->brk_cur = LINUX_BRK_BASE;
+        lp->brk_mapped_end = LINUX_BRK_BASE;
+        lp->mmap_next = LINUX_MMAP_BASE;
+        for (uint32_t s = 0; s < 32u; ++s) {
+            dom->sig_handlers[s] = 0ULL;
+            dom->sig_restorers[s] = 0ULL;
+        }
+        dom->in_signal = 0u;
+        for (size_t i = 0; i < sizeof(*f); ++i) ((uint8_t *)f)[i] = 0u;
+        f->elr_el1 = initial_entry;
+        f->sp_el0 = AK_USER_STACK_VA + sp_off;
+        f->spsr_el1 = 0x0ULL;
+        g_linux_execs += 1ULL;
+        ak_spin_unlock(&g_sched_lock);
+        break;
+    }
+
+    case LINUX_SYS_WAIT4: {
+        int32_t req_pid = (int32_t)f->x[0];
+        uint64_t wstatus_va = f->x[1];
+        ak_spin_lock(&g_sched_lock);
+        ak_domain_t *zombie = NULL;
+        int has_live_child = 0;
+        for (uint32_t i = 1u; i < AK_MMU_MAX_DOMAINS; ++i) {
+            ak_domain_t *d = &g_domains[i];
+            if (d->state == DOM_UNUSED || d->parent_id != dom->tgid || d->reaped) continue;
+            if (req_pid > 0 && (int32_t)d->id != req_pid) continue;
+            if (d->state == DOM_EXITED || d->state == DOM_FAULTED) {
+                zombie = d;
+                break;
+            }
+            has_live_child = 1;
+        }
+        if (zombie != NULL) {
+            int32_t ws = zombie->exit_sig
+                             ? (int32_t)(zombie->exit_sig & 0x7fu)
+                             : (int32_t)((zombie->exit_code & 0xffLL) << 8);
+            zombie->reaped = 1u;
+            ak_spin_unlock(&g_sched_lock);
+            if (wstatus_va != 0ULL && copy_to_user(dom, wstatus_va, &ws, sizeof(ws)) != 0) {
+                f->x[0] = (uint64_t)LINUX_EFAULT;
+            } else {
+                f->x[0] = (uint64_t)zombie->id;
+            }
+        } else if (has_live_child) {
+            dom->wait_target_pid = req_pid;
+            dom->wait_status_uaddr = wstatus_va;
+            dom->state = DOM_WAIT_CHILD;
+            ak_spin_unlock(&g_sched_lock);
+            *need_resched = 1;
+        } else {
+            ak_spin_unlock(&g_sched_lock);
+            f->x[0] = (uint64_t)LINUX_ECHILD;
+        }
+        break;
+    }
+
+    case LINUX_SYS_RT_SIGACTION: {
+        uint64_t sig = f->x[0], act_va = f->x[1], old_va = f->x[2];
+        if (sig == 0ULL || sig >= 32ULL || sig == 9ULL || sig == 19ULL) {
+            f->x[0] = (uint64_t)LINUX_EINVAL;
+            break;
+        }
+        if (old_va != 0ULL) {
+            uint64_t old_sa[4] = { dom->sig_handlers[sig], 0ULL, dom->sig_restorers[sig], 0ULL };
+            if (copy_to_user(dom, old_va, old_sa, sizeof(old_sa)) != 0) {
+                f->x[0] = (uint64_t)LINUX_EFAULT;
+                break;
+            }
+        }
+        if (act_va != 0ULL) {
+            uint64_t new_sa[4];
+            if (copy_from_user(dom, new_sa, act_va, sizeof(new_sa)) != 0) {
+                f->x[0] = (uint64_t)LINUX_EFAULT;
+                break;
+            }
+            ak_spin_lock(&g_sched_lock);
+            dom->sig_handlers[sig] = new_sa[0];
+            dom->sig_restorers[sig] = new_sa[2];
+            ak_spin_unlock(&g_sched_lock);
+        }
+        f->x[0] = 0ULL;
+        break;
+    }
+
+    case LINUX_SYS_RT_SIGPROCMASK:
+        f->x[0] = 0ULL;
+        break;
+
+    case LINUX_SYS_KILL: {
+        int32_t target_pid = (int32_t)f->x[0];
+        uint64_t sig = f->x[1];
+        if (target_pid <= 0 || (uint32_t)target_pid >= AK_MMU_MAX_DOMAINS || sig >= 32ULL) {
+            f->x[0] = (uint64_t)LINUX_EINVAL;
+            break;
+        }
+        ak_spin_lock(&g_sched_lock);
+        ak_domain_t *tgt = &g_domains[target_pid];
+        if (tgt->state == DOM_UNUSED || tgt->state == DOM_EXITED || tgt->state == DOM_FAULTED) {
+            ak_spin_unlock(&g_sched_lock);
+            f->x[0] = (uint64_t)LINUX_ESRCH;
+            break;
+        }
+        if (sig > 0ULL) {
+            tgt->sig_pending |= (1ULL << sig);
+        }
+        ak_spin_unlock(&g_sched_lock);
+        smp_wake_peer(cpu ^ 1u);
+        f->x[0] = 0ULL;
+        break;
+    }
+
+    case LINUX_SYS_RT_SIGRETURN:
+        if (!dom->in_signal) {
+            f->x[0] = (uint64_t)LINUX_EINVAL;
+        } else {
+            *f = dom->sig_saved_frame;
+            dom->in_signal = 0u;
+        }
+        break;
 
     case LINUX_SYS_FUTEX: {
         uint64_t uaddr = f->x[0];
@@ -760,6 +1326,7 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
             linux_proc_cleanup(dom->tgid);
         }
         domain_reclaim_locked(dom, cpu);
+        linux_notify_parent_exit_locked(dom);
         ak_spin_unlock(&g_sched_lock);
         smp_wake_peer(cpu ^ 1u);
         *need_resched = 1;
@@ -768,6 +1335,10 @@ void linux_personality_dispatch_syscall(ak_domain_t *dom,
 
     case LINUX_SYS_GETPID:
         f->x[0] = (uint64_t)dom->tgid;
+        break;
+
+    case LINUX_SYS_GETPPID:
+        f->x[0] = (uint64_t)dom->parent_id;
         break;
 
     case LINUX_SYS_GETTID:

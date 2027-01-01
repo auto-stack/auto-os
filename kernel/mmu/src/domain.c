@@ -52,6 +52,24 @@ ak_aspace_t *aspace_alloc(uint16_t asid)
     return NULL;
 }
 
+ak_aspace_t *aspace_clone_cow(ak_aspace_t *src, uint16_t asid)
+{
+    if (!src || !src->used) return NULL;
+    for (uint32_t i = 0; i < AK_MMU_MAX_ASPACES; ++i) {
+        if (!g_aspaces[i].used) {
+            mem_zero(&g_aspaces[i], sizeof(g_aspaces[i]));
+            if (mmu_clone_cow_table(&src->pt, &g_aspaces[i].pt) != AK_OK) {
+                return NULL;
+            }
+            g_aspaces[i].asid = asid;
+            g_aspaces[i].refcount = 1u;
+            g_aspaces[i].used = 1u;
+            return &g_aspaces[i];
+        }
+    }
+    return NULL;
+}
+
 void aspace_retain(ak_aspace_t *as)
 {
     if (as && as->used) {
@@ -286,7 +304,8 @@ int domain_any_active_locked(void)
     for (uint32_t i = 1u; i < AK_MMU_MAX_DOMAINS; ++i) {
         ak_dom_state_t st = g_domains[i].state;
         if (st == DOM_READY || st == DOM_RUNNING ||
-            st == DOM_SLEEPING || st == DOM_FUTEX_WAIT) {
+            st == DOM_SLEEPING || st == DOM_FUTEX_WAIT ||
+            st == DOM_WAIT_CHILD) {
             return 1;
         }
     }

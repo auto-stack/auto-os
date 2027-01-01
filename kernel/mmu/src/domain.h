@@ -11,8 +11,8 @@
 #include "mmu.h"
 #include "smp.h"
 
-#define AK_MMU_MAX_DOMAINS   12u
-#define AK_MMU_MAX_ASPACES   12u
+#define AK_MMU_MAX_DOMAINS   16u
+#define AK_MMU_MAX_ASPACES   16u
 #define AK_MMU_CSPACE_SLOTS  8u
 #define AK_MMU_RING_CAP      16u
 #define AK_MMU_KSTACK_SIZE   4096u
@@ -36,8 +36,9 @@ typedef enum {
     DOM_RUNNING    = 2,
     DOM_SLEEPING   = 3,
     DOM_FUTEX_WAIT = 4,
-    DOM_EXITED     = 5,
-    DOM_FAULTED    = 6
+    DOM_WAIT_CHILD = 5,
+    DOM_EXITED     = 6,
+    DOM_FAULTED    = 7
 } ak_dom_state_t;
 
 enum {
@@ -56,18 +57,30 @@ typedef struct {
 typedef struct {
     uint32_t       id;
     uint32_t       tgid;        /* Thread group ID (owner process id for CLONE_THREAD) */
+    uint32_t       parent_id;   /* Parent process id (for fork/wait4) */
     uint32_t       cpu_affinity;/* AK_CPU_ANY or pinned CPU index (0 / 1) */
     uint32_t       last_cpu;    /* Last CPU that executed this domain */
     uint16_t       asid;
     uint16_t       ring_gen;
     ak_dom_state_t state;
     uint8_t        personality;
+    uint8_t        reaped;
+    uint8_t        exit_sig;
     int64_t        exit_code;
     uint64_t       fault_esr;
     uint64_t       fault_far;
     ak_ns_t        wake_deadline_ns;
     uint64_t       futex_uaddr; /* VA blocked on FUTEX_WAIT */
+    int32_t        wait_target_pid;
+    uint64_t       wait_status_uaddr;
     const char    *name;
+
+    /* POSIX signal delivery state */
+    uint64_t        sig_pending;
+    uint64_t        sig_handlers[32];
+    uint64_t        sig_restorers[32];
+    uint8_t         in_signal;
+    ak_trap_frame_t sig_saved_frame;
 
     /* Refcounted shared address space */
     ak_aspace_t   *aspace;
@@ -105,6 +118,7 @@ extern volatile uint64_t g_green_switches_reported;
 
 void         domain_init_all(void);
 ak_aspace_t *aspace_alloc(uint16_t asid);
+ak_aspace_t *aspace_clone_cow(ak_aspace_t *src, uint16_t asid);
 void         aspace_retain(ak_aspace_t *as);
 void         aspace_release(ak_aspace_t *as);
 uint32_t     domain_alloc_free_id_locked(void);

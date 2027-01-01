@@ -29,8 +29,11 @@ extern volatile uint64_t g_linux_pipes_created;
 extern volatile uint64_t g_linux_pie_relocs;
 extern volatile uint64_t g_linux_interp_loads;
 extern volatile uint64_t g_linux_clones;
+extern volatile uint64_t g_linux_forks;
+extern volatile uint64_t g_linux_execs;
+extern volatile uint64_t g_linux_signals;
 extern volatile uint64_t g_linux_futex_wakes;
-extern char g_linux_stdout_buf[256];
+extern char g_linux_stdout_buf[512];
 
 ak_status_t  linux_personality_register_interp(const char *path,
                                                const uint8_t *elf_bytes,
@@ -44,6 +47,8 @@ ak_domain_t *linux_personality_spawn_elf(uint32_t id,
 void linux_personality_dispatch_syscall(ak_domain_t *dom,
                                         ak_trap_frame_t *f,
                                         int *need_resched);
+
+void linux_personality_try_deliver_signal_locked(ak_domain_t *dom, uint32_t cpu);
 
 #endif /* CONFIG_LINUX_PERSONALITY */
 

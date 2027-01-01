@@ -1,6 +1,10 @@
 /* AutoKernel MMU ARM64: VirtIO-MMIO v2 Modern Block Driver (zero-heap, synchronous DMA). */
 #include "virtio_blk.h"
+#include "gicv3.h"
 #include "uart.h"
+#include "smp.h"
+
+static ak_spinlock_t g_blk_lock = { 0u };
 
 #define VIRTIO_MMIO_BASE   0x0A000000ULL
 #define VIRTIO_MMIO_STRIDE 0x200ULL
@@ -222,7 +226,8 @@ static ak_status_t virtio_blk_do_io(uint32_t type, uint64_t sector, int has_data
     __asm__ volatile("dsb sy" ::: "memory");
     vreg_w(V_QUEUE_NOTIFY, 0u);
 
-    for (uint32_t spin = 0; spin < 5000000u; ++spin) {
+    ak_ns_t deadline = arch_time_ns() + 2000000000ULL;
+    while (arch_time_ns() < deadline) {
         __asm__ volatile("dsb sy" ::: "memory");
         if (*(volatile uint16_t *)&g_used.idx != g_last_used_idx) {
             g_last_used_idx = *(volatile uint16_t *)&g_used.idx;
@@ -232,6 +237,7 @@ static ak_status_t virtio_blk_do_io(uint32_t type, uint64_t sector, int has_data
             }
             return (g_req_status == 0u) ? AK_OK : AK_EFAULT;
         }
+        __asm__ volatile("yield");
     }
     return AK_ETIMEDOUT;
 }
@@ -241,6 +247,7 @@ ak_status_t virtio_blk_read_sector(uint64_t sector, void *buf512)
     if (!buf512 || sector >= g_capacity_sectors) {
         return AK_EINVAL;
     }
+    ak_spin_lock(&g_blk_lock);
     ak_status_t rc = virtio_blk_do_io(VIRTIO_BLK_T_IN, sector, 1, 1);
     if (rc == AK_OK) {
         uint8_t *dst = (uint8_t *)buf512;
@@ -249,6 +256,7 @@ ak_status_t virtio_blk_read_sector(uint64_t sector, void *buf512)
         }
         g_blk_reads += 1ULL;
     }
+    ak_spin_unlock(&g_blk_lock);
     return rc;
 }
 
@@ -257,6 +265,7 @@ ak_status_t virtio_blk_write_sector(uint64_t sector, const void *buf512)
     if (!buf512 || sector >= g_capacity_sectors) {
         return AK_EINVAL;
     }
+    ak_spin_lock(&g_blk_lock);
     const uint8_t *src = (const uint8_t *)buf512;
     for (size_t i = 0; i < AK_BLK_SECTOR_SIZE; ++i) {
         g_dma_buf[i] = src[i];
@@ -265,12 +274,16 @@ ak_status_t virtio_blk_write_sector(uint64_t sector, const void *buf512)
     if (rc == AK_OK) {
         g_blk_writes += 1ULL;
     }
+    ak_spin_unlock(&g_blk_lock);
     return rc;
 }
 
 ak_status_t virtio_blk_flush(void)
 {
-    return virtio_blk_do_io(VIRTIO_BLK_T_FLUSH, 0ULL, 0, 0);
+    ak_spin_lock(&g_blk_lock);
+    ak_status_t rc = virtio_blk_do_io(VIRTIO_BLK_T_FLUSH, 0ULL, 0, 0);
+    ak_spin_unlock(&g_blk_lock);
+    return rc;
 }
 
 uint64_t virtio_blk_capacity_sectors(void)

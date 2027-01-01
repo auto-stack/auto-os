@@ -49,7 +49,7 @@ base_cflags=(
     -I"$mmu/personality/linux"
 )
 
-# 1. Build 6 standalone W^X EL0 user ELF64 binaries (`alpha`, `rogue`, `posix_probe`, ET_DYN `pie_thread_probe`, ET_DYN `ld-ak`, ET_DYN+PT_INTERP `dyn_app`)
+# 1. Build 8 standalone W^X EL0 user ELF64 binaries
 "$CC" -c "$mmu/user/gt_switch.S" -o "$out/user/gt_switch.o"
 "$CC" "${base_cflags[@]}" -c "$mmu/user/alpha_elf.c" -o "$out/user/alpha_elf.o"
 "$CC" "${base_cflags[@]}" -c "$mmu/user/rogue_elf.c" -o "$out/user/rogue_elf.o"
@@ -57,6 +57,8 @@ base_cflags=(
 "$CC" "${base_cflags[@]}" -fPIE -c "$mmu/user/pie_thread_probe.c" -o "$out/user/pie_thread_probe.o"
 "$CC" "${base_cflags[@]}" -fPIE -c "$mmu/user/ld_ak.c" -o "$out/user/ld_ak.o"
 "$CC" "${base_cflags[@]}" -fPIE -c "$mmu/user/dyn_app.c" -o "$out/user/dyn_app.o"
+"$CC" "${base_cflags[@]}" -c "$mmu/user/exec_target.c" -o "$out/user/exec_target.o"
+"$CC" "${base_cflags[@]}" -c "$mmu/user/proc_fs_probe.c" -o "$out/user/proc_fs_probe.o"
 
 "$CC" -nostdlib -static -no-pie -s -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-T,"$mmu/user/user.ld" \
     "$out/user/alpha_elf.o" "$out/user/gt_switch.o" -o "$out/user/alpha.elf"
@@ -70,6 +72,10 @@ base_cflags=(
     "$out/user/ld_ak.o" -o "$out/user/ld-ak.elf"
 "$CC" -nostdlib -pie -s -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-T,"$mmu/user/user_dyn.ld" \
     "$out/user/dyn_app.o" -o "$out/user/dyn_app.elf"
+"$CC" -nostdlib -static -no-pie -s -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-T,"$mmu/user/user.ld" \
+    "$out/user/exec_target.o" -o "$out/user/exec_target.elf"
+"$CC" -nostdlib -static -no-pie -s -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-T,"$mmu/user/user.ld" \
+    "$out/user/proc_fs_probe.o" -o "$out/user/proc_fs_probe.elf"
 
 # Audit ET_DYN PIE + PT_INTERP ELF headers & relocations
 "$READELF" -Wh "$out/user/pie_thread_probe.elf" >"$out/user/pie_readelf_h.txt"
@@ -83,23 +89,27 @@ grep -q 'R_AARCH64_RELATIVE' "$out/user/dyn_readelf_r.txt"
 pie_reloc_cnt=$(grep -c 'R_AARCH64_RELATIVE' "$out/user/pie_readelf_r.txt")
 echo "PIE_DYN_AUDIT_OK pie_relocs=${pie_reloc_cnt} interp=/lib/ld-ak.so ld_size=$(wc -c < "$out/user/ld-ak.elf")B dyn_size=$(wc -c < "$out/user/dyn_app.elf")B"
 
-# 2. Pack raw 128 KiB VirtIO-MMIO disk image (`ak_disk.base.img`) with all 7 ELF binaries
-/usr/bin/python3 - "$out/user/alpha.elf" "$out/user/rogue.elf" "$HELLO_ELF" "$out/user/posix_probe.elf" "$out/user/pie_thread_probe.elf" "$out/user/ld-ak.elf" "$out/user/dyn_app.elf" "$out/ak_disk.base.img" <<'PY'
+# 2. Pack raw 256 KiB VirtIO-MMIO disk image (`ak_disk.base.img`) with boot ELFs + persistent AKFS partition
+/usr/bin/python3 - "$out/user/alpha.elf" "$out/user/rogue.elf" "$HELLO_ELF" "$out/user/posix_probe.elf" "$out/user/pie_thread_probe.elf" "$out/user/ld-ak.elf" "$out/user/dyn_app.elf" "$out/user/exec_target.elf" "$out/user/proc_fs_probe.elf" "$out/ak_disk.base.img" <<'PY'
 import struct, sys
 from pathlib import Path
 
-alpha = Path(sys.argv[1]).read_bytes()
-rogue = Path(sys.argv[2]).read_bytes()
-hello = Path(sys.argv[3]).read_bytes()
-posix = Path(sys.argv[4]).read_bytes()
-pie   = Path(sys.argv[5]).read_bytes()
-ldak  = Path(sys.argv[6]).read_bytes()
-dyn   = Path(sys.argv[7]).read_bytes()
-out_img = Path(sys.argv[8])
+alpha  = Path(sys.argv[1]).read_bytes()
+rogue  = Path(sys.argv[2]).read_bytes()
+hello  = Path(sys.argv[3]).read_bytes()
+posix  = Path(sys.argv[4]).read_bytes()
+pie    = Path(sys.argv[5]).read_bytes()
+ldak   = Path(sys.argv[6]).read_bytes()
+dyn    = Path(sys.argv[7]).read_bytes()
+exect  = Path(sys.argv[8]).read_bytes()
+procfs = Path(sys.argv[9]).read_bytes()
+out_img = Path(sys.argv[10])
 
 SECTOR = 512
-TOTAL_SECTORS = 256
-WITNESS_SECTOR = 255
+TOTAL_SECTORS = 512
+WITNESS_SECTOR = 511
+FS_BASE_SECTOR = 144
+FS_TOTAL_SECTORS = 360
 
 cur = 1
 def place(blob):
@@ -115,19 +125,59 @@ posix_sec = place(posix)
 pie_sec   = place(pie)
 ld_sec    = place(ldak)
 dyn_sec   = place(dyn)
-assert cur < WITNESS_SECTOR, f"ELFs too large: {cur}"
+assert cur <= FS_BASE_SECTOR, f"Boot ELFs overlap AKFS: {cur} > {FS_BASE_SECTOR}"
 
 img = bytearray(TOTAL_SECTORS * SECTOR)
-sb = struct.pack("<16I", 0x4B444B41,
+sb = struct.pack("<18I", 0x4B444B41,
                  alpha_sec, len(alpha), rogue_sec, len(rogue),
                  WITNESS_SECTOR, hello_sec, len(hello), posix_sec, len(posix),
-                 pie_sec, len(pie), ld_sec, len(ldak), dyn_sec, len(dyn))
+                 pie_sec, len(pie), ld_sec, len(ldak), dyn_sec, len(dyn),
+                 FS_BASE_SECTOR, FS_TOTAL_SECTORS)
 img[0:len(sb)] = sb
 for s, blob in [(alpha_sec, alpha), (rogue_sec, rogue), (hello_sec, hello),
                 (posix_sec, posix), (pie_sec, pie), (ld_sec, ldak), (dyn_sec, dyn)]:
     img[s * SECTOR : s * SECTOR + len(blob)] = blob
+
+# Build persistent AKFS filesystem at FS_BASE_SECTOR (1 superblock + 4 inode sectors + contiguous file data)
+MAX_INODES = 32
+DATA_START = 5
+fs_next = DATA_START
+inodes = []
+
+def add_dir(path):
+    inodes.append((2, 0, 0o040755, 0, 0, 0, path))
+
+def add_file(path, data, mode=0o100644):
+    global fs_next
+    nsecs = max(1, (len(data) + SECTOR - 1) // SECTOR)
+    start = fs_next
+    fs_next += nsecs
+    assert fs_next <= FS_TOTAL_SECTORS, f"AKFS full: {fs_next}"
+    off = (FS_BASE_SECTOR + start) * SECTOR
+    img[off : off + len(data)] = data
+    inodes.append((1, 0, mode, len(data), start, nsecs, path))
+
+add_dir("/")
+add_dir("/etc")
+add_dir("/bin")
+add_dir("/lib")
+add_dir("/tmp")
+add_file("/etc/autokernel-release", b"AutoKernel-MMU 0.8 (aarch64; akfs; cow-fork; execve; signals)\n", 0o100444)
+add_file("/bin/exec_target", exect, 0o100755)
+add_file("/bin/proc_fs_probe", procfs, 0o100755)
+add_file("/lib/ld-ak.so", ldak, 0o100755)
+
+fs_sb = struct.pack("<6I", 0x53464B41, 1, FS_TOTAL_SECTORS, MAX_INODES, DATA_START, fs_next)
+img[FS_BASE_SECTOR * SECTOR : FS_BASE_SECTOR * SECTOR + len(fs_sb)] = fs_sb
+
+inode_off = (FS_BASE_SECTOR + 1) * SECTOR
+for idx, (itype, iflags, imode, isz, istart, icap, ipath) in enumerate(inodes):
+    pbytes = ipath.encode("ascii")[:47]
+    rec = struct.pack("<BBHIII48s", itype, iflags, imode, isz, istart, icap, pbytes)
+    img[inode_off + idx * 64 : inode_off + (idx + 1) * 64] = rec
+
 out_img.write_bytes(img)
-print(f"DISK_PACK_OK sectors_used={cur}/{TOTAL_SECTORS} ld={len(ldak)}B@sec{ld_sec} dyn={len(dyn)}B@sec{dyn_sec} witness=sec{WITNESS_SECTOR}")
+print(f"DISK_PACK_OK boot_secs={cur} akfs_base={FS_BASE_SECTOR} akfs_used={fs_next}/{FS_TOTAL_SECTORS} inodes={len(inodes)} witness=sec{WITNESS_SECTOR}")
 PY
 
 build_kernel() {
@@ -149,6 +199,7 @@ build_kernel() {
         "$mmu/arch/aarch64/virtio_input.c"
         "$mmu/src/palloc.c"
         "$mmu/src/elf64.c"
+        "$mmu/src/akfs.c"
         "$mmu/src/domain.c"
         "$mmu/src/syscall.c"
         "$mmu/src/main.c"
@@ -345,7 +396,7 @@ print(f"GPU_INPUT_PIXELS_VERIFIED cfg={cfg}/{mode} frame1_card={card1} -> key=sp
 PY
 
     grep -q "AUTOKERNEL_MMU_ARM64_PASS alpha_rc=0 rogue_ec=0x0000000000000024 rogue_far=0x0000000020000000 faults_contained=1 wx_rejected=1 upcalls=1 gt_sw=4 " "$log"
-    grep -q "blk_w=1 gpu_flushes=2 input_rx=" "$log"
+    grep -qE "blk_w=[1-9][0-9]* gpu_flushes=2 input_rx=" "$log"
     grep -qE "smp_cpus=2 smp_ipi=([2-9]|[1-9][0-9]+) smp_lock=128 cpu1_runs=[1-9][0-9]* cpu1_sys=[1-9][0-9]* tlb_sd=[0-9]+ leaked_pages=0 " "$log"
     grep -q "el1_coro=2" "$log"
     if [[ "$linux_pers" == "1" ]]; then
@@ -353,22 +404,45 @@ PY
         grep -q "POSIX_PROBE_OK" "$log"
         grep -q "PIE_THREAD_FUTEX_OK" "$log"
         grep -q "DYN_INTERP_AUXV_OK" "$log"
-        grep -qE "tlb_sd=[1-9][0-9]* leaked_pages=0 linux_pers=1 hello_rc=0 posix_rc=0 pie_rc=0 dyn_rc=0 interp=1 relocs=([4-9]|[1-9][0-9]+) clones=1 futex_w=[0-9]+ linux_bytes=68 mmap=3 munmap=3 lwx=1 pipes=1 " "$log"
+        grep -q "EXECVE_CHILD_OK" "$log"
+        grep -q "PROC_FS_COW_SIG_OK" "$log"
+        grep -qE "tlb_sd=[1-9][0-9]* leaked_pages=0 linux_pers=1 hello_rc=0 posix_rc=0 pie_rc=0 dyn_rc=0 proc_rc=0 interp=1 relocs=([4-9]|[1-9][0-9]+) clones=1 forks=1 execs=1 cow=[1-9][0-9]* sigs=[1-9][0-9]* akfs_w=[1-9][0-9]* futex_w=[0-9]+ linux_bytes=103 mmap=3 munmap=3 lwx=1 pipes=1 " "$log"
     else
         grep -q "linux_pers=0 " "$log"
     fi
 
-    /usr/bin/python3 - "$disk" "${cfg_name}/${mode}" <<'PY'
+    /usr/bin/python3 - "$disk" "${cfg_name}/${mode}" "$linux_pers" <<'PY'
 import struct, sys
 from pathlib import Path
 
 data = Path(sys.argv[1]).read_bytes()
-sec = data[255 * 512 : 256 * 512]
+cfg = sys.argv[2]
+linux_pers = int(sys.argv[3])
+
+sec = data[511 * 512 : 512 * 512]
 tag = sec[:25]
 caller_id, gt_sw, upcall_val, magic = struct.unpack("<4Q", sec[32:64])
 assert tag == b"AUTOKERNEL_MMU_P2_DISK_OK", f"bad tag: {tag!r}"
 assert (caller_id, gt_sw, upcall_val, magic) == (1, 4, 888, 0xA070C0DE20270002)
-print(f"DISK_WITNESS_VERIFIED cfg={sys.argv[2]} sector=255 caller={caller_id} gt_sw={gt_sw} upcall_val={upcall_val}")
+
+if linux_pers == 1:
+    # Verify AKFS persisted `/tmp/persist.txt` across VirtIO-Blk flush!
+    fs_base = 144
+    sb_magic, ver, tot, max_ino, dstart, nfree = struct.unpack_from("<6I", data, fs_base * 512)
+    assert sb_magic == 0x53464B41, hex(sb_magic)
+    found = None
+    ino_off = (fs_base + 1) * 512
+    for i in range(max_ino):
+        itype, iflags, imode, isz, istart, icap, ipath = struct.unpack_from("<BBHIII48s", data, ino_off + i * 64)
+        p = ipath.split(b"\x00", 1)[0].decode("ascii", errors="replace")
+        if itype == 1 and p == "/tmp/persist.txt":
+            doff = (fs_base + istart) * 512
+            found = data[doff : doff + isz]
+            break
+    assert found == b"AKFS_PERSIST_OK\n", f"AKFS persist mismatch: {found!r}"
+    print(f"DISK_AND_AKFS_VERIFIED cfg={cfg} witness=sec511 akfs=/tmp/persist.txt ({len(found)}B)")
+else:
+    print(f"DISK_WITNESS_VERIFIED cfg={cfg} sector=511 caller={caller_id} gt_sw={gt_sw} upcall_val={upcall_val}")
 PY
 }
 

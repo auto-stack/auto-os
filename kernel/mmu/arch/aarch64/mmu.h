@@ -27,10 +27,14 @@ typedef struct {
 } ak_pagetable_t;
 
 ak_status_t mmu_create_domain_table(ak_pagetable_t *pt);
+ak_status_t mmu_clone_cow_table(ak_pagetable_t *src, ak_pagetable_t *dst);
+ak_status_t mmu_handle_cow_fault(ak_pagetable_t *pt, uint64_t fault_va);
 ak_status_t mmu_map_user_page(ak_pagetable_t *pt, uint64_t va, uint64_t pa, uint32_t perm);
 ak_status_t mmu_unmap_user_page(ak_pagetable_t *pt, uint64_t va);
 uint64_t    mmu_va_to_pa_kernel(const ak_pagetable_t *pt, uint64_t va);
 void        mmu_destroy_domain_table(ak_pagetable_t *pt);
+
+extern volatile uint64_t g_cow_faults_resolved;
 
 void mmu_enable_kernel_base(void);
 void mmu_enable_kernel_base_secondary(void);

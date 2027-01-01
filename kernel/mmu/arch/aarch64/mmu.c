@@ -18,8 +18,12 @@
 
 #define PXN         (1ULL << 53)
 #define UXN         (1ULL << 54)
+#define PTE_COW     (1ULL << 55) /* OS software bit: Copy-on-Write shared writable page */
 
+#define AP_MASK     (3ULL << 6)
 #define DESC_ADDR_MASK 0x0000FFFFFFFFF000ULL
+
+volatile uint64_t g_cow_faults_resolved = 0ULL;
 
 /* Static kernel-only base table (used while booting, loading ELF from VirtIO, or reclaiming domains) */
 static uint64_t g_kernel_l1[512] __attribute__((aligned(4096)));
@@ -99,6 +103,101 @@ ak_status_t mmu_create_domain_table(ak_pagetable_t *pt)
     }
     populate_kernel_mappings((uint64_t *)(uintptr_t)l1_pa, (uint64_t *)(uintptr_t)l2_pa);
     pt->l1_pa = l1_pa;
+    return AK_OK;
+}
+
+ak_status_t mmu_clone_cow_table(ak_pagetable_t *src, ak_pagetable_t *dst)
+{
+    if (!src || !src->l1_pa || !dst) {
+        return AK_EINVAL;
+    }
+    ak_status_t rc = mmu_create_domain_table(dst);
+    if (rc != AK_OK) {
+        return rc;
+    }
+
+    uint64_t *src_l1 = (uint64_t *)(uintptr_t)src->l1_pa;
+    uint64_t *src_l2 = (uint64_t *)(uintptr_t)(src_l1[0] & DESC_ADDR_MASK);
+    uint64_t *dst_l1 = (uint64_t *)(uintptr_t)dst->l1_pa;
+    uint64_t *dst_l2 = (uint64_t *)(uintptr_t)(dst_l1[0] & DESC_ADDR_MASK);
+
+    for (uint64_t i = 0; i < 512; ++i) {
+        /* Skip MMIO block descriptors */
+        if ((src_l2[i] & 0x3ULL) != (DESC_VALID | DESC_TABLE)) {
+            continue;
+        }
+        uint64_t dst_l3_pa = palloc_alloc_page();
+        if (!dst_l3_pa) {
+            mmu_destroy_domain_table(dst);
+            return AK_ENOMEM;
+        }
+        dst_l2[i] = dst_l3_pa | DESC_VALID | DESC_TABLE;
+
+        uint64_t *src_l3 = (uint64_t *)(uintptr_t)(src_l2[i] & DESC_ADDR_MASK);
+        uint64_t *dst_l3 = (uint64_t *)(uintptr_t)dst_l3_pa;
+        for (uint64_t j = 0; j < 512; ++j) {
+            uint64_t pte = src_l3[j];
+            if ((pte & 0x3ULL) != (DESC_VALID | DESC_PAGE)) {
+                continue;
+            }
+            /* Demote writable user pages to Read-Only + PTE_COW in BOTH parent & child! */
+            if ((pte & AP_MASK) == AP_EL0_RW) {
+                pte = (pte & ~AP_MASK) | AP_EL0_RO | PTE_COW;
+                src_l3[j] = pte;
+            }
+            dst_l3[j] = pte;
+            palloc_retain_page(pte & DESC_ADDR_MASK);
+        }
+    }
+
+    __asm__ volatile("dsb ish; tlbi vmalle1is; dsb ish; isb" ::: "memory");
+    return AK_OK;
+}
+
+ak_status_t mmu_handle_cow_fault(ak_pagetable_t *pt, uint64_t fault_va)
+{
+    if (!pt || !pt->l1_pa) {
+        return AK_EFAULT;
+    }
+    uint64_t va = fault_va & ~(AK_PAGE_SIZE - 1ULL);
+    uint64_t l1_idx = (va >> 30) & 0x1ffULL;
+    uint64_t l2_idx = (va >> 21) & 0x1ffULL;
+    uint64_t l3_idx = (va >> 12) & 0x1ffULL;
+    if (l1_idx != 0ULL || (l2_idx >= 64ULL && l2_idx < 96ULL)) {
+        return AK_EFAULT;
+    }
+
+    uint64_t *l1 = (uint64_t *)(uintptr_t)pt->l1_pa;
+    if ((l1[0] & 0x3ULL) != (DESC_VALID | DESC_TABLE)) return AK_EFAULT;
+    uint64_t *l2 = (uint64_t *)(uintptr_t)(l1[0] & DESC_ADDR_MASK);
+    if ((l2[l2_idx] & 0x3ULL) != (DESC_VALID | DESC_TABLE)) return AK_EFAULT;
+    uint64_t *l3 = (uint64_t *)(uintptr_t)(l2[l2_idx] & DESC_ADDR_MASK);
+    uint64_t pte = l3[l3_idx];
+    if ((pte & 0x3ULL) != (DESC_VALID | DESC_PAGE) || (pte & PTE_COW) == 0ULL) {
+        return AK_EFAULT;
+    }
+
+    uint64_t old_pa = pte & DESC_ADDR_MASK;
+    uint16_t refs = palloc_page_refcount(old_pa);
+    if (refs <= 1u) {
+        /* Sole remaining owner: promote back to RW in place without copying */
+        l3[l3_idx] = (pte & ~(AP_MASK | PTE_COW)) | AP_EL0_RW;
+    } else {
+        uint64_t new_pa = palloc_alloc_page();
+        if (!new_pa) {
+            return AK_ENOMEM;
+        }
+        const uint64_t *src = (const uint64_t *)(uintptr_t)old_pa;
+        uint64_t *dst = (uint64_t *)(uintptr_t)new_pa;
+        for (size_t k = 0; k < 512; ++k) {
+            dst[k] = src[k];
+        }
+        l3[l3_idx] = (pte & ~(DESC_ADDR_MASK | AP_MASK | PTE_COW)) | new_pa | AP_EL0_RW;
+        palloc_free_page(old_pa);
+    }
+
+    __asm__ volatile("dsb ish; tlbi vmalle1is; dsb ish; isb" ::: "memory");
+    __atomic_fetch_add(&g_cow_faults_resolved, 1ULL, __ATOMIC_RELAXED);
     return AK_OK;
 }
 
