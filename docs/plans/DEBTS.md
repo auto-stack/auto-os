@@ -11,13 +11,17 @@
 
 <a id="compositor-drm-164"></a>
 
-## Spark 上的原生 DRM/KMS Wayland 合成器 Phase 1 兼容范围（open）
+## Spark 上的原生 DRM/KMS Wayland 合成器 Phase 1–2 兼容范围（open，实机硬件平面与系统会话边界）
 
-[PLAN-164](archive/164-spark-native-drm-wayland-compositor.md) · [执行报告](../reports/plan-164.md) · [独立终审](../reviews/plan-164.md#review-01) · [复现命令](../../experiments/compositor/arm64/README.md)
+[PLAN-164](archive/164-spark-native-drm-wayland-compositor.md) · [PLAN-165](archive/165-spark-compositor-phase2.md) · [报告 165](../reports/plan-165.md) · [独立终审 165](../reviews/plan-165.md#review-01) · [复现命令](../../experiments/compositor/phase2/README.md)
 
-- **缓冲区导入与零拷贝边界**：Phase 1 的 `host/compositor`（`auto-compositor`）通过标准 `wl_shm` 导入客户端像素，在 DRM/KMS Atomic Modesetting 主平面直出路径中经独立 Dumb Buffer 承载并经 `DRM_MODE_ATOMIC_TEST_ONLY` 预检提交，已实证全屏直出、弹窗合成回退、`--force-composite` 逐像素一致与静止 `idle_commits == 0`；尚未覆盖 `linux-dmabuf-unstable-v1`、`gbm`/EGL/Vulkan GPU 渲染零拷贝导入、显式 sync fence（`IN_FENCE_FD`/`OUT_FENCE_FD`）或硬件视频叠加（Video Overlay Plane）与硬件光标平面（Cursor Plane）。
-- **半透明全屏直出判定收紧项（独立复审非阻断备注）**：`host/compositor/src/wayland.rs:653` 当前将 `WindowState.opaque` 设为 `pkind.is_opaque_scanout() || e.fullscreen`；Phase 1 全屏测试客户端固定提交 `WL_SHM_FORMAT_XRGB8888` 不受影响，Phase 2 引入允许半透明 ARGB8888 全屏表面叠加时应收紧为严格依据像素格式不透明性或客户端 `wl_surface::set_opaque_region` 判定。
-- **输入、多屏与系统会话边界**：当前覆盖单输出 `1024×600@60`、绝对坐标 `evdev` 指针与按键点击、窗口焦点/层级/关闭与 `SIGKILL` 断开清理；未覆盖 `libinput` 触摸手势、完整键盘 XKB 映射/IME（`zwp_text_input_v3`）、剪贴板（`wl_data_device`）、多显示器热插拔/旋转/高分屏缩放、`seatd`/`logind` 多会话切换、DPMS 熄屏唤醒或实机 SoC DRM 驱动功耗测量。以上均纳入轨道 2 Phase 2 实施。
+- **已在 PLAN-165（Phase 2）关闭项**：
+  1. **透明全屏直出判定收紧（原 PLAN-164 复审非阻断备注）**：已撤除 `wayland.rs` 中 `|| e.fullscreen` 捷径，实现 `wl_region::{add, subtract}` 与 `wl_surface::set_opaque_region`，并在 Aunix 与 StarryOS 上实证未设 `opaque_region` 的全屏 `ARGB8888` 表面被拒绝直出（`translucent_fs_rejects=1`），补设覆盖 `opaque_region` 后经 `ATOMIC_TEST_ONLY` 切入直出；
+  2. **`linux-dmabuf` 零拷贝直出**：已交付 `zwp_linux_dmabuf_v1` v3 + `DRM_IOCTL_PRIME_FD_TO_HANDLE` + `ADDFB2` + `ATOMIC_TEST_ONLY` 零拷贝主平面直出（Aunix 与 StarryOS 双核 `dmabuf_direct_commits=2`、`--force-composite` 像素逐位一致）；
+  3. **XKB 键盘文本输入、跨客户端剪贴板与原子 DPMS**：已交付纯 Rust XKB v1 键图 + 多键盘 `evdev` + `wl_keyboard`（真实 `libxkbcommon-1.13.1` 解码 `aUtOS-165`）、`wl_data_device_manager` v3 管道剪贴板传输，以及 `F11`/`F12` 真实原子 `ACTIVE=0/1` DPMS 休眠零提交与唤醒像素逐位恢复。
+- **仍留待实机选板与后续集成验证项（open）**：
+  - **硬件多平面实机验证**：`drm.rs` 与 `planner.rs` 已实现 `PRIMARY`/`CURSOR`/`OVERLAY` 多平面枚举、64×64 硬件光标原子快路径及 Overlay 预检并通过 16/16 离线 Rust 单测；但 Spark QEMU `virtio-gpu-pci` 在 Linux 6.18 与 StarryOS 上均仅暴露 `count_planes=1`（主平面，软件光标安全回退 `sw_cursor_fallbacks >= 1`）。真实硬件 Cursor / Video Overlay 平面及 GPU EGL/Vulkan/GBM 显式同步围栏（`IN_FENCE_FD`/`OUT_FENCE_FD`）留待选定 ARM64 实机 SoC 后验证；
+  - **系统级会话与扩展协议**：未覆盖 `libinput` 多点触控手势、IME（`zwp_text_input_v3`）、多显示器热插拔/旋转/高分屏分数缩放、`seatd`/`logind` 多会话切换与实机整机功耗对比。
 
 <a id="starryos-arm64-163"></a>
 

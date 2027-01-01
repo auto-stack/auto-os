@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-165
-status: execution_done
+status: archived
 feature_name: spark-compositor-phase2
 author: [Antigravity]
 plan_revision: 1
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/compositor, auto-os/kernel-ports]
-current_step: 6
+current_step: 8
 total_steps: 8
 ---
 
@@ -21,7 +21,7 @@ total_steps: 8
 
 ## 0. 变更摘要
 
-承接已终审归档的轨道 2 Phase 1（[PLAN-164](archive/164-spark-native-drm-wayland-compositor.md)）并依据[设计 04 §4](../design/04-rqhost-platform-and-compositor.md#4-linux-compositor不是第三种窗口flag)、[设计 06 §3.1](../design/06-low-power-devices-and-kernel-roadmap.md#31-原生-wayland-合成器与-rqhost)与 [DEBTS.md#compositor-drm-164](DEBTS.md#compositor-drm-164)，在纯 Rust 原生 Wayland + DRM/KMS 合成器 `host/compositor`（`auto-compositor`）上完成 **轨道 2 Phase 2** 五大能力扩展，并在 **Aunix ARM64 KVM（Linux 6.18 `/dev/dri/card0`）** 与 **StarryOS ARM64 KVM（零补丁 `tgoskits@79fe5091` `/dev/dri/card0`）** 上以**同一份冻结 ARM64 二进制**端到端实证：
+承接已终审归档的轨道 2 Phase 1（[PLAN-164](164-spark-native-drm-wayland-compositor.md)）并依据[设计 04 §4](../../design/04-rqhost-platform-and-compositor.md#4-linux-compositor不是第三种窗口flag)、[设计 06 §3.1](../../design/06-low-power-devices-and-kernel-roadmap.md#31-原生-wayland-合成器与-rqhost)与 [DEBTS.md#compositor-drm-164](../DEBTS.md#compositor-drm-164)，在纯 Rust 原生 Wayland + DRM/KMS 合成器 `host/compositor`（`auto-compositor`）上完成 **轨道 2 Phase 2** 五大能力扩展，并在 **Aunix ARM64 KVM（Linux 6.18 `/dev/dri/card0`）** 与 **StarryOS ARM64 KVM（零补丁 `tgoskits@79fe5091` `/dev/dri/card0`）** 上以**同一份冻结 ARM64 二进制**端到端实证：
 
 1. **键盘 XKB 文本输入与跨客户端剪贴板**：
    - 合成器内建标准 XKB v1 键图生成（零外部 `libxkbcommon.so` 链接依赖，保持 `NEEDED` 仅 `libc.so.6` + `libgcc_s.so.1`），实现 `wl_keyboard`（`keymap(XkbV1)`、`repeat_info`、`enter`/`leave`、`key`、`modifiers`）与真实多设备 `evdev` 键盘监听（自动过滤 `gpio-keys`、路由 `virtio-keyboard-pci` `EV_KEY` 与 Shift/Ctrl/Alt/CapsLock 修饰态）；
@@ -77,11 +77,12 @@ total_steps: 8
 - [x] T-04 实现 Phase 2 轻量化测试客户端（`text_clip_client.c`、`dmabuf_client.c`、`alpha_client.c`、`session165.c`）与零隐式编译套件 `experiments/compositor/phase2/{profile165.py, prepare.py, run.py, check.py, controls.py, README.md}` 及 `tests/test_compositor_phase2.py`（≥ 18 项变异反例）。
 - [x] T-05 显式冻结构建并运行 Aunix + StarryOS 正式全量冷启动验收套件、离线核验、≥ 18 项变异反例及全部 Rust/Python 离线单测（同时回归 PLAN-164 兼容性）。
 - [x] T-06 编写 `docs/reports/plan-165.md` 并在 `plan-165-dev` 冻结干净提交，转 `execution_done`。
-- [ ] T-07 派发独立只读终审子代理审计冻结提交并在全新目录独立复跑全量套件、变异反例及历史非回归。
-- [ ] T-08 终审 PASS 后合入 `main`、记录复审、更新设计 04 / 设计 06 / 路线图 / `DEBTS.md`、归档清理 `.wt/os-165`、主检出复算并推送 `origin/main`。
+- [x] T-07 派发独立只读终审子代理审计冻结提交并在全新目录独立复跑全量套件、变异反例及历史非回归。
+- [x] T-08 终审 PASS 后合入 `main`、记录复审、更新设计 04 / 设计 06 / 路线图 / `DEBTS.md`、归档清理 `.wt/os-165`、主检出复算并推送 `origin/main`。
 
 ## 5. 复审记录
 
 | 日期 | stage | plan_id | plan_revision | outcome | next |
 |---|---|---|---:|---|---|
 | 2027-01-01 | new | PLAN-165 | 1 | pass | work（用户明确授权继续推进轨道 2 Phase 2，且前置双核实测 `diag-drm-p2` 已确认 PRIME=3 与原子 DPMS 可用） |
+| 2027-01-01 | review | PLAN-165 | 1 | pass | merge（[独立只读终审 PASS](../../reviews/plan-165.md#review-01)，基于冻结提交 `2f94f2b` 完成 `review165-01` 6/6 冷启复跑、18/18 反例与 PLAN-158～164 非回归） |

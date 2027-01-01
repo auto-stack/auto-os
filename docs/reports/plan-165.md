@@ -1,7 +1,7 @@
 # PLAN-165 执行报告：Spark ARM64 原生 DRM/KMS 合成器 Phase 2
 
 - **日期**：2027-01-01
-- **计划**：[165-spark-compositor-phase2.md](../plans/165-spark-compositor-phase2.md)
+- **计划**：[165-spark-compositor-phase2.md](../plans/archive/165-spark-compositor-phase2.md) · **独立复审**：[plan-165.md](../reviews/plan-165.md#review-01)
 - **分支 / 工作树**：`plan-165-dev`（`/home/zpm/autostack/.wt/os-165/auto-os`）
 - **私有产物根**：`$P165 = ~/autostack/plan-artifacts/plan-165/auto-os`（`0700`）
 - **正式冻结清单**：`$P165/formal01-kernel/manifest.json`（`4,628 B`，SHA-256 `f3ce8eb8135b17795f83e52b9bb34b2aba994c2ecb38027bd3d8e8f31e080fb0`，显式冻结构建 `7.345 s`）
@@ -63,4 +63,4 @@
 - **AC-03**：通过（两端均通过 `PRIME` + `zwp_linux_dmabuf_v1` 零拷贝直出 `dmabuf_direct_commits=2` + `--force-composite` 像素逐位一致，且 `ARGB8888` 透明全屏未设 `opaque_region` 被拒 `translucent_fs_rejects=1` → 补设后直出）。
 - **AC-04**：通过（两端确证 DRM 多平面探测与软件光标回退，并通过 `F11` 原子 `ACTIVE=0` 休眠 `dpms_sleep_commits=0` → `F12` 原子 `ACTIVE=1` 唤醒且画面像素逐位一致）。
 - **AC-05**：通过（零隐式编译框架交付，`check.py` `0.468 s`、18/18 `controls.py` `2.857 s`、Python 单测 `0.001 s`）。
-- **AC-06**：待独立只读终审、合入归档、主检出复算与推送。
+- **AC-06**：通过（独立只读终审 `3ca786bd` 基于 `2f94f2b` 给出 `VERDICT: PASS`，独立 6 次冷启 `review165-01` `34.971 s`、离线复算 `0.411 s`、18/18 反例 `2.851 s` 及全部历史单测与 PLAN-163 非回归全过；已合入 `main`、归档清理 `.wt/os-165` 并同步设计 04/06、路线图与 `DEBTS.md#compositor-drm-164`）。

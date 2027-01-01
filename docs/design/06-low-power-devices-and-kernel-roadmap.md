@@ -1,6 +1,6 @@
 # AutoOS 低功耗设备与内核路线
 
-**目标设计 r17 · 2027-01-01**。x86_64 已依次验证 [StarryOS](../roadmaps/autoos-kernel-ports.md#k-01) 和 [zCore](../roadmaps/autoos-kernel-ports.md#k-02) 的应用用例。ARM64 已在 [Spark 上完成轨道 1 全部闭环（K-05 A～E、PLAN-161 真实 WFI+GICv3、PLAN-162 zCore 可写块盘多窗会话、PLAN-163 StarryOS ARM64 零补丁复验）](#spark-arm64)，并完成[轨道 2 Phase 1（PLAN-164 原生纯 Rust DRM/KMS Wayland＋RQHost 合成器 `host/compositor`）](#31-原生-wayland-合成器与-rqhost)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
+**目标设计 r18 · 2027-01-01**。x86_64 已依次验证 [StarryOS](../roadmaps/autoos-kernel-ports.md#k-01) 和 [zCore](../roadmaps/autoos-kernel-ports.md#k-02) 的应用用例。ARM64 已在 [Spark 上完成轨道 1 全部闭环（K-05 A～E、PLAN-161 真实 WFI+GICv3、PLAN-162 zCore 可写块盘多窗会话、PLAN-163 StarryOS ARM64 零补丁复验）](#spark-arm64)，并完成[轨道 2 Phase 1–2（PLAN-164 / PLAN-165 原生纯 Rust DRM/KMS Wayland＋RQHost 合成器 `host/compositor`）](#31-原生-wayland-合成器与-rqhost)。自研内核采用一个代码家族、两种内核形态。[ESP32 首期 PLAN-126](../plans/126-esp32-rtos-phase1.md) 已立项。
 
 AutoOS 面向需要复杂应用能力、又受电池、内存和散热约束的设备。首个市场切入点是厂商控制应用的专用触控平板、便携终端和控制屏。这些设备需要触控、多应用或进程隔离、本地存储、联网和可靠更新，适合用同一业务流程直接对比出厂 Android。手表和眼镜沿用 AutoUI 的应用与交互模型，按各自硬件和负载决定运行哪些系统服务。
 
@@ -136,7 +136,7 @@ RQ 应用     → 绘制命令 → 宿主重放成缓冲区 ──┼→ 统一�
 
 **功耗和正确性一起验收。** 用实际 KMS 状态或宿主日志核实平面分配，以同板同场景强制 GPU 合成作对照。覆盖全屏切换、视频叠字、弹窗出现和消失、遮挡、分辨率或旋转变化及挂起恢复。检查屏幕内容、触摸延迟、掉帧、拷贝次数和整机能耗。处理内容变化和刷新同步的同时，检查静止、熄屏和后台窗口是否持续唤醒 CPU 或 GPU。 [Weston 平面分配观测](https://wayland.pages.freedesktop.org/weston/toc/libweston/log.html)
 
-**2027-01-01 轨道 2 Phase 1 实测交付（[PLAN-164](../plans/archive/164-spark-native-drm-wayland-compositor.md) · [执行报告](../reports/plan-164.md) · [独立终审](../reviews/plan-164.md#review-01) · [受测边界](../plans/DEBTS.md#compositor-drm-164)）**：已在 `host/compositor` 交付独立纯 Rust 原生 Wayland + Linux DRM/KMS Atomic Modesetting 合成器 `auto-compositor`（`725,856 B`，`NEEDED` 仅 `libc.so.6` + `libgcc_s.so.1`，零 COSMIC / Weston / `/dev/fb0` / `libdrm.so` / `libwayland-server.so`）。同一份冻结 ARM64 二进制在 **Aunix ARM64 KVM（Linux 6.18 `/dev/dri/card0`）** 与 **StarryOS ARM64 KVM（零补丁 `tgoskits@79fe5091` `/dev/dri/card0`）** 上均完成 7 次冷启动正式验收（`formal03` `57.616 s` / 独立复审 `review164-01` `62.770 s`）：实证单全屏不透明表面主平面直出（`DRM_MODE_ATOMIC_TEST_ONLY` `atomic_tests=2, direct_commits=2`）→ 弹窗自动合成回退 → 关弹窗恢复直出 → 550 ms 静止 `idle_commits=0`、`--force-composite`（`direct_commits=0`）跨模式与跨内核逐像素一致、标准 Wayland（`notes_pad`）+ 自动 RQHost（`autonix-counter`，监听 `147–277 ms`、`adopt bad_desc=0`）双路共存、牺牲客户端 `SIGKILL` 故障隔离（`reason=disconnect`、`client_disconnects=1`、残窗清除且双窗无扰动）及 StarryOS 连续两轮跨冷重启 NVMe ext4 持久化，18/18 隔离变异反例全部拦截。后续 Phase 2 扩展 `dma-buf`/EGL 零拷贝、硬件光标/视频叠加平面与实机电源/多屏管理。
+**2027-01-01 轨道 2 Phase 1–2 实测交付（[PLAN-164](../plans/archive/164-spark-native-drm-wayland-compositor.md) · [PLAN-165](../plans/archive/165-spark-compositor-phase2.md) · [复审 165](../reviews/plan-165.md#review-01) · [受测边界](../plans/DEBTS.md#compositor-drm-164)）**：已在 `host/compositor` 交付独立纯 Rust 原生 Wayland + Linux DRM/KMS Atomic Modesetting 合成器 `auto-compositor`（`856,928 B`，`NEEDED` 仅 `libc.so.6` + `libgcc_s.so.1`，零 COSMIC / Weston / `/dev/fb0` / `libdrm.so` / `libwayland-server.so` / `libxkbcommon.so`，16/16 离线 Rust 单测通过）。同一份冻结 ARM64 二进制在 **Aunix ARM64 KVM（Linux 6.18 `/dev/dri/card0`）** 与 **StarryOS ARM64 KVM（零补丁 `tgoskits@79fe5091` `/dev/dri/card0`）** 上均通过 Phase 1（7 次冷启 `formal03` `57.616 s` / 复审 `62.770 s`）与 Phase 2（6 次冷启 `formal01` `46.792 s` / 复审 `review165-01` `34.971 s`）：实证全屏主平面直出与真实 `PRIME` + `zwp_linux_dmabuf_v1` 零拷贝直出（`dmabuf_direct_commits=2`）→ 弹窗合成回退 → 恢复直出 → 静止 `idle_commits=0`、`--force-composite` 跨模式与跨内核逐像素一致、透明全屏 `ARGB8888` 拒直出与 `set_opaque_region` 放行、多平面枚举/硬件光标预检与软件回退、纯 Rust XKB v1 物理键盘文本输入（`aUtOS-165`）与 `wl_data_device_manager` 管道剪贴板、标准 Wayland + 自动 RQHost 共存与 `SIGKILL` 故障隔离、StarryOS 两轮跨冷重启持久化，以及 `F11`/`F12` 真实原子 `ACTIVE=0/1` DPMS 休眠零提交与唤醒恢复（两阶段各 18/18 隔离变异反例全部拦截）。后续面向实机选板扩展 GPU EGL/Vulkan 渲染零拷贝、硬件视频叠加/光标实板平面与实机功耗对比。
 
 ## 4. 自研内核与兼容范围
 
@@ -187,7 +187,7 @@ ESP32 和 MMU 原型可在各自移植面独立推进。共享接口的决策用
 **现有内核适配独立推进。** x86_64 两项应用验证和 Spark 的 [ARM64 静态程序对照](#spark-arm64)已完成，ARM64 接下来验证 Linux 兼容接口。下列设备与自研内核里程碑不阻塞该实验。
 
 1. **触控平板参考镜像。** 在一块 ARM64 触屏板完成启动、应用交互、持久化、熄屏深睡和唤醒。与出厂系统做同业务、同硬件对照，确认较少内存或较低能耗怎样影响产品配置。
-2. **原生 Wayland＋RQHost 会话。** Phase 1（[PLAN-164](../plans/archive/164-spark-native-drm-wayland-compositor.md)）已在 Aunix ARM64 KVM 与 StarryOS ARM64 KVM（0 补丁）上以纯 Rust `host/compositor` 实证 DRM/KMS 物理输出、全屏直出/合成回退、双路应用共存、`SIGKILL` 隔离与跨冷重启持久化；Phase 2 继续推进 `dma-buf` 零拷贝、视频叠加、硬件光标、GPU 合成回退与实机功耗对比。
+2. **原生 Wayland＋RQHost 会话。** Phase 1（[PLAN-164](../plans/archive/164-spark-native-drm-wayland-compositor.md)）与 Phase 2（[PLAN-165](../plans/archive/165-spark-compositor-phase2.md)）已在 Aunix ARM64 KVM 与 StarryOS ARM64 KVM（0 补丁）上以纯 Rust `host/compositor` 实证 DRM/KMS 物理输出、全屏与 `linux-dmabuf` 零拷贝直出、透明全屏严格门禁、多平面预检/光标回退、XKB 键盘与管道剪贴板、双路应用共存、`SIGKILL` 隔离、跨冷重启持久化与原子 DPMS 休眠唤醒；后续结合实机选板扩展 GPU EGL/Vulkan 渲染零拷贝、硬件视频叠加平面与实机功耗对比。
 3. **ESP32 自研 RTOS，可与平板线并行。** 按 §4.3 建立同板 FreeRTOS 对照，完成同一小型 AutoUI 应用及真实抢占验证。随后优先验证手表协处理器上的独立传感、唤醒或轻量显示职责。
 4. **自研 MMU 内核与设备扩围。** 先验证 RV64 进程隔离与 MCU 代码复用，再按实机需求走 ARM64 板与 x86-64 虚拟机。以真实应用决定 POSIX 与 Linux ABI 的覆盖范围。
 
