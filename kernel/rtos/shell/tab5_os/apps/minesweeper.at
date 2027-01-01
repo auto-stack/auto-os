@@ -1,0 +1,40 @@
+// App 5: 中文 5x5 扫雷
+if .active_app == 5 && !.locked {
+    col {
+        id: "app_minesweeper"
+        style: "w-full items-center gap-4"
+        row {
+            style: "w-[700px] p-4 rounded-xl bg-card border border-border items-center justify-between"
+            text f"剩余地雷: ${.mines_left}" {
+                id: "lbl_m_left"
+                style: "text-base font-bold text-foreground"
+            }
+            text (text: if .mine_status == 1 { "恭喜通关!" } else if .mine_status == 2 { "踩雷了!" } else { "扫雷进行中" }) {
+                id: "lbl_m_stat"
+                style: "text-base font-bold text-primary"
+            }
+            row {
+                style: "gap-2"
+                button (label: if .mine_flag_mode { "模式: 插旗" } else { "模式: 揭开" }) {
+                    id: "btn_m_mode"
+                    style: "px-4 py-2 rounded-lg bg-accent text-accent-foreground text-sm"
+                    onclick: .MineModeToggle
+                }
+                button "重开" {
+                    id: "btn_m_reset"
+                    style: nav_btn
+                    onclick: .MineReset
+                }
+            }
+        }
+        grid (id: "mine_grid", cols: 5, gap: 10) {
+            style: "w-[440px]"
+            for idx in 0..25 {
+                button (label: if .mine_state[idx] == 2 { "旗" } else if .mine_state[idx] == 0 { "?" } else if .mine_map[idx] == 1 { "雷" } else { .mine_adj[idx] }) {
+                    style: "h-[64px] rounded-xl bg-secondary text-secondary-foreground text-2xl"
+                    onclick: .MineTap(idx)
+                }
+            }
+        }
+    }
+}

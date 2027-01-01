@@ -1,0 +1,104 @@
+# AutoKernel 架构设计与现有 ESP32 RTOS 融合审计
+
+> **状态**：架构定案与首期重构落地（`autokernel-reorg` 分支） · 2027-01-01  
+> **关联设计**：[06-low-power-devices-and-kernel-roadmap.md](06-low-power-devices-and-kernel-roadmap.md#4-自研内核与兼容范围) · [11-autoos-capability-system.md](11-autoos-capability-system.md) · [MCU RTOS 演进路线](../roadmaps/autoos-mcu-rtos-lvgl.md)
+
+---
+
+## 1. 设计目标与核心裁定
+
+AutoKernel 面向从超低功耗 MCU 到 SoC 终端再到 PC 的全谱系硬件，围绕五个核心目标设计：
+
+1. **彻底轻量化**：抛弃 Linux 历史包袱，保持最小受信任计算基（TCB），按需零开销静态装配。
+2. **多级架构自动裁剪（MCU → SoC → PC）**：通过编译期特性/模块装配自动适配无 MMU 实时核与有 MMU 通用核，不在同一调度器里用 `#ifdef` 强行揉合互斥语义。
+3. **MMU 级别原生 POSIX / Linux 兼容**：以可插拔 `linux-personality` 模块承接 ELF 装载、fd/VFS 与 Linux ABI，允许专用设备彻底裁掉兼容层。
+4. **超越 eBPF 的内核可编程接口（Kernel-Auto）**：利用自有 Auto 语言静态类型与有界 fuel 契约，在调度、休眠门禁、ACS 能力审计与 IPC 过滤路径提供安全、可验证的内核扩展，而非受限的 C 字节码虚拟机。
+5. **四层统一并发模型**：系统级原生贯通 **进程（Domain + CSpace）→ 核态载体线程（Carrier）→ 用户态有栈绿线程（Scheduler Activations / Upcall）→ 无栈协程（Stackless Poll + Waker + Completion Ring）**。
+
+### 核心架构裁定：一套家族、双核分立、共享中间原语
+
+结合现有 ESP32 RTOS（`plan-126-dev @ c80b91b`）实测经验与国际新一代内核（Asterinas Framekernel、ArceOS 组件化、Zircon 能力对象、seL4 Microkit、Embassy 无栈执行器、Linux `io_uring`）的技术参照，**不把 MCU RTOS 和 MMU 内核硬塞进同一个内核本体，也不让它们割裂为两套互不相通的孤岛**，而是采用三层结构：
+
+```text
+kernel/
+├── core/   # 【共享原语层】no_std / freestanding C11 (+ Rust 同源 ABI)
+│           #   ak_types (状态码 + 8B 能力句柄 ak_cap_t)
+│           #   ak_time  (54位硬件回绕 + 16位tick + 64位ns单调时钟)
+│           #   ak_ring  (32B SQE/CQE 有界完成环，支撑多源等待/跨核RPC/Upcall)
+│           #   ak_async (零堆 O(1) Stackless 协程执行器 + Waker)
+│           #   ak_abi   (16B 跨核封包 ak_msg_hdr_t + CRC16 + 32B 统一 Trace)
+│           #   ak_hook  (48B Kernel-Auto 有界 fuel 可编程策略 Hook)
+│
+├── rtos/   # 【MCU 实时核本体】零堆、确定性 O(1) 抢占、单核/协处理器
+│           #   core/kernel_v2.at (a2c → freestanding C11, 2048 B 静态槽位)
+│           #   port/{common, arch/{riscv32, xtensa}} + rtos_core_adapter.{h,c}
+│           #   bridge/ (RTOS ↔ LVGL 桥接与 10k 压测)
+│           #   boards/m5stack-tab5/ (ESP32-P4 + C6 固件与 FreeRTOS 对照基线)
+│           #   shell/ (嵌入式 Tab5 OS 8 应用与 a2lvgl 控件库，彻底剥离内核目录)
+│
+└── mmu/    # 【MMU 模块化框架核】Framekernel，面向 SoC/PC (RV64 → ARM64 → x86_64)
+            #   crates/autokernel-core-abi (零依赖 #![no_std] Rust 逐字节镜像 core/)
+            #   后续分期：arch / mm(Domain+VMO) / sched(Carrier+Upcall) / cap / hooks / linux-personality
+```
+
+---
+
+## 2. 现有 ESP32 RTOS（`plan-126-dev @ c80b91b`）深度扫描与融合审计
+
+对原 `experimental/auto-kernel/`（122 个文件）逐模块扫描后，确认**现有 RTOS 基座质量极高、完全值得收编复用**，同时识别出 **9 项因早期单点实现未考虑全栈统一而产生的架构缺口**。
+
+### 2.1 现有 RTOS 已验证的高价值资产（直接保留与提升）
+
+| 资产 | 原路径 | 新归属 | 复用价值 |
+|---|---|---|---|
+| **AutoOS v2 微内核** | `experimental/auto-kernel/core/kernel_v2.at` | `kernel/rtos/core/kernel_v2.at` | 650 行纯 Auto 经 `a2c` 编译为严格 freestanding C11，仅占 2048 B 静态 DRAM，具备 16 任务、31 优先级、8 IPC 队列、8 计数信号量、8 递归 PIP 互斥锁、8 软件定时器与 tickless `k2_next_deadline`/`k2_advance` |
+| **54 位无库除法时钟数学** | `experimental/auto-kernel/esp32/port/clock54.h` | 提升至 `kernel/core/include/autokernel/ak_time.h` | 零 `__udivdi3` 运行时依赖，精确处理 54 位硬件计数回绕，已无缝升格为全家族共享原语 |
+| **双架构裸机汇编移植** | `esp32/port/{riscv32, *.S}` | `kernel/rtos/port/arch/{riscv32, xtensa}/` | 已在 ESP32-S3（Xtensa 24/24）、ESP32-P4/C6/C3（RV32 CLIC/PLIC/INTC `-nostdlib` + QEMU 4 任务真实抢占与 PIP 实证）全绿通过 |
+| **Tab5 生产固件与 8 应用壳** | `core/tab5_os/` + `esp32/tab5_fw/` | `kernel/rtos/shell/tab5_os/` + `kernel/rtos/boards/m5stack-tab5/` | 已实现 CJK 字体子集、虚拟键盘、多外设 BSP 与 ESP32-C6 SDIO2 无线协处理器驱动，仅待真机刷测 |
+
+### 2.2 统一接口融合缺口矩阵（9 项审计发现）
+
+| # | 审计发现（缺口） | 现有代码位置与证据 | 对全栈融合的影响 | 融合方案与当前落地状态 |
+|---|---|---|---|---|
+| **G-01** | **目录边界混杂：内核与 UI 应用耦合在同一目录** | 原 `experimental/auto-kernel/core/` 同时混放 `kernel_v2.at` 与 `tab5_os/apps/*.at`、`widgets_gallery.at`；`esp32/` 混放架构汇编、LVGL 仿真与 Tab5 固件 | 无法把 `kernel/` 作为独立内核家族演进，MMU 核无落脚点 | **已落地**：按 `kernel/{core, rtos, mmu}` 彻底分层，UI 移至 `rtos/shell/`，板级固件移至 `rtos/boards/m5stack-tab5/` |
+| **G-02** | **16 位 tick 时钟与硬编码 512 字扁平槽表** | `kernel_v2.at` 固定 `0..65535` 逻辑 tick（最大单次休眠 `32767` tick）与固定槽位偏移（`16 + (tid-1)*8`） | 无法直接表达 MMU 64 位单调纳秒、长周期低功耗休眠或动态资源池 | **已落地适配层**：保留 `kernel_v2.at` 2048 B 零开销实时核，通过 `ak_time.h` + `ak_rtos_advance_ns()` 向上提供统一 64 位 `ak_ns_t` 契约并自动分段跨越 16 位回绕 |
+| **G-03** | **裸整数 ID 缺乏能力权限与代际防复用（ABA）** | `fn_k2_q_send(qid, val, isr)`、`fn_k2_mtx_lock(tid, mid, to)` 均传裸 `0..7` 整数 | 无法接入 ACS 能力模型；对象重置后旧持有者仍可误操作新对象 | **已落地适配层**：`ak_types.h` 定义 8 B `ak_cap_t(slot, gen, kind, domain, rights)`，`rtos_core_adapter.c` 实现权限校验、单调降权派生（`ak_cap_derive`）与代际吊销（`AK_EREVOKED`） |
+| **G-04** | **单对象阻塞模型 + 手写多源轮询胶水** | `kernel_v2.at` 每个 TCB 仅存单一 `wait_obj`；`rtos_ui_bridge_v2.c#L280-L299` 中 Task 2 被迫阻塞在 `K2_Q_SENSOR` 上再顺带轮询 `K2_Q_HEARTBEAT` | 缺少类似 `epoll` / `io_uring` / Zircon Port 的多源等待原语，无法统一 MCU 事件聚合与 MMU 异步 I/O | **已落地核心与适配**：`ak_ring.h/.c` 实现 32 B `ak_sqe_t`/`ak_cqe_t` 零堆完成环，`ak_rtos_drain_to_cring()` 验证多队列统一聚合投递 |
+| **G-05** | **两套割裂执行模型：裸机有栈抢占 vs Tab5 FreeRTOS 内手写协作状态机** | `v2_baremetal.c` 跑真实 4×4 KiB 独立栈与硬件中断抢占；而 `tab5_fw/main/main.c#L364-L376` 实际跑在 ESP-IDF FreeRTOS 任务里每 5 ms 调 `autoos_v2_ui_step()`，由 `rtos_ui_bridge_v2.c#L165-L340` 手工维护 `task_blocked[6]`、`ui_waiting_mtx`、`pending_ui_msg` 模拟无栈协程 | 暴露了当前缺少一等公民 **Stackless 协程执行器**，导致协作逻辑与业务桥接纠缠 | **已落地原语，下阶段替换桥接**：`ak_async.h/.c` 正式抽象 `ak_poll_t + ak_waker_t + ak_executor_t`（O(1) 32 任务位图 + tickless 期限查询）；AK-02 将 `rtos_ui_bridge_v2.c` 迁至 `ak_executor_t` 并为 Tab5 提供纯裸机/FreeRTOS 双后端切换 |
+| **G-06** | **跨核与变长消息协议临时拼凑（P4 ↔ C6 Wi-Fi 绕过队列传字符串）** | `rtos_ui_bridge_v2.h` 队列仅传单个 `int32`（`K2_WIFI_CMD_*`）；`rtos_ui_bridge_v2.c#L68-L95` 遇到 SSID/密码字符串被迫绕开内核队列直接写入 `AutoOsV2Ui.str_wifi_*` 静态区 | 无法平滑扩展到异构双核（Tab5 P4↔C6 SDIO2、手表 SoC↔MCU 协处理器 RPMsg）及 MMU 跨进程 IPC | **已落地线协议头**：`ak_abi.h` 定义 16 B 定长 `ak_msg_hdr_t`（含 `AK` 魔数、源/目的域、序列号、负载长度、CRC-16/CCITT）；AK-02 将 `tab5_c6_wifi` 升级为 `ak_msg_hdr_t + ak_sring_t/ak_cring_t` 标准跨核 RPC |
+| **G-07** | **缺乏内核可编程策略 Hook 边界** | `kernel_v2.at` 调度挑选与休眠逻辑完全硬编码，无策略注入点或执行预算限制 | 无法实现目标 4（超越 eBPF 的 Kernel-Auto 策略编程，如动态休眠门禁、ACS 拦截、定制调度） | **已落地合同与接入**：`ak_hook.h` 定义 48 B `ak_hook_ctx_t` 与强制 `fuel_budget` 熔断，`rtos_core_adapter.c` 已接入 `AK_HOOK_IPC_FILTER` 与 `AK_HOOK_IDLE_ENTER` 并实测拦截/改写/超额熔断 |
+| **G-08** | **单核 M-mode 扁平内存与汇编硬编码芯片寄存器** | `port/arch/riscv32/entry.S#L100-L109` 与 `#L171-L180` 直接把 P4 CLIC / C6 PLIC / C3 INTC 物理地址写死在汇编中，且全程 `MPP=3` 无 PMP/MPU 保护域 | 扩展到更多 MCU 芯片（STM32/nRF/RP2350）或开启 PMP 任务栈保护及 MMU SMP 核成本高 | **规划至 AK-02/AK-03**：抽离统一 `ArchHal`（中断阈值、上下文帧、可选 PMP 域）；MMU 核在 `kernel/mmu/arch/` 独立实现 Sv39/ARMv8 页表与多核 SMP |
+| **G-09** | **`a2c` 外来接口尚限于 3 个标量函数** | `port/common/generator/emit_v2.rs#L20-L35` 固定 `wide_scalars: false`、`repr_c: false`、`typed_handles: false`，仅靠 `port_load/port_store/port_observe(i32, i32)` 读写 512 字槽 | 目前无法直接用 Auto 源码表达 `ak_cap_t` / `ak_cqe_t` / 64 位时钟结构体，必须经 C11 适配层桥接 | **渐进演进**：现阶段以 `kernel/core/`（C11）+ `autokernel-core-abi`（Rust `#[repr(C)]`）双端锁死 ABI 零开销过渡；待 `auto-lang` 放开 `repr_c` 与 `wide_scalars` 后逐步将 `core/` 逻辑回迁为纯 Auto 单源生成 |
+
+---
+
+## 3. 两种内核如何共享与协同（跨层映射表）
+
+| 抽象概念 | `kernel/core/` 共享定义 | `kernel/rtos/`（MCU 实现） | `kernel/mmu/`（SoC/PC Framekernel 实现） |
+|---|---|---|---|
+| **错误与状态** | `ak_status_t`（`0 .. -10`） | `kernel_v2.at` 直接返回 `0 .. -4`，适配层补齐 `-5 .. -10` | 系统调用与内核内部统一返回 `AkStatus` |
+| **句柄与权限** | `ak_cap_t`（8 B，含 `gen` 与 `rights`） | 静态槽位表 + 16 位代际号（零堆） | 每进程多级 CSpace 能力表 + ACS 策略校验 |
+| **时间与休眠** | `ak_time.h`（54/16/64 位回绕安全） | TG0 54 位计数器 + `k2_next_deadline` + Light/Deep-sleep | ARM `CNTV` / RV64 `stimecmp` + `WFI` / tickless |
+| **异步与多源等待** | `ak_sring_t` / `ak_cring_t`（32 B SQE/CQE） | 聚合多队列/定时器事件；承载 P4↔C6 跨核 RPC | 用户态共享内存异步系统调用环 + 绿线程 Upcall 投递 |
+| **并发原语** | `ak_async.h`（`ak_poll_t` + `ak_waker_t`） | 有栈抢占任务（高实时）+ 无栈 `ak_executor_t`（UI/网络） | 进程（Domain）+ 核态 Carrier + 用户态绿线程 + 无栈协程 |
+| **可编程策略** | `ak_hook_ctx_t`（48 B + `fuel_budget`） | 编译期 `a2c` 策略 Hook（休眠门禁、IPC 过滤） | Kernel-Auto 可验证原生 Hook（调度/ACS/包过滤） |
+| **POSIX / Linux** | 不进入 `core/` | 永不引入 | 可插拔 `linux-personality` crate（独立编译开关） |
+
+---
+
+## 4. 分期演进路线（AK-01 → AK-05）
+
+1. **AK-01（已完成，本分支实证）**：建立 `kernel/{core, rtos, mmu}` 统一代码家族；落地 freestanding C11 `kernel/core/` 原语、Rust `#![no_std]` `autokernel-core-abi` 逐字节镜像、现有 ESP32 RTOS 完整迁入与 `rtos_core_adapter` 融合测试；保留 Host/S3/P4/C6/C3 符号闭合、10k 压测与 RV32 QEMU 实跑 100% 通过。
+2. **AK-02（MCU RTOS 深度融合与 Tab5 真机收口）**：
+   - 将 `rtos_ui_bridge_v2.c` 迁至 `ak_executor_t` + `ak_cring_t`，消除手写 `task_blocked[]` 轮询；
+   - 将 Tab5 P4↔C6 SDIO2 无线指令升级为 `ak_msg_hdr_t` + `ak_sring_t/ak_cring_t` 标准跨核 RPC；
+   - 在 M5Stack Tab5 实物完成冷启、360 MHz 对齐与功耗对比（闭合 PLAN-126 真机段），并为 P4/C6 补齐可选 PMP 任务栈保护。
+3. **AK-03（`kernel/mmu/` RV64 最小 Framekernel 原型）**：
+   - 在 QEMU `riscv64 virt` 上基于 `autokernel-core-abi` 实现 Sv39 页表 Domain、物理帧分配器、VMO、CSpace 能力表与最小 `spawn`；
+   - 验证两个隔离用户态进程通过 `AkCqe` 完成环通信、故障隔离与 VirtIO 真实 I/O。
+4. **AK-04（四层并发与 Kernel-Auto 可编程内核闭环）**：
+   - 在 `kernel/mmu/` 落地核态 Carrier + 用户态绿线程 Upcall 调度器与 `AkSqe/AkCqe` 异步系统调用环；
+   - 对接 `auto-lang` 产出的受限 Kernel-Auto 策略模块，在 MCU 与 MMU 两端运行同一份休眠/ACS 策略代码。
+5. **AK-05（ARM64 移植与可插拔 `linux-personality`）**：
+   - 将 `kernel/mmu/` 迁至 Spark ARM64 KVM（复用 PLAN-161~165 已验证的 GICv3/WFI、VirtIO-Blk/GPU/Input 与 `host/compositor` 经验）；
+   - 以可插拔 `linux-personality` 跑通静态/动态 ELF 与原生 `auto-compositor` + AutoUI 应用会话。

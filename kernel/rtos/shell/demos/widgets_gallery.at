@@ -1,0 +1,308 @@
+// Declarative AutoUI Widgets Gallery for M5Stack Tab5 (1280x720) -- compiled by
+// `a2lvgl` (M-05 Wave 2) showcasing all Category 1 + Category 2 LVGL v9 widgets
+// with static zero-rebuild handles, compile-time DIRTY_* updates, and integer events.
+
+style panel_card = "bg-[#1e293b] border border-[#334155] rounded-[16px] p-[18px] gap-[12px]"
+style section_title = "text-xl text-[#f8fafc]"
+style muted_label = "text-base text-[#94a3b8]"
+
+widget WidgetsGallery {
+    msg {
+        SwitchTab(int),
+        ToggleAutoSleep(bool),
+        ToggleWifi(bool),
+        SetBrightness(int),
+        EditName(int),
+        PickProfile(int),
+        PickWakeHour(int),
+        PickMode(int),
+        PickUnit(int),
+        SetTargetTemp(int),
+        SelectDevice(int),
+        ToggleSection(int),
+        OpenDialog,
+        CloseDialog
+    }
+
+    model {
+        var active_tab int = 0
+        var auto_sleep bool = true
+        var wifi_on bool = true
+        var brightness int = 75
+        var device_name str = "AutoOS-Tab5"
+        var profile int = 1
+        var wake_hour int = 2
+        var mode int = 1
+        var unit int = 0
+        var target_temp int = 24
+        var cpu_pct int = 42
+        var sec_open bool = true
+        var dialog_open bool = false
+    }
+
+    view {
+        screen {
+            id: "gallery_root"
+            style: "flex-col bg-[#0b1220] p-[16px] gap-[12px]"
+
+            // Top bar: Avatar + Title + Icons + Badges + Modal Trigger
+            row {
+                id: "top_bar"
+                style: "w-[1248px] h-[56px] items-center gap-[12px] bg-[#162238] border border-[#334155] rounded-[14px] px-[16px]"
+                avatar (id: "av_brand", text: "AO", size: 38) {}
+                text "AutoOS Tab5 Widgets Gallery" {
+                    id: "lbl_app_title"
+                    style: "text-2xl text-[#f8fafc]"
+                }
+                badge (id: "bdg_ver", text: "a2lvgl + LVGL v9.2.2", variant: "primary") {}
+                spacer {}
+                icon (id: "ico_wifi", name: "wifi", size: 20) { style: "text-[#38bdf8]" }
+                icon (id: "ico_bat", name: "battery", size: 20) { style: "text-[#22c55e]" }
+                badge (id: "bdg_cpu", text: f"CPU ${.cpu_pct}%", variant: "success") {}
+                button "Dialog" {
+                    id: "btn_open_dlg"
+                    style: "w-[120px] h-[40px] bg-[#2563eb] rounded-[10px]"
+                    onclick: .OpenDialog
+                }
+            }
+
+            // Main 3-tab showcase (1248 x 616)
+            tabs (id: "tv_gallery", bar_size: 46, active: .active_tab) {
+                style: "w-[1248px] h-[616px] bg-[#0f172a] rounded-[14px] border border-[#334155]"
+                onchange: .SwitchTab
+
+                // ================= Tab 1: Controls & Inputs =================
+                tab (id: "tab_controls", title: "Controls & Forms") {
+                    style: "p-[16px] gap-[14px] bg-[#0f172a]"
+                    grid (id: "grid_controls", cols: 2, gap: 16) {
+                        style: "w-[1208px]"
+
+                        card {
+                            id: "card_inputs"
+                            style: panel_card
+                            text "Inputs, Sliders & Toggles" { style: section_title }
+                            separator {}
+                            row {
+                                style: "w-[550px] h-[44px] items-center justify-between"
+                                checkbox (id: "chk_sleep", label: "Auto Light-Sleep", checked: .auto_sleep) {
+                                    style: "text-base text-[#f8fafc]"
+                                    onchange: .ToggleAutoSleep
+                                }
+                                row {
+                                    style: "w-[180px] h-[40px] items-center gap-[10px]"
+                                    text "Wi-Fi" { style: muted_label }
+                                    switch (id: "sw_wifi", checked: .wifi_on) {
+                                        onchange: .ToggleWifi
+                                    }
+                                }
+                            }
+                            text f"Display Brightness: ${.brightness}%" {
+                                id: "lbl_bright_val"
+                                style: "text-base text-[#e2e8f0]"
+                            }
+                            slider (id: "sld_bright", min: 10, max: 100, value: .brightness) {
+                                style: "w-[540px]"
+                                onchange: .SetBrightness
+                            }
+                            progress (id: "bar_bright", min: 0, max: 100, value: .brightness, indicator: "#38bdf8") {
+                                style: "w-[540px] h-[16px] bg-[#334155]"
+                            }
+                            input (id: "inp_dev", value: .device_name, placeholder: "Device hostname", max_len: 32) {
+                                style: "w-[540px] text-base"
+                                onchange: .EditName
+                            }
+                            textarea (id: "ta_notes", placeholder: "Embedded RTOS notes...") {
+                                style: "w-[540px] h-[96px] text-base"
+                            }
+                        }
+
+                        card {
+                            id: "card_selectors"
+                            style: panel_card
+                            text "Selectors, Groups & Arc" { style: section_title }
+                            separator {}
+                            row {
+                                style: "w-[550px] h-[54px] items-center gap-[16px]"
+                                text "Profile" { style: muted_label }
+                                select (id: "dd_profile", options: "Eco,Balanced,Performance", value: .profile) {
+                                    style: "w-[220px] text-base"
+                                    onchange: .PickProfile
+                                }
+                                toggle-group (id: "tg_unit", value: .unit) {
+                                    style: "w-[180px] h-[44px] items-center"
+                                    onchange: .PickUnit
+                                    toggle-item (id: "tg_c", value: 0, label: "C") { style: "w-[68px] h-[38px]" }
+                                    toggle-item (id: "tg_f", value: 1, label: "F") { style: "w-[68px] h-[38px]" }
+                                }
+                            }
+                            row {
+                                style: "w-[550px] h-[156px] items-center justify-between"
+                                radio-group (id: "rg_mode", value: .mode) {
+                                    style: "w-[180px] h-[136px]"
+                                    onchange: .PickMode
+                                    radio-item (id: "rad_eco", value: 0, label: "Eco") { style: "text-base text-[#f8fafc]" }
+                                    radio-item (id: "rad_bal", value: 1, label: "Balanced") { style: "text-base text-[#f8fafc]" }
+                                    radio-item (id: "rad_tur", value: 2, label: "Turbo") { style: "text-base text-[#f8fafc]" }
+                                }
+                                roller (id: "rol_wake", options: "06:00,07:00,08:00,09:00,10:00", rows: 3, value: .wake_hour) {
+                                    style: "w-[140px] text-base"
+                                    onchange: .PickWakeHour
+                                }
+                                col {
+                                    style: "w-[170px] h-[156px] bg-transparent border-0 p-0 items-center justify-center gap-[4px]"
+                                    arc (id: "arc_temp", min: 16, max: 32, value: .target_temp, indicator: "#38bdf8") {
+                                        style: "w-[116px] h-[116px]"
+                                        onchange: .SetTargetTemp
+                                    }
+                                    text f"Target: ${.target_temp}C" {
+                                        id: "lbl_temp"
+                                        style: "text-base text-[#93c5fd]"
+                                    }
+                                }
+                            }
+                            row {
+                                style: "w-[550px] h-[52px] items-center gap-[14px]"
+                                spinner (id: "spn_sync") { style: "w-[36px] h-[36px]" }
+                                badge (id: "bdg_ok", text: "Zero-Rebuild", variant: "success") {}
+                                badge (id: "bdg_warn", text: "Freestanding C11", variant: "warning") {}
+                                badge (id: "bdg_info", text: "RV32 + Xtensa", variant: "info") {}
+                            }
+                        }
+                    }
+                }
+
+                // ================= Tab 2: Data, Charts & Calendar =================
+                tab (id: "tab_data", title: "Data & Charts") {
+                    style: "p-[16px] gap-[14px] bg-[#0f172a]"
+                    grid (id: "grid_data", cols: 2, gap: 16) {
+                        style: "w-[1208px]"
+
+                        card {
+                            id: "card_charts"
+                            style: panel_card
+                            text "Live Telemetry Charts (Line + Bar)" { style: section_title }
+                            separator {}
+                            chart (id: "cht_line", type: "line", min: 0, max: 100, points: [24, 32, 48, 38, 56, 44, 62, 42], value: .cpu_pct, color: "#38bdf8") {
+                                style: "w-[540px] h-[196px] bg-[#0f172a] border border-[#334155]"
+                            }
+                            chart (id: "cht_bar", type: "bar", min: 0, max: 100, points: [35, 65, 50, 82, 60, 74], color: "#22c55e") {
+                                style: "w-[540px] h-[176px] bg-[#0f172a] border border-[#334155]"
+                            }
+                        }
+
+                        card {
+                            id: "card_table_cal"
+                            style: panel_card
+                            text "Task Table & Calendar" { style: section_title }
+                            separator {}
+                            table (id: "tbl_rtos", col_width: 176) {
+                                style: "w-[540px] h-[160px] text-base"
+                                table-row {
+                                    table-cell (text: "Task") {}
+                                    table-cell (text: "State") {}
+                                    table-cell (text: "Load") {}
+                                }
+                                table-row {
+                                    table-cell (text: "UI-LVGL") {}
+                                    table-cell (text: "Ready") {}
+                                    table-cell (text: f"${.cpu_pct}%") {}
+                                }
+                                table-row {
+                                    table-cell (text: "Kernel-Tick") {}
+                                    table-cell (text: "Active") {}
+                                    table-cell (text: "2%") {}
+                                }
+                            }
+                            calendar (id: "cal_sys", year: 2026, month: 12, day: 27) {
+                                style: "w-[540px] h-[230px] text-sm"
+                            }
+                        }
+                    }
+                }
+
+                // ================= Tab 3: Lists & Accordion =================
+                tab (id: "tab_nav", title: "Lists & Accordion") {
+                    style: "p-[16px] gap-[14px] bg-[#0f172a]"
+                    grid (id: "grid_nav", cols: 2, gap: 16) {
+                        style: "w-[1208px]"
+
+                        card {
+                            id: "card_list"
+                            style: panel_card
+                            text "Device Navigation List" { style: section_title }
+                            separator {}
+                            list (id: "lst_devices") {
+                                style: "w-[540px] h-[380px] text-base"
+                                list-header (text: "Tab5 Hardware") {}
+                                list-item (id: "li_p4", icon: "settings", text: "ESP32-P4 Main MCU (360 MHz)", arg: 1) {
+                                    onclick: .SelectDevice
+                                }
+                                list-item (id: "li_c6", icon: "wifi", text: "ESP32-C6 Wi-Fi 6 / BLE Coprocessor", arg: 2) {
+                                    onclick: .SelectDevice
+                                }
+                                list-item (id: "li_dsi", icon: "image", text: "5-inch 1280x720 MIPI-DSI Display", arg: 3) {
+                                    onclick: .SelectDevice
+                                }
+                                list-header (text: "Power & Storage") {}
+                                list-item (id: "li_bat", icon: "battery", text: "RTC Light-Sleep Scheduler", arg: 4) {
+                                    onclick: .SelectDevice
+                                }
+                                list-item (id: "li_nv", icon: "save", text: "Fixed-Record NVRAM Persistence", arg: 5) {
+                                    onclick: .SelectDevice
+                                }
+                            }
+                        }
+
+                        card {
+                            id: "card_acc"
+                            style: panel_card
+                            text "Collapsible Accordion & Scroll Area" { style: section_title }
+                            separator {}
+                            scroll (id: "scr_info") {
+                                style: "w-[540px] h-[380px] bg-transparent border-0 p-0 gap-[10px]"
+                                accordion (id: "acc_main") {
+                                    style: "w-[524px]"
+                                    accordion-item (id: "acc_arch", title: "AutoOS + a2lvgl Architecture", open: .sec_open, arg: 0) {
+                                        ontoggle: .ToggleSection
+                                        text "All 20 LVGL v9 widget families compiled statically from .at with zero heap rebuilds." {
+                                            style: "w-full text-wrap text-base text-[#cbd5e1]"
+                                        }
+                                    }
+                                    accordion-item (id: "acc_abi", title: "Freestanding C11 Contract", open: .sec_open, arg: 1) {
+                                        ontoggle: .ToggleSection
+                                        text "Zero FreeRTOS, zero stdio, -std=c11 -ffreestanding -Wall -Werror clean on P4/C6/S3." {
+                                            style: "w-full text-wrap text-base text-[#cbd5e1]"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Static modal dialog overlay (toggled via LV_OBJ_FLAG_HIDDEN)
+            dialog (id: "dlg_confirm", title: "Apply Tab5 Configuration", open: .dialog_open) {
+                text "Commit current Widgets Gallery settings to fixed NVRAM record?" {
+                    style: "w-full text-wrap text-base text-[#cbd5e1]"
+                }
+                row {
+                    style: "w-[460px] h-[52px] justify-end gap-[12px]"
+                    button "Close" {
+                        id: "btn_close_dlg"
+                        style: "w-[140px] h-[44px] bg-[#2563eb] rounded-[10px]"
+                        onclick: .CloseDialog
+                    }
+                }
+            }
+
+            // Static toast overlay
+            toast (id: "toast_saved", open: .dialog_open) {
+                icon (name: "check", size: 16) { style: "text-[#22c55e]" }
+                text "Dialog Open (Zero-Rebuild Overlay)" {
+                    style: "text-base text-[#f8fafc]"
+                }
+            }
+        }
+    }
+}

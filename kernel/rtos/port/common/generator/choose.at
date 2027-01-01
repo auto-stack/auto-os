@@ -1,0 +1,10 @@
+fn choose(low int, high int) int {
+    if high > low {
+        if high < 0 { return port_observe(-1, -1) }
+        return port_observe(2, high)
+    }
+    if low < 0 { return port_observe(-1, -1) }
+    return port_observe(1, low)
+}
+
+fn main() int { return choose(3, 7) }

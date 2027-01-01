@@ -1,0 +1,48 @@
+// App 6: 触控软键盘记事本 (聚焦自动弹出 LVGL 虚拟键盘)
+if .active_app == 6 && !.locked {
+    col {
+        id: "app_notes"
+        style: "w-full gap-4"
+        row {
+            style: "w-full items-center justify-between"
+            text "触控笔记 · 点击输入框自动弹出虚拟键盘" {
+                style: "text-2xl font-bold text-foreground"
+            }
+            row {
+                style: "gap-3"
+                button "模板: 点亮记录" {
+                    id: "btn_note_p1"
+                    style: nav_btn
+                    onclick: .NotePreset(1)
+                }
+                button "模板: 内核日志" {
+                    id: "btn_note_p2"
+                    style: nav_btn
+                    onclick: .NotePreset(2)
+                }
+                button "清空" {
+                    id: "btn_note_clr"
+                    style: "px-4 py-2 rounded-lg bg-destructive text-destructive-foreground text-sm"
+                    onclick: .NoteClear
+                }
+            }
+        }
+        col {
+            style: "w-full p-5 rounded-2xl bg-card border border-border gap-3"
+            textarea (id: "ta_note", value: .note_text, placeholder: "点击此处使用底部触控键盘输入内容...") {
+                style: "w-full h-[220px] p-4 rounded-xl text-base"
+                onchange: .NoteChanged
+            }
+            row {
+                style: "w-full items-center justify-between"
+                text f"当前长度: ${.note_chars} 字节" {
+                    id: "lbl_note_len"
+                    style: "text-sm text-muted-foreground"
+                }
+                text "提示: 点击底部键盘对勾或收起键可隐藏键盘" {
+                    style: "text-sm text-primary"
+                }
+            }
+        }
+    }
+}

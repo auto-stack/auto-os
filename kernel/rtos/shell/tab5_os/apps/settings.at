@@ -1,0 +1,269 @@
+// App 7: 系统设置 (基础设置 + ESP32-C6 Wi-Fi 无线网络管理) + App 8: 硬件外设一览
+if .active_app == 7 && !.locked {
+    col {
+        id: "app_settings"
+        style: "w-full gap-4"
+        row {
+            style: "w-full items-center justify-between"
+            row {
+                style: "items-center gap-3"
+                text "系统设置" {
+                    style: "text-2xl font-bold text-foreground"
+                }
+                button "基础与硬件" {
+                    id: "btn_tab_basic"
+                    style: "px-4 py-2 rounded-lg bg-secondary text-secondary-foreground text-sm"
+                    onclick: .SetSettingsTab(0)
+                }
+                button "Wi-Fi 网络 (ESP32-C6)" {
+                    id: "btn_tab_wifi"
+                    style: "px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm"
+                    onclick: .SetSettingsTab(1)
+                }
+            }
+            button f"立即保存到 NVS (已存 ${.nvs_saves} 次)" {
+                id: "btn_save_nvs"
+                style: "px-5 py-2 rounded-lg bg-primary text-primary-foreground text-base"
+                onclick: .SaveNvs
+            }
+        }
+
+        if .settings_tab == 0 {
+            row {
+                style: "w-full gap-4"
+                col {
+                    style: "flex-1 p-5 rounded-2xl bg-card border border-border gap-4"
+                    text f"屏幕背光亮度: ${.brightness}%" {
+                        id: "lbl_set_bright"
+                        style: "text-lg font-bold text-foreground"
+                    }
+                    slider (id: "sld_set_bright", min: 10, max: 100, value: .brightness) {
+                        style: "w-full"
+                        onchange: .SetBrightness
+                    }
+                    text f"扬声器音量 (ES8388): ${.volume}%" {
+                        id: "lbl_set_vol"
+                        style: "text-lg font-bold text-foreground"
+                    }
+                    slider (id: "sld_set_vol", min: 0, max: 100, value: .volume) {
+                        style: "w-full"
+                        onchange: .SetVolume
+                    }
+                }
+                col {
+                    style: "flex-1 p-5 rounded-2xl bg-card border border-border gap-4"
+                    text "显示与连接开关" {
+                        style: "text-lg font-bold text-foreground"
+                    }
+                    row {
+                        style: "w-full items-center justify-between"
+                        text "界面深色模式" { style: "text-base text-foreground" }
+                        button (label: if .dark_mode { "已开启深色" } else { "已开启浅色" }) {
+                            style: nav_btn
+                            onclick: .ToggleTheme
+                        }
+                    }
+                    row {
+                        style: "w-full items-center justify-between"
+                        text "配色风格 (Auto / Solarized 护眼)" { style: "text-base text-foreground" }
+                        button f"当前: ${.theme_name}" {
+                            style: nav_btn
+                            onclick: .CyclePalette
+                        }
+                    }
+                    row {
+                        style: "w-full items-center justify-between"
+                        text "BMI270 陀螺仪自动旋转" { style: "text-base text-foreground" }
+                        button (label: if .auto_rotate { "开启" } else { "关闭" }) {
+                            style: nav_btn
+                            onclick: .ToggleAutoRotate
+                        }
+                    }
+                    row {
+                        style: "w-full items-center justify-between"
+                        text "ESP32-C6 Wi-Fi 无线协处理器" { style: "text-base text-foreground" }
+                        button (label: if .wifi_on { "开启" } else { "关闭" }) {
+                            style: nav_btn
+                            onclick: .ToggleWifi
+                        }
+                    }
+                    row {
+                        style: "w-full items-center justify-between"
+                        text "Wi-Fi 天线切换 (PI4IOE1.P0)" { style: "text-base text-foreground" }
+                        button (label: if .wifi_ext_ant { "外置 MMCX 天线" } else { "板载 3D 天线" }) {
+                            id: "btn_wifi_ant"
+                            style: nav_btn
+                            onclick: .ToggleWifiAnt
+                        }
+                    }
+                }
+            }
+        }
+
+        if .settings_tab == 1 {
+            col {
+                id: "panel_wifi"
+                style: "w-full gap-4"
+                row {
+                    style: "w-full p-4 rounded-2xl bg-card border border-primary items-center justify-between"
+                    col {
+                        style: "gap-1"
+                        text f"ESP32-C6-MINI-1U (SDIO2) · 状态: ${.wifi_link_status}" {
+                            id: "lbl_wifi_state"
+                            style: "text-lg font-bold text-foreground"
+                        }
+                        text f"IP 地址: ${.wifi_ip} · 信号: ${.wifi_rssi} dBm · 天线: ${.wifi_ant_label}" {
+                            id: "lbl_wifi_ip"
+                            style: "text-sm text-muted-foreground"
+                        }
+                    }
+                    row {
+                        style: "gap-2"
+                        button (label: if .wifi_on { "关闭 C6 电源" } else { "开启 C6 电源" }) {
+                            id: "btn_wifi_pwr"
+                            style: nav_btn
+                            onclick: .ToggleWifi
+                        }
+                        button "扫描周边网络" {
+                            id: "btn_wifi_scan"
+                            style: "px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm"
+                            onclick: .WifiScan
+                        }
+                        button "断开连接" {
+                            id: "btn_wifi_disc"
+                            style: "px-4 py-2 rounded-lg bg-destructive text-destructive-foreground text-sm"
+                            onclick: .WifiDisconnect
+                        }
+                    }
+                }
+                row {
+                    style: "w-full gap-4"
+                    col {
+                        style: "flex-1 p-5 rounded-2xl bg-card border border-border gap-3"
+                        text "周边可用 Wi-Fi 列表 (点击选择)" {
+                            style: "text-lg font-bold text-foreground"
+                        }
+                        row {
+                            style: "w-full p-3 rounded-xl bg-background border border-border items-center justify-between"
+                            text f"${.wifi_ssids[0]} (${.wifi_rssis[0]} dBm)" { style: "text-base text-foreground" }
+                            button "选择" {
+                                id: "btn_ap_0"
+                                style: nav_btn
+                                onclick: .WifiPick(0)
+                            }
+                        }
+                        row {
+                            style: "w-full p-3 rounded-xl bg-background border border-border items-center justify-between"
+                            text f"${.wifi_ssids[1]} (${.wifi_rssis[1]} dBm)" { style: "text-base text-foreground" }
+                            button "选择" {
+                                id: "btn_ap_1"
+                                style: nav_btn
+                                onclick: .WifiPick(1)
+                            }
+                        }
+                        row {
+                            style: "w-full p-3 rounded-xl bg-background border border-border items-center justify-between"
+                            text f"${.wifi_ssids[2]} (${.wifi_rssis[2]} dBm)" { style: "text-base text-foreground" }
+                            button "选择" {
+                                id: "btn_ap_2"
+                                style: nav_btn
+                                onclick: .WifiPick(2)
+                            }
+                        }
+                        row {
+                            style: "w-full p-3 rounded-xl bg-background border border-border items-center justify-between"
+                            text f"${.wifi_ssids[3]} (${.wifi_rssis[3]} dBm)" { style: "text-base text-foreground" }
+                            button "选择" {
+                                id: "btn_ap_3"
+                                style: nav_btn
+                                onclick: .WifiPick(3)
+                            }
+                        }
+                    }
+                    col {
+                        style: "flex-1 p-5 rounded-2xl bg-card border border-border gap-3"
+                        text "连接目标热点 (聚焦自动弹出软键盘)" {
+                            style: "text-lg font-bold text-foreground"
+                        }
+                        text "网络名称 (SSID)" { style: "text-sm text-muted-foreground" }
+                        input (id: "inp_wifi_ssid", value: .wifi_target_ssid, placeholder: "输入 Wi-Fi SSID...") {
+                            style: "w-full h-[48px] px-3 rounded-xl text-base"
+                            onchange: .WifiSsidChanged
+                        }
+                        text "安全密码 (WPA2 / WPA3)" { style: "text-sm text-muted-foreground" }
+                        input (id: "inp_wifi_pass", value: .wifi_password, password: true, placeholder: "输入 Wi-Fi 密码...") {
+                            style: "w-full h-[48px] px-3 rounded-xl text-base"
+                            onchange: .WifiPassChanged
+                        }
+                        button "立即连接网络" {
+                            id: "btn_wifi_conn"
+                            style: "w-full h-[48px] rounded-xl bg-primary text-primary-foreground text-base"
+                            onclick: .WifiConnect
+                        }
+                        text f"${.wifi_status_msg}" {
+                            id: "lbl_wifi_msg"
+                            style: "text-sm text-primary"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+if .active_app == 8 && !.locked {
+    col {
+        id: "app_hwinfo"
+        style: "w-full p-5 rounded-2xl bg-card border border-border gap-4"
+        text "M5Stack Tab5 板载硬件与外设总线状态" {
+            style: "text-2xl font-bold text-foreground"
+        }
+        table (id: "tbl_hw", col_width: 380) {
+            table-row {
+                table-cell (text: "子系统") {}
+                table-cell (text: "芯片 / 接口") {}
+                table-cell (text: "实时状态") {}
+            }
+            table-row {
+                table-cell (text: "主控 SoC") {}
+                table-cell (text: "ESP32-P4NRW32 (360MHz)") {}
+                table-cell (text: "16MB Flash / 32MB PSRAM") {}
+            }
+            table-row {
+                table-cell (text: "无线协处理器") {}
+                table-cell (text: "ESP32-C6-MINI-1U (SDIO2)") {}
+                table-cell (text: f"${.wifi_link_status} · ${.wifi_ip}") {}
+            }
+            table-row {
+                table-cell (text: "显示与旋转") {}
+                table-cell (text: "MIPI-DSI 2-Lane + 硬件 PPA") {}
+                table-cell (text: "1280x720 RGB565 双帧缓冲") {}
+            }
+            table-row {
+                table-cell (text: "电容触控") {}
+                table-cell (text: "GT911 / ST7123 (I2C0)") {}
+                table-cell (text: "自动探测 + 底部虚拟键盘") {}
+            }
+            table-row {
+                table-cell (text: "陀螺仪 IMU") {}
+                table-cell (text: "BMI270 (I2C0 0x68)") {}
+                table-cell (text: f"俯仰 ${.imu_pitch}° / 横滚 ${.imu_roll}°") {}
+            }
+            table-row {
+                table-cell (text: "硬件时钟 RTC") {}
+                table-cell (text: "RX8130CE (I2C0 0x32)") {}
+                table-cell (text: f"时间 ${.clk_h_pad}${.clock_hh}:${.clk_m_pad}${.clock_mm}:${.clk_s_pad}${.clock_ss}") {}
+            }
+            table-row {
+                table-cell (text: "电池监测") {}
+                table-cell (text: "INA226 (I2C0 0x41)") {}
+                table-cell (text: f"${.batt_pct}% (${.batt_mv} mV)") {}
+            }
+            table-row {
+                table-cell (text: "音频与存储") {}
+                table-cell (text: "ES8388 (0x10) + MicroSD") {}
+                table-cell (text: f"音量 ${.volume}% · 运行 ${.uptime_s}s") {}
+            }
+        }
+    }
+}
