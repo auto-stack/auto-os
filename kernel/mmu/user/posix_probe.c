@@ -63,7 +63,7 @@ void _user_start(void)
     if (lsys6(SYS_FSTAT, fd, (int64_t)(uintptr_t)st, 0, 0, 0, 0) != 0) die(4);
     uint64_t fsize = *(uint64_t *)(void *)(st + 48);
     if (fsize < 20) die(5);
-    char rbuf[64];
+    char rbuf[128];
     int64_t n = lsys6(SYS_READ, fd, (int64_t)(uintptr_t)rbuf, (int64_t)sizeof(rbuf), 0, 0, 0);
     if (n != (int64_t)fsize || rbuf[0] != 'A' || rbuf[4] != 'K') die(6);
     if (lsys6(SYS_CLOSE, fd, 0, 0, 0, 0, 0) != 0) die(7);

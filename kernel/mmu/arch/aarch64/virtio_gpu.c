@@ -313,20 +313,35 @@ static uint32_t rgb_to_bgrx(uint32_t rgb)
     return 0xff000000u | (r << 16) | (g << 8) | b;
 }
 
+static void gpu_fill_rect(uint32_t x0, uint32_t y0, uint32_t w, uint32_t h, uint32_t rgb)
+{
+    uint32_t px = rgb_to_bgrx(rgb);
+    for (uint32_t y = y0; y < y0 + h && y < AK_GPU_HEIGHT; ++y) {
+        for (uint32_t x = x0; x < x0 + w && x < AK_GPU_WIDTH; ++x) {
+            g_fb[y * AK_GPU_WIDTH + x] = px;
+        }
+    }
+}
+
 ak_status_t virtio_gpu_present_scene(uint32_t bg_rgb, uint32_t card_rgb)
 {
     if (!g_gpu_ready) {
         return AK_EINVAL;
     }
-    uint32_t bg_px = rgb_to_bgrx(bg_rgb);
-    uint32_t card_px = rgb_to_bgrx(card_rgb);
-
-    for (uint32_t y = 0; y < AK_GPU_HEIGHT; ++y) {
-        for (uint32_t x = 0; x < AK_GPU_WIDTH; ++x) {
-            int in_card = (x >= 80u && x < 240u && y >= 60u && y < 180u);
-            g_fb[y * AK_GPU_WIDTH + x] = in_card ? card_px : bg_px;
-        }
-    }
+    /* AutoUI M1 Multi-Widget Desktop Scene (320x240 B8G8R8X8):
+     *  - Desktop canvas: bg_rgb (#102030)
+     *  - Top Status Bar (y=0..25): #0F172A + AutoOS badge (#0EA5E9) + SMP/Net indicator (#22C55E)
+     *  - Telemetry Cards (y=36..79): #1E293B with status pills
+     *  - Center Interactive AutoUI Card (x=60..259, y=96..215): card_rgb (#2060E0 -> #20E060) */
+    gpu_fill_rect(0u, 0u, AK_GPU_WIDTH, AK_GPU_HEIGHT, bg_rgb);
+    gpu_fill_rect(0u, 0u, AK_GPU_WIDTH, 26u, 0x0F172Au);
+    gpu_fill_rect(10u, 7u, 28u, 12u, 0x0EA5E9u);
+    gpu_fill_rect(278u, 8u, 32u, 10u, 0x22C55Eu);
+    gpu_fill_rect(20u, 36u, 132u, 44u, 0x1E293Bu);
+    gpu_fill_rect(30u, 46u, 16u, 10u, 0x22C55Eu);
+    gpu_fill_rect(168u, 36u, 132u, 44u, 0x1E293Bu);
+    gpu_fill_rect(178u, 46u, 16u, 10u, 0xF59E0Bu);
+    gpu_fill_rect(60u, 96u, 200u, 120u, card_rgb);
     __asm__ volatile("dsb sy" ::: "memory");
 
     gpu_transfer_2d_t tx = {

@@ -187,7 +187,7 @@ ak_status_t virtio_blk_init(void)
     return AK_OK;
 }
 
-static ak_status_t virtio_blk_do_io(uint32_t type, uint64_t sector, int has_data, int device_writes_buf)
+static ak_status_t virtio_blk_do_io_buf(uint32_t type, uint64_t sector, void *buf, uint32_t bytes, int device_writes_buf)
 {
     if (!g_base) {
         return AK_EINVAL;
@@ -202,9 +202,9 @@ static ak_status_t virtio_blk_do_io(uint32_t type, uint64_t sector, int has_data
     g_desc[0].flags = VIRTQ_DESC_F_NEXT;
     g_desc[0].next  = 1u;
 
-    if (has_data) {
-        g_desc[1].addr  = (uint64_t)(uintptr_t)g_dma_buf;
-        g_desc[1].len   = AK_BLK_SECTOR_SIZE;
+    if (buf != NULL && bytes > 0u) {
+        g_desc[1].addr  = (uint64_t)(uintptr_t)buf;
+        g_desc[1].len   = bytes;
         g_desc[1].flags = (uint16_t)(VIRTQ_DESC_F_NEXT | (device_writes_buf ? VIRTQ_DESC_F_WRITE : 0u));
         g_desc[1].next  = 2u;
 
@@ -240,6 +240,34 @@ static ak_status_t virtio_blk_do_io(uint32_t type, uint64_t sector, int has_data
         __asm__ volatile("yield");
     }
     return AK_ETIMEDOUT;
+}
+
+static ak_status_t virtio_blk_do_io(uint32_t type, uint64_t sector, int has_data, int device_writes_buf)
+{
+    return virtio_blk_do_io_buf(type, sector, has_data ? g_dma_buf : NULL,
+                                has_data ? AK_BLK_SECTOR_SIZE : 0u, device_writes_buf);
+}
+
+ak_status_t virtio_blk_read_sectors(uint64_t start_sector, void *buf, uint32_t count)
+{
+    if (!buf || count == 0u || start_sector + count > g_capacity_sectors) {
+        return AK_EINVAL;
+    }
+    ak_spin_lock(&g_blk_lock);
+    uint8_t *dst = (uint8_t *)buf;
+    uint32_t done = 0u;
+    ak_status_t rc = AK_OK;
+    while (done < count) {
+        uint32_t chunk = (count - done > 64u) ? 64u : (count - done);
+        rc = virtio_blk_do_io_buf(VIRTIO_BLK_T_IN, start_sector + done,
+                                  dst + (uint64_t)done * AK_BLK_SECTOR_SIZE,
+                                  chunk * AK_BLK_SECTOR_SIZE, 1);
+        if (rc != AK_OK) break;
+        g_blk_reads += chunk;
+        done += chunk;
+    }
+    ak_spin_unlock(&g_blk_lock);
+    return rc;
 }
 
 ak_status_t virtio_blk_read_sector(uint64_t sector, void *buf512)

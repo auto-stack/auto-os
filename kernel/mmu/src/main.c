@@ -50,7 +50,7 @@ typedef struct {
     uint32_t fs_sectors;
 } __attribute__((packed)) ak_disk_super_t;
 
-static uint8_t g_elf_buf[65536] __attribute__((aligned(4096)));
+static uint8_t g_elf_buf[2097152] __attribute__((aligned(4096)));
 static ak_executor_t g_el1_async_exec;
 static uint32_t g_el1_telemetry_polls = 0u;
 static uint32_t g_wx_rejected = 0u;
@@ -170,13 +170,14 @@ static _Noreturn void finish_and_shutdown(void)
     ak_domain_t *dyn   = &g_domains[6];
     ak_domain_t *proc  = &g_domains[7];
     ak_domain_t *netp  = &g_domains[8];
+    ak_domain_t *bb    = &g_domains[9];
     int linux_ok = (hello->state == DOM_EXITED && hello->exit_code == 0 &&
                     posix->state == DOM_EXITED && posix->exit_code == 0 &&
                     pie->state == DOM_EXITED && pie->exit_code == 0 &&
                     dyn->state == DOM_EXITED && dyn->exit_code == 0 &&
                     proc->state == DOM_EXITED && proc->exit_code == 0 &&
                     netp->state == DOM_EXITED && netp->exit_code == 0 &&
-                    g_linux_stdout_bytes == 121u &&
+                    bb->state == DOM_EXITED && bb->exit_code == 0 &&
                     str_contains(g_linux_stdout_buf, "Hello, world!\n") &&
                     str_contains(g_linux_stdout_buf, "POSIX_PROBE_OK\n") &&
                     str_contains(g_linux_stdout_buf, "PIE_THREAD_FUTEX_OK\n") &&
@@ -184,12 +185,15 @@ static _Noreturn void finish_and_shutdown(void)
                     str_contains(g_linux_stdout_buf, "EXECVE_CHILD_OK\n") &&
                     str_contains(g_linux_stdout_buf, "PROC_FS_COW_SIG_OK\n") &&
                     str_contains(g_linux_stdout_buf, "VIRTIO_NET_UDP_OK\n") &&
+                    str_contains(g_linux_stdout_buf, "AutoKernel 1.0.0-m1 aarch64\n") &&
+                    str_contains(g_linux_stdout_buf, "BUSYBOX_M1_OK\n") &&
+                    str_contains(g_linux_stdout_buf, "/tmp/bb.txt\n") &&
                     g_linux_mmap_pages == 3u && g_linux_munmap_pages == 3u &&
                     g_linux_wx_denied == 1u && g_linux_pipes_created == 1u &&
                     g_linux_pie_relocs >= 4u && g_linux_interp_loads == 1u &&
-                    g_linux_clones == 1u && g_linux_forks == 1u &&
-                    g_linux_execs == 1u && g_linux_signals >= 1u &&
-                    g_cow_faults_resolved >= 1u && g_akfs_writes >= 1u &&
+                    g_linux_clones == 1u && g_linux_forks >= 3u &&
+                    g_linux_execs >= 2u && g_linux_signals >= 1u &&
+                    g_cow_faults_resolved >= 1u && g_akfs_writes >= 2u &&
                     g_net_tx_frames >= 1u && g_net_rx_frames >= 1u &&
                     g_net_loopback_pkts >= 1u &&
                     g_smp_tlb_shootdowns >= 1u && dyn->last_cpu == 1u);
@@ -244,6 +248,7 @@ static _Noreturn void finish_and_shutdown(void)
     uart_puts(" dyn_rc="); uart_put_u64((uint64_t)dyn->exit_code);
     uart_puts(" proc_rc="); uart_put_u64((uint64_t)proc->exit_code);
     uart_puts(" net_rc="); uart_put_u64((uint64_t)netp->exit_code);
+    uart_puts(" bb_rc="); uart_put_u64((uint64_t)bb->exit_code);
     uart_puts(" net_tx="); uart_put_u64(g_net_tx_frames);
     uart_puts(" net_rx="); uart_put_u64(g_net_rx_frames);
     uart_puts(" net_lo="); uart_put_u64(g_net_loopback_pkts);
@@ -548,6 +553,19 @@ void ak_mmu_main(void)
         kernel_panic("SPAWN_NET_PROBE_FAIL", netp_len, 0);
     }
     netp->cpu_affinity = 1u; /* Exercise real VirtIO-Net Ethernet TX/RX on CPU 1! */
+    size_t bb_len = 0u;
+    if (akfs_read_whole_file("/bin/busybox", g_elf_buf, sizeof(g_elf_buf), &bb_len) != 0) {
+        kernel_panic("READ_BUSYBOX_ELF", 0, 0);
+    }
+    static const char *const BB_ARGV[4] = {
+        "/bin/busybox", "sh", "-c",
+        "uname -srm; echo BUSYBOX_M1_OK > /tmp/bb.txt; cat /tmp/bb.txt; ls /tmp/bb.txt"
+    };
+    ak_domain_t *bb = linux_personality_spawn_elf_argv(9u, "busybox-sh", g_elf_buf, bb_len, 4u, BB_ARGV);
+    if (!bb) {
+        kernel_panic("SPAWN_BUSYBOX_FAIL", bb_len, 0);
+    }
+    bb->cpu_affinity = 0u; /* Busybox sh forks child applets onto CPU 1 via CoW! */
 #endif
 
     /* 7. Provision capability spaces (alpha gets ring, RO ring, disk, GPU display, and Input caps) */
@@ -560,7 +578,7 @@ void ak_mmu_main(void)
     rogue->cspace[0] = domain_mint_ring_cap(alpha, AK_RIGHT_READ | AK_RIGHT_WRITE);
 
     /* 8. Release Secondary Core CPU 1 into parallel EL0 scheduler and enter EL0 on CPU 0! */
-    uart_puts("[MMU-BOOT] AK-09 active (2-core SMP EL0 + AKFS + CoW fork/exec/sig + VirtIO-Blk/GPU/Input/Net) -> EL0!\n");
+    uart_puts("[MMU-BOOT] AK-10 M1 active (2-core SMP + AKFS + CoW/Exec + VirtIO-Blk/GPU/Input/Net + BusyBox sh) -> EL0!\n");
     smp_release_secondary_scheduler();
     ak_trap_frame_t *first_tf = schedule_next_or_wait(0u);
     ak_enter_frame(first_tf);

@@ -325,8 +325,22 @@ int akfs_read_whole_file(const char *abs_path, uint8_t *buf, size_t cap, size_t 
     if (ino < 0) return -1;
     akfs_inode_t st;
     if (akfs_stat(ino, &st) != AK_OK || st.type != AKFS_TYPE_FILE || st.size > cap) return -1;
-    int64_t got = akfs_read(ino, 0u, buf, st.size);
-    if (got != (int64_t)st.size) return -1;
+    uint32_t full_secs = st.size / AK_BLK_SECTOR_SIZE;
+    uint32_t tail_bytes = st.size % AK_BLK_SECTOR_SIZE;
+    if (full_secs > 0u) {
+        if (virtio_blk_read_sectors((uint64_t)g_fs_base_sector + st.start_sector, buf, full_secs) != AK_OK) {
+            return -1;
+        }
+    }
+    if (tail_bytes > 0u) {
+        uint8_t tail_sec[AK_BLK_SECTOR_SIZE];
+        if (virtio_blk_read_sector((uint64_t)g_fs_base_sector + st.start_sector + full_secs, tail_sec) != AK_OK) {
+            return -1;
+        }
+        for (uint32_t k = 0; k < tail_bytes; ++k) {
+            buf[(size_t)full_secs * AK_BLK_SECTOR_SIZE + k] = tail_sec[k];
+        }
+    }
     if (out_len) *out_len = st.size;
     return 0;
 }

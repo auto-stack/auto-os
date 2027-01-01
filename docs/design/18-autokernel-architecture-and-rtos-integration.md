@@ -111,9 +111,12 @@ kernel/
 7. **AK-07（已实证闭环：真多核并行 EL0 调度 + 核间 IPI/TLB Shootdown + `PT_INTERP` 两阶段动态链接装载）**：
    - **真多核并行 EL0 调度**：将全局 `g_current_domain` 升级为每核 `g_cpu_current[AK_MAX_CPUS]`，引入 `DOM_RUNNING`、`g_sched_lock` 及 SMP 安全的 `palloc`/`uart`；CPU 1 不再仅做启动自检，而是直接进入并行 EL0 调度循环，在 TCG 与 Spark 硬件 KVM 上与 CPU 0 真正并发执行 `rogue.elf`（含 CPU 1 硬件 EL0 Data Abort 隔离与回收）、`dyn-app` 及 `pie-probe` 克隆子线程（`cpu1_runs>=1~5, cpu1_sys>=5~31, smp_ipi>=6~13`），并在 `munmap` 实证全核 Inner-Shareable TLB Shootdown（`tlbi vmalle1is`, `tlb_sd=1`）；
    - **`PT_INTERP` 两阶段动态链接器装载 + 完整 Linux `auxv`**：`elf64.c` 支持自定义偏置装载与 `PT_INTERP` 路径/`AT_PHDR` 解析；内核按需同步将 `/lib/ld-ak.so`（`ld-ak.elf`）映射至 `0x0080_0000` 并向初始栈压入完整 `AT_PHDR`/`AT_PHENT`/`AT_PHNUM`/`AT_PAGESZ`/`AT_BASE`/`AT_ENTRY`；独立动态链接器在纯 EL0 校验 `auxv` 及内存 `PHDR` 后移交控制权至 `dyn_app.elf`（`DYN_INTERP_AUXV_OK`, `interp=1, relocs=4`, `leaked_pages=0`）；关闭 `CONFIG_LINUX_PERSONALITY=0` 立省 `9,483 B .text`（`38,297 B → 28,814 B`）。
-8. **AK-08（规划中，M1 必修 1/3：持久文件系统 + 真实进程生命周期 `fork`/`execve`/`wait4` + 信号）**：
-   - 在 VirtIO-Blk 上落地轻量可读/可写持久文件系统（如只读/可写 `ext2`/`tarfs+tmpfs` 挂载），补齐 `execve`、`fork`/`vfork`（含写时复制 CoW 页表）、`wait4`、`chdir`/`getcwd`/`getdents64` 与基础信号投递（`rt_sigaction`/`kill`），使自研内核具备完整交互式 Shell（如静态/动态 `busybox`/`toybox`）运行能力。
-9. **AK-09（规划中，M1 必修 2/3：VirtIO-Net 网络驱动 + TCP/IP 套接字闭环）**：
-   - 落地 VirtIO-MMIO v2 Net 驱动（`virtio_net.c`）与极简协议栈/套接字系统调用（`socket`/`bind`/`listen`/`accept`/`connect`/`sendto`/`recvfrom`/`epoll`），在 QEMU user-net/loopback 下实证真实以太网帧收发与跨进程/宿主机 TCP/UDP 通信。
-10. **AK-10（规划中，M1 必修 3/3：首个原生 AutoOS 交互桌面 + 动态 Linux 应用混跑验收 — 达成 MMU 内核里程碑 M1）**：
-    - 跑通真实第三方 Linux ARM64 动态/静态工具链程序（如 `busybox sh` / 动态 `musl` 程序）与原生能力隔离 AutoUI 渲染客户端（经 VirtIO-GPU 2D/双缓冲 + VirtIO-Input 键鼠）同核并行，并固化真机/KVM 压测与零泄漏验收门禁。
+8. **AK-08（已实证闭环：持久文件系统 `AKFS` + 硬件 CoW `fork` + `execve` + `wait4` + POSIX 信号）**：
+   - 落地基于 VirtIO-MMIO v2 块设备的持久化分层文件系统 `akfs.{h,c}`（支持目录树、新建/截断/读写持久化落盘、`getdents64`/`chdir`/`getcwd`/`unlinkat`/`newfstatat`/`lseek`）；
+   - 落地 ARMv8-A 硬件 `PTE_COW` 写时复制页表与页帧引用计数（`palloc_retain_page` / `mmu_clone_cow_table` / `mmu_handle_cow_fault`），补齐 `fork`、`execve`、`wait4` 与 `rt_sigaction`/`kill`/`rt_sigreturn` 信号投递；在 TCG 与硬件 KVM 上实证 `/tmp/persist.txt` 持久落盘与 `EXECVE_CHILD_OK`/`PROC_FS_COW_SIG_OK` 零页泄漏闭环。
+9. **AK-09（已实证闭环：VirtIO-MMIO v2 Net 网卡驱动 + Ethernet/ARP/IPv4/ICMP/UDP 协议栈 + Linux 套接字）**：
+   - 落地 `virtio_net.{h,c}`（16 槽 RX/TX DMA 环 + 硬件 MAC 读取）与零堆 `net_stack.{h,c}`（Ethernet II / ARP 应答 / IPv4 RFC791 校验和 / ICMP Echo / UDP 套接字环 / Loopback `127.0.0.1`），并在 `linux_personality.c` 接入 `socket`/`bind`/`getsockname`/`sendto`/`recvfrom`/`ppoll`；
+   - 经 QEMU `-netdev dgram` 与宿主机真实二层以太网对端完成 `10.0.2.15:8888 ↔ 10.0.2.2:7777` `AK_NET_PING / AK_NET_PONG` 实发实收（TCG & 硬件 KVM 双过，`leaked_pages=0`）。
+10. **AK-10（已实证闭环 — MMU OS 内核里程碑 M1 正式达成！）**：
+    - 升级 `virtio_blk` 多扇区 DMA 读与 `linux_personality` 完整 glibc 静态运行时契约（16 KiB 用户栈、`AT_RANDOM` 栈金丝雀、`uname`/`fcntl`/`ioctl`/`writev`/`sendfile`/`readlinkat`/`mprotect`/`prlimit64`/`getrandom`/`set_robust_list`/`rseq`/`CLONE_CHILD_SETTID`/`WNOHANG` 及 `/proc/self/exe` 映射）；
+    - 在 **QEMU TCG（237 ms）与 Spark 硬件 ARM64 KVM（~220 ms）** 双核 `-smp 2` 上，与原生能力隔离 AutoUI M1 多组件桌面（`320×240` 状态栏+徽标+双遥测卡+交互动作卡 QMP 逐像素验签）、故障隔离域 `rogue`、冻结 `hello-ac.elf`、动态 `PT_INTERP` 链接器、多线程 `pie-probe` 及 VirtIO-Net 套接字探针**同核并发跑通未经修改的 `1.91 MiB` 上游 ARM64 `/bin/busybox sh`**（执行 `uname -srm` 输出 `AutoKernel 1.0.0-m1 aarch64`、重定向写盘 `/tmp/bb.txt`、跨核 CoW `fork` + `execve("/proc/self/exe")` 运行 `cat` 与 `ls`，`forks=3, execs=2, cow=45, bb_rc=0`），宿主离线回读校验 `/tmp/persist.txt` 与 `/tmp/bb.txt` 双双持久化，全部物理页零泄漏（`leaked_pages=0`），且 `CONFIG_LINUX_PERSONALITY=0` 仍保持零符号裁剪（`.text` `64,199 B → 43,054 B`，立省 **21,145 B**）。

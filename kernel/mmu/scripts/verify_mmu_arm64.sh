@@ -31,14 +31,17 @@ if [[ ! -x "$QEMU" ]]; then
 fi
 
 HELLO_ELF=${HELLO_AC_ELF:-/home/zpm/autostack/plan-artifacts/plan-153/auto-os/hello/native/hello-ac.elf}
+BUSYBOX_ELF=${BUSYBOX_AARCH64_ELF:-/bin/busybox}
 HELLO_WANT_SHA="83e2380fad6676a93eb2f49f0b9994f162931d9602787710e498b8c10367e36d"
 test -f "$HELLO_ELF"
+test -f "$BUSYBOX_ELF"
 HELLO_GOT_SHA=$(sha256sum "$HELLO_ELF" | awk '{print $1}')
 if [[ "$HELLO_GOT_SHA" != "$HELLO_WANT_SHA" ]]; then
     echo "HELLO_AC_ELF SHA256 MISMATCH: got=$HELLO_GOT_SHA want=$HELLO_WANT_SHA" >&2
     exit 1
 fi
 echo "FROZEN_HELLO_AC_ELF_OK sha256=$HELLO_GOT_SHA size=$(wc -c < "$HELLO_ELF")B"
+echo "UPSTREAM_BUSYBOX_ELF_OK path=$BUSYBOX_ELF size=$(wc -c < "$BUSYBOX_ELF")B"
 
 base_cflags=(
     -std=c11 -O2 -g -ffreestanding -nostdlib -fno-pie -fno-stack-protector -fno-builtin
@@ -92,8 +95,8 @@ grep -q 'R_AARCH64_RELATIVE' "$out/user/dyn_readelf_r.txt"
 pie_reloc_cnt=$(grep -c 'R_AARCH64_RELATIVE' "$out/user/pie_readelf_r.txt")
 echo "PIE_DYN_AUDIT_OK pie_relocs=${pie_reloc_cnt} interp=/lib/ld-ak.so ld_size=$(wc -c < "$out/user/ld-ak.elf")B dyn_size=$(wc -c < "$out/user/dyn_app.elf")B"
 
-# 2. Pack raw 256 KiB VirtIO-MMIO disk image (`ak_disk.base.img`) with boot ELFs + persistent AKFS partition
-/usr/bin/python3 - "$out/user/alpha.elf" "$out/user/rogue.elf" "$HELLO_ELF" "$out/user/posix_probe.elf" "$out/user/pie_thread_probe.elf" "$out/user/ld-ak.elf" "$out/user/dyn_app.elf" "$out/user/exec_target.elf" "$out/user/proc_fs_probe.elf" "$out/user/net_probe.elf" "$out/ak_disk.base.img" <<'PY'
+# 2. Pack raw 2.5 MiB VirtIO-MMIO disk image (`ak_disk.base.img`) with boot ELFs + AKFS (including real /bin/busybox!)
+/usr/bin/python3 - "$out/user/alpha.elf" "$out/user/rogue.elf" "$HELLO_ELF" "$out/user/posix_probe.elf" "$out/user/pie_thread_probe.elf" "$out/user/ld-ak.elf" "$out/user/dyn_app.elf" "$out/user/exec_target.elf" "$out/user/proc_fs_probe.elf" "$out/user/net_probe.elf" "$BUSYBOX_ELF" "$out/ak_disk.base.img" <<'PY'
 import struct, sys
 from pathlib import Path
 
@@ -107,13 +110,14 @@ dyn    = Path(sys.argv[7]).read_bytes()
 exect  = Path(sys.argv[8]).read_bytes()
 procfs = Path(sys.argv[9]).read_bytes()
 netp   = Path(sys.argv[10]).read_bytes()
-out_img = Path(sys.argv[11])
+busybx = Path(sys.argv[11]).read_bytes()
+out_img = Path(sys.argv[12])
 
 SECTOR = 512
-TOTAL_SECTORS = 512
-WITNESS_SECTOR = 511
+TOTAL_SECTORS = 5120
+WITNESS_SECTOR = 5119
 FS_BASE_SECTOR = 144
-FS_TOTAL_SECTORS = 360
+FS_TOTAL_SECTORS = 4800
 
 cur = 1
 def place(blob):
@@ -166,10 +170,11 @@ add_dir("/etc")
 add_dir("/bin")
 add_dir("/lib")
 add_dir("/tmp")
-add_file("/etc/autokernel-release", b"AutoKernel-MMU 0.8 (aarch64; akfs; cow-fork; execve; signals)\n", 0o100444)
+add_file("/etc/autokernel-release", b"AutoKernel-MMU 1.0-M1 (aarch64; smp; akfs; virtio; bb)\n", 0o100444)
 add_file("/bin/exec_target", exect, 0o100755)
 add_file("/bin/proc_fs_probe", procfs, 0o100755)
 add_file("/bin/net_probe", netp, 0o100755)
+add_file("/bin/busybox", busybx, 0o100755)
 add_file("/lib/ld-ak.so", ldak, 0o100755)
 
 fs_sb = struct.pack("<6I", 0x53464B41, 1, FS_TOTAL_SECTORS, MAX_INODES, DATA_START, fs_next)
@@ -402,9 +407,13 @@ def check_ppm(path: Path, want_bg, want_card):
     def at(x, y):
         off = (y * w + x) * 3
         return (px[off], px[off+1], px[off+2])
-    got_bg = at(10, 10)
-    got_card = at(160, 120)
+    got_bg = at(10, 40)
+    got_hdr = at(100, 12)
+    got_badge = at(20, 12)
+    got_card = at(160, 150)
     assert got_bg == want_bg, f"{path.name} bg mismatch: got={got_bg} want={want_bg}"
+    assert got_hdr == (0x0F, 0x17, 0x2A), f"{path.name} header mismatch: got={got_hdr}"
+    assert got_badge == (0x0E, 0xA5, 0xE9), f"{path.name} badge mismatch: got={got_badge}"
     assert got_card == want_card, f"{path.name} card mismatch: got={got_card} want={want_card}"
     return got_bg, got_card
 
@@ -479,7 +488,10 @@ PY
         grep -q "EXECVE_CHILD_OK" "$log"
         grep -q "PROC_FS_COW_SIG_OK" "$log"
         grep -q "VIRTIO_NET_UDP_OK" "$log"
-        grep -qE "tlb_sd=[1-9][0-9]* leaked_pages=0 linux_pers=1 hello_rc=0 posix_rc=0 pie_rc=0 dyn_rc=0 proc_rc=0 net_rc=0 net_tx=[1-9][0-9]* net_rx=[1-9][0-9]* net_lo=[1-9][0-9]* interp=1 relocs=([4-9]|[1-9][0-9]+) clones=1 forks=1 execs=1 cow=[1-9][0-9]* sigs=[1-9][0-9]* akfs_w=[1-9][0-9]* futex_w=[0-9]+ linux_bytes=121 mmap=3 munmap=3 lwx=1 pipes=1 " "$log"
+        grep -q "AutoKernel 1.0.0-m1 aarch64" "$log"
+        grep -q "BUSYBOX_M1_OK" "$log"
+        grep -q "/tmp/bb.txt" "$log"
+        grep -qE "tlb_sd=[1-9][0-9]* leaked_pages=0 linux_pers=1 hello_rc=0 posix_rc=0 pie_rc=0 dyn_rc=0 proc_rc=0 net_rc=0 bb_rc=0 net_tx=[1-9][0-9]* net_rx=[1-9][0-9]* net_lo=[1-9][0-9]* interp=1 relocs=([4-9]|[1-9][0-9]+) clones=1 forks=([3-9]|[1-9][0-9]+) execs=([2-9]|[1-9][0-9]+) cow=[1-9][0-9]* sigs=[1-9][0-9]* akfs_w=([2-9]|[1-9][0-9]+) futex_w=[0-9]+ linux_bytes=[1-9][0-9]* mmap=3 munmap=3 lwx=1 pipes=1 " "$log"
     else
         grep -q "linux_pers=0 " "$log"
     fi
@@ -492,30 +504,30 @@ data = Path(sys.argv[1]).read_bytes()
 cfg = sys.argv[2]
 linux_pers = int(sys.argv[3])
 
-sec = data[511 * 512 : 512 * 512]
+sec = data[5119 * 512 : 5120 * 512]
 tag = sec[:25]
 caller_id, gt_sw, upcall_val, magic = struct.unpack("<4Q", sec[32:64])
 assert tag == b"AUTOKERNEL_MMU_P2_DISK_OK", f"bad tag: {tag!r}"
 assert (caller_id, gt_sw, upcall_val, magic) == (1, 4, 888, 0xA070C0DE20270002)
 
 if linux_pers == 1:
-    # Verify AKFS persisted `/tmp/persist.txt` across VirtIO-Blk flush!
+    # Verify AKFS persisted BOTH `/tmp/persist.txt` AND busybox-created `/tmp/bb.txt`!
     fs_base = 144
     sb_magic, ver, tot, max_ino, dstart, nfree = struct.unpack_from("<6I", data, fs_base * 512)
     assert sb_magic == 0x53464B41, hex(sb_magic)
-    found = None
+    files = {}
     ino_off = (fs_base + 1) * 512
     for i in range(max_ino):
         itype, iflags, imode, isz, istart, icap, ipath = struct.unpack_from("<BBHIII48s", data, ino_off + i * 64)
         p = ipath.split(b"\x00", 1)[0].decode("ascii", errors="replace")
-        if itype == 1 and p == "/tmp/persist.txt":
+        if itype == 1:
             doff = (fs_base + istart) * 512
-            found = data[doff : doff + isz]
-            break
-    assert found == b"AKFS_PERSIST_OK\n", f"AKFS persist mismatch: {found!r}"
-    print(f"DISK_AND_AKFS_VERIFIED cfg={cfg} witness=sec511 akfs=/tmp/persist.txt ({len(found)}B)")
+            files[p] = data[doff : doff + isz]
+    assert files.get("/tmp/persist.txt") == b"AKFS_PERSIST_OK\n", f"persist mismatch: {files.get('/tmp/persist.txt')!r}"
+    assert files.get("/tmp/bb.txt") == b"BUSYBOX_M1_OK\n", f"busybox persist mismatch: {files.get('/tmp/bb.txt')!r}"
+    print(f"DISK_AND_AKFS_M1_VERIFIED cfg={cfg} witness=sec5119 persist=OK busybox_bb=OK")
 else:
-    print(f"DISK_WITNESS_VERIFIED cfg={cfg} sector=511 caller={caller_id} gt_sw={gt_sw} upcall_val={upcall_val}")
+    print(f"DISK_WITNESS_VERIFIED cfg={cfg} sector=5119 caller={caller_id} gt_sw={gt_sw} upcall_val={upcall_val}")
 PY
 }
 

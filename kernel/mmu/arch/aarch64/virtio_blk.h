@@ -9,6 +9,7 @@
 
 ak_status_t virtio_blk_init(void);
 ak_status_t virtio_blk_read_sector(uint64_t sector, void *buf512);
+ak_status_t virtio_blk_read_sectors(uint64_t start_sector, void *buf, uint32_t count);
 ak_status_t virtio_blk_write_sector(uint64_t sector, const void *buf512);
 ak_status_t virtio_blk_flush(void);
 uint64_t    virtio_blk_capacity_sectors(void);

@@ -33,11 +33,18 @@ extern volatile uint64_t g_linux_forks;
 extern volatile uint64_t g_linux_execs;
 extern volatile uint64_t g_linux_signals;
 extern volatile uint64_t g_linux_futex_wakes;
-extern char g_linux_stdout_buf[512];
+extern char g_linux_stdout_buf[1024];
 
 ak_status_t  linux_personality_register_interp(const char *path,
                                                const uint8_t *elf_bytes,
                                                size_t elf_len);
+
+ak_domain_t *linux_personality_spawn_elf_argv(uint32_t id,
+                                              const char *name,
+                                              const uint8_t *elf_bytes,
+                                              size_t elf_len,
+                                              uint32_t argc,
+                                              const char *const *argv);
 
 ak_domain_t *linux_personality_spawn_elf(uint32_t id,
                                          const char *name,
