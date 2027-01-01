@@ -48,25 +48,29 @@ base_cflags=(
     -I"$mmu/personality/linux"
 )
 
-# 1. Build 2 standalone W^X EL0 user ELF64 binaries (`alpha.elf` & `rogue.elf`)
+# 1. Build 3 standalone W^X EL0 user ELF64 binaries (`alpha.elf`, `rogue.elf`, `posix_probe.elf`)
 "$CC" -c "$mmu/user/gt_switch.S" -o "$out/user/gt_switch.o"
 "$CC" "${base_cflags[@]}" -c "$mmu/user/alpha_elf.c" -o "$out/user/alpha_elf.o"
 "$CC" "${base_cflags[@]}" -c "$mmu/user/rogue_elf.c" -o "$out/user/rogue_elf.o"
+"$CC" "${base_cflags[@]}" -c "$mmu/user/posix_probe.c" -o "$out/user/posix_probe.o"
 
 "$CC" -nostdlib -static -no-pie -s -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-T,"$mmu/user/user.ld" \
     "$out/user/alpha_elf.o" "$out/user/gt_switch.o" -o "$out/user/alpha.elf"
 "$CC" -nostdlib -static -no-pie -s -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-T,"$mmu/user/user.ld" \
     "$out/user/rogue_elf.o" -o "$out/user/rogue.elf"
+"$CC" -nostdlib -static -no-pie -s -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-T,"$mmu/user/user.ld" \
+    "$out/user/posix_probe.o" -o "$out/user/posix_probe.elf"
 
-# 2. Pack raw 64 KiB VirtIO-MMIO disk image (`ak_disk.base.img`) with alpha, rogue, AND frozen hello-ac.elf
-/usr/bin/python3 - "$out/user/alpha.elf" "$out/user/rogue.elf" "$HELLO_ELF" "$out/ak_disk.base.img" <<'PY'
+# 2. Pack raw 64 KiB VirtIO-MMIO disk image (`ak_disk.base.img`) with alpha, rogue, frozen hello-ac.elf, and posix_probe.elf
+/usr/bin/python3 - "$out/user/alpha.elf" "$out/user/rogue.elf" "$HELLO_ELF" "$out/user/posix_probe.elf" "$out/ak_disk.base.img" <<'PY'
 import struct, sys
 from pathlib import Path
 
 alpha = Path(sys.argv[1]).read_bytes()
 rogue = Path(sys.argv[2]).read_bytes()
 hello = Path(sys.argv[3]).read_bytes()
-out_img = Path(sys.argv[4])
+posix = Path(sys.argv[4]).read_bytes()
+out_img = Path(sys.argv[5])
 
 SECTOR = 512
 TOTAL_SECTORS = 128
@@ -78,17 +82,20 @@ rogue_sec = alpha_sec + alpha_n
 rogue_n = (len(rogue) + SECTOR - 1) // SECTOR
 hello_sec = rogue_sec + rogue_n
 hello_n = (len(hello) + SECTOR - 1) // SECTOR
-assert hello_sec + hello_n < WITNESS_SECTOR, f"ELFs too large: {hello_sec + hello_n}"
+posix_sec = hello_sec + hello_n
+posix_n = (len(posix) + SECTOR - 1) // SECTOR
+assert posix_sec + posix_n < WITNESS_SECTOR, f"ELFs too large: {posix_sec + posix_n}"
 
 img = bytearray(TOTAL_SECTORS * SECTOR)
-sb = struct.pack("<8I", 0x4B444B41, alpha_sec, len(alpha), rogue_sec, len(rogue),
-                 WITNESS_SECTOR, hello_sec, len(hello))
+sb = struct.pack("<10I", 0x4B444B41, alpha_sec, len(alpha), rogue_sec, len(rogue),
+                 WITNESS_SECTOR, hello_sec, len(hello), posix_sec, len(posix))
 img[0:len(sb)] = sb
 img[alpha_sec * SECTOR : alpha_sec * SECTOR + len(alpha)] = alpha
 img[rogue_sec * SECTOR : rogue_sec * SECTOR + len(rogue)] = rogue
 img[hello_sec * SECTOR : hello_sec * SECTOR + len(hello)] = hello
+img[posix_sec * SECTOR : posix_sec * SECTOR + len(posix)] = posix
 out_img.write_bytes(img)
-print(f"DISK_PACK_OK alpha={len(alpha)}B@sec{alpha_sec} rogue={len(rogue)}B@sec{rogue_sec} hello={len(hello)}B@sec{hello_sec} witness=sec{WITNESS_SECTOR}")
+print(f"DISK_PACK_OK alpha={len(alpha)}B@sec{alpha_sec} rogue={len(rogue)}B@sec{rogue_sec} hello={len(hello)}B@sec{hello_sec} posix={len(posix)}B@sec{posix_sec} witness=sec{WITNESS_SECTOR}")
 PY
 
 build_kernel() {
@@ -181,7 +188,8 @@ run_qemu() {
     grep -q "timer_irqs=1 wfi=1 el1_coro=2" "$log"
     if [[ "$linux_pers" == "1" ]]; then
         grep -q "Hello, world!" "$log"
-        grep -q "linux_pers=1 hello_rc=0 hello_bytes=14 " "$log"
+        grep -q "POSIX_PROBE_OK" "$log"
+        grep -q "linux_pers=1 hello_rc=0 posix_rc=0 linux_bytes=29 mmap=3 munmap=3 lwx=1 pipes=1 " "$log"
     else
         grep -q "linux_pers=0 " "$log"
     fi

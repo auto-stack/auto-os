@@ -28,6 +28,7 @@ typedef struct {
 
 ak_status_t mmu_create_domain_table(ak_pagetable_t *pt);
 ak_status_t mmu_map_user_page(ak_pagetable_t *pt, uint64_t va, uint64_t pa, uint32_t perm);
+ak_status_t mmu_unmap_user_page(ak_pagetable_t *pt, uint64_t va);
 void        mmu_destroy_domain_table(ak_pagetable_t *pt);
 
 void mmu_enable_kernel_base(void);

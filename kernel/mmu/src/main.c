@@ -32,6 +32,8 @@ typedef struct {
     uint32_t witness_sector;
     uint32_t hello_sector;
     uint32_t hello_bytes;
+    uint32_t posix_sector;
+    uint32_t posix_bytes;
 } __attribute__((packed)) ak_disk_super_t;
 
 static uint8_t g_elf_buf[65536] __attribute__((aligned(4096)));
@@ -148,9 +150,13 @@ static _Noreturn void finish_and_shutdown(void)
 
 #if CONFIG_LINUX_PERSONALITY
     ak_domain_t *hello = &g_domains[3];
+    ak_domain_t *posix = &g_domains[4];
     int linux_ok = (hello->state == DOM_EXITED && hello->exit_code == 0 &&
-                    g_linux_stdout_bytes == 14u &&
-                    str_eq(g_linux_stdout_buf, "Hello, world!\n"));
+                    posix->state == DOM_EXITED && posix->exit_code == 0 &&
+                    g_linux_stdout_bytes == 29u &&
+                    str_eq(g_linux_stdout_buf, "Hello, world!\nPOSIX_PROBE_OK\n") &&
+                    g_linux_mmap_pages == 3u && g_linux_munmap_pages == 3u &&
+                    g_linux_wx_denied == 1u && g_linux_pipes_created == 1u);
 #else
     int linux_ok = 1;
 #endif
@@ -183,7 +189,12 @@ static _Noreturn void finish_and_shutdown(void)
     uart_puts(" leaked_pages="); uart_put_u64(leaked);
 #if CONFIG_LINUX_PERSONALITY
     uart_puts(" linux_pers=1 hello_rc="); uart_put_u64((uint64_t)hello->exit_code);
-    uart_puts(" hello_bytes="); uart_put_u64(g_linux_stdout_bytes);
+    uart_puts(" posix_rc="); uart_put_u64((uint64_t)posix->exit_code);
+    uart_puts(" linux_bytes="); uart_put_u64(g_linux_stdout_bytes);
+    uart_puts(" mmap="); uart_put_u64(g_linux_mmap_pages);
+    uart_puts(" munmap="); uart_put_u64(g_linux_munmap_pages);
+    uart_puts(" lwx="); uart_put_u64(g_linux_wx_denied);
+    uart_puts(" pipes="); uart_put_u64(g_linux_pipes_created);
     uart_puts(" linux_sys="); uart_put_u64(g_linux_syscalls);
 #else
     uart_puts(" linux_pers=0");
@@ -346,6 +357,13 @@ void ak_mmu_main(void)
     ak_domain_t *hello = linux_personality_spawn_elf(3u, "hello-ac", g_elf_buf, sb->hello_bytes);
     if (!hello) {
         kernel_panic("SPAWN_HELLO_FAIL", sb->hello_bytes, 0);
+    }
+    if (sb->posix_bytes == 0u || read_elf_from_disk(sb->posix_sector, sb->posix_bytes) != AK_OK) {
+        kernel_panic("READ_POSIX_ELF", sb->posix_sector, sb->posix_bytes);
+    }
+    ak_domain_t *posix = linux_personality_spawn_elf(4u, "posix-probe", g_elf_buf, sb->posix_bytes);
+    if (!posix) {
+        kernel_panic("SPAWN_POSIX_FAIL", sb->posix_bytes, 0);
     }
 #endif
 

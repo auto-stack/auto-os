@@ -10,7 +10,7 @@
 #include "autokernel/ak_hook.h"
 #include "mmu.h"
 
-#define AK_MMU_MAX_DOMAINS   4u
+#define AK_MMU_MAX_DOMAINS   6u
 #define AK_MMU_CSPACE_SLOTS  8u
 #define AK_MMU_RING_CAP      16u
 #define AK_MMU_KSTACK_SIZE   4096u

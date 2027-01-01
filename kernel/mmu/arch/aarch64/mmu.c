@@ -136,6 +136,36 @@ ak_status_t mmu_map_user_page(ak_pagetable_t *pt, uint64_t va, uint64_t pa, uint
     return AK_OK;
 }
 
+ak_status_t mmu_unmap_user_page(ak_pagetable_t *pt, uint64_t va)
+{
+    if (!pt || !pt->l1_pa || (va & 0xfffULL)) {
+        return AK_EINVAL;
+    }
+    uint64_t l1_idx = (va >> 30) & 0x1ffULL;
+    uint64_t l2_idx = (va >> 21) & 0x1ffULL;
+    uint64_t l3_idx = (va >> 12) & 0x1ffULL;
+    if (l1_idx != 0ULL || (l2_idx >= 64ULL && l2_idx < 96ULL)) {
+        return AK_EINVAL;
+    }
+    uint64_t *l1 = (uint64_t *)(uintptr_t)pt->l1_pa;
+    if ((l1[0] & 0x3ULL) != (DESC_VALID | DESC_TABLE)) {
+        return AK_EINVAL;
+    }
+    uint64_t *l2 = (uint64_t *)(uintptr_t)(l1[0] & DESC_ADDR_MASK);
+    if ((l2[l2_idx] & 0x3ULL) != (DESC_VALID | DESC_TABLE)) {
+        return AK_EINVAL;
+    }
+    uint64_t *l3 = (uint64_t *)(uintptr_t)(l2[l2_idx] & DESC_ADDR_MASK);
+    if ((l3[l3_idx] & 0x3ULL) != (DESC_VALID | DESC_PAGE)) {
+        return AK_EINVAL;
+    }
+    uint64_t pa = l3[l3_idx] & DESC_ADDR_MASK;
+    l3[l3_idx] = 0ULL;
+    __asm__ volatile("dsb ish; tlbi vmalle1is; dsb ish; isb" ::: "memory");
+    palloc_free_page(pa);
+    return AK_OK;
+}
+
 void mmu_destroy_domain_table(ak_pagetable_t *pt)
 {
     if (!pt || !pt->l1_pa) {
