@@ -218,3 +218,41 @@ ak_vectors:
 ak_enter_frame:
     mov sp, x0
     RESTORE_TRAP_FRAME
+
+/* ==================== SMP Secondary Core Entry (PSCI CPU_ON target) ==================== */
+.global ak_secondary_entry
+.type ak_secondary_entry, %function
+ak_secondary_entry:
+    msr daifset, #0xf
+    mrs x1, CurrentEL
+    lsr x1, x1, #2
+    cmp x1, #2
+    b.ne .Lsec_el1
+
+    mov x1, #(1 << 31)          /* HCR_EL2.RW = 1 */
+    msr hcr_el2, x1
+    mov x1, #0x3                /* CNTHCTL_EL2 */
+    msr cnthctl_el2, x1
+    msr cntvoff_el2, xzr
+    mov x1, #0x3c5              /* EL1h, DAIF masked */
+    msr spsr_el2, x1
+    adr x1, .Lsec_el1
+    msr elr_el2, x1
+    eret
+
+.Lsec_el1:
+    mov x1, #(3 << 20)
+    msr cpacr_el1, x1
+    isb
+    adrp x1, __cpu1_stack_top
+    add  x1, x1, :lo12:__cpu1_stack_top
+    mov  sp, x1
+    adrp x1, ak_vectors
+    add  x1, x1, :lo12:ak_vectors
+    msr  vbar_el1, x1
+    isb
+    /* x0 holds PSCI context_id (cpu_id = 1) */
+    bl   ak_secondary_main
+.Lsec_halt:
+    wfi
+    b    .Lsec_halt

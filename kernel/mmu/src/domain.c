@@ -1,4 +1,4 @@
-/* AutoKernel MMU: ELF64 Domain Lifecycle, Upcall Delivery, and Leak-Free Reclamation. */
+/* AutoKernel MMU: Refcounted Address Space, ELF64 Domain Lifecycle, Upcall & Reclamation. */
 #include "domain.h"
 #include "elf64.h"
 #include "palloc.h"
@@ -14,20 +14,67 @@ volatile uint64_t g_syscalls_handled = 0ULL;
 volatile uint64_t g_upcalls_total = 0ULL;
 volatile uint64_t g_green_switches_reported = 0ULL;
 
+static ak_aspace_t g_aspaces[AK_MMU_MAX_ASPACES];
+
 static void mem_zero(void *dst, size_t n)
 {
     uint8_t *p = (uint8_t *)dst;
-    for (size_t i = 0; i < n; ++i) {
-        p[i] = 0u;
-    }
+    for (size_t i = 0; i < n; ++i) p[i] = 0u;
 }
 
 void domain_init_all(void)
 {
     mem_zero(g_domains, sizeof(g_domains));
+    mem_zero(g_aspaces, sizeof(g_aspaces));
     mem_zero(&g_ipc_hook, sizeof(g_ipc_hook));
     mem_zero(&g_idle_hook, sizeof(g_idle_hook));
     g_current_domain = NULL;
+}
+
+ak_aspace_t *aspace_alloc(uint16_t asid)
+{
+    for (uint32_t i = 0; i < AK_MMU_MAX_ASPACES; ++i) {
+        if (!g_aspaces[i].used) {
+            mem_zero(&g_aspaces[i], sizeof(g_aspaces[i]));
+            if (mmu_create_domain_table(&g_aspaces[i].pt) != AK_OK) {
+                return NULL;
+            }
+            g_aspaces[i].asid = asid;
+            g_aspaces[i].refcount = 1u;
+            g_aspaces[i].used = 1u;
+            return &g_aspaces[i];
+        }
+    }
+    return NULL;
+}
+
+void aspace_retain(ak_aspace_t *as)
+{
+    if (as && as->used) {
+        as->refcount += 1u;
+    }
+}
+
+void aspace_release(ak_aspace_t *as)
+{
+    if (!as || !as->used || as->refcount == 0u) {
+        return;
+    }
+    as->refcount -= 1u;
+    if (as->refcount == 0u) {
+        mmu_destroy_domain_table(&as->pt);
+        as->used = 0u;
+    }
+}
+
+uint32_t domain_alloc_free_id(void)
+{
+    for (uint32_t i = 1u; i < AK_MMU_MAX_DOMAINS; ++i) {
+        if (g_domains[i].state == DOM_UNUSED) {
+            return i;
+        }
+    }
+    return 0u;
 }
 
 ak_domain_t *domain_spawn_elf(uint32_t id,
@@ -43,25 +90,25 @@ ak_domain_t *domain_spawn_elf(uint32_t id,
     ak_domain_t *d = &g_domains[id];
     mem_zero(d, sizeof(*d));
     d->id = id;
+    d->tgid = id;
     d->asid = (uint16_t)id;
     d->ring_gen = 1u;
     d->state = DOM_READY;
     d->wake_deadline_ns = AK_DEADLINE_NONE;
     d->name = name;
 
-    if (mmu_create_domain_table(&d->pt) != AK_OK) {
-        return NULL;
-    }
+    d->aspace = aspace_alloc(d->asid);
+    if (!d->aspace) return NULL;
 
     ak_elf_loaded_t loaded;
-    if (elf64_load_into_domain(&d->pt, elf_bytes, elf_len, &loaded) != AK_OK) {
-        mmu_destroy_domain_table(&d->pt);
+    if (elf64_load_into_domain(&d->aspace->pt, elf_bytes, elf_len, &loaded) != AK_OK) {
+        aspace_release(d->aspace);
+        d->aspace = NULL;
         return NULL;
     }
     d->elf_segments = loaded.segments_loaded;
     d->elf_pages = loaded.pages_mapped;
 
-    /* Map dynamic EL0 main stack, upcall stack, private data page, and optional secret page */
     uint64_t stk_pa = palloc_alloc_page();
     uint64_t ustk_pa = palloc_alloc_page();
     uint64_t data_pa = palloc_alloc_page();
@@ -69,42 +116,40 @@ ak_domain_t *domain_spawn_elf(uint32_t id,
         if (stk_pa) palloc_free_page(stk_pa);
         if (ustk_pa) palloc_free_page(ustk_pa);
         if (data_pa) palloc_free_page(data_pa);
-        mmu_destroy_domain_table(&d->pt);
+        aspace_release(d->aspace);
         return NULL;
     }
     *(uint64_t *)(uintptr_t)data_pa = 0xD0000000ULL | id;
 
-    if (mmu_map_user_page(&d->pt, AK_USER_STACK_VA, stk_pa, AK_MAP_READ | AK_MAP_WRITE) != AK_OK ||
-        mmu_map_user_page(&d->pt, AK_USER_UPCALL_STK_VA, ustk_pa, AK_MAP_READ | AK_MAP_WRITE) != AK_OK ||
-        mmu_map_user_page(&d->pt, AK_USER_DATA_VA, data_pa, AK_MAP_READ | AK_MAP_WRITE) != AK_OK) {
-        mmu_destroy_domain_table(&d->pt);
+    if (mmu_map_user_page(&d->aspace->pt, AK_USER_STACK_VA, stk_pa, AK_MAP_READ | AK_MAP_WRITE) != AK_OK ||
+        mmu_map_user_page(&d->aspace->pt, AK_USER_UPCALL_STK_VA, ustk_pa, AK_MAP_READ | AK_MAP_WRITE) != AK_OK ||
+        mmu_map_user_page(&d->aspace->pt, AK_USER_DATA_VA, data_pa, AK_MAP_READ | AK_MAP_WRITE) != AK_OK) {
+        aspace_release(d->aspace);
         return NULL;
     }
 
     if (map_secret_page) {
         uint64_t sec_pa = palloc_alloc_page();
         if (!sec_pa) {
-            mmu_destroy_domain_table(&d->pt);
+            aspace_release(d->aspace);
             return NULL;
         }
         *(uint64_t *)(uintptr_t)sec_pa = secret_magic;
-        if (mmu_map_user_page(&d->pt, AK_USER_SECRET_VA, sec_pa, AK_MAP_READ | AK_MAP_WRITE) != AK_OK) {
+        if (mmu_map_user_page(&d->aspace->pt, AK_USER_SECRET_VA, sec_pa, AK_MAP_READ | AK_MAP_WRITE) != AK_OK) {
             palloc_free_page(sec_pa);
-            mmu_destroy_domain_table(&d->pt);
+            aspace_release(d->aspace);
             return NULL;
         }
     }
 
-    /* Flush instruction cache after copying ELF64 PT_LOAD text pages */
     mmu_flush_icache_all();
-
     (void)ak_cring_init(&d->cring, d->cring_storage, AK_MMU_RING_CAP);
 
     d->frame = (ak_trap_frame_t *)(void *)(d->kstack + AK_MMU_KSTACK_SIZE - sizeof(ak_trap_frame_t));
     mem_zero(d->frame, sizeof(*d->frame));
     d->frame->elr_el1 = loaded.entry_va;
     d->frame->sp_el0 = AK_USER_STACK_VA + AK_PAGE_SIZE - 16ULL;
-    d->frame->spsr_el1 = 0x0ULL; /* EL0t, IRQs enabled */
+    d->frame->spsr_el1 = 0x0ULL;
     d->frame->x[0] = (uint64_t)id;
 
     uart_puts("[ELF64-SPAWN] Domain ");
@@ -137,21 +182,18 @@ void domain_reclaim(ak_domain_t *dom)
     if (!dom || dom->reclaimed) {
         return;
     }
-    /* Switch away from this domain's TTBR0 before freeing its page tables! */
     if (g_current_domain == dom) {
         mmu_switch_to_kernel_base();
         g_current_domain = NULL;
     }
     uint64_t before = palloc_used_pages();
-    mmu_destroy_domain_table(&dom->pt);
+    aspace_release(dom->aspace);
+    dom->aspace = NULL;
     uint64_t after = palloc_used_pages();
     dom->reclaimed = 1u;
 
-    /* Bump ring generation so any remaining capabilities to this domain return AK_EREVOKED */
     dom->ring_gen = (uint16_t)(dom->ring_gen + 1u);
-    if (dom->ring_gen == 0u) {
-        dom->ring_gen = 1u;
-    }
+    if (dom->ring_gen == 0u) dom->ring_gen = 1u;
 
     uart_puts("[MMU-RECLAIM] Domain ");
     uart_puts(dom->name ? dom->name : "?");
@@ -162,9 +204,7 @@ void domain_reclaim(ak_domain_t *dom)
 
 void domain_kill_on_fault(ak_domain_t *dom, uint64_t esr, uint64_t far)
 {
-    if (!dom) {
-        return;
-    }
+    if (!dom) return;
     dom->state = DOM_FAULTED;
     dom->fault_esr = esr;
     dom->fault_far = far;
@@ -187,14 +227,10 @@ void domain_try_deliver_upcall(ak_domain_t *dom)
     if (!dom || dom->state != DOM_READY || dom->in_upcall || dom->upcall_entry_va == 0ULL) {
         return;
     }
-    if (ak_cring_is_empty(&dom->cring)) {
-        return;
-    }
+    if (ak_cring_is_empty(&dom->cring)) return;
     ak_cqe_t cqe;
-    if (ak_cring_pop(&dom->cring, &cqe) != AK_OK) {
-        return;
-    }
-    /* Save interrupted EL0 context and divert to user-space green-thread Upcall handler! */
+    if (ak_cring_pop(&dom->cring, &cqe) != AK_OK) return;
+
     dom->saved_frame = *dom->frame;
     dom->in_upcall = 1u;
     dom->upcalls_delivered += 1u;
@@ -240,9 +276,7 @@ ak_domain_t *domain_pick_next(void)
     uint32_t start = g_current_domain ? g_current_domain->id : 0u;
     for (uint32_t step = 1u; step <= AK_MMU_MAX_DOMAINS; ++step) {
         uint32_t idx = (start + step) % AK_MMU_MAX_DOMAINS;
-        if (idx == 0u) {
-            continue;
-        }
+        if (idx == 0u) continue;
         if (g_domains[idx].state == DOM_READY) {
             return &g_domains[idx];
         }

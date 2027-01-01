@@ -8,6 +8,7 @@
 #include "uart.h"
 #include "gicv3.h"
 #include "mmu.h"
+#include "smp.h"
 #include "virtio_blk.h"
 #include "virtio_gpu.h"
 #include "virtio_input.h"
@@ -36,6 +37,8 @@ typedef struct {
     uint32_t hello_bytes;
     uint32_t posix_sector;
     uint32_t posix_bytes;
+    uint32_t pie_sector;
+    uint32_t pie_bytes;
 } __attribute__((packed)) ak_disk_super_t;
 
 static uint8_t g_elf_buf[65536] __attribute__((aligned(4096)));
@@ -133,14 +136,15 @@ static ak_status_t read_elf_from_disk(uint32_t start_sector, uint32_t byte_len)
 }
 
 #if CONFIG_LINUX_PERSONALITY
-static int str_eq(const char *a, const char *b)
+static int str_contains(const char *hay, const char *needle)
 {
-    while (*a && *b) {
-        if (*a++ != *b++) {
-            return 0;
-        }
+    if (!*needle) return 1;
+    for (size_t i = 0; hay[i]; ++i) {
+        size_t j = 0;
+        while (needle[j] && hay[i + j] == needle[j]) ++j;
+        if (!needle[j]) return 1;
     }
-    return *a == *b;
+    return 0;
 }
 #endif
 
@@ -153,23 +157,31 @@ static _Noreturn void finish_and_shutdown(void)
 #if CONFIG_LINUX_PERSONALITY
     ak_domain_t *hello = &g_domains[3];
     ak_domain_t *posix = &g_domains[4];
+    ak_domain_t *pie   = &g_domains[5];
     int linux_ok = (hello->state == DOM_EXITED && hello->exit_code == 0 &&
                     posix->state == DOM_EXITED && posix->exit_code == 0 &&
-                    g_linux_stdout_bytes == 29u &&
-                    str_eq(g_linux_stdout_buf, "Hello, world!\nPOSIX_PROBE_OK\n") &&
+                    pie->state == DOM_EXITED && pie->exit_code == 0 &&
+                    g_linux_stdout_bytes == 49u &&
+                    str_contains(g_linux_stdout_buf, "Hello, world!\n") &&
+                    str_contains(g_linux_stdout_buf, "POSIX_PROBE_OK\n") &&
+                    str_contains(g_linux_stdout_buf, "PIE_THREAD_FUTEX_OK\n") &&
                     g_linux_mmap_pages == 3u && g_linux_munmap_pages == 3u &&
-                    g_linux_wx_denied == 1u && g_linux_pipes_created == 1u);
+                    g_linux_wx_denied == 1u && g_linux_pipes_created == 1u &&
+                    g_linux_pie_relocs >= 2u && g_linux_clones == 1u &&
+                    g_linux_futex_wakes == 1u);
 #else
     int linux_ok = 1;
 #endif
 
     int gpu_ok = (!virtio_gpu_is_ready()) || (g_gpu_flushes == 2u && g_input_events_rx >= 1u);
+    int smp_ok = (g_smp_cpus_online == 1u) ||
+                 (g_smp_cpus_online == 2u && g_smp_ipi_rx >= 1u && g_smp_lock_counter == 128u);
 
     int ok = (alpha->state == DOM_EXITED && alpha->exit_code == 0) &&
              (rogue->state == DOM_FAULTED &&
               ((rogue->fault_esr >> 26) & 0x3fu) == 0x24u &&
               rogue->fault_far == AK_USER_SECRET_VA) &&
-             linux_ok && gpu_ok &&
+             linux_ok && gpu_ok && smp_ok &&
              (g_faults_contained == 1u) &&
              (g_wx_rejected == 1u) &&
              (g_upcalls_total == 1u) &&
@@ -192,10 +204,17 @@ static _Noreturn void finish_and_shutdown(void)
     uart_puts(" blk_w="); uart_put_u64(g_blk_writes);
     uart_puts(" gpu_flushes="); uart_put_u64(g_gpu_flushes);
     uart_puts(" input_rx="); uart_put_u64(g_input_events_rx);
+    uart_puts(" smp_cpus="); uart_put_u64(g_smp_cpus_online);
+    uart_puts(" smp_ipi="); uart_put_u64(g_smp_ipi_rx);
+    uart_puts(" smp_lock="); uart_put_u64(g_smp_lock_counter);
     uart_puts(" leaked_pages="); uart_put_u64(leaked);
 #if CONFIG_LINUX_PERSONALITY
     uart_puts(" linux_pers=1 hello_rc="); uart_put_u64((uint64_t)hello->exit_code);
     uart_puts(" posix_rc="); uart_put_u64((uint64_t)posix->exit_code);
+    uart_puts(" pie_rc="); uart_put_u64((uint64_t)pie->exit_code);
+    uart_puts(" relocs="); uart_put_u64(g_linux_pie_relocs);
+    uart_puts(" clones="); uart_put_u64(g_linux_clones);
+    uart_puts(" futex_w="); uart_put_u64(g_linux_futex_wakes);
     uart_puts(" linux_bytes="); uart_put_u64(g_linux_stdout_bytes);
     uart_puts(" mmap="); uart_put_u64(g_linux_mmap_pages);
     uart_puts(" munmap="); uart_put_u64(g_linux_munmap_pages);
@@ -226,7 +245,7 @@ static ak_trap_frame_t *schedule_next_or_wait(void)
             if (next != g_current_domain) {
                 g_ctx_switches += 1u;
                 g_current_domain = next;
-                mmu_switch_domain(&next->pt, next->asid);
+                mmu_switch_domain(&next->aspace->pt, next->asid);
             }
             /* Deliver pending Completion Ring CQE via EL0 Green-Thread Upcall if registered! */
             domain_try_deliver_upcall(next);
@@ -278,11 +297,13 @@ ak_trap_frame_t *ak_on_irq(ak_trap_frame_t *frame)
     if (intid == AK_CNTV_IRQ) {
         arch_timer_disarm();
         g_timer_irqs += 1u;
+    } else if (intid == AK_SGI_IPI_IRQ) {
+        __atomic_fetch_add(&g_smp_ipi_rx, 1u, __ATOMIC_SEQ_CST);
     }
     if (intid < 1020u) {
         gicv3_eoi_irq(intid);
     }
-    if ((frame->spsr_el1 & 0xfu) == 0u && g_current_domain != NULL) {
+    if ((frame->spsr_el1 & 0xfu) == 0u && arch_cpu_id() == 0u && g_current_domain != NULL) {
         g_current_domain->frame = frame;
         domain_wake_sleepers(arch_time_ns());
     }
@@ -309,6 +330,10 @@ void ak_mmu_main(void)
     palloc_init((uint64_t)(uintptr_t)__kernel_end, 0x48000000ULL);
     mmu_enable_kernel_base();
     gicv3_init();
+    ak_status_t smp_rc = smp_bringup_and_verify();
+    if (smp_rc != AK_OK && smp_rc != AK_EAGAIN) {
+        kernel_panic("SMP_BRINGUP_FAIL", (uint64_t)(int64_t)smp_rc, g_smp_cpus_online);
+    }
     domain_init_all();
 
     /* 2. Exercise shared kernel/core Stackless Coroutine Executor inside EL1 */
@@ -373,6 +398,13 @@ void ak_mmu_main(void)
     if (!posix) {
         kernel_panic("SPAWN_POSIX_FAIL", sb->posix_bytes, 0);
     }
+    if (sb->pie_bytes == 0u || read_elf_from_disk(sb->pie_sector, sb->pie_bytes) != AK_OK) {
+        kernel_panic("READ_PIE_ELF", sb->pie_sector, sb->pie_bytes);
+    }
+    ak_domain_t *pie = linux_personality_spawn_elf(5u, "pie-probe", g_elf_buf, sb->pie_bytes);
+    if (!pie) {
+        kernel_panic("SPAWN_PIE_FAIL", sb->pie_bytes, 0);
+    }
 #endif
 
     /* 7. Provision capability spaces (alpha gets ring, RO ring, disk, GPU display, and Input caps) */
@@ -387,7 +419,7 @@ void ak_mmu_main(void)
     /* 8. Switch to Domain 1 and enter EL0! */
     g_current_domain = alpha;
     g_ctx_switches = 1u;
-    mmu_switch_domain(&alpha->pt, alpha->asid);
-    uart_puts("[MMU-BOOT] Phase 2 active (palloc + ELF64 W^X + VirtIO-Blk + Upcall + GICv3 WFI) -> EL0!\n");
+    mmu_switch_domain(&alpha->aspace->pt, alpha->asid);
+    uart_puts("[MMU-BOOT] Phase 2 active (SMP + palloc + ELF64 W^X/PIE + VirtIO-Blk/GPU/Input + Upcall + GICv3 WFI) -> EL0!\n");
     ak_enter_frame(alpha->frame);
 }

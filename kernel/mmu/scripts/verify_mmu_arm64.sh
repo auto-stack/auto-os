@@ -19,6 +19,7 @@ mkdir -p "$out/user" "$out/logs"
 
 CC=${AARCH64_CC:-aarch64-linux-gnu-gcc}
 OBJDUMP=${AARCH64_OBJDUMP:-aarch64-linux-gnu-objdump}
+READELF=${AARCH64_READELF:-aarch64-linux-gnu-readelf}
 NM=${AARCH64_NM:-aarch64-linux-gnu-nm}
 SIZE=${AARCH64_SIZE:-aarch64-linux-gnu-size}
 
@@ -41,18 +42,19 @@ echo "FROZEN_HELLO_AC_ELF_OK sha256=$HELLO_GOT_SHA size=$(wc -c < "$HELLO_ELF")B
 
 base_cflags=(
     -std=c11 -O2 -g -ffreestanding -nostdlib -fno-pie -fno-stack-protector -fno-builtin
-    -mgeneral-regs-only -Wall -Wextra -Werror
+    -mgeneral-regs-only -mno-outline-atomics -Wall -Wextra -Werror
     -I"$kroot/core/include"
     -I"$mmu/arch/aarch64"
     -I"$mmu/src"
     -I"$mmu/personality/linux"
 )
 
-# 1. Build 3 standalone W^X EL0 user ELF64 binaries (`alpha.elf`, `rogue.elf`, `posix_probe.elf`)
+# 1. Build 4 standalone W^X EL0 user ELF64 binaries (`alpha.elf`, `rogue.elf`, `posix_probe.elf`, and ET_DYN `pie_thread_probe.elf`)
 "$CC" -c "$mmu/user/gt_switch.S" -o "$out/user/gt_switch.o"
 "$CC" "${base_cflags[@]}" -c "$mmu/user/alpha_elf.c" -o "$out/user/alpha_elf.o"
 "$CC" "${base_cflags[@]}" -c "$mmu/user/rogue_elf.c" -o "$out/user/rogue_elf.o"
 "$CC" "${base_cflags[@]}" -c "$mmu/user/posix_probe.c" -o "$out/user/posix_probe.o"
+"$CC" "${base_cflags[@]}" -fPIE -c "$mmu/user/pie_thread_probe.c" -o "$out/user/pie_thread_probe.o"
 
 "$CC" -nostdlib -static -no-pie -s -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-T,"$mmu/user/user.ld" \
     "$out/user/alpha_elf.o" "$out/user/gt_switch.o" -o "$out/user/alpha.elf"
@@ -60,9 +62,19 @@ base_cflags=(
     "$out/user/rogue_elf.o" -o "$out/user/rogue.elf"
 "$CC" -nostdlib -static -no-pie -s -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-T,"$mmu/user/user.ld" \
     "$out/user/posix_probe.o" -o "$out/user/posix_probe.elf"
+"$CC" -nostdlib -pie -s -Wl,--build-id=none -Wl,-z,max-page-size=4096 -Wl,-T,"$mmu/user/user_pie.ld" \
+    "$out/user/pie_thread_probe.o" -o "$out/user/pie_thread_probe.elf"
 
-# 2. Pack raw 64 KiB VirtIO-MMIO disk image (`ak_disk.base.img`) with alpha, rogue, frozen hello-ac.elf, and posix_probe.elf
-/usr/bin/python3 - "$out/user/alpha.elf" "$out/user/rogue.elf" "$HELLO_ELF" "$out/user/posix_probe.elf" "$out/ak_disk.base.img" <<'PY'
+# Audit that pie_thread_probe.elf is genuinely ET_DYN with real R_AARCH64_RELATIVE relocations!
+"$READELF" -Wh "$out/user/pie_thread_probe.elf" >"$out/user/pie_readelf_h.txt"
+"$READELF" -Wr "$out/user/pie_thread_probe.elf" >"$out/user/pie_readelf_r.txt"
+grep -qE 'Type:[[:space:]]+DYN' "$out/user/pie_readelf_h.txt"
+grep -q 'R_AARCH64_RELATIVE' "$out/user/pie_readelf_r.txt"
+pie_reloc_cnt=$(grep -c 'R_AARCH64_RELATIVE' "$out/user/pie_readelf_r.txt")
+echo "PIE_ELF_AUDIT_OK type=ET_DYN R_AARCH64_RELATIVE=${pie_reloc_cnt} size=$(wc -c < "$out/user/pie_thread_probe.elf")B"
+
+# 2. Pack raw 64 KiB VirtIO-MMIO disk image (`ak_disk.base.img`) with alpha, rogue, frozen hello-ac.elf, posix_probe.elf, and pie_thread_probe.elf
+/usr/bin/python3 - "$out/user/alpha.elf" "$out/user/rogue.elf" "$HELLO_ELF" "$out/user/posix_probe.elf" "$out/user/pie_thread_probe.elf" "$out/ak_disk.base.img" <<'PY'
 import struct, sys
 from pathlib import Path
 
@@ -70,7 +82,8 @@ alpha = Path(sys.argv[1]).read_bytes()
 rogue = Path(sys.argv[2]).read_bytes()
 hello = Path(sys.argv[3]).read_bytes()
 posix = Path(sys.argv[4]).read_bytes()
-out_img = Path(sys.argv[5])
+pie   = Path(sys.argv[5]).read_bytes()
+out_img = Path(sys.argv[6])
 
 SECTOR = 512
 TOTAL_SECTORS = 128
@@ -84,18 +97,22 @@ hello_sec = rogue_sec + rogue_n
 hello_n = (len(hello) + SECTOR - 1) // SECTOR
 posix_sec = hello_sec + hello_n
 posix_n = (len(posix) + SECTOR - 1) // SECTOR
-assert posix_sec + posix_n < WITNESS_SECTOR, f"ELFs too large: {posix_sec + posix_n}"
+pie_sec = posix_sec + posix_n
+pie_n = (len(pie) + SECTOR - 1) // SECTOR
+assert pie_sec + pie_n < WITNESS_SECTOR, f"ELFs too large: {pie_sec + pie_n}"
 
 img = bytearray(TOTAL_SECTORS * SECTOR)
-sb = struct.pack("<10I", 0x4B444B41, alpha_sec, len(alpha), rogue_sec, len(rogue),
-                 WITNESS_SECTOR, hello_sec, len(hello), posix_sec, len(posix))
+sb = struct.pack("<12I", 0x4B444B41, alpha_sec, len(alpha), rogue_sec, len(rogue),
+                 WITNESS_SECTOR, hello_sec, len(hello), posix_sec, len(posix),
+                 pie_sec, len(pie))
 img[0:len(sb)] = sb
 img[alpha_sec * SECTOR : alpha_sec * SECTOR + len(alpha)] = alpha
 img[rogue_sec * SECTOR : rogue_sec * SECTOR + len(rogue)] = rogue
 img[hello_sec * SECTOR : hello_sec * SECTOR + len(hello)] = hello
 img[posix_sec * SECTOR : posix_sec * SECTOR + len(posix)] = posix
+img[pie_sec   * SECTOR : pie_sec   * SECTOR + len(pie)]   = pie
 out_img.write_bytes(img)
-print(f"DISK_PACK_OK alpha={len(alpha)}B@sec{alpha_sec} rogue={len(rogue)}B@sec{rogue_sec} hello={len(hello)}B@sec{hello_sec} posix={len(posix)}B@sec{posix_sec} witness=sec{WITNESS_SECTOR}")
+print(f"DISK_PACK_OK alpha={len(alpha)}B@sec{alpha_sec} rogue={len(rogue)}B@sec{rogue_sec} hello={len(hello)}B@sec{hello_sec} posix={len(posix)}B@sec{posix_sec} pie={len(pie)}B@sec{pie_sec} witness=sec{WITNESS_SECTOR}")
 PY
 
 build_kernel() {
@@ -111,6 +128,7 @@ build_kernel() {
         "$mmu/arch/aarch64/uart.c"
         "$mmu/arch/aarch64/gicv3.c"
         "$mmu/arch/aarch64/mmu.c"
+        "$mmu/arch/aarch64/smp.c"
         "$mmu/arch/aarch64/virtio_blk.c"
         "$mmu/arch/aarch64/virtio_gpu.c"
         "$mmu/arch/aarch64/virtio_input.c"
@@ -184,7 +202,7 @@ env["QEMU_MODULE_DIR"] = f"{qlib}/qemu"
 
 cmd = [
     qemu, "-L", qshare, "-no-user-config", "-nodefaults",
-    "-machine", "virt,gic-version=3,its=off", "-m", "128M",
+    "-machine", "virt,gic-version=3,its=off", "-smp", "2", "-m", "128M",
     "-display", "none", "-monitor", "none", "-nic", "none", "-no-reboot",
     "-qmp", f"unix:{qmp_p},server=on,wait=off",
     "-serial", f"file:{log_p}",
@@ -313,12 +331,13 @@ PY
 
     grep -q "AUTOKERNEL_MMU_ARM64_PASS alpha_rc=0 rogue_ec=0x0000000000000024 rogue_far=0x0000000020000000 faults_contained=1 wx_rejected=1 upcalls=1 gt_sw=4 " "$log"
     grep -q "blk_w=1 gpu_flushes=2 input_rx=" "$log"
-    grep -q "leaked_pages=0 " "$log"
+    grep -q "smp_cpus=2 smp_ipi=1 smp_lock=128 leaked_pages=0 " "$log"
     grep -q "el1_coro=2" "$log"
     if [[ "$linux_pers" == "1" ]]; then
         grep -q "Hello, world!" "$log"
         grep -q "POSIX_PROBE_OK" "$log"
-        grep -q "linux_pers=1 hello_rc=0 posix_rc=0 linux_bytes=29 mmap=3 munmap=3 lwx=1 pipes=1 " "$log"
+        grep -q "PIE_THREAD_FUTEX_OK" "$log"
+        grep -qE "linux_pers=1 hello_rc=0 posix_rc=0 pie_rc=0 relocs=[2-9][0-9]* clones=1 futex_w=1 linux_bytes=49 mmap=3 munmap=3 lwx=1 pipes=1 " "$log"
     else
         grep -q "linux_pers=0 " "$log"
     fi

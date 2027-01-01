@@ -1,11 +1,10 @@
-/* AutoKernel MMU: Pluggable Linux / POSIX Personality (AK-04 + AK-05 Phase 1).
+/* AutoKernel MMU: Pluggable Linux / POSIX Personality (AK-04 + AK-05 + AK-06).
  *
  * When CONFIG_LINUX_PERSONALITY=1:
- *  - Linux AArch64 initial EL0 stack (argc, argv, envp, auxv w/ AT_PAGESZ=4096)
- *  - Dynamic virtual memory: `brk` heap + `mmap`/`munmap` (strict W^X enforced!)
- *  - Per-domain FD table: stdout/stderr + `pipe2` + `dup`/`dup3` + `read`/`write`/`close`
- *  - Modular read-only VFS (`openat` + `fstat` + `read` on `/etc/autokernel-release`)
- *  - `clock_gettime`, `getpid`, `set_tid_address`, `exit`, `exit_group`
+ *  - ET_EXEC + ET_DYN (PIE R_AARCH64_RELATIVE) ELF64 loading + Linux AArch64 auxv stack
+ *  - Dynamic virtual memory: `brk` + `mmap`/`munmap` (strict W^X enforced!)
+ *  - Per-process FD table: stdout/stderr + `pipe2` + `dup`/`dup3` + `openat`/`fstat`/`read`/`write`/`close`
+ *  - Multi-threading: `clone(CLONE_VM|CLONE_THREAD|CLONE_SETTLS)` + per-thread `TPIDR_EL0` + `futex(WAIT/WAKE)` + `gettid`
  * When CONFIG_LINUX_PERSONALITY=0:
  *  - Entire module omitted at compile/link time (zero code/symbol footprint!). */
 #ifndef AUTOKERNEL_MMU_LINUX_PERSONALITY_H
@@ -27,6 +26,9 @@ extern volatile uint64_t g_linux_mmap_pages;
 extern volatile uint64_t g_linux_munmap_pages;
 extern volatile uint64_t g_linux_wx_denied;
 extern volatile uint64_t g_linux_pipes_created;
+extern volatile uint64_t g_linux_pie_relocs;
+extern volatile uint64_t g_linux_clones;
+extern volatile uint64_t g_linux_futex_wakes;
 extern char g_linux_stdout_buf[256];
 
 ak_domain_t *linux_personality_spawn_elf(uint32_t id,

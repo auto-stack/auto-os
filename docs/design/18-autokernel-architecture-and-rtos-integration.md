@@ -86,7 +86,7 @@ kernel/
 
 ---
 
-## 4. 分期演进路线（AK-01 → AK-05）
+## 4. 分期演进路线（AK-01 → AK-06）
 
 1. **AK-01（已完成，本分支实证）**：建立 `kernel/{core, rtos, mmu}` 统一代码家族；落地 freestanding C11 `kernel/core/` 原语、Rust `#![no_std]` `autokernel-core-abi` 逐字节镜像、现有 ESP32 RTOS 完整迁入与 `rtos_core_adapter` 融合测试；保留 Host/S3/P4/C6/C3 符号闭合、10k 压测与 RV32 QEMU 实跑 100% 通过。
 2. **AK-02（仿真与内核侧已闭环，待 Tab5 实物收口）**：
@@ -104,3 +104,7 @@ kernel/
 5. **AK-05（Phase 1–2 全部实证闭环：POSIX 扩展 + VirtIO-GPU/Input 图形交互闭环）**：
    - **Phase 1（Linux/POSIX Personality 扩展）**：在 `kernel/mmu/personality/linux/` 补齐动态 `mmap`/`munmap`（严格 W^X 拒载 `lwx=1` 与即时页帧回收）、`brk` 动态堆、每域 16 槽 FD 表、`pipe2`/`dup`/`dup3`/`read`/`write`/`close` 与只读 VFS（`openat`/`fstat` `/etc/autokernel-release`）；独立纯 Linux ABI 二进制 `posix_probe.elf` 与冻结 `hello-ac.elf` 双过，`CONFIG_LINUX_PERSONALITY=0` 仍可零符号残留裁剪（`.text` 立省 `6,459 B`）。
    - **Phase 2（VirtIO-MMIO v2 GPU 2D 扫描输出 + VirtIO-MMIO v2 键盘输入）**：落地 `virtio_gpu.c`（`320×240 B8G8R8X8` 2D 资源创建/绑定/刷屏）与 `virtio_input.c`（键盘 `eventq`），通过能力门禁系统调用（`AK_SYS_FB_PRESENT`/`AK_SYS_INPUT_POLL`，未授权域 `rogue.elf` 拒显 `AK_EPERM`）在 **QEMU TCG（184 ms）与 Spark 硬件 KVM（188 ms）** 双端通过实时 QMP `screendump` 逐像素交互闭环：蓝卡 `(32,96,224)` → QMP 注入真键盘 `KEY_SPACE` → EL0 WFI 唤醒重绘绿卡 `(32,224,96)`，全程 `leaked_pages=0`、宿主机磁盘回读与 PSCI 关机全绿。
+6. **AK-06（已实证闭环：真多核 ARM64 SMP + `ET_DYN` PIE 重定位 + Linux 多线程 `clone`/`futex`/`TPIDR_EL0` TLS）**：
+   - **真多核 ARM64 SMP（`smp.c` + `gicv3.c` + `boot.S`）**：在 QEMU `-smp 2`（TCG `187~202 ms` 与 Spark 硬件 KVM `181~231 ms`，全量与裁剪 4 组全过）通过 PSCI `CPU_ON_64 (0xC4000003)` 实启副核 CPU 1，独立开启 39 位 MMU 与 GICv3 每核 Redistributor（`stride=0x20000`），实证 `WFI` 休眠 + `ICC_SGI1R_EL1` SGI 0 核间中断唤醒（`smp_cpus=2, smp_ipi=1`）及双核并发 `ak_spinlock_t` 自旋锁竞争（`64 + 64 == 128` 零丢失）；
+   - **真 `ET_DYN` PIE ELF64 装载（`elf64.c`）**：支持 `ET_DYN` 位置无关可执行文件（`AK_ELF_PIE_BIAS=0x0060_0000`）、解析 `PT_DYNAMIC`/`DT_RELA` 并原地应用 `R_AARCH64_RELATIVE` 重定位（`readelf -Wh/-Wr` 双审计通过），同时解析 `PT_INTERP` 并严格维持 W^X；
+   - **多线程 Linux Personality（`domain.c` + `linux_personality.c` + `pie_thread_probe.elf`）**：地址空间升级为引用计数 `ak_aspace_t`，新增 `clone(CLONE_VM|CLONE_THREAD|CLONE_SETTLS)`、每线程独立硬件 `TPIDR_EL0` TLS、`futex(FUTEX_WAIT/FUTEX_WAKE)` 与 `gettid`；实证 `pie_thread_probe.elf` 跨线程 TLS 隔离（`0x1111AAAA` vs `0x2222BBBB`）、`futex` 阻塞唤醒、子线程 `SYS_exit` 保持共享页表存活（`freed_pages=0`）、主线程 `SYS_exit_group` 归零释放（`leaked_pages=0`），关闭 `CONFIG_LINUX_PERSONALITY=0` 仍保持 `linux_personality_symbols=0`（立省 `8,084 B .text`）。

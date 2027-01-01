@@ -30,8 +30,13 @@ SECTIONS {
 
     . = ALIGN(4096);
     __boot_stack_bottom = .;
-    . += 65536; /* 64 KiB EL1 boot/exception stack */
+    . += 65536; /* 64 KiB CPU 0 EL1 boot/exception stack */
     __boot_stack_top = .;
+
+    . = ALIGN(4096);
+    __cpu1_stack_bottom = .;
+    . += 16384; /* 16 KiB CPU 1 secondary EL1 stack */
+    __cpu1_stack_top = .;
 
     . = ALIGN(4096);
     __kernel_end = .;

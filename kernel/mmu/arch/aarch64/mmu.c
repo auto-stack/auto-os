@@ -45,14 +45,8 @@ void mmu_flush_icache_all(void)
     __asm__ volatile("dsb ish; ic iallu; dsb ish; isb" ::: "memory");
 }
 
-void mmu_enable_kernel_base(void)
+void mmu_enable_kernel_base_secondary(void)
 {
-    for (size_t i = 0; i < 512; ++i) {
-        g_kernel_l1[i] = 0ULL;
-        g_kernel_l2_low[i] = 0ULL;
-    }
-    populate_kernel_mappings(g_kernel_l1, g_kernel_l2_low);
-
     uint64_t mair = (0x00ULL << 0) | (0xffULL << 8);
     __asm__ volatile("msr mair_el1, %0" :: "r"(mair));
 
@@ -69,7 +63,7 @@ void mmu_enable_kernel_base(void)
 
     uint64_t ttbr0 = (uint64_t)(uintptr_t)g_kernel_l1;
     __asm__ volatile("msr ttbr0_el1, %0" :: "r"(ttbr0));
-    __asm__ volatile("dsb ish; tlbi vmalle1is; dsb ish; isb" ::: "memory");
+    __asm__ volatile("dsb ish; tlbi vmalle1; dsb ish; isb" ::: "memory");
 
     uint64_t sctlr;
     __asm__ volatile("mrs %0, sctlr_el1" : "=r"(sctlr));
@@ -77,6 +71,16 @@ void mmu_enable_kernel_base(void)
     sctlr &= ~(1ULL << 1);
     __asm__ volatile("msr sctlr_el1, %0; isb" :: "r"(sctlr) : "memory");
     mmu_flush_icache_all();
+}
+
+void mmu_enable_kernel_base(void)
+{
+    for (size_t i = 0; i < 512; ++i) {
+        g_kernel_l1[i] = 0ULL;
+        g_kernel_l2_low[i] = 0ULL;
+    }
+    populate_kernel_mappings(g_kernel_l1, g_kernel_l2_low);
+    mmu_enable_kernel_base_secondary();
 }
 
 ak_status_t mmu_create_domain_table(ak_pagetable_t *pt)
@@ -164,6 +168,26 @@ ak_status_t mmu_unmap_user_page(ak_pagetable_t *pt, uint64_t va)
     __asm__ volatile("dsb ish; tlbi vmalle1is; dsb ish; isb" ::: "memory");
     palloc_free_page(pa);
     return AK_OK;
+}
+
+uint64_t mmu_va_to_pa_kernel(const ak_pagetable_t *pt, uint64_t va)
+{
+    if (!pt || !pt->l1_pa) {
+        return 0ULL;
+    }
+    uint64_t l1_idx = (va >> 30) & 0x1ffULL;
+    uint64_t l2_idx = (va >> 21) & 0x1ffULL;
+    uint64_t l3_idx = (va >> 12) & 0x1ffULL;
+    if (l1_idx != 0ULL || (l2_idx >= 64ULL && l2_idx < 96ULL)) {
+        return 0ULL;
+    }
+    const uint64_t *l1 = (const uint64_t *)(uintptr_t)pt->l1_pa;
+    if ((l1[0] & 0x3ULL) != (DESC_VALID | DESC_TABLE)) return 0ULL;
+    const uint64_t *l2 = (const uint64_t *)(uintptr_t)(l1[0] & DESC_ADDR_MASK);
+    if ((l2[l2_idx] & 0x3ULL) != (DESC_VALID | DESC_TABLE)) return 0ULL;
+    const uint64_t *l3 = (const uint64_t *)(uintptr_t)(l2[l2_idx] & DESC_ADDR_MASK);
+    if ((l3[l3_idx] & 0x3ULL) != (DESC_VALID | DESC_PAGE)) return 0ULL;
+    return (l3[l3_idx] & DESC_ADDR_MASK) | (va & 0xfffULL);
 }
 
 void mmu_destroy_domain_table(ak_pagetable_t *pt)

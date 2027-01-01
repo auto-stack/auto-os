@@ -71,6 +71,43 @@ void gicv3_init(void)
     __asm__ volatile("msr s3_0_c12_c12_7, %0; isb" :: "r"(grp1)); /* ICC_IGRPEN1_EL1 */
 }
 
+void gicv3_init_secondary(uint32_t cpu_id)
+{
+    uint64_t stride = (uint64_t)cpu_id * 0x20000ULL;
+    volatile uint32_t *waker = (volatile uint32_t *)(uintptr_t)(GICR_RD_BASE + stride + 0x0014u);
+    volatile uint32_t *igroupr0 = (volatile uint32_t *)(uintptr_t)(GICR_SGI_BASE + stride + 0x0080u);
+    volatile uint32_t *isenabler0 = (volatile uint32_t *)(uintptr_t)(GICR_SGI_BASE + stride + 0x0100u);
+    volatile uint8_t  *iprio = (volatile uint8_t *)(uintptr_t)(GICR_SGI_BASE + stride + 0x0400u);
+
+    *waker &= ~(1u << 1);
+    while ((*waker & (1u << 2)) != 0u) {}
+
+    /* Enable SGI 0 (IPI) as Group 1 NS on this secondary core */
+    *igroupr0 |= (1u << AK_SGI_IPI_IRQ);
+    iprio[AK_SGI_IPI_IRQ] = 0x80u;
+    *isenabler0 = (1u << AK_SGI_IPI_IRQ);
+    __asm__ volatile("dsb sy; isb" ::: "memory");
+
+    uint64_t sre;
+    __asm__ volatile("mrs %0, s3_0_c12_c12_5" : "=r"(sre));
+    sre |= 1ULL;
+    __asm__ volatile("msr s3_0_c12_c12_5, %0; isb" :: "r"(sre));
+
+    uint64_t pmr = 0xffULL;
+    uint64_t bpr = 0ULL;
+    uint64_t grp1 = 1ULL;
+    __asm__ volatile("msr s3_0_c4_c6_0, %0" :: "r"(pmr));
+    __asm__ volatile("msr s3_0_c12_c12_3, %0" :: "r"(bpr));
+    __asm__ volatile("msr s3_0_c12_c12_7, %0; isb" :: "r"(grp1));
+}
+
+void gicv3_send_sgi(uint32_t target_cpu, uint32_t sgi_id)
+{
+    /* ICC_SGI1R_EL1: INTID[27:24], TargetList[15:0] (Aff0 bitmask), IRM=0 */
+    uint64_t val = (((uint64_t)(sgi_id & 0xfu)) << 24) | (1ULL << (target_cpu & 0xfu));
+    __asm__ volatile("dsb ishst; msr s3_0_c12_c11_5, %0; isb" :: "r"(val) : "memory");
+}
+
 ak_ns_t arch_time_ns(void)
 {
     uint64_t delta = read_cntvct() - g_boot_cnt;
@@ -116,6 +153,6 @@ void gicv3_eoi_irq(uint32_t intid)
 void arch_wfi_until_irq(void)
 {
     g_wfi_entries += 1u;
-    /* Unmask IRQ, sleep in real hardware WFI, then re-mask IRQ on return */
-    __asm__ volatile("msr daifclr, #2; isb; wfi; msr daifset, #2; isb" ::: "memory");
+    /* Sleep in real hardware WFI with IRQ masked (wakes on pending GIC IRQ), then deliver IRQ */
+    __asm__ volatile("dsb sy; wfi; msr daifclr, #2; isb; msr daifset, #2; isb" ::: "memory");
 }

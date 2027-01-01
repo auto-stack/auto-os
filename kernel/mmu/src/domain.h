@@ -1,4 +1,4 @@
-/* AutoKernel MMU: Protection Domain, ELF64 Loading, Upcall Activation, and Reclamation. */
+/* AutoKernel MMU: Protection Domain, Refcounted Shared Address Space (CLONE_VM), Upcall & Futex. */
 #ifndef AUTOKERNEL_MMU_DOMAIN_H
 #define AUTOKERNEL_MMU_DOMAIN_H
 
@@ -10,7 +10,8 @@
 #include "autokernel/ak_hook.h"
 #include "mmu.h"
 
-#define AK_MMU_MAX_DOMAINS   6u
+#define AK_MMU_MAX_DOMAINS   8u
+#define AK_MMU_MAX_ASPACES   8u
 #define AK_MMU_CSPACE_SLOTS  8u
 #define AK_MMU_RING_CAP      16u
 #define AK_MMU_KSTACK_SIZE   4096u
@@ -28,11 +29,12 @@ typedef struct {
 _Static_assert(sizeof(ak_trap_frame_t) == 288, "ak_trap_frame_t must match boot.S");
 
 typedef enum {
-    DOM_UNUSED   = 0,
-    DOM_READY    = 1,
-    DOM_SLEEPING = 2,
-    DOM_EXITED   = 3,
-    DOM_FAULTED  = 4
+    DOM_UNUSED     = 0,
+    DOM_READY      = 1,
+    DOM_SLEEPING   = 2,
+    DOM_FUTEX_WAIT = 3,
+    DOM_EXITED     = 4,
+    DOM_FAULTED    = 5
 } ak_dom_state_t;
 
 enum {
@@ -40,8 +42,17 @@ enum {
     AK_PERS_LINUX  = 1
 };
 
+/* Refcounted address space shared by CLONE_VM threads (freed only when refcount -> 0). */
+typedef struct {
+    ak_pagetable_t pt;
+    uint32_t       refcount;
+    uint16_t       asid;
+    uint8_t        used;
+} ak_aspace_t;
+
 typedef struct {
     uint32_t       id;
+    uint32_t       tgid;        /* Thread group ID (owner process id for CLONE_THREAD) */
     uint16_t       asid;
     uint16_t       ring_gen;
     ak_dom_state_t state;
@@ -50,10 +61,11 @@ typedef struct {
     uint64_t       fault_esr;
     uint64_t       fault_far;
     ak_ns_t        wake_deadline_ns;
+    uint64_t       futex_uaddr; /* VA blocked on FUTEX_WAIT */
     const char    *name;
 
-    /* Dynamically allocated per-domain page tables (freed on exit/fault!) */
-    ak_pagetable_t pt;
+    /* Refcounted shared address space */
+    ak_aspace_t   *aspace;
     uint32_t       elf_segments;
     uint32_t       elf_pages;
     uint8_t        reclaimed;
@@ -86,6 +98,11 @@ extern volatile uint64_t g_upcalls_total;
 extern volatile uint64_t g_green_switches_reported;
 
 void         domain_init_all(void);
+ak_aspace_t *aspace_alloc(uint16_t asid);
+void         aspace_retain(ak_aspace_t *as);
+void         aspace_release(ak_aspace_t *as);
+uint32_t     domain_alloc_free_id(void);
+
 ak_domain_t *domain_spawn_elf(uint32_t id,
                               const char *name,
                               const uint8_t *elf_bytes,
