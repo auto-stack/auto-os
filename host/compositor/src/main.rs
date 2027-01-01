@@ -1,10 +1,16 @@
 //! AutoOS native Wayland + Linux DRM/KMS Atomic compositor (`auto-compositor`).
-//! Track 2 Phase 1 (PLAN-164): Zero COSMIC / zero Weston / zero /dev/fb0 dependency.
+//! Track 2 Phase 1 + Phase 2 (PLAN-164 / PLAN-165):
+//!   - Zero COSMIC / zero Weston / zero /dev/fb0 / zero libwayland-server.so / zero libdrm.so
+//!   - XKB v1 keyboard + wl_data_device_manager cross-client clipboard
+//!   - Multi-plane (PRIMARY/CURSOR/OVERLAY) preflight + hardware/software cursor
+//!   - zwp_linux_dmabuf_v1 PRIME zero-copy direct scanout + strict translucent fullscreen check
+//!   - Atomic DPMS sleep (ACTIVE=0, zero sleep commits) & wake (ACTIVE=1)
 
 mod drm;
 mod input;
 mod planner;
 mod wayland;
+mod xkb;
 
 use std::env;
 use std::os::unix::io::{AsRawFd, RawFd};
@@ -14,9 +20,13 @@ use std::sync::{Arc, Mutex};
 use wayland_server::{Display, ListeningSocket};
 
 use crate::drm::DrmOutput;
-use crate::input::{EvdevInput, PointerEvent};
-use crate::planner::{DEFAULT_HEIGHT, DEFAULT_WIDTH, PlanDecision, ScanoutMode};
+use crate::input::{EvdevInput, InputAction};
+use crate::planner::{
+    CursorDecision, DEFAULT_HEIGHT, DEFAULT_WIDTH, DpmsState, MultiPlaneCaps, PlanDecision,
+    ScanoutMode,
+};
 use crate::wayland::{CompClientData, CompositorState};
+use crate::xkb::{KEY_F11, KEY_F12};
 
 pub fn write_log_line(line: &str) {
     let bytes = line.as_bytes();
@@ -114,11 +124,68 @@ fn get_peer_cred(fd: RawFd) -> (i32, u32) {
 }
 
 fn present_if_dirty(state: &mut CompositorState, drm: &mut DrmOutput, scratch: &mut Vec<u32>) {
+    if state.planner.dpms == DpmsState::Off {
+        // DPMS sleep: suppress all DRM commits (dpms_sleep_commits stays 0).
+        state.planner.dirty = false;
+        state.planner.cursor_dirty = false;
+        state.flush_frame_callbacks();
+        return;
+    }
+
+    // Hardware cursor fast-path when only pointer moved and hardware cursor plane exists
+    if !state.planner.dirty && state.planner.cursor_dirty {
+        state.planner.cursor_dirty = false;
+        match state.planner.plan_cursor() {
+            CursorDecision::Hardware { x, y } => {
+                if drm.try_commit_hw_cursor(x, y, true) {
+                    state.planner.metrics.hw_cursor_commits += 1;
+                    return;
+                }
+                state.planner.metrics.sw_cursor_fallbacks += 1;
+                state.planner.dirty = true;
+            }
+            CursorDecision::Software { .. } => {
+                state.planner.metrics.sw_cursor_fallbacks += 1;
+                state.planner.dirty = true;
+            }
+            CursorDecision::Hidden => {
+                let _ = drm.try_commit_hw_cursor(0, 0, false);
+                return;
+            }
+        }
+    }
+
     if !state.planner.dirty {
         return;
     }
+
     let decision = state.planner.plan_output();
     let (actual_mode, fb_id, atomic_test_ok) = match decision {
+        PlanDecision::SuppressedDpms => {
+            state.planner.dirty = false;
+            return;
+        }
+        PlanDecision::DmabufDirectScanout { fb_id, .. } => {
+            state.planner.metrics.atomic_tests += 1;
+            match drm.try_direct_scanout_fb(fb_id) {
+                Ok(true) => {
+                    state.planner.metrics.direct_commits += 1;
+                    state.planner.metrics.dmabuf_direct_commits += 1;
+                    state.planner.metrics.page_flips += 1;
+                    (ScanoutMode::DmabufDirect, fb_id, 1)
+                }
+                _ => {
+                    state.planner.metrics.atomic_fallbacks += 1;
+                    state.ensure_dmabuf_pixels_for_composite();
+                    let draw_sw = !matches!(state.planner.plan_cursor(), CursorDecision::Hardware { .. });
+                    state.planner.compose_into(scratch, draw_sw);
+                    let fb = drm.commit_composite(scratch).unwrap_or(0);
+                    state.planner.metrics.composite_commits += 1;
+                    state.planner.metrics.page_flips += 1;
+                    (ScanoutMode::Composite, fb, 0)
+                }
+            }
+        }
         PlanDecision::DirectScanout { win_id } => {
             state.planner.metrics.atomic_tests += 1;
             let pixels_opt = state
@@ -136,7 +203,7 @@ fn present_if_dirty(state: &mut CompositorState, drm: &mut DrmOutput, scratch: &
                     }
                     _ => {
                         state.planner.metrics.atomic_fallbacks += 1;
-                        state.planner.compose_into(scratch);
+                        state.planner.compose_into(scratch, true);
                         let fb = drm.commit_composite(scratch).unwrap_or(0);
                         state.planner.metrics.composite_commits += 1;
                         state.planner.metrics.page_flips += 1;
@@ -144,15 +211,37 @@ fn present_if_dirty(state: &mut CompositorState, drm: &mut DrmOutput, scratch: &
                     }
                 }
             } else {
-                state.planner.compose_into(scratch);
+                state.planner.compose_into(scratch, true);
                 let fb = drm.commit_composite(scratch).unwrap_or(0);
                 state.planner.metrics.composite_commits += 1;
                 state.planner.metrics.page_flips += 1;
                 (ScanoutMode::Composite, fb, 0)
             }
         }
-        PlanDecision::Composite => {
-            state.planner.compose_into(scratch);
+        PlanDecision::Composite { translucent_fs_rejected } => {
+            if translucent_fs_rejected {
+                state.planner.metrics.translucent_fs_rejects += 1;
+                let wid = state.planner.windows.first().map(|w| w.win_id).unwrap_or(0);
+                comp_log!("OS165_COMP scanout_reject win={wid} reason=translucent_fullscreen");
+            }
+            state.ensure_dmabuf_pixels_for_composite();
+            let draw_sw = match state.planner.plan_cursor() {
+                CursorDecision::Hardware { x, y } => {
+                    if drm.try_commit_hw_cursor(x, y, true) {
+                        state.planner.metrics.hw_cursor_commits += 1;
+                        false
+                    } else {
+                        state.planner.metrics.sw_cursor_fallbacks += 1;
+                        true
+                    }
+                }
+                CursorDecision::Software { .. } => {
+                    state.planner.metrics.sw_cursor_fallbacks += 1;
+                    true
+                }
+                CursorDecision::Hidden => false,
+            };
+            state.planner.compose_into(scratch, draw_sw);
             let fb = drm.commit_composite(scratch).unwrap_or(0);
             state.planner.metrics.composite_commits += 1;
             state.planner.metrics.page_flips += 1;
@@ -195,6 +284,7 @@ fn present_if_dirty(state: &mut CompositorState, drm: &mut DrmOutput, scratch: &
     }
 
     state.planner.dirty = false;
+    state.planner.cursor_dirty = false;
     state.flush_frame_callbacks();
 }
 
@@ -217,6 +307,13 @@ fn main() {
         "OS164_COMP drm_ready dev={} conn={} crtc={} plane={} mode={}x{} atomic=1",
         drm.dev_path, drm.conn_id, drm.crtc_id, drm.primary_plane_id, drm.width, drm.height
     );
+    comp_log!(
+        "OS165_COMP planes primary={} cursor={} overlay={} prime_cap={}",
+        drm.primary_plane_id,
+        drm.cursor_plane_id.unwrap_or(0),
+        drm.overlay_plane_ids.len(),
+        drm.prime_cap
+    );
 
     let sw = drm.width as i32;
     let sh = drm.height as i32;
@@ -230,7 +327,11 @@ fn main() {
 
     let mut display: Display<CompositorState> = Display::new().expect("wayland Display::new");
     let dh = display.handle();
-    let mut state = CompositorState::new(sw, sh, cfg.force_composite);
+    let mut state = CompositorState::new(sw, sh, cfg.force_composite, drm.raw_fd());
+    state.planner.plane_caps = MultiPlaneCaps {
+        has_cursor_plane: drm.cursor_plane_id.is_some(),
+        overlay_planes: drm.overlay_plane_ids.len(),
+    };
     state.register_globals(&dh);
 
     let listener = match ListeningSocket::bind(&cfg.socket_name) {
@@ -242,17 +343,18 @@ fn main() {
     };
 
     let mut scratch = vec![0u32; (sw as usize) * (sh as usize)];
-    // Initial modeset + background present
     present_if_dirty(&mut state, &mut drm, &mut scratch);
 
     comp_log!(
-        "OS164_COMP ready socket={} pid={} uid={} w={} h={} input={} force_composite={}",
+        "OS164_COMP ready socket={} pid={} uid={} w={} h={} input={} kbds={} kbd_devs={} force_composite={}",
         cfg.socket_name,
         unsafe { libc::getpid() },
         unsafe { libc::getuid() },
         sw,
         sh,
         input.path,
+        input.kbd_fds().len(),
+        input.kbd_paths.join(","),
         if cfg.force_composite { 1 } else { 0 }
     );
 
@@ -272,9 +374,12 @@ fn main() {
     add_fd(listener.as_raw_fd(), 1);
     add_fd(display.backend().poll_fd().as_raw_fd(), 2);
     add_fd(input.raw_fd(), 3);
+    for (idx, &kfd) in input.kbd_fds().iter().enumerate() {
+        add_fd(kfd, 100 + idx as u64);
+    }
 
-    let mut evs = [libc::epoll_event { events: 0, u64: 0 }; 16];
-    let mut ptr_events = Vec::with_capacity(32);
+    let mut evs = [libc::epoll_event { events: 0, u64: 0 }; 32];
+    let mut actions = Vec::with_capacity(64);
 
     while !STOP.load(Ordering::SeqCst) {
         let _ = display.flush_clients();
@@ -287,15 +392,15 @@ fn main() {
             break;
         }
         if n == 0 {
-            // Event-driven idle wake: verify zero spurious DRM commits when nothing is dirty!
             state.planner.metrics.idle_wakes += 1;
-            if state.planner.dirty {
+            if state.planner.dpms == DpmsState::On && state.planner.dirty {
                 state.planner.metrics.idle_commits += 1;
                 present_if_dirty(&mut state, &mut drm, &mut scratch);
             }
             continue;
         }
 
+        actions.clear();
         for ev in &evs[..n as usize] {
             match ev.u64 {
                 1 => {
@@ -315,23 +420,50 @@ fn main() {
                     let _ = display.dispatch_clients(&mut state);
                 }
                 3 => {
-                    ptr_events.clear();
-                    if input.read_events(&mut ptr_events).is_ok() {
-                        for pe in ptr_events.drain(..) {
-                            match pe {
-                                PointerEvent::Motion { x, y } => state.handle_pointer_motion(x, y),
-                                PointerEvent::ButtonLeft { down } => state.handle_pointer_button(down),
-                            }
-                        }
+                    let _ = input.read_pointer_events(&mut actions);
+                }
+                tag if tag >= 100 => {
+                    let idx = (tag - 100) as usize;
+                    if let Some(&kfd) = input.kbd_fds().get(idx) {
+                        let _ = input.read_keyboard_events(kfd, &mut actions);
                     }
                 }
                 _ => {}
             }
         }
 
-        state.process_disconnects();
+        for act in actions.drain(..) {
+            match act {
+                InputAction::Motion { x, y } => state.handle_pointer_motion(&dh, x, y),
+                InputAction::ButtonLeft { down } => state.handle_pointer_button(&dh, down),
+                InputAction::Key { code: KEY_F11, down: true } => {
+                    if state.planner.dpms == DpmsState::On {
+                        if drm.set_dpms(false).is_ok() {
+                            state.planner.dpms = DpmsState::Off;
+                            state.planner.last_mode = None;
+                            state.planner.metrics.dpms_sleeps += 1;
+                            comp_log!("OS165_COMP dpms state=off active=0");
+                        }
+                    }
+                }
+                InputAction::Key { code: KEY_F12, down: true } => {
+                    if state.planner.dpms == DpmsState::Off {
+                        if drm.set_dpms(true).is_ok() {
+                            state.planner.dpms = DpmsState::On;
+                            state.planner.dirty = true;
+                            state.planner.metrics.dpms_wakes += 1;
+                            comp_log!("OS165_COMP dpms state=on active=1");
+                        }
+                    }
+                }
+                InputAction::Key { code: KEY_F11 | KEY_F12, down: false } => {}
+                InputAction::Key { code, down } => state.handle_key(&dh, code, down),
+            }
+        }
+
+        state.process_disconnects(&dh);
         let _ = display.dispatch_clients(&mut state);
-        state.process_disconnects();
+        state.process_disconnects(&dh);
         present_if_dirty(&mut state, &mut drm, &mut scratch);
         state.flush_frame_callbacks();
         let _ = display.flush_clients();
@@ -349,5 +481,17 @@ fn main() {
         m.idle_wakes,
         m.idle_commits,
         m.client_disconnects
+    );
+    comp_log!(
+        "OS165_COMP summary dmabuf_imports={} dmabuf_direct_commits={} hw_cursor_commits={} sw_cursor_fallbacks={} dpms_sleeps={} dpms_wakes={} dpms_sleep_commits={} translucent_fs_rejects={} clipboard_transfers={}",
+        m.dmabuf_imports,
+        m.dmabuf_direct_commits,
+        m.hw_cursor_commits,
+        m.sw_cursor_fallbacks,
+        m.dpms_sleeps,
+        m.dpms_wakes,
+        m.dpms_sleep_commits,
+        m.translucent_fs_rejects,
+        m.clipboard_transfers
     );
 }

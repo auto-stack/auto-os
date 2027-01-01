@@ -1,5 +1,9 @@
 //! Direct Linux DRM/KMS Atomic Modesetting backend (zero libdrm.so C library dependency).
-//! Works identically on Linux 6.18 (Aunix ARM64 KVM virtio-gpu) and StarryOS ARM64 KVM (/dev/dri/card0).
+//! Phase 2 extensions:
+//!   - Full multi-plane enumeration (PRIMARY / CURSOR / OVERLAY) & hardware cursor plane preflight
+//!   - Real PRIME dma-buf zero-copy import (`DRM_IOCTL_PRIME_FD_TO_HANDLE` + `ADDFB2` + `ATOMIC_TEST_ONLY`)
+//!   - Real Atomic DPMS sleep (`ACTIVE=0`, `CRTC_ID=0`, `MODE_ID=0`) & wake (`ACTIVE=1`)
+//! Works identically on Linux 6.18 (Aunix ARM64 KVM) and StarryOS ARM64 KVM (0 patches).
 
 use std::ffi::CStr;
 use std::fs::{File, OpenOptions};
@@ -34,6 +38,7 @@ const fn iowr<T>(nr: u64) -> libc::Ioctl {
 }
 
 const DRM_CAP_DUMB_BUFFER: u64 = 1;
+const DRM_CAP_PRIME: u64 = 5;
 const DRM_CLIENT_CAP_UNIVERSAL_PLANES: u64 = 2;
 const DRM_CLIENT_CAP_ATOMIC: u64 = 3;
 
@@ -43,8 +48,12 @@ const DRM_MODE_OBJECT_PLANE: u32 = 0xeeee_eeee;
 
 const DRM_MODE_ATOMIC_TEST_ONLY: u32 = 0x0100;
 const DRM_MODE_ATOMIC_ALLOW_MODESET: u32 = 0x0400;
+const DRM_MODE_FB_MODIFIERS: u32 = 1 << 1;
 
-const DRM_FORMAT_XRGB8888: u32 = 0x3432_5258; // 'XR24'
+pub const DRM_FORMAT_XRGB8888: u32 = 0x3432_5258; // 'XR24'
+pub const DRM_FORMAT_ARGB8888: u32 = 0x3432_5241; // 'AR24'
+pub const DRM_FORMAT_MOD_LINEAR: u64 = 0;
+pub const DRM_FORMAT_MOD_INVALID: u64 = 0x00ff_ffff_ffff_ffff;
 
 #[repr(C)]
 #[derive(Default)]
@@ -58,6 +67,21 @@ struct DrmGetCap {
 struct DrmSetClientCap {
     capability: u64,
     value: u64,
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct DrmGemClose {
+    handle: u32,
+    pad: u32,
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct DrmPrimeHandle {
+    handle: u32,
+    flags: u32,
+    fd: i32,
 }
 
 #[repr(C)]
@@ -276,6 +300,39 @@ fn must_prop(fd: RawFd, obj_id: u32, obj_type: u32, want: &str) -> io::Result<u3
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("missing DRM prop {want} on obj {obj_id}")))
 }
 
+#[derive(Clone, Copy)]
+struct PlaneProps {
+    plane_id: u32,
+    fb: u32,
+    crtc: u32,
+    sx: u32,
+    sy: u32,
+    sw: u32,
+    sh: u32,
+    cx: u32,
+    cy: u32,
+    cw: u32,
+    ch: u32,
+}
+
+impl PlaneProps {
+    fn query(fd: RawFd, plane_id: u32) -> io::Result<Self> {
+        Ok(Self {
+            plane_id,
+            fb: must_prop(fd, plane_id, DRM_MODE_OBJECT_PLANE, "FB_ID")?,
+            crtc: must_prop(fd, plane_id, DRM_MODE_OBJECT_PLANE, "CRTC_ID")?,
+            sx: must_prop(fd, plane_id, DRM_MODE_OBJECT_PLANE, "SRC_X")?,
+            sy: must_prop(fd, plane_id, DRM_MODE_OBJECT_PLANE, "SRC_Y")?,
+            sw: must_prop(fd, plane_id, DRM_MODE_OBJECT_PLANE, "SRC_W")?,
+            sh: must_prop(fd, plane_id, DRM_MODE_OBJECT_PLANE, "SRC_H")?,
+            cx: must_prop(fd, plane_id, DRM_MODE_OBJECT_PLANE, "CRTC_X")?,
+            cy: must_prop(fd, plane_id, DRM_MODE_OBJECT_PLANE, "CRTC_Y")?,
+            cw: must_prop(fd, plane_id, DRM_MODE_OBJECT_PLANE, "CRTC_W")?,
+            ch: must_prop(fd, plane_id, DRM_MODE_OBJECT_PLANE, "CRTC_H")?,
+        })
+    }
+}
+
 pub struct DumbBuffer {
     fd: RawFd,
     pub width: u32,
@@ -288,7 +345,7 @@ pub struct DumbBuffer {
 }
 
 impl DumbBuffer {
-    fn create(fd: RawFd, width: u32, height: u32) -> io::Result<Self> {
+    fn create(fd: RawFd, width: u32, height: u32, format: u32) -> io::Result<Self> {
         let mut cd = DrmModeCreateDumb {
             width,
             height,
@@ -300,7 +357,7 @@ impl DumbBuffer {
         let mut fb = DrmModeFbCmd2 {
             width,
             height,
-            pixel_format: DRM_FORMAT_XRGB8888,
+            pixel_format: format,
             ..Default::default()
         };
         fb.handles[0] = cd.handle;
@@ -378,6 +435,107 @@ impl Drop for DumbBuffer {
     }
 }
 
+/// Zero-copy imported PRIME dma-buf DRM framebuffer (owned handle + fb_id).
+pub struct ImportedDmabufFb {
+    drm_fd: RawFd,
+    pub handle: u32,
+    pub fb_id: u32,
+}
+
+impl ImportedDmabufFb {
+    pub fn import(
+        drm_fd: RawFd,
+        dmabuf_fd: RawFd,
+        width: u32,
+        height: u32,
+        format: u32,
+        stride: u32,
+        offset: u32,
+        modifier: u64,
+    ) -> io::Result<Self> {
+        let mut ph = DrmPrimeHandle {
+            handle: 0,
+            flags: 0,
+            fd: dmabuf_fd,
+        };
+        drm_ioctl(drm_fd, iowr::<DrmPrimeHandle>(0x2E), &mut ph)?;
+
+        let mut fb = DrmModeFbCmd2 {
+            width,
+            height,
+            pixel_format: format,
+            flags: if modifier != DRM_FORMAT_MOD_LINEAR && modifier != DRM_FORMAT_MOD_INVALID {
+                DRM_MODE_FB_MODIFIERS
+            } else {
+                0
+            },
+            ..Default::default()
+        };
+        fb.handles[0] = ph.handle;
+        fb.pitches[0] = stride;
+        fb.offsets[0] = offset;
+        if fb.flags & DRM_MODE_FB_MODIFIERS != 0 {
+            fb.modifier[0] = modifier;
+        }
+        if let Err(e) = drm_ioctl(drm_fd, iowr::<DrmModeFbCmd2>(0xB8), &mut fb) {
+            let mut gc = DrmGemClose { handle: ph.handle, pad: 0 };
+            let _ = drm_ioctl(drm_fd, iow::<DrmGemClose>(0x09), &mut gc);
+            return Err(e);
+        }
+        Ok(Self {
+            drm_fd,
+            handle: ph.handle,
+            fb_id: fb.fb_id,
+        })
+    }
+
+    /// On-demand CPU fallback reader used ONLY when Composite Fallback or `--force-composite`
+    /// must blend a dma-buf surface. Never called on the zero-copy DmabufDirectScanout path!
+    pub fn read_pixels_fallback(&self, width: usize, height: usize, stride: usize, offset: usize) -> Option<Vec<u32>> {
+        if width == 0 || height == 0 || stride < width * 4 {
+            return None;
+        }
+        let mut md = DrmModeMapDumb {
+            handle: self.handle,
+            ..Default::default()
+        };
+        drm_ioctl(self.drm_fd, iowr::<DrmModeMapDumb>(0xB3), &mut md).ok()?;
+        let map_len = offset.checked_add(stride.checked_mul(height)?)?;
+        let map = unsafe {
+            libc::mmap(
+                ptr::null_mut(),
+                map_len,
+                libc::PROT_READ,
+                libc::MAP_SHARED,
+                self.drm_fd,
+                md.offset as libc::off_t,
+            )
+        };
+        if map == libc::MAP_FAILED {
+            return None;
+        }
+        let mut out = vec![0u32; width * height];
+        unsafe {
+            let base = map as *const u8;
+            for y in 0..height {
+                let row = base.add(offset + y * stride);
+                ptr::copy_nonoverlapping(row, out.as_mut_ptr().add(y * width) as *mut u8, width * 4);
+            }
+            libc::munmap(map, map_len);
+        }
+        Some(out)
+    }
+}
+
+impl Drop for ImportedDmabufFb {
+    fn drop(&mut self) {
+        let mut rm = self.fb_id;
+        let _ = drm_ioctl(self.drm_fd, iowr::<u32>(0xAF), &mut rm);
+        let mut gc = DrmGemClose { handle: self.handle, pad: 0 };
+        let _ = drm_ioctl(self.drm_fd, iow::<DrmGemClose>(0x09), &mut gc);
+    }
+}
+
 pub struct DrmOutput {
     _file: File,
     fd: RawFd,
@@ -385,26 +543,23 @@ pub struct DrmOutput {
     pub conn_id: u32,
     pub crtc_id: u32,
     pub primary_plane_id: u32,
+    pub cursor_plane_id: Option<u32>,
+    pub overlay_plane_ids: Vec<u32>,
+    pub prime_cap: u64,
     pub width: u32,
     pub height: u32,
     mode_blob_id: u32,
     p_conn_crtc: u32,
     p_crtc_active: u32,
     p_crtc_mode: u32,
-    p_pl_fb: u32,
-    p_pl_crtc: u32,
-    p_pl_sx: u32,
-    p_pl_sy: u32,
-    p_pl_sw: u32,
-    p_pl_sh: u32,
-    p_pl_cx: u32,
-    p_pl_cy: u32,
-    p_pl_cw: u32,
-    p_pl_ch: u32,
+    primary: PlaneProps,
+    cursor_props: Option<PlaneProps>,
+    cursor_fb: Option<DumbBuffer>,
     comp_fbs: [DumbBuffer; 2],
     comp_idx: usize,
     direct_fb: DumbBuffer,
     modeset_done: bool,
+    pub dpms_on: bool,
 }
 
 impl DrmOutput {
@@ -420,6 +575,17 @@ impl DrmOutput {
         if cap.value == 0 {
             return Err(io::Error::new(io::ErrorKind::Unsupported, "DRM dumb buffers unsupported"));
         }
+
+        let mut prime = DrmGetCap {
+            capability: DRM_CAP_PRIME,
+            value: 0,
+        };
+        let prime_cap = if drm_ioctl(fd, iowr::<DrmGetCap>(0x0C), &mut prime).is_ok() {
+            prime.value
+        } else {
+            0
+        };
+
         drm_ioctl(
             fd,
             iow::<DrmSetClientCap>(0x0D),
@@ -496,11 +662,15 @@ impl DrmOutput {
         drm_ioctl(fd, iowr::<DrmModeGetPlaneRes>(0xB5), &mut pres)?;
 
         let mut primary_plane_id = 0u32;
+        let mut cursor_plane_id = None;
+        let mut overlay_plane_ids = Vec::new();
         for &pid in &planes[..pres.count_planes as usize] {
             if let Ok(Some((_, ptype))) = find_prop(fd, pid, DRM_MODE_OBJECT_PLANE, "type") {
-                if ptype == 1 {
-                    primary_plane_id = pid;
-                    break;
+                match ptype {
+                    0 => overlay_plane_ids.push(pid),
+                    1 if primary_plane_id == 0 => primary_plane_id = pid,
+                    2 if cursor_plane_id.is_none() => cursor_plane_id = Some(pid),
+                    _ => {}
                 }
             }
         }
@@ -520,20 +690,37 @@ impl DrmOutput {
         let p_conn_crtc = must_prop(fd, chosen_conn, DRM_MODE_OBJECT_CONNECTOR, "CRTC_ID")?;
         let p_crtc_active = must_prop(fd, crtc_id, DRM_MODE_OBJECT_CRTC, "ACTIVE")?;
         let p_crtc_mode = must_prop(fd, crtc_id, DRM_MODE_OBJECT_CRTC, "MODE_ID")?;
-        let p_pl_fb = must_prop(fd, primary_plane_id, DRM_MODE_OBJECT_PLANE, "FB_ID")?;
-        let p_pl_crtc = must_prop(fd, primary_plane_id, DRM_MODE_OBJECT_PLANE, "CRTC_ID")?;
-        let p_pl_sx = must_prop(fd, primary_plane_id, DRM_MODE_OBJECT_PLANE, "SRC_X")?;
-        let p_pl_sy = must_prop(fd, primary_plane_id, DRM_MODE_OBJECT_PLANE, "SRC_Y")?;
-        let p_pl_sw = must_prop(fd, primary_plane_id, DRM_MODE_OBJECT_PLANE, "SRC_W")?;
-        let p_pl_sh = must_prop(fd, primary_plane_id, DRM_MODE_OBJECT_PLANE, "SRC_H")?;
-        let p_pl_cx = must_prop(fd, primary_plane_id, DRM_MODE_OBJECT_PLANE, "CRTC_X")?;
-        let p_pl_cy = must_prop(fd, primary_plane_id, DRM_MODE_OBJECT_PLANE, "CRTC_Y")?;
-        let p_pl_cw = must_prop(fd, primary_plane_id, DRM_MODE_OBJECT_PLANE, "CRTC_W")?;
-        let p_pl_ch = must_prop(fd, primary_plane_id, DRM_MODE_OBJECT_PLANE, "CRTC_H")?;
+        let primary = PlaneProps::query(fd, primary_plane_id)?;
 
-        let comp_fb0 = DumbBuffer::create(fd, width, height)?;
-        let comp_fb1 = DumbBuffer::create(fd, width, height)?;
-        let direct_fb = DumbBuffer::create(fd, width, height)?;
+        let (cursor_props, cursor_fb) = if let Some(cid) = cursor_plane_id {
+            match (PlaneProps::query(fd, cid), DumbBuffer::create(fd, 64, 64, DRM_FORMAT_ARGB8888)) {
+                (Ok(cp), Ok(mut cfb)) => {
+                    let mut px = vec![0u32; 64 * 64];
+                    for y in 0..14usize {
+                        let max_x = ((y / 2) + 2).min(7);
+                        for x in 0..max_x {
+                            px[y * 64 + x] = if x == 0 || y == 0 || x == max_x - 1 {
+                                0xff00_0000
+                            } else {
+                                0xffff_ffff
+                            };
+                        }
+                    }
+                    cfb.write_pixels(&px);
+                    (Some(cp), Some(cfb))
+                }
+                _ => {
+                    cursor_plane_id = None;
+                    (None, None)
+                }
+            }
+        } else {
+            (None, None)
+        };
+
+        let comp_fb0 = DumbBuffer::create(fd, width, height, DRM_FORMAT_XRGB8888)?;
+        let comp_fb1 = DumbBuffer::create(fd, width, height, DRM_FORMAT_XRGB8888)?;
+        let direct_fb = DumbBuffer::create(fd, width, height, DRM_FORMAT_XRGB8888)?;
 
         Ok(Self {
             _file: file,
@@ -542,46 +729,48 @@ impl DrmOutput {
             conn_id: chosen_conn,
             crtc_id,
             primary_plane_id,
+            cursor_plane_id,
+            overlay_plane_ids,
+            prime_cap,
             width,
             height,
             mode_blob_id: blob.blob_id,
             p_conn_crtc,
             p_crtc_active,
             p_crtc_mode,
-            p_pl_fb,
-            p_pl_crtc,
-            p_pl_sx,
-            p_pl_sy,
-            p_pl_sw,
-            p_pl_sh,
-            p_pl_cx,
-            p_pl_cy,
-            p_pl_cw,
-            p_pl_ch,
+            primary,
+            cursor_props,
+            cursor_fb,
             comp_fbs: [comp_fb0, comp_fb1],
             comp_idx: 0,
             direct_fb,
             modeset_done: false,
+            dpms_on: true,
         })
     }
 
+    pub fn raw_fd(&self) -> RawFd {
+        self.fd
+    }
+
     fn atomic_commit_fb(&mut self, fb_id: u32, test_only: bool) -> io::Result<()> {
-        let mut objs = [self.conn_id, self.crtc_id, self.primary_plane_id];
+        let p = self.primary;
+        let mut objs = [self.conn_id, self.crtc_id, p.plane_id];
         let mut counts = [1u32, 2u32, 10u32];
         let mut props = [
             self.p_conn_crtc,
             self.p_crtc_active,
             self.p_crtc_mode,
-            self.p_pl_fb,
-            self.p_pl_crtc,
-            self.p_pl_sx,
-            self.p_pl_sy,
-            self.p_pl_sw,
-            self.p_pl_sh,
-            self.p_pl_cx,
-            self.p_pl_cy,
-            self.p_pl_cw,
-            self.p_pl_ch,
+            p.fb,
+            p.crtc,
+            p.sx,
+            p.sy,
+            p.sw,
+            p.sh,
+            p.cx,
+            p.cy,
+            p.cw,
+            p.ch,
         ];
         let mut vals = [
             self.crtc_id as u64,
@@ -619,14 +808,96 @@ impl DrmOutput {
         drm_ioctl(self.fd, iowr::<DrmModeAtomic>(0xBC), &mut req)?;
         if !test_only {
             self.modeset_done = true;
+            self.dpms_on = true;
         }
         Ok(())
+    }
+
+    /// Real atomic DPMS sleep (ACTIVE=0) / wake (ACTIVE=1 on next commit).
+    pub fn set_dpms(&mut self, on: bool) -> io::Result<()> {
+        if !on {
+            let p = self.primary;
+            let mut objs = [self.conn_id, self.crtc_id, p.plane_id];
+            let mut counts = [1u32, 2u32, 2u32];
+            let mut props = [self.p_conn_crtc, self.p_crtc_active, self.p_crtc_mode, p.fb, p.crtc];
+            let mut vals = [0u64, 0u64, 0u64, 0u64, 0u64];
+            let mut req = DrmModeAtomic {
+                flags: DRM_MODE_ATOMIC_ALLOW_MODESET,
+                count_objs: 3,
+                objs_ptr: objs.as_mut_ptr() as u64,
+                count_props_ptr: counts.as_mut_ptr() as u64,
+                props_ptr: props.as_mut_ptr() as u64,
+                prop_values_ptr: vals.as_mut_ptr() as u64,
+                reserved: 0,
+                user_data: 0,
+            };
+            drm_ioctl(self.fd, iowr::<DrmModeAtomic>(0xBC), &mut req)?;
+            self.dpms_on = false;
+            self.modeset_done = false;
+            Ok(())
+        } else {
+            self.dpms_on = true;
+            self.modeset_done = false;
+            Ok(())
+        }
+    }
+
+    /// Attempts hardware cursor plane atomic update via DRM_MODE_ATOMIC_TEST_ONLY preflight.
+    pub fn try_commit_hw_cursor(&mut self, x: i32, y: i32, visible: bool) -> bool {
+        let (Some(cp), Some(cfb)) = (self.cursor_props, self.cursor_fb.as_ref()) else {
+            return false;
+        };
+        if !self.dpms_on || !self.modeset_done {
+            return false;
+        }
+        let mut objs = [cp.plane_id];
+        let mut counts = [10u32];
+        let mut props = [cp.fb, cp.crtc, cp.sx, cp.sy, cp.sw, cp.sh, cp.cx, cp.cy, cp.cw, cp.ch];
+        let mut vals = if visible {
+            [
+                cfb.fb_id as u64,
+                self.crtc_id as u64,
+                0u64,
+                0u64,
+                64u64 << 16,
+                64u64 << 16,
+                x.max(0) as u64,
+                y.max(0) as u64,
+                64u64,
+                64u64,
+            ]
+        } else {
+            [0u64; 10]
+        };
+        let mut test_req = DrmModeAtomic {
+            flags: DRM_MODE_ATOMIC_TEST_ONLY,
+            count_objs: 1,
+            objs_ptr: objs.as_mut_ptr() as u64,
+            count_props_ptr: counts.as_mut_ptr() as u64,
+            props_ptr: props.as_mut_ptr() as u64,
+            prop_values_ptr: vals.as_mut_ptr() as u64,
+            reserved: 0,
+            user_data: 0,
+        };
+        if drm_ioctl(self.fd, iowr::<DrmModeAtomic>(0xBC), &mut test_req).is_err() {
+            return false;
+        }
+        test_req.flags = 0;
+        drm_ioctl(self.fd, iowr::<DrmModeAtomic>(0xBC), &mut test_req).is_ok()
+    }
+
+    /// Zero-copy direct scanout of an imported PRIME dma-buf FB (0 bytes CPU copy).
+    pub fn try_direct_scanout_fb(&mut self, fb_id: u32) -> io::Result<bool> {
+        if self.atomic_commit_fb(fb_id, true).is_err() {
+            return Ok(false);
+        }
+        self.atomic_commit_fb(fb_id, false)?;
+        Ok(true)
     }
 
     pub fn try_direct_scanout(&mut self, pixels: &[u32]) -> io::Result<(u32, bool)> {
         self.direct_fb.write_pixels(pixels);
         let fb_id = self.direct_fb.fb_id;
-        // Mandatory DRM_MODE_ATOMIC_TEST_ONLY pre-flight per Design 06 §3.1
         if self.atomic_commit_fb(fb_id, true).is_err() {
             return Ok((fb_id, false));
         }

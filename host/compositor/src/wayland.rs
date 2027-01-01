@@ -1,15 +1,23 @@
 //! Pure-Rust Wayland server implementation (wayland-server 0.31 + wayland-protocols 0.32).
-//! Supports wl_compositor, wl_shm, wl_seat (pointer), wl_output, xdg_wm_base / xdg_surface /
-//! xdg_toplevel (including set_fullscreen / unset_fullscreen & close), zxdg_decoration_manager_v1,
-//! frame callbacks, buffer release, SO_PEERCRED client credentials, and abrupt crash isolation.
+//! Phase 1 + Phase 2 protocols:
+//!   - wl_compositor (v4) + wl_region (add/subtract) + wl_surface::set_opaque_region
+//!   - wl_shm (v1) + zwp_linux_dmabuf_v1 (v3, PRIME zero-copy import)
+//!   - wl_seat (v7: pointer + keyboard with XKB v1 keymap & modifiers)
+//!   - wl_data_device_manager (v3: cross-client clipboard via wl_data_source / wl_data_offer pipe fd)
+//!   - wl_output (v3), xdg_wm_base (v3), zxdg_decoration_manager_v1 (v1)
+//!   - SO_PEERCRED client credentials and abrupt disconnect (SIGKILL) fault isolation
 
 use std::collections::HashMap;
-use std::os::unix::io::{AsRawFd, OwnedFd};
+use std::os::unix::io::{AsFd, AsRawFd, OwnedFd, RawFd};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+use wayland_protocols::wp::linux_dmabuf::zv1::server::{
+    zwp_linux_buffer_params_v1::{self, ZwpLinuxBufferParamsV1},
+    zwp_linux_dmabuf_v1::{self, ZwpLinuxDmabufV1},
+};
 use wayland_protocols::xdg::decoration::zv1::server::{
     zxdg_decoration_manager_v1::{self, ZxdgDecorationManagerV1},
     zxdg_toplevel_decoration_v1::{self, ZxdgToplevelDecorationV1},
@@ -24,6 +32,11 @@ use wayland_server::protocol::{
     wl_buffer::{self, WlBuffer},
     wl_callback::{self, WlCallback},
     wl_compositor::{self, WlCompositor},
+    wl_data_device::{self, WlDataDevice},
+    wl_data_device_manager::{self, WlDataDeviceManager},
+    wl_data_offer::{self, WlDataOffer},
+    wl_data_source::{self, WlDataSource},
+    wl_keyboard::{self, WlKeyboard},
     wl_output::{self, WlOutput},
     wl_pointer::{self, WlPointer},
     wl_region::{self, WlRegion},
@@ -34,7 +47,13 @@ use wayland_server::protocol::{
 };
 use wayland_server::{Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New, Resource, WEnum};
 
-use crate::planner::{HitTarget, PixelKind, ScenePlanner, WindowState};
+use crate::drm::{
+    DRM_FORMAT_ARGB8888, DRM_FORMAT_MOD_LINEAR, DRM_FORMAT_XRGB8888, ImportedDmabufFb,
+};
+use crate::planner::{
+    HitTarget, PixelKind, ScenePlanner, WindowState, region_covers_rect,
+};
+use crate::xkb::{ModifierState, create_keymap_fd};
 
 const BTN_LEFT_LINUX: u32 = 0x110;
 
@@ -131,6 +150,29 @@ pub struct ShmBufferData {
     pixel_kind: PixelKind,
 }
 
+pub struct DmabufBufferData {
+    pub fb: ImportedDmabufFb,
+    pub _fd: OwnedFd,
+    pub width: i32,
+    pub height: i32,
+    pub stride: usize,
+    pub offset: usize,
+    pub pixel_kind: PixelKind,
+}
+
+unsafe impl Send for DmabufBufferData {}
+unsafe impl Sync for DmabufBufferData {}
+
+pub enum BufferData {
+    Shm(ShmBufferData),
+    Dmabuf(Arc<DmabufBufferData>),
+}
+
+#[derive(Default)]
+pub struct DmabufParamsState {
+    pub plane0: Option<(OwnedFd, u32, u32, u64)>,
+}
+
 pub struct CompClientData {
     pub pid: i32,
     pub uid: u32,
@@ -160,6 +202,8 @@ pub struct SurfaceEntry {
     pub xdg_toplevel: Option<XdgToplevel>,
     pub decoration: Option<ZxdgToplevelDecorationV1>,
     pub pending_buffer: Option<WlBuffer>,
+    pub attached_dmabuf: Option<Arc<DmabufBufferData>>,
+    pub pending_opaque_rects: Vec<(i32, i32, i32, i32)>,
     pub pending_callbacks: Vec<WlCallback>,
     pub preferred_slot: Option<usize>,
     pub fullscreen: bool,
@@ -171,35 +215,59 @@ pub struct SurfaceEntry {
     pub last_height: i32,
 }
 
+pub struct DataSourceEntry {
+    pub client_id: ClientId,
+    pub source: WlDataSource,
+    pub mimes: Vec<String>,
+}
+
 pub struct CompositorState {
     pub planner: ScenePlanner,
+    pub drm_fd: RawFd,
     pub start_time: Instant,
     pub next_serial: u32,
     pub next_win_id: u32,
     pub surfaces: HashMap<ObjectId, SurfaceEntry>,
+    pub regions: HashMap<ObjectId, Vec<(i32, i32, i32, i32)>>,
     pub xdg_to_wl: HashMap<ObjectId, ObjectId>,
     pub top_to_wl: HashMap<ObjectId, ObjectId>,
     pub pointers: Vec<(ClientId, WlPointer)>,
+    pub keyboards: Vec<(ClientId, WlKeyboard)>,
     pub outputs: Vec<(ClientId, WlOutput)>,
+    pub data_devices: Vec<(ClientId, WlDataDevice)>,
+    pub data_sources: HashMap<ObjectId, DataSourceEntry>,
+    pub current_selection: Option<ObjectId>,
+    pub offer_to_source: HashMap<ObjectId, ObjectId>,
+    pub mods: ModifierState,
     pub pointer_win: Option<u32>,
+    pub kbd_focus_win: Option<u32>,
     pub close_target: Option<u32>,
     pub disconnect_queue: Arc<Mutex<Vec<ClientId>>>,
     pub pending_frame_logs: Vec<u32>,
 }
 
 impl CompositorState {
-    pub fn new(screen_w: i32, screen_h: i32, force_composite: bool) -> Self {
+    pub fn new(screen_w: i32, screen_h: i32, force_composite: bool, drm_fd: RawFd) -> Self {
         Self {
             planner: ScenePlanner::new(screen_w, screen_h, force_composite),
+            drm_fd,
             start_time: Instant::now(),
             next_serial: 1,
             next_win_id: 1,
             surfaces: HashMap::new(),
+            regions: HashMap::new(),
             xdg_to_wl: HashMap::new(),
             top_to_wl: HashMap::new(),
             pointers: Vec::new(),
+            keyboards: Vec::new(),
             outputs: Vec::new(),
+            data_devices: Vec::new(),
+            data_sources: HashMap::new(),
+            current_selection: None,
+            offer_to_source: HashMap::new(),
+            mods: ModifierState::default(),
             pointer_win: None,
+            kbd_focus_win: None,
             close_target: None,
             disconnect_queue: Arc::new(Mutex::new(Vec::new())),
             pending_frame_logs: Vec::new(),
@@ -221,8 +289,30 @@ impl CompositorState {
         dh.create_global::<Self, WlShm, ()>(1, ());
         dh.create_global::<Self, WlSeat, ()>(7, ());
         dh.create_global::<Self, WlOutput, ()>(3, ());
+        dh.create_global::<Self, WlDataDeviceManager, ()>(3, ());
         dh.create_global::<Self, XdgWmBase, ()>(3, ());
         dh.create_global::<Self, ZxdgDecorationManagerV1, ()>(1, ());
+        dh.create_global::<Self, ZwpLinuxDmabufV1, ()>(3, ());
+    }
+
+    /// Populates CPU pixels on demand when Composite Fallback must render a dma-buf window.
+    pub fn ensure_dmabuf_pixels_for_composite(&mut self) {
+        for w in &mut self.planner.windows {
+            if w.dmabuf_fb_id.is_some() && w.pixels.is_empty() {
+                if let Some(entry) = self.surfaces.values().find(|s| s.win_id == w.win_id) {
+                    if let Some(db) = entry.attached_dmabuf.as_ref() {
+                        if let Some(px) = db.fb.read_pixels_fallback(
+                            w.width as usize,
+                            w.height as usize,
+                            db.stride,
+                            db.offset,
+                        ) {
+                            w.pixels = px;
+                        }
+                    }
+                }
+            }
+        }
     }
 
     fn send_toplevel_configure(&mut self, wl_id: &ObjectId) {
@@ -252,7 +342,116 @@ impl CompositorState {
         entry.configured = true;
     }
 
-    pub fn process_disconnects(&mut self) {
+    pub fn sync_keyboard_focus(&mut self, dh: &DisplayHandle) {
+        let want = self.planner.focused;
+        if want == self.kbd_focus_win {
+            return;
+        }
+        if let Some(old_wid) = self.kbd_focus_win {
+            if let Some((cid, surf)) = self
+                .find_surface_by_win(old_wid)
+                .map(|e| (e.client_id.clone(), e.wl_surface.clone()))
+            {
+                let ser = self.next_serial();
+                for (kcid, kbd) in &self.keyboards {
+                    if *kcid == cid {
+                        kbd.leave(ser, &surf);
+                    }
+                }
+            }
+        }
+        self.kbd_focus_win = want;
+        if let Some(new_wid) = want {
+            if let Some((cid, surf)) = self
+                .find_surface_by_win(new_wid)
+                .map(|e| (e.client_id.clone(), e.wl_surface.clone()))
+            {
+                let ser = self.next_serial();
+                let mod_ser = self.next_serial();
+                for (kcid, kbd) in &self.keyboards {
+                    if *kcid == cid {
+                        kbd.enter(ser, &surf, Vec::new());
+                        kbd.modifiers(
+                            mod_ser,
+                            self.mods.depressed,
+                            self.mods.latched,
+                            self.mods.locked,
+                            self.mods.group,
+                        );
+                    }
+                }
+                self.send_selection_to_client(dh, &cid);
+            }
+        }
+    }
+
+    fn send_selection_to_client(&mut self, dh: &DisplayHandle, target_cid: &ClientId) {
+        let sel_info = self
+            .current_selection
+            .as_ref()
+            .and_then(|sid| self.data_sources.get(sid).map(|ds| (sid.clone(), ds.mimes.clone())));
+
+        let devs: Vec<WlDataDevice> = self
+            .data_devices
+            .iter()
+            .filter_map(|(cid, dev)| (cid == target_cid).then_some(dev.clone()))
+            .collect();
+
+        for dev in devs {
+            match &sel_info {
+                Some((src_id, mimes)) => {
+                    if let Some(client) = dev.client() {
+                        if let Ok(offer) = client.create_resource::<WlDataOffer, (), Self>(dh, dev.version(), ()) {
+                            self.offer_to_source.insert(offer.id(), src_id.clone());
+                            dev.data_offer(&offer);
+                            for mime in mimes {
+                                offer.offer(mime.clone());
+                            }
+                            dev.selection(Some(&offer));
+                        }
+                    }
+                }
+                None => {
+                    dev.selection(None);
+                }
+            }
+        }
+    }
+
+    pub fn handle_key(&mut self, dh: &DisplayHandle, code: u32, down: bool) {
+        self.sync_keyboard_focus(dh);
+        let mods_changed = self.mods.update_key(code, down);
+        let Some(foc_wid) = self.kbd_focus_win else {
+            return;
+        };
+        let Some(cid) = self.find_surface_by_win(foc_wid).map(|e| e.client_id.clone()) else {
+            return;
+        };
+        let time = self.now_ms();
+        let ser = self.next_serial();
+        let mod_ser = if mods_changed { Some(self.next_serial()) } else { None };
+        let state = if down {
+            wl_keyboard::KeyState::Pressed
+        } else {
+            wl_keyboard::KeyState::Released
+        };
+        for (kcid, kbd) in &self.keyboards {
+            if *kcid == cid {
+                kbd.key(ser, time, code, state);
+                if let Some(ms) = mod_ser {
+                    kbd.modifiers(
+                        ms,
+                        self.mods.depressed,
+                        self.mods.latched,
+                        self.mods.locked,
+                        self.mods.group,
+                    );
+                }
+            }
+        }
+    }
+
+    pub fn process_disconnects(&mut self, dh: &DisplayHandle) {
         let ids: Vec<ClientId> = {
             let mut q = self.disconnect_queue.lock().unwrap();
             std::mem::take(&mut *q)
@@ -262,7 +461,21 @@ impl CompositorState {
         }
         for cid in ids {
             self.pointers.retain(|(c, _)| *c != cid);
+            self.keyboards.retain(|(c, _)| *c != cid);
             self.outputs.retain(|(c, _)| *c != cid);
+            self.data_devices.retain(|(c, _)| *c != cid);
+            let dead_sources: Vec<ObjectId> = self
+                .data_sources
+                .iter()
+                .filter_map(|(k, v)| (v.client_id == cid).then_some(k.clone()))
+                .collect();
+            for sid in dead_sources {
+                self.data_sources.remove(&sid);
+                if self.current_selection.as_ref() == Some(&sid) {
+                    self.current_selection = None;
+                }
+                self.offer_to_source.retain(|_, v| *v != sid);
+            }
             let dead_wl: Vec<ObjectId> = self
                 .surfaces
                 .iter()
@@ -272,6 +485,7 @@ impl CompositorState {
                 self.unmap_and_remove_surface(&wl_id, true);
             }
         }
+        self.sync_keyboard_focus(dh);
     }
 
     fn unmap_surface(&mut self, wl_id: &ObjectId, is_disconnect: bool) {
@@ -282,12 +496,16 @@ impl CompositorState {
             return;
         }
         entry.mapped = false;
+        entry.attached_dmabuf = None;
         let win_id = entry.win_id;
         let slot = entry.slot;
         let pid = entry.pid;
         let frames = entry.frames;
         if self.pointer_win == Some(win_id) {
             self.pointer_win = None;
+        }
+        if self.kbd_focus_win == Some(win_id) {
+            self.kbd_focus_win = None;
         }
         if self.close_target == Some(win_id) {
             self.close_target = None;
@@ -316,21 +534,21 @@ impl CompositorState {
         self.surfaces.values().find(|s| s.win_id == win_id)
     }
 
-    pub fn handle_pointer_motion(&mut self, x: i32, y: i32) {
+    pub fn handle_pointer_motion(&mut self, dh: &DisplayHandle, x: i32, y: i32) {
         if !self.planner.set_pointer(x, y) {
             return;
         }
-        self.dispatch_pointer(true, None);
+        self.dispatch_pointer(dh, true, None);
     }
 
-    pub fn handle_pointer_button(&mut self, down: bool) {
+    pub fn handle_pointer_button(&mut self, dh: &DisplayHandle, down: bool) {
         let px = self.planner.pointer_x;
         let py = self.planner.pointer_y;
         crate::write_log_line(&format!("OS164_COMP button={} x={px} y={py}\n", if down { 1 } else { 0 }));
-        self.dispatch_pointer(false, Some(down));
+        self.dispatch_pointer(dh, false, Some(down));
     }
 
-    fn dispatch_pointer(&mut self, is_motion: bool, button: Option<bool>) {
+    fn dispatch_pointer(&mut self, dh: &DisplayHandle, is_motion: bool, button: Option<bool>) {
         let px = self.planner.pointer_x;
         let py = self.planner.pointer_y;
         let hit = self.planner.hit_test(px, py);
@@ -347,6 +565,7 @@ impl CompositorState {
                             if let Some(w) = self.planner.windows.iter().find(|w| w.win_id == wid) {
                                 crate::write_log_line(&format!("OS164_COMP focus win={} slot={} pid={}\n", w.win_id, w.slot, w.pid));
                             }
+                            self.sync_keyboard_focus(dh);
                         }
                     }
                     HitTarget::None => {}
@@ -370,7 +589,6 @@ impl CompositorState {
         };
         let new_wid = new_hover.map(|(w, _, _)| w);
 
-        // Leave old window
         if let Some(old_wid) = self.pointer_win {
             if Some(old_wid) != new_wid {
                 if let Some((cid, surf)) = self
@@ -391,47 +609,52 @@ impl CompositorState {
             }
         }
 
-        if let Some((wid, lx, ly)) = new_hover {
-            let Some((cid, surf)) = self
-                .find_surface_by_win(wid)
-                .map(|e| (e.client_id.clone(), e.wl_surface.clone()))
-            else {
-                return;
-            };
-            let entering = self.pointer_win != Some(wid);
-            if entering {
-                let ser = self.next_serial();
-                for (pcid, ptr) in &self.pointers {
-                    if *pcid == cid {
-                        ptr.enter(ser, &surf, lx as f64, ly as f64);
-                    }
-                }
-                self.pointer_win = Some(wid);
-            }
-            let t = self.now_ms();
-            if is_motion {
-                for (pcid, ptr) in &self.pointers {
-                    if *pcid == cid {
-                        ptr.motion(t, lx as f64, ly as f64);
-                    }
-                }
-            }
-            if let Some(down) = button {
-                let ser = self.next_serial();
-                let st = if down {
-                    wl_pointer::ButtonState::Pressed
-                } else {
-                    wl_pointer::ButtonState::Released
-                };
-                for (pcid, ptr) in &self.pointers {
-                    if *pcid == cid {
-                        ptr.button(ser, t, BTN_LEFT_LINUX, st);
-                    }
-                }
-            }
+        let Some((wid, lx, ly)) = new_hover else {
+            return;
+        };
+        let Some((cid, surf)) = self
+            .find_surface_by_win(wid)
+            .map(|e| (e.client_id.clone(), e.wl_surface.clone()))
+        else {
+            return;
+        };
+
+        let time = self.now_ms();
+        if self.pointer_win != Some(wid) {
+            let ser = self.next_serial();
             for (pcid, ptr) in &self.pointers {
-                if *pcid == cid && ptr.version() >= 5 {
-                    ptr.frame();
+                if *pcid == cid {
+                    ptr.enter(ser, &surf, lx as f64, ly as f64);
+                    if ptr.version() >= 5 {
+                        ptr.frame();
+                    }
+                }
+            }
+            self.pointer_win = Some(wid);
+        } else if is_motion {
+            for (pcid, ptr) in &self.pointers {
+                if *pcid == cid {
+                    ptr.motion(time, lx as f64, ly as f64);
+                    if ptr.version() >= 5 {
+                        ptr.frame();
+                    }
+                }
+            }
+        }
+
+        if let Some(down) = button {
+            let ser = self.next_serial();
+            let state = if down {
+                wl_pointer::ButtonState::Pressed
+            } else {
+                wl_pointer::ButtonState::Released
+            };
+            for (pcid, ptr) in &self.pointers {
+                if *pcid == cid {
+                    ptr.button(ser, time, BTN_LEFT_LINUX, state);
+                    if ptr.version() >= 5 {
+                        ptr.frame();
+                    }
                 }
             }
         }
@@ -446,8 +669,6 @@ impl CompositorState {
         }
     }
 }
-
-/* ---------- GlobalDispatch & Dispatch implementations ---------- */
 
 impl GlobalDispatch<WlCompositor, ()> for CompositorState {
     fn bind(
@@ -493,6 +714,8 @@ impl Dispatch<WlCompositor, ()> for CompositorState {
                         xdg_toplevel: None,
                         decoration: None,
                         pending_buffer: None,
+                        attached_dmabuf: None,
+                        pending_opaque_rects: Vec::new(),
                         pending_callbacks: Vec::new(),
                         preferred_slot: None,
                         fullscreen: false,
@@ -506,7 +729,8 @@ impl Dispatch<WlCompositor, ()> for CompositorState {
                 );
             }
             wl_compositor::Request::CreateRegion { id } => {
-                data_init.init(id, ());
+                let reg = data_init.init(id, ());
+                state.regions.insert(reg.id(), Vec::new());
             }
             _ => {}
         }
@@ -515,14 +739,33 @@ impl Dispatch<WlCompositor, ()> for CompositorState {
 
 impl Dispatch<WlRegion, ()> for CompositorState {
     fn request(
-        _state: &mut Self,
+        state: &mut Self,
         _client: &Client,
-        _resource: &WlRegion,
-        _request: wl_region::Request,
+        resource: &WlRegion,
+        request: wl_region::Request,
         _data: &(),
         _dh: &DisplayHandle,
         _data_init: &mut DataInit<'_, Self>,
     ) {
+        let rid = resource.id();
+        match request {
+            wl_region::Request::Add { x, y, width, height } => {
+                if width > 0 && height > 0 {
+                    state.regions.entry(rid).or_default().push((x, y, width, height));
+                }
+            }
+            wl_region::Request::Subtract { x, y, width, height } => {
+                if let Some(rects) = state.regions.get_mut(&rid) {
+                    rects.retain(|&(rx, ry, rw, rh)| {
+                        !(rx >= x && ry >= y && rx + rw <= x + width && ry + rh <= y + height)
+                    });
+                }
+            }
+            wl_region::Request::Destroy => {
+                state.regions.remove(&rid);
+            }
+            _ => {}
+        }
     }
 }
 
@@ -546,7 +789,7 @@ impl Dispatch<WlSurface, ()> for CompositorState {
         resource: &WlSurface,
         request: wl_surface::Request,
         _data: &(),
-        _dh: &DisplayHandle,
+        dh: &DisplayHandle,
         data_init: &mut DataInit<'_, Self>,
     ) {
         let wl_id = resource.id();
@@ -556,6 +799,14 @@ impl Dispatch<WlSurface, ()> for CompositorState {
                     e.pending_buffer = buffer;
                 }
             }
+            wl_surface::Request::SetOpaqueRegion { region } => {
+                let rects = region
+                    .and_then(|r| state.regions.get(&r.id()).cloned())
+                    .unwrap_or_default();
+                if let Some(e) = state.surfaces.get_mut(&wl_id) {
+                    e.pending_opaque_rects = rects;
+                }
+            }
             wl_surface::Request::Frame { callback } => {
                 let cb = data_init.init(callback, ());
                 if let Some(e) = state.surfaces.get_mut(&wl_id) {
@@ -563,48 +814,72 @@ impl Dispatch<WlSurface, ()> for CompositorState {
                 }
             }
             wl_surface::Request::Commit => {
-                let (has_top, configured) = state
-                    .surfaces
-                    .get(&wl_id)
-                    .map(|e| (e.xdg_toplevel.is_some(), e.configured))
-                    .unwrap_or((false, false));
-                if has_top && !configured {
+                let (has_top, need_init_cfg) = match state.surfaces.get(&wl_id) {
+                    Some(e) => (e.xdg_toplevel.is_some(), e.xdg_toplevel.is_some() && !e.configured),
+                    None => (false, false),
+                };
+                if need_init_cfg {
                     state.send_toplevel_configure(&wl_id);
-                    return;
                 }
-                let buf_opt = state
+
+                let pending_buf = state
                     .surfaces
                     .get_mut(&wl_id)
                     .and_then(|e| e.pending_buffer.take());
-                let Some(buf) = buf_opt else {
-                    if let Some(e) = state.surfaces.get(&wl_id) {
-                        if e.mapped && e.xdg_toplevel.is_some() {
-                            // Null attach unmaps surface cleanly
-                            state.unmap_surface(&wl_id, false);
+
+                let Some(buf) = pending_buf else {
+                    if has_top {
+                        // Opaque region update without new buffer can still change scanout eligibility!
+                        let upd = state.surfaces.get(&wl_id).and_then(|e| {
+                            if !e.mapped {
+                                return None;
+                            }
+                            let cov = region_covers_rect(&e.pending_opaque_rects, e.last_width, e.last_height);
+                            Some((e.win_id, cov))
+                        });
+                        if let Some((wid, cov)) = upd {
+                            if let Some(w) = state.planner.windows.iter_mut().find(|w| w.win_id == wid) {
+                                if w.opaque_region_covers != cov {
+                                    w.opaque_region_covers = cov;
+                                    state.planner.dirty = true;
+                                    state.pending_frame_logs.push(wid);
+                                }
+                            }
                         }
                     }
                     return;
                 };
+
                 if !has_top {
-                    // Non-toplevel surfaces (e.g. cursor surfaces) do not enter window stack
                     buf.release();
                     return;
                 }
 
-                let copied = buf.data::<ShmBufferData>().and_then(|bd| {
-                    let pool = bd.pool.lock().unwrap();
-                    pool.copy_pixels(bd.offset, bd.width as usize, bd.height as usize, bd.stride)
-                        .map(|px| (bd.width, bd.height, bd.pixel_kind, px))
-                });
-                // Release client wl_buffer immediately after extracting pixels
-                buf.release();
-
-                let Some((w, h, pkind, raw_pixels)) = copied else {
+                let Some(bdata) = buf.data::<BufferData>() else {
+                    buf.release();
                     return;
                 };
 
+                let (w, h, pkind, raw_pixels, dmabuf_arc) = match bdata {
+                    BufferData::Shm(sd) => {
+                        let copied = {
+                            let pool = sd.pool.lock().unwrap();
+                            pool.copy_pixels(sd.offset, sd.width as usize, sd.height as usize, sd.stride)
+                        };
+                        buf.release();
+                        let Some(px) = copied else { return };
+                        (sd.width, sd.height, sd.pixel_kind, px, None)
+                    }
+                    BufferData::Dmabuf(db) => {
+                        let arc = Arc::clone(db);
+                        buf.release();
+                        // Zero-copy path: leave raw_pixels empty; only read on demand if Composite is required!
+                        (arc.width, arc.height, arc.pixel_kind, Vec::new(), Some(arc))
+                    }
+                };
+
                 let is_fullscreen = state.surfaces.get(&wl_id).map(|e| e.fullscreen).unwrap_or(false);
-                let (cw, ch, pixels) = if !is_fullscreen {
+                let (cw, ch, pixels) = if !is_fullscreen && dmabuf_arc.is_none() {
                     let max_w = 480;
                     let max_h = state.planner.screen_h - crate::planner::TITLEBAR_H - 16;
                     let nw = w.min(max_w);
@@ -644,14 +919,18 @@ impl Dispatch<WlSurface, ()> for CompositorState {
                     e.frames += 1;
                     e.last_width = cw;
                     e.last_height = ch;
+                    let dmabuf_fb_id = dmabuf_arc.as_ref().map(|d| d.fb.fb_id);
+                    e.attached_dmabuf = dmabuf_arc;
+                    let opaque_region_covers = region_covers_rect(&e.pending_opaque_rects, cw, ch);
                     let ws = WindowState {
                         win_id: e.win_id,
                         slot: e.slot,
                         pid: e.pid,
                         uid: e.uid,
                         fullscreen: e.fullscreen,
-                        opaque: pkind.is_opaque_scanout() || e.fullscreen,
+                        opaque_region_covers,
                         pixel_kind: pkind,
+                        dmabuf_fb_id,
                         x: 0,
                         y: 0,
                         width: cw,
@@ -670,10 +949,12 @@ impl Dispatch<WlSurface, ()> for CompositorState {
                 }
                 let wid = win_state.win_id;
                 state.planner.upsert_window(win_state);
+                state.sync_keyboard_focus(dh);
                 state.pending_frame_logs.push(wid);
             }
             wl_surface::Request::Destroy => {
                 state.unmap_and_remove_surface(&wl_id, false);
+                state.sync_keyboard_focus(dh);
             }
             _ => {}
         }
@@ -738,14 +1019,14 @@ impl Dispatch<WlShmPool, Arc<Mutex<ShmPoolData>>> for CompositorState {
                 };
                 data_init.init(
                     id,
-                    ShmBufferData {
+                    BufferData::Shm(ShmBufferData {
                         pool: Arc::clone(data),
                         offset: offset.max(0) as usize,
                         width,
                         height,
                         stride: stride.max(0) as usize,
                         pixel_kind,
-                    },
+                    }),
                 );
             }
             wl_shm_pool::Request::Resize { size } => {
@@ -759,16 +1040,184 @@ impl Dispatch<WlShmPool, Arc<Mutex<ShmPoolData>>> for CompositorState {
     }
 }
 
-impl Dispatch<WlBuffer, ShmBufferData> for CompositorState {
+impl Dispatch<WlBuffer, BufferData> for CompositorState {
     fn request(
         _state: &mut Self,
         _client: &Client,
         _resource: &WlBuffer,
         _request: wl_buffer::Request,
-        _data: &ShmBufferData,
+        _data: &BufferData,
         _dh: &DisplayHandle,
         _data_init: &mut DataInit<'_, Self>,
     ) {
+    }
+}
+
+impl GlobalDispatch<ZwpLinuxDmabufV1, ()> for CompositorState {
+    fn bind(
+        _state: &mut Self,
+        _dh: &DisplayHandle,
+        _client: &Client,
+        resource: New<ZwpLinuxDmabufV1>,
+        _global_data: &(),
+        data_init: &mut DataInit<'_, Self>,
+    ) {
+        let dmabuf = data_init.init(resource, ());
+        dmabuf.format(DRM_FORMAT_XRGB8888);
+        dmabuf.format(DRM_FORMAT_ARGB8888);
+        if dmabuf.version() >= 3 {
+            dmabuf.modifier(DRM_FORMAT_XRGB8888, 0, DRM_FORMAT_MOD_LINEAR as u32);
+            dmabuf.modifier(DRM_FORMAT_ARGB8888, 0, DRM_FORMAT_MOD_LINEAR as u32);
+        }
+    }
+}
+
+impl Dispatch<ZwpLinuxDmabufV1, ()> for CompositorState {
+    fn request(
+        _state: &mut Self,
+        _client: &Client,
+        _resource: &ZwpLinuxDmabufV1,
+        request: zwp_linux_dmabuf_v1::Request,
+        _data: &(),
+        _dh: &DisplayHandle,
+        data_init: &mut DataInit<'_, Self>,
+    ) {
+        if let zwp_linux_dmabuf_v1::Request::CreateParams { params_id } = request {
+            data_init.init(params_id, Mutex::new(DmabufParamsState::default()));
+        }
+    }
+}
+
+impl Dispatch<ZwpLinuxBufferParamsV1, Mutex<DmabufParamsState>> for CompositorState {
+    fn request(
+        state: &mut Self,
+        client: &Client,
+        resource: &ZwpLinuxBufferParamsV1,
+        request: zwp_linux_buffer_params_v1::Request,
+        data: &Mutex<DmabufParamsState>,
+        dh: &DisplayHandle,
+        data_init: &mut DataInit<'_, Self>,
+    ) {
+        match request {
+            zwp_linux_buffer_params_v1::Request::Add {
+                fd,
+                plane_idx,
+                offset,
+                stride,
+                modifier_hi,
+                modifier_lo,
+            } => {
+                if plane_idx == 0 {
+                    let modifier = ((modifier_hi as u64) << 32) | (modifier_lo as u64);
+                    data.lock().unwrap().plane0 = Some((fd, offset, stride, modifier));
+                }
+            }
+            zwp_linux_buffer_params_v1::Request::CreateImmed {
+                buffer_id,
+                width,
+                height,
+                format,
+                ..
+            } => {
+                let p0 = data.lock().unwrap().plane0.take();
+                let Some((fd, offset, stride, modifier)) = p0 else {
+                    resource.failed();
+                    return;
+                };
+                match ImportedDmabufFb::import(
+                    state.drm_fd,
+                    fd.as_raw_fd(),
+                    width as u32,
+                    height as u32,
+                    format,
+                    stride,
+                    offset,
+                    modifier,
+                ) {
+                    Ok(fb) => {
+                        let fb_id = fb.fb_id;
+                        let pixel_kind = if format == DRM_FORMAT_XRGB8888 {
+                            PixelKind::Xrgb8888
+                        } else {
+                            PixelKind::Argb8888
+                        };
+                        let db = Arc::new(DmabufBufferData {
+                            fb,
+                            _fd: fd,
+                            width,
+                            height,
+                            stride: stride as usize,
+                            offset: offset as usize,
+                            pixel_kind,
+                        });
+                        data_init.init(buffer_id, BufferData::Dmabuf(db));
+                        state.planner.metrics.dmabuf_imports += 1;
+                        crate::write_log_line(&format!(
+                            "OS165_COMP dmabuf_import fb={fb_id} w={width} h={height} fmt=0x{format:08x} stride={stride}\n"
+                        ));
+                    }
+                    Err(e) => {
+                        crate::write_log_line(&format!("OS165_COMP dmabuf_import_failed err={e}\n"));
+                        resource.failed();
+                    }
+                }
+            }
+            zwp_linux_buffer_params_v1::Request::Create {
+                width,
+                height,
+                format,
+                ..
+            } => {
+                let p0 = data.lock().unwrap().plane0.take();
+                let Some((fd, offset, stride, modifier)) = p0 else {
+                    resource.failed();
+                    return;
+                };
+                match ImportedDmabufFb::import(
+                    state.drm_fd,
+                    fd.as_raw_fd(),
+                    width as u32,
+                    height as u32,
+                    format,
+                    stride,
+                    offset,
+                    modifier,
+                ) {
+                    Ok(fb) => {
+                        let fb_id = fb.fb_id;
+                        let pixel_kind = if format == DRM_FORMAT_XRGB8888 {
+                            PixelKind::Xrgb8888
+                        } else {
+                            PixelKind::Argb8888
+                        };
+                        let db = Arc::new(DmabufBufferData {
+                            fb,
+                            _fd: fd,
+                            width,
+                            height,
+                            stride: stride as usize,
+                            offset: offset as usize,
+                            pixel_kind,
+                        });
+                        if let Ok(buf) = client.create_resource::<WlBuffer, BufferData, Self>(dh, 1, BufferData::Dmabuf(db)) {
+                            state.planner.metrics.dmabuf_imports += 1;
+                            crate::write_log_line(&format!(
+                                "OS165_COMP dmabuf_import fb={fb_id} w={width} h={height} fmt=0x{format:08x} stride={stride}\n"
+                            ));
+                            resource.created(&buf);
+                        } else {
+                            resource.failed();
+                        }
+                    }
+                    Err(e) => {
+                        crate::write_log_line(&format!("OS165_COMP dmabuf_import_failed err={e}\n"));
+                        resource.failed();
+                    }
+                }
+            }
+            zwp_linux_buffer_params_v1::Request::Destroy => {}
+            _ => {}
+        }
     }
 }
 
@@ -782,7 +1231,7 @@ impl GlobalDispatch<WlSeat, ()> for CompositorState {
         data_init: &mut DataInit<'_, Self>,
     ) {
         let seat = data_init.init(resource, ());
-        seat.capabilities(wl_seat::Capability::Pointer);
+        seat.capabilities(wl_seat::Capability::Pointer | wl_seat::Capability::Keyboard);
         if seat.version() >= 2 {
             seat.name("seat0".to_string());
         }
@@ -799,9 +1248,42 @@ impl Dispatch<WlSeat, ()> for CompositorState {
         _dh: &DisplayHandle,
         data_init: &mut DataInit<'_, Self>,
     ) {
-        if let wl_seat::Request::GetPointer { id } = request {
-            let ptr = data_init.init(id, ());
-            state.pointers.push((client.id(), ptr));
+        match request {
+            wl_seat::Request::GetPointer { id } => {
+                let ptr = data_init.init(id, ());
+                state.pointers.push((client.id(), ptr));
+            }
+            wl_seat::Request::GetKeyboard { id } => {
+                let kbd = data_init.init(id, ());
+                if let Ok((fd, size)) = create_keymap_fd() {
+                    kbd.keymap(wl_keyboard::KeymapFormat::XkbV1, fd.as_fd(), size);
+                }
+                if kbd.version() >= 4 {
+                    kbd.repeat_info(25, 400);
+                }
+                let cid = client.id();
+                if let Some(foc_wid) = state.kbd_focus_win {
+                    if let Some((fcid, surf)) = state
+                        .find_surface_by_win(foc_wid)
+                        .map(|e| (e.client_id.clone(), e.wl_surface.clone()))
+                    {
+                        if fcid == cid {
+                            let ser = state.next_serial();
+                            let mser = state.next_serial();
+                            kbd.enter(ser, &surf, Vec::new());
+                            kbd.modifiers(
+                                mser,
+                                state.mods.depressed,
+                                state.mods.latched,
+                                state.mods.locked,
+                                state.mods.group,
+                            );
+                        }
+                    }
+                }
+                state.keyboards.push((cid, kbd));
+            }
+            _ => {}
         }
     }
 }
@@ -819,6 +1301,172 @@ impl Dispatch<WlPointer, ()> for CompositorState {
         if let wl_pointer::Request::Release = request {
             let rid = resource.id();
             state.pointers.retain(|(_, p)| p.id() != rid);
+        }
+    }
+}
+
+impl Dispatch<WlKeyboard, ()> for CompositorState {
+    fn request(
+        state: &mut Self,
+        _client: &Client,
+        resource: &WlKeyboard,
+        request: wl_keyboard::Request,
+        _data: &(),
+        _dh: &DisplayHandle,
+        _data_init: &mut DataInit<'_, Self>,
+    ) {
+        if let wl_keyboard::Request::Release = request {
+            let rid = resource.id();
+            state.keyboards.retain(|(_, k)| k.id() != rid);
+        }
+    }
+}
+
+impl GlobalDispatch<WlDataDeviceManager, ()> for CompositorState {
+    fn bind(
+        _state: &mut Self,
+        _dh: &DisplayHandle,
+        _client: &Client,
+        resource: New<WlDataDeviceManager>,
+        _global_data: &(),
+        data_init: &mut DataInit<'_, Self>,
+    ) {
+        data_init.init(resource, ());
+    }
+}
+
+impl Dispatch<WlDataDeviceManager, ()> for CompositorState {
+    fn request(
+        state: &mut Self,
+        client: &Client,
+        _resource: &WlDataDeviceManager,
+        request: wl_data_device_manager::Request,
+        _data: &(),
+        dh: &DisplayHandle,
+        data_init: &mut DataInit<'_, Self>,
+    ) {
+        match request {
+            wl_data_device_manager::Request::CreateDataSource { id } => {
+                let src = data_init.init(id, ());
+                state.data_sources.insert(
+                    src.id(),
+                    DataSourceEntry {
+                        client_id: client.id(),
+                        source: src,
+                        mimes: Vec::new(),
+                    },
+                );
+            }
+            wl_data_device_manager::Request::GetDataDevice { id, .. } => {
+                let dev = data_init.init(id, ());
+                let cid = client.id();
+                state.data_devices.push((cid.clone(), dev));
+                if let Some(foc_wid) = state.kbd_focus_win {
+                    if state.find_surface_by_win(foc_wid).map(|e| &e.client_id) == Some(&cid) {
+                        state.send_selection_to_client(dh, &cid);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Dispatch<WlDataSource, ()> for CompositorState {
+    fn request(
+        state: &mut Self,
+        _client: &Client,
+        resource: &WlDataSource,
+        request: wl_data_source::Request,
+        _data: &(),
+        _dh: &DisplayHandle,
+        _data_init: &mut DataInit<'_, Self>,
+    ) {
+        let sid = resource.id();
+        match request {
+            wl_data_source::Request::Offer { mime_type } => {
+                if let Some(ds) = state.data_sources.get_mut(&sid) {
+                    if !ds.mimes.contains(&mime_type) {
+                        ds.mimes.push(mime_type);
+                    }
+                }
+            }
+            wl_data_source::Request::Destroy => {
+                state.data_sources.remove(&sid);
+                if state.current_selection.as_ref() == Some(&sid) {
+                    state.current_selection = None;
+                }
+                state.offer_to_source.retain(|_, v| *v != sid);
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Dispatch<WlDataDevice, ()> for CompositorState {
+    fn request(
+        state: &mut Self,
+        _client: &Client,
+        resource: &WlDataDevice,
+        request: wl_data_device::Request,
+        _data: &(),
+        dh: &DisplayHandle,
+        _data_init: &mut DataInit<'_, Self>,
+    ) {
+        match request {
+            wl_data_device::Request::SetSelection { source, .. } => {
+                let new_sel = source.map(|s| s.id());
+                if let Some(old_id) = state.current_selection.take() {
+                    if Some(&old_id) != new_sel.as_ref() {
+                        if let Some(old_ds) = state.data_sources.get(&old_id) {
+                            old_ds.source.cancelled();
+                        }
+                    }
+                }
+                state.current_selection = new_sel;
+                if let Some(foc_wid) = state.kbd_focus_win {
+                    if let Some(cid) = state.find_surface_by_win(foc_wid).map(|e| e.client_id.clone()) {
+                        state.send_selection_to_client(dh, &cid);
+                    }
+                }
+            }
+            wl_data_device::Request::Release => {
+                let rid = resource.id();
+                state.data_devices.retain(|(_, d)| d.id() != rid);
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Dispatch<WlDataOffer, ()> for CompositorState {
+    fn request(
+        state: &mut Self,
+        client: &Client,
+        resource: &WlDataOffer,
+        request: wl_data_offer::Request,
+        _data: &(),
+        _dh: &DisplayHandle,
+        _data_init: &mut DataInit<'_, Self>,
+    ) {
+        let oid = resource.id();
+        match request {
+            wl_data_offer::Request::Receive { mime_type, fd } => {
+                if let Some(src_id) = state.offer_to_source.get(&oid).cloned() {
+                    if let Some(ds) = state.data_sources.get(&src_id) {
+                        ds.source.send(mime_type.clone(), fd.as_fd());
+                        state.planner.metrics.clipboard_transfers += 1;
+                        let to_pid = client.get_data::<CompClientData>().map(|c| c.pid).unwrap_or(0);
+                        crate::write_log_line(&format!(
+                            "OS165_COMP clipboard_transfer mime={mime_type} to_pid={to_pid}\n"
+                        ));
+                    }
+                }
+            }
+            wl_data_offer::Request::Destroy => {
+                state.offer_to_source.remove(&oid);
+            }
+            _ => {}
         }
     }
 }
@@ -901,7 +1549,7 @@ impl Dispatch<XdgWmBase, ()> for CompositorState {
                     e.xdg_surface = Some(xdg);
                 }
             }
-            xdg_wm_base::Request::Pong { .. } => {}
+            xdg_wm_base::Request::Pong { .. } | xdg_wm_base::Request::Destroy => {}
             _ => {}
         }
     }
@@ -925,6 +1573,7 @@ impl Dispatch<XdgSurface, ObjectId> for CompositorState {
                     e.xdg_toplevel = Some(top);
                 }
             }
+            xdg_surface::Request::AckConfigure { .. } => {}
             xdg_surface::Request::Destroy => {
                 state.unmap_surface(wl_id, false);
                 state.xdg_to_wl.remove(&resource.id());
@@ -950,7 +1599,7 @@ impl Dispatch<XdgToplevel, ObjectId> for CompositorState {
         match request {
             xdg_toplevel::Request::SetAppId { app_id } => {
                 if let Some(e) = state.surfaces.get_mut(wl_id) {
-                    if app_id.contains("notes") {
+                    if app_id.contains("notes") || app_id == "clip_b" {
                         e.preferred_slot = Some(1);
                     } else if app_id == "crash" || app_id == "popup" {
                         e.preferred_slot = Some(2);
@@ -959,7 +1608,7 @@ impl Dispatch<XdgToplevel, ObjectId> for CompositorState {
             }
             xdg_toplevel::Request::SetTitle { title } => {
                 if let Some(e) = state.surfaces.get_mut(wl_id) {
-                    if title.contains("Notes") {
+                    if title.contains("Notes") || title == "clip_b" {
                         e.preferred_slot = Some(1);
                     } else if title == "crash" || title == "popup" {
                         e.preferred_slot = Some(2);
@@ -967,13 +1616,27 @@ impl Dispatch<XdgToplevel, ObjectId> for CompositorState {
                 }
             }
             xdg_toplevel::Request::SetFullscreen { .. } => {
-                let already = state.surfaces.get_mut(wl_id).map(|e| { e.fullscreen = true; e.configured }).unwrap_or(false);
+                let already = state
+                    .surfaces
+                    .get_mut(wl_id)
+                    .map(|e| {
+                        e.fullscreen = true;
+                        e.configured
+                    })
+                    .unwrap_or(false);
                 if already {
                     state.send_toplevel_configure(wl_id);
                 }
             }
             xdg_toplevel::Request::UnsetFullscreen => {
-                let already = state.surfaces.get_mut(wl_id).map(|e| { e.fullscreen = false; e.configured }).unwrap_or(false);
+                let already = state
+                    .surfaces
+                    .get_mut(wl_id)
+                    .map(|e| {
+                        e.fullscreen = false;
+                        e.configured
+                    })
+                    .unwrap_or(false);
                 if already {
                     state.send_toplevel_configure(wl_id);
                 }
@@ -1017,9 +1680,10 @@ impl Dispatch<ZxdgDecorationManagerV1, ()> for CompositorState {
             let dec = data_init.init(id, ());
             if let Some(wl_id) = state.top_to_wl.get(&toplevel.id()).cloned() {
                 if let Some(e) = state.surfaces.get_mut(&wl_id) {
-                    e.decoration = Some(dec);
+                    e.decoration = Some(dec.clone());
                 }
             }
+            dec.configure(zxdg_toplevel_decoration_v1::Mode::ServerSide);
         }
     }
 }

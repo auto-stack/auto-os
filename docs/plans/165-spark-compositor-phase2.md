@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-165
-status: executing
+status: execution_done
 feature_name: spark-compositor-phase2
 author: [Antigravity]
 plan_revision: 1
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/compositor, auto-os/kernel-ports]
-current_step: 1
+current_step: 6
 total_steps: 8
 ---
 
@@ -72,11 +72,11 @@ total_steps: 8
 ## 4. 执行步骤
 
 - [x] T-01 在 Aunix ARM64 KVM 与 StarryOS ARM64 KVM 实测 `/dev/dri/card0` 多平面清单、`DRM_CAP_PRIME`（`PRIME_HANDLE_TO_FD`/`FD_TO_HANDLE`/`ADDFB2`）及原子 `ACTIVE=0` DPMS 能力（`diag-drm-p2`）。
-- [ ] T-02 创建 `PLAN-165` 计划、隔离工作树 `.wt/os-165/auto-os`（`plan-165-dev`）并登记 `policy.json`。
-- [ ] T-03 扩展 `host/compositor`：`xkb.rs`（XKB v1 键图与修饰态）、`input.rs`（多键盘 + 指针 `evdev`）、`drm.rs`（多平面枚举/硬件光标/Overlay 预检、`PRIME_FD_TO_HANDLE` + `ADDFB2` 零拷贝导入、原子 DPMS `ACTIVE=0/1`）、`planner.rs`（多平面规划、半透明全屏判定、`opaque_region`、DPMS 休眠抑制）、`wayland.rs`（`wl_keyboard`、`wl_data_device_manager` v3、`zwp_linux_dmabuf_v1`、`wl_region` + `set_opaque_region`）及 ≥ 15 项离线 Rust 单测。
-- [ ] T-04 实现 Phase 2 轻量化测试客户端（`text_clip_client.c`、`dmabuf_client.c`、`alpha_client.c`、`session165.c`）与零隐式编译套件 `experiments/compositor/phase2/{profile165.py, prepare.py, run.py, check.py, controls.py, README.md}` 及 `tests/test_compositor_phase2.py`（≥ 18 项变异反例）。
-- [ ] T-05 显式冻结构建并运行 Aunix + StarryOS 正式全量冷启动验收套件、离线核验、≥ 18 项变异反例及全部 Rust/Python 离线单测（同时回归 PLAN-164 兼容性）。
-- [ ] T-06 编写 `docs/reports/plan-165.md` 并在 `plan-165-dev` 冻结干净提交，转 `execution_done`。
+- [x] T-02 创建 `PLAN-165` 计划、隔离工作树 `.wt/os-165/auto-os`（`plan-165-dev`）并登记 `policy.json`。
+- [x] T-03 扩展 `host/compositor`：`xkb.rs`（XKB v1 键图与修饰态）、`input.rs`（多键盘 + 指针 `evdev`）、`drm.rs`（多平面枚举/硬件光标/Overlay 预检、`PRIME_FD_TO_HANDLE` + `ADDFB2` 零拷贝导入、原子 DPMS `ACTIVE=0/1`）、`planner.rs`（多平面规划、半透明全屏判定、`opaque_region`、DPMS 休眠抑制）、`wayland.rs`（`wl_keyboard`、`wl_data_device_manager` v3、`zwp_linux_dmabuf_v1`、`wl_region` + `set_opaque_region`）及 ≥ 15 项离线 Rust 单测。
+- [x] T-04 实现 Phase 2 轻量化测试客户端（`text_clip_client.c`、`dmabuf_client.c`、`alpha_client.c`、`session165.c`）与零隐式编译套件 `experiments/compositor/phase2/{profile165.py, prepare.py, run.py, check.py, controls.py, README.md}` 及 `tests/test_compositor_phase2.py`（≥ 18 项变异反例）。
+- [x] T-05 显式冻结构建并运行 Aunix + StarryOS 正式全量冷启动验收套件、离线核验、≥ 18 项变异反例及全部 Rust/Python 离线单测（同时回归 PLAN-164 兼容性）。
+- [x] T-06 编写 `docs/reports/plan-165.md` 并在 `plan-165-dev` 冻结干净提交，转 `execution_done`。
 - [ ] T-07 派发独立只读终审子代理审计冻结提交并在全新目录独立复跑全量套件、变异反例及历史非回归。
 - [ ] T-08 终审 PASS 后合入 `main`、记录复审、更新设计 04 / 设计 06 / 路线图 / `DEBTS.md`、归档清理 `.wt/os-165`、主检出复算并推送 `origin/main`。
 

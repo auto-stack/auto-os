@@ -1,5 +1,6 @@
 //! Pure cross-platform scene graph, multi-window layout, hit-testing,
-//! and DRM/KMS Direct Scanout vs Composite Fallback planner (Design 06 §3.1).
+//! multi-plane (PRIMARY + CURSOR + OVERLAY) & Direct Scanout vs Composite planner,
+//! translucent fullscreen opaque-region tightening, and DPMS sleep suppression.
 
 pub const DEFAULT_WIDTH: i32 = 1024;
 pub const DEFAULT_HEIGHT: i32 = 600;
@@ -15,6 +16,7 @@ pub const CLOSE_COLOR: u32 = 0xffbd_4840;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScanoutMode {
     Direct,
+    DmabufDirect,
     Composite,
 }
 
@@ -22,6 +24,7 @@ impl ScanoutMode {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Direct => "direct",
+            Self::DmabufDirect => "dmabuf_direct",
             Self::Composite => "composite",
         }
     }
@@ -39,6 +42,33 @@ impl PixelKind {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DpmsState {
+    On,
+    Off,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct MultiPlaneCaps {
+    pub has_cursor_plane: bool,
+    pub overlay_planes: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CursorDecision {
+    Hidden,
+    Hardware { x: i32, y: i32 },
+    Software { x: i32, y: i32 },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MultiPlaneDecision {
+    PrimaryOnly,
+    PrimaryPlusCursor { cx: i32, cy: i32 },
+    PrimaryPlusOverlay { base_win: u32, overlay_win: u32 },
+    CompositeFallback,
+}
+
 #[derive(Debug, Clone)]
 pub struct WindowState {
     pub win_id: u32,
@@ -46,8 +76,9 @@ pub struct WindowState {
     pub pid: i32,
     pub uid: u32,
     pub fullscreen: bool,
-    pub opaque: bool,
+    pub opaque_region_covers: bool,
     pub pixel_kind: PixelKind,
+    pub dmabuf_fb_id: Option<u32>,
     pub x: i32,
     pub y: i32,
     pub width: i32,
@@ -57,6 +88,13 @@ pub struct WindowState {
 }
 
 impl WindowState {
+    /// Strict opacity check (closes PLAN-164 review note):
+    /// A surface is opaque ONLY when its pixel format is opaque (XRGB8888) OR
+    /// the client explicitly declared a covering `wl_surface::set_opaque_region`.
+    pub fn is_strictly_opaque(&self) -> bool {
+        self.pixel_kind.is_opaque_scanout() || self.opaque_region_covers
+    }
+
     pub fn close_center(&self) -> (i32, i32) {
         if self.fullscreen {
             (self.x + self.width - CLOSE_BTN_W / 2, self.y + TITLEBAR_H / 2)
@@ -87,6 +125,14 @@ impl WindowState {
     }
 }
 
+/// Checks whether a set of `wl_region` rectangles covers the full `(0, 0, w, h)` surface.
+pub fn region_covers_rect(rects: &[(i32, i32, i32, i32)], w: i32, h: i32) -> bool {
+    if w <= 0 || h <= 0 {
+        return false;
+    }
+    rects.iter().any(|&(rx, ry, rw, rh)| rx <= 0 && ry <= 0 && rx + rw >= w && ry + rh >= h)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HitTarget {
     None,
@@ -97,8 +143,10 @@ pub enum HitTarget {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlanDecision {
+    SuppressedDpms,
+    DmabufDirectScanout { win_id: u32, fb_id: u32 },
     DirectScanout { win_id: u32 },
-    Composite,
+    Composite { translucent_fs_rejected: bool },
 }
 
 #[derive(Debug, Default, Clone)]
@@ -111,18 +159,30 @@ pub struct FrameMetrics {
     pub idle_wakes: u64,
     pub idle_commits: u64,
     pub client_disconnects: u64,
+    pub dmabuf_imports: u64,
+    pub dmabuf_direct_commits: u64,
+    pub hw_cursor_commits: u64,
+    pub sw_cursor_fallbacks: u64,
+    pub dpms_sleeps: u64,
+    pub dpms_wakes: u64,
+    pub dpms_sleep_commits: u64,
+    pub translucent_fs_rejects: u64,
+    pub clipboard_transfers: u64,
 }
 
 pub struct ScenePlanner {
     pub screen_w: i32,
     pub screen_h: i32,
     pub force_composite: bool,
+    pub dpms: DpmsState,
+    pub plane_caps: MultiPlaneCaps,
     pub windows: Vec<WindowState>,
     pub focused: Option<u32>,
     pub pointer_x: i32,
     pub pointer_y: i32,
     pub pointer_visible: bool,
     pub dirty: bool,
+    pub cursor_dirty: bool,
     pub last_mode: Option<ScanoutMode>,
     pub metrics: FrameMetrics,
 }
@@ -133,12 +193,15 @@ impl ScenePlanner {
             screen_w,
             screen_h,
             force_composite,
+            dpms: DpmsState::On,
+            plane_caps: MultiPlaneCaps::default(),
             windows: Vec::new(),
             focused: None,
             pointer_x: screen_w - 20,
             pointer_y: screen_h - 20,
             pointer_visible: false,
             dirty: true,
+            cursor_dirty: false,
             last_mode: None,
             metrics: FrameMetrics::default(),
         }
@@ -224,7 +287,10 @@ impl ScenePlanner {
             self.pointer_x = nx;
             self.pointer_y = ny;
             self.pointer_visible = true;
-            self.dirty = true;
+            self.cursor_dirty = true;
+            if !self.plane_caps.has_cursor_plane {
+                self.dirty = true;
+            }
             true
         } else {
             false
@@ -250,47 +316,117 @@ impl ScenePlanner {
         HitTarget::None
     }
 
-    /// Design 06 §3.1 direct-scanout eligibility:
-    /// - `--force-composite` must be false
-    /// - Exactly 1 mapped window, marked fullscreen, opaque (XRGB8888 or explicit opaque),
-    ///   covering the full CRTC mode (0, 0, screen_w, screen_h) with complete backing pixels.
-    pub fn plan_output(&self) -> PlanDecision {
-        if self.force_composite {
-            return PlanDecision::Composite;
-        }
-        if self.windows.len() == 1 {
-            let w = &self.windows[0];
-            let full_pixels = (self.screen_w as usize) * (self.screen_h as usize);
-            if w.fullscreen
-                && (w.opaque || w.pixel_kind.is_opaque_scanout())
-                && w.x == 0
-                && w.y == 0
-                && w.width == self.screen_w
-                && w.height == self.screen_h
-                && w.pixels.len() >= full_pixels
-            {
-                return PlanDecision::DirectScanout { win_id: w.win_id };
-            }
-        }
-        PlanDecision::Composite
-    }
-
-    /// Composes all mapped windows (and titlebars for non-fullscreen windows) into `out` (XRGB8888).
-    /// Software cursor is drawn only when at least one non-fullscreen window exists or screen is empty,
-    /// keeping `--force-composite` 100% pixel-identical to Direct Scanout for fullscreen surfaces.
-    pub fn compose_into(&self, out: &mut [u32]) {
-        let sw = self.screen_w as usize;
-        let sh = self.screen_h as usize;
-        debug_assert!(out.len() >= sw * sh);
-
-        let full_cover = self.windows.len() == 1
+    pub fn is_full_cover(&self) -> bool {
+        self.windows.len() == 1
             && self.windows[0].fullscreen
             && self.windows[0].x == 0
             && self.windows[0].y == 0
             && self.windows[0].width == self.screen_w
-            && self.windows[0].height == self.screen_h;
+            && self.windows[0].height == self.screen_h
+    }
 
-        if !full_cover {
+    pub fn plan_cursor(&self) -> CursorDecision {
+        if !self.pointer_visible || self.is_full_cover() {
+            return CursorDecision::Hidden;
+        }
+        if self.plane_caps.has_cursor_plane {
+            CursorDecision::Hardware {
+                x: self.pointer_x,
+                y: self.pointer_y,
+            }
+        } else {
+            CursorDecision::Software {
+                x: self.pointer_x,
+                y: self.pointer_y,
+            }
+        }
+    }
+
+    /// Multi-plane preflight planner (PRIMARY + CURSOR / PRIMARY + OVERLAY).
+    pub fn plan_multiplane(&self) -> MultiPlaneDecision {
+        if self.force_composite {
+            return MultiPlaneDecision::CompositeFallback;
+        }
+        if self.windows.len() == 2 && self.plane_caps.overlay_planes >= 1 {
+            let base = &self.windows[0];
+            let top = &self.windows[1];
+            if base.fullscreen
+                && base.is_strictly_opaque()
+                && base.width == self.screen_w
+                && base.height == self.screen_h
+                && top.dmabuf_fb_id.is_some()
+                && top.is_strictly_opaque()
+            {
+                return MultiPlaneDecision::PrimaryPlusOverlay {
+                    base_win: base.win_id,
+                    overlay_win: top.win_id,
+                };
+            }
+        }
+        if let CursorDecision::Hardware { x, y } = self.plan_cursor() {
+            return MultiPlaneDecision::PrimaryPlusCursor { cx: x, cy: y };
+        }
+        if self.windows.len() == 1 && self.is_full_cover() && self.windows[0].is_strictly_opaque() {
+            return MultiPlaneDecision::PrimaryOnly;
+        }
+        MultiPlaneDecision::CompositeFallback
+    }
+
+    /// Strict direct-scanout eligibility (Design 06 §3.1 + PLAN-165 Phase 2):
+    /// - DPMS Off suppresses all output commits.
+    /// - `--force-composite` forces Composite.
+    /// - Exactly 1 mapped fullscreen window covering (0,0,W,H) with strict opacity
+    ///   (XRGB8888 OR explicit covering `wl_surface::set_opaque_region`).
+    /// - Backed by imported PRIME dma-buf -> DmabufDirectScanout (0 CPU copies),
+    ///   else SHM -> DirectScanout.
+    pub fn plan_output(&self) -> PlanDecision {
+        if self.dpms == DpmsState::Off {
+            return PlanDecision::SuppressedDpms;
+        }
+        if self.force_composite {
+            return PlanDecision::Composite {
+                translucent_fs_rejected: false,
+            };
+        }
+        if self.windows.len() == 1 {
+            let w = &self.windows[0];
+            let geom_ok = w.fullscreen
+                && w.x == 0
+                && w.y == 0
+                && w.width == self.screen_w
+                && w.height == self.screen_h;
+            if geom_ok {
+                if !w.is_strictly_opaque() {
+                    return PlanDecision::Composite {
+                        translucent_fs_rejected: true,
+                    };
+                }
+                if let Some(fb_id) = w.dmabuf_fb_id {
+                    return PlanDecision::DmabufDirectScanout {
+                        win_id: w.win_id,
+                        fb_id,
+                    };
+                }
+                let full_pixels = (self.screen_w as usize) * (self.screen_h as usize);
+                if w.pixels.len() >= full_pixels {
+                    return PlanDecision::DirectScanout { win_id: w.win_id };
+                }
+            }
+        }
+        PlanDecision::Composite {
+            translucent_fs_rejected: false,
+        }
+    }
+
+    /// Composes all mapped windows into `out` (XRGB8888).
+    /// Software cursor is drawn only when `draw_sw_cursor` is true and not in full-bleed fullscreen mode.
+    pub fn compose_into(&self, out: &mut [u32], draw_sw_cursor: bool) {
+        let sw = self.screen_w as usize;
+        let sh = self.screen_h as usize;
+        debug_assert!(out.len() >= sw * sh);
+
+        let full_opaque = self.is_full_cover() && self.windows[0].is_strictly_opaque();
+        if !full_opaque {
             out[..sw * sh].fill(BG_COLOR);
         }
 
@@ -320,9 +456,10 @@ impl ScenePlanner {
             }
 
             let copy_w = w.width.min(self.screen_w - w.x).max(0) as usize;
-            if copy_w == 0 {
+            if copy_w == 0 || w.pixels.is_empty() {
                 continue;
             }
+            let blend_alpha = w.pixel_kind == PixelKind::Argb8888 && !w.opaque_region_covers;
             for y in 0..w.height {
                 let dy = w.y + y;
                 if dy < 0 || dy >= self.screen_h {
@@ -331,13 +468,29 @@ impl ScenePlanner {
                 let src_off = (y as usize) * (w.width as usize);
                 let dst_off = (dy as usize) * sw + (w.x as usize);
                 if src_off + copy_w <= w.pixels.len() && dst_off + copy_w <= out.len() {
-                    out[dst_off..dst_off + copy_w].copy_from_slice(&w.pixels[src_off..src_off + copy_w]);
+                    if !blend_alpha {
+                        out[dst_off..dst_off + copy_w].copy_from_slice(&w.pixels[src_off..src_off + copy_w]);
+                    } else {
+                        for i in 0..copy_w {
+                            let s = w.pixels[src_off + i];
+                            let a = (s >> 24) & 0xff;
+                            if a == 255 {
+                                out[dst_off + i] = s;
+                            } else if a > 0 {
+                                let d = out[dst_off + i];
+                                let inv = 255 - a;
+                                let r = ((((s >> 16) & 0xff) * a + ((d >> 16) & 0xff) * inv) / 255) & 0xff;
+                                let g = ((((s >> 8) & 0xff) * a + ((d >> 8) & 0xff) * inv) / 255) & 0xff;
+                                let b = (((s & 0xff) * a + (d & 0xff) * inv) / 255) & 0xff;
+                                out[dst_off + i] = 0xff00_0000 | (r << 16) | (g << 8) | b;
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        // Draw crisp 14px software pointer when not in full-bleed fullscreen mode
-        if self.pointer_visible && !full_cover {
+        if draw_sw_cursor && self.pointer_visible && !self.is_full_cover() {
             for y in 0..14 {
                 let dy = self.pointer_y + y;
                 if dy < 0 || dy >= self.screen_h {
@@ -373,8 +526,9 @@ mod tests {
             pid: 100 + id as i32,
             uid: 1000,
             fullscreen,
-            opaque: true,
+            opaque_region_covers: false,
             pixel_kind: PixelKind::Xrgb8888,
+            dmabuf_fb_id: None,
             x: 0,
             y: 0,
             width: w,
@@ -387,16 +541,14 @@ mod tests {
     #[test]
     fn direct_scanout_eligible_only_for_single_opaque_fullscreen() {
         let mut p = ScenePlanner::new(1024, 600, false);
-        assert_eq!(p.plan_output(), PlanDecision::Composite);
+        assert_eq!(p.plan_output(), PlanDecision::Composite { translucent_fs_rejected: false });
 
         p.upsert_window(mk_win(1, 0, true, 1024, 600, 0xff11_2233));
         assert_eq!(p.plan_output(), PlanDecision::DirectScanout { win_id: 1 });
 
-        // Second popup window forces fallback to Composite
         p.upsert_window(mk_win(2, 1, false, 420, 320, 0xff44_5566));
-        assert_eq!(p.plan_output(), PlanDecision::Composite);
+        assert_eq!(p.plan_output(), PlanDecision::Composite { translucent_fs_rejected: false });
 
-        // Removing popup returns to Direct Scanout
         p.remove_window(2, false);
         assert_eq!(p.plan_output(), PlanDecision::DirectScanout { win_id: 1 });
     }
@@ -410,24 +562,102 @@ mod tests {
         p_cmp.upsert_window(w.clone());
 
         assert_eq!(p_dir.plan_output(), PlanDecision::DirectScanout { win_id: 1 });
-        assert_eq!(p_cmp.plan_output(), PlanDecision::Composite);
+        assert_eq!(p_cmp.plan_output(), PlanDecision::Composite { translucent_fs_rejected: false });
 
         let mut buf = vec![0u32; 1024 * 600];
-        p_cmp.compose_into(&mut buf);
+        p_cmp.compose_into(&mut buf, true);
         assert_eq!(buf, w.pixels);
     }
 
     #[test]
-    fn wrong_size_or_transparent_window_cannot_direct_scanout() {
+    fn translucent_fullscreen_rejected_until_opaque_region_covers() {
+        let mut p = ScenePlanner::new(1024, 600, false);
+        let mut transp = mk_win(1, 0, true, 1024, 600, 0x8011_2233);
+        transp.pixel_kind = PixelKind::Argb8888;
+        transp.opaque_region_covers = false;
+        p.upsert_window(transp.clone());
+        assert_eq!(p.plan_output(), PlanDecision::Composite { translucent_fs_rejected: true });
+
+        // Alpha blending composes translucent fullscreen over BG_COLOR
+        let mut buf = vec![0u32; 1024 * 600];
+        p.compose_into(&mut buf, false);
+        assert_ne!(buf[0], BG_COLOR);
+        assert_ne!(buf[0], 0x8011_2233);
+
+        // Partial opaque region still rejected
+        assert!(!region_covers_rect(&[(0, 0, 512, 600)], 1024, 600));
+        // Full covering opaque region unlocks Direct Scanout
+        assert!(region_covers_rect(&[(0, 0, 1024, 600)], 1024, 600));
+        transp.opaque_region_covers = true;
+        p.upsert_window(transp);
+        assert_eq!(p.plan_output(), PlanDecision::DirectScanout { win_id: 1 });
+    }
+
+    #[test]
+    fn dmabuf_zero_copy_direct_scanout_and_popup_fallback() {
+        let mut p = ScenePlanner::new(1024, 600, false);
+        let mut w = mk_win(1, 0, true, 1024, 600, 0xff22_4466);
+        w.dmabuf_fb_id = Some(99);
+        w.pixels.clear(); // Zero-copy path needs no CPU pixel copy!
+        p.upsert_window(w);
+        assert_eq!(p.plan_output(), PlanDecision::DmabufDirectScanout { win_id: 1, fb_id: 99 });
+
+        p.upsert_window(mk_win(2, 2, false, 320, 200, 0xff33_5577));
+        assert_eq!(p.plan_output(), PlanDecision::Composite { translucent_fs_rejected: false });
+
+        p.remove_window(2, false);
+        assert_eq!(p.plan_output(), PlanDecision::DmabufDirectScanout { win_id: 1, fb_id: 99 });
+    }
+
+    #[test]
+    fn dpms_off_suppresses_all_output_commits_and_wake_restores() {
+        let mut p = ScenePlanner::new(1024, 600, false);
+        p.upsert_window(mk_win(1, 0, true, 1024, 600, 0xff11_2233));
+        p.dpms = DpmsState::Off;
+        assert_eq!(p.plan_output(), PlanDecision::SuppressedDpms);
+        p.dpms = DpmsState::On;
+        assert_eq!(p.plan_output(), PlanDecision::DirectScanout { win_id: 1 });
+    }
+
+    #[test]
+    fn multiplane_cursor_fast_path_and_overlay_preflight() {
+        let mut p = ScenePlanner::new(1024, 600, false);
+        p.plane_caps = MultiPlaneCaps {
+            has_cursor_plane: true,
+            overlay_planes: 1,
+        };
+        p.upsert_window(mk_win(1, 0, false, 480, 320, 0xff11_2233));
+        p.dirty = false;
+        // Hardware cursor motion marks cursor_dirty without forcing full primary redraw!
+        assert!(p.set_pointer(200, 150));
+        assert!(p.cursor_dirty);
+        assert!(!p.dirty);
+        assert_eq!(p.plan_cursor(), CursorDecision::Hardware { x: 200, y: 150 });
+        assert_eq!(p.plan_multiplane(), MultiPlaneDecision::PrimaryPlusCursor { cx: 200, cy: 150 });
+
+        // Overlay plane preflight with fullscreen base + dmabuf opaque overlay
+        let mut p2 = ScenePlanner::new(1024, 600, false);
+        p2.plane_caps = MultiPlaneCaps {
+            has_cursor_plane: false,
+            overlay_planes: 1,
+        };
+        p2.upsert_window(mk_win(1, 0, true, 1024, 600, 0xff11_2233));
+        let mut ov = mk_win(2, 2, false, 320, 200, 0xff44_5566);
+        ov.dmabuf_fb_id = Some(77);
+        p2.upsert_window(ov);
+        assert_eq!(p2.plan_multiplane(), MultiPlaneDecision::PrimaryPlusOverlay { base_win: 1, overlay_win: 2 });
+
+        // Without hardware cursor plane, falls back cleanly to SoftwareCursor
+        p2.remove_window(1, false);
+        p2.set_pointer(100, 100);
+        assert_eq!(p2.plan_cursor(), CursorDecision::Software { x: 100, y: 100 });
+    }
+
+    #[test]
+    fn wrong_size_fullscreen_cannot_direct_scanout() {
         let mut p = ScenePlanner::new(1024, 600, false);
         p.upsert_window(mk_win(1, 0, true, 800, 600, 0xff11_2233));
-        assert_eq!(p.plan_output(), PlanDecision::Composite);
-
-        let mut transp = mk_win(1, 0, true, 1024, 600, 0x8011_2233);
-        transp.opaque = false;
-        transp.pixel_kind = PixelKind::Argb8888;
-        p.upsert_window(transp);
-        assert_eq!(p.plan_output(), PlanDecision::Composite);
+        assert_eq!(p.plan_output(), PlanDecision::Composite { translucent_fs_rejected: false });
     }
 
     #[test]
@@ -436,13 +666,9 @@ mod tests {
         p.upsert_window(mk_win(1, 0, false, 480, 320, 0xff22_3344));
         p.upsert_window(mk_win(2, 1, false, 420, 320, 0xff55_6677));
 
-        let w0 = &p.windows[0];
-        let w1 = &p.windows[1];
-        assert_eq!((w0.x, w0.y), (16, 36));
-        assert_eq!((w1.x, w1.y), (528, 36));
+        assert_eq!((p.windows[0].x, p.windows[0].y), (16, 36));
+        assert_eq!((p.windows[1].x, p.windows[1].y), (528, 36));
         assert_eq!(p.focused, Some(2));
-
-        // Click Slot 0 content -> hit_test finds win 1
         assert_eq!(
             p.hit_test(16 + 100, 36 + 50),
             HitTarget::Content { win_id: 1, local_x: 100, local_y: 50 }
@@ -451,11 +677,9 @@ mod tests {
         assert_eq!(p.focused, Some(1));
         assert_eq!(p.windows.last().unwrap().win_id, 1);
 
-        // Close button hit on win 2
         let (cx, cy) = p.windows[0].close_center();
         assert_eq!(p.hit_test(cx, cy), HitTarget::Close(2));
 
-        // Simulate abrupt crash (SIGKILL disconnect) of win 1
         let removed = p.remove_window(1, true);
         assert!(removed.is_some());
         assert_eq!(p.metrics.client_disconnects, 1);
@@ -471,7 +695,6 @@ mod tests {
         assert_eq!((p.pointer_x, p.pointer_y), (1023, 0));
         assert!(p.dirty);
         p.dirty = false;
-        // Same coordinates do not dirty scene
         assert!(!p.set_pointer(1023, 0));
         assert!(!p.dirty);
     }
@@ -490,16 +713,11 @@ mod tests {
         assert!(y2 - TITLEBAR_H >= 36 + 320);
 
         let mut buf = vec![0u32; 1024 * 600];
-        p.compose_into(&mut buf);
-        // Background outside windows
+        p.compose_into(&mut buf, true);
         assert_eq!(buf[0], BG_COLOR);
-        // Slot 0 window body
         assert_eq!(buf[36 * 1024 + 20], 0xff11_2233);
-        // Slot 1 active titlebar above y=36
         assert_eq!(buf[12 * 1024 + 540], BAR_ACTIVE);
-        // Slot 0 inactive titlebar above y=36
         assert_eq!(buf[12 * 1024 + 24], BAR_INACTIVE);
-        // Slot 1 close button top-right corner
         assert_eq!(buf[12 * 1024 + (528 + 420 - 4)], CLOSE_COLOR);
     }
 
@@ -511,5 +729,42 @@ mod tests {
             p.hit_test(1020, 5),
             HitTarget::Content { win_id: 1, local_x: 1020, local_y: 5 }
         );
+    }
+
+    #[test]
+    fn dmabuf_translucent_fullscreen_rejected_until_opaque_region_set() {
+        let mut p = ScenePlanner::new(1024, 600, false);
+        let mut w = mk_win(1, 0, true, 1024, 600, 0x8022_3344);
+        w.pixel_kind = PixelKind::Argb8888;
+        w.dmabuf_fb_id = Some(42);
+        w.opaque_region_covers = false;
+        p.upsert_window(w.clone());
+        assert_eq!(p.plan_output(), PlanDecision::Composite { translucent_fs_rejected: true });
+
+        w.opaque_region_covers = true;
+        p.upsert_window(w);
+        assert_eq!(p.plan_output(), PlanDecision::DmabufDirectScanout { win_id: 1, fb_id: 42 });
+    }
+
+    #[test]
+    fn cursor_hidden_in_fullscreen_and_visible_when_windowed() {
+        let mut p = ScenePlanner::new(1024, 600, false);
+        p.plane_caps.has_cursor_plane = true;
+        p.set_pointer(100, 100);
+        assert_eq!(p.plan_cursor(), CursorDecision::Hardware { x: 100, y: 100 });
+        p.upsert_window(mk_win(1, 0, true, 1024, 600, 0xff11_2233));
+        assert_eq!(p.plan_cursor(), CursorDecision::Hidden);
+        p.remove_window(1, false);
+        assert_eq!(p.plan_cursor(), CursorDecision::Hardware { x: 100, y: 100 });
+    }
+
+    #[test]
+    fn region_covers_rect_handles_bounds() {
+        assert!(!region_covers_rect(&[], 1024, 600));
+        assert!(!region_covers_rect(&[(0, 0, 1024, 600)], 0, 600));
+        assert!(!region_covers_rect(&[(1, 0, 1024, 600)], 1024, 600));
+        assert!(!region_covers_rect(&[(0, 0, 1023, 600)], 1024, 600));
+        assert!(region_covers_rect(&[(0, 0, 1024, 600)], 1024, 600));
+        assert!(region_covers_rect(&[(-10, -10, 1100, 700)], 1024, 600));
     }
 }
