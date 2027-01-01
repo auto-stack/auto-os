@@ -78,6 +78,7 @@ freestanding_srcs=(
     "$kgen/generated.c"
     "$rtos/port/common/observe_v2.c"
     "$rtos/port/common/rtos_core_adapter.c"
+    "$uni/ak_xcore_rpc.c"
     "$ugen/app_gen.c"
     "$ugen/lv_font_cjk_gen.c"
     "$uni/rtos_ui_bridge_v2.c"
@@ -153,9 +154,16 @@ gcc -O2 -g -std=c11 -Wall -Werror -Wno-unused-but-set-variable "${common_inc[@]}
     -o "$out/host/test_rtos_unified"
 "$out/host/test_rtos_unified"
 
-# 9. Build & run 5-task v2 microkernel + Chinese Tab5 OS simulator.
+# 8b. Build & run AK-02 Cross-Core Framed RPC test (`ak_xcore_rpc.c`).
+gcc -O2 -g -std=c11 -Wall -Wextra -Werror "${common_inc[@]}" \
+    "$kroot/core/src/ak_ring.c" "$uni/ak_xcore_rpc.c" "$rtos/tests/test_xcore_rpc.c" \
+    -o "$out/host/test_xcore_rpc"
+"$out/host/test_xcore_rpc"
+
+# 9. Build & run 5-task v2 microkernel + Chinese Tab5 OS simulator (AK-02 unified core).
 gcc -O2 -g -std=c11 -Wall -Werror=implicit-function-declaration -Werror=incompatible-pointer-types \
     -Wno-unused-but-set-variable "${common_inc[@]}" \
+    "$kroot/core/src/ak_ring.c" "$kroot/core/src/ak_async.c" "$uni/ak_xcore_rpc.c" \
     "$kgen/generated.c" "$rtos/port/common/observe_v2.c" \
     "$ugen/app_gen.c" "$ugen/lv_font_cjk_gen.c" "$uni/rtos_ui_bridge_v2.c" \
     "$uni/sims/host_tab5_os_v2_sim.c" "$lvgl_lib" -lm \
@@ -165,6 +173,7 @@ gcc -O2 -g -std=c11 -Wall -Werror=implicit-function-declaration -Werror=incompat
 # 10. Build & run 10,000-event zero-leak stress benchmark.
 gcc -O2 -g -std=c11 -Wall -Werror=implicit-function-declaration -Werror=incompatible-pointer-types \
     -Wno-unused-but-set-variable "${common_inc[@]}" \
+    "$kroot/core/src/ak_ring.c" "$kroot/core/src/ak_async.c" "$uni/ak_xcore_rpc.c" \
     "$kgen/generated.c" "$rtos/port/common/observe_v2.c" \
     "$ugen/app_gen.c" "$ugen/lv_font_cjk_gen.c" "$uni/rtos_ui_bridge_v2.c" \
     "$uni/sims/stress_v2.c" "$lvgl_lib" -lm \

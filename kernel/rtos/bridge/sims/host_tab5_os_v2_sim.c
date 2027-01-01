@@ -258,16 +258,23 @@ int main(int argc, char **argv)
 
     CHECK(rtos.stats.kernel_traps == 0 && port_fault == 0 && autoos_v2_foreign_fault == 0,
           "zero traps/faults");
+    CHECK(rtos.stats.exec_polls >= 100u && rtos.stats.sensor_cring_events >= 11u &&
+          rtos.stats.rpc_frames_sent >= 4u && rtos.stats.rpc_frames_ok >= 4u &&
+          rtos.wifi_rpc.crc_errors == 0u,
+          "AK-02 unified ak_executor_t + ak_cring_t + ak_xcore_rpc active");
 
     lv_mem_monitor_t mon;
     lv_mem_monitor(&mon);
     printf("TAB5_OS_V2_PASS tasks=5 switches=%d pi_boosts=%d tmr_fires=%d "
-           "ui=%u act=%u wifi=%u sen=%u nvs=%u hb=%u ipc=%u/%u next_dl=%d lv_mem=%zu/%zu frag=%u%%\n",
+           "ui=%u act=%u wifi=%u sen=%u nvs=%u hb=%u ipc=%u/%u "
+           "exec_polls=%u cring=%u rpc=%u/%u next_dl=%d lv_mem=%zu/%zu frag=%u%%\n",
            (int)autoos_v2_ui_switches(&rtos), (int)autoos_v2_ui_pi_boosts(&rtos),
            (int)autoos_v2_ui_timer_fires(&rtos),
            rtos.stats.ui_runs, rtos.stats.actuator_runs, rtos.stats.wifi_runs,
            rtos.stats.sensor_runs, rtos.stats.nvs_runs, rtos.stats.heartbeats,
            rtos.stats.ipc_delivered, rtos.stats.ipc_sent,
+           rtos.stats.exec_polls, rtos.stats.sensor_cring_events,
+           rtos.stats.rpc_frames_ok, rtos.stats.rpc_frames_sent,
            (int)autoos_v2_ui_next_deadline(&rtos),
            mon.total_size - mon.free_size, mon.total_size, (unsigned)mon.frag_pct);
 

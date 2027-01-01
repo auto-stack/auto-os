@@ -3,7 +3,8 @@
 # with freestanding AutoOS RTOS kernel (core/kernel.at via a2c),
 # freestanding AutoUI 6-App Suite (core/tab5_suite.at via a2lvgl), and rtos_ui_bridge.
 
-get_filename_component(AUTO_OS_ESP32_DIR "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
+get_filename_component(AUTO_KERNEL_RTOS_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../.." ABSOLUTE)
+get_filename_component(AUTO_KERNEL_ROOT_DIR "${AUTO_KERNEL_RTOS_DIR}/.." ABSOLUTE)
 
 if(NOT DEFINED AUTO_GEN_DIR)
     if(DEFINED ENV{AUTO_GEN_DIR})
@@ -28,16 +29,20 @@ idf_component_register(
         "main.c"
         "tab5_bsp.c"
         "tab5_c6_wifi.c"
-        "${AUTO_OS_ESP32_DIR}/port/observe_v2.c"
-        "${AUTO_OS_ESP32_DIR}/unified/rtos_ui_bridge_v2.c"
+        "${AUTO_KERNEL_ROOT_DIR}/core/src/ak_ring.c"
+        "${AUTO_KERNEL_ROOT_DIR}/core/src/ak_async.c"
+        "${AUTO_KERNEL_RTOS_DIR}/port/common/observe_v2.c"
+        "${AUTO_KERNEL_RTOS_DIR}/bridge/ak_xcore_rpc.c"
+        "${AUTO_KERNEL_RTOS_DIR}/bridge/rtos_ui_bridge_v2.c"
         "${KERNEL_GEN_DIR}/generated.c"
         "${UI_GEN_DIR}/app_gen.c"
         "${UI_GEN_DIR}/lv_font_cjk_gen.c"
     INCLUDE_DIRS
         "."
-        "${AUTO_OS_ESP32_DIR}/port"
-        "${AUTO_OS_ESP32_DIR}/port/generator"
-        "${AUTO_OS_ESP32_DIR}/unified"
+        "${AUTO_KERNEL_ROOT_DIR}/core/include"
+        "${AUTO_KERNEL_RTOS_DIR}/port/common"
+        "${AUTO_KERNEL_RTOS_DIR}/port/common/generator"
+        "${AUTO_KERNEL_RTOS_DIR}/bridge"
         "${KERNEL_GEN_DIR}"
         "${UI_GEN_DIR}"
     REQUIRES

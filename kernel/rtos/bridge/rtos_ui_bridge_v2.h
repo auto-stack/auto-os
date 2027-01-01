@@ -1,12 +1,12 @@
 /* Freestanding AutoOS v2 Microkernel (core/kernel_v2.at) + AutoUI LVGL Unified Bridge.
  *
- * Strictly freestanding C11: zero <stdio.h>, zero <stdlib.h>, zero FreeRTOS.
- * Runs 5 concurrent AutoOS v2 tasks over native kernel IPC primitives:
- *   - Task 4 (prio 24): High-priority UI Render & Event Task (Q0 cap=16, MTX0)
- *   - Task 3 (prio 18): Fast Hardware Actuator Task (Q2 cap=8 -> signals SEM0 / Q4)
- *   - Task 5 (prio 14): ESP32-C6 Wireless Coprocessor Manager (Q4 cap=8, MTX0 w/ PIP)
- *   - Task 2 (prio 10): Periodic Sensor & Telemetry Task (TMR0 1000ms -> Q1, MTX0 w/ PIP)
- *   - Task 1 (prio  4): Low-priority Background NVS Persistence Task (SEM0 infinite wait) */
+ * AK-02 Unified Architecture (closes Audit Gaps G-05 & G-06):
+ *  - Runs all 5 cooperative Stackless tasks on shared `kernel/core/` `ak_executor_t`
+ *    synchronized with `kernel_v2.at` priority & PIP mutex scheduling.
+ *  - Aggregates Task 2 multi-source inputs (`K2_Q_SENSOR` + `K2_Q_HEARTBEAT`) through
+ *    a shared `kernel/core/` Completion Ring (`ak_cring_t`) instead of ad-hoc polling.
+ *  - Routes ESP32-P4 <-> ESP32-C6 Wi-Fi commands & credentials through CRC-16 framed
+ *    `ak_xcore_channel_t` (`ak_msg_hdr_t` + `ak_sring_t` / `ak_cring_t`). */
 #ifndef AUTOOS_RTOS_UI_BRIDGE_V2_H
 #define AUTOOS_RTOS_UI_BRIDGE_V2_H
 
@@ -14,6 +14,9 @@
 #include <stdint.h>
 #include "kernel_v2.h"
 #include "app_gen.h"
+#include "autokernel/ak_async.h"
+#include "autokernel/ak_ring.h"
+#include "ak_xcore_rpc.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -37,7 +40,7 @@ extern "C" {
 #define K2_Q_SENSOR       1  /* cap=4:  TMR0 1000ms ticks -> Task 2 */
 #define K2_Q_ACTUATOR     2  /* cap=8:  actuator update notices -> Task 3 */
 #define K2_Q_HEARTBEAT    3  /* cap=4:  TMR1 10000ms telemetry -> Task 2 */
-#define K2_Q_WIFI_REQ     4  /* cap=8:  Wi-Fi/C6 SDIO commands -> Task 5 */
+#define K2_Q_WIFI_REQ     4  /* cap=8:  Wi-Fi/C6 SDIO wake signal -> Task 5 */
 
 #define K2_SEM_NVS_FLUSH  0  /* binary/counting semaphore waking Task 1 */
 #define K2_MTX_MODEL      0  /* Priority-Inheritance mutex guarding AppModel */
@@ -45,7 +48,7 @@ extern "C" {
 #define K2_TMR_SENSOR     0  /* periodic 1000ms -> Q_SENSOR */
 #define K2_TMR_HEARTBEAT  1  /* periodic 10000ms -> Q_HEARTBEAT */
 
-/* ESP32-C6 Wi-Fi Task 5 IPC Command Codes (sent over K2_Q_WIFI_REQ) */
+/* ESP32-C6 Wi-Fi Task 5 Framed RPC Opcodes (over ak_xcore_channel_t + K2_Q_WIFI_REQ) */
 #define K2_WIFI_CMD_POWER_ON   1
 #define K2_WIFI_CMD_POWER_OFF  2
 #define K2_WIFI_CMD_SCAN       3
@@ -53,6 +56,8 @@ extern "C" {
 #define K2_WIFI_CMD_DISCONNECT 5
 #define K2_WIFI_CMD_ANT_CHANGE 6
 #define K2_WIFI_CMD_POLL       7
+#define K2_WIFI_CMD_SET_SSID   8
+#define K2_WIFI_CMD_SET_PASS   9
 
 static inline int32_t k2_ipc_pack(int32_t event_id, int32_t arg)
 {
@@ -98,6 +103,10 @@ typedef struct {
     uint32_t tickless_jumps;
     uint32_t total_ticks;
     uint32_t kernel_traps;
+    uint32_t exec_polls;          /* Shared ak_executor_t Stackless polls */
+    uint32_t sensor_cring_events; /* Shared ak_cring_t multi-source completions */
+    uint32_t rpc_frames_sent;     /* Shared ak_msg_hdr_t framed P4<->C6 RPCs sent */
+    uint32_t rpc_frames_ok;       /* CRC-verified RPC completions */
 } AutoOsV2Stats;
 
 typedef struct AutoOsV2Ui {
@@ -111,6 +120,12 @@ typedef struct AutoOsV2Ui {
     bool task_blocked[6]; /* indices 1..5 */
     bool ui_waiting_mtx;
     int32_t pending_ui_msg;
+    /* Shared kernel/core Stackless Coroutine Executor + Multi-Source Completion Ring + Framed RPC */
+    ak_executor_t async_exec;
+    int32_t exec_task_ids[6]; /* maps K2_TASK_* -> ak_executor_t slot */
+    ak_cqe_t sensor_cqe_buf[8];
+    ak_cring_t sensor_cring;
+    ak_xcore_channel_t wifi_rpc;
     /* Freestanding static string storage for textarea/input virtual-keyboard edits */
     char str_note[160];
     char str_wifi_ssid[64];
