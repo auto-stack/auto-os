@@ -1,4 +1,4 @@
-/* AutoKernel MMU: Protection Domain, TrapFrame, CSpace, and Shared Core Completion Ring. */
+/* AutoKernel MMU: Protection Domain, ELF64 Loading, Upcall Activation, and Reclamation. */
 #ifndef AUTOKERNEL_MMU_DOMAIN_H
 #define AUTOKERNEL_MMU_DOMAIN_H
 
@@ -46,14 +46,20 @@ typedef struct {
     ak_ns_t        wake_deadline_ns;
     const char    *name;
 
-    /* Per-domain isolated page tables & physical 4 KiB frames */
+    /* Dynamically allocated per-domain page tables (freed on exit/fault!) */
     ak_pagetable_t pt;
-    uint8_t        code_page[AK_PAGE_SIZE]   __attribute__((aligned(4096)));
-    uint8_t        stack_page[AK_PAGE_SIZE]  __attribute__((aligned(4096)));
-    uint8_t        data_page[AK_PAGE_SIZE]   __attribute__((aligned(4096)));
-    uint8_t        secret_page[AK_PAGE_SIZE] __attribute__((aligned(4096)));
+    uint32_t       elf_segments;
+    uint32_t       elf_pages;
+    uint8_t        reclaimed;
 
-    /* Per-domain kernel exception stack (TrapFrame resides at top: kstack + 4096 - 288) */
+    /* User-space Green-Thread Upcall activation state */
+    uint64_t        upcall_entry_va;
+    uint64_t        upcall_stack_top;
+    uint8_t         in_upcall;
+    uint32_t        upcalls_delivered;
+    ak_trap_frame_t saved_frame;
+
+    /* Per-domain kernel exception stack (TrapFrame at top: kstack + 4096 - 288) */
     uint8_t        kstack[AK_MMU_KSTACK_SIZE] __attribute__((aligned(16)));
     ak_trap_frame_t *frame;
 
@@ -70,16 +76,21 @@ extern ak_hook_slot_t g_idle_hook;
 extern volatile uint64_t g_ctx_switches;
 extern volatile uint64_t g_faults_contained;
 extern volatile uint64_t g_syscalls_handled;
+extern volatile uint64_t g_upcalls_total;
+extern volatile uint64_t g_green_switches_reported;
 
 void         domain_init_all(void);
-ak_domain_t *domain_spawn(uint32_t id,
-                          const char *name,
-                          const void *code_src,
-                          size_t code_len,
-                          int map_secret_page,
-                          uint64_t secret_magic);
+ak_domain_t *domain_spawn_elf(uint32_t id,
+                              const char *name,
+                              const uint8_t *elf_bytes,
+                              size_t elf_len,
+                              int map_secret_page,
+                              uint64_t secret_magic);
 ak_cap_t     domain_mint_ring_cap(ak_domain_t *target, uint16_t rights);
+ak_cap_t     domain_mint_disk_cap(uint16_t sector, uint16_t rights);
+void         domain_reclaim(ak_domain_t *dom);
 void         domain_kill_on_fault(ak_domain_t *dom, uint64_t esr, uint64_t far);
+void         domain_try_deliver_upcall(ak_domain_t *dom);
 ak_domain_t *domain_pick_next(void);
 void         domain_wake_sleepers(ak_ns_t now_ns);
 ak_ns_t      domain_earliest_deadline(ak_ns_t now_ns);

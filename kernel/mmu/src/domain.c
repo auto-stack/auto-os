@@ -1,5 +1,7 @@
-/* AutoKernel MMU: Protection Domain Lifecycle, Isolation & Fault Containment. */
+/* AutoKernel MMU: ELF64 Domain Lifecycle, Upcall Delivery, and Leak-Free Reclamation. */
 #include "domain.h"
+#include "elf64.h"
+#include "palloc.h"
 #include "uart.h"
 
 ak_domain_t    g_domains[AK_MMU_MAX_DOMAINS];
@@ -9,21 +11,14 @@ ak_hook_slot_t g_idle_hook;
 volatile uint64_t g_ctx_switches = 0ULL;
 volatile uint64_t g_faults_contained = 0ULL;
 volatile uint64_t g_syscalls_handled = 0ULL;
+volatile uint64_t g_upcalls_total = 0ULL;
+volatile uint64_t g_green_switches_reported = 0ULL;
 
 static void mem_zero(void *dst, size_t n)
 {
     uint8_t *p = (uint8_t *)dst;
     for (size_t i = 0; i < n; ++i) {
         p[i] = 0u;
-    }
-}
-
-static void mem_copy(void *dst, const void *src, size_t n)
-{
-    uint8_t *d = (uint8_t *)dst;
-    const uint8_t *s = (const uint8_t *)src;
-    for (size_t i = 0; i < n; ++i) {
-        d[i] = s[i];
     }
 }
 
@@ -35,14 +30,14 @@ void domain_init_all(void)
     g_current_domain = NULL;
 }
 
-ak_domain_t *domain_spawn(uint32_t id,
-                          const char *name,
-                          const void *code_src,
-                          size_t code_len,
-                          int map_secret_page,
-                          uint64_t secret_magic)
+ak_domain_t *domain_spawn_elf(uint32_t id,
+                              const char *name,
+                              const uint8_t *elf_bytes,
+                              size_t elf_len,
+                              int map_secret_page,
+                              uint64_t secret_magic)
 {
-    if (id == 0u || id >= AK_MMU_MAX_DOMAINS || code_len > AK_PAGE_SIZE) {
+    if (id == 0u || id >= AK_MMU_MAX_DOMAINS || !elf_bytes || elf_len == 0u) {
         return NULL;
     }
     ak_domain_t *d = &g_domains[id];
@@ -54,33 +49,72 @@ ak_domain_t *domain_spawn(uint32_t id,
     d->wake_deadline_ns = AK_DEADLINE_NONE;
     d->name = name;
 
-    /* Copy EL0 user payload into isolated code frame */
-    mem_copy(d->code_page, code_src, code_len);
-
-    /* Stamp per-domain private data & optional secret page */
-    *(uint64_t *)(void *)d->data_page = 0xD0000000ULL | id;
-    if (map_secret_page) {
-        *(uint64_t *)(void *)d->secret_page = secret_magic;
+    if (mmu_create_domain_table(&d->pt) != AK_OK) {
+        return NULL;
     }
 
-    /* Build isolated per-domain ARMv8-A page tables */
-    mmu_init_domain_table(&d->pt,
-                          (uint64_t)(uintptr_t)d->code_page,
-                          (uint64_t)(uintptr_t)d->stack_page,
-                          (uint64_t)(uintptr_t)d->data_page,
-                          map_secret_page ? (uint64_t)(uintptr_t)d->secret_page : 0ULL);
+    ak_elf_loaded_t loaded;
+    if (elf64_load_into_domain(&d->pt, elf_bytes, elf_len, &loaded) != AK_OK) {
+        mmu_destroy_domain_table(&d->pt);
+        return NULL;
+    }
+    d->elf_segments = loaded.segments_loaded;
+    d->elf_pages = loaded.pages_mapped;
 
-    /* Initialize shared kernel/core Completion Ring */
+    /* Map dynamic EL0 main stack, upcall stack, private data page, and optional secret page */
+    uint64_t stk_pa = palloc_alloc_page();
+    uint64_t ustk_pa = palloc_alloc_page();
+    uint64_t data_pa = palloc_alloc_page();
+    if (!stk_pa || !ustk_pa || !data_pa) {
+        if (stk_pa) palloc_free_page(stk_pa);
+        if (ustk_pa) palloc_free_page(ustk_pa);
+        if (data_pa) palloc_free_page(data_pa);
+        mmu_destroy_domain_table(&d->pt);
+        return NULL;
+    }
+    *(uint64_t *)(uintptr_t)data_pa = 0xD0000000ULL | id;
+
+    if (mmu_map_user_page(&d->pt, AK_USER_STACK_VA, stk_pa, AK_MAP_READ | AK_MAP_WRITE) != AK_OK ||
+        mmu_map_user_page(&d->pt, AK_USER_UPCALL_STK_VA, ustk_pa, AK_MAP_READ | AK_MAP_WRITE) != AK_OK ||
+        mmu_map_user_page(&d->pt, AK_USER_DATA_VA, data_pa, AK_MAP_READ | AK_MAP_WRITE) != AK_OK) {
+        mmu_destroy_domain_table(&d->pt);
+        return NULL;
+    }
+
+    if (map_secret_page) {
+        uint64_t sec_pa = palloc_alloc_page();
+        if (!sec_pa) {
+            mmu_destroy_domain_table(&d->pt);
+            return NULL;
+        }
+        *(uint64_t *)(uintptr_t)sec_pa = secret_magic;
+        if (mmu_map_user_page(&d->pt, AK_USER_SECRET_VA, sec_pa, AK_MAP_READ | AK_MAP_WRITE) != AK_OK) {
+            palloc_free_page(sec_pa);
+            mmu_destroy_domain_table(&d->pt);
+            return NULL;
+        }
+    }
+
+    /* Flush instruction cache after copying ELF64 PT_LOAD text pages */
+    mmu_flush_icache_all();
+
     (void)ak_cring_init(&d->cring, d->cring_storage, AK_MMU_RING_CAP);
 
-    /* Place initial EL0 TrapFrame at top of domain's 4 KiB kernel stack */
     d->frame = (ak_trap_frame_t *)(void *)(d->kstack + AK_MMU_KSTACK_SIZE - sizeof(ak_trap_frame_t));
     mem_zero(d->frame, sizeof(*d->frame));
-    d->frame->elr_el1 = AK_USER_CODE_VA;
+    d->frame->elr_el1 = loaded.entry_va;
     d->frame->sp_el0 = AK_USER_STACK_VA + AK_PAGE_SIZE - 16ULL;
-    d->frame->spsr_el1 = 0x0ULL; /* EL0t, DAIF unmasked (IRQs enabled in EL0!) */
+    d->frame->spsr_el1 = 0x0ULL; /* EL0t, IRQs enabled */
     d->frame->x[0] = (uint64_t)id;
 
+    uart_puts("[ELF64-SPAWN] Domain ");
+    uart_puts(name);
+    uart_puts(" id="); uart_put_u64(id);
+    uart_puts(" entry="); uart_put_hex64(loaded.entry_va);
+    uart_puts(" segs="); uart_put_u64(loaded.segments_loaded);
+    uart_puts(" pages="); uart_put_u64(loaded.pages_mapped);
+    uart_puts(" palloc_used="); uart_put_u64(palloc_used_pages());
+    uart_puts("\n");
     return d;
 }
 
@@ -93,6 +127,39 @@ ak_cap_t domain_mint_ring_cap(ak_domain_t *target, uint16_t rights)
                        (uint8_t)target->id, rights);
 }
 
+ak_cap_t domain_mint_disk_cap(uint16_t sector, uint16_t rights)
+{
+    return ak_cap_make(sector, 1u, AK_OBJ_VMO, 0u, rights);
+}
+
+void domain_reclaim(ak_domain_t *dom)
+{
+    if (!dom || dom->reclaimed) {
+        return;
+    }
+    /* Switch away from this domain's TTBR0 before freeing its page tables! */
+    if (g_current_domain == dom) {
+        mmu_switch_to_kernel_base();
+        g_current_domain = NULL;
+    }
+    uint64_t before = palloc_used_pages();
+    mmu_destroy_domain_table(&dom->pt);
+    uint64_t after = palloc_used_pages();
+    dom->reclaimed = 1u;
+
+    /* Bump ring generation so any remaining capabilities to this domain return AK_EREVOKED */
+    dom->ring_gen = (uint16_t)(dom->ring_gen + 1u);
+    if (dom->ring_gen == 0u) {
+        dom->ring_gen = 1u;
+    }
+
+    uart_puts("[MMU-RECLAIM] Domain ");
+    uart_puts(dom->name ? dom->name : "?");
+    uart_puts(" freed_pages="); uart_put_u64(before - after);
+    uart_puts(" palloc_used="); uart_put_u64(after);
+    uart_puts("\n");
+}
+
 void domain_kill_on_fault(ak_domain_t *dom, uint64_t esr, uint64_t far)
 {
     if (!dom) {
@@ -102,24 +169,45 @@ void domain_kill_on_fault(ak_domain_t *dom, uint64_t esr, uint64_t far)
     dom->fault_esr = esr;
     dom->fault_far = far;
     dom->exit_code = (int64_t)AK_EFAULT;
-    /* Revoke all outstanding capability handles to this domain's Completion Ring! */
-    dom->ring_gen = (uint16_t)(dom->ring_gen + 1u);
-    if (dom->ring_gen == 0u) {
-        dom->ring_gen = 1u;
-    }
     g_faults_contained += 1u;
 
     uart_puts("[MMU-TRAP] Domain ");
     uart_puts(dom->name ? dom->name : "?");
-    uart_puts(" (id=");
-    uart_put_u64(dom->id);
-    uart_puts(") KILLED on hardware EL0 fault: ESR=");
-    uart_put_hex64(esr);
-    uart_puts(" EC=");
-    uart_put_hex64((esr >> 26) & 0x3fu);
-    uart_puts(" FAR=");
-    uart_put_hex64(far);
-    uart_puts(" -> capability revoked, kernel & siblings intact!\n");
+    uart_puts(" (id="); uart_put_u64(dom->id);
+    uart_puts(") KILLED on hardware EL0 fault: ESR="); uart_put_hex64(esr);
+    uart_puts(" EC="); uart_put_hex64((esr >> 26) & 0x3fu);
+    uart_puts(" FAR="); uart_put_hex64(far);
+    uart_puts(" -> reclaiming frames & revoking cap!\n");
+
+    domain_reclaim(dom);
+}
+
+void domain_try_deliver_upcall(ak_domain_t *dom)
+{
+    if (!dom || dom->state != DOM_READY || dom->in_upcall || dom->upcall_entry_va == 0ULL) {
+        return;
+    }
+    if (ak_cring_is_empty(&dom->cring)) {
+        return;
+    }
+    ak_cqe_t cqe;
+    if (ak_cring_pop(&dom->cring, &cqe) != AK_OK) {
+        return;
+    }
+    /* Save interrupted EL0 context and divert to user-space green-thread Upcall handler! */
+    dom->saved_frame = *dom->frame;
+    dom->in_upcall = 1u;
+    dom->upcalls_delivered += 1u;
+    g_upcalls_total += 1u;
+
+    mem_zero(dom->frame, sizeof(*dom->frame));
+    dom->frame->elr_el1  = dom->upcall_entry_va;
+    dom->frame->sp_el0   = dom->upcall_stack_top;
+    dom->frame->spsr_el1 = 0x0ULL;
+    dom->frame->x[0]     = (uint64_t)cqe.source_id;
+    dom->frame->x[1]     = cqe.value0;
+    dom->frame->x[2]     = cqe.value1;
+    dom->frame->x[3]     = (uint64_t)(int64_t)cqe.status;
 }
 
 void domain_wake_sleepers(ak_ns_t now_ns)

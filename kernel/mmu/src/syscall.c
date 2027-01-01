@@ -1,7 +1,8 @@
-/* AutoKernel MMU: EL0 -> EL1 Syscall Dispatch (Capability + Completion Ring + Hooks + WFI). */
+/* AutoKernel MMU: EL0 -> EL1 Syscall Dispatch (Caps + Completion Ring + Upcall + VirtIO Disk). */
 #include "syscall.h"
 #include "domain.h"
 #include "gicv3.h"
+#include "virtio_blk.h"
 #include "uart.h"
 #include "autokernel/ak_hook.h"
 
@@ -25,7 +26,6 @@ static int64_t handle_ipc_send(ak_domain_t *caller, uint64_t cidx, uint64_t val0
         return (int64_t)AK_EREVOKED;
     }
 
-    /* Consult Kernel-Auto AK_HOOK_IPC_FILTER policy hook with bounded fuel! */
     if (g_ipc_hook.enabled) {
         ak_hook_ctx_t ctx = {
             .point = (uint32_t)AK_HOOK_IPC_FILTER,
@@ -56,6 +56,44 @@ static int64_t handle_ipc_send(ak_domain_t *caller, uint64_t cidx, uint64_t val0
         .value1 = val1,
     };
     return (int64_t)ak_cring_push(&target->cring, &cqe);
+}
+
+static int64_t handle_disk_witness(ak_domain_t *caller, uint64_t cidx, uint64_t gt_sw, uint64_t upcall_val)
+{
+    if (cidx >= AK_MMU_CSPACE_SLOTS) {
+        return (int64_t)AK_EINVAL;
+    }
+    ak_cap_t cap = caller->cspace[cidx];
+    if (!ak_cap_is_valid(cap) || cap.kind != (uint8_t)AK_OBJ_VMO) {
+        return (int64_t)AK_EPERM;
+    }
+    if (!ak_cap_has_rights(cap, AK_RIGHT_WRITE)) {
+        return (int64_t)AK_EPERM;
+    }
+
+    uint8_t sec[AK_BLK_SECTOR_SIZE];
+    for (size_t i = 0; i < AK_BLK_SECTOR_SIZE; ++i) {
+        sec[i] = 0u;
+    }
+    static const char TAG[] = "AUTOKERNEL_MMU_P2_DISK_OK";
+    for (size_t i = 0; TAG[i] != '\0'; ++i) {
+        sec[i] = (uint8_t)TAG[i];
+    }
+    /* Encode structured telemetry into bytes [32..63] */
+    uint64_t *words = (uint64_t *)(void *)(sec + 32);
+    words[0] = (uint64_t)caller->id;
+    words[1] = gt_sw;
+    words[2] = upcall_val;
+    words[3] = 0xA070C0DE20270002ULL;
+
+    g_green_switches_reported = gt_sw;
+
+    ak_status_t rc = virtio_blk_write_sector((uint64_t)cap.slot, sec);
+    if (rc != AK_OK) {
+        return (int64_t)rc;
+    }
+    (void)virtio_blk_flush();
+    return (int64_t)AK_OK;
 }
 
 void ak_dispatch_syscall(ak_domain_t *dom, ak_trap_frame_t *f, int *need_resched)
@@ -137,7 +175,31 @@ void ak_dispatch_syscall(ak_domain_t *dom, ak_trap_frame_t *f, int *need_resched
         uart_puts(" exited cleanly rc=");
         uart_put_u64(f->x[0]);
         uart_puts("\n");
+        domain_reclaim(dom);
         *need_resched = 1;
+        break;
+
+    case AK_SYS_REGISTER_UPCALL:
+        if (f->x[0] == 0ULL || f->x[1] == 0ULL || (f->x[1] & 15ULL) != 0ULL) {
+            f->x[0] = (uint64_t)(int64_t)AK_EINVAL;
+        } else {
+            dom->upcall_entry_va = f->x[0];
+            dom->upcall_stack_top = f->x[1];
+            f->x[0] = (uint64_t)AK_OK;
+        }
+        break;
+
+    case AK_SYS_UPCALL_RETURN:
+        if (!dom->in_upcall) {
+            f->x[0] = (uint64_t)(int64_t)AK_EINVAL;
+        } else {
+            *dom->frame = dom->saved_frame;
+            dom->in_upcall = 0u;
+        }
+        break;
+
+    case AK_SYS_DISK_WITNESS:
+        f->x[0] = (uint64_t)handle_disk_witness(dom, f->x[0], f->x[1], f->x[2]);
         break;
 
     default:

@@ -1,5 +1,5 @@
 /* AutoKernel MMU ARM64 Linker Script (QEMU virt RAM @ 0x4000_0000).
- * Loaded at 0x4020_0000 to stay cleanly above QEMU's DTB at 0x4000_0000. */
+ * User binaries are genuine standalone ELF64 files loaded off VirtIO-MMIO disk! */
 ENTRY(_start)
 
 SECTIONS {
@@ -14,21 +14,6 @@ SECTIONS {
 
     .rodata : ALIGN(4096) {
         *(.rodata .rodata.*)
-    }
-
-    /* Dedicated 4 KiB-aligned EL0 user program payloads (placed before .bss so .bss stays NOBITS) */
-    .user_alpha : ALIGN(4096) {
-        __user_alpha_start = .;
-        KEEP(*(.user_alpha))
-        . = ALIGN(4096);
-        __user_alpha_end = .;
-    }
-
-    .user_rogue : ALIGN(4096) {
-        __user_rogue_start = .;
-        KEEP(*(.user_rogue))
-        . = ALIGN(4096);
-        __user_rogue_end = .;
     }
 
     .data : ALIGN(4096) {
