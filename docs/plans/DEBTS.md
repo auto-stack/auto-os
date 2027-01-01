@@ -9,6 +9,16 @@
 - [T-01 复算](../reports/plan-158.md)已按原摘要验证四批 40 轮，并拒绝错误摘要、字节替换和任意同名缺项。见[新入口](../../experiments/zcore/arm64/abi/replay153.py)。
 - 2026-12-31 关闭：F-04 返工后同时核原址、回退路径与路径组件，仅允许固定包内 `musl-gcc` 别名；经[独立终审](../reviews/plan-158.md#review-03)落地并移除 `.wt/os-156` 后，已于主检出 `~/autostack/spark-k05/auto-os` 复跑 14/14 ABI 单测（含 9 项路径拒绝对照，`0.125 s`）与四批 PLAN-153 历史原件 40/40（`native02` `8.797 s`、`review153-01` `7.344 s`、`review153-02` `7.233 s`、`delivery153` `7.294 s`），满足全部关闭条件。
 
+<a id="compositor-drm-164"></a>
+
+## Spark 上的原生 DRM/KMS Wayland 合成器 Phase 1 兼容范围（open）
+
+[PLAN-164](archive/164-spark-native-drm-wayland-compositor.md) · [执行报告](../reports/plan-164.md) · [独立终审](../reviews/plan-164.md#review-01) · [复现命令](../../experiments/compositor/arm64/README.md)
+
+- **缓冲区导入与零拷贝边界**：Phase 1 的 `host/compositor`（`auto-compositor`）通过标准 `wl_shm` 导入客户端像素，在 DRM/KMS Atomic Modesetting 主平面直出路径中经独立 Dumb Buffer 承载并经 `DRM_MODE_ATOMIC_TEST_ONLY` 预检提交，已实证全屏直出、弹窗合成回退、`--force-composite` 逐像素一致与静止 `idle_commits == 0`；尚未覆盖 `linux-dmabuf-unstable-v1`、`gbm`/EGL/Vulkan GPU 渲染零拷贝导入、显式 sync fence（`IN_FENCE_FD`/`OUT_FENCE_FD`）或硬件视频叠加（Video Overlay Plane）与硬件光标平面（Cursor Plane）。
+- **半透明全屏直出判定收紧项（独立复审非阻断备注）**：`host/compositor/src/wayland.rs:653` 当前将 `WindowState.opaque` 设为 `pkind.is_opaque_scanout() || e.fullscreen`；Phase 1 全屏测试客户端固定提交 `WL_SHM_FORMAT_XRGB8888` 不受影响，Phase 2 引入允许半透明 ARGB8888 全屏表面叠加时应收紧为严格依据像素格式不透明性或客户端 `wl_surface::set_opaque_region` 判定。
+- **输入、多屏与系统会话边界**：当前覆盖单输出 `1024×600@60`、绝对坐标 `evdev` 指针与按键点击、窗口焦点/层级/关闭与 `SIGKILL` 断开清理；未覆盖 `libinput` 触摸手势、完整键盘 XKB 映射/IME（`zwp_text_input_v3`）、剪贴板（`wl_data_device`）、多显示器热插拔/旋转/高分屏缩放、`seatd`/`logind` 多会话切换、DPMS 熄屏唤醒或实机 SoC DRM 驱动功耗测量。以上均纳入轨道 2 Phase 2 实施。
+
 <a id="starryos-arm64-163"></a>
 
 ## Spark 上的 StarryOS ARM64 K-01 → K-03 兼容范围（open）

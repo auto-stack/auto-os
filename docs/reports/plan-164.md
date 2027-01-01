@@ -1,7 +1,7 @@
 # PLAN-164 执行报告：Spark ARM64 原生 DRM/KMS Wayland＋RQHost 合成器会话（轨道 2 Phase 1）
 
 - **日期**：2027-01-01
-- **计划**：[164-spark-native-drm-wayland-compositor.md](../plans/164-spark-native-drm-wayland-compositor.md)
+- **计划**：[164-spark-native-drm-wayland-compositor.md](../plans/archive/164-spark-native-drm-wayland-compositor.md) · **独立复审**：[plan-164.md](../reviews/plan-164.md#review-01)
 - **分支 / 工作树**：`plan-164-dev`（`/home/zpm/autostack/.wt/os-164/auto-os`）
 - **私有产物根**：`$P164 = ~/autostack/plan-artifacts/plan-164/auto-os`（`0700`）
 - **正式冻结清单**：`$P164/formal04-kernel/manifest.json`（SHA-256 `094f83f2e2f52fb7fe1cb01084234dae2fde88b7a1b902ae4a7a7a8bcc8faa00`，显式冻结构建耗时 `2.278 s`）
@@ -71,4 +71,4 @@
 - **AC-03**：通过（Aunix 与两轮 StarryOS 会话内 `autonix-counter` RQ 自动监听 `147–277 ms <= 5000 ms`、`adopt bad_desc=0`、`notes_pad` 共存，牺牲客户端 `SIGKILL` 干净断开 `reason=disconnect`、`client_disconnects=1`、Slot 2 清空且双窗零扰动）。
 - **AC-04**：通过（StarryOS 两轮跨冷重启 NVMe ext4 盘摘要链闭合、唯一 `persist_nonce`、重启 `rev=3` 与 Aunix DRM/KMS 逐像素一致）。
 - **AC-05**：通过（`prepare.py` 显式构建，`run.py`/`check.py`/`controls.py`/单测零隐式编译，`check.py` `1.012 s`、18/18 `controls.py` `3.175 s`、Python 单测 `0.002 s`）。
-- **AC-06**：待独立只读终审、合入归档、主检出复算与推送。
+- **AC-06**：通过（独立只读终审 `7d77c09e` 基于 `2a38ac7` 给出 `VERDICT: PASS`，独立 7 次冷启 `review164-01` `62.770 s`、离线复算 `0.815 s`、18/18 反例 `2.710 s` 及历史单测与 PLAN-163 非回归全过；已合入 `main`、归档清理 `.wt/os-164` 并同步设计 04/06、路线图与 `DEBTS.md#compositor-drm-164`）。

@@ -1,7 +1,7 @@
 ---
 roadmap_id: K-05
 plan_id: PLAN-164
-status: execution_done
+status: archived
 feature_name: spark-native-drm-wayland-compositor
 author: [Antigravity]
 plan_revision: 1
@@ -13,7 +13,7 @@ supersedes_spec_components: []
 new_spec_components: []
 touched_goals: []
 affects: [auto-os/compositor, auto-os/kernel-ports]
-current_step: 6
+current_step: 8
 total_steps: 8
 ---
 
@@ -21,7 +21,7 @@ total_steps: 8
 
 ## 0. 变更摘要
 
-承接已闭环归档的轨道 1（[PLAN-161](archive/161-spark-zcore-arm64-wfi-wakeup.md)、[PLAN-162](archive/162-spark-zcore-arm64-writable-session.md)、[PLAN-163](archive/163-spark-starryos-arm64-replay.md)），依据[设计 04 §4](../design/04-rqhost-platform-and-compositor.md#4-linux-compositor不是第三种窗口flag)与[设计 06 §3.1](../design/06-low-power-devices-and-kernel-roadmap.md#31-原生-wayland-合成器与-rqhost)启动**轨道 2（原生 Wayland＋RQHost 合成器会话，去 COSMIC / 去 Weston，走 DRM/KMS 物理输出）**第一阶段交付：
+承接已闭环归档的轨道 1（[PLAN-161](161-spark-zcore-arm64-wfi-wakeup.md)、[PLAN-162](162-spark-zcore-arm64-writable-session.md)、[PLAN-163](163-spark-starryos-arm64-replay.md)），依据[设计 04 §4](../../design/04-rqhost-platform-and-compositor.md#4-linux-compositor不是第三种窗口flag)与[设计 06 §3.1](../../design/06-low-power-devices-and-kernel-roadmap.md#31-原生-wayland-合成器与-rqhost)启动**轨道 2（原生 Wayland＋RQHost 合成器会话，去 COSMIC / 去 Weston，走 DRM/KMS 物理输出）**第一阶段交付：
 
 1. 在本仓新建纯 Rust 原生 Wayland + Linux DRM/KMS 合成器 crate `host/compositor`（二进制 `auto-compositor`，零 COSMIC / 零 Weston / 零 iced / 零 libcosmic 依赖，Windows 构建图零影响），基于纯 Rust `wayland-server 0.31` + `wayland-protocols 0.32`（无外部 `libwayland-server.so` / `libdrm.so` 链接耦合）直驱 Linux DRM/KMS Atomic Modesetting（`/dev/dri/card0`）与 `evdev` 输入（`/dev/input/event*`）；
 2. 实现设计 06 §3.1 核心输出路径：**`DRM_MODE_ATOMIC_TEST_ONLY` 预检 + 全屏不透明单窗主平面直出（Direct Scanout）+ 多窗/弹窗自动合成回退（Composite Fallback）+ `--force-composite` 同场景对照 + 事件驱动 `epoll` 静止零冗余提交**，并覆盖异常客户端 `SIGKILL` 故障隔离；
@@ -104,14 +104,15 @@ Auto RQ 客户端（autonix-counter → IPC → auto-ui-tool rqhost）     ─�
 - [x] T-04 实现 `experiments/compositor/arm64/{profile164.py, prepare.py, run.py, check.py, controls.py}` 与 `tests/test_compositor_arm64.py`（≥ 14 项反例，每条离线命令 ≤ `10.000 s`）。
 - [x] T-05 显式冻结构建 `auto-compositor` 与 Aunix/StarryOS 测试镜像，执行正式全量验收套件、离线复算、≥ 14 项变异反例与单测。
 - [x] T-06 编写 `experiments/compositor/arm64/README.md` 与 `docs/reports/plan-164.md`，提交至 `plan-164-dev` 转 `execution_done`。
-- [ ] T-07 派发独立只读复审子代理审计冻结提交并在新目录独立复跑全量套件、反例及历史非回归。
-- [ ] T-08 终审 PASS 后合入 `main`、记录复审、更新设计 04 / 设计 06 / 路线图 / `DEBTS.md`、归档清理 `.wt/os-164`、主检出复算并推送 `origin/main`。
+- [x] T-07 派发独立只读复审子代理审计冻结提交并在新目录独立复跑全量套件、反例及历史非回归。
+- [x] T-08 终审 PASS 后合入 `main`、记录复审、更新设计 04 / 设计 06 / 路线图 / `DEBTS.md`、归档清理 `.wt/os-164`、主检出复算并推送 `origin/main`。
 
 ## 7. 复审记录
 
 | 日期 | stage | plan_id | plan_revision | outcome | next |
 |---|---|---|---:|---|---|
 | 2027-01-01 | new | PLAN-164 | 1 | pass | work（依据用户 2027-01-01「继续推挤轨道2」立即启动轨道 2 Phase 1 实施） |
+| 2027-01-01 | review | PLAN-164 | 1 | pass | merge（[独立只读终审 PASS](../../reviews/plan-164.md#review-01)，基于冻结提交 `2a38ac7` 完成 `review164-01` 7/7 冷启复跑、18/18 反例与 PLAN-160/161/162/163 非回归） |
 
 ## 8. 计时口径
 

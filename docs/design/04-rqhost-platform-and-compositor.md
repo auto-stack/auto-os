@@ -55,6 +55,8 @@ Auto VM/Rust/ACE + UI/AGE → RQ协议 → 资源/命令校验 → RQ Replay →
 
 阶段顺序：nested compositor在现有桌面里验证RQ与标准Wayland客户端共存 → 隔离测试会话的DRM/KMS及seat/output → 系统级桌面策略/安全与输入服务 → distro安装与会话切换/回退。当前不替换用户桌面会话、不安装系统组件。OS062与该阶段互链而非改其AC。
 
+**2027-01-01 轨道 2 Phase 1 实证进展（[PLAN-164](../plans/archive/164-spark-native-drm-wayland-compositor.md) · [执行报告](../reports/plan-164.md) · [独立终审](../reviews/plan-164.md#review-01)）**：已在独立纯 Rust crate `host/compositor`（`auto-compositor`，仅依赖纯 Rust `wayland-server 0.31`/`wayland-protocols 0.32`/`libc`，`NEEDED` 仅 `libc.so.6` + `libgcc_s.so.1`，零 COSMIC/Weston/`libdrm.so`/Windows 构建图影响）完成隔离测试会话的 Linux DRM/KMS Atomic Modesetting（`/dev/dri/card0`）+ `evdev` + `epoll` 合成器实现；同一份冻结 ARM64 二进制在 **Aunix ARM64 KVM（Linux 6.18，屏蔽 `greetd`/`cosmic-comp`）** 与 **StarryOS ARM64 KVM（`tgoskits@79fe5091`，0 补丁）** 两个独立内核上均通过全屏主平面直出（`DRM_MODE_ATOMIC_TEST_ONLY`）→ 弹窗合成回退 → 自动恢复直出 → 静止 `idle_commits=0`、`--force-composite` 逐像素一致对照、标准 Wayland（`notes_pad`）+ 自动 RQHost（`autonix-counter`）并发共存、牺牲客户端 `SIGKILL` 故障隔离及跨冷重启 NVMe ext4 持久化。`dma-buf`/零拷贝 GPU 渲染、硬件 Cursor/Video Overlay 平面、多屏/高分屏、IME/clipboard 及系统级 `seatd`/登录会话归后续 Phase 2 跟踪（见[受测边界](../plans/DEBTS.md#compositor-drm-164)）。
+
 ## 5. AGE/ACE演进
 
 RQ控制面（session、surface、输入、资源寿命）跨执行引擎稳定；绘图payload可协商演进。ACE替代VM/a2r不会让Host依赖ACE私有内存；AGE替代当前UI/iced需要新的producer/replayer适配和3D资源/材质扩展，不宣称旧v2自然覆盖所有AGE能力。
